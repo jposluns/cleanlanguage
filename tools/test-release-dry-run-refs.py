@@ -269,6 +269,32 @@ when it is given exactly -q, the text and the file that the run names, and other
 any exit status of grep other than 0 as a failure, each run must fail in the same way as in the
 missing-text case, with the same message.
 
+1 more case, the call case, reads the calls of assert_contains and assert_lacks in the script's text
+and requires them to match the 22 searches of the missing-text case and the 7 searches of the grep
+case, in number and in order, each call in a loop written out once for each word of its loop: each
+call of assert_contains must give the file and the text of the search at its place among the 22, and
+each call of assert_lacks the file, the message and, as its last grep argument, the text of the
+search at its place among the 7. It fails with a line that names each call missing from a list and
+each entry of a list with no call. It does not read the script with a regular expression alone:
+bash -n must first read the script with no error and no warning; a restricted bash, with a PATH that
+names an empty folder, then defines the script's text as the body of 1 function, which it does not
+run, and prints that body as bash reads it, with no comment, each continued line joined and each
+simple command on a line of its own. In that printing, outside the body of each here-document, each
+line that names either function must be its definition, which must be there once, or a call of it
+alone, at the top of the script or in for loops over a list of words; the case writes out each
+variable named in braces with its value in a run at the fixture's version, and fails on any other
+expansion. So a name inside a string, after an operator, in a command substitution or in another
+compound command fails the case as a call that it cannot read. 1 more case gives that reading short
+scripts and requires it to find no call in a comment, to read a continued call and the calls of a
+loop whole, and to refuse each of those other forms. Residual of the call case: it does not see a
+call in the body of a here-document, a call on a line that it skips as such a body because a string
+holds the form of a here-document operator or a call made through a name that it does not hold, such
+as one built from parts, run by eval or held in a variable. It reads a line that continues a string
+and starts with a call as a call, which fails the case. It does not compare the grep options before
+the text of a call of assert_lacks, reads as written a word outside quotes that bash would expand in
+another way, such as a file name pattern, and does not show that the values it writes out are those
+of a run, which the cases that run the script show for each search of the 2 lists.
+
 1 more case, the held-commit case, runs the dry run once, which must pass, and finds the dry-run
 commit that the run left in the object store, which is the same object in a second run at the same
 HEAD, since its parent, tree, identity, dates and message are. It then points a lightweight tag and
@@ -380,8 +406,8 @@ texts as PR-BODY.md and SQUASH-MSG, so the case compares each of these 2 that th
 when SQUASH-MSG ends its subject with (#290); when SQUASH-MSG ends its subject otherwise or is
 missing, it skips each of them that the folder holds in a subtest that says it is not a text of
 PR 290 and names every check it skips, so a folder that lacks SQUASH-MSG skips its PR-BODY.md too.
-The case compares every text that it does not skip. It is the only case that reads the script's
-text, and it reads only its comment lines.
+The case compares every text that it does not skip. It reads only the script's comment lines, and the
+call case is the only other case that reads the script's text.
 
 1 more case, the export case, runs the text case alone in a temporary folder that holds only copies
 of the script and the test, with a PR-BODY.md and a SQUASH-MSG that repeat none of the texts. The run
@@ -481,6 +507,29 @@ PRESENT_SEARCHES = (
     ("^/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301$", "site/_redirects"),
     ("^/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301$", "site/_redirects"),
 )
+# (the pattern, the text planted, the file searched, the message of that search): the 7 searches for a
+# text that must be absent that step 4 makes, in order, through its 4 calls of assert_lacks, 3 of them in
+# loops that run twice. The grep case, the match case and the call case read them.
+ABSENT_SEARCHES = (
+    ("cleanlanguage-1.0.0.zip", "cleanlanguage-1.0.0.zip", "site/install/index.html",
+     "site/install/index.html still names cleanlanguage-1.0.0.zip after the rewrite"),
+    ("cleanlanguage-1.0.0.zip", "cleanlanguage-1.0.0.zip", "site/verify/index.html",
+     "site/verify/index.html still names cleanlanguage-1.0.0.zip after the rewrite"),
+    ("version 1.0.0\\b", "version 1.0.0", "site/install/index.html",
+     "site/install/index.html still names version 1.0.0 after the flip"),
+    ("version 1.0.0\\b", "version 1.0.0", "site/verify/index.html",
+     "site/verify/index.html still names version 1.0.0 after the flip"),
+    ("2020-01-01", "2020-01-01", "site/install/index.html",
+     "the sentinel date survived in site/install/index.html; stamping did not run"),
+    ("2020-01-01", "2020-01-01", "site/verify/index.html",
+     "the sentinel date survived in site/verify/index.html; stamping did not run"),
+    ("2020-01-01", "2020-01-01", "site-src/site.json",
+     "the sentinel date survived in site-src/site.json; stamping did not run"),
+)
+# The value that each variable named in a call of assert_contains or assert_lacks holds in a run at the
+# fixture's version, with which the call case writes out the calls it reads.
+SCRIPT_VALUES = {"dry_tag": "v1.0.1", "dry_version": "1.0.1", "version": "1.0.0", "checksum": DRY_CHECKSUM,
+                 "dry_date": DRY_DATE, "seed_date": "2020-01-01"}
 
 # The stand-in for every Python tool the script runs, named by its file name.
 STUB = r'''"""A stand-in for a tool of the release path, chosen by its file name, for the ref cases."""
@@ -1626,13 +1675,7 @@ class FailClosedCases(unittest.TestCase):
         # not take for a missing match and go on to pass.
         real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
         self.assertIsNotNone(real, "no grep on PATH")
-        for text, path in (("cleanlanguage-1.0.0.zip", "site/install/index.html"),
-                           ("cleanlanguage-1.0.0.zip", "site/verify/index.html"),
-                           ("version 1.0.0\\b", "site/install/index.html"),
-                           ("version 1.0.0\\b", "site/verify/index.html"),
-                           ("2020-01-01", "site/install/index.html"),
-                           ("2020-01-01", "site/verify/index.html"),
-                           ("2020-01-01", "site-src/site.json")):
+        for text, _, path, _ in ABSENT_SEARCHES:
             with self.subTest(text=text, path=path), tempfile.TemporaryDirectory() as name:
                 fixture = Fixture(Path(name))
                 wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
@@ -1665,21 +1708,7 @@ class FailClosedCases(unittest.TestCase):
         # with the script's message for that search, not go on to pass.
         real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
         self.assertIsNotNone(real, "no grep on PATH")
-        for text, planted, path, message in (
-                ("cleanlanguage-1.0.0.zip", "cleanlanguage-1.0.0.zip", "site/install/index.html",
-                 "site/install/index.html still names cleanlanguage-1.0.0.zip after the rewrite"),
-                ("cleanlanguage-1.0.0.zip", "cleanlanguage-1.0.0.zip", "site/verify/index.html",
-                 "site/verify/index.html still names cleanlanguage-1.0.0.zip after the rewrite"),
-                ("version 1.0.0\\b", "version 1.0.0", "site/install/index.html",
-                 "site/install/index.html still names version 1.0.0 after the flip"),
-                ("version 1.0.0\\b", "version 1.0.0", "site/verify/index.html",
-                 "site/verify/index.html still names version 1.0.0 after the flip"),
-                ("2020-01-01", "2020-01-01", "site/install/index.html",
-                 "the sentinel date survived in site/install/index.html; stamping did not run"),
-                ("2020-01-01", "2020-01-01", "site/verify/index.html",
-                 "the sentinel date survived in site/verify/index.html; stamping did not run"),
-                ("2020-01-01", "2020-01-01", "site-src/site.json",
-                 "the sentinel date survived in site-src/site.json; stamping did not run")):
+        for text, planted, path, message in ABSENT_SEARCHES:
             with self.subTest(text=text, path=path), tempfile.TemporaryDirectory() as name:
                 fixture = Fixture(Path(name))
                 wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
@@ -1769,6 +1798,231 @@ class FailClosedCases(unittest.TestCase):
                 self.assertEqual(last_line(err), message,
                                  f"the run did not end with exactly the message of that search\n{err}")
                 self.assert_ends_at(wrapper, lambda event: event == f"grep -q {text} {path}")
+
+
+# The 2 functions of step 4 whose calls the call case reads.
+CHECKED_FUNCTIONS = ("assert_contains", "assert_lacks")
+# A name of 1 of those functions as a whole word, in a line of bash's printing of the script.
+NAMED = re.compile(r"\bassert_(?:contains|lacks)\b")
+# A here-document operator, which bash prints with its body on the lines after it, ended by a line that
+# holds only its delimiter; a here-string operator, <<<, is not one.
+HERE_DOCUMENT = re.compile(r"(?<!<)<<(?!<)(-?)\s*\\?(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
+# A variable named in braces, the only expansion that the call case writes out.
+BRACED = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+# Any other expansion: a variable not in braces, a special parameter, a command substitution, an
+# arithmetic expansion, a quoting of $'...' or $"..." form, or a backtick.
+OTHER_EXPANSION = re.compile(r"\$[{(\w'\"@*#?!$-]|`")
+# The header of a for loop over a list of words, as bash prints it.
+LOOP_HEADER = re.compile(r"for ([A-Za-z_][A-Za-z0-9_]*) in (.*);")
+# The characters of a shell operator, which no word of a call that the case reads may be made of.
+OPERATOR_CHARACTERS = frozenset("();<>|&")
+
+
+class UnreadCall(Exception):
+    """A text of the script that the call case cannot read as a call that it can write out."""
+
+
+def canonical_script(script: Path) -> list:
+    """The lines of bash's own printing of the script's text read as the body of 1 function: no
+    comment, each continued line joined to the line it continues and each simple command on a line of
+    its own, indented 4 spaces for each compound command around it. bash -n must first read the script
+    with no error and no warning, so the text cannot end that function before its end. The bash that
+    prints it runs restricted, with a PATH that names an empty folder, and defines that function without
+    running it; it must define no other function."""
+    bash = shutil.which("bash", path=os.environ.get("PATH", os.defpath))
+    if bash is None:
+        raise UnreadCall("no bash on PATH")
+    with tempfile.TemporaryDirectory() as name:
+        env = {"PATH": name, "HOME": name, "LC_ALL": "C"}
+        checked = subprocess.run([bash, "--norc", "--noprofile", "-n", str(script)], capture_output=True,
+                                 text=True, env=env, cwd=name, timeout=TIMEOUT)
+        if checked.returncode != 0 or checked.stderr:
+            raise UnreadCall(f"bash -n did not read {script} cleanly (exit {checked.returncode}): {checked.stderr}")
+        program = 'eval "__script_body () {\n$1\n}" || exit 3\ndeclare -F\ndeclare -f __script_body\n'
+        printed = subprocess.run([bash, "--norc", "--noprofile", "-r", "-c", program, "bash",
+                                  script.read_text(encoding="utf-8")],
+                                 capture_output=True, text=True, env=env, cwd=name, timeout=TIMEOUT)
+    lines = printed.stdout.splitlines()
+    expected_start = ["declare -f __script_body", "__script_body () ", "{ "]
+    if printed.returncode != 0 or printed.stderr or lines[:3] != expected_start or lines[-1] != "}":
+        raise UnreadCall(f"bash did not print {script} as the body of 1 function (exit {printed.returncode}): "
+                         f"{printed.stderr}{printed.stdout[:200]}")
+    return lines[1:]
+
+
+def call_words(line: str) -> list:
+    """The words of 1 call that bash prints on line, quotes removed, or UnreadCall when the line holds an
+    unclosed quote, another command, a redirection or an operator, other than the ; that ends it."""
+    lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    try:
+        words = list(lexer)
+    except ValueError as error:
+        raise UnreadCall(f"cannot split {line!r} into words: {error}") from None
+    if words and words[-1] == ";":
+        words.pop()
+    if any(word and set(word) <= OPERATOR_CHARACTERS for word in words):
+        raise UnreadCall(f"{line!r} holds an operator or a redirection, not 1 call alone")
+    return words
+
+
+def written_out(word: str, values: dict) -> str:
+    """word with each variable named in braces replaced by its value in values, or UnreadCall when it
+    names a variable that values lacks or holds any other expansion."""
+    if OTHER_EXPANSION.search(BRACED.sub("", word)):
+        raise UnreadCall(f"the word {word!r} holds an expansion that the call case does not write out")
+    missing = [name for name in BRACED.findall(word) if name not in values]
+    if missing:
+        raise UnreadCall(f"the word {word!r} names {', '.join(missing)}, whose value the call case does not hold")
+    return BRACED.sub(lambda match: values[match.group(1)], word)
+
+
+def script_calls(lines: list) -> dict:
+    """{function name: the words that follow it in each of its calls, written out with SCRIPT_VALUES and
+    the words of each for loop around the call, in the order in which a run reaches them}, read from
+    canonical_script's lines. Each line outside a here-document's body that names 1 of CHECKED_FUNCTIONS
+    must be its definition, which must be there once, or a call of it alone, at the top of the script or
+    in for loops over a list of words, so a call inside a string, after an operator or in another
+    compound command raises UnreadCall rather than being passed over."""
+    body = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        body.append((index, len(line) - len(line.lstrip(" ")), line.strip()))
+        index += 1
+        for dash, _, delimiter in HERE_DOCUMENT.findall(line):
+            while index < len(lines) and (lines[index].lstrip("\t") if dash else lines[index]) != delimiter:
+                index += 1
+            if index == len(lines):
+                raise UnreadCall(f"the here-document that {delimiter} ends has no end")
+            index += 1
+    definitions = dict.fromkeys(CHECKED_FUNCTIONS, 0)
+    top = []
+    loops = {}
+    for position, (index, indent, text) in enumerate(body):
+        if not NAMED.search(text):
+            continue
+        words = text.split()
+        if len(words) == 3 and words[0] == "function" and words[1] in CHECKED_FUNCTIONS and words[2] == "()":
+            definitions[words[1]] += 1
+            continue
+        if words[0] not in CHECKED_FUNCTIONS or indent < 4 or indent % 4:
+            raise UnreadCall(f"line {index + 1} of bash's printing of the script names "
+                             f"{NAMED.search(text).group()} other than as a call alone or its definition: {text}")
+        children = top
+        for header in enclosing_loops(body, position, indent):
+            if header not in loops:
+                header_text = body[header][2]
+                variable, listed = LOOP_HEADER.fullmatch(header_text).groups()
+                loop_words = call_words(listed)
+                if any(OTHER_EXPANSION.search(word) or set(word) & set("*?[") for word in loop_words):
+                    raise UnreadCall(f"the for loop {header_text!r} runs over words that the call case does "
+                                     "not write out")
+                loops[header] = (variable, loop_words, [])
+                children.append(("loop", loops[header]))
+            children = loops[header][2]
+        children.append(("call", (words[0], call_words(text)[1:])))
+    for name, count in definitions.items():
+        if count != 1:
+            raise UnreadCall(f"bash's printing of the script defines {name} {count} times, not once")
+    calls = {name: [] for name in CHECKED_FUNCTIONS}
+
+    def expand(items: list, values: dict) -> None:
+        for kind, item in items:
+            if kind == "call":
+                calls[item[0]].append(tuple(written_out(word, values) for word in item[1]))
+            else:
+                variable, loop_words, inner = item
+                for word in loop_words:
+                    expand(inner, dict(values, **{variable: word}))
+
+    expand(top, SCRIPT_VALUES)
+    return calls
+
+
+def enclosing_loops(body: list, position: int, indent: int) -> list:
+    """The positions in body of the headers of the for loops around the line at position, outermost
+    first, or UnreadCall when any compound command around it is not a for loop over a list of words."""
+    headers = []
+    while indent > 4:
+        before = next((number for number in range(position - 1, -1, -1) if body[number][1] < indent), None)
+        if (before is None or before == 0 or body[before][2] != "do" or body[before][1] != indent - 4
+                or body[before - 1][1] != indent - 4 or not LOOP_HEADER.fullmatch(body[before - 1][2])):
+            raise UnreadCall(f"line {body[position][0] + 1} of bash's printing of the script is inside a "
+                             "compound command that is not a for loop over a list of words")
+        headers.insert(0, before - 1)
+        position, indent = before - 1, indent - 4
+    return headers
+
+
+def unmatched(name: str, list_name: str, calls: list, entries: list, show) -> list:
+    """A line for each call of name that has no entry at its place in the list named list_name, and for
+    each entry of that list that has no call at its place, so calls and entries must agree in number
+    and in order."""
+    problems = []
+    matcher = difflib.SequenceMatcher(None, calls, entries, autojunk=False)
+    for tag, call_start, call_end, entry_start, entry_end in matcher.get_opcodes():
+        if tag == "equal":
+            continue
+        for number in range(call_start, call_end):
+            problems.append(f"call {number + 1} of {name}, {show(calls[number])}, is missing from {list_name}")
+        for number in range(entry_start, entry_end):
+            problems.append(f"entry {number + 1} of {list_name}, {show(entries[number])}, has no call of {name}")
+    return problems
+
+
+class CallCases(unittest.TestCase):
+    def test_the_calls_of_step_4_match_the_lists_of_searches(self):
+        # Each call of assert_contains in the script, in the order of a run, must be the search of the entry
+        # of PRESENT_SEARCHES at the same place, and each call of assert_lacks that of ABSENT_SEARCHES, so a
+        # call added to the script, or removed from it, with no change to the list fails here.
+        try:
+            calls = script_calls(canonical_script(DRY_RUN))
+        except UnreadCall as error:
+            self.fail(f"the call case cannot read the calls of {DRY_RUN.name}: {error}")
+        problems = []
+        present = [words for words in calls["assert_contains"] if len(words) != 2]
+        absent = [words for words in calls["assert_lacks"] if len(words) < 3]
+        problems += [f"a call of assert_contains is given {len(words)} words, not a file and a text: "
+                     f"{shlex.join(words)}" for words in present]
+        problems += [f"a call of assert_lacks is given {len(words)} words, not a file, a message and a grep "
+                     f"argument: {shlex.join(words)}" for words in absent]
+        problems += unmatched("assert_contains", "PRESENT_SEARCHES",
+                              [(words[1], words[0]) for words in calls["assert_contains"] if len(words) == 2],
+                              list(PRESENT_SEARCHES), lambda search: f"the text {search[0]!r} in {search[1]}")
+        problems += unmatched("assert_lacks", "ABSENT_SEARCHES",
+                              [(words[-1], words[0], words[1]) for words in calls["assert_lacks"] if len(words) >= 3],
+                              [(text, path, message) for text, _, path, message in ABSENT_SEARCHES],
+                              lambda search: f"the text {search[0]!r} in {search[1]}, with the message {search[2]!r}")
+        self.assertEqual(problems, [], "the calls of step 4 do not match the lists of its searches:\n"
+                         + "\n".join(problems))
+
+    def test_the_call_reader_reads_only_calls_alone(self):
+        # (the lines of a script, the calls it holds, or None when the reader must refuse it): a call in a
+        # comment is no call, and a continued call and a call in a loop are read whole. A call inside a
+        # string, after an operator, in another compound command or in a command substitution is refused,
+        # as is a call that names a variable whose value the case does not hold.
+        prefix = "assert_contains() { :; }\nassert_lacks() { :; }\n"
+        for lines, expected in (
+                ("# assert_contains site/a b\n", {"assert_contains": [], "assert_lacks": []}),
+                ("assert_contains \\\n  site/a \"${dry_version}\"\n",
+                 {"assert_contains": [("site/a", "1.0.1")], "assert_lacks": []}),
+                ("for page in a b; do\n  assert_lacks \"${page}\" \"m ${page}\" -F x\ndone\n",
+                 {"assert_contains": [], "assert_lacks": [("a", "m a", "-F", "x"), ("b", "m b", "-F", "x")]}),
+                ("echo \"assert_contains site/a b\"\n", None),
+                ("true && assert_lacks site/a m b\n", None),
+                ("if true; then\n  assert_contains site/a b\nfi\n", None),
+                ("x=\"$(assert_contains site/a b)\"\n", None),
+                ("assert_contains site/a \"${unknown}\"\n", None)):
+            with self.subTest(lines=lines), tempfile.TemporaryDirectory() as name:
+                script = Path(name) / "script.sh"
+                script.write_text(prefix + lines, encoding="utf-8")
+                if expected is None:
+                    with self.assertRaises(UnreadCall):
+                        script_calls(canonical_script(script))
+                else:
+                    self.assertEqual(script_calls(canonical_script(script)), expected)
 
 
 class SignalCases(unittest.TestCase):

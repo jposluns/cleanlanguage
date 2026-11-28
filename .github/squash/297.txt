@@ -39,6 +39,16 @@ states both. Before, no case made assert_contains fail, so with its
 || fail replaced by || true the suite still passed; that gap is older
 than this pull request.
 
+It also gains the call case, which reads the calls of assert_contains
+and assert_lacks in the script through bash's own printing of its
+text, with no comment and each continued line joined, and requires
+them to match the 22 searches of the missing-text case and the 7 of
+the grep case, in number and in order, naming each call missing from a
+list and each entry with no call. A second case tests that reading.
+The docstring states both, with the call case's residual. The 7
+searches for a text that must be absent are now 1 list,
+ABSENT_SEARCHES, which the grep, match and call cases share.
+
 Its text case now compares PR-BODY.md and SQUASH-MSG at the top of the
 repository only when SQUASH-MSG ends its subject with (#290), as they
 are then the texts of PR 290; otherwise it skips each with a message
@@ -48,15 +58,15 @@ without the change.
 
 The searches for a text that must be present, assert_contains, the
 residual paragraph of the test and the messages the run fails with on a
-match are deliberately unchanged. The 2 cases for assert_contains test
-it as it is.
+match are deliberately unchanged. The 2 cases that run assert_contains
+test it as it is.
 
 .github/squash/297.txt holds this squash message.
 
 Checks, each run from the repository root:
 
 python3 -I tools/test-release-dry-run-refs.py exits 0 with
-"Ran 79 tests" and "OK (skipped=2)".
+"Ran 81 tests" and "OK (skipped=2)".
 
 bash -n tools/release-dry-run.sh exits 0.
 
@@ -75,3 +85,8 @@ since the run does not end at that search with its message.
 With || fail in assert_contains changed to || true, the missing-text
 case and the present-text grep case each fail in all 22 subtests, and
 no other case fails.
+
+With 1 assert_contains line added to the script, the call case fails,
+naming that call as missing from PRESENT_SEARCHES; with 1 assert_lacks
+line added, it fails, naming that call as missing from
+ABSENT_SEARCHES.
