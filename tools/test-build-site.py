@@ -1223,8 +1223,8 @@ SOURCE_REFUSALS = [
     # new a, where the parser reads the block inside the a. The value paragraph's own link is written as text, so no
     # a starts inside the a.
     ("an a around the value region", lambda root: (
-        edit(root, HOME, '<a href="{{base}}license/">free to use under CC BY-SA 4.0</a>',
-             "free to use under CC BY-SA 4.0"),
+        edit(root, HOME, '<a href="{{base}}license/">free to use under the Apache License 2.0</a>',
+             "free to use under the Apache License 2.0"),
         edit(root, HOME, VALUE_REGION, '<a href="{{base}}install/">' + VALUE_REGION),
         edit(root, HOME, VALUE_END, VALUE_END + "</a>")), "the region and the block each with exactly the ancestors"),
     ("a div around the value region", lambda root: (
@@ -2128,7 +2128,7 @@ def check_about_block(failures: list[str]) -> int:
         # A browser's adoption agency moves the block out of an a around the value region and the block, and its
         # label into a new a; no element may wrap either, the a, a details or any other.
         ("an a around the value region and the block", [
-            ('<a href="/license/">free to use under CC BY-SA 4.0</a>', "free to use under CC BY-SA 4.0"),
+            ('<a href="/license/">free to use under the Apache License 2.0</a>', "free to use under the Apache License 2.0"),
             (value, '<a href="/install/">' + value), (block, block + "</a>")], block_rule),
         ("an open details around the value region and the block",
             [(value, "<details open><summary>x</summary>" + value), (block, block + "</details>")], block_rule),
@@ -3213,8 +3213,8 @@ PIN_VERSION = "9.8.7"
 PIN_CHECKSUM = "0123456789abcdef" * 4
 PIN_DATE = "2000-01-02"
 VERIFY_PAGE_PIN = {
-    "placeholder": "8d07b3e5fabc9efedff2fa449322b604a3cce274110fbf383ac2d3eabf8887c6",
-    "published": "5a1197e156cb8d5f8fee89521d350099442f3e778908320d5926116f59e72a29",
+    "placeholder": "b84fb92e05584485e5b39c917f5c3ff43b4a80d7d6b3c2bc1b3b5b0bdd89c16f",
+    "published": "8597c4bb23612947480b21dcf8f9293768a131f47948ee8970fc2fcc00533992",
 }
 SITE_CSS_PIN = None
 PIN_PROCEDURE = ("if the change is intended, follow the update procedure at VERIFY_PAGE_PIN in tools/test-build-site.py: "

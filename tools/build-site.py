@@ -1357,7 +1357,7 @@ def promotion_metadata(config: dict, page: dict, date: str | None) -> list[str]:
         "name": full_title,
         "url": url,
         "description": description,
-        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
         "datePublished": published,
         "dateModified": date,
         "author": person,

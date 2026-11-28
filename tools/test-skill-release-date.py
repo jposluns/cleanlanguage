@@ -46,7 +46,7 @@ spec.loader.exec_module(srd)
 HEAD = "# Clean Language\n\n"
 VERSION = "Version: 1.0.15  \n"
 RELEASED = "Released: 2026-11-15  \n"
-TAIL = "Author: Jeff Posluns  \nLicence: CC BY-SA 4.0\n\nBody text.\n"
+TAIL = "Author: Jeff Posluns  \nLicence: Apache-2.0\n\nBody text.\n"
 VALID = HEAD + VERSION + RELEASED + TAIL
 
 # Stale copies of the key that the duplicate rule must still see.
