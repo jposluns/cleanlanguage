@@ -10,9 +10,9 @@
 .github/squash/279.txt	1	keep	still name CC BY-SA 4.0
 .github/squash/279.txt	1	keep	git grep -c -i -E 'BY-SA|ShareAlike|Creative Commons'
 .github/squash/279.txt	1	keep	name Creative Commons but not as this
-site-src/pages/license.html	1	keep	Releases up to and including 1.0.15 remain under
+site-src/pages/license.html	1	keep	<p>Releases up to and including 1.0.15 remain under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).</p>
 site-src/pages/license.html	1	keep	public domain or Creative Commons licences
 site/assets/baseline/LICENSE	3	keep	CREATIVE COMMONS
 site/assets/baseline/LICENSE	2	keep	Creative Commons
-site/license/index.html	1	keep	Releases up to and including 1.0.15 remain under
+site/license/index.html	1	keep	<p>Releases up to and including 1.0.15 remain under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).</p>
 site/license/index.html	1	keep	public domain or Creative Commons licences

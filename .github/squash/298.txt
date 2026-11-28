@@ -2,40 +2,48 @@ Move the remaining licence statements to Apache-2.0 (#298)
 
 Change every remaining statement of the project's licence to the Apache
 License 2.0, which LICENSE and NOTICE.md already carry. Releases up to
-and including 1.0.15 keep the licence they were released under, and the
-licence page now says so. The version stays 1.0.15; the next release
-carries the new licence.
+and including 1.0.15 keep the licence they were released under, and a
+paragraph of its own on the licence page now says so. The version stays
+1.0.15; the next release carries the new licence.
 
 The 2 plugin manifests now give the SPDX id Apache-2.0. The skill
-header and the 11k and 8k renderings carry the line
+header and the hand-maintained 11k and 8k renderings carry the line
 "Licence: Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0)",
-6 characters shorter than the old line, and the full download and its
-29k twin are regenerated from the skill. tools/build-site.py writes the
+6 characters shorter than the old line. tools/build-site.py writes the
 Apache URL as the JSON-LD licence of every page. The home page, the
-install page and the licence page description name the Apache License
-2.0.
+install page and the licence page description in site-src/site.json
+name the Apache License 2.0.
 
-The licence page is rewritten. Its heading names the licence, its
-summary gives the conditions and limits of the Apache License with the
-clause numbers read from LICENSE, and the separate AIQT summary is
-gone, since the AIQT material is under the same licence. Its scope
-paragraph states that releases up to and including 1.0.15 remain under
-the licence they were released under.
+The licence page is rewritten. Its heading names the licence. Its
+summary gives the grant, conditions and limits of sections 2 to 9 of
+LICENSE with their clause numbers, including the scope of the patent
+licence, the risk that a user takes on, the exceptions to the liability
+limit, and the section 9 condition to indemnify, defend and hold each
+contributor harmless. The separate AIQT summary is gone, since the AIQT
+material is under the same licence. The 1.0.15 statement is a paragraph
+on a line of its own.
 
-Every content page's modified date moves to 2026-11-28, since each
-page's JSON-LD changed. The generators rewrite the downloads, the
-recorded skill source hash, the 17 content pages and the sitemap; no
-generated file is edited by hand.
+Every content page's modified date in site-src/site.json moves to
+2026-11-28, since each page's JSON-LD changed. The generators rebuild
+the full download and its 29k twin, the recorded skill source hash, the
+17 content pages and the sitemap; no generated file is edited by hand.
 
 tools/licence-names-allowlist.tsv loses its 35 unit-2 and unit-3 rows,
 whose 47 lines no longer name a licence term, and gains 1 keep row for
-the 1.0.15 sentence in the licence page source and 1 for its generated
-copy. The gate now finds 14 lines in 6 files, each claimed by a keep
-row.
+the 1.0.15 paragraph in the licence page source and 1 for its generated
+copy. The marker of each new row is that whole paragraph, so neither
+row claims a line that also holds the page's scope statement. The gate
+now finds 14 lines in 6 files, each claimed by a keep row.
 
 The test fixtures that copy the changed text follow it: the skill
-header tail in tools/test-skill-release-date.py, the home page anchor
-in tools/test-build-site.py, and the 2 digests of VERIFY_PAGE_PIN in
-tools/test-build-site.py. With the old licence URL put back, each new
-verify page rendering hashes to its old pin, so the licence URL is the
-only change to that page.
+header tail in tools/test-skill-release-date.py and the home page
+anchor in tools/test-build-site.py. The 2 digests of VERIFY_PAGE_PIN in
+tools/test-build-site.py are updated. With the old licence URL put
+back, each new pinned rendering of the verify page hashes to its old
+pin, so the licence URL is the only change to those renderings. They
+set every modified date to a fixed test date, so they leave out the 2
+modified dates that the committed verify page also changes.
+
+.github/squash/298.txt holds this message. To check the change, run
+tools/run_all_checks.sh, python3 -I tools/check-licence-names.py and
+python3 -I tools/check-licence-names.py --list.
