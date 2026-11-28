@@ -79,9 +79,9 @@ holds a PR-BODY.md and no SQUASH-MSG and requires exactly that message.
 
 The searches for a text that must be present, assert_contains, the
 residual paragraph of the test and the messages the run fails with on a
-match are deliberately unchanged. The 2 cases that run assert_contains
-test it as it is, and the sitemap case tests the sitemap searches as
-they are.
+match are deliberately unchanged. The 2 cases that make assert_contains
+fail, the missing-text case and the present-text grep case, test it as
+it is, and the sitemap case tests the sitemap searches as they are.
 
 .github/squash/297.txt holds this squash message.
 
