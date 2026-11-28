@@ -3,7 +3,8 @@ Fail release dry run on a grep error and state lazy-fetch failure (#297)
 The header of tools/release-dry-run.sh now states that, with lazy
 fetching turned off, a git call of the dry run that needs an object
 missing from a partial clone, such as the git show that reads the
-version at HEAD, fails the run where a fetch would have let it go on
+version at HEAD, fails the run where a fetch would have let it go on,
+so that such a failure is read as that rule at work, not as a fault
 (TODO 314).
 
 The 7 searches of step 4 for a text that must be absent, 3 in each of
@@ -17,11 +18,12 @@ tools/test-release-dry-run-refs.py gains the grep case, which makes a
 grep stand-in exit 2 on each of those 7 searches in turn and requires
 the run to fail there with the script's message; the docstring states
 it. Its skip message for a missing .github/squash/290.txt now names
-every check it skips (TODO 316), and its skip message for a missing
-PR-BODY.md or SQUASH-MSG names exactly the checks skipped for that
-text. Each skip message of the text case says that every text the case
-does not skip is compared, which stays true when another text is
-skipped in the same run.
+every check it skips, since it named only the comparison of copies
+and not the other checks that the file is left out of (TODO 316), and
+its skip message for a missing PR-BODY.md or SQUASH-MSG names exactly
+the checks skipped for that text. Each skip message of the text case
+says that every text the case does not skip is compared, which stays
+true when another text is skipped in the same run.
 
 It also gains the match case, in which a grep stand-in, on each of
 those 7 searches in turn, plants the text searched for in the file
@@ -30,24 +32,39 @@ with exactly the message of that search. The docstring states it. No
 other case makes 1 of those searches find its text.
 
 It also gains the missing-text case and the present-text grep case.
-Step 4 makes 22 searches for a text that must be present, at its 19
-lines that call assert_contains. On each of those 22 searches in turn,
-a grep stand-in removes every line that the search matches before it
-runs grep, in the first case, or exits 2, in the second; the run must
-fail there with exactly the message of that search. The docstring
-states both. Before, no case made assert_contains fail, so with its
-|| fail replaced by || true the suite still passed; that gap is older
-than this pull request.
+Step 4 makes 22 searches for a text that must be present through
+assert_contains, at its 19 lines that call it. On each of those 22
+searches in turn, a grep stand-in removes every line that the search
+matches before it runs grep, in the first case, or exits 2, in the
+second; the run must fail there with exactly the message of that
+search. The docstring states both. Before, no case made
+assert_contains fail, so with its || fail replaced by || true the
+suite still passed; that gap is older than this pull request.
+
+It also gains the sitemap case, for the 4 other searches of step 4 for
+a text that must be present, which read the entry of each of the 2
+pages in site/sitemap.xml and require it to name the dry run's date as
+its lastmod, without assert_contains. On the read of each page's entry
+in turn, a grep stand-in rewrites the stamped sitemap without that
+entry, or with the seed date as its lastmod, and then runs grep; the
+run must fail at the search that the change defeats with exactly the
+script's message for that page. The docstring states it. Before, no
+case made those searches fail, so with their || fail replaced by
+|| true the suite still passed; that gap is older than this pull
+request too.
 
 It also gains the call case, which reads the calls of assert_contains
 and assert_lacks in the script through bash's own printing of its
 text, with no comment and each continued line joined, and requires
 them to match the 22 searches of the missing-text case and the 7 of
 the grep case, in number and in order, naming each call missing from a
-list and each entry with no call. A second case tests that reading.
-The docstring states both, with the call case's residual. The 7
-searches for a text that must be absent are now 1 list,
-ABSENT_SEARCHES, which the grep, match and call cases share.
+list and each entry with no call, so that a call added to step 4 or
+removed from it without its entry fails the suite instead of going
+untested. A second case tests that reading, so that a call that the
+case cannot read fails it instead of being missed. The docstring
+states both, with the call case's residual. The 7 searches for a text
+that must be absent are now 1 list, ABSENT_SEARCHES, which the grep,
+match and call cases share, so that the 3 cannot drift apart.
 
 Its text case now compares PR-BODY.md and SQUASH-MSG at the top of the
 repository only when SQUASH-MSG ends its subject with (#290), as they
@@ -63,14 +80,15 @@ holds a PR-BODY.md and no SQUASH-MSG and requires exactly that message.
 The searches for a text that must be present, assert_contains, the
 residual paragraph of the test and the messages the run fails with on a
 match are deliberately unchanged. The 2 cases that run assert_contains
-test it as it is.
+test it as it is, and the sitemap case tests the sitemap searches as
+they are.
 
 .github/squash/297.txt holds this squash message.
 
 Checks, each run from the repository root:
 
 python3 -I tools/test-release-dry-run-refs.py exits 0 with
-"Ran 82 tests" and "OK (skipped=2)".
+"Ran 83 tests" and "OK (skipped=2)".
 
 bash -n tools/release-dry-run.sh exits 0.
 
@@ -89,6 +107,10 @@ since the run does not end at that search with its message.
 With || fail in assert_contains changed to || true, the missing-text
 case and the present-text grep case each fail in all 22 subtests, and
 no other case fails.
+
+With || fail in the sitemap loop of step 4 changed to || true, the
+sitemap case fails in all 4 subtests; with its search for the lastmod
+removed, it fails in the 2 subtests that change a lastmod.
 
 With 1 assert_contains line added to the script, the call case fails,
 naming that call as missing from PRESENT_SEARCHES; with 1 assert_lacks

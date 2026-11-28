@@ -255,9 +255,11 @@ search, and record nothing after it other than the exit cleanup's git worktree r
 each of its runs among the git calls and, when it is given exactly -q, the text and the file that the
 run names, first removes from that file every line that the search matches, which it requires grep to
 have found before and to find no longer, and then runs grep, which exits 1. Step 4 makes 22 searches
-for a text that must be present, through its 19 lines that call assert_contains, 3 of them in loops
-that run twice: 5 in site/_redirects, 6 in the install page, 7 in the verify page and 2 each in
-site-src/release.json and site-src/site.json. The 22 runs name, in turn, each of those 22 searches.
+for a text that must be present through assert_contains, at its 19 lines that call it, 3 of them in
+loops that run twice: 5 in site/_redirects, 6 in the install page, 7 in the verify page and 2 each in
+site-src/release.json and site-src/site.json. Its 4 searches in site/sitemap.xml do not run through
+assert_contains, and the sitemap case covers them. The 22 runs name, in turn, each of those 22
+searches.
 Each run must fail with exit 1 at that search, after the version line, with exactly the script's
 message for that search, which names the file and the text, and record nothing after it other than
 the exit cleanup's git worktree remove.
@@ -268,6 +270,18 @@ when it is given exactly -q, the text and the file that the run names, and other
 22 runs name, in turn, each of the 22 searches of the missing-text case. Since assert_contains reads
 any exit status of grep other than 0 as a failure, each run must fail in the same way as in the
 missing-text case, with the same message.
+
+1 more case, the sitemap case, covers the 4 searches of step 4 in site/sitemap.xml, 2 for each of the
+2 pages: a grep -A1 that reads the page's entry, the line that names its address and the line after
+it, and a grep -q that requires that entry to name the dry run's date as its lastmod. It runs the dry
+run with a grep stand-in, first on PATH, that records each of its runs among the git calls and, when
+it is given exactly -A1, the line that names the address of the page that the run names and
+site/sitemap.xml, first requires that file to be the stamped sitemap, then rewrites it without that
+page's entry or with the seed date as that entry's lastmod, and then runs grep. The 4 runs name, in
+turn, each page with each of those 2 changes. Each run must fail with exit 1 at the search that the
+change defeats, the read of the entry or the search for its lastmod, after the version line, with
+exactly the script's message for that page, and record nothing after it other than the exit
+cleanup's git worktree remove.
 
 1 more case, the call case, reads the calls of assert_contains and assert_lacks in the script's text
 and requires them to match the 22 searches of the missing-text case and the 7 searches of the grep
@@ -488,8 +502,9 @@ SUCCESS = "release-dry-run: every step, gate, and assertion passed for v1.0.1 (n
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 # The checksum of the archive that the packager's stand-in builds for version 1.0.1.
 DRY_CHECKSUM = hashlib.sha256(b"archive of 1.0.1\n").hexdigest()
-# (the text, the file searched): the 22 searches for a text that must be present that step 4 makes, in
-# order, through its 19 lines that call assert_contains, 3 of them in loops that run twice.
+# (the text, the file searched): the 22 searches for a text that must be present that step 4 makes
+# through assert_contains, in order, at its 19 lines that call it, 3 of them in loops that run twice.
+# Its 4 searches in site/sitemap.xml, made without assert_contains, are the sitemap case's.
 PRESENT_SEARCHES = (
     ("releases/download/v1.0.1/cleanlanguage-1.0.1.zip", "site/_redirects"),
     ("cleanlanguage-1.0.1.zip", "site/install/index.html"),
@@ -1805,6 +1820,60 @@ class FailClosedCases(unittest.TestCase):
                 self.assertEqual(last_line(err), message,
                                  f"the run did not end with exactly the message of that search\n{err}")
                 self.assert_ends_at(wrapper, lambda event: event == f"grep -q {text} {path}")
+
+    def test_a_sitemap_entry_that_is_missing_or_not_stamped_fails(self):
+        # Step 4 also checks site/sitemap.xml outside assert_contains: for each of the 2 pages it reads the
+        # entry, the line that names the page's address and the line after it, and requires that entry's
+        # lastmod to name the dry run's date. On the read of 1 page's entry, a grep stand-in first rewrites
+        # the stamped sitemap without that entry, or with the seed date as its lastmod, and then runs grep.
+        # The script must stop there with its message for that page, not go on.
+        real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real, "no grep on PATH")
+        pages = ("install", "verify")
+
+        def sitemap(dates: dict) -> str:
+            return "".join(f"<loc>https://cleanlanguage.ai/{page}/</loc>\n<lastmod>{dates[page]}</lastmod>\n"
+                           for page in pages if page in dates)
+        stamped = sitemap({page: DRY_DATE for page in pages})
+        lastmod = f"grep -q <lastmod>{DRY_DATE}</lastmod>"
+        for page in pages:
+            for part in ("entry", "lastmod"):
+                with self.subTest(page=page, part=part), tempfile.TemporaryDirectory() as name:
+                    fixture = Fixture(Path(name))
+                    wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                    loc = f"<loc>https://cleanlanguage.ai/{page}/</loc>"
+                    dates = {other: DRY_DATE for other in pages if other != page}
+                    if part == "lastmod":
+                        dates[page] = "2020-01-01"
+                    (wrapper / "stamped").write_text(stamped, encoding="utf-8")
+                    (wrapper / "changed").write_text(sitemap(dates), encoding="utf-8")
+                    changed_in = wrapper / "changed-in"
+                    (wrapper / "grep").write_text(
+                        "#!/bin/sh\n"
+                        f"printf 'grep %s\\n' \"$*\" >> {shlex.quote(str(wrapper / 'events'))}\n"
+                        f"if [ \"$#\" -eq 3 ] && [ \"$1\" = -A1 ] && [ \"$2\" = {shlex.quote(loc)} ] "
+                        "&& [ \"$3\" = site/sitemap.xml ]; then\n"
+                        f"  cmp -s {shlex.quote(str(wrapper / 'stamped'))} \"$3\" || exit 3\n"
+                        f"  cat {shlex.quote(str(wrapper / 'changed'))} > \"$3\" || exit 3\n"
+                        f"  printf '%s\\n' \"$3\" >> {shlex.quote(str(changed_in))}\n"
+                        "fi\n"
+                        f"exec {shlex.quote(real)} \"$@\"\n", encoding="utf-8")
+                    (wrapper / "grep").chmod(0o755)
+                    code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                    self.assertEqual(changed_in.read_text(encoding="utf-8").splitlines() if changed_in.exists() else [],
+                                     ["site/sitemap.xml"], "the stand-in did not rewrite the stamped sitemap once")
+                    message = f"release-dry-run: the sitemap lastmod for /{page}/ was not stamped to {DRY_DATE}"
+                    self.assert_stops(code, out, err, message, True)
+                    self.assertEqual(last_line(err), message,
+                                     f"the run did not end with exactly the message of that page\n{err}")
+                    read = [False]
+
+                    def failing(event: str) -> bool:
+                        if read[0]:
+                            return event == lastmod
+                        read[0] = event == f"grep -A1 {loc} site/sitemap.xml"
+                        return read[0] and part == "entry"
+                    self.assert_ends_at(wrapper, failing)
 
 
 # The 2 functions of step 4 whose calls the call case reads.
