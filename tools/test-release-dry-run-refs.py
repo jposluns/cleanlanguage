@@ -2414,28 +2414,28 @@ class RepeatedTextCases(unittest.TestCase):
                                  f"{COMMITTED} is missing from a folder that holds .git, as a checkout does")
                 self.skipTest(f"{COMMITTED} is not in this folder, which holds no .git, so it is left out of the "
                               "repeated blocks, the repeated sentences, the check for changed copies and the byte "
-                              "comparison of the 2 squash messages; every other text is compared")
+                              "comparison of the 2 squash messages; every text that this case does not skip is "
+                              "compared")
         # PR-BODY.md and SQUASH-MSG at the top are the texts of PR 290 only when SQUASH-MSG ends its subject
         # with OWN_SUBJECT_END; a review export of a later pull request holds that pull request's texts there.
         subject = SQUASH_MESSAGE.read_text(encoding="utf-8").split("\n", 1)[0] if SQUASH_MESSAGE.is_file() else None
         for place, path in EXPORTED.items():
+            checks = ("the repeated blocks, the repeated sentences, the check for changed copies and the byte "
+                      "comparison of the 2 squash messages" if place == "SQUASH-MSG" else
+                      "the repeated blocks, the repeated sentences and the check for changed copies")
             if path.is_file() and subject is not None and subject.endswith(OWN_SUBJECT_END):
                 texts[place] = path.read_text(encoding="utf-8")
             elif path.is_file():
-                checks = ("the repeated blocks, the repeated sentences, the check for changed copies and the byte "
-                          "comparison of the 2 squash messages" if place == "SQUASH-MSG" else
-                          "the repeated blocks, the repeated sentences and the check for changed copies")
                 reason = ("is missing" if subject is None else
                           f"does not end its subject with {OWN_SUBJECT_END}")
                 with self.subTest(text=place):
                     self.skipTest(f"{place} at the top of the repository is not a text of PR 290, since SQUASH-MSG "
-                                  f"there {reason}, so it is left out of {checks}; every other text is compared")
+                                  f"there {reason}, so it is left out of {checks}; every text that this case does "
+                                  "not skip is compared")
             else:
                 with self.subTest(text=place):
                     self.skipTest(f"{place} is not at the top of the repository, as in a checkout, so it is left "
-                                  "out of the repeated blocks, the repeated sentences, the check for changed copies "
-                                  "and, for SQUASH-MSG, the byte comparison of the 2 squash messages; every other "
-                                  "text is compared")
+                                  f"out of {checks}; every text that this case does not skip is compared")
         for name, source_text, first, last, copies in REPEATED:
             with self.subTest(block=name):
                 stated = repeated_block(texts[source_text], first, last)

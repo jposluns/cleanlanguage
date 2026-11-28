@@ -17,7 +17,11 @@ tools/test-release-dry-run-refs.py gains the grep case, which makes a
 grep stand-in exit 2 on each of those 7 searches in turn and requires
 the run to fail there with the script's message; the docstring states
 it. Its skip message for a missing .github/squash/290.txt now names
-every check it skips, as the sibling message does (TODO 316).
+every check it skips (TODO 316), and its skip message for a missing
+PR-BODY.md or SQUASH-MSG names exactly the checks skipped for that
+text. Each skip message of the text case says that every text the case
+does not skip is compared, which stays true when another text is
+skipped in the same run.
 
 Its text case now compares PR-BODY.md and SQUASH-MSG at the top of the
 repository only when SQUASH-MSG ends its subject with (#290), as they
