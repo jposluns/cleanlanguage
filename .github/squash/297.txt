@@ -54,7 +54,11 @@ repository only when SQUASH-MSG ends its subject with (#290), as they
 are then the texts of PR 290; otherwise it skips each with a message
 that names every check it skips, so a review export of a later pull
 request no longer fails it. The new export case pins this and fails
-without the change.
+without the change. When SQUASH-MSG is missing, the message for
+PR-BODY.md says that it cannot be identified as a text of PR 290, not
+that it is not one, and the docstring says the same. The new
+unidentified-description case runs the text case alone in a folder that
+holds a PR-BODY.md and no SQUASH-MSG and requires exactly that message.
 
 The searches for a text that must be present, assert_contains, the
 residual paragraph of the test and the messages the run fails with on a
@@ -66,7 +70,7 @@ test it as it is.
 Checks, each run from the repository root:
 
 python3 -I tools/test-release-dry-run-refs.py exits 0 with
-"Ran 81 tests" and "OK (skipped=2)".
+"Ran 82 tests" and "OK (skipped=2)".
 
 bash -n tools/release-dry-run.sh exits 0.
 
@@ -90,3 +94,7 @@ With 1 assert_contains line added to the script, the call case fails,
 naming that call as missing from PRESENT_SEARCHES; with 1 assert_lacks
 line added, it fails, naming that call as missing from
 ABSENT_SEARCHES.
+
+With the message for PR-BODY.md and a missing SQUASH-MSG put back to
+saying that it is not a text of PR 290, the unidentified-description
+case fails.

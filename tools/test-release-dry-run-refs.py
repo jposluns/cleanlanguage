@@ -403,16 +403,23 @@ PR-BODY.md and SQUASH-MSG are not committed, so a checkout lacks them. A folder 
 that says so and names every check it skips, and a folder that lacks PR-BODY.md or SQUASH-MSG skips
 each missing one in the same way. A review export of a later pull request holds that pull request's
 texts as PR-BODY.md and SQUASH-MSG, so the case compares each of these 2 that the folder holds only
-when SQUASH-MSG ends its subject with (#290); when SQUASH-MSG ends its subject otherwise or is
-missing, it skips each of them that the folder holds in a subtest that says it is not a text of
-PR 290 and names every check it skips, so a folder that lacks SQUASH-MSG skips its PR-BODY.md too.
-The case compares every text that it does not skip. It reads only the script's comment lines, and the
-call case is the only other case that reads the script's text.
+when SQUASH-MSG ends its subject with (#290). When SQUASH-MSG ends its subject otherwise, it skips
+each of them in a subtest that says it is not a text of PR 290 and names every check it skips. When
+SQUASH-MSG is missing, the case has no subject by which to tell whose text PR-BODY.md is, so it
+skips a PR-BODY.md that the folder holds in a subtest that says it cannot be identified as a text of
+PR 290 and names every check it skips. The case compares every text that it does not skip. It reads
+only the script's comment lines, and the call case is the only other case that reads the script's
+text.
 
 1 more case, the export case, runs the text case alone in a temporary folder that holds only copies
 of the script and the test, with a PR-BODY.md and a SQUASH-MSG that repeat none of the texts. The run
-must pass, skipping both with that message, when the subject of SQUASH-MSG ends with (#291), and
-fail on them when it ends with (#290).
+must pass, skipping both with the message that each is not a text of PR 290, when the subject of
+SQUASH-MSG ends with (#291), and fail on them when it ends with (#290).
+
+1 more case, the unidentified-description case, runs the text case alone in the same way, in a
+folder that holds a PR-BODY.md and no SQUASH-MSG. The run must pass and skip PR-BODY.md with exactly
+the message for a missing SQUASH-MSG, and its output must not say that PR-BODY.md is not a text of
+PR 290.
 
 Every git and bash process runs with a fixed environment: HOME and TMPDIR in the temporary folder,
 the global and system git configuration pointed at the null device, the commit identity and the
@@ -2845,13 +2852,17 @@ class RepeatedTextCases(unittest.TestCase):
                       "the repeated blocks, the repeated sentences and the check for changed copies")
             if path.is_file() and subject is not None and subject.endswith(OWN_SUBJECT_END):
                 texts[place] = path.read_text(encoding="utf-8")
+            elif path.is_file() and subject is None:
+                # A missing SQUASH-MSG says nothing about whose text PR-BODY.md is.
+                with self.subTest(text=place):
+                    self.skipTest(f"{place} at the top of the repository cannot be identified as a text of PR 290, "
+                                  f"since SQUASH-MSG there is missing, so it is left out of {checks}; every text "
+                                  "that this case does not skip is compared")
             elif path.is_file():
-                reason = ("is missing" if subject is None else
-                          f"does not end its subject with {OWN_SUBJECT_END}")
                 with self.subTest(text=place):
                     self.skipTest(f"{place} at the top of the repository is not a text of PR 290, since SQUASH-MSG "
-                                  f"there {reason}, so it is left out of {checks}; every text that this case does "
-                                  "not skip is compared")
+                                  f"there does not end its subject with {OWN_SUBJECT_END}, so it is left out of "
+                                  f"{checks}; every text that this case does not skip is compared")
             else:
                 with self.subTest(text=place):
                     self.skipTest(f"{place} is not at the top of the repository, as in a checkout, so it is left "
@@ -2914,6 +2925,27 @@ class RepeatedTextCases(unittest.TestCase):
                     self.assertEqual(result.returncode, 1, result.stderr)
                     self.assertIn("PR-BODY.md holds no paragraph that starts with", result.stderr)
                     self.assertIn("SQUASH-MSG holds the sentence 0 times", result.stderr)
+
+    def test_a_description_without_squash_msg_cannot_be_identified(self):
+        # The text case runs alone in a folder that holds only the script, the test and a PR-BODY.md, with no
+        # SQUASH-MSG. It must pass, skipping PR-BODY.md with exactly the message for that state, which does not
+        # say whose text PR-BODY.md is.
+        case = "RepeatedTextCases.test_each_repeated_text_is_the_same_in_every_text_that_holds_it"
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            (root / "tools").mkdir()
+            shutil.copyfile(DRY_RUN, root / "tools" / DRY_RUN.name)
+            shutil.copyfile(__file__, root / "tools" / Path(__file__).name)
+            (root / "PR-BODY.md").write_text("A text that repeats none of the texts.\n", encoding="utf-8")
+            result = subprocess.run([sys.executable, "-I", str(root / "tools" / Path(__file__).name), case],
+                                    cwd=root, capture_output=True, text=True, timeout=120, start_new_session=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            expected = ("PR-BODY.md at the top of the repository cannot be identified as a text of PR 290, since "
+                        "SQUASH-MSG there is missing, so it is left out of the repeated blocks, the repeated "
+                        "sentences and the check for changed copies; every text that this case does not skip is "
+                        "compared")
+            self.assertIn(f"(text='PR-BODY.md') ... skipped {expected!r}", result.stderr)
+            self.assertNotIn("is not a text of PR 290", result.stderr)
 
 
 if __name__ == "__main__":
