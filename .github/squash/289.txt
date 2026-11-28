@@ -52,11 +52,12 @@ message lists none of them.
   an alias holds as a name that it binds, but a name that is read, a
   type comment and the fields of UNBOUND_FIELDS, and of an import only
   the name that each alias binds, so it fails closed and finds a type
-  parameter. Hold it with SECOND_BINDINGS, 26 sources that each bind
+  parameter. Hold it with SECOND_BINDINGS, 32 sources that each bind
   or declare REQUESTED_FILES 1 more time, a nonlocal statement, a
   dotted import, a from import, an augmented and an annotated
-  assignment, an async for, an async with and a type alias among
-  them, in each of which it must
+  assignment, an async for, an async with, a type alias and a name
+  inside each kind of unpacking target among them, in each of which
+  it must
   find the name exactly 2 times, and with LINE_BINDINGS, 17 sources,
   each with the lines at which it must find the name: 14 sources with
   a 2nd or 3rd binding on the line of a binding, by each kind of node
@@ -80,19 +81,31 @@ message lists none of them.
   and the digest that READER_SHA256 records.
 - Add control_problems(): with a name of the test rebound to a
   stand-in for 1 call, each rule of capture_problems(),
-  pin_value_problems() and scope_sentence_problems() that its
-  docstring lists must make that check fail, each part of the
+  pin_value_problems(), scope_sentence_problems() and
+  reader_pin_problems() that its docstring lists must make that check
+  fail, each part of the
   shared-line layout and of the reflowed layout included, each
   broken alone by its own stand-ins, and both parts of the shared-line
   layout broken together, so an edit that removes such a rule from its
   check alone fails. binding_sites() stand-ins that find each binding
-  2 times, the 1st binding of each name 1 more time or each binding 1
-  line lower tell the exact rules of SECOND_BINDINGS and LINE_BINDINGS
-  from another count, from a bound and from a count of lines. Reader
-  pin stand-ins that find no problem, give each problem 2 times or
-  name another line and another digest hold the rules of exactly 1
-  problem of GATE_BINDINGS and of the replacements, with its lines and
-  its digest.
+  2 times, the 1st binding of each name 1 more time, only the 1st
+  binding of each name or each binding 1 line lower tell the exact
+  rules of SECOND_BINDINGS and LINE_BINDINGS from another count, from
+  a bound and from a count of lines, and 1 that reads no name inside
+  an unpacking target holds each of the 6 sources that bind the name
+  inside one. Reader pin stand-ins that find no problem, give each
+  problem 2 times, name another line and another digest, name another
+  2nd line or name another recorded digest hold the rules of exactly 1
+  problem of GATE_BINDINGS and of the replacements, with each of its
+  lines and both of its digests. Built gates given a 2nd statement of
+  REQUESTED_FILES, with a reader pin that finds no problem, hold the
+  layout check's rule of exactly 1 statement for each name.
+  READER_NAMES, READER_GLOBALS and READER_SHA256 written with 1 name
+  more or 1 fewer, the gate with a star import added, and a loaded
+  gate whose redirect_problems() is a function with another code
+  object or other globals hold the reader pin's checks of the derived
+  names, of the names of READER_SHA256, of a star import and of each
+  function's binding.
   The rules of the span and of the restore are held by those checks as
   they run. An edit of a check and of its control together rests on
   review (residual 4).

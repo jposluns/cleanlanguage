@@ -114,7 +114,8 @@ The test holds the code of the gate by 2 layers.
    it spans 3 lines with a comment after it, each comment kept, and each
    built gate in that layout, each part of it checked apart; that
    binding_sites() finds a 2nd binding by each source of SECOND_BINDINGS,
-   and finds each binding of each source of LINE_BINDINGS at its line,
+   a name inside each kind of unpacking target included, and finds each
+   binding of each source of LINE_BINDINGS at its line,
    for each kind of node that binds or declares a name a source that
    binds it 2 or 3 times on 1 line included; and that, on the committed
    gate, the reader pin fails by its binding check for each source of
@@ -122,8 +123,9 @@ The test holds the code of the gate by 2 layers.
    statement or by a later statement that leaves 1 statement at the top
    level that binds it and its value as they were. control_problems()
    fails unless each
-   rule of capture_problems(), pin_value_problems() and
-   scope_sentence_problems() that its docstring lists makes its check
+   rule of capture_problems(), pin_value_problems(),
+   scope_sentence_problems() and reader_pin_problems() that its docstring
+   lists makes its check
    fail on a stand-in that breaks that rule; the rules of the span and of
    the restore are held by those checks as they run. The pin holds the
    values that a reviewed gate defines in ordinary code. A value
@@ -3435,7 +3437,9 @@ PIN_NEIGHBOURS = ("LOADED_SEGMENTS", "REDIRECT_TARGETS")
 # annotated assignment, an assignment inside an if or an assignment expression, a type alias, a name deleted, an
 # except handler, a match capture, a match star and the rest of a mapping pattern, a global and a nonlocal
 # statement, a def, an async def and a class inside an if, an import with an asname, a dotted import and a from
-# import inside an if, a parameter, and a type parameter of each of its 3 kinds.
+# import inside an if, a parameter, a type parameter of each of its 3 kinds, and a name stored inside each kind of
+# unpacking target: a tuple, a list and a starred target of an assignment, and a tuple target of a for, of a with and
+# of a del statement, so that a binding_sites() that stops reading the names of any 1 of these targets fails.
 SECOND_BINDINGS = ("for {name} in ():\n    pass\n", "with open('.') as {name}:\n    pass\n",
                    "if True:\n    {name} = 1\n", "del {name}\n", "({name} := 1)\n",
                    "try:\n    pass\nexcept Exception as {name}:\n    pass\n",
@@ -3448,7 +3452,10 @@ SECOND_BINDINGS = ("for {name} in ():\n    pass\n", "with open('.') as {name}:\n
                    "def qz({name}):\n    pass\n", "def qz[{name}]():\n    pass\n", "def qz[*{name}]():\n    pass\n",
                    "def qz[**{name}]():\n    pass\n", "{name} += ()\n", "{name}: tuple = ()\n",
                    "async def qz():\n    async for {name} in qy:\n        pass\n",
-                   "async def qz():\n    async with qy as {name}:\n        pass\n", "type {name} = tuple\n")
+                   "async def qz():\n    async with qy as {name}:\n        pass\n", "type {name} = tuple\n",
+                   "qz, {name} = 1, 2\n", "[{name}] = [1]\n", "*{name}, = ()\n",
+                   "for (qz, {name}) in ():\n    pass\n", "with open('.') as (qz, {name}):\n    pass\n",
+                   "del (qz, {name})\n")
 # Check 7: sources, each with the lines at which binding_sites() must find {name} in it, so that it records the line
 # of each node that binds or declares it. 14 sources bind {name} 2 or 3 times on 1 line, so that each kind of node
 # that binds or declares a name on 1 line does so on a line where binding_sites() has already found {name}, as
@@ -3904,10 +3911,11 @@ def scope_sentence_problems(source: str | None = None) -> list[str]:
 
 
 def control_problems() -> list[str]:
-    """A problem unless each rule below of capture_problems(), pin_value_problems() and scope_sentence_problems() makes
-    that check fail on a stand-in that breaks the rule, so that an edit that removes 1 of these rules from its check,
-    and from nothing else, fails here. Each stand-in is a name of this module rebound for 1 call and restored after it,
-    or a source given to scope_sentence_problems(). A problem unless capture_problems() gives:
+    """A problem unless each rule below of capture_problems(), pin_value_problems(), scope_sentence_problems() and
+    reader_pin_problems() makes that check fail on a stand-in that breaks the rule, so that an edit that removes 1 of
+    these rules from its check, and from nothing else, fails here. Each stand-in is a name of this module rebound for 1
+    call and restored after it, or a source given to scope_sentence_problems() or to reader_pin_problems(). A problem
+    unless capture_problems() gives:
     with pin_value() rebound to a stand-in that reads each of the 11 kinds by its name when it is called, a problem for
     an instance of each name's stand-in (re.Pattern, types.ModuleType, REPO_ROOT, str, bytes, int, float, bool, tuple,
     list and dict); with 1 stand-in that writes a real value otherwise while any of the 11 names is rebound, a problem
@@ -3921,13 +3929,20 @@ def control_problems() -> list[str]:
     kind of the 3 tuples that the committed FINAL_KINDS names, whose bare subclass cannot be made, for int, whose
     subclass can, for slice, which is in none of the 3 tuples, and for map, whose bare subclass cannot be made with no
     arguments; with binding_sites() rebound to a stand-in that finds no binding, to 1 that finds each binding 2
-    times and to 1 that finds the 1st binding of each name 1 more time, a problem for each of the 26 sources of
+    times and to 1 that finds the 1st binding of each name 1 more time, a problem for each of the 32 sources of
     SECOND_BINDINGS and for each of the 17 sources of LINE_BINDINGS; with binding_sites() rebound to a stand-in that
-    finds each binding 1 line lower, a problem for each of the 17 sources of LINE_BINDINGS; with
+    finds only the 1st binding of each name, a problem for each of the 32 sources of SECOND_BINDINGS and for each of
+    the 15 sources of LINE_BINDINGS that give more than 1 line; with binding_sites() rebound to a stand-in that
+    finds each binding 1 line lower, a problem for each of the 17 sources of LINE_BINDINGS; with binding_sites()
+    rebound to a stand-in that reads no name inside a tuple, a list or a starred target, a problem for each of the 6
+    sources of SECOND_BINDINGS that bind PIN_NAME inside such a target, each written here; with
     reader_pin_problems() rebound to a stand-in that finds no problem, to 1 that gives each problem 2 times and to 1
     that names line 0 before the lines and another digest in each problem, a problem for each of the 6 sources of
-    GATE_BINDINGS, with the 2nd of them a problem for each of the 2 replacements on each of the 3 base gates, and
-    with the 3rd a problem for PIN_PLAIN on each of the 3 base gates; with both builders rebound to stand-ins that
+    GATE_BINDINGS, with the 1st and the 2nd of them a problem for each of the 2 replacements on each of the 3 base
+    gates, and with the 3rd a problem for PIN_PLAIN on each of the 3 base gates; with reader_pin_problems() rebound
+    to a stand-in that names the 2nd of the lines 1 line lower, a problem for each of the 6 sources of GATE_BINDINGS,
+    and to 1 that puts 0 before the digest that READER_SHA256 records, a problem for PIN_PLAIN on each of the 3 base
+    gates; with both builders rebound to stand-ins that
     return their source unchanged, a problem for each built base gate, which lacks the layout of its builder; with 1
     builder at a time rebound to a stand-in that
     changes the result of the builder so that it breaks exactly 1 of the 2 parts of its layout, 5 stand-ins for the
@@ -3940,11 +3955,22 @@ def control_problems() -> list[str]:
     be built; with GATE_BYTES rebound to the gate with a 2nd statement of PIN_NAME after it,
     a problem that the committed gate binds PIN_NAME by 2 statements; with both builders rebound to stand-ins that add
     a binding of LOADED_SEGMENTS after the result of the builder, a problem that each built base gate is no faithful
-    stand-in; and with PIN_SUBCLASS rebound to PIN_PLAIN and PIN_PLAIN to PIN_PLAIN with a comment after it, a problem
+    stand-in; with both builders rebound to stand-ins that add a 2nd statement of PIN_NAME after the result of the
+    builder, and reader_pin_problems() to 1 that finds no problem, a problem for each built base gate that it does not
+    bind each name that its layout reads by exactly 1 statement; and with PIN_SUBCLASS rebound to PIN_PLAIN and
+    PIN_PLAIN to PIN_PLAIN with a comment after it, a problem
     on each of the 3 base gates that it does not give the 1 problem that starts as written, and 1 problem that it does
     not keep the comments. A problem unless scope_sentence_problems() fails a source whose docstring holds no
     SCOPE_SENTENCE, 1 source whose module docstring holds it without SCOPE_RESIDUAL, and 1 source each whose class,
     def or async def docstring does so, and gives 2 problems for 1 source whose class and def docstrings both do so.
+    A problem unless reader_pin_problems() gives: with READER_NAMES written with 1 name more and READER_GLOBALS with 1
+    name fewer, and with READER_NAMES written with 1 name fewer and READER_GLOBALS with 1 name more, a problem for
+    each of the 2 that the derived names are not as written; with READER_SHA256 holding 1 name more, and with it
+    holding 1 name fewer, a problem that it does not hold exactly those names; given the committed gate with a star
+    import added that binds no name that the pin holds, a problem for the star import; and with load_gate() rebound
+    to a stand-in that rebinds READER_ROOT in the loaded gate to a function with another code object, and to 1 that
+    rebinds it to a function with the code object of its def and other globals, a problem that the loaded gate does
+    not bind READER_ROOT to the function that its def makes.
     The rules of the span, which the committed and the 2 built base gates hold, and of capture_problems()'s restore in
     its finally clause are held by those checks as they run. An edit that removes a rule from its check and from this
     one too rests on review (residual 4 of the module docstring)."""
@@ -4054,15 +4080,42 @@ def control_problems() -> list[str]:
                            ("finding the 1st binding of each name 1 more time",
                             lambda tree: {name: lines + lines[:1] for name, lines in real_sites(tree).items()})):
         expect(f"pin_value_problems() with binding_sites() {what}", pin_value_problems,
-               [("binding_sites() finds ", ", not 2 times")] * 26
+               [("binding_sites() finds ", ", not 2 times")] * 32
                + [("binding_sites() finds ", ", not at lines ")] * 17, binding_sites=stand_in)
+    # Only the 1st binding of each name: 1 binding in each source of SECOND_BINDINGS, so that a rule of exactly 2
+    # times that accepts 1 fails, and fewer lines in each source of LINE_BINDINGS but the 2 that give 1 line.
+    expect("pin_value_problems() with binding_sites() finding only the 1st binding of each name", pin_value_problems,
+           [("binding_sites() finds ", ", not 2 times")] * 32 + [("binding_sites() finds ", ", not at lines ")] * 15,
+           binding_sites=lambda tree: {name: lines[:1] for name, lines in real_sites(tree).items()})
     expect("pin_value_problems() with binding_sites() finding each binding 1 line lower", pin_value_problems,
            [("binding_sites() finds ", ", not at lines ")] * 17,
            binding_sites=lambda tree: {name: [line + 1 for line in lines] for name, lines in real_sites(tree).items()})
+
+    def unpacking_unread(tree: ast.Module) -> dict[str, list[int]]:
+        """binding_sites() of tree with each name inside a tuple, a list or a starred target read as a name read."""
+        tree = copy.deepcopy(tree)
+        for parent in ast.walk(tree):
+            if isinstance(parent, (ast.Tuple, ast.List, ast.Starred)) and not isinstance(parent.ctx, ast.Load):
+                for node in ast.walk(parent):
+                    if isinstance(node, ast.Name):
+                        node.ctx = ast.Load()
+        return real_sites(tree)
+
+    # The 6 sources of SECOND_BINDINGS that bind PIN_NAME inside an unpacking target, written here and not read from
+    # SECOND_BINDINGS, so that a source dropped from it fails.
+    unpacking = ("qz, {name} = 1, 2\n", "[{name}] = [1]\n", "*{name}, = ()\n", "for (qz, {name}) in ():\n    pass\n",
+                 "with open('.') as (qz, {name}):\n    pass\n", "del (qz, {name})\n")
+    bound = f"{PIN_NAME} = ()\n"
+    expect("pin_value_problems() with binding_sites() reading no name inside an unpacking target", pin_value_problems,
+           [("binding_sites() finds ", f" in {bound + text.format(name=PIN_NAME)!r}, not 2 times")
+            for text in unpacking],
+           binding_sites=unpacking_unread)
     real_reader = reader_pin_problems
     labels = ("the committed gate", "the shared-line gate", "the reflowed gate")
     expect("pin_value_problems() with a reader pin that finds no problem", pin_value_problems,
-           [("reader_pin_problems() gives [] on the committed gate with ", " added, not 1 problem")] * 6,
+           [("reader_pin_problems() gives [] on the committed gate with ", " added, not 1 problem")] * 6
+           + [("reader_pin_problems() gives [] on ", f"{label} with {replacement!r}, not 1 problem")
+              for label in labels for replacement in (PIN_SUBCLASS, PIN_PLAIN)],
            reader_pin_problems=lambda source=None: [])
     expect("pin_value_problems() with a reader pin that gives each problem 2 times", pin_value_problems,
            [("reader_pin_problems() gives [", " added, not 1 problem")] * 6
@@ -4075,6 +4128,65 @@ def control_problems() -> list[str]:
            reader_pin_problems=lambda source=None: [
                problem.replace(" at lines [", " at lines [0, ").replace("its sha256 is ", "its sha256 is 0")
                for problem in real_reader(source)])
+    # Each of these 2 stand-ins changes exactly 1 part of a problem that the check holds whole or by its start: the
+    # 2nd of the 2 lines that a problem of GATE_BINDINGS names, the line of the source added, which it makes 1 line
+    # lower, and the digest that READER_SHA256 records in the problem of PIN_PLAIN, before which it puts a 0.
+    expect("pin_value_problems() with a reader pin that names another 2nd line", pin_value_problems,
+           [("reader_pin_problems() gives [", " added, not 1 problem")] * 6,
+           reader_pin_problems=lambda source=None: [
+               re.sub(r" at lines \[(\d+), (\d+)\]",
+                      lambda lines: f" at lines [{lines[1]}, {int(lines[2]) + 1}]", problem)
+               for problem in real_reader(source)])
+    expect("pin_value_problems() with a reader pin that names another recorded digest", pin_value_problems,
+           [("reader_pin_problems() gives [", f"on {label} with {PIN_PLAIN!r}, not 1 problem") for label in labels],
+           reader_pin_problems=lambda source=None: [
+               problem.replace(f", not {READER_SHA256[PIN_NAME]};", f", not 0{READER_SHA256[PIN_NAME]};")
+               for problem in real_reader(source)])
+    # The check of reader_pin_problems() that the names that reader_names() derives are exactly those written, held
+    # with each list written with 1 name more and with 1 name fewer, and its check that the loaded gate binds each
+    # function to the function that its def makes, with that def's own code object and the gate's globals, held with
+    # READER_ROOT rebound in the loaded gate to a function with another code object and to 1 with other globals.
+    expect("reader_pin_problems() with READER_NAMES written with 1 name more and READER_GLOBALS with 1 fewer",
+           reader_pin_problems, [(f"the gate gives {label} as ", ", not as written: ")
+                                 for label in ("READER_NAMES", "READER_GLOBALS")],
+           READER_NAMES=(*READER_NAMES, "qz"), READER_GLOBALS=READER_GLOBALS[1:])
+    expect("reader_pin_problems() with READER_NAMES written with 1 name fewer and READER_GLOBALS with 1 more",
+           reader_pin_problems, [(f"the gate gives {label} as ", ", not as written: ")
+                                 for label in ("READER_NAMES", "READER_GLOBALS")],
+           READER_NAMES=READER_NAMES[1:], READER_GLOBALS=(*READER_GLOBALS, "qz"))
+    # Its check that READER_SHA256 holds exactly the names of READER_NAMES and READER_GLOBALS, held with READER_SHA256
+    # holding 1 name more and 1 name fewer, and its check of a star import, held with the committed gate with a star
+    # import added that binds no name that the pin holds, so that only that check can fail on it.
+    for what, digests in (("1 name more", {**READER_SHA256, "qz": "0"}),
+                          ("1 name fewer", {name: digest for name, digest in READER_SHA256.items()
+                                            if name != READER_ROOT})):
+        expect(f"reader_pin_problems() with READER_SHA256 holding {what}", reader_pin_problems,
+               [("READER_SHA256 does not hold exactly the names of READER_NAMES and READER_GLOBALS", "")],
+               READER_SHA256=digests)
+    expect("reader_pin_problems() given the committed gate with a star import added",
+           lambda: reader_pin_problems(GATE_BYTES + b"\nfrom string import *\n"),
+           [(f"tools/{GATE.name} holds a star import, which can bind any name that the pin holds", "")])
+    real_load = load_gate
+
+    def loading_with(change):
+        """A stand-in for load_gate() that rebinds READER_ROOT in the gate that it loads to change() of its function
+        and of the gate's globals."""
+
+        def load(code=None):
+            gate = real_load(code)
+            vars(gate)[READER_ROOT] = change(vars(gate)[READER_ROOT], vars(gate))
+            return gate
+
+        return load
+
+    for what, change in (
+            ("another code object", lambda function, held: types.FunctionType(
+                (lambda: None).__code__, held, function.__name__, function.__defaults__)),
+            ("other globals", lambda function, held: types.FunctionType(
+                function.__code__, dict(held), function.__name__, function.__defaults__))):
+        expect(f"reader_pin_problems() with {READER_ROOT} bound to a function with {what}", reader_pin_problems,
+               [(f"the loaded gate binds {READER_ROOT} to ", ", not to the function that its def at line ")],
+               load_gate=loading_with(change))
     expect("pin_value_problems() with builders that return their source", pin_value_problems,
            [(f"{label}, {name}() of tools/{GATE.name}, is not in the layout", "")
             for label, name in (("the shared-line gate", "shared_stand_in"), ("the reflowed gate", "reflowed_stand_in"))],
@@ -4173,6 +4285,15 @@ def control_problems() -> list[str]:
             for label in ("the shared-line gate", "the reflowed gate")],
            pin_shared_gate=lambda source: real_shared(source) + rebinding,
            pin_reflowed_gate=lambda source: real_reflowed(source) + rebinding)
+    # A 2nd statement of PIN_NAME after each built base gate, with a reader pin that finds no problem, so that the
+    # built gate reaches layout(), whose rule of exactly 1 statement for each name that it reads must then fail.
+    twice = f"\n{PIN_NAME} = ()\n".encode("utf-8")
+    expect("pin_value_problems() with builders that add a statement of PIN_NAME and a reader pin that finds no problem",
+           pin_value_problems,
+           [(f"{label}, <lambda>() of tools/{GATE.name}, is not in the layout", ": it does not bind each of ")
+            for label in ("the shared-line gate", "the reflowed gate")],
+           pin_shared_gate=lambda source: real_shared(source) + twice,
+           pin_reflowed_gate=lambda source: real_reflowed(source) + twice, reader_pin_problems=lambda source=None: [])
     commented = PIN_PLAIN + "  # qz"
     expect("pin_value_problems() with replacements that break the span's rules", pin_value_problems,
            [("reader_pin_problems() gives ", f"on {label} with {PIN_PLAIN!r}, not 1 problem that starts")
