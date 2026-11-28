@@ -104,11 +104,35 @@ message lists none of them.
   more or 1 fewer, the gate with a star import added, and a loaded
   gate whose redirect_problems() is a function with another code
   object or other globals hold the reader pin's checks of the derived
-  names, of the names of READER_SHA256, of a star import and of each
-  function's binding.
+  names, of the names of READER_SHA256, of a star import and of the
+  binding of redirect_problems().
   The rules of the span and of the restore are held by those checks as
-  they run. An edit of a check and of its control together rests on
+  they run. An edit of a check and of its control together, and an edit
+  that removes or weakens any control, whichever control it is, rest on
   review (residual 4).
+- Add each_name_control_problems(), which holds each rule that the
+  reader pin states for each name for every name in turn, so that a
+  check narrowed to the 1 name that a control above uses fails. For
+  each of the 27 names: the name moved to the other list or left out
+  of its list, READER_SHA256 with no digest or another digest for it,
+  the whole problem required, a value that pin_value() refuses, a 2nd
+  binding on the line of its statement, inside a false conditional or
+  by a 2nd statement at the top level, and no statement at the top
+  level. For each of the 13 functions: the function inside any wrapper
+  replaced by 1 with another code object, other globals or an empty
+  closure, or by an object that is not a function. The problem that
+  names the error, for a gate with a line that does not parse and for a
+  gate that raises ValueError or SystemExit when it loads. For each of
+  the 3 names that layout() reads, 0 and 2 statements of it in each
+  built gate whose layout reads it. binding_sites() must find each of
+  the 27 names in each source of SECOND_BINDINGS and LINE_BINDINGS as
+  it must find REQUESTED_FILES, and the reader pin must fail on a star
+  import inside a true conditional.
+- Name in the reader pin's problem for READER_SHA256 each name that it
+  lacks or holds more, and state in the docstrings the problem that
+  names the error, which replaces every other problem when reading the
+  source or loading the gate raises, and that the function check also
+  requires the gate's globals and no closure.
 - Rewrite the fixture PIN_SUBCLASS as 1 simple statement with the same
   meaning, a deliberate change of its contract: a class statement
   cannot follow a semicolon, so the committed form does not parse on

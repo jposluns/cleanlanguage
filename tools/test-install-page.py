@@ -79,10 +79,14 @@ The test holds the code of the gate by 2 layers.
    level, so that a later binding of it, a local one, a parameter, a global
    statement or a star import fails; unless the gate as loaded binds each
    function to the function that its def makes, with that def's own code
-   object; and unless, for each name, the sha256 of its statement, as the
+   object, the gate's globals and no closure; and unless, for each name,
+   the sha256 of its statement, as the
    syntax tree gives it with any docstring left out, and of its value as
    the loaded gate holds it, in the text that pin_value() writes for it,
-   equals READER_SHA256, and it names each name that differs. That text
+   equals READER_SHA256, and it names each name that differs. Where
+   reading the bytes or loading the gate raises an exception or
+   SystemExit, it gives in place of all of these 1 problem that names the
+   error, so that a gate that does not load fails. That text
    gives plain data by repr(), a pattern by its text and flags, and a
    module, a class or a path by its name, so another module, class or path
    of the same name gives the same digest. Plain data is a str, bytes,
@@ -127,7 +131,20 @@ The test holds the code of the gate by 2 layers.
    scope_sentence_problems() and reader_pin_problems() that its docstring
    lists makes its check
    fail on a stand-in that breaks that rule; the rules of the span and of
-   the restore are held by those checks as they run. The pin holds the
+   the restore are held by those checks as they run.
+   each_name_control_problems() fails unless each rule that
+   reader_pin_problems() states for each name, those of the binding of a
+   function included, makes it fail on a stand-in that breaks the rule
+   for 1 name, each name of READER_NAMES and READER_GLOBALS in turn;
+   unless layout() fails with 0 and with 2 statements of each name that
+   it reads; unless the reader pin gives the problem that names the
+   error for a source that does not parse and for a gate that raises an
+   exception or SystemExit when it loads, and the problem of a star
+   import for 1 inside a true conditional; and unless binding_sites()
+   finds each name of READER_NAMES and READER_GLOBALS in each source of
+   SECOND_BINDINGS and LINE_BINDINGS as pin_value_problems() requires it
+   to find REQUESTED_FILES. So a check narrowed to the names that
+   control_problems() uses fails. The pin holds the
    values that a reviewed gate defines in ordinary code. A value
    built to pose as another kind in a way that pin_value() does not
    refuse, and code at the gate's top level that changes this test's
@@ -197,8 +214,12 @@ change. The residuals, stated once:
    reader pin passes, as does an edit that makes main() run the cases, or
    read those it left unrun, with another loop or look, in main() or before
    main_call_problems() runs, and an edit that removes a rule from 1 of the
-   checks that control_problems() holds and from control_problems() too.
-   The test cannot hold itself against its own edits.
+   checks that control_problems() or each_name_control_problems() holds and
+   from that control function too. So does an edit that removes or
+   weakens any control of control_problems() or
+   each_name_control_problems(), whichever control it is, since no check
+   holds the controls themselves. The test cannot hold itself against its
+   own edits.
 5. The residuals of the gate's own guarantee, which its module docstring
    accepts, are unchanged, including how Pages really matches `:name` and a
    splat across `/`, which has not been observed (an inference, made with
@@ -3363,11 +3384,16 @@ def reader_pin_text(statement: ast.stmt, value) -> str:
 def reader_pin_problems(source: bytes | None = None) -> list[str]:
     """The reader pin of check 7. GATE_BYTES, or source if given, are read once: reader_names() reads their
     syntax tree and symbol table, and the code that compiling them gives runs as the gate in load_gate(). A problem
-    unless the names that reader_names() gives are READER_NAMES and READER_GLOBALS; unless READER_SHA256 holds exactly
-    those names; for a star import; for each name that the source binds other than exactly once, by a statement at its
-    top level; for each function that the loaded gate binds to anything but the function that its def makes, with that
-    def's own code object; for each name whose value pin_value() refuses (UnpinnableValue); and for each name whose
-    reader_pin_text() does not hash to its digest in READER_SHA256."""
+    unless the names that reader_names() gives are READER_NAMES and READER_GLOBALS, naming each list and each name that
+    it lacks or holds more; unless READER_SHA256 holds exactly those names, naming each name that it lacks or holds
+    more; for a star import; for each name that the source binds other than exactly once, by a statement at its top
+    level; for each function that the loaded gate binds to anything but the function that its def makes: a function,
+    with that def's own code object, the gate's globals and no closure; for each name whose value pin_value() refuses
+    (UnpinnableValue); and for each name whose reader_pin_text() does not hash to its digest in READER_SHA256. In place
+    of all of these, 1 problem that names the error, if reading the source or loading the gate raises an exception or
+    SystemExit: a source that does not parse or compile, a gate from which reader_names() cannot derive the names, or
+    a gate whose code raises when it loads. each_name_control_problems() holds each of these rules for every name
+    that it is stated for, and the problem that names the error."""
     try:
         source = GATE_BYTES if source is None else source
         tree, code = ast.parse(source), compile(source, str(GATE), "exec", dont_inherit=True)
@@ -3381,7 +3407,9 @@ def reader_pin_problems(source: bytes | None = None) -> list[str]:
             problems.append(f"the gate gives {label} as {list(found)}, not as written: {label} lacks "
                             f"{sorted(set(found) - set(written))} and holds {sorted(set(written) - set(found))} more")
     if set(READER_SHA256) != {*READER_NAMES, *READER_GLOBALS}:
-        problems.append("READER_SHA256 does not hold exactly the names of READER_NAMES and READER_GLOBALS")
+        named = {*READER_NAMES, *READER_GLOBALS}
+        problems.append(f"READER_SHA256 does not hold exactly the names of READER_NAMES and READER_GLOBALS: it lacks "
+                        f"{sorted(named - set(READER_SHA256))} and holds {sorted(set(READER_SHA256) - named)} more")
     if any(alias.name == "*" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) for alias in node.names):
         problems.append(f"tools/{GATE.name} holds a star import, which can bind any name that the pin holds")
     sites = binding_sites(tree)
@@ -3918,9 +3946,9 @@ def control_problems() -> list[str]:
     unless capture_problems() gives:
     with pin_value() rebound to a stand-in that reads each of the 11 kinds by its name when it is called, a problem for
     an instance of each name's stand-in (re.Pattern, types.ModuleType, REPO_ROOT, str, bytes, int, float, bool, tuple,
-    list and dict); with 1 stand-in that writes a real value otherwise while any of the 11 names is rebound, a problem
+    list and dict); with 1 stand-in that writes a real value otherwise while any of those names is rebound, a problem
     for each name that it does not write it as before; and with 1 stand-in that, while dict is rebound, rebinds each of
-    the other 10 names, a problem for each of those 10 names that it was not restored, after which each name is
+    the other 10 names, a problem for each of them that it was not restored, after which each name is
     restored. A problem unless pin_value_problems() gives: with pin_value() rebound to a
     stand-in that writes every value, a problem for each of the 10 plain values that it does not write by its repr(),
     for each of the 19 committed refused values, for each derived object whose class gives a kind of the 3 tuples as
@@ -3931,18 +3959,18 @@ def control_problems() -> list[str]:
     arguments; with binding_sites() rebound to a stand-in that finds no binding, to 1 that finds each binding 2
     times and to 1 that finds the 1st binding of each name 1 more time, a problem for each of the 32 sources of
     SECOND_BINDINGS and for each of the 17 sources of LINE_BINDINGS; with binding_sites() rebound to a stand-in that
-    finds only the 1st binding of each name, a problem for each of the 32 sources of SECOND_BINDINGS and for each of
+    finds only the 1st binding of each name, a problem for each source of SECOND_BINDINGS and for each of
     the 15 sources of LINE_BINDINGS that give more than 1 line; with binding_sites() rebound to a stand-in that
-    finds each binding 1 line lower, a problem for each of the 17 sources of LINE_BINDINGS; with binding_sites()
+    finds each binding 1 line lower, a problem for each source of LINE_BINDINGS; with binding_sites()
     rebound to a stand-in that reads no name inside a tuple, a list or a starred target, a problem for each of the 6
     sources of SECOND_BINDINGS that bind PIN_NAME inside such a target, each written here; with
     reader_pin_problems() rebound to a stand-in that finds no problem, to 1 that gives each problem 2 times and to 1
     that names line 0 before the lines and another digest in each problem, a problem for each of the 6 sources of
     GATE_BINDINGS, with the 1st and the 2nd of them a problem for each of the 2 replacements on each of the 3 base
-    gates, and with the 3rd a problem for PIN_PLAIN on each of the 3 base gates; with reader_pin_problems() rebound
-    to a stand-in that names the 2nd of the lines 1 line lower, a problem for each of the 6 sources of GATE_BINDINGS,
-    and to 1 that puts 0 before the digest that READER_SHA256 records, a problem for PIN_PLAIN on each of the 3 base
-    gates; with both builders rebound to stand-ins that
+    gates, and with the 3rd a problem for PIN_PLAIN on each base gate; with reader_pin_problems() rebound
+    to a stand-in that names the 2nd of the lines 1 line lower, a problem for each source of GATE_BINDINGS,
+    and to 1 that puts 0 before the digest that READER_SHA256 records, a problem for PIN_PLAIN on each base
+    gate; with both builders rebound to stand-ins that
     return their source unchanged, a problem for each built base gate, which lacks the layout of its builder; with 1
     builder at a time rebound to a stand-in that
     changes the result of the builder so that it breaks exactly 1 of the 2 parts of its layout, 5 stand-ins for the
@@ -3959,7 +3987,7 @@ def control_problems() -> list[str]:
     builder, and reader_pin_problems() to 1 that finds no problem, a problem for each built base gate that it does not
     bind each name that its layout reads by exactly 1 statement; and with PIN_SUBCLASS rebound to PIN_PLAIN and
     PIN_PLAIN to PIN_PLAIN with a comment after it, a problem
-    on each of the 3 base gates that it does not give the 1 problem that starts as written, and 1 problem that it does
+    on each base gate that it does not give the 1 problem that starts as written, and 1 problem that it does
     not keep the comments. A problem unless scope_sentence_problems() fails a source whose docstring holds no
     SCOPE_SENTENCE, 1 source whose module docstring holds it without SCOPE_RESIDUAL, and 1 source each whose class,
     def or async def docstring does so, and gives 2 problems for 1 source whose class and def docstrings both do so.
@@ -3972,8 +4000,11 @@ def control_problems() -> list[str]:
     rebinds it to a function with the code object of its def and other globals, a problem that the loaded gate does
     not bind READER_ROOT to the function that its def makes.
     The rules of the span, which the committed and the 2 built base gates hold, and of capture_problems()'s restore in
-    its finally clause are held by those checks as they run. An edit that removes a rule from its check and from this
-    one too rests on review (residual 4 of the module docstring)."""
+    its finally clause are held by those checks as they run. These controls hold each rule for the names and the
+    sources written above; each_name_control_problems() holds the rules that reader_pin_problems() and layout() state
+    for each name for every such name. An edit that removes a rule from its check and from this function too, and an
+    edit that removes or weakens any control here, whichever control it is, rest on review (residual 4 of the module
+    docstring)."""
     space = globals()
     real_pin, real_shared, real_reflowed = pin_value, pin_shared_gate, pin_reflowed_gate
     original_dict = dict
@@ -4319,6 +4350,225 @@ def control_problems() -> list[str]:
            lambda: scope_sentence_problems(both),
            [(f"the docstring of {name}() states the scope of the reader pin without the words ", "")
             for name in ("Qz", "qz")])
+    return problems
+
+
+def rebound_problems(what: str, call, wanted: list[tuple[str, str]], **values) -> list[str]:
+    """A problem for each (start, inner) of wanted that no problem of call(), run with each name of values rebound in
+    this module to its value and restored after it, starts with and holds, an entry given n times needing n such
+    problems; or 1 problem if call() raises."""
+    space = globals()
+    saved = {name: space[name] for name in values}
+    space.update(values)
+    try:
+        found = call()
+    except Exception as error:
+        return [f"{what} raised {error!r}"]
+    finally:
+        space.update(saved)
+    return [f"{what} gives {wanted.count(entry)} problem(s) that start with {entry[0]!r} and hold {entry[1]!r} only "
+            f"{sum(problem.startswith(entry[0]) and entry[1] in problem for problem in found)} time(s), so a rule "
+            "that it states is not held for that name"
+            for entry in dict.fromkeys(wanted)
+            if sum(problem.startswith(entry[0]) and entry[1] in problem for problem in found) < wanted.count(entry)]
+
+
+def each_name_control_problems() -> list[str]:
+    """A problem unless each rule that the docstring of reader_pin_problems() states for each name, and the rule of
+    layout() in pin_value_problems() of exactly 1 statement for each name that it reads, makes that check fail on a
+    stand-in that breaks the rule for 1 name, for every such name in turn, so that a check narrowed to the names that
+    control_problems() uses, or to any other subset of the names, fails here. Each stand-in is a name of this module
+    rebound for 1 call and restored after it, or a source given to reader_pin_problems().
+    For each name of READER_NAMES and READER_GLOBALS, a problem unless reader_pin_problems() gives: with the name
+    moved from its list to the other list, a problem for each of the 2 lists that names it, as lacking in its own list
+    and as 1 more in the other; with the name left out of its list, a problem that names it as lacking there, and a
+    problem that READER_SHA256 holds it more; with READER_SHA256 holding no digest for the name, a problem that
+    READER_SHA256 lacks it, and a problem that its sha256 differs from its pin; with READER_SHA256 holding for the name
+    its digest with every hex digit changed, the whole problem that its sha256 differs from its pin, with both
+    digests; with load_gate() rebound to a stand-in that binds the name in the loaded gate to object(), whose value
+    pin_value() refuses, a problem that it cannot be pinned; given the committed gate with a 2nd binding of the name on
+    the line of its statement (before a simple statement, or in the return annotation of a def, since a def cannot
+    follow a semicolon), with 1 inside a false conditional after the gate's last line, and with a 2nd statement at the
+    top level after that line that binds the name to itself, a problem that names the name and the lines at which the
+    gate binds it; and given the committed gate with the statement of the name, its decorators included, put inside a
+    true conditional, so that no statement at the top level binds it, a problem that names the name and its line, or,
+    for READER_ROOT, from which reader_names() starts, the problem that the redirect reader could not be read, naming
+    the KeyError.
+    For each name of READER_NAMES, a problem unless reader_pin_problems() gives, with load_gate() rebound to a stand-in
+    that puts in the place of the function that the name holds in the loaded gate, inside any wrapper that a
+    decorator put around it, a function with another code object, a function with the code object of its def and
+    other globals, a function with that code object, the gate's globals and an empty closure, or an object that is not
+    a function but holds that code object, the gate's globals and no closure as attributes, a problem that the loaded
+    gate does not bind it to the function that its def makes.
+    For each name of READER_NAMES and READER_GLOBALS, a problem unless binding_sites(), which the reader pin reads,
+    finds the name, written in place of PIN_NAME, exactly 2 times in each source of SECOND_BINDINGS after a statement
+    that binds it, and at exactly the lines that LINE_BINDINGS gives for each of its sources, as pin_value_problems()
+    requires for PIN_NAME alone. A problem unless reader_pin_problems() gives the problem of a star import for the
+    committed gate with a star import added inside a true conditional, so that a check that reads only the statements
+    at the gate's top level fails.
+    A problem unless reader_pin_problems() gives the problem that the redirect reader could not be read, naming the
+    error, given the committed gate with a line added that does not parse, with a line added that raises ValueError
+    when the gate loads, and with a line added that raises SystemExit.
+    For each of LOADED_SEGMENTS, PIN_NAME and REDIRECT_TARGETS, the names that layout() reads, a problem unless
+    pin_value_problems(), with reader_pin_problems() rebound to a stand-in that finds no problem and each builder
+    whose layout reads the name rebound to a stand-in that adds a 2nd statement of the name after the result of the
+    real builder, and then to a stand-in that renames the statement of the name in that result so that no statement
+    binds it, gives a problem for each built base gate of those builders that it does not bind each name that its
+    layout reads by exactly 1 statement.
+    An edit that removes or weakens a rule in its check and in this function too rests on review (residual 4 of the
+    module docstring)."""
+    problems: list[str] = []
+
+    def expect(what: str, call, wanted: list[tuple[str, str]], **values) -> None:
+        problems.extend(rebound_problems(what, call, wanted, **values))
+
+    tree = ast.parse(GATE_BYTES)
+    rows = GATE_BYTES.splitlines(keepends=True)
+    gate = f"tools/{GATE.name}"
+    held = "READER_SHA256 does not hold exactly the names of READER_NAMES and READER_GLOBALS: it lacks "
+    real_load = load_gate
+
+    def rebinding(name: str, change, inside: bool = False):
+        """A stand-in for load_gate() that binds name in the gate that it loads to change() of its value and of the
+        gate's globals, or, if inside, puts change() of the function inside any wrapper around its value in the place
+        of that function, in the wrapper that the gate loaded, so that each wrapper stays as the gate made it."""
+
+        def load(code=None):
+            loaded = real_load(code)
+            holder, value = None, vars(loaded)[name]
+            while inside and hasattr(value, "__wrapped__"):
+                holder, value = value, value.__wrapped__
+            if holder is None:
+                vars(loaded)[name] = change(value, vars(loaded))
+            else:
+                holder.__wrapped__ = change(value, vars(loaded))
+            return loaded
+
+        return load
+
+    lists = {"READER_NAMES": READER_NAMES, "READER_GLOBALS": READER_GLOBALS}
+    other_digits = str.maketrans("0123456789abcdef", "123456789abcdef0")
+    for name in (*READER_NAMES, *READER_GLOBALS):
+        own, other = ("READER_NAMES", "READER_GLOBALS") if name in READER_NAMES else ("READER_GLOBALS", "READER_NAMES")
+        kept = tuple(each for each in lists[own] if each != name)
+        expect(f"reader_pin_problems() with {name} moved from {own} to {other}", reader_pin_problems,
+               [(f"the gate gives {own} as ", f", not as written: {own} lacks [{name!r}] and holds [] more"),
+                (f"the gate gives {other} as ", f", not as written: {other} lacks [] and holds [{name!r}] more")],
+               **{own: kept, other: (*lists[other], name)})
+        expect(f"reader_pin_problems() with {name} left out of {own}", reader_pin_problems,
+               [(f"the gate gives {own} as ", f", not as written: {own} lacks [{name!r}] and holds [] more"),
+                (f"{held}[] and holds [{name!r}] more", "")], **{own: kept})
+        expect(f"reader_pin_problems() with READER_SHA256 holding no digest for {name}", reader_pin_problems,
+               [(f"{held}[{name!r}] and holds [] more", ""),
+                (f"{name} of {gate} differs from its pin: its sha256 is ", ", not None; record the new digest only")],
+               READER_SHA256={each: digest for each, digest in READER_SHA256.items() if each != name})
+        changed = READER_SHA256[name].translate(other_digits)
+        expect(f"reader_pin_problems() with READER_SHA256 holding another digest for {name}", reader_pin_problems,
+               [(f"{name} of {gate} differs from its pin: its sha256 is {READER_SHA256[name]}, not {changed}; record "
+                 "the new digest only after reading the change", "")],
+               READER_SHA256={**READER_SHA256, name: changed})
+        expect(f"reader_pin_problems() with {name} bound to object() in the loaded gate", reader_pin_problems,
+               [(f"{name} of {gate} cannot be pinned: ", "")], load_gate=rebinding(name, lambda value, space: object()))
+        statement = top_statements(tree, name)[0]
+        line, end = statement.lineno, statement.end_lineno
+        decorated = isinstance(statement, ast.FunctionDef) and statement.decorator_list
+        start = statement.decorator_list[0].lineno if decorated else line
+        row = rows[line - 1]
+        binding = f"[{name} for {name} in ()]".encode("utf-8")
+        if not isinstance(statement, ast.FunctionDef):
+            shared = row[:statement.col_offset] + binding + b"; " + row[statement.col_offset:]
+        elif statement.returns is None:
+            colon = row.rstrip(b"\r\n").rindex(b":")
+            shared = row[:colon] + b" -> " + binding + row[colon:]
+        else:
+            shared = row[:statement.returns.col_offset] + binding + b" or " + row[statement.returns.col_offset:]
+        for where, source, sites in (
+                ("on the line of its statement", b"".join((*rows[:line - 1], shared, *rows[line:])), [line, line]),
+                ("inside a false conditional after the gate's last line",
+                 GATE_BYTES + f"\nif False:\n    {name} = ()\n".encode("utf-8"), [line, len(rows) + 3]),
+                ("by a 2nd statement at the top level after the gate's last line",
+                 GATE_BYTES + f"\n{name} = {name}\n".encode("utf-8"), [line, len(rows) + 2])):
+            expect(f"reader_pin_problems() given the committed gate with a 2nd binding of {name} {where}",
+                   lambda source=source: reader_pin_problems(source),
+                   [(f"{gate} binds {name} at lines {sites}, not exactly once, by a statement at its top level", "")])
+        unbound = b"".join((*rows[:start - 1], b"if True:\n", *(b"    " + each for each in rows[start - 1:end]),
+                            *rows[end:]))
+        expect(f"reader_pin_problems() given the committed gate with the statement of {name} inside a true conditional",
+               lambda source=unbound: reader_pin_problems(source),
+               [(f"the redirect reader of {gate} could not be read: KeyError({name!r})" if name == READER_ROOT else
+                 f"{gate} binds {name} at lines [{line + 1}], not exactly once, by a statement at its top level", "")])
+    for name in READER_NAMES:
+        line = top_statements(tree, name)[0].lineno
+        for what, change in (
+                ("a function with another code object", lambda function, space: types.FunctionType(
+                    (lambda: None).__code__, space, function.__name__, function.__defaults__)),
+                ("a function with the code object of its def and other globals", lambda function, space:
+                    types.FunctionType(function.__code__, dict(space), function.__name__, function.__defaults__)),
+                ("a function with the code object of its def, the gate's globals and an empty closure",
+                 lambda function, space: types.FunctionType(function.__code__, space, function.__name__,
+                                                            function.__defaults__, ())),
+                ("an object that is not a function but holds the code object of its def, the gate's globals and no "
+                 "closure", lambda function, space: type("QzFunction", (), {
+                     "__code__": function.__code__, "__globals__": space, "__closure__": None})())):
+            expect(f"reader_pin_problems() with {name} bound to {what}", reader_pin_problems,
+                   [(f"the loaded gate binds {name} to ", f", not to the function that its def at line {line} makes")],
+                   load_gate=rebinding(name, change, inside=True))
+    for name in (*READER_NAMES, *READER_GLOBALS):
+        for text in SECOND_BINDINGS:
+            source = f"{name} = ()\n" + text.format(name=name)
+            found = binding_sites(ast.parse(source)).get(name, [])
+            if len(found) != 2:
+                problems.append(f"binding_sites() finds {name} at lines {found} in {source!r}, not 2 times")
+        for text, lines in LINE_BINDINGS:
+            source = text.format(name=name)
+            found = binding_sites(ast.parse(source)).get(name, [])
+            if sorted(found) != lines:
+                problems.append(f"binding_sites() finds {name} at lines {found} in {source!r}, not at lines {lines}")
+    expect("reader_pin_problems() given the committed gate with a star import added inside a true conditional",
+           lambda: reader_pin_problems(GATE_BYTES + b"\nif True:\n    from string import *\n"),
+           [(f"{gate} holds a star import, which can bind any name that the pin holds", "")])
+    for what, added, error in (("a line added that does not parse", b"\n)\n", "SyntaxError("),
+                               ("a line added that raises ValueError when the gate loads",
+                                b"\nraise ValueError('qz')\n", "ValueError('qz')"),
+                               ("a line added that raises SystemExit when the gate loads",
+                                b"\nraise SystemExit('qz')\n", "SystemExit('qz')")):
+        expect(f"reader_pin_problems() given the committed gate with {what}",
+               lambda added=added: reader_pin_problems(GATE_BYTES + added),
+               [(f"the redirect reader of {gate} could not be read: {error}", "")])
+    real_builders = {"pin_shared_gate": pin_shared_gate, "pin_reflowed_gate": pin_reflowed_gate}
+    reads = (("pin_shared_gate", "the shared-line gate", (PIN_NEIGHBOURS[0], PIN_NAME, PIN_NEIGHBOURS[1])),
+             ("pin_reflowed_gate", "the reflowed gate", (PIN_NAME,)))
+
+    def adding(build, name: str):
+        """A stand-in for build that adds a 2nd statement of name after its result."""
+
+        def added(source: bytes) -> bytes:
+            return build(source) + f"\n{name} = ()\n".encode("utf-8")
+
+        return added
+
+    def renaming(build, name: str):
+        """A stand-in for build that renames the statement of name in its result, so that no statement binds name."""
+
+        def renamed(source: bytes) -> bytes:
+            result = build(source)
+            statement = top_statements(ast.parse(result), name)[0]
+            lines = result.splitlines(keepends=True)
+            text = lines[statement.lineno - 1]
+            lines[statement.lineno - 1] = text[:statement.col_offset] + b"QZ" + text[statement.col_offset:]
+            return b"".join(lines)
+
+        return renamed
+
+    for name in (PIN_NEIGHBOURS[0], PIN_NAME, PIN_NEIGHBOURS[1]):
+        reading = [(builder, label) for builder, label, names in reads if name in names]
+        for what, change in (("add a 2nd statement of", adding), ("rename the statement of", renaming)):
+            stand_ins = {builder: change(real_builders[builder], name) for builder, _ in reading}
+            expect(f"pin_value_problems() with builders that {what} {name} and a reader pin that finds no problem",
+                   pin_value_problems,
+                   [(f"{label}, {stand_ins[builder].__name__}() of {gate}, is not in the layout",
+                     ": it does not bind each of ") for builder, label in reading],
+                   reader_pin_problems=lambda source=None: [], **stand_ins)
     return problems
 
 
@@ -5423,6 +5673,7 @@ def main() -> int:
     failures += [f"the captured kinds: {problem}" for problem in capture_problems()]
     failures += [f"the scope sentence: {problem}" for problem in scope_sentence_problems()]
     failures += [f"the controls of the pin's checks: {problem}" for problem in control_problems()]
+    failures += [f"the controls of each name: {problem}" for problem in each_name_control_problems()]
     failures += [f"the checked load: {problem}" for problem in checked_load_problems()]
     failures += [f"the workflow paths: {problem}" for problem in workflow_path_problems() + workflow_case_problems()]
     failures += [f"the stylesheets: {problem}"
@@ -5462,7 +5713,8 @@ def main() -> int:
           f"redirect_break(), the sha256 of tools/{GATE.name} and its checked load, "
           f"the reader pin of {len(READER_NAMES)} functions and {len(READER_GLOBALS)} other names "
           f"of check 7 and its refusal of values that it cannot pin, the capture of the kinds that it matches, the "
-          f"scope sentence of this file's docstrings, the controls of those checks, the letter-case guard, "
+          f"scope sentence of this file's docstrings, the controls of those checks and of each name that they hold, "
+          f"the letter-case guard, "
           f"the case loop, the 2nd look, main()'s call of case_run_problems(), the "
           f"workflow's path lists, the Python version checks, the "
           f"{len(SHEET_CASES)} cases of the "
