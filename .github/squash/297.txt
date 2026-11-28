@@ -29,6 +29,16 @@ searched and then runs grep, which finds it; the run must fail there
 with exactly the message of that search. The docstring states it. No
 other case makes 1 of those searches find its text.
 
+It also gains the missing-text case and the present-text grep case.
+Step 4 makes 22 searches for a text that must be present, at its 19
+lines that call assert_contains. On each of those 22 searches in turn,
+a grep stand-in removes every line that the search matches before it
+runs grep, in the first case, or exits 2, in the second; the run must
+fail there with exactly the message of that search. The docstring
+states both. Before, no case made assert_contains fail, so with its
+|| fail replaced by || true the suite still passed; that gap is older
+than this pull request.
+
 Its text case now compares PR-BODY.md and SQUASH-MSG at the top of the
 repository only when SQUASH-MSG ends its subject with (#290), as they
 are then the texts of PR 290; otherwise it skips each with a message
@@ -38,14 +48,15 @@ without the change.
 
 The searches for a text that must be present, assert_contains, the
 residual paragraph of the test and the messages the run fails with on a
-match are deliberately unchanged.
+match are deliberately unchanged. The 2 cases for assert_contains test
+it as it is.
 
 .github/squash/297.txt holds this squash message.
 
 Checks, each run from the repository root:
 
 python3 -I tools/test-release-dry-run-refs.py exits 0 with
-"Ran 77 tests" and "OK (skipped=2)".
+"Ran 79 tests" and "OK (skipped=2)".
 
 bash -n tools/release-dry-run.sh exits 0.
 
@@ -60,3 +71,7 @@ since the run passes with exit 0.
 With 0) fail "${message}" ;; in assert_lacks changed to 0) ;;, so a
 match no longer fails the run, the match case fails in all 7 subtests,
 since the run does not end at that search with its message.
+
+With || fail in assert_contains changed to || true, the missing-text
+case and the present-text grep case each fail in all 22 subtests, and
+no other case fails.

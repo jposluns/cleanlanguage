@@ -251,6 +251,24 @@ name, in turn, each of the 7 searches of the grep case, so grep finds a match in
 fail with exit 1 at that search, after the version line, with exactly the script's message for that
 search, and record nothing after it other than the exit cleanup's git worktree remove.
 
+1 more case, the missing-text case, runs the dry run with a grep stand-in, first on PATH, that records
+each of its runs among the git calls and, when it is given exactly -q, the text and the file that the
+run names, first removes from that file every line that the search matches, which it requires grep to
+have found before and to find no longer, and then runs grep, which exits 1. Step 4 makes 22 searches
+for a text that must be present, through its 19 lines that call assert_contains, 3 of them in loops
+that run twice: 5 in site/_redirects, 6 in the install page, 7 in the verify page and 2 each in
+site-src/release.json and site-src/site.json. The 22 runs name, in turn, each of those 22 searches.
+Each run must fail with exit 1 at that search, after the version line, with exactly the script's
+message for that search, which names the file and the text, and record nothing after it other than
+the exit cleanup's git worktree remove.
+
+1 more case, the present-text grep case, runs the dry run with a grep stand-in, first on PATH, that
+records each of its runs among the git calls and exits 2, as grep does when it cannot read a file,
+when it is given exactly -q, the text and the file that the run names, and otherwise runs grep. The
+22 runs name, in turn, each of the 22 searches of the missing-text case. Since assert_contains reads
+any exit status of grep other than 0 as a failure, each run must fail in the same way as in the
+missing-text case, with the same message.
+
 1 more case, the held-commit case, runs the dry run once, which must pass, and finds the dry-run
 commit that the run left in the object store, which is the same object in a second run at the same
 HEAD, since its parent, tree, identity, dates and message are. It then points a lightweight tag and
@@ -401,6 +419,7 @@ from __future__ import annotations
 import ast
 import datetime
 import difflib
+import hashlib
 import json
 import os
 import re
@@ -434,6 +453,34 @@ DRY_EPOCH = int(datetime.datetime.fromisoformat(f"{DRY_DATE}T12:00:00+00:00").ti
 SUCCESS = "release-dry-run: every step, gate, and assertion passed for v1.0.1 (nothing was published).\n"
 # The name of the empty tree in a repository of SHA-1 object names, as the fixture's are.
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+# The checksum of the archive that the packager's stand-in builds for version 1.0.1.
+DRY_CHECKSUM = hashlib.sha256(b"archive of 1.0.1\n").hexdigest()
+# (the text, the file searched): the 22 searches for a text that must be present that step 4 makes, in
+# order, through its 19 lines that call assert_contains, 3 of them in loops that run twice.
+PRESENT_SEARCHES = (
+    ("releases/download/v1.0.1/cleanlanguage-1.0.1.zip", "site/_redirects"),
+    ("cleanlanguage-1.0.1.zip", "site/install/index.html"),
+    ("cleanlanguage-1.0.1.zip.sha256", "site/verify/index.html"),
+    (DRY_CHECKSUM, "site/verify/index.html"),
+    ("published checksum for version 1.0.1 is", "site/verify/index.html"),
+    ('"version": "1.0.1"', "site-src/release.json"),
+    (f'"checksum": "{DRY_CHECKSUM}"', "site-src/release.json"),
+    ("releases/download/v1.0.1/cleanlanguage-1.0.1.zip", "site/install/index.html"),
+    ("zip, version 1.0.1", "site/install/index.html"),
+    ("for example <code>cleanlanguage-1.0.1.zip</code>", "site/install/index.html"),
+    (f'<code class="sum" id="published-checksum">{DRY_CHECKSUM}</code>', "site/verify/index.html"),
+    ("sha256sum cleanlanguage-1.0.1.zip", "site/verify/index.html"),
+    (f'article:modified_time" content="{DRY_DATE}"', "site/install/index.html"),
+    (f'"dateModified": "{DRY_DATE}"', "site/install/index.html"),
+    (f'article:modified_time" content="{DRY_DATE}"', "site/verify/index.html"),
+    (f'"dateModified": "{DRY_DATE}"', "site/verify/index.html"),
+    (f'"id": "install", .*"modified": "{DRY_DATE}"', "site-src/site.json"),
+    (f'"id": "verify", .*"modified": "{DRY_DATE}"', "site-src/site.json"),
+    ("^/privacy https://posluns.ca/privacy/ 301$", "site/_redirects"),
+    ("^/privacy/ https://posluns.ca/privacy/ 301$", "site/_redirects"),
+    ("^/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301$", "site/_redirects"),
+    ("^/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301$", "site/_redirects"),
+)
 
 # The stand-in for every Python tool the script runs, named by its file name.
 STUB = r'''"""A stand-in for a tool of the release path, chosen by its file name, for the ref cases."""
@@ -1660,6 +1707,68 @@ class FailClosedCases(unittest.TestCase):
                                  f"the run did not end with exactly the message of that search\n{err}")
                 self.assert_ends_at(wrapper, lambda event: event.startswith("grep ")
                                     and event.endswith(f" {text} {path}"))
+
+    def test_a_text_that_must_be_present_and_is_missing_fails(self):
+        # On 1 search of step 4 for a text that must be there, a grep stand-in deletes from the file every
+        # line that the search matches and then runs grep, which finds nothing and exits 1. The script
+        # must stop there with its message that names the file and the text, not go on.
+        real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real, "no grep on PATH")
+        for text, path in PRESENT_SEARCHES:
+            with self.subTest(text=text, path=path), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                removed_from = wrapper / "removed"
+                left = shlex.quote(str(wrapper / "left"))
+                (wrapper / "grep").write_text(
+                    "#!/bin/sh\n"
+                    f"printf 'grep %s\\n' \"$*\" >> {shlex.quote(str(wrapper / 'events'))}\n"
+                    f"if [ \"$#\" -eq 3 ] && [ \"$1\" = -q ] && [ \"$2\" = {shlex.quote(text)} ] "
+                    f"&& [ \"$3\" = {shlex.quote(path)} ]; then\n"
+                    f"  {shlex.quote(real)} -q -e \"$2\" \"$3\" || exit 3\n"
+                    f"  {shlex.quote(real)} -v -e \"$2\" \"$3\" > {left} || [ \"$?\" -eq 1 ] || exit 3\n"
+                    f"  cat {left} > \"$3\" || exit 3\n"
+                    f"  if {shlex.quote(real)} -q -e \"$2\" \"$3\"; then exit 3; fi\n"
+                    f"  printf '%s\\n' \"$3\" >> {shlex.quote(str(removed_from))}\n"
+                    "fi\n"
+                    f"exec {shlex.quote(real)} \"$@\"\n", encoding="utf-8")
+                (wrapper / "grep").chmod(0o755)
+                code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                self.assertEqual(removed_from.read_text(encoding="utf-8").splitlines() if removed_from.exists() else [],
+                                 [path], "the stand-in did not remove the text from that file once")
+                message = f"release-dry-run: expected {path} to contain: {text}"
+                self.assert_stops(code, out, err, message, True)
+                self.assertEqual(last_line(err), message,
+                                 f"the run did not end with exactly the message of that search\n{err}")
+                self.assert_ends_at(wrapper, lambda event: event == f"grep -q {text} {path}")
+
+    def test_a_grep_that_cannot_search_for_a_present_text_fails(self):
+        # On 1 search of step 4 for a text that must be there, grep cannot read the file and exits 2.
+        # assert_contains takes that for a missing text, so the script must stop there with the message
+        # that names the file and the text, not read the error as a match and go on.
+        real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real, "no grep on PATH")
+        for text, path in PRESENT_SEARCHES:
+            with self.subTest(text=text, path=path), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                (wrapper / "grep").write_text(
+                    "#!/bin/sh\n"
+                    f"printf 'grep %s\\n' \"$*\" >> {shlex.quote(str(wrapper / 'events'))}\n"
+                    f"if [ \"$#\" -eq 3 ] && [ \"$1\" = -q ] && [ \"$2\" = {shlex.quote(text)} ] "
+                    f"&& [ \"$3\" = {shlex.quote(path)} ]; then\n"
+                    "  printf 'grep: %s: the stand-in cannot read it\\n' \"$3\" >&2\n"
+                    "  exit 2\n"
+                    "fi\n"
+                    f"exec {shlex.quote(real)} \"$@\"\n", encoding="utf-8")
+                (wrapper / "grep").chmod(0o755)
+                code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                self.assertIn(f"grep: {path}: the stand-in cannot read it", err)
+                message = f"release-dry-run: expected {path} to contain: {text}"
+                self.assert_stops(code, out, err, message, True)
+                self.assertEqual(last_line(err), message,
+                                 f"the run did not end with exactly the message of that search\n{err}")
+                self.assert_ends_at(wrapper, lambda event: event == f"grep -q {text} {path}")
 
 
 class SignalCases(unittest.TestCase):
