@@ -23,6 +23,12 @@ text. Each skip message of the text case says that every text the case
 does not skip is compared, which stays true when another text is
 skipped in the same run.
 
+It also gains the match case, in which a grep stand-in, on each of
+those 7 searches in turn, plants the text searched for in the file
+searched and then runs grep, which finds it; the run must fail there
+with exactly the message of that search. The docstring states it. No
+other case makes 1 of those searches find its text.
+
 Its text case now compares PR-BODY.md and SQUASH-MSG at the top of the
 repository only when SQUASH-MSG ends its subject with (#290), as they
 are then the texts of PR 290; otherwise it skips each with a message
@@ -39,7 +45,7 @@ match are deliberately unchanged.
 Checks, each run from the repository root:
 
 python3 -I tools/test-release-dry-run-refs.py exits 0 with
-"Ran 76 tests" and "OK (skipped=2)".
+"Ran 77 tests" and "OK (skipped=2)".
 
 bash -n tools/release-dry-run.sh exits 0.
 
@@ -50,3 +56,7 @@ python3 -I tools/test-run-all-checks.py exits 0 and prints:
 
 With the script change reverted, the grep case fails in all 7 subtests,
 since the run passes with exit 0.
+
+With 0) fail "${message}" ;; in assert_lacks changed to 0) ;;, so a
+match no longer fails the run, the match case fails in all 7 subtests,
+since the run does not end at that search with its message.

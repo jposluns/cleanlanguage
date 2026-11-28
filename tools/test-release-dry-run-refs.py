@@ -244,6 +244,13 @@ Each run must fail with exit 1 at that search, after the version line, with the 
 that it could not search that file, and record nothing after it other than the exit cleanup's git
 worktree remove.
 
+1 more case, the match case, runs the dry run with a grep stand-in, first on PATH, that records each
+of its runs among the git calls and, when it is given both the text and the file that the run
+names, first appends to that file a text that the search matches, and then runs grep. The 7 runs
+name, in turn, each of the 7 searches of the grep case, so grep finds a match in each. Each run must
+fail with exit 1 at that search, after the version line, with exactly the script's message for that
+search, and record nothing after it other than the exit cleanup's git worktree remove.
+
 1 more case, the held-commit case, runs the dry run once, which must pass, and finds the dry-run
 commit that the run left in the object store, which is the same object in a second run at the same
 HEAD, since its parent, tree, identity, dates and message are. It then points a lightweight tag and
@@ -1601,6 +1608,56 @@ class FailClosedCases(unittest.TestCase):
                 self.assertIn(f"grep: {path}: the stand-in cannot read it", err)
                 self.assert_stops(code, out, err, f"release-dry-run: could not search {path} for a text that must "
                                   "be absent from it (grep exit 2)", True)
+                self.assert_ends_at(wrapper, lambda event: event.startswith("grep ")
+                                    and event.endswith(f" {text} {path}"))
+
+    def test_a_text_that_must_be_absent_and_is_found_fails(self):
+        # (the pattern, the text planted, the file searched, the message of that search): step 4 searches
+        # for each of these to show it is gone. Here, on that 1 search, a grep stand-in first appends the
+        # planted text to the file and then runs grep, which finds it and exits 0, so the run must stop
+        # with the script's message for that search, not go on to pass.
+        real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real, "no grep on PATH")
+        for text, planted, path, message in (
+                ("cleanlanguage-1.0.0.zip", "cleanlanguage-1.0.0.zip", "site/install/index.html",
+                 "site/install/index.html still names cleanlanguage-1.0.0.zip after the rewrite"),
+                ("cleanlanguage-1.0.0.zip", "cleanlanguage-1.0.0.zip", "site/verify/index.html",
+                 "site/verify/index.html still names cleanlanguage-1.0.0.zip after the rewrite"),
+                ("version 1.0.0\\b", "version 1.0.0", "site/install/index.html",
+                 "site/install/index.html still names version 1.0.0 after the flip"),
+                ("version 1.0.0\\b", "version 1.0.0", "site/verify/index.html",
+                 "site/verify/index.html still names version 1.0.0 after the flip"),
+                ("2020-01-01", "2020-01-01", "site/install/index.html",
+                 "the sentinel date survived in site/install/index.html; stamping did not run"),
+                ("2020-01-01", "2020-01-01", "site/verify/index.html",
+                 "the sentinel date survived in site/verify/index.html; stamping did not run"),
+                ("2020-01-01", "2020-01-01", "site-src/site.json",
+                 "the sentinel date survived in site-src/site.json; stamping did not run")):
+            with self.subTest(text=text, path=path), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                planted_in = wrapper / "planted"
+                (wrapper / "grep").write_text(
+                    "#!/bin/sh\n"
+                    f"printf 'grep %s\\n' \"$*\" >> {shlex.quote(str(wrapper / 'events'))}\n"
+                    "text=no\n"
+                    "file=no\n"
+                    "for arg in \"$@\"; do\n"
+                    f"  if [ \"${{arg}}\" = {shlex.quote(text)} ]; then text=yes; fi\n"
+                    f"  if [ \"${{arg}}\" = {shlex.quote(path)} ]; then file=yes; fi\n"
+                    "done\n"
+                    "if [ \"${text}\" = yes ] && [ \"${file}\" = yes ]; then\n"
+                    f"  printf '\\n%s\\n' {shlex.quote(planted)} >> {shlex.quote(path)} || exit 3\n"
+                    f"  printf '%s\\n' {shlex.quote(path)} >> {shlex.quote(str(planted_in))}\n"
+                    "fi\n"
+                    f"exec {shlex.quote(real)} \"$@\"\n", encoding="utf-8")
+                (wrapper / "grep").chmod(0o755)
+                code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                self.assertEqual(planted_in.read_text(encoding="utf-8").splitlines() if planted_in.exists() else [],
+                                 [path], "the stand-in did not plant the text in that file once")
+                self.assert_stops(code, out, err, f"release-dry-run: {message}", True)
+                self.assertEqual(last_line(err), f"release-dry-run: {message}",
+                                 f"the run did not end with exactly the message of that search\n{err}")
                 self.assert_ends_at(wrapper, lambda event: event.startswith("grep ")
                                     and event.endswith(f" {text} {path}"))
 
