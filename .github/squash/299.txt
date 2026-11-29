@@ -345,7 +345,7 @@ tools/test-check-licence-names.py, which this change fixes; 18 in
 tools/test-release-dry-run-refs.py, which pull request 297 changes; and
 7 in tools/test-check-pr-text.py, paths in a tree that the test writes
 itself, which reads no root text. With this change the first file has
-118 such lines, and in it no file at the root decides whether a case
+117 such lines, and in it no file at the root decides whether a case
 compares: a root text is read only when the caller names it.
 
 Checks a reviewer can rerun from the repository root, with their
