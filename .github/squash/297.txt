@@ -21,7 +21,8 @@ argument of cd was lost once that cd succeeded. The exit cleanup now
 names each entry that it cannot remove, the registration that a
 failing git worktree remove leaves included, and ends with exit 1 a
 run that would otherwise exit 0, while a run that already fails keeps
-its status. It used to discard a failure to remove the temporary file
+its status, even when the exit cleanup cannot write those names. It
+used to discard a failure to remove the temporary file
 or to unregister the worktree, so a run that otherwise passed still
 passed and left that registration behind; a folder that it could not
 remove already ended the run with a nonzero status, since under set -e
@@ -49,15 +50,28 @@ pipefail, so a printf that failed there was read as an empty list: the
 run left every driver on, ran the configured filters and still exited
 0, against the header's statement that no filter runs during a git call
 of the dry run. It now reads them from a variable that a checked
-assignment sets, through a here-string, and fails the run with its own
+assignment sets, through read_lines, and fails the run with its own
 message when the printf that writes those names fails. That loop was
 the only loop of the script fed by a process substitution or by
-another command whose status the script does not check. Each of the
-other loops reads a here-string of its argument (listed_refs) or of a
+another command whose status the script does not check: each of the
+other loops runs over the lines of its argument (listed_refs) or of a
 variable that a checked assignment sets (the loop over the filter
 settings that git config lists), its own arguments (export_settings)
 or a list of words written out in the script (the 6 for loops of steps
-1b and 4), so none of them changes.
+1b and 4).
+
+Another older defect of that kind, which a later review found, is
+fixed too. Each of the 3 loops of the script that read the lines of a
+list with read, the names of the filter drivers in turn_off_filters,
+the listing in listed_refs and the filter settings that git config
+lists, used to end on any failing status of read, so a failure of read
+was taken for the end of the list: in turn_off_filters the run then
+left on each driver that the rest of the list named and still passed.
+A new function, read_lines, now reads the lines of each of those
+lists, and each loop runs over the lines that it read. It fails the
+run with its own message on a read exit status above 1, and when the
+lines read are not the whole list, since bash's read exits 1 on an
+error in reading, as at the end of its input.
 
 tools/test-release-dry-run-refs.py gains the grep case, which makes a
 grep stand-in exit 2 on each of those 7 searches in turn and requires
@@ -132,8 +146,10 @@ that it is not one, and the docstring says the same. The new
 unidentified-description case runs the text case alone in a folder that
 holds a PR-BODY.md and no SQUASH-MSG and requires exactly that message.
 
-The test also gains the dirname case, the cleanup case and the
-exit-status case, and a subtest with a cat that cannot read the file
+The test also gains the dirname case, the cleanup case, 2 of whose 4
+runs refuse the write of the exit cleanup's message and require the
+same status as the other 2, and the exit-status case, and a subtest
+with a cat that cannot read the file
 in the case of the tools of the check of GIT_ATTR_SOURCE; the
 docstring states each. The docstring no longer says that the text case
 is the only case that reads the script's text: it names the call case,
@@ -158,6 +174,15 @@ a worktree, with no git worktree remove run, no worktree registered
 other than those of the fixture and no entry that mktemp names left in
 TMPDIR. The docstring states both.
 
+The test also gains the read case, which gives the same 2 drivers the
+same paths and runs the dry run with a function that bash imports
+from the environment in place of its read. The function fails the
+read of 1 line of each list that read_lines reads in turn, the second
+list of filter driver names included, with exit 2 in 1 run and with
+exit 1, the status of a read error, in another. Each of the 8 runs
+must fail with exit 1 and exactly the script's message for that list,
+with no command of either driver run; the docstring states it.
+
 The searches for a text that must be present, assert_contains, the
 residual paragraph of the test and the messages the run fails with on a
 match are deliberately unchanged. The 2 cases that make assert_contains
@@ -169,7 +194,7 @@ it is, and the sitemap case tests the sitemap searches as they are.
 Checks, each run from the repository root:
 
 python3 -I tools/test-release-dry-run-refs.py exits 0 with
-"Ran 89 tests" and "OK (skipped=2)".
+"Ran 90 tests" and "OK (skipped=2)".
 
 bash -n tools/release-dry-run.sh exits 0.
 
@@ -182,8 +207,23 @@ With the assert_lacks change reverted, the grep case fails in all 7
 subtests, since the run passes with exit 0.
 
 With tools/release-dry-run.sh from main, the dirname case, the cleanup
-case in both of its subtests, the exit-status case and the cat subtest
-each fail.
+case in all 4 of its subtests, the exit-status case, the grep case in
+all 7 of its subtests, the call case and the cat subtest each fail.
+
+With tools/release-dry-run.sh from main, the match case, the
+missing-text case, the present-text grep case, the sitemap case, the
+case that tests the reading of the call case, the reader-session case,
+the export case and the unidentified-description case each pass, since
+each tests behaviour that main already has or the test itself.
+
+With || true removed from the printf that writes the exit cleanup's
+message, the cleanup case fails in the 2 subtests that refuse that
+write, since the run then ends with exit 3, the status of that printf.
+
+With read_lines ending at any failing status of read and without its
+check that the lines read are the whole list, the read case fails in
+all 8 subtests, since the run passes; with only that check removed, it
+fails in the 4 subtests at exit 1.
 
 With 0) fail "${message}" ;; in assert_lacks changed to 0) ;;, so a
 match no longer fails the run, the match case fails in all 7 subtests,
@@ -212,8 +252,9 @@ say that it is not a text of PR 290, the unidentified-description case
 fails.
 
 With tools/release-dry-run.sh from main, the producer case fails in
-both of its subtests, since the run exits 0 with its success message,
-and the worktree-add case fails, since the exit cleanup runs git
+both of its subtests and the read case in all 8 of its subtests, since
+the run exits 0 with its success message, and the worktree-add case
+fails, since the exit cleanup runs git
 worktree remove for the worktree that git worktree add did not add.
 With only the change to turn_off_filters reverted, the producer case
 fails in both subtests and the worktree-add case passes; with only the

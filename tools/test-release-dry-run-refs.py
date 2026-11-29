@@ -251,7 +251,10 @@ of its runs among the git calls and, when it is given both the text and the file
 names, first appends to that file a text that the search matches, and then runs grep. The 7 runs
 name, in turn, each of the 7 searches of the grep case, so grep finds a match in each. Each run must
 fail with exit 1 at that search, after the version line, with exactly the script's message for that
-search, and record nothing after it other than the exit cleanup's git worktree remove.
+search, and record nothing after it other than the exit cleanup's git worktree remove. The script at
+main passes this case too, since a match there already failed the run with the same message: the
+case pins that behaviour, which the change to step 4 keeps, and fails once a match no longer fails
+the run.
 
 1 more case, the missing-text case, runs the dry run with a grep stand-in, first on PATH, that records
 each of its runs among the git calls and, when it is given exactly -q, the text and the file that the
@@ -291,15 +294,21 @@ succeed, and then exits 2. The run must fail with exit 1 and exactly the script'
 could not find the folder that holds it, before the version line, and the stand-in's run on the
 script's path must be the only run recorded, so the run stops before any git call.
 
-1 more case, the cleanup case, runs the dry run twice with a git wrapper, first on PATH, that records
-every call and refuses the exit cleanup's git worktree remove, so the registration of the dry run's
-worktree is left in the repository, which the case reads with git worktree list. In the first run
-nothing else fails: the run must print the success message and then exit 1, with the script's
-message that the exit cleanup could not unregister that worktree, naming it, as its last line, and
-record nothing after that refused call. In the second, a cut stand-in, first on PATH, also exits 2
-at the first read of a checksum in step 1a: the run must keep exit 2, end with the same message and
-record nothing after that read other than the refused git worktree remove. So a cleanup that cannot
-complete fails a run that would pass and leaves the status of a run that fails as it is.
+1 more case, the cleanup case, runs the dry run 4 times with a git wrapper, first on PATH, that
+records every call and refuses the exit cleanup's git worktree remove, so the registration of the
+dry run's worktree is left in the repository, which the case reads with git worktree list. In the
+first run nothing else fails: the run must print the success message and then exit 1, with the
+script's message that the exit cleanup could not unregister that worktree, naming it, as its last
+line, and record nothing after that refused call. In the second, a cut stand-in, first on PATH, also
+exits 2 at the first read of a checksum in step 1a: the run must keep exit 2, end with the same
+message and record nothing after that read other than the refused git worktree remove. The third
+and the fourth runs repeat the first and the second with a function that bash imports from the
+environment in place of its printf, which, on each call given %s and a text that starts as the exit
+cleanup's messages do, writes nothing and fails with exit 3, and otherwise runs the builtin printf:
+each run must end with the same status as the run it repeats, without that message, and the
+function must have refused that write once. So a cleanup that cannot complete fails a run that
+would pass and leaves the status of a run that fails as it is, even when it cannot write its
+message.
 
 1 more case, the worktree-add case, runs the dry run with a git wrapper, first on PATH, that records
 every call and refuses the dry run's git worktree add, once mktemp has made the folder of its
@@ -417,6 +426,22 @@ those that the attributes of the dry-run commit give. Each run must fail with ex
 the script's message that it could not read the names of the filter drivers to turn off, before
 the version line in the first run and after it in the second, with no command of either driver run
 and nothing recorded after that call other than the exit cleanup's git worktree remove.
+
+1 more case, the read case, gives the same paths the same 2 drivers, with the same packager's
+stand-in, and runs the dry run with a function that bash imports from the environment in place of
+its read. On each call given -r and the name of a variable, the form in which the script reads the
+lines of a list, the function runs the builtin read and then, when the line read matches the line
+that the run names, fails with the status that the run names, and otherwise returns what the
+builtin read returns; it runs the builtin read for every other call. The lines named are, in turn,
+the line of the tag v1.0.0 in the tag and note listing of the before snapshot, the setting
+filter.listed.clean in the listing of the filter settings that git config gives, the name listed
+among the names of the filter drivers that the listing and info/attributes give, and the name tree
+among those that the attributes of the dry-run commit give, each at exit 2 and at exit 1, the status
+that bash's read gives an error in reading, as at the end of its input. So there are 8 runs. Each
+must fail with exit 1 and exactly the script's message that it could not read a line of that list,
+at exit 2, or every line of it, at exit 1, after the version line only for the name tree, with no
+command of either driver run, the function's refusal recorded once and nothing recorded after it
+other than the exit cleanup's git worktree remove.
 
 1 more case, whose configuration names a hook folder, a core.fsmonitor program, an attributes file
 and the commands of 2 filter drivers, reads git's trace2 log of a run and requires every run of git
@@ -1784,14 +1809,25 @@ class FailClosedCases(unittest.TestCase):
         # worktree is left in the repository. With nothing else failing, the run must end with exit 1 and
         # the cleanup's message after the success message; with a cut stand-in that also fails the first
         # read of a checksum in step 1a with exit 2, the run must keep that status and end with the same
-        # message, so the cleanup never hides the status of a run that already fails.
-        for cut_fails in (False, True):
-            with self.subTest(cut_fails=cut_fails), tempfile.TemporaryDirectory() as name:
+        # message, so the cleanup never hides the status of a run that already fails. The last 2 runs
+        # repeat the first 2 with a function, imported from the environment in place of bash's printf,
+        # that refuses with exit 3 the write of the cleanup's message, so the run must still end with exit
+        # 1 or keep exit 2, without that message.
+        for cut_fails, write_fails in ((False, False), (True, False), (False, True), (True, True)):
+            with self.subTest(cut_fails=cut_fails, write_fails=write_fails), tempfile.TemporaryDirectory() as name:
                 fixture = Fixture(Path(name))
                 wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env, "remove")
                 if cut_fails:
                     recording_stand_in(wrapper, "cut", "printf 'cut: the stand-in cannot read it\\n' >&2\nexit 2\n")
-                code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                env = dict(fixture.env)
+                refused_writes = wrapper / "refused-writes"
+                if write_fails:
+                    env["BASH_FUNC_printf%%"] = (
+                        "() { if [ \"$#\" -eq 2 ] && [ \"$1\" = '%s' ]; then\n"
+                        f"case \"$2\" in {shlex.quote('release-dry-run: the exit cleanup could not ')}*)\n"
+                        f"builtin printf 'printf refused\\n' >> {shlex.quote(str(refused_writes))}\n"
+                        "return 3 ;;\nesac\nfi\nbuiltin printf \"$@\"\n}")
+                code, out, err = run_script(fixture.script, env, wrapper)
                 self.assertEqual(sum("remove" in call.split() for call in git_log(wrapper)), 1,
                                  "the exit cleanup did not run git worktree remove once")
                 self.assertEqual((code, SUCCESS in out), (2, False) if cut_fails else (1, True),
@@ -1803,12 +1839,19 @@ class FailClosedCases(unittest.TestCase):
                 known = (os.path.realpath(fixture.main), os.path.realpath(fixture.other))
                 left = [path for path in listed if os.path.realpath(path) not in known]
                 self.assertEqual(len(left), 1, f"the run did not leave the registration of its worktree: {listed}")
-                last = last_line(err)
-                suffix = f" from {fixture.main}"
-                self.assertTrue(last.startswith(UNREGISTERED) and last.endswith(suffix),
-                                f"the run did not end with the cleanup's message\n{err}")
-                self.assertEqual(os.path.realpath(last[len(UNREGISTERED):-len(suffix)]), os.path.realpath(left[0]),
-                                 "the cleanup's message does not name the worktree whose registration is left")
+                self.assertEqual(refused_writes.read_text(encoding="utf-8").splitlines() if refused_writes.exists()
+                                 else [], ["printf refused"] if write_fails else [],
+                                 "the function did not refuse the write of the cleanup's message once")
+                if write_fails:
+                    self.assertNotIn(UNREGISTERED, err)
+                else:
+                    last = last_line(err)
+                    suffix = f" from {fixture.main}"
+                    self.assertTrue(last.startswith(UNREGISTERED) and last.endswith(suffix),
+                                    f"the run did not end with the cleanup's message\n{err}")
+                    self.assertEqual(os.path.realpath(last[len(UNREGISTERED):-len(suffix)]),
+                                     os.path.realpath(left[0]),
+                                     "the cleanup's message does not name the worktree whose registration is left")
                 self.assert_ends_at(wrapper, (lambda event: event.startswith("cut ")) if cut_fails
                                     else nth_call("remove", 1))
 
@@ -1889,7 +1932,8 @@ class FailClosedCases(unittest.TestCase):
         # (the pattern, the text planted, the file searched, the message of that search): step 4 searches
         # for each of these to show it is gone. Here, on that 1 search, a grep stand-in first appends the
         # planted text to the file and then runs grep, which finds it and exits 0, so the run must stop
-        # with the script's message for that search, not go on to pass.
+        # with the script's message for that search, not go on to pass. The script at main passes this
+        # case too, as the docstring says.
         real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
         self.assertIsNotNone(real, "no grep on PATH")
         for text, planted, path, message in ABSENT_SEARCHES:
@@ -2880,6 +2924,58 @@ class ConfiguredProgramCases(unittest.TestCase):
                                  f"the function did not refuse the writing of the names once: {events(wrapper)}")
                 self.assertFalse(log.exists(), "these programs ran during the dry run: " + self.ran(log))
                 FailClosedCases.assert_ends_at(self, wrapper, lambda event: event == "printf refused")
+
+    def test_a_failing_read_of_the_lines_of_a_list_fails(self):
+        # The docstring describes this case: the function that bash imports in place of its read, the
+        # lines on which it fails and the drivers and the packager's stand-in, which are those of the
+        # producer case. (the pattern of the line refused, the list that the message names, whether the
+        # run reaches the version line)
+        lists = (
+            ("'ref '*' refs/tags/v1.0.0'", "the listing of the tags and notes of {main}", False),
+            ("filter.listed.clean", "the filter settings that git config lists from {main}", False),
+            ("listed", "the names of the filter drivers to turn off", False),
+            ("tree", "the names of the filter drivers to turn off", True),
+        )
+        for pattern, what, reached_version in lists:
+            for status in (2, 1):
+                with self.subTest(pattern=pattern, status=status), tempfile.TemporaryDirectory() as name:
+                    fixture = Fixture(Path(name))
+                    log = fixture.tmp / "programs-ran"
+                    listed = {f"filter.listed.{command}": recorder(fixture.tmp / f"listed-{command}",
+                                                                   f"listed-{command}", log)
+                              for command in ("clean", "smudge")}
+                    listed["filter.listed.required"] = "true"
+                    tree = {f"filter.tree.{command}": recorder(fixture.tmp / f"tree-{command}", f"tree-{command}", log)
+                            for command in ("clean", "smudge")}
+                    (fixture.main / ".gitattributes").write_text("site/** filter=tree\n", encoding="utf-8")
+                    (fixture.main / "tools" / "release-package.sh").write_text(
+                        '#!/bin/sh\ngit archive --format=tar HEAD > /dev/null || exit 1\n'
+                        'exec python3 -I "$(dirname "$0")/release-package.py" "$@"\n', encoding="utf-8")
+                    fixture.git("add", ".gitattributes", "tools/release-package.sh")
+                    fixture.git("commit", "-q", "-m", "Attributes")
+                    (fixture.main / ".git" / "info" / "attributes").write_text("file filter=listed\n",
+                                                                               encoding="utf-8")
+                    worktree_only(fixture, fixture.main, tree)
+                    wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                    env = configured(fixture.env, listed)
+                    env["BASH_FUNC_read%%"] = (
+                        "() { if [ \"$#\" -eq 2 ] && [ \"$1\" = -r ]; then\n"
+                        "builtin read -r \"$2\" || return\n"
+                        f"case \"${{!2}}\" in {pattern})\n"
+                        f"builtin printf 'read refused\\n' >> {shlex.quote(str(wrapper / 'events'))}\n"
+                        f"return {status} ;;\nesac\nreturn 0\nfi\nbuiltin read \"$@\"\n}}")
+                    code, out, err = run_script(fixture.script, env, wrapper)
+                    named = what.format(main=fixture.main)
+                    message = (f"release-dry-run: could not read a line of {named} (read exit 2)" if status == 2
+                               else f"release-dry-run: could not read every line of {named} (read exit 1 before "
+                                    "the end of it)")
+                    self.assertEqual((code, SUCCESS in out), (1, False), f"exit {code}\n{out}{err}")
+                    self.assertEqual(last_line(err), message, err)
+                    self.assertEqual(VERSION_LINE in out, reached_version, f"{out}{err}")
+                    self.assertEqual(events(wrapper).count("read refused"), 1,
+                                     f"the function did not refuse the read of that line once: {events(wrapper)}")
+                    self.assertFalse(log.exists(), "these programs ran during the dry run: " + self.ran(log))
+                    FailClosedCases.assert_ends_at(self, wrapper, lambda event: event == "read refused")
 
     def test_every_git_call_runs_with_the_programs_turned_off(self):
         # git's trace2 log records, for each run of git, the settings it runs with and the programs it

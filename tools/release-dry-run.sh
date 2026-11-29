@@ -146,6 +146,31 @@ fail() {
   exit 1
 }
 
+# read_lines TEXT WHAT: set the array lines to the lines of TEXT, each without
+# its newline, read with read from a here-string, or fail the run, naming WHAT.
+# read exits 1 at the end of its input, but bash's read exits 1 too when it
+# meets an error in reading, and above 1 when it fails in another way. So a
+# status above 1 fails the run, and so do lines that, each followed by a
+# newline, are not the whole of TEXT and its newline, as when a read error
+# ends the reading before the end of TEXT; a failure of read is never taken
+# for the end of TEXT, which would leave the rest of it unread. Every loop of
+# the script over lines reads them through this function.
+read_lines() {
+  local line read_rc whole=""
+  lines=()
+  while :; do
+    read_rc=0
+    IFS= read -r line || read_rc=$?
+    case "${read_rc}" in
+      0) lines+=("${line}"); whole+="${line}"$'\n' ;;
+      1) break ;;
+      *) fail "could not read a line of $2 (read exit ${read_rc})" ;;
+    esac
+  done <<< "$1"
+  [ "${whole}" = "$1"$'\n' ] \
+    || fail "could not read every line of $2 (read exit 1 before the end of it)"
+}
+
 # The folder of the script is read in an assignment of its own, so a dirname
 # that fails fails the run, rather than being lost in the argument of a cd that
 # then succeeds.
@@ -183,16 +208,19 @@ ref_snapshot() {
 # git for-each-ref skips a ref whose name it rejects, with a warning on
 # standard error, and still exits 0, so a listing during which git writes to
 # standard error fails the run and is never read as complete without that ref.
+# The lines of OUTPUT are read through read_lines.
 listed_refs() {
   local line other=""
+  local -a lines=()
   listed=""
   if [ -n "$1" ]; then
-    while IFS= read -r line; do
+    read_lines "$1" "the listing of $2"
+    for line in "${lines[@]}"; do
       case "${line}" in
         "ref "*) listed+="${line#ref }"$'\n' ;;
         *) other+="${line}"$'\n' ;;
       esac
-    done <<< "$1"
+    done
   fi
   if [ -n "${other}" ]; then
     printf '%s' "${other}" >&2
@@ -276,24 +304,25 @@ export_settings() {
 # on checking out, staging, hashing or archiving no file. A name that holds an
 # equals sign fails the run, since git would read that sign as the end of the
 # setting's name and leave the driver on. The loop reads NAMES from a variable
-# that a checked assignment sets, through a here-string, not from a process
+# that a checked assignment sets, through read_lines, not from a process
 # substitution, whose exit status bash drops, so a failure of the printf that
-# writes NAMES fails the run and is never read as an empty list, which would
-# leave every driver on.
+# writes NAMES, or of a read of its lines, fails the run and is never read as
+# an empty list, or a shorter one, which would leave a driver on.
 turn_off_filters() {
   local name names
-  local -a settings=()
+  local -a settings=() lines=()
   names="$(printf '%s' "$1" && printf '.')" \
     || fail "could not read the names of the filter drivers to turn off"
   names="${names%.}"
   if [ -n "${names}" ]; then
-    while IFS= read -r name; do
+    read_lines "${names%$'\n'}" "the names of the filter drivers to turn off"
+    for name in "${lines[@]}"; do
       case "${name}" in
         *=*) fail "could not turn off the filter driver ${name}, whose name holds an equals sign" ;;
       esac
       settings+=("filter.${name}.clean=" "filter.${name}.smudge=" "filter.${name}.process="
         "filter.${name}.required=false")
-    done <<< "${names%$'\n'}"
+    done
   fi
   [ "${#settings[@]}" -eq 0 ] || export_settings "${settings[@]}"
 }
@@ -320,13 +349,14 @@ case "${filter_rc}" in
   *) fail "could not list the filter drivers of ${repo_root} (git config exit ${filter_rc})" ;;
 esac
 filter_drivers=""
-while IFS= read -r filter_key; do
+read_lines "${filter_keys}" "the filter settings that git config lists from ${repo_root}"
+for filter_key in "${lines[@]}"; do
   case "${filter_key}" in
     filter.*.*) filter_driver="${filter_key#filter.}"; filter_driver="${filter_driver%.*}" ;;
     *) continue ;;
   esac
   filter_drivers+="${filter_driver}"$'\n'
-done <<< "${filter_keys}"
+done
 # The info/attributes file of the repository, which every worktree of it
 # reads, is the attribute file that the settings below leave in reach. Every
 # word of it that starts with filter= names a driver, the rest of the word, up
@@ -382,7 +412,8 @@ turn_off_filters "${filter_drivers}${attributes_drivers}"
 # entry that it could not remove, the registration of a worktree that git
 # worktree add has added included, and ends with exit 1 a
 # run that would otherwise exit 0, while a run that already fails keeps its
-# own status. A signal that no trap can catch, such as KILL, leaves both
+# own status, even when the exit cleanup cannot write those names. A signal
+# that no trap can catch, such as KILL, leaves both
 # behind, and a signal that ends the run after mktemp has made the file or the
 # folder and before the script holds its name leaves that entry behind, since
 # the exit cleanup then has no name to remove; the run's own removal of the
@@ -409,7 +440,11 @@ cleanup() {
       || left+="release-dry-run: the exit cleanup could not remove the folder ${worktree}"$'\n'
   fi
   if [ -n "${left}" ]; then
-    printf '%s' "${left}" >&2
+    # A failure to write these names could only be reported on the same
+    # standard error, so it is left out of the status, which it would
+    # otherwise replace under set -e: the run still fails, with exit 1 or
+    # with the status that it already had.
+    printf '%s' "${left}" >&2 || true
     [ "${status}" -ne 0 ] || exit 1
   fi
 }
