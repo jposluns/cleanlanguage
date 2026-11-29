@@ -176,8 +176,9 @@ The test also gains the dirname case, the cleanup case, whose 9 runs
 pass, fail with exit 2 or fail with exit 143 before the exit cleanup,
 each with the write of the exit cleanup's message made, refused or made
 to a pipe with no reader, and require exit 1 or the run's own status
-every time, and the exit-status case, and a subtest
-with a cat that cannot read the file
+every time, and the exit-status case, and 2 subtests
+with a cat that cannot read the file, the second of which first writes
+a line that holds full stops,
 in the case of the tools of the check of GIT_ATTR_SOURCE; the
 docstring states each. The docstring no longer says that the text case
 is the only case that reads the script's text: it names the call case,
@@ -218,18 +219,21 @@ driver run; the docstring states it.
 
 The test also gains the read-input case, which runs the dry run with a
 filter driver whose name is empty, starts and ends with a space, or
-holds a backslash, each in turn, and then with a driver named x beside
-the driver of the empty name, and requires each run to pass with no
-command of a driver run. A git wrapper records the
+holds a backslash, each in turn, then with a driver named x beside the
+driver of the empty name, and then with those 2 and a driver named y,
+which info/attributes gives the path site/_redirects, and requires each
+run to pass with no command of a driver run. A git wrapper records the
 GIT_CONFIG_PARAMETERS of each git call of the run, and at the last call
 the filter settings there must be, in order, those that turn off each
 name of the 2 lists of names to turn off, as often as each list holds
 it, under its whole name: the drivers of the run and a driver named
 unspecified, which git check-attr prints for a path that no attribute
-gives a driver. So read_lines must return each line whole, unchanged
-and in its place, an empty line, a list of only an empty line and an
-empty line after nonempty ones included, even for the name that starts
-and ends with a space, which no path is given. It also gains the
+gives a driver. So a line that read_lines changes fails each run, even
+the run of the name that starts and ends with a space, which no path is
+given, and an empty line that it drops, repeats or moves fails a run
+wherever the case puts one: alone in a list, first before a nonempty
+line, last after nonempty lines and between 2 nonempty lines, x and y.
+It also gains the
 message case, which makes 6 checks fail, each in turn, with the write
 to standard error before the end of the run refused, or made to a pipe
 with no reader, refuses the write before the failure of the tag and
@@ -249,11 +253,20 @@ function that bash imports from the environment in place of its printf
 and that refuses, in turn, the printf that writes git's message for cmp
 and the printf of the mark that follows what cat read. Each run must
 fail with exit 1 and exactly the script's message for that write,
-before the version line; the docstring states it. Each fact of the
-test's prose is now stated once, in the docstring paragraph that holds
-it: each comment that restated one is now a pointer to that paragraph,
-and each sentence of the docstring that restated another of its
-sentences is removed.
+before the version line; the docstring states it.
+
+The case of git's own message in the check of GIT_ATTR_SOURCE gains 4
+outcomes at exit 128 whose standard error holds full stops, inside an
+earlier line, at the end of git's line, 3 in a row and on a line of its
+own, and ends in 1 to 3 newlines, and now requires the whole standard
+error of each run to be git's standard error as cat -v shows it, with a
+newline added when it does not end with one, and then the script's
+message; it used to require only that the run's standard error contain
+that text.
+
+Each comment and helper docstring of the test that restated a fact of
+the docstring now points to the docstring paragraph that states it, and
+no fact is stated in 2 paragraphs of the docstring.
 
 The searches for a text that must be present, assert_contains, the
 residual paragraph of the test and the messages the run fails with on a
@@ -280,7 +293,7 @@ subtests, since the run passes with exit 0.
 
 With tools/release-dry-run.sh from main, the dirname case, the cleanup
 case in all 9 of its subtests, the exit-status case, the grep case in
-all 7 of its subtests, the call case, the cat subtest, the write case
+all 7 of its subtests, the call case, the 2 cat subtests, the write case
 in both of its subtests, the third signal case in all 3 of its
 subtests and the message case in 12 of its 13 subtests each fail. The
 subtest of the message case that passes refuses with exit 3, without
@@ -340,7 +353,7 @@ With IFS= removed from the read of read_lines, the read-input case
 fails in its subtest of the name that starts and ends with a space;
 with -r removed, it fails in its subtest of the name that holds a
 backslash, and the read case fails in all 12 subtests; with every
-empty line read but not kept, it fails in its 2 subtests that hold the
+empty line read but not kept, it fails in its 3 subtests that hold the
 empty name, and with an empty list taken for no lines, in its subtest
 of the empty name alone, since that driver's smudge command then runs.
 With a leading space taken off each line that
@@ -351,17 +364,38 @@ run; without that check of the settings, the read-input case passes
 with that change.
 
 With an empty line read but not kept once the list read holds a line,
-the read-input case fails in its subtest of x and the empty name alone,
+the read-input case fails in its 2 subtests of x and the empty name,
 since that driver's smudge command then runs; with such an empty line
-kept twice, or moved to the start of the list, it fails in that subtest
-alone, on the filter settings of the run. Without that subtest, the
-read-input case passes with each of these 3 changes.
+kept twice, or moved to the start of the list, it fails in those 2
+subtests, on the filter settings of the run.
+
+With an empty line that has a nonempty line before and after it
+dropped from the lines that read_lines returns, kept twice there, or
+swapped there with the line after it, and its check that the lines read
+are the whole list left as it is, the read-input case fails in its
+subtest of x, the empty name and y alone: with the first change since
+the smudge command of the empty name then runs, and with the other 2 on
+the filter settings of the run. Without that subtest, the read-input
+case passes with each of these 3 changes.
 
 With the check of the printf that writes git's message for cmp
 removed, the write case fails in its subtest of that printf, since the
 run fails on the message that git did not refuse the source; with the
 check of the printf of the mark removed, it fails in its subtest of the
 mark, since the run goes on past the check.
+
+With %.* changed to %%.* where the check of GIT_ATTR_SOURCE takes the
+mark off what cat read, so the text shown ends before its first full
+stop, the case of git's own message fails in its 4 subtests whose
+standard error holds a full stop, and no other case fails. With ##*.
+changed to #*. where that check reads the status of cat from the mark,
+so that status is read from after the first full stop, the case of
+git's own message fails in those 4 subtests, since [ then writes its
+error to standard error, and the case of the tools of that check fails
+in its second cat subtest, since the run exits 0, and no other case
+fails. With the case of git's own message and the case of the tools of
+that check as they were, before the subtests above, each change passes
+both.
 
 With 0) fail "${message}" ;; in assert_lacks changed to 0) ;;, so a
 match no longer fails the run, the match case fails in all 7 subtests,
