@@ -161,7 +161,8 @@ newline that ends it, with a NUL byte after it, before it, inside it or before i
 a carriage return or a space before its newline, with an info/attributes file that cannot be read,
 since it is a folder, with a git that ignores GIT_ATTR_SOURCE, and, in the check of
 GIT_ATTR_SOURCE, with a mktemp that fails, a temporary file that standard error cannot be written
-to, a cmp that cannot compare and an rm that cannot remove, each in turn, each fails with exit 1
+to, a cmp that cannot compare, a cat that cannot read that file to show it and an rm that cannot
+remove, each in turn, each fails with exit 1
 and the script's message, never read as an empty listing; in a repository with no tag and no note
 it passes. A refused call is made by a git wrapper, first on PATH, that records every call and prints
 "wrapper: refused" and the argument it refuses and exits 128, or the status the case names, when it
@@ -169,12 +170,13 @@ is given that argument, from the call that the case names on, and otherwise runs
 message is given by a git wrapper, first on PATH, that writes the standard error that the case
 names, byte for byte, from a file, and exits with the status the case names, on each git check-attr
 call not given --source, and otherwise runs git. The git that ignores GIT_ATTR_SOURCE is a git
-wrapper, first on PATH, that removes it from the environment of every call. A failing mktemp, cmp
-or rm is a stand-in of that name, first on PATH: the mktemp stand-in exits 1, or prints the name of
-a file in a folder that does not exist, so that the redirection of standard error to it fails; the
-cmp stand-in exits 2, as cmp does when it cannot compare; and the rm stand-in exits 1 and removes
-nothing. A run that a stand-in fails must record nothing after the check of GIT_ATTR_SOURCE, or,
-when that check's git call does not run, after the naming of the empty tree. Each of these
+wrapper, first on PATH, that removes it from the environment of every call. A failing mktemp, cmp,
+cat or rm is a stand-in of that name, first on PATH: the mktemp stand-in exits 1, or prints the name
+of a file in a folder that does not exist, so that the redirection of standard error to it fails;
+the cmp stand-in exits 2, as cmp does when it cannot compare; the cat stand-in exits 2, as cat does
+when it cannot read a file; and the rm stand-in exits 1 and removes nothing. A run that a stand-in
+fails must record nothing after the check of GIT_ATTR_SOURCE, or, when that check's git call does
+not run, after the naming of the empty tree. Each of these
 wrappers, and the ones of the case of an info/attributes file that cannot be read and of the case
 of those stand-ins, which refuse nothing, also records, in order, every
 git call and, through a python3 wrapper first on PATH, every run of python3, which runs every tool
@@ -226,7 +228,7 @@ and to leave in its TMPDIR only that new file, with the text the stand-in wrote 
 script must clear the name of the file before it removes it. The git wrapper and the rm stand-in
 each exit 1 if their signal does not end them, and a run that the signal does not end fails the
 case. No case sends a signal
-while mktemp runs, or makes a removal of the exit cleanup fail.
+while mktemp runs, or makes the exit cleanup's removal of a file or a folder fail.
 
 1 more case, the skipped-ref case, writes a ref whose name git rejects, as a file of the ref store,
 before the run: a tag, which the tag and note listing of the before snapshot skips with a warning,
@@ -282,6 +284,30 @@ turn, each page with each of those 2 changes. Each run must fail with exit 1 at 
 change defeats, the read of the entry or the search for its lastmod, after the version line, with
 exactly the script's message for that page, and record nothing after it other than the exit
 cleanup's git worktree remove.
+
+1 more case, the dirname case, runs the dry run with a dirname stand-in, first on PATH, that records
+each of its runs, prints what dirname prints for its arguments, so a cd given that output would
+succeed, and then exits 2. The run must fail with exit 1 and exactly the script's message that it
+could not find the folder that holds it, before the version line, and the stand-in's run on the
+script's path must be the only run recorded, so the run stops before any git call.
+
+1 more case, the cleanup case, runs the dry run twice with a git wrapper, first on PATH, that records
+every call and refuses the exit cleanup's git worktree remove, so the registration of the dry run's
+worktree is left in the repository, which the case reads with git worktree list. In the first run
+nothing else fails: the run must print the success message and then exit 1, with the script's
+message that the exit cleanup could not unregister that worktree, naming it, as its last line, and
+record nothing after that refused call. In the second, a cut stand-in, first on PATH, also exits 2
+at the first read of a checksum in step 1a: the run must keep exit 2, end with the same message and
+record nothing after that read other than the refused git worktree remove. So a cleanup that cannot
+complete fails a run that would pass and leaves the status of a run that fails as it is.
+
+1 more case, the exit-status case, runs the dry run with a cut stand-in, first on PATH, that records
+each of its runs and exits 2. The run must end at the first read of a checksum in step 1a, after
+the version line, with exit 2, a status that no check of the script gives, without the success
+message and with the stand-in's message as its last line, and record nothing after that read other
+than the exit cleanup's git worktree remove. The case also requires the last paragraph of the
+script's header to be, word for word, the paragraph of exit codes that the case holds, which counts
+a status other than 0 and 1 as a failure too, so a header that names only 0 and 1 fails it.
 
 1 more case, the call case, reads the calls of assert_contains and assert_lacks in the script's text
 and requires them to match the 22 searches of the missing-text case and the 7 searches of the grep
@@ -425,8 +451,9 @@ each of them in a subtest that says it is not a text of PR 290 and names every c
 SQUASH-MSG is missing, the case has no subject by which to tell whose text PR-BODY.md is, so it
 skips a PR-BODY.md that the folder holds in a subtest that says it cannot be identified as a text of
 PR 290 and names every check it skips. The case compares every text that it does not skip. It reads
-only the script's comment lines, and the call case is the only other case that reads the script's
-text.
+only the script's comment lines. The call case, the reader-session case and the exit-status case
+also read the script's text themselves, and every other case that reads it copies it, to run it or,
+as the export case and the unidentified-description case do, to run the text case on that copy.
 
 1 more case, the export case, runs the text case alone in a temporary folder that holds only copies
 of the script and the test, with a PR-BODY.md and a SQUASH-MSG that repeat none of the texts. The run
@@ -1426,6 +1453,22 @@ VERSION_LINE = "release-dry-run: version 1.0.0 at HEAD"
 # The text of the exit cleanup's git worktree remove, the only git call that may follow the call that
 # fails a run, other than a call that runs in the same pipeline as it.
 CLEANUP = " worktree remove --force "
+# The last paragraph of the script's header, which states its exit codes, each run of whitespace read
+# as 1 space.
+EXIT_CODES = ("Exit codes: 0 every step, gate, and assertion passed 1 something failed Any status other than 0 "
+              "and 1 means that something failed too: the script's own checks exit 1, but a command that fails "
+              "outside them ends the run with its own status, which set -e passes on, and a signal that ends the "
+              "run gives the status of that signal.")
+# The message with which the exit cleanup reports that git worktree remove did not remove the worktree.
+UNREGISTERED = "release-dry-run: the exit cleanup could not unregister the worktree "
+
+
+def recording_stand_in(folder: Path, tool: str, commands: str) -> None:
+    """Write folder/tool, a stand-in that appends its name and its arguments, joined by spaces, as a line
+    of folder/events and then runs commands."""
+    (folder / tool).write_text(f"#!/bin/sh\nprintf '{tool} %s\\n' \"$*\" >> {shlex.quote(str(folder / 'events'))}\n"
+                               + commands, encoding="utf-8")
+    (folder / tool).chmod(0o755)
 
 
 class FailClosedCases(unittest.TestCase):
@@ -1670,9 +1713,10 @@ class FailClosedCases(unittest.TestCase):
         # end the run, whether the check's git call runs, whether the run must leave no entry that mktemp
         # names in TMPDIR): a mktemp that fails; a mktemp that names a file in a folder that does not
         # exist, so that the redirection of standard error to it fails, git does not run and cmp cannot
-        # read the file; a cmp that cannot compare, which exits 2; and an rm that cannot remove the file
-        # each fail the run with exit 1 and the script's message, before its read of the version. The rm
-        # stand-in removes nothing, so that run leaves the file.
+        # read the file; a cmp that cannot compare, which exits 2; a cat that cannot read the file to show
+        # it, which exits 2; and an rm that cannot remove the file each fail the run with exit 1 and the
+        # script's message, before its read of the version. The rm stand-in removes nothing, so that run
+        # leaves the file.
         compare = ("release-dry-run: could not compare the standard error of the check of GIT_ATTR_SOURCE with "
                    "git's message (cmp exit 2)")
         for tool, commands, message, checked, clean in (
@@ -1680,6 +1724,8 @@ class FailClosedCases(unittest.TestCase):
                  "the check of GIT_ATTR_SOURCE", False, True),
                 ("mktemp", "printf '%s\\n' \"${TMPDIR}/missing/stderr\"\n", compare, False, True),
                 ("cmp", "cat > /dev/null\nexit 2\n", compare, True, True),
+                ("cat", "exit 2\n", "release-dry-run: could not read the standard error of the check of "
+                 "GIT_ATTR_SOURCE to show it (cat exit 2)", True, True),
                 ("rm", "exit 1\n", "release-dry-run: could not remove the temporary file ", True, False)):
             with self.subTest(tool=tool, commands=commands), tempfile.TemporaryDirectory() as name:
                 fixture = Fixture(Path(name))
@@ -1694,6 +1740,73 @@ class FailClosedCases(unittest.TestCase):
                 if clean:
                     self.assertEqual(temporary_files(fixture.tmp), [],
                                      "the run left the file of its check of GIT_ATTR_SOURCE in TMPDIR")
+
+    def test_a_dirname_that_fails_fails(self):
+        # A dirname stand-in prints what dirname prints, so a cd given that output would succeed, and then
+        # exits 2. The script must stop there with its message, before any git call, not go on to pass.
+        real = shutil.which("dirname", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real, "no dirname on PATH")
+        with tempfile.TemporaryDirectory() as name:
+            fixture = Fixture(Path(name))
+            wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+            recording_stand_in(wrapper, "dirname", f"{shlex.quote(real)} \"$@\" || exit 3\nexit 2\n")
+            code, out, err = run_script(fixture.script, fixture.env, wrapper)
+            message = "release-dry-run: could not find the folder that holds the script"
+            self.assert_stops(code, out, err, message, False)
+            self.assertEqual(last_line(err), message, f"the run did not end with exactly that message\n{err}")
+            self.assertEqual(events(wrapper), [f"dirname {fixture.script}"],
+                             "the run did not stop at its first run of dirname, before any git call")
+
+    def test_an_exit_cleanup_that_cannot_unregister_the_worktree_fails(self):
+        # A git wrapper refuses the exit cleanup's git worktree remove, so the registration of the dry run's
+        # worktree is left in the repository. With nothing else failing, the run must end with exit 1 and
+        # the cleanup's message after the success message; with a cut stand-in that also fails the first
+        # read of a checksum in step 1a with exit 2, the run must keep that status and end with the same
+        # message, so the cleanup never hides the status of a run that already fails.
+        for cut_fails in (False, True):
+            with self.subTest(cut_fails=cut_fails), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env, "remove")
+                if cut_fails:
+                    recording_stand_in(wrapper, "cut", "printf 'cut: the stand-in cannot read it\\n' >&2\nexit 2\n")
+                code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                self.assertEqual(sum("remove" in call.split() for call in git_log(wrapper)), 1,
+                                 "the exit cleanup did not run git worktree remove once")
+                self.assertEqual((code, SUCCESS in out), (2, False) if cut_fails else (1, True),
+                                 f"exit {code}\n{out}{err}")
+                if cut_fails:
+                    self.assertIn("cut: the stand-in cannot read it", err)
+                listed = [line.split(" ", 1)[1] for line in fixture.git("worktree", "list", "--porcelain").splitlines()
+                          if line.startswith("worktree ")]
+                known = (os.path.realpath(fixture.main), os.path.realpath(fixture.other))
+                left = [path for path in listed if os.path.realpath(path) not in known]
+                self.assertEqual(len(left), 1, f"the run did not leave the registration of its worktree: {listed}")
+                last = last_line(err)
+                suffix = f" from {fixture.main}"
+                self.assertTrue(last.startswith(UNREGISTERED) and last.endswith(suffix),
+                                f"the run did not end with the cleanup's message\n{err}")
+                self.assertEqual(os.path.realpath(last[len(UNREGISTERED):-len(suffix)]), os.path.realpath(left[0]),
+                                 "the cleanup's message does not name the worktree whose registration is left")
+                self.assert_ends_at(wrapper, (lambda event: event.startswith("cut ")) if cut_fails
+                                    else nth_call("remove", 1))
+
+    def test_a_command_that_fails_outside_the_checks_ends_the_run_with_its_status(self):
+        # A cut stand-in fails the first read of a checksum in step 1a with exit 2, a status that none of
+        # the script's own checks gives. The run must end there with that status, and the header's
+        # paragraph of exit codes must say that a status other than 0 and 1 is a failure too.
+        last = paragraphs(header_text(DRY_RUN.read_text(encoding="utf-8")))[-1]
+        self.assertEqual(last, EXIT_CODES, f"the last paragraph of the header is not that of the exit codes, "
+                         f"{EXIT_CODES!r}, but {last!r}")
+        with tempfile.TemporaryDirectory() as name:
+            fixture = Fixture(Path(name))
+            wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+            recording_stand_in(wrapper, "cut", "printf 'cut: the stand-in cannot read it\\n' >&2\nexit 2\n")
+            code, out, err = run_script(fixture.script, fixture.env, wrapper)
+            self.assertEqual((code, SUCCESS in out), (2, False), f"exit {code}\n{out}{err}")
+            self.assertIn(VERSION_LINE, out)
+            self.assertEqual(last_line(err), "cut: the stand-in cannot read it",
+                             f"the run did not end at the failing cut\n{err}")
+            self.assert_ends_at(wrapper, lambda event: event.startswith("cut "))
 
     def test_a_grep_that_cannot_search_for_an_absent_text_fails(self):
         # (the pattern, the file searched): step 4 searches for each of these to show it is gone. Here grep

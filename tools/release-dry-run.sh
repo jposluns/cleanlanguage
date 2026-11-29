@@ -125,6 +125,10 @@
 # Exit codes:
 #   0  every step, gate, and assertion passed
 #   1  something failed
+# Any status other than 0 and 1 means that something failed too: the
+# script's own checks exit 1, but a command that fails outside them ends the
+# run with its own status, which set -e passes on, and a signal that ends the
+# run gives the status of that signal.
 
 set -euo pipefail
 
@@ -137,13 +141,18 @@ export TZ=UTC
 # starts.
 export GIT_NO_LAZY_FETCH=1
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
-repo_root="$(pwd)"
-
 fail() {
   printf 'release-dry-run: %s\n' "$1" >&2
   exit 1
 }
+
+# The folder of the script is read in an assignment of its own, so a dirname
+# that fails fails the run, rather than being lost in the argument of a cd that
+# then succeeds.
+script_dir="$(dirname "${BASH_SOURCE[0]}")" \
+  || fail "could not find the folder that holds the script"
+cd "${script_dir}/.."
+repo_root="$(pwd)"
 
 # ref_snapshot: print, reading the script's worktree at repo_root, the refs
 # that step 6 compares: the branch HEAD names, or "detached"; the commit HEAD
@@ -357,7 +366,10 @@ turn_off_filters "${filter_drivers}${attributes_drivers}"
 # name of its folder. It is set before either exists, and bash runs it on every
 # exit of the run from here on, an exit through fail or one that a signal such
 # as HUP, INT or TERM causes included. A removal that fails there leaves its
-# entry behind. A signal that no trap can catch, such as KILL, leaves both
+# entry behind; the exit cleanup then names each entry that it could not
+# remove, the registration of the worktree included, and ends with exit 1 a
+# run that would otherwise exit 0, while a run that already fails keeps its
+# own status. A signal that no trap can catch, such as KILL, leaves both
 # behind, and a signal that ends the run after mktemp has made the file or the
 # folder and before the script holds its name leaves that entry behind, since
 # the exit cleanup then has no name to remove; the run's own removal of the
@@ -365,13 +377,20 @@ turn_off_filters "${filter_drivers}${attributes_drivers}"
 attr_source_log=""
 worktree=""
 cleanup() {
+  local status=$? left=""
   if [ -n "${attr_source_log}" ]; then
-    rm -f "${attr_source_log}" || true
+    rm -f "${attr_source_log}" \
+      || left+="release-dry-run: the exit cleanup could not remove the temporary file ${attr_source_log}"$'\n'
   fi
   if [ -n "${worktree}" ]; then
-    cd "${repo_root}"
-    git "${git_off[@]}" worktree remove --force "${worktree}" >/dev/null 2>&1 || true
-    rm -rf "${worktree}"
+    cd "${repo_root}" && git "${git_off[@]}" worktree remove --force "${worktree}" >/dev/null 2>&1 \
+      || left+="release-dry-run: the exit cleanup could not unregister the worktree ${worktree} from ${repo_root}"$'\n'
+    rm -rf "${worktree}" \
+      || left+="release-dry-run: the exit cleanup could not remove the folder ${worktree}"$'\n'
+  fi
+  if [ -n "${left}" ]; then
+    printf '%s' "${left}" >&2
+    [ "${status}" -ne 0 ] || exit 1
   fi
 }
 trap cleanup EXIT
@@ -389,7 +408,10 @@ trap cleanup EXIT
 # in a shell variable, since a command substitution drops every NUL byte and
 # every newline at the end of what it captures. On a failure the file is
 # shown through cat -v, which shows a NUL byte as ^@ and a carriage return as
-# ^M. Before it goes on or fails, the run clears the name of the temporary file
+# ^M. The file is read so on every run, and a cat that cannot read it fails
+# the run, after the checks for exit 0 of git and for a cmp that cannot
+# compare, so a failed read is never taken for an empty file. Before it goes
+# on or fails, the run clears the name of the temporary file
 # of the check of GIT_ATTR_SOURCE, so that the exit cleanup cannot remove a
 # file that another process makes later under that name, and then tries to
 # remove the file itself, and fails if that removal fails; a signal that ends
@@ -405,7 +427,8 @@ GIT_ATTR_SOURCE=.. LC_ALL=C git "${git_off[@]}" check-attr filter -- tools/relea
   2>"${attr_source_log}" >/dev/null || attr_source_rc=$?
 attr_source_cmp=0
 printf 'fatal: bad --attr-source or GIT_ATTR_SOURCE\n' | cmp -s - "${attr_source_log}" || attr_source_cmp=$?
-attr_source_err="$(cat -v "${attr_source_log}" && printf '.')" || attr_source_err="."
+attr_source_read=0
+attr_source_err="$(cat -v "${attr_source_log}" && printf '.')" || attr_source_read=$?
 attr_source_file="${attr_source_log}"
 attr_source_log=""
 rm -f "${attr_source_file}" || fail "could not remove the temporary file ${attr_source_file}"
@@ -415,6 +438,9 @@ if [ "${attr_source_rc}" -eq 0 ]; then
 fi
 if [ "${attr_source_cmp}" -gt 1 ]; then
   fail "could not compare the standard error of the check of GIT_ATTR_SOURCE with git's message (cmp exit ${attr_source_cmp})"
+fi
+if [ "${attr_source_read}" -ne 0 ]; then
+  fail "could not read the standard error of the check of GIT_ATTR_SOURCE to show it (cat exit ${attr_source_read})"
 fi
 if [ "${attr_source_rc}" -ne 128 ] || [ "${attr_source_cmp}" -ne 0 ]; then
   [ -z "${attr_source_err}" ] || printf '%s\n' "${attr_source_err%$'\n'}" >&2

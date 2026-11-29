@@ -3,8 +3,7 @@ Fail release dry run on a grep error and state lazy-fetch failure (#297)
 The header of tools/release-dry-run.sh now states that, with lazy
 fetching turned off, a git call of the dry run that needs an object
 missing from a partial clone, such as the git show that reads the
-version at HEAD, fails the run where a fetch would have let it go on,
-so that such a failure is read as that rule at work, not as a fault
+version at HEAD, fails the run where a fetch would have let it go on
 (TODO 314).
 
 The 7 searches of step 4 for a text that must be absent, 3 in each of
@@ -13,6 +12,27 @@ new function, assert_lacks, which fails the run on a match and on any
 grep exit status other than 0 or 1. Before, grep exit 2 was read as no
 match and the run went on, against the header's rule that a tool that
 fails ends the run unless the script handles that outcome (TODO 315).
+
+4 older defects in how the script handles a failing command, which a
+review of this pull request found, are fixed too. The folder of the
+script is now read with dirname in an assignment of its own, which
+fails the run with a message, since a dirname that failed inside the
+argument of cd was lost once that cd succeeded. The exit cleanup now
+names each entry that it cannot remove, the registration that a
+failing git worktree remove leaves included, and ends with exit 1 a
+run that would otherwise exit 0, while a run that already fails keeps
+its status; it used to discard those failures, so a run that otherwise
+passed still passed and left that registration behind. A cat that
+cannot read the standard error of the check of GIT_ATTR_SOURCE, which
+the run reads to show it on a failure, now fails the run with its own
+message, where that failure used to be read as an empty file; the cmp
+comparison is unchanged. The header's exit codes now say that a status
+other than 0 and 1 is a failure too, since a command that fails
+outside the script's own checks, such as the cut that reads a checksum
+in step 1a, ends the run with its own status. The statuses are
+documented rather than mapped to 1, as that is the smallest change
+that makes the header true, and a run that a signal ends keeps the
+status that shows that signal, which the signal case requires.
 
 tools/test-release-dry-run-refs.py gains the grep case, which makes a
 grep stand-in exit 2 on each of those 7 searches in turn and requires
@@ -87,6 +107,14 @@ that it is not one, and the docstring says the same. The new
 unidentified-description case runs the text case alone in a folder that
 holds a PR-BODY.md and no SQUASH-MSG and requires exactly that message.
 
+The test also gains the dirname case, the cleanup case and the
+exit-status case, and a subtest with a cat that cannot read the file
+in the case of the tools of the check of GIT_ATTR_SOURCE; the
+docstring states each. The docstring no longer says that the call case
+is the only case besides the text case that reads the script's text:
+it names the call case, the reader-session case and the exit-status
+case.
+
 The searches for a text that must be present, assert_contains, the
 residual paragraph of the test and the messages the run fails with on a
 match are deliberately unchanged. The 2 cases that make assert_contains
@@ -98,7 +126,7 @@ it is, and the sitemap case tests the sitemap searches as they are.
 Checks, each run from the repository root:
 
 python3 -I tools/test-release-dry-run-refs.py exits 0 with
-"Ran 84 tests" and "OK (skipped=2)".
+"Ran 87 tests" and "OK (skipped=2)".
 
 bash -n tools/release-dry-run.sh exits 0.
 
@@ -107,8 +135,13 @@ python3 -I tools/test-run-all-checks.py exits 0 and prints:
     OK: 19 workflows, 84 run steps, 73 command lines in
     tools/run_all_checks.sh, 10 behaviour cases, 17 reading cases
 
-With the script change reverted, the grep case fails in all 7 subtests,
-since the run passes with exit 0.
+With the assert_lacks change reverted, the grep case fails in all 7
+subtests, since the run passes with exit 0.
+
+With tools/release-dry-run.sh put back as it was before the 4 changes
+to its handling of a failing command, the dirname case, the cleanup
+case in both of its subtests, the exit-status case and the cat subtest
+each fail.
 
 With 0) fail "${message}" ;; in assert_lacks changed to 0) ;;, so a
 match no longer fails the run, the match case fails in all 7 subtests,
