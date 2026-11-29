@@ -141,8 +141,14 @@ export TZ=UTC
 # starts.
 export GIT_NO_LAZY_FETCH=1
 
+# fail MESSAGE: write MESSAGE to standard error and end the run with exit 1.
+# Every write of the script to standard error that comes before an exit of
+# the run, this one included, runs in a subshell of its own whose status is
+# left out, so a write that fails, or a signal that the write takes, such as
+# the SIGPIPE of a pipe with no reader, ends only that subshell: the run
+# still ends with the status that the script states for it.
 fail() {
-  printf 'release-dry-run: %s\n' "$1" >&2
+  (printf 'release-dry-run: %s\n' "$1" >&2) || true
   exit 1
 }
 
@@ -196,7 +202,7 @@ ref_snapshot() {
   head_commit="$(git -C "${repo_root}" rev-parse --verify -q HEAD)" \
     || fail "could not resolve HEAD to a commit in ${repo_root}"
   listing="$(git -C "${repo_root}" for-each-ref --format='ref %(objectname) %(refname)' refs/tags refs/notes 2>&1)" \
-    || { [ -z "${listing}" ] || printf '%s\n' "${listing}" >&2; fail "could not list the tags and notes of ${repo_root}"; }
+    || { [ -z "${listing}" ] || (printf '%s\n' "${listing}" >&2) || true; fail "could not list the tags and notes of ${repo_root}"; }
   listed_refs "${listing}" "the tags and notes of ${repo_root}"
   printf 'HEAD ref: %s\nHEAD commit: %s\n%s\n' "${head_ref}" "${head_commit}" "${listed}"
 }
@@ -223,7 +229,7 @@ listed_refs() {
     done
   fi
   if [ -n "${other}" ]; then
-    printf '%s' "${other}" >&2
+    (printf '%s' "${other}" >&2) || true
     fail "git wrote other text than the listing of $2, such as a warning for a ref that it skips, so that listing cannot be read as complete"
   fi
   listed="${listed%$'\n'}"
@@ -251,7 +257,7 @@ ref_leak_check() {
   local holders
   holders="$(GIT_GRAFT_FILE='' git -C "${repo_root}" --no-replace-objects --shallow-file '' \
     for-each-ref --contains "$1" --format='ref %(refname)' 2>&1)" \
-    || { [ -z "${holders}" ] || printf '%s\n' "${holders}" >&2
+    || { [ -z "${holders}" ] || (printf '%s\n' "${holders}" >&2) || true
          fail "could not list the refs of ${repo_root} that contain the dry-run commit $1"; }
   listed_refs "${holders}" "the refs of ${repo_root} that contain the dry-run commit $1"
   [ -z "${listed}" ] \
@@ -440,11 +446,10 @@ cleanup() {
       || left+="release-dry-run: the exit cleanup could not remove the folder ${worktree}"$'\n'
   fi
   if [ -n "${left}" ]; then
-    # A failure to write these names could only be reported on the same
-    # standard error, so it is left out of the status, which it would
-    # otherwise replace under set -e: the run still fails, with exit 1 or
-    # with the status that it already had.
-    printf '%s' "${left}" >&2 || true
+    # These names are written as fail writes its message (see fail), so the
+    # run still fails, with exit 1 or with the status that it already had,
+    # that of a signal included, even when the write fails or takes a signal.
+    (printf '%s' "${left}" >&2) || true
     [ "${status}" -ne 0 ] || exit 1
   fi
 }
@@ -498,7 +503,7 @@ if [ "${attr_source_read}" -ne 0 ]; then
   fail "could not read the standard error of the check of GIT_ATTR_SOURCE to show it (cat exit ${attr_source_read})"
 fi
 if [ "${attr_source_rc}" -ne 128 ] || [ "${attr_source_cmp}" -ne 0 ]; then
-  [ -z "${attr_source_err}" ] || printf '%s\n' "${attr_source_err%$'\n'}" >&2
+  [ -z "${attr_source_err}" ] || (printf '%s\n' "${attr_source_err%$'\n'}" >&2) || true
   fail "git did not refuse a GIT_ATTR_SOURCE that names no tree as it refuses such a source, so the dry run cannot show that git reads that variable (git check-attr exit ${attr_source_rc})"
 fi
 
@@ -566,7 +571,7 @@ probe="$(python3 -I tools/skill-release-date-client.py baseline 2>&1)" || probe_
 case "${probe_rc}" in
   0) [[ "${probe}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "tools/skill-release-date.py is unavailable or broken (probe exit 0)" ;;
   *)
-    [ -z "${probe}" ] || printf '%s\n' "${probe}" >&2
+    [ -z "${probe}" ] || (printf '%s\n' "${probe}" >&2) || true
     fail "tools/skill-release-date.py is unavailable or broken (probe exit ${probe_rc})"
     ;;
 esac
