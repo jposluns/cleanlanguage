@@ -3214,7 +3214,7 @@ PIN_CHECKSUM = "0123456789abcdef" * 4
 PIN_DATE = "2000-01-02"
 VERIFY_PAGE_PIN = {
     "placeholder": "b84fb92e05584485e5b39c917f5c3ff43b4a80d7d6b3c2bc1b3b5b0bdd89c16f",
-    "published": "8597c4bb23612947480b21dcf8f9293768a131f47948ee8970fc2fcc00533992",
+    "published": "3fb4b2964bfe282f8e1e5b2abb6b8ee73eaa8ac8904422b99fe8762287e01cfd",
 }
 SITE_CSS_PIN = None
 PIN_PROCEDURE = ("if the change is intended, follow the update procedure at VERIFY_PAGE_PIN in tools/test-build-site.py: "
