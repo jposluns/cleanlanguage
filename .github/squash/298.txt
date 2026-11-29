@@ -6,8 +6,9 @@ release; the version stays 1.0.15. The change follows the maintainer's
 direction to state only the current licence, a rule that governs what
 the project says about its own licence, so the licence-name gate, its
 tests and allowlist, the licence field of the vendored AIQT pin, and
-the merged record .github/squash/279.txt are outside it and keep their
-text, apart from the 2 allowlist rows named below.
+the merged record .github/squash/279.txt are outside it. The pin and
+the merged record keep their text; the edits to the gate, its tests,
+and its allowlist are described below.
 
 The 2 plugin manifests now give the SPDX id Apache-2.0. The skill
 header and the hand-maintained 11k and 8k renderings carry the line
