@@ -76,8 +76,9 @@ named exceptions and an allowlist with no row, the gate reports 0 lines in 0 fil
 problems, and --list prints a total of 0 lines in 0 files; a line ends only at a
 line feed, so carriage returns, other control bytes, binary and non-UTF-8 bytes stay in their
 line; near misses of the 3 terms match nothing; an untracked file is not read; an executable
-tracked file is read like any other; a marker is literal text, so a marker that a regular
-expression would read in another way claims the line that holds it; a row of each of the 3
+tracked file is read like any other; a marker that does not both start with ^ and end with $ is
+literal text, so a marker that a regular expression would read in another way claims the line
+that holds it, while a marker that does is a whole-line marker (below); a row of each of the 3
 owners, unit-2, unit-3 and keep, is accepted; an unknown option exits 2;
 run without --root, the gate checks the repository that holds it, both with and without --list;
 --list passes with an allowlist that is not UTF-8; git settings in the caller's environment that

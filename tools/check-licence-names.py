@@ -36,9 +36,10 @@ refused, with or without O_DIRECTORY, and not waited on.
 
 The allowlist, tools/licence-names-allowlist.tsv, is UTF-8 text with LF line ends. A line that is
 empty or starts with # is skipped. Every other line is a row of exactly 4 fields separated by a
-tab: a repository-relative path, a count, an owner (unit-2, unit-3 or keep) and a marker, a
-literal text matched with its letter case. The count is canonical ASCII decimal: it matches
-[1-9][0-9]* in full, so a sign, a space, a leading zero, a digit outside ASCII or any other
+tab: a repository-relative path, a count, an owner (unit-2, unit-3 or keep), and a marker, a
+literal text matched with its letter case, apart from the ^ and $ of a whole-line marker (below).
+The count is canonical ASCII decimal: it matches
+[1-9][0-9]* in full, so a sign, a space, a leading zero, a digit outside ASCII, or any other
 spelling is a bad count. It is compared as text with the decimal number of claimed lines, so a
 count of any length is read. A well-formed row claims each matching line of its path that holds
 its marker and the marker of no other well-formed row of that path. A line holds a marker when the

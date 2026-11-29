@@ -11,15 +11,15 @@ header and the hand-maintained 11k and 8k renderings carry the line
 6 characters shorter than the old line. tools/build-site.py writes the
 Apache URL as the JSON-LD licence of each of the 17 content pages of
 the published build; it writes no JSON-LD in a draft build or on a
-noindex page, such as the 404 page. The home page, the install page
+noindex page, such as the 404 page. The home page, the install page,
 and the licence page description in site-src/site.json name the Apache
 License 2.0.
 
 The licence page is rewritten. Its heading names the licence. Its
-summary gives the grant, conditions and limits of sections 2 to 9 of
+summary gives the grant, conditions, and limits of sections 2 to 9 of
 LICENSE with their clause numbers, including the scope of the patent
 licence, the risk that a user takes on, the exceptions to the liability
-limit, the section 9 condition to indemnify, defend and hold each
+limit, the section 9 condition to indemnify, defend, and hold each
 contributor harmless, and the condition that goes with each place for
 the NOTICE text in 4(d), such as the source form or documentation only
 if provided along with the derivative work. It states commercial use
@@ -31,7 +31,7 @@ own.
 Every content page's modified date in site-src/site.json moves to
 2026-11-28, since each page's JSON-LD changed. The generators rebuild
 the full download and its 29k twin, the recorded skill source hash, the
-17 content pages and the sitemap; no generated file is edited by hand.
+17 content pages, and the sitemap; no generated file is edited by hand.
 
 tools/licence-names-allowlist.tsv loses its 35 unit-2 and unit-3 rows,
 whose 47 lines no longer name a licence term, and gains 1 keep row for
@@ -66,5 +66,5 @@ set every modified date to a fixed test date, so they leave out the 2
 modified dates that the committed verify page also changes.
 
 .github/squash/298.txt holds this message. To check the change, run
-tools/run_all_checks.sh, python3 -I tools/check-licence-names.py and
+tools/run_all_checks.sh, python3 -I tools/check-licence-names.py, and
 python3 -I tools/check-licence-names.py --list.
