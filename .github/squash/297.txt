@@ -21,11 +21,16 @@ argument of cd was lost once that cd succeeded. The exit cleanup now
 names each entry that it cannot remove, the registration that a
 failing git worktree remove leaves included, and ends with exit 1 a
 run that would otherwise exit 0, while a run that already fails keeps
-its status; it used to discard those failures, so a run that otherwise
-passed still passed and left that registration behind. It tries to
-unregister the worktree only once git worktree add has succeeded,
-which a new variable, worktree_added, records, so a run whose git
-worktree add fails reports no registration, since none exists. A cat
+its status. It used to discard a failure to remove the temporary file
+or to unregister the worktree, so a run that otherwise passed still
+passed and left that registration behind; a folder that it could not
+remove already ended the run with a nonzero status, since under set -e
+the failing rm -rf ended the exit cleanup. It now tries to unregister
+the worktree only once git worktree add has succeeded, which a new
+variable, worktree_added, records, so a run whose git worktree add
+fails runs no git worktree remove and reports no registration, since
+none exists; it used to run git worktree remove for that worktree too
+and discard its failure. A cat
 that cannot read the standard error of the check of GIT_ATTR_SOURCE,
 which the run reads to show it on a failure, now fails the run with
 its own message, where that failure used to be read as an empty file;
@@ -103,7 +108,7 @@ removed from it without its entry fails the suite instead of going
 untested. A second case tests that reading, so that a call that the
 case cannot read fails it instead of being missed. The docstring
 states both, with the call case's residual. The 7 searches for a text
-that must be absent are now 1 list, ABSENT_SEARCHES, which the grep,
+that must be absent are 1 list, ABSENT_SEARCHES, which the grep,
 match and call cases share, so that the 3 cannot drift apart.
 
 The call case's reading starts its 2 bash processes, bash -n and the
@@ -130,10 +135,9 @@ holds a PR-BODY.md and no SQUASH-MSG and requires exactly that message.
 The test also gains the dirname case, the cleanup case and the
 exit-status case, and a subtest with a cat that cannot read the file
 in the case of the tools of the check of GIT_ATTR_SOURCE; the
-docstring states each. The docstring no longer says that the call case
-is the only case besides the text case that reads the script's text:
-it names the call case, the reader-session case and the exit-status
-case.
+docstring states each. The docstring no longer says that the text case
+is the only case that reads the script's text: it names the call case,
+the reader-session case and the exit-status case, which read it too.
 
 The test also gains the producer case, which runs the dry run with a
 function that bash imports from the environment in place of its
@@ -177,8 +181,7 @@ python3 -I tools/test-run-all-checks.py exits 0 and prints:
 With the assert_lacks change reverted, the grep case fails in all 7
 subtests, since the run passes with exit 0.
 
-With tools/release-dry-run.sh put back as it was before the 4 changes
-to its handling of a failing command, the dirname case, the cleanup
+With tools/release-dry-run.sh from main, the dirname case, the cleanup
 case in both of its subtests, the exit-status case and the cat subtest
 each fail.
 
@@ -204,16 +207,15 @@ subprocess.run, outside run_bounded, the reader-session case fails in
 both of its subtests, since neither bash is started with
 start_new_session=True.
 
-With the message for PR-BODY.md and a missing SQUASH-MSG put back to
-saying that it is not a text of PR 290, the unidentified-description
-case fails.
+With the message for PR-BODY.md and a missing SQUASH-MSG changed to
+say that it is not a text of PR 290, the unidentified-description case
+fails.
 
-With tools/release-dry-run.sh put back as it was before the fixes of
-turn_off_filters and of the exit cleanup, the producer case fails in
+With tools/release-dry-run.sh from main, the producer case fails in
 both of its subtests, since the run exits 0 with its success message,
-and the worktree-add case fails, since the run ends with the exit
-cleanup's message that it could not unregister the worktree. With only
-the fix of turn_off_filters reverted, the producer case fails in both
-subtests and the worktree-add case passes; with only the fix of the
-exit cleanup reverted, the worktree-add case fails and the producer
-case passes.
+and the worktree-add case fails, since the exit cleanup runs git
+worktree remove for the worktree that git worktree add did not add.
+With only the change to turn_off_filters reverted, the producer case
+fails in both subtests and the worktree-add case passes; with only the
+change to the exit cleanup reverted, the worktree-add case fails and
+the producer case passes.
