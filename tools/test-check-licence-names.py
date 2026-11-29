@@ -144,20 +144,32 @@ tree. Each row of BLOCKS names a block by its opening and closing words, and eac
 PARAGRAPHS names a whole paragraph by the words that start it; those opening words must occur
 once in each text that states the row. 1 case requires each block and paragraph to be word for
 word the same in the tracked texts that its row names: the gate's docstring, the test docstring
-and .github/squash/287.txt. 1 requires PR-BODY.md, from its third line, and SQUASH-MSG, which
-state every row, to match those texts. 1 requires SQUASH-MSG to equal .github/squash/287.txt
+and .github/squash/299.txt. 1 requires PR-BODY.md, from its third line, and SQUASH-MSG, which
+state every row, to match those texts. 1 requires SQUASH-MSG to equal .github/squash/299.txt
 byte for byte. Each run of whitespace counts as 1 space, and the backticks of PR-BODY.md are
-dropped. A case that reads PR-BODY.md or SQUASH-MSG skips it when it is not there, as in CI, and
-names it; a case that reads a tracked text that is not there ends in an error. 1 case, in
-TextRules, builds no repository and runs no gate either. It requires a row of PARAGRAPHS to name
-this paragraph, and it runs those 3 cases on texts and rows of its own, with other line breaks in
-each text, backticks in PR-BODY.md and opening words in its first line. Each must pass on those
-texts as written; a case that compares a text must fail when a word of a block, a word inside a
+dropped. The 2 cases that read PR-BODY.md or SQUASH-MSG first look for the number of the tracked
+squash message, in the form (#299), at the end of the first line of SQUASH-MSG, and compare a
+text for review only when it is there. Otherwise each skips the text and names it, with what it
+found: the text is not there, as in CI; SQUASH-MSG is not there, so no first line names a change;
+or the first line of SQUASH-MSG ends otherwise, as with the texts of another pull request at the
+root. A case that reads a tracked text that is not there ends in an error. 1 case, in TextRules,
+builds no repository and runs no gate either. It requires a row of PARAGRAPHS to name this
+paragraph, and it runs those 3 cases on texts and rows of its own, with other line breaks in each
+text, backticks in PR-BODY.md and opening words in its first line. Each must pass on those texts
+as written; a case that compares a text must fail when a word of a block, a word inside a
 paragraph or the last word of a paragraph differs in it, when a text for review lacks a block,
 when opening words occur twice or do not start their paragraph and, for the tracked texts, when 2
-rows have the same name; the byte comparison must fail when SQUASH-MSG gains 1 byte; and each
-case must skip and name each text for review that is not there, and end in an error when a
-tracked text that it reads is not there, also when no text for review is there.
+rows have the same name; the byte comparison must fail when SQUASH-MSG gains 1 byte; each case
+must skip and name each text for review that is not there, and end in an error when a tracked
+text that it reads is not there, also when no text for review is there; and the 2 cases that read
+the texts for review must skip and name each of them, and compare neither, when the first line of
+SQUASH-MSG ends with another number, and must skip and name PR-BODY.md when SQUASH-MSG is not
+there. The number must come from the name of the tracked squash message, so TextRules also runs
+the 3 cases with that message filed under another number: the 2 cases that read the texts for
+review must compare both texts when the first line of SQUASH-MSG ends with that number, in the
+form above, and must skip and name each, with that number, when the first line ends with the
+number that its other runs use, holds that number before its end, or ends with it in another
+form.
 
 Exit 0 when every case passes; 1 otherwise.
 """
@@ -1673,7 +1685,7 @@ class Refusals(GateCase):
 
 # The squash message of the change that last edited a block below; a later change that edits a block
 # names its own squash message here, so the record of an earlier change stays as it was merged.
-SQUASH_TEXT = HERE.parent / ".github" / "squash" / "287.txt"
+SQUASH_TEXT = HERE.parent / ".github" / "squash" / "299.txt"
 DESCRIPTION = HERE.parent / "PR-BODY.md"
 SQUASH_COPY = HERE.parent / "SQUASH-MSG"
 # The blocks that RepeatedText holds the same in each text that states them: for each, its name, its
@@ -1681,7 +1693,7 @@ SQUASH_COPY = HERE.parent / "SQUASH-MSG"
 # tests, this file's docstring; and squash, SQUASH_TEXT. Each text for review, PR-BODY.md and SQUASH-MSG,
 # must state every block.
 BLOCKS = (
-    ("the first sentence of the change", "lists the tracked files with", "in any ASCII letter case",
+    ("the first sentence of the change", "Make the text cases of", "and skip them otherwise with a reason.",
      ("squash",)),
     ("the git settings", "Git gets the gate's environment without", "than the one it finds at the root.",
      ("gate", "squash")),
@@ -1813,11 +1825,25 @@ class RepeatedText(unittest.TestCase):
             with self.subTest(block=name):
                 self.same(name, copies)
 
+    def review_skip(self, path: Path) -> str | None:
+        """The reason to skip the text for review at path, or None to compare it: it is compared only when
+        the first line of SQUASH-MSG ends with the number of SQUASH_TEXT, read when the case runs."""
+        if not path.exists():
+            return f"{path.name} is not at the repository root"
+        if not SQUASH_COPY.exists():
+            return f"{path.name} is not compared, since SQUASH-MSG is not at the repository root to name the change"
+        number = SQUASH_TEXT.stem
+        subject = SQUASH_COPY.read_text(encoding="utf-8").split("\n", 1)[0]
+        if not subject.endswith(f"(#{number})"):
+            return f"{path.name} is not compared, since the first line of SQUASH-MSG does not end with (#{number})"
+        return None
+
     def test_each_block_is_the_same_in_the_texts_for_review(self):
         for path, markdown in ((DESCRIPTION, True), (SQUASH_COPY, False)):
             with self.subTest(text=path.name):
-                if not path.exists():
-                    self.skipTest(f"{path.name} is not at the repository root")
+                reason = self.review_skip(path)
+                if reason is not None:
+                    self.skipTest(reason)
                 found = self.tracked_blocks()
                 text = path.read_text(encoding="utf-8")
                 if markdown:
@@ -1829,8 +1855,9 @@ class RepeatedText(unittest.TestCase):
                     self.same(name, copies)
 
     def test_squash_message_equals_its_committed_copy(self):
-        if not SQUASH_COPY.exists():
-            self.skipTest(f"{SQUASH_COPY.name} is not at the repository root")
+        reason = self.review_skip(SQUASH_COPY)
+        if reason is not None:
+            self.skipTest(reason)
         self.assertEqual(SQUASH_COPY.read_bytes(), SQUASH_TEXT.read_bytes(),
                          f"{SQUASH_COPY.name} differs from {SQUASH_TEXT.relative_to(HERE.parent)}")
 
@@ -1842,11 +1869,11 @@ class RepeatedText(unittest.TestCase):
 RULE_TEXTS = {
     "tools/gate.py": '"""Lead of the gate.\n\nOpen words of the block run\nto its close words.\n"""\n',
     "tools/tests.py": '"""Lead of the tests.\n\nPara words start this paragraph\nand end it here.\n"""\n',
-    ".github/squash/287.txt": ("Title of the squash (#1)\n\nOpen words of the block run to its close words.\n\n"
+    ".github/squash/287.txt": ("Title of the squash (#287)\n\nOpen words of the block run to its close words.\n\n"
                                "Para words start this paragraph and end\nit here.\n"),
     "PR-BODY.md": ("Open words in a title\n\nOpen words of the `block` run to\nits close words.\n\n"
                    "Para words start `this` paragraph\nand end it here.\n"),
-    "SQUASH-MSG": ("Title of the squash (#1)\n\nOpen words of the block run to its close words.\n\n"
+    "SQUASH-MSG": ("Title of the squash (#287)\n\nOpen words of the block run to its close words.\n\n"
                    "Para words start this paragraph and end\nit here.\n"),
 }
 RULE_BLOCKS = (("the block", "Open words", "close words.", ("gate", "squash")),)
@@ -1857,15 +1884,27 @@ TEXT_CASES = ("test_each_block_is_the_same_in_the_tracked_texts",
 PASSES, FAILS, ERRS = ("pass", ()), ("fail", ()), ("error", ())
 DESCRIPTION_SKIP = "PR-BODY.md is not at the repository root"
 SQUASH_COPY_SKIP = "SQUASH-MSG is not at the repository root"
+# The skips of a text for review that is there but not identified by the first line of SQUASH-MSG, for the
+# number of the squash message that TextRules gives, 287.
+DESCRIPTION_UNNAMED = "PR-BODY.md is not compared, since SQUASH-MSG is not at the repository root to name the change"
+DESCRIPTION_OTHER = "PR-BODY.md is not compared, since the first line of SQUASH-MSG does not end with (#287)"
+SQUASH_COPY_OTHER = "SQUASH-MSG is not compared, since the first line of SQUASH-MSG does not end with (#287)"
+# The squash message of another number to which TextRules also binds SQUASH_TEXT, so review_skip must read
+# the number from the name of that file; and the skips of each text for review there when the first line of
+# SQUASH-MSG does not end with (#288).
+OTHER_SQUASH = ".github/squash/288.txt"
+DESCRIPTION_NOT_288 = "PR-BODY.md is not compared, since the first line of SQUASH-MSG does not end with (#288)"
+SQUASH_COPY_NOT_288 = "SQUASH-MSG is not compared, since the first line of SQUASH-MSG does not end with (#288)"
 
 
 class TextRules(unittest.TestCase):
     """The cases of RepeatedText, run on texts and rows of their own, keep the rules that the module
     docstring names for TextRules."""
 
-    def outcomes(self, texts: dict, blocks: tuple = RULE_BLOCKS, paragraphs: tuple = RULE_PARAGRAPHS) -> list:
+    def outcomes(self, texts: dict, blocks: tuple = RULE_BLOCKS, paragraphs: tuple = RULE_PARAGRAPHS,
+                 squash: str = ".github/squash/287.txt") -> list:
         """(outcome, skip reasons) of each case of RepeatedText, run in this process on texts, where None
-        leaves a text out, and on blocks and paragraphs."""
+        leaves a text out, on blocks and paragraphs, and with SQUASH_TEXT bound to squash."""
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder)
             (base / "tools").mkdir()
@@ -1876,7 +1915,7 @@ class TextRules(unittest.TestCase):
             found = []
             with mock.patch.multiple(sys.modules[__name__], HERE=base / "tools", GATE=base / "tools" / "gate.py",
                                      SELF=base / "tools" / "tests.py",
-                                     SQUASH_TEXT=base / ".github" / "squash" / "287.txt",
+                                     SQUASH_TEXT=base / squash,
                                      DESCRIPTION=base / "PR-BODY.md", SQUASH_COPY=base / "SQUASH-MSG",
                                      BLOCKS=blocks, PARAGRAPHS=paragraphs):
                 for name in TEXT_CASES:
@@ -1943,6 +1982,15 @@ class TextRules(unittest.TestCase):
             "the texts for review are not there": (dict(RULE_TEXTS, **{"PR-BODY.md": None, "SQUASH-MSG": None}),
                                                    [PASSES, ("pass", (DESCRIPTION_SKIP, SQUASH_COPY_SKIP)),
                                                     ("pass", (SQUASH_COPY_SKIP,))]),
+            # The texts of another change: the first line of SQUASH-MSG ends with another number, and a word
+            # of a block differs in SQUASH-MSG, so a case that compared either text for review would fail.
+            "the first line of SQUASH-MSG ends with another number": (
+                changed("SQUASH-MSG", "(#287)\n\nOpen words of the block", "(#288)\n\nOpen words of a block"),
+                [PASSES, ("pass", (DESCRIPTION_OTHER, SQUASH_COPY_OTHER)), ("pass", (SQUASH_COPY_OTHER,))]),
+            # PR-BODY.md with no SQUASH-MSG to name its change, and a word of a block that differs in it.
+            "PR-BODY.md is there and SQUASH-MSG is not": (
+                dict(changed("PR-BODY.md", "of the `block`", "of a `block`"), **{"SQUASH-MSG": None}),
+                [PASSES, ("pass", (DESCRIPTION_UNNAMED, SQUASH_COPY_SKIP)), ("pass", (SQUASH_COPY_SKIP,))]),
             "the gate's docstring is not there": (dict(RULE_TEXTS, **{"tools/gate.py": None}), [ERRS, ERRS, PASSES]),
             "the test docstring is not there": (dict(RULE_TEXTS, **{"tools/tests.py": None}), [ERRS, ERRS, PASSES]),
             "the squash message is not there": (dict(RULE_TEXTS, **{".github/squash/287.txt": None}),
@@ -1959,6 +2007,35 @@ class TextRules(unittest.TestCase):
         with self.subTest(change="2 rows of PARAGRAPHS have the same name"):
             self.assertEqual(self.outcomes(RULE_TEXTS, paragraphs=RULE_PARAGRAPHS + RULE_PARAGRAPHS),
                              [FAILS, PASSES, PASSES])
+        # The same texts with the squash message filed as .github/squash/288.txt and SQUASH_TEXT bound to it,
+        # so the number that review_skip looks for must come from the name of that file: a number fixed in
+        # its place, 287 or any other, fails the control above or these rows. In each row but the first, a
+        # word of a block differs in SQUASH-MSG, so a case that compared a text for review would fail; each
+        # first line that must skip ends with (#287), the number of the rows above, holds (#288) before its
+        # end, or ends with 288 in another form, and each skip names (#288).
+        filed = dict(RULE_TEXTS)
+        filed[OTHER_SQUASH] = filed.pop(".github/squash/287.txt").replace("(#287)", "(#288)")
+        rest = RULE_TEXTS["SQUASH-MSG"].split("\n", 1)[1]
+
+        def subject(line: str, differs: bool = True) -> dict:
+            """filed with line as the first line of SQUASH-MSG and, when differs, a word of a block changed."""
+            return dict(filed, **{"SQUASH-MSG": line + "\n" + (rest.replace("of the block", "of a block")
+                                                                 if differs else rest)})
+
+        skipped = [PASSES, ("pass", (DESCRIPTION_NOT_288, SQUASH_COPY_NOT_288)), ("pass", (SQUASH_COPY_NOT_288,))]
+        numbered = {
+            "the first line of SQUASH-MSG ends with (#288)": (subject("Title of the squash (#288)", False),
+                                                             [PASSES, PASSES, PASSES]),
+            "a word of a block differs in SQUASH-MSG, whose first line ends with (#288)": (
+                subject("Title of the squash (#288)"), [PASSES, FAILS, FAILS]),
+            "the first line of SQUASH-MSG ends with (#287)": (subject("Title of the squash (#287)"), skipped),
+            "the first line of SQUASH-MSG holds (#288) before its end": (
+                subject("Title of the squash (#288), again"), skipped),
+            "the first line of SQUASH-MSG ends with (PR #288)": (subject("Title of the squash (PR #288)"), skipped),
+        }
+        for change, (texts, wanted) in numbered.items():
+            with self.subTest(change=change, squash=OTHER_SQUASH):
+                self.assertEqual(self.outcomes(texts, squash=OTHER_SQUASH), wanted)
 
 
 class Startup(unittest.TestCase):
