@@ -3060,7 +3060,7 @@ def check_release_near_placeholder(failures: list[str]) -> int:
 
 
 # The pattern of the text <!--> or <!--->, the same as RAW_SHORT_COMMENT, which check 9 of tools/check-inline-code.py
-# uses. TODO 255 records that the earlier <!--> case of check_disclosure_states() pins Python 3.14.4's html.parser
+# uses. TODO 255 records that the earlier <!--> case of check_disclosure_states() pins Python 3.14.4's HTMLParser
 # reading of <!--> and fails under Python 3.14.7. That earlier case had the test page of the <!--> case below and
 # expected no failure. TODO 255 records nothing about <!--->. Before parsing, disclosure_d4_section() searches the whole
 # text with this pattern and raises ShortCommentRefused on a match, rather than read <!--> or <!---> with the running
@@ -3091,8 +3091,9 @@ def disclosure_d4_section(text: str) -> str | None:
     source tree rules (tools/build-site.py, "Page source grammar" and "Page source tree"), this reading and HTML can
     differ further. Before parsing, this reading searches the whole text with SHORT_COMMENT, the pattern of the text
     <!--> or <!--->, and raises ShortCommentRefused on a match, so on a text with a match the result of this reading
-    does not come from HTMLParser; TODO 255 records a case that pins Python 3.14.4's reading of <!--> and fails under
-    Python 3.14.7 (SHORT_COMMENT). This reading parses every other text with the running interpreter's HTMLParser."""
+    does not come from the interpreter's HTMLParser; TODO 255 records a case that pins Python 3.14.4's HTMLParser
+    reading of <!--> and fails under Python 3.14.7 (SHORT_COMMENT). This reading parses every other text with the
+    running interpreter's HTMLParser."""
     short = SHORT_COMMENT.search(text)
     if short is not None:
         raise ShortCommentRefused(f"the text {short.group(0)}, which the generator refuses")
@@ -3127,14 +3128,15 @@ def check_disclosure_states(failures: list[str]) -> int:
     in D-4 only once, so it binds no sentence that restates a phrase in other words, and no quotation of a phrase while
     D-4 holds that phrase elsewhere, such as the limitation's quotation of the note while the claim quotes it. The test
     pages check the section reading: D-4's heading with an extra attribute, D-4 as the last entry before the blocks that
-    follow the entries, and a page with no D-4 heading, among others. d4_failures() has 1 except clause around the
-    call of its reader, for ShortCommentRefused, which d4_failures() makes a failure; check_disclosure_states() has no
-    except clause around its calls of d4_failures() with disclosure_d4_section(). A stand-in reader case checks the
-    catch in d4_failures() for 2 exception classes only: the stand-in's ShortCommentRefused must become a failure, and
-    the stand-in's ValueError must pass out of d4_failures() unchanged. So that case fails when the catch is widened to
-    except Exception or to except (ShortCommentRefused, ValueError), and passes when the catch is widened to except
-    (ShortCommentRefused, LookupError, TypeError, AttributeError, AssertionError). That case catches the ValueError
-    itself, so that case does not check that check_disclosure_states() lets such an exception pass."""
+    follow the entries, and a page with no D-4 heading, among others. d4_failures() has 1 except clause around the call
+    of its reader, for ShortCommentRefused, which d4_failures() turns into a failure line; check_disclosure_states() has
+    no except clause around its calls of d4_failures() with disclosure_d4_section(). A stand-in reader case checks the
+    catch in d4_failures() for 2 exception classes only: the stand-in's ShortCommentRefused must become the failure
+    line, and the stand-in's ValueError must pass out of d4_failures() unchanged. So the case fails when the catch is
+    widened to except Exception or to except (ShortCommentRefused, ValueError), and passes when the catch is widened to
+    except (ShortCommentRefused, LookupError, TypeError, AttributeError, AssertionError). The case catches the
+    stand-in's ValueError itself, inside check_disclosure_states(), so the case does not check that
+    check_disclosure_states() lets such an exception pass."""
     generator = load_module(GENERATOR)
     phrases = {name: getattr(generator, name) for name in ("CHECKSUM_PENDING_NOTE", "CHECKSUM_PUBLISHED_PHRASE")}
     note, published = phrases.values()
@@ -3182,12 +3184,12 @@ def check_disclosure_states(failures: list[str]) -> int:
         ("no D-4 heading but an h2 element with 2 id attributes, the first x and the second d-4",
          f'<p class="lbl sec">Entry 3</p>\n<h2 id="x" id="d-4">Three</h2>\n<p>{note}; {published} 1.</p>\n',
          ["the test page has no D-4 heading, an h2 element whose id attribute is d-4"]),
-        # The <!--> and <!---> cases expect the refusal (SHORT_COMMENT). The <!----> case expects no refusal and the
-        # lacks-note failure: on the test page of the <!----> case, the note follows an Entry 5 label that follows
-        # <!---->. A reading in which <!----> never closes and the rest of the input becomes comment text puts the note
-        # in D-4, and the case then fails. The case does not show that disclosure_d4_section() parses <!----> as a
-        # comment: disclosure_d4_section() records only where start tags stand, so a reading that passes <!----> on as
-        # text and goes on after <!----> gives the same result.
+        # The <!--> and <!---> cases expect the refusal (SHORT_COMMENT). The <!----> case puts an Entry 5 label after
+        # the empty comment and the note after the label, and expects no refusal and the lacks-note failure. With a
+        # reading in which <!----> never closes and the rest of the input becomes comment text, the note is in D-4 and
+        # the case fails. The case does not show that disclosure_d4_section() parses <!----> as a comment:
+        # disclosure_d4_section() records only where start tags stand, so a reading that passes <!----> on as text and
+        # goes on after <!----> gives the same result.
         ("the note after <!--> and an Entry 5 label (the generator refuses <!-->)",
          entry_4 + f'<!--><p class="lbl sec">Entry 5</p><!---->\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n',
          [short.format("<!-->")]),
@@ -3208,11 +3210,12 @@ def check_disclosure_states(failures: list[str]) -> int:
             failures.append(f"disclosure states: the test page with {case} gave {got}, expected {expected}")
     text = (REPO_ROOT / "site-src" / "pages" / "disclosure.html").read_text(encoding="utf-8")
     failures.extend(f"disclosure states: {failure}" for failure in d4_failures(text, "site-src/pages/disclosure.html"))
-    # A stand-in reader that raises, in place of disclosure_d4_section(), checks the catch in d4_failures() for 2
-    # exception classes only: the stand-in's ShortCommentRefused must become the failure line, and the stand-in's
-    # ValueError must pass out of d4_failures() unchanged instead of becoming a case result. So the stand-in reader case
-    # fails when the catch is widened to except Exception or to except (ShortCommentRefused, ValueError), and passes
-    # when the catch is widened to except (ShortCommentRefused, LookupError, TypeError, AttributeError, AssertionError).
+    # A stand-in reader case checks the catch in d4_failures() for 2 exception classes only: the case passes
+    # d4_failures() a stand-in reader that raises, in place of disclosure_d4_section(). The stand-in's
+    # ShortCommentRefused must become the failure line, and the stand-in's ValueError must pass out of d4_failures()
+    # unchanged. So the case fails when the catch is widened to except Exception or to except (ShortCommentRefused,
+    # ValueError), and passes when the catch is widened to except (ShortCommentRefused, LookupError, TypeError,
+    # AttributeError, AssertionError).
     def raising(error: Exception):
         def read(text: str) -> str | None:
             raise error

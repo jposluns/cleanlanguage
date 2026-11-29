@@ -7,47 +7,49 @@ that opener and fails under Python 3.14.7 in a side-by-side test.
 Add SHORT_COMMENT, re.compile(r"<!---?>"), the same pattern as check 9
 of tools/check-inline-code.py, and the exception ShortCommentRefused.
 Before parsing, disclosure_d4_section() searches the whole text with
-SHORT_COMMENT and, on a match, raises ShortCommentRefused, so on a text
+SHORT_COMMENT and raises ShortCommentRefused on a match, so on a text
 with a match the result of disclosure_d4_section() does not come from
-the interpreter's HTMLParser; disclosure_d4_section() still parses every
-other text with that parser. The refusal names the text found, '<!-->'
-or '<!--->', without calling that text a comment. In
-check_disclosure_states(), d4_failures() gets 1 except clause around the
-call of its reader, for ShortCommentRefused, which d4_failures() reports
-as a failure line; check_disclosure_states() has no except clause around
-its calls of d4_failures() with disclosure_d4_section(). A new case
-checks that catch for 2 exception classes only: the case passes
-d4_failures() a stand-in reader that raises, whose ShortCommentRefused
-must become the failure line and whose ValueError must pass out of
-d4_failures() unchanged. check_disclosure_states() catches that planted
-ValueError itself, so the case does not check that
+the interpreter's HTMLParser; disclosure_d4_section() parses every other
+text with the running interpreter's HTMLParser. The message of
+ShortCommentRefused names the text found, '<!-->' or '<!--->', and says
+that the generator refuses that text, without calling that text a
+comment. In check_disclosure_states(), d4_failures() gets 1 except
+clause around the call of its reader, for ShortCommentRefused, which
+d4_failures() turns into a failure line; check_disclosure_states() has
+no except clause around its calls of d4_failures() with
+disclosure_d4_section(). A new case checks that catch for 2 exception
+classes only: the case passes d4_failures() a stand-in reader that
+raises. The stand-in's ShortCommentRefused must become the failure line,
+and the stand-in's ValueError must pass out of d4_failures() unchanged.
+The case catches the stand-in's ValueError itself, inside
+check_disclosure_states(), so the case does not check that
 check_disclosure_states() lets such an exception pass. The '<!-->' case
 now expects the refusal, and a new '<!--->' case expects the refusal
 too. A new '<!---->' case puts an Entry 5 label after the empty comment
 and the note after the label, and expects no refusal and the lacks-note
 failure. The case does not show that disclosure_d4_section() parses
-'<!---->' as a comment, as disclosure_d4_section() records only where
-start tags stand. The '<!-->' case is a fixture brought up to date with
-a deliberate contract change: the test's reader now refuses that opener.
+'<!---->' as a comment: disclosure_d4_section() records only where start
+tags stand. The '<!-->' case is a fixture brought up to date with a
+deliberate contract change: the test's reader now refuses that opener.
 
 The comment on SHORT_COMMENT and the docstring of
 disclosure_d4_section() say that, before parsing,
 disclosure_d4_section() searches the whole text with SHORT_COMMENT and
 raises ShortCommentRefused on a match, and cite TODO 255's record of a
-case that pins Python 3.14.4's reading of '<!-->' and fails under Python
-3.14.7; the comment adds that TODO 255 records nothing about '<!--->'.
-Check 9 of tools/check-inline-code.py searches with the same pattern;
-check 9's message now names the text found, as "the text '<!-->' in an
-HTML page", in place of "a comment that opens as '<!-->'". Check 9's
-docstring entry says that check 9 refuses that text wherever it stands,
-such as inside an attribute value. The docstring of markup_problems(),
-which runs check 7's refusal of elements by name and checks 8 and 9, now
-says what markup_problems() refuses: each such element and each
-'<![CDATA[', both found ignoring case, and each text '<!-->' or
-'<!--->', found by text matches and not by the parser, wherever it
-stands, in place of calling the results of markup_problems() markup that
-the parser reads differently from a browser. That docstring also says
-that check 7's rule on the light and dark switch runs in
+case that pins Python 3.14.4's HTMLParser reading of '<!-->' and fails
+under Python 3.14.7; the comment adds that TODO 255 records nothing
+about '<!--->'. Check 9 of tools/check-inline-code.py searches with the
+same pattern; check 9's message now names the text found, as "the text
+'<!-->' in an HTML page", in place of "a comment that opens as '<!-->'".
+Check 9's docstring entry says that check 9 refuses that text wherever
+it stands, such as inside an attribute value. The docstring of
+markup_problems(), which runs check 7's refusal of elements by name and
+checks 8 and 9, now says what markup_problems() refuses: each such
+element and each '<![CDATA[', both found ignoring case, and each text
+'<!-->' or '<!--->', found by text matches and not by the parser,
+wherever it stands, in place of calling the results of markup_problems()
+markup that the parser reads differently from a browser. That docstring
+also says that check 7's rule on the light and dark switch runs in
 switch_problems(). What checks 7 to 9 refuse is unchanged. A new case in
 tools/test-inline-code.py puts '<!-->' in an attribute value and
 requires check 9's new message.
