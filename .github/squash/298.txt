@@ -32,17 +32,21 @@ tools/licence-names-allowlist.tsv loses its 35 unit-2 and unit-3 rows,
 whose 47 lines no longer name a licence term, and gains 1 keep row for
 the 1.0.15 paragraph in the licence page source and 1 for its generated
 copy. Each new row's marker is that whole paragraph, written as a
-whole-line marker. The gate now finds 14 lines in 6 files, each claimed
-by a keep row.
+whole-line marker. Every other keep row moves to the same form, and the
+2 rows that claimed 3 and 2 lines of site/assets/baseline/LICENSE
+become 5 rows of 1 line each, so each of the 14 rows names the 1 whole
+line that it claims; the header says so and exempts no row. The gate
+now finds 14 lines in 6 files, each claimed by a keep row.
 
 tools/check-licence-names.py gains whole-line markers: a marker that
 starts with ^ and ends with $ is held only by a line that is exactly
 the text between them. Every other marker is matched as part of a line,
-as before, and no other row of the allowlist uses the new form. 3 new
-cases in tools/test-check-licence-names.py cover the form; 1 of them
-adds main's old scope statement of the licence page before and after
-the 1.0.15 paragraph on its line in each copy of the page, and requires
-the gate to refuse each.
+as before, though no row of the allowlist now uses one. 4 new cases in
+tools/test-check-licence-names.py cover the form. 1 of them adds main's
+old scope statement of the licence page before and after the 1.0.15
+paragraph on its line in each copy of the page, and 1 adds text before
+and after the line that each keep row of the allowlist claims; both
+require the gate to refuse each changed line.
 
 The test fixtures that copy the changed text follow it: the skill
 header tail in tools/test-skill-release-date.py and the home page

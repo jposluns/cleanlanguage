@@ -92,7 +92,7 @@ requires it to run in the C locale, with LC_ALL=C as its only variable of the lo
 mode; and 1 runs those 2 cases in the suite started under each locale above and requires them to
 pass.
 
-3 cases cover whole-line markers. 1 control requires a marker with ^ at its start and $ at its end
+4 cases cover whole-line markers. 1 control requires a marker with ^ at its start and $ at its end
 to claim a line that is exactly the text between them, and a marker with only a ^ at its start or
 only a $ at its end to be literal text that claims the line holding it. 1 refusal requires a
 whole-line marker to claim no line that holds its text with other text before it, with other text
@@ -101,7 +101,12 @@ after it, or with a carriage return at its end; each leaves the line unclaimed a
 site-src/pages/license.html and site/license/index.html it requires exactly 1 row and 1 line for
 the 1.0.15 paragraph, tracks that line at that path with that row, requires the gate to pass, and
 then requires it to refuse the line with main's old scope statement of the licence page added
-before the paragraph and, apart, after it.
+before the paragraph and, apart, after it. 1 refusal reads the same allowlist and work tree for
+every keep row but those that WHOLE_LINE_EXEMPT names by path and marker, the rows that the
+allowlist's header exempts from the whole-line form, of which there are none: it tracks the lines
+that the row claims at its path with that row, requires the gate to pass, and then requires it to
+refuse each of those lines with text added before it and, apart, after it, each leaving the line
+unclaimed and the row stale.
 
 10 cases call the gate's file reader in a separate python3 -I process that loads the gate by file
 path: 1 reads a regular file as a control; 6 replace os.lstat or os.fdopen in that process alone
@@ -245,6 +250,19 @@ OLD_SCOPE = (b'<p>Except where otherwise noted, all material in the repository, 
              b'repository, or <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" '
              b'rel="noopener noreferrer">the canonical licence text<span class="vh"> (opens in a new tab)</span></a>.'
              b'</p>')
+# The keep rows of the repository's own allowlist that its header exempts from the whole-line form, each by
+# its path and marker: none, since the header states that each claimed line can be named whole.
+WHOLE_LINE_EXEMPT = ()
+# The text that the case for every keep row adds before, and apart, after a claimed line.
+ADDED = b"Text added on the line."
+
+
+def holds_marker(line: bytes, marker: str) -> bool:
+    """Whether line holds marker as the gate's docstring states: for a marker that starts with ^ and ends
+    with $, when line is exactly the text between them; for any other marker, when its text is part of line."""
+    if marker.startswith("^") and marker.endswith("$"):
+        return line == marker[1:-1].encode("utf-8")
+    return marker.encode("utf-8") in line
 
 
 def as_shown(text: str) -> str:
@@ -958,6 +976,38 @@ class Refusals(GateCase):
                         self.refused(f"{path}:1: names a licence term and no allowlist row claims it",
                                      also=(f"{path}: allowlist row 3 (keep, marker '{marker}') is stale: it claims "
                                            "0 line(s), the allowlist says 1",))
+                self.repo.git("rm", "-q", "-f", "--", path)
+                self.repo.set_rows(ROW)
+                self.control()
+
+    def test_each_keep_row_claims_no_line_with_other_text(self):
+        # Each keep row of the repository's own allowlist but those that WHOLE_LINE_EXEMPT names, with the lines
+        # that it claims as the work tree holds them: text added before or after a claimed line must leave that
+        # line unclaimed and the row stale.
+        self.control()
+        rows = [line.split("\t") for line in (HERE.parent / ALLOWLIST).read_text(encoding="utf-8").split("\n")
+                if line and not line.startswith("#")]
+        keep = [fields for fields in rows if len(fields) == 4 and fields[2] == "keep"]
+        for exempt in WHOLE_LINE_EXEMPT:
+            self.assertIn(exempt, [(fields[0], fields[3]) for fields in keep],
+                          f"{ALLOWLIST} has no keep row that WHOLE_LINE_EXEMPT names: {exempt}")
+        checked = [fields for fields in keep if (fields[0], fields[3]) not in WHOLE_LINE_EXEMPT]
+        self.assertNotEqual(checked, [], f"{ALLOWLIST} has no keep row to check")
+        for path, count, owner, marker in checked:
+            with self.subTest(path=path, marker=marker):
+                lines = [line for line in (HERE.parent / path).read_bytes().split(b"\n") if holds_marker(line, marker)]
+                self.assertEqual(str(len(lines)), count, f"{path}: the row claims another number of lines")
+                self.repo.track(path, b"".join(line + b"\n" for line in lines))
+                self.repo.set_rows(ROW, "\t".join((path, count, owner, marker)))
+                self.passes(PREFIX + f"checked: {len(lines) + 1} lines in 2 files; 0 problem(s)\n")
+                for number, line in enumerate(lines, 1):
+                    for side, data in (("before", ADDED + b" " + line), ("after", line + b" " + ADDED)):
+                        with self.subTest(line=number, side=side):
+                            changed = [data if at == number else other for at, other in enumerate(lines, 1)]
+                            self.repo.track(path, b"".join(other + b"\n" for other in changed))
+                            self.refused(f"{path}:{number}: names a licence term and no allowlist row claims it",
+                                         also=(f"{path}: allowlist row 3 (keep, marker '{escaped(marker)}') is stale: "
+                                               f"it claims {len(lines) - 1} line(s), the allowlist says {count}",))
                 self.repo.git("rm", "-q", "-f", "--", path)
                 self.repo.set_rows(ROW)
                 self.control()

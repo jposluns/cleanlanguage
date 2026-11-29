@@ -4,17 +4,22 @@
 # its letter case; every matching line of a path must hold the marker of exactly 1 row.
 # A marker that starts with ^ and ends with $ is held only by a line that is exactly the text
 # between them, with nothing before or after it.
+# Every row below uses that whole-line form and claims 1 line, so text added before or after
+# a claimed line leaves it unclaimed; no row is exempt, since each claimed line can be named whole.
 # Owner: unit-2 or unit-3 changes the line in that unit of TODO 243; keep stays as it is.
 # The gate refuses an owner other than unit-2, unit-3 or keep; whether the owner is right is reviewed.
 # path	count	owner	marker
-.aiqt/pin.toml	1	keep	license = "CC-BY-SA-4.0"
-.baseline/SPECIFICATION.md	1	keep	public domain or Creative Commons licences
-.github/squash/279.txt	1	keep	still name CC BY-SA 4.0
-.github/squash/279.txt	1	keep	git grep -c -i -E 'BY-SA|ShareAlike|Creative Commons'
-.github/squash/279.txt	1	keep	name Creative Commons but not as this
+.aiqt/pin.toml	1	keep	^license = "CC-BY-SA-4.0"  # licence of the adopted v1.0.0 source; the pack was later relicensed to Apache-2.0 by the author (jposluns/guardrails LICENSE, verified 2026-09-22), now reflected in NOTICE.md and .claude/CLAUDE.md; this adoption-time field advances on a re-vendor to an Apache-licensed release$
+.baseline/SPECIFICATION.md	1	keep	^Path `/license/` (`license/index.html`), heading "Licence" in the label and "Licence" as the navigation item; `h1` is the licence's name. Content, in order: the scope sentence with links to the licence file in the repository (where the project has a public repository) and the canonical licence text; "Parts under a different licence" where applicable; "What you may do", a complete plain-language summary of the licence's conditions and limits with the clause numbers read from the licence text and the sentence "The licence text governs; this is a summary, not legal advice."; the owner's note in a callout ("Jeff Posluns prefers to publish openly and releases each project under the licence that best fits it: open source licences for software, and public domain or Creative Commons licences for documentation and content."); the Next block. No file named `license.html` may exist beside the folder (it would shadow the folder on Cloudflare Pages).$
+.github/squash/279.txt	1	keep	^Places that still name CC BY-SA 4.0, the earlier licence, as the$
+.github/squash/279.txt	1	keep	^    git grep -c -i -E 'BY-SA|ShareAlike|Creative Commons'$
+.github/squash/279.txt	1	keep	^also include lines that name Creative Commons but not as this$
 site-src/pages/license.html	1	keep	^<p>Releases up to and including 1.0.15 remain under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).</p>$
-site-src/pages/license.html	1	keep	public domain or Creative Commons licences
-site/assets/baseline/LICENSE	3	keep	CREATIVE COMMONS
-site/assets/baseline/LICENSE	2	keep	Creative Commons
+site-src/pages/license.html	1	keep	^<div class="callout"><p>Jeff Posluns prefers to publish openly and releases each project under the licence that best fits it: open source licences for software, and public domain or Creative Commons licences for documentation and content.</p></div>$
+site/assets/baseline/LICENSE	1	keep	^Creative Commons Legal Code$
+site/assets/baseline/LICENSE	1	keep	^    CREATIVE COMMONS CORPORATION IS NOT A LAW FIRM AND DOES NOT PROVIDE$
+site/assets/baseline/LICENSE	1	keep	^    ATTORNEY-CLIENT RELATIONSHIP. CREATIVE COMMONS PROVIDES THIS$
+site/assets/baseline/LICENSE	1	keep	^    INFORMATION ON AN "AS-IS" BASIS. CREATIVE COMMONS MAKES NO WARRANTIES$
+site/assets/baseline/LICENSE	1	keep	^ d. Affirmer understands and acknowledges that Creative Commons is not a$
 site/license/index.html	1	keep	^<p>Releases up to and including 1.0.15 remain under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).</p>$
-site/license/index.html	1	keep	public domain or Creative Commons licences
+site/license/index.html	1	keep	^<div class="callout"><p>Jeff Posluns prefers to publish openly and releases each project under the licence that best fits it: open source licences for software, and public domain or Creative Commons licences for documentation and content.</p></div>$
