@@ -14,12 +14,10 @@
 .github/squash/279.txt	1	keep	^Places that still name CC BY-SA 4.0, the earlier licence, as the$
 .github/squash/279.txt	1	keep	^    git grep -c -i -E 'BY-SA|ShareAlike|Creative Commons'$
 .github/squash/279.txt	1	keep	^also include lines that name Creative Commons but not as this$
-site-src/pages/license.html	1	keep	^<p>Releases up to and including 1.0.15 remain under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).</p>$
 site-src/pages/license.html	1	keep	^<div class="callout"><p>Jeff Posluns prefers to publish openly and releases each project under the licence that best fits it: open source licences for software, and public domain or Creative Commons licences for documentation and content.</p></div>$
 site/assets/baseline/LICENSE	1	keep	^Creative Commons Legal Code$
 site/assets/baseline/LICENSE	1	keep	^    CREATIVE COMMONS CORPORATION IS NOT A LAW FIRM AND DOES NOT PROVIDE$
 site/assets/baseline/LICENSE	1	keep	^    ATTORNEY-CLIENT RELATIONSHIP. CREATIVE COMMONS PROVIDES THIS$
 site/assets/baseline/LICENSE	1	keep	^    INFORMATION ON AN "AS-IS" BASIS. CREATIVE COMMONS MAKES NO WARRANTIES$
 site/assets/baseline/LICENSE	1	keep	^ d. Affirmer understands and acknowledges that Creative Commons is not a$
-site/license/index.html	1	keep	^<p>Releases up to and including 1.0.15 remain under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).</p>$
 site/license/index.html	1	keep	^<div class="callout"><p>Jeff Posluns prefers to publish openly and releases each project under the licence that best fits it: open source licences for software, and public domain or Creative Commons licences for documentation and content.</p></div>$

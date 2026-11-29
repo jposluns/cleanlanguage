@@ -93,16 +93,12 @@ requires it to run in the C locale, with LC_ALL=C as its only variable of the lo
 mode; and 1 runs those 2 cases in the suite started under each locale above and requires them to
 pass.
 
-4 cases cover whole-line markers. 1 control requires a marker with ^ at its start and $ at its end
+3 cases cover whole-line markers. 1 control requires a marker with ^ at its start and $ at its end
 to claim a line that is exactly the text between them, and a marker with only a ^ at its start or
 only a $ at its end to be literal text that claims the line holding it. 1 refusal requires a
 whole-line marker to claim no line that holds its text with other text before it, with other text
 after it, or with a carriage return at its end; each leaves the line unclaimed and the row stale.
-1 refusal reads the repository's own allowlist and work tree: for each of
-site-src/pages/license.html and site/license/index.html it requires exactly 1 row and 1 line for
-the 1.0.15 paragraph, tracks that line at that path with that row, requires the gate to pass, and
-then requires it to refuse the line with main's old scope statement of the licence page added
-before the paragraph and, apart, after it. 1 refusal reads the same allowlist and work tree for
+1 refusal reads the repository's own allowlist and work tree for
 every keep row but those that WHOLE_LINE_EXEMPT names by path and marker, the rows that the
 allowlist's header exempts from the whole-line form, of which there are none: it tracks the lines
 that the row claims at its path with that row, requires the gate to pass, and then requires it to
@@ -239,18 +235,6 @@ NOT_PLAIN = " the tracked path is not a regular file in the work tree, since it 
 # and 1 above it, and that part as the gate shows it.
 ODD_PART = "a\x1bb\\c\x7f\xe9\N{LINE SEPARATOR}\U0001f600"
 ODD_PART_SHOWN = "a\\x1bb\\\\c\\x7f\\xe9\\u2028\\U0001f600"
-# The 2 copies of the licence page, the words that start their 1.0.15 paragraph, and main's scope statement of
-# the licence page before the move to the Apache License 2.0, a statement of the project's licence that names
-# a licence term.
-PAGE_PATHS = ("site-src/pages/license.html", "site/license/index.html")
-PAGE_PARAGRAPH = "<p>Releases up to and including 1.0.15"
-OLD_SCOPE = (b'<p>Except where otherwise noted, all material in the repository, including the Clean Language skill and '
-             b'the cleanlanguage.ai website content, markup, and styles, is licensed under CC BY-SA 4.0. Read <a '
-             b'href="https://github.com/jposluns/cleanlanguage/blob/main/LICENSE" target="_blank" '
-             b'rel="noopener noreferrer">the licence file<span class="vh"> (opens in a new tab)</span></a> in the '
-             b'repository, or <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" '
-             b'rel="noopener noreferrer">the canonical licence text<span class="vh"> (opens in a new tab)</span></a>.'
-             b'</p>')
 # The keep rows of the repository's own allowlist that its header exempts from the whole-line form, each by
 # its path and marker: none, since the header states that each claimed line can be named whole.
 WHOLE_LINE_EXEMPT = ()
@@ -952,34 +936,6 @@ class Refusals(GateCase):
                 self.refused("whole.md:1: names a licence term and no allowlist row claims it",
                              also=("whole.md: allowlist row 3 (keep, marker '^CC BY-SA 4.0$') is stale: it claims "
                                    "0 line(s), the allowlist says 1",))
-
-    def test_paragraph_rows_of_the_licence_page_claim_no_line_with_other_text(self):
-        # The repository's own row for the 1.0.15 paragraph of each copy of the licence page, with that line as
-        # the work tree holds it: main's old scope statement added before or after the paragraph on its line
-        # must leave the line unclaimed and the row stale.
-        self.control()
-        rows = [line for line in (HERE.parent / ALLOWLIST).read_text(encoding="utf-8").split("\n")
-                if not line.startswith("#")]
-        for path in PAGE_PATHS:
-            with self.subTest(path=path):
-                mine = [row for row in rows if row.startswith(path + "\t") and PAGE_PARAGRAPH in row]
-                self.assertEqual(len(mine), 1, f"{ALLOWLIST} has no single row for the 1.0.15 paragraph of {path}")
-                lines = [line for line in (HERE.parent / path).read_bytes().split(b"\n")
-                         if PAGE_PARAGRAPH.encode("ascii") in line]
-                self.assertEqual(len(lines), 1, f"{path} has no single line for the 1.0.15 paragraph")
-                marker = mine[0].split("\t")[3]
-                self.repo.track(path, lines[0] + b"\n")
-                self.repo.set_rows(ROW, mine[0])
-                self.passes(PREFIX + "checked: 2 lines in 2 files; 0 problem(s)\n")
-                for side, data in (("before", OLD_SCOPE + lines[0]), ("after", lines[0] + OLD_SCOPE)):
-                    with self.subTest(side=side):
-                        self.repo.track(path, data + b"\n")
-                        self.refused(f"{path}:1: names a licence term and no allowlist row claims it",
-                                     also=(f"{path}: allowlist row 3 (keep, marker '{marker}') is stale: it claims "
-                                           "0 line(s), the allowlist says 1",))
-                self.repo.git("rm", "-q", "-f", "--", path)
-                self.repo.set_rows(ROW)
-                self.control()
 
     def test_each_keep_row_claims_no_line_with_other_text(self):
         # Each keep row of the repository's own allowlist but those that WHOLE_LINE_EXEMPT names, with the lines
