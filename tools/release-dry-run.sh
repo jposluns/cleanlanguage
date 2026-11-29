@@ -275,17 +275,26 @@ export_settings() {
 # reads as no command, and its required flag set to false, so that driver runs
 # on checking out, staging, hashing or archiving no file. A name that holds an
 # equals sign fails the run, since git would read that sign as the end of the
-# setting's name and leave the driver on.
+# setting's name and leave the driver on. The loop reads NAMES from a variable
+# that a checked assignment sets, through a here-string, not from a process
+# substitution, whose exit status bash drops, so a failure of the printf that
+# writes NAMES fails the run and is never read as an empty list, which would
+# leave every driver on.
 turn_off_filters() {
-  local name
+  local name names
   local -a settings=()
-  while IFS= read -r name; do
-    case "${name}" in
-      *=*) fail "could not turn off the filter driver ${name}, whose name holds an equals sign" ;;
-    esac
-    settings+=("filter.${name}.clean=" "filter.${name}.smudge=" "filter.${name}.process="
-      "filter.${name}.required=false")
-  done < <(printf '%s' "$1")
+  names="$(printf '%s' "$1" && printf '.')" \
+    || fail "could not read the names of the filter drivers to turn off"
+  names="${names%.}"
+  if [ -n "${names}" ]; then
+    while IFS= read -r name; do
+      case "${name}" in
+        *=*) fail "could not turn off the filter driver ${name}, whose name holds an equals sign" ;;
+      esac
+      settings+=("filter.${name}.clean=" "filter.${name}.smudge=" "filter.${name}.process="
+        "filter.${name}.required=false")
+    done <<< "${names%$'\n'}"
+  fi
   [ "${#settings[@]}" -eq 0 ] || export_settings "${settings[@]}"
 }
 
@@ -365,17 +374,26 @@ turn_off_filters "${filter_drivers}${attributes_drivers}"
 # script holds its name, and the throwaway worktree, once the script holds the
 # name of its folder. It is set before either exists, and bash runs it on every
 # exit of the run from here on, an exit through fail or one that a signal such
-# as HUP, INT or TERM causes included. A removal that fails there leaves its
-# entry behind; the exit cleanup then names each entry that it could not
-# remove, the registration of the worktree included, and ends with exit 1 a
+# as HUP, INT or TERM causes included. It tries to unregister the worktree only
+# once git worktree add has succeeded, which worktree_added records, and
+# otherwise only removes its folder, so a git worktree add that fails is never
+# reported as a registration that the exit cleanup could not remove. A removal
+# that fails there leaves its entry behind; the exit cleanup then names each
+# entry that it could not remove, the registration of a worktree that git
+# worktree add has added included, and ends with exit 1 a
 # run that would otherwise exit 0, while a run that already fails keeps its
 # own status. A signal that no trap can catch, such as KILL, leaves both
 # behind, and a signal that ends the run after mktemp has made the file or the
 # folder and before the script holds its name leaves that entry behind, since
 # the exit cleanup then has no name to remove; the run's own removal of the
-# file, below, has a window of the same kind.
+# file, below, has a window of the same kind, and so has the record that git
+# worktree add has succeeded, since a signal that ends the run after that git
+# call and before that record leaves the registration behind. The exit cleanup
+# never tries to unregister anything that a git worktree add that fails leaves
+# behind.
 attr_source_log=""
 worktree=""
+worktree_added=""
 cleanup() {
   local status=$? left=""
   if [ -n "${attr_source_log}" ]; then
@@ -383,8 +401,10 @@ cleanup() {
       || left+="release-dry-run: the exit cleanup could not remove the temporary file ${attr_source_log}"$'\n'
   fi
   if [ -n "${worktree}" ]; then
-    cd "${repo_root}" && git "${git_off[@]}" worktree remove --force "${worktree}" >/dev/null 2>&1 \
-      || left+="release-dry-run: the exit cleanup could not unregister the worktree ${worktree} from ${repo_root}"$'\n'
+    if [ -n "${worktree_added}" ]; then
+      cd "${repo_root}" && git "${git_off[@]}" worktree remove --force "${worktree}" >/dev/null 2>&1 \
+        || left+="release-dry-run: the exit cleanup could not unregister the worktree ${worktree} from ${repo_root}"$'\n'
+    fi
     rm -rf "${worktree}" \
       || left+="release-dry-run: the exit cleanup could not remove the folder ${worktree}"$'\n'
   fi
@@ -468,8 +488,10 @@ worktree="$(mktemp -d)"
 # exit cleanup's included, git worktree add runs with git_off and the
 # attribute and filter settings exported above, so no hook, core.fsmonitor
 # program or pager runs inside it, and no filter other than a driver that the
-# info/attributes file comes to name during the run.
+# info/attributes file comes to name during the run. Only once it has
+# succeeded does the exit cleanup try to unregister the worktree.
 git "${git_off[@]}" worktree add --detach "${worktree}" HEAD >/dev/null
+worktree_added=yes
 cd "${worktree}"
 
 # Stand in for the human version-bump commit that precedes a real release.

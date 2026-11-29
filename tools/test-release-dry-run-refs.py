@@ -301,6 +301,16 @@ at the first read of a checksum in step 1a: the run must keep exit 2, end with t
 record nothing after that read other than the refused git worktree remove. So a cleanup that cannot
 complete fails a run that would pass and leaves the status of a run that fails as it is.
 
+1 more case, the worktree-add case, runs the dry run with a git wrapper, first on PATH, that records
+every call and refuses the dry run's git worktree add, once mktemp has made the folder of its
+worktree, so no worktree is registered. The run must end at that refusal with the wrapper's status,
+128, after the version line, without the success message, with the wrapper's message as its last
+line and without the exit cleanup's message that it could not unregister a worktree. It must record
+no git worktree remove and nothing else after that refused call, leave no worktree registered other
+than those of the fixture, which the case reads with git worktree list, and leave in its TMPDIR no
+entry that mktemp names. So the exit cleanup tries to unregister only a worktree that git worktree
+add has added.
+
 1 more case, the exit-status case, runs the dry run with a cut stand-in, first on PATH, that records
 each of its runs and exits 2. The run must end at the first read of a checksum in step 1a, after
 the version line, with exit 2, a status that no check of the script gives, without the success
@@ -394,7 +404,19 @@ with none of them run and the whole-repository listing unchanged. 1 more case gi
 through info/attributes, a filter driver named a=b, whose commands either the configuration that
 the listing reads or only that of a linked worktree defines, and requires the run to fail with
 exit 1 at the script's refusal of that name, before its read of the version, with no command of the
-driver run.
+driver run. 1 more case, the producer case, gives the path named file, through info/attributes, a
+required filter driver that the configuration that the listing reads defines, and every path under
+site/, through a .gitattributes file committed in the tree that the dry run releases, a second
+driver that only the configuration of a linked worktree defines; the packager's stand-in also runs
+git archive of HEAD. It runs the dry run with a function that bash imports from the environment in
+place of its printf, which fails with exit 2, from the call that the run names on, on each call
+given %s and 1 more argument, the form in which the script writes the names of the filter drivers
+to turn off, and otherwise runs the builtin printf. The 2 runs name, in turn, the first such call,
+which writes the names that the listing and info/attributes give, and the second, which writes
+those that the attributes of the dry-run commit give. Each run must fail with exit 1 and exactly
+the script's message that it could not read the names of the filter drivers to turn off, before
+the version line in the first run and after it in the second, with no command of either driver run
+and nothing recorded after that call other than the exit cleanup's git worktree remove.
 
 1 more case, whose configuration names a hook folder, a core.fsmonitor program, an attributes file
 and the commands of 2 filter drivers, reads git's trace2 log of a run and requires every run of git
@@ -1790,6 +1812,29 @@ class FailClosedCases(unittest.TestCase):
                 self.assert_ends_at(wrapper, (lambda event: event.startswith("cut ")) if cut_fails
                                     else nth_call("remove", 1))
 
+    def test_a_worktree_add_that_fails_unregisters_nothing(self):
+        # A git wrapper refuses the git worktree add of the dry run, once mktemp has made the folder of its
+        # worktree, so no worktree is registered. The run must end there with the wrapper's status, run no
+        # git worktree remove, print no message that the exit cleanup could not unregister a worktree,
+        # register no worktree and leave in TMPDIR no entry that mktemp names.
+        with tempfile.TemporaryDirectory() as name:
+            fixture = Fixture(Path(name))
+            wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env, "--detach")
+            code, out, err = run_script(fixture.script, fixture.env, wrapper)
+            self.assertEqual((code, SUCCESS in out), (128, False), f"exit {code}\n{out}{err}")
+            self.assertIn(VERSION_LINE, out)
+            self.assertEqual(last_line(err), "wrapper: refused --detach", f"the run did not end at that refusal\n{err}")
+            self.assertNotIn(UNREGISTERED, err)
+            self.assertEqual([call for call in git_log(wrapper) if "remove" in call.split()], [],
+                             "the exit cleanup ran git worktree remove for a worktree that git worktree add did not add")
+            listed = [line.split(" ", 1)[1] for line in fixture.git("worktree", "list", "--porcelain").splitlines()
+                      if line.startswith("worktree ")]
+            known = (os.path.realpath(fixture.main), os.path.realpath(fixture.other))
+            self.assertEqual([path for path in listed if os.path.realpath(path) not in known], [],
+                             f"a worktree other than those of the fixture is registered: {listed}")
+            self.assertEqual(temporary_files(fixture.tmp), [], "the run left the folder of its worktree in TMPDIR")
+            self.assert_ends_at(wrapper, nth_call("--detach", 1))
+
     def test_a_command_that_fails_outside_the_checks_ends_the_run_with_its_status(self):
         # A cut stand-in fails the first read of a checksum in step 1a with exit 2, a status that none of
         # the script's own checks gives. The run must end there with that status, and the header's
@@ -2796,6 +2841,45 @@ class ConfiguredProgramCases(unittest.TestCase):
                                                  "name holds an equals sign", err)
                 self.assertNotIn(VERSION_LINE, out)
                 self.assertFalse(log.exists(), "these programs ran during the dry run: " + self.ran(log))
+
+    def test_a_failing_writer_of_the_filter_driver_names_fails(self):
+        # The docstring describes this case: the function that bash imports in place of its printf, the 2
+        # drivers, the paths that each is given and the packager's stand-in that runs git archive.
+        for after, reached_version in ((0, False), (1, True)):
+            with self.subTest(after=after), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                log = fixture.tmp / "programs-ran"
+                listed = {f"filter.listed.{command}": recorder(fixture.tmp / f"listed-{command}", f"listed-{command}",
+                                                               log) for command in ("clean", "smudge")}
+                listed["filter.listed.required"] = "true"
+                tree = {f"filter.tree.{command}": recorder(fixture.tmp / f"tree-{command}", f"tree-{command}", log)
+                        for command in ("clean", "smudge")}
+                (fixture.main / ".gitattributes").write_text("site/** filter=tree\n", encoding="utf-8")
+                (fixture.main / "tools" / "release-package.sh").write_text(
+                    '#!/bin/sh\ngit archive --format=tar HEAD > /dev/null || exit 1\n'
+                    'exec python3 -I "$(dirname "$0")/release-package.py" "$@"\n', encoding="utf-8")
+                fixture.git("add", ".gitattributes", "tools/release-package.sh")
+                fixture.git("commit", "-q", "-m", "Attributes")
+                (fixture.main / ".git" / "info" / "attributes").write_text("file filter=listed\n", encoding="utf-8")
+                worktree_only(fixture, fixture.main, tree)
+                wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                count = shlex.quote(str(wrapper / "count"))
+                env = configured(fixture.env, listed)
+                env["BASH_FUNC_printf%%"] = (
+                    "() { if [ \"$#\" -eq 2 ] && [ \"$1\" = '%s' ]; then\n"
+                    f"builtin printf x >> {count}\n"
+                    f"if [ \"$(wc -c < {count})\" -gt {after} ]; then\n"
+                    f"builtin printf 'printf refused\\n' >> {shlex.quote(str(wrapper / 'events'))}\n"
+                    "return 2\nfi\nfi\nbuiltin printf \"$@\"\n}")
+                code, out, err = run_script(fixture.script, env, wrapper)
+                self.assertEqual((code, SUCCESS in out), (1, False), f"exit {code}\n{out}{err}")
+                self.assertEqual(last_line(err), "release-dry-run: could not read the names of the filter drivers to "
+                                                 "turn off", err)
+                self.assertEqual(VERSION_LINE in out, reached_version, f"{out}{err}")
+                self.assertEqual(events(wrapper).count("printf refused"), 1,
+                                 f"the function did not refuse the writing of the names once: {events(wrapper)}")
+                self.assertFalse(log.exists(), "these programs ran during the dry run: " + self.ran(log))
+                FailClosedCases.assert_ends_at(self, wrapper, lambda event: event == "printf refused")
 
     def test_every_git_call_runs_with_the_programs_turned_off(self):
         # git's trace2 log records, for each run of git, the settings it runs with and the programs it

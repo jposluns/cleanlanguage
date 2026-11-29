@@ -22,17 +22,37 @@ names each entry that it cannot remove, the registration that a
 failing git worktree remove leaves included, and ends with exit 1 a
 run that would otherwise exit 0, while a run that already fails keeps
 its status; it used to discard those failures, so a run that otherwise
-passed still passed and left that registration behind. A cat that
-cannot read the standard error of the check of GIT_ATTR_SOURCE, which
-the run reads to show it on a failure, now fails the run with its own
-message, where that failure used to be read as an empty file; the cmp
-comparison is unchanged. The header's exit codes now say that a status
-other than 0 and 1 is a failure too, since a command that fails
-outside the script's own checks, such as the cut that reads a checksum
-in step 1a, ends the run with its own status. The statuses are
-documented rather than mapped to 1, as that is the smallest change
+passed still passed and left that registration behind. It tries to
+unregister the worktree only once git worktree add has succeeded,
+which a new variable, worktree_added, records, so a run whose git
+worktree add fails reports no registration, since none exists. A cat
+that cannot read the standard error of the check of GIT_ATTR_SOURCE,
+which the run reads to show it on a failure, now fails the run with
+its own message, where that failure used to be read as an empty file;
+the cmp comparison is unchanged. The header's exit codes now say that
+a status other than 0 and 1 is a failure too, since a command that
+fails outside the script's own checks, such as the cut that reads a
+checksum in step 1a, ends the run with its own status. The statuses
+are documented rather than mapped to 1, as that is the smallest change
 that makes the header true, and a run that a signal ends keeps the
 status that shows that signal, which the signal case requires.
+
+An older defect of the same kind, which a later review found, is fixed
+too. turn_off_filters read the names of the filter drivers to turn off
+from a process substitution, whose exit status bash drops even under
+pipefail, so a printf that failed there was read as an empty list: the
+run left every driver on, ran the configured filters and still exited
+0, against the header's statement that no filter runs during a git call
+of the dry run. It now reads them from a variable that a checked
+assignment sets, through a here-string, and fails the run with its own
+message when the printf that writes those names fails. That loop was
+the only loop of the script fed by a process substitution or by
+another command whose status the script does not check. Each of the
+other loops reads a here-string of its argument (listed_refs) or of a
+variable that a checked assignment sets (the loop over the filter
+settings that git config lists), its own arguments (export_settings)
+or a list of words written out in the script (the 6 for loops of steps
+1b and 4), so none of them changes.
 
 tools/test-release-dry-run-refs.py gains the grep case, which makes a
 grep stand-in exit 2 on each of those 7 searches in turn and requires
@@ -115,6 +135,25 @@ is the only case besides the text case that reads the script's text:
 it names the call case, the reader-session case and the exit-status
 case.
 
+The test also gains the producer case, which runs the dry run with a
+function that bash imports from the environment in place of its
+printf and that fails the call that writes the names of the filter
+drivers to turn off, the first such call in 1 subtest and the second
+in the other. A driver that info/attributes names and the listed
+configuration defines, and one that only a committed .gitattributes
+names and only the configuration of a linked worktree defines, record
+each run of their commands; the packager's stand-in also runs git
+archive. Each run must fail with exit 1 and exactly the script's
+message, before the version line in the first subtest and after it in
+the second, with no command of either driver run. It also gains the
+worktree-add case, in which a git wrapper refuses the dry run's git
+worktree add once mktemp -d has made the folder of its worktree; the
+run must end with the wrapper's status and its message as the last
+line, without the exit cleanup's message that it could not unregister
+a worktree, with no git worktree remove run, no worktree registered
+other than those of the fixture and no entry that mktemp names left in
+TMPDIR. The docstring states both.
+
 The searches for a text that must be present, assert_contains, the
 residual paragraph of the test and the messages the run fails with on a
 match are deliberately unchanged. The 2 cases that make assert_contains
@@ -126,7 +165,7 @@ it is, and the sitemap case tests the sitemap searches as they are.
 Checks, each run from the repository root:
 
 python3 -I tools/test-release-dry-run-refs.py exits 0 with
-"Ran 87 tests" and "OK (skipped=2)".
+"Ran 89 tests" and "OK (skipped=2)".
 
 bash -n tools/release-dry-run.sh exits 0.
 
@@ -168,3 +207,13 @@ start_new_session=True.
 With the message for PR-BODY.md and a missing SQUASH-MSG put back to
 saying that it is not a text of PR 290, the unidentified-description
 case fails.
+
+With tools/release-dry-run.sh put back as it was before the fixes of
+turn_off_filters and of the exit cleanup, the producer case fails in
+both of its subtests, since the run exits 0 with its success message,
+and the worktree-add case fails, since the run ends with the exit
+cleanup's message that it could not unregister the worktree. With only
+the fix of turn_off_filters reverted, the producer case fails in both
+subtests and the worktree-add case passes; with only the fix of the
+exit cleanup reverted, the worktree-add case fails and the producer
+case passes.
