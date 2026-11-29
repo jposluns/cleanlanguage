@@ -2,9 +2,8 @@ Move the remaining licence statements to Apache-2.0 (#298)
 
 Change every remaining statement of the project's licence to the Apache
 License 2.0, which LICENSE and NOTICE.md already carry. Releases up to
-and including 1.0.15 keep the licence they were released under, and a
-paragraph of its own on the licence page now says so. The version stays
-1.0.15; the next release carries the new licence.
+and including 1.0.15 keep the licence they were released under. The
+version stays 1.0.15; the next release carries the new licence.
 
 The 2 plugin manifests now give the SPDX id Apache-2.0. The skill
 header and the hand-maintained 11k and 8k renderings carry the line
@@ -19,9 +18,10 @@ summary gives the grant, conditions and limits of sections 2 to 9 of
 LICENSE with their clause numbers, including the scope of the patent
 licence, the risk that a user takes on, the exceptions to the liability
 limit, and the section 9 condition to indemnify, defend and hold each
-contributor harmless. The separate AIQT summary is gone, since the AIQT
-material is under the same licence. The 1.0.15 statement is a paragraph
-on a line of its own.
+contributor harmless. It states commercial use as following from
+sections 2 and 4, which put no limit on purpose. The separate AIQT
+summary is gone, since the AIQT material is under the same licence.
+The 1.0.15 statement is a paragraph on a line of its own.
 
 Every content page's modified date in site-src/site.json moves to
 2026-11-28, since each page's JSON-LD changed. The generators rebuild
@@ -31,9 +31,18 @@ the full download and its 29k twin, the recorded skill source hash, the
 tools/licence-names-allowlist.tsv loses its 35 unit-2 and unit-3 rows,
 whose 47 lines no longer name a licence term, and gains 1 keep row for
 the 1.0.15 paragraph in the licence page source and 1 for its generated
-copy. The marker of each new row is that whole paragraph, so neither
-row claims a line that also holds the page's scope statement. The gate
-now finds 14 lines in 6 files, each claimed by a keep row.
+copy. Each new row's marker is that whole paragraph, written as a
+whole-line marker. The gate now finds 14 lines in 6 files, each claimed
+by a keep row.
+
+tools/check-licence-names.py gains whole-line markers: a marker that
+starts with ^ and ends with $ is held only by a line that is exactly
+the text between them. Every other marker is matched as part of a line,
+as before, and no other row of the allowlist uses the new form. 3 new
+cases in tools/test-check-licence-names.py cover the form; 1 of them
+adds main's old scope statement of the licence page before and after
+the 1.0.15 paragraph on its line in each copy of the page, and requires
+the gate to refuse each.
 
 The test fixtures that copy the changed text follow it: the skill
 header tail in tools/test-skill-release-date.py and the home page

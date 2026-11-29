@@ -92,6 +92,17 @@ requires it to run in the C locale, with LC_ALL=C as its only variable of the lo
 mode; and 1 runs those 2 cases in the suite started under each locale above and requires them to
 pass.
 
+3 cases cover whole-line markers. 1 control requires a marker with ^ at its start and $ at its end
+to claim a line that is exactly the text between them, and a marker with only a ^ at its start or
+only a $ at its end to be literal text that claims the line holding it. 1 refusal requires a
+whole-line marker to claim no line that holds its text with other text before it, with other text
+after it, or with a carriage return at its end; each leaves the line unclaimed and the row stale.
+1 refusal reads the repository's own allowlist and work tree: for each of
+site-src/pages/license.html and site/license/index.html it requires exactly 1 row and 1 line for
+the 1.0.15 paragraph, tracks that line at that path with that row, requires the gate to pass, and
+then requires it to refuse the line with main's old scope statement of the licence page added
+before the paragraph and, apart, after it.
+
 10 cases call the gate's file reader in a separate python3 -I process that loads the gate by file
 path: 1 reads a regular file as a control; 6 replace os.lstat or os.fdopen in that process alone
 to reach an open descriptor that is not a regular file, a symbolic link that appears after the
@@ -222,6 +233,18 @@ NOT_PLAIN = " the tracked path is not a regular file in the work tree, since it 
 # and 1 above it, and that part as the gate shows it.
 ODD_PART = "a\x1bb\\c\x7f\xe9\N{LINE SEPARATOR}\U0001f600"
 ODD_PART_SHOWN = "a\\x1bb\\\\c\\x7f\\xe9\\u2028\\U0001f600"
+# The 2 copies of the licence page, the words that start their 1.0.15 paragraph, and main's scope statement of
+# the licence page before the move to the Apache License 2.0, a statement of the project's licence that names
+# a licence term.
+PAGE_PATHS = ("site-src/pages/license.html", "site/license/index.html")
+PAGE_PARAGRAPH = "<p>Releases up to and including 1.0.15"
+OLD_SCOPE = (b'<p>Except where otherwise noted, all material in the repository, including the Clean Language skill and '
+             b'the cleanlanguage.ai website content, markup, and styles, is licensed under CC BY-SA 4.0. Read <a '
+             b'href="https://github.com/jposluns/cleanlanguage/blob/main/LICENSE" target="_blank" '
+             b'rel="noopener noreferrer">the licence file<span class="vh"> (opens in a new tab)</span></a> in the '
+             b'repository, or <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" '
+             b'rel="noopener noreferrer">the canonical licence text<span class="vh"> (opens in a new tab)</span></a>.'
+             b'</p>')
 
 
 def as_shown(text: str) -> str:
@@ -631,6 +654,14 @@ class Controls(GateCase):
         self.repo.add_row("bracket.md\t1\tkeep\t[CC] BY-SA")
         self.passes(PREFIX + "checked: 2 lines in 2 files; 0 problem(s)\n")
 
+    def test_whole_line_marker_claims_a_line_that_is_exactly_its_text(self):
+        # ^ and $ around a text claim the line that is exactly that text; a ^ only at the start or a $ only at
+        # the end is literal text, so each of those 2 markers claims the line that holds it.
+        self.repo.track("whole.md", b"CC BY-SA 4.0\n^CC BY-SA 4.0 here\nthere CC BY-SA 4.0$\n")
+        self.repo.set_rows(ROW, "whole.md\t1\tkeep\t^CC BY-SA 4.0$", "whole.md\t1\tkeep\t^CC BY-SA 4.0 here",
+                           "whole.md\t1\tkeep\tthere CC BY-SA 4.0$")
+        self.passes(PREFIX + "checked: 4 lines in 2 files; 0 problem(s)\n")
+
     def test_each_owner_is_accepted(self):
         for owner in ("unit-2", "unit-3", "keep"):
             with self.subTest(owner=owner):
@@ -887,6 +918,49 @@ class Refusals(GateCase):
         self.refused("dotted.md:1: names a licence term and no allowlist row claims it",
                      also=("dotted.md: allowlist row 3 (keep, marker 'CC BY-SA 4.0') is stale: it claims 0 line(s), "
                            "the allowlist says 1",))
+
+    def test_whole_line_marker_claims_no_line_with_other_text(self):
+        # Text before or after the marker's text, or a carriage return at the end of its line, leaves the line
+        # unclaimed and the row, of count 1, stale.
+        self.control()
+        self.repo.track("whole.md", b"CC BY-SA 4.0\n")
+        self.repo.add_row("whole.md\t1\tkeep\t^CC BY-SA 4.0$")
+        self.passes(PREFIX + "checked: 2 lines in 2 files; 0 problem(s)\n")
+        for name, data in (("before", b"x CC BY-SA 4.0\n"), ("after", b"CC BY-SA 4.0 x\n"),
+                           ("carriage return", b"CC BY-SA 4.0\r\n")):
+            with self.subTest(text=name):
+                self.repo.track("whole.md", data)
+                self.refused("whole.md:1: names a licence term and no allowlist row claims it",
+                             also=("whole.md: allowlist row 3 (keep, marker '^CC BY-SA 4.0$') is stale: it claims "
+                                   "0 line(s), the allowlist says 1",))
+
+    def test_paragraph_rows_of_the_licence_page_claim_no_line_with_other_text(self):
+        # The repository's own row for the 1.0.15 paragraph of each copy of the licence page, with that line as
+        # the work tree holds it: main's old scope statement added before or after the paragraph on its line
+        # must leave the line unclaimed and the row stale.
+        self.control()
+        rows = [line for line in (HERE.parent / ALLOWLIST).read_text(encoding="utf-8").split("\n")
+                if not line.startswith("#")]
+        for path in PAGE_PATHS:
+            with self.subTest(path=path):
+                mine = [row for row in rows if row.startswith(path + "\t") and PAGE_PARAGRAPH in row]
+                self.assertEqual(len(mine), 1, f"{ALLOWLIST} has no single row for the 1.0.15 paragraph of {path}")
+                lines = [line for line in (HERE.parent / path).read_bytes().split(b"\n")
+                         if PAGE_PARAGRAPH.encode("ascii") in line]
+                self.assertEqual(len(lines), 1, f"{path} has no single line for the 1.0.15 paragraph")
+                marker = mine[0].split("\t")[3]
+                self.repo.track(path, lines[0] + b"\n")
+                self.repo.set_rows(ROW, mine[0])
+                self.passes(PREFIX + "checked: 2 lines in 2 files; 0 problem(s)\n")
+                for side, data in (("before", OLD_SCOPE + lines[0]), ("after", lines[0] + OLD_SCOPE)):
+                    with self.subTest(side=side):
+                        self.repo.track(path, data + b"\n")
+                        self.refused(f"{path}:1: names a licence term and no allowlist row claims it",
+                                     also=(f"{path}: allowlist row 3 (keep, marker '{marker}') is stale: it claims "
+                                           "0 line(s), the allowlist says 1",))
+                self.repo.git("rm", "-q", "-f", "--", path)
+                self.repo.set_rows(ROW)
+                self.control()
 
     def test_removed_line_leaves_a_stale_row(self):
         self.control()
