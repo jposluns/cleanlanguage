@@ -9,19 +9,24 @@ The 2 plugin manifests now give the SPDX id Apache-2.0. The skill
 header and the hand-maintained 11k and 8k renderings carry the line
 "Licence: Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0)",
 6 characters shorter than the old line. tools/build-site.py writes the
-Apache URL as the JSON-LD licence of every page. The home page, the
-install page and the licence page description in site-src/site.json
-name the Apache License 2.0.
+Apache URL as the JSON-LD licence of each of the 17 content pages of
+the published build; it writes no JSON-LD in a draft build or on a
+noindex page, such as the 404 page. The home page, the install page
+and the licence page description in site-src/site.json name the Apache
+License 2.0.
 
 The licence page is rewritten. Its heading names the licence. Its
 summary gives the grant, conditions and limits of sections 2 to 9 of
 LICENSE with their clause numbers, including the scope of the patent
 licence, the risk that a user takes on, the exceptions to the liability
-limit, and the section 9 condition to indemnify, defend and hold each
-contributor harmless. It states commercial use as following from
-sections 2 and 4, which put no limit on purpose. The separate AIQT
-summary is gone, since the AIQT material is under the same licence.
-The 1.0.15 statement is a paragraph on a line of its own.
+limit, the section 9 condition to indemnify, defend and hold each
+contributor harmless, and the condition that goes with each place for
+the NOTICE text in 4(d), such as the source form or documentation only
+if provided along with the derivative work. It states commercial use
+as following from sections 2 and 4, which put no limit on purpose. The
+separate AIQT summary is gone, since the AIQT material is under the
+same licence. The 1.0.15 statement is a paragraph on a line of its
+own.
 
 Every content page's modified date in site-src/site.json moves to
 2026-11-28, since each page's JSON-LD changed. The generators rebuild
@@ -35,18 +40,21 @@ copy. Each new row's marker is that whole paragraph, written as a
 whole-line marker. Every other keep row moves to the same form, and the
 2 rows that claimed 3 and 2 lines of site/assets/baseline/LICENSE
 become 5 rows of 1 line each, so each of the 14 rows names the 1 whole
-line that it claims; the header says so and exempts no row. The gate
-now finds 14 lines in 6 files, each claimed by a keep row.
+line that it claims; the header says so. The gate now finds 14 lines
+in 6 files, each claimed by a keep row.
 
 tools/check-licence-names.py gains whole-line markers: a marker that
 starts with ^ and ends with $ is held only by a line that is exactly
 the text between them. Every other marker is matched as part of a line,
-as before, though no row of the allowlist now uses one. 4 new cases in
-tools/test-check-licence-names.py cover the form. 1 of them adds main's
-old scope statement of the licence page before and after the 1.0.15
-paragraph on its line in each copy of the page, and 1 adds text before
-and after the line that each keep row of the allowlist claims; both
-require the gate to refuse each changed line.
+as before. 4 new cases in tools/test-check-licence-names.py cover the
+form. 1 of them adds main's old scope statement of the licence page
+before and after the 1.0.15 paragraph on its line in each copy of the
+page, and 1 adds text before and after the line that each keep row of
+the allowlist claims; both require the gate to refuse each changed
+line. The first holds that old statement as fixture data. Its file is
+1 of the gate's 3 named exceptions, whose lines the gate does not
+compare, so a raw search for the licence terms finds the statement
+there.
 
 The test fixtures that copy the changed text follow it: the skill
 header tail in tools/test-skill-release-date.py and the home page
