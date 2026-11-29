@@ -19,7 +19,7 @@ GIT_CONFIG_GLOBAL set to the null device); git's messages in the C locale (LC_AL
 search for a repository stopped at the temporary folder (GIT_CEILING_DIRECTORIES). git init
 takes no template (--template=), so no hook, exclude file or description of a template reaches
 the repository. The caller's environment is read for 3 things only. The tests build settings
-from 2 of them: where git is, whose folder is the PATH of each process but the 9 named below, and
+from 2 of them: where git is, whose folder is the PATH of each process but the 22 named below, and
 where Python's tempfile makes the temporary folder, which holds HOME and the repository. The third
 is the locale (LANG, LANGUAGE and each variable whose name starts with LC_), which python3 -I does
 not ignore. The suite, run as a script, replaces it: unless it already runs so, it starts itself
@@ -30,16 +30,16 @@ case builds a repository, the temporary
 folder or, in 2 cases, a folder named case inside it, is the value of GIT_CEILING_DIRECTORIES and
 the working folder of each process that the case starts with an environment built from the one
 of that repository; the git that the gate starts works in the root folder that the gate opened.
-9 other processes get no such environment. The one that the case for a git found through a
+22 other processes get no such environment. The one that the case for a git found through a
 relative PATH entry starts works in a folder named relative inside the temporary folder and gets
 PATH alone, the relative folder bin there, which holds a link to the git found. The 2 that the
 case for the locale starts each run the suite to run only the 2 cases that require this process
 to write file names in UTF-8 and to run in the C locale, each in a temporary folder of its own:
 1, run as python3 -I -X utf8=0, gets LC_ALL=C alone, under which, on Linux, Python writes file
 names in ASCII; the other gets LANG=C.UTF-8 alone, a UTF-8 locale that is not the C locale. The
-case requires each to exit 0, which each does only when the suite starts itself again. The 6 that
-the second case of TextRules starts each run the suite as a script, in 1 temporary folder that holds
-2 copies of the tracked squash message, and get LANG=C.UTF-8 alone. Each
+case requires each to exit 0, which each does only when the suite starts itself again. The 19 that
+the third case of TextRules starts each run the suite as a script, in 1 temporary folder that holds
+3 copies of the tracked squash message and a FIFO, and get LANG=C.UTF-8 alone. Each
 stand-in git below and
 each probe process records the environment that it gets, and the case requires it to equal those
 values exactly.
@@ -150,54 +150,75 @@ docstring, the test docstring and .github/squash/299.txt. 1 requires the descrip
 line, and the squash message, which state every row, to match those texts. 1 requires the squash
 message to equal .github/squash/299.txt byte for byte, and its failure names the length of each and
 the first byte that differs. Each run of whitespace counts as 1 space, and the backticks of the
-description are dropped. The texts for review are the files that the caller names on the command
-line that runs the suite, both or neither: --description PATH, such as PR-BODY.md, and --squash
-PATH, such as SQUASH-MSG. A relative path is read from the folder in which the suite was started,
-and the suite keeps both options when it starts itself again. 1 option alone, an option with no path
-after it and an option given twice exit 2 before any case runs, with 1 line that names the option
-and the usage. When the caller names neither, each of the 2 cases that read a text for review skips
-it, saying that the caller named no text for review and naming the option, and reads no file to
-decide so: nothing in the tree says whose texts a file at the root is, since whoever writes the tree
-can also write any squash file, symbolic link or index entry that a test could read. So a run in CI,
-which holds no text for review, and a run in a review export of another change, whose reviewer names
-no text of this change, skip them. When the caller names both, both are compared, whatever their
-first line says, with no skip of any kind. A named path fails, naming the option, the path and what
-was found, when it is absent, as a dangling symbolic link is, when it is not a regular file once
-opened, and when it cannot be read, with the type of the error; in the case that compares words, a
-named text also fails when it is not UTF-8. A case that reads a tracked text that is not there ends
-in an error. 2 cases, in TextRules, run no gate and no git. Each run of the first writes its texts
-in a temporary folder that is no repository and names PR-BODY.md and SQUASH-MSG there as the texts
-for review, unless its row says otherwise. It requires a row of PARAGRAPHS to name this paragraph,
-and it runs those 3 cases on texts and rows of its own, with other line breaks in each text,
-backticks in PR-BODY.md and opening words in its first line. Each must pass on those texts as
-written; a case that compares a text must fail when a word of a block, a word inside a paragraph or
-the last word of a paragraph differs in it, when a text for review lacks a block, when opening words
-occur twice or do not start their paragraph, when the texts of another change are named and, for the
-tracked texts, when 2 rows have the same name; and each case must end in an error when a tracked
-text that it reads is not there. With no text named, each case that reads a text for review must
-skip it and say why with no text at the root, with the texts as written there, and with damaged
-texts there, also when the first line of SQUASH-MSG ends with (#288) beside a .github/squash/288.txt
-equal to it, beside a symbolic link of that name to it or below a symbolic link at .github/squash to
-a folder that holds such a file, or ends with a number of 301 digits, and also when no tracked
-squash message is there. With this change's texts named and the squash message filed as
-.github/squash/299.txt, the byte comparison alone must fail, naming the first byte that differs,
-when the first line of SQUASH-MSG ends with (#2990), with (#29), or with (#298) beside a
+description are dropped. The texts for review are the files that the caller names at the start of
+the command line that runs the suite, both or neither: --description PATH, such as PR-BODY.md, and
+--squash PATH, such as SQUASH-MSG, each also as --description=PATH or --squash=PATH. The first
+argument that is neither option nor the path after one ends the options, and it and every argument
+after it go to unittest unchanged and in order: an option after --, after a test name or a unittest
+option, or in the place of the value of a unittest option, as after -k, is not taken, and --, when
+it comes first, is passed on. A path is kept and shown as given, never normalized, and a relative
+one is read from the folder in which the suite was started; the suite passes every argument on, in
+order, and keeps its working folder when it starts itself again. 1 option alone, an option with no
+path after it, an option given twice in either form, an empty path, and a path that starts with a
+hyphen given after the option rather than as --option=PATH each exit 2 before any case runs, with 1
+line that names the option and the usage. When the caller names neither, each of the 2 cases that
+read a text for review skips it, saying that the caller named no text for review and naming the
+option, and reads no file to decide so: nothing in the tree says whose texts a file at the root is,
+since whoever writes the tree can also write any squash file, symbolic link or index entry that a
+test could read. So a run in CI, which holds no text for review, and a run in a review export of
+another change, whose reviewer names no text of this change, skip them. When the caller names both,
+both are compared, whatever their first line says, with no skip of any kind. A named path fails,
+naming the option, the path and what was found, when it is absent, as a dangling symbolic link is,
+when it is not a regular file once opened, such as a folder, a FIFO, which is opened without
+waiting, or a character device, and when it cannot be read, with the type of the error; in the case
+that compares words, a named text also fails when it is not UTF-8. A case that reads a tracked text
+that is not there ends in an error. 3 cases, in TextRules, run no gate and no git. Each run of the
+first writes its texts in a temporary folder that is no repository and names PR-BODY.md and
+SQUASH-MSG there as the texts for review, unless its row says otherwise. It requires a row of
+PARAGRAPHS to name this paragraph, and it runs those 3 cases on texts and rows of its own, with other
+line breaks in each text, backticks in PR-BODY.md and opening words in its first line. Each must
+pass on those texts as written; a case that compares a text must fail when a word of a block, a word
+inside a paragraph or the last word of a paragraph differs in it, when a text for review lacks a
+block, when opening words occur twice or do not start their paragraph, when the texts of another
+change are named and, for the tracked texts, when 2 rows have the same name; and each case must end
+in an error when a tracked text that it reads is not there. With no text named, each case that reads
+a text for review must skip it and say why with no text at the root, with the texts as written
+there, and with damaged texts there, also when the first line of SQUASH-MSG ends with (#288) beside
+a .github/squash/288.txt equal to it, beside a symbolic link of that name to it or below a symbolic
+link at .github/squash to a folder that holds such a file, or ends with a number of 301 digits, and
+also when no tracked squash message is there. With this change's texts named and the squash message
+filed as .github/squash/299.txt, the byte comparison alone must fail, naming the first byte that
+differs, when the first line of SQUASH-MSG ends with (#2990), with (#29), or with (#298) beside a
 .github/squash/298.txt equal to it, when SQUASH-MSG ends its lines with CRLF and when its first line
 is empty; both comparisons must fail when a word of a block or of a paragraph differs in SQUASH-MSG.
 The byte comparison must fail, naming the first byte that differs, when SQUASH-MSG has the length of
 the squash message and its first, second, a middle or its last byte differs, when it lacks the last
 byte or has 1 byte more, and when the 2 differ only in bytes that are not UTF-8. A named path must
-fail, with its message, when it is absent, when both are, when it is a folder, a dangling symbolic
-link or below a file, and when the description is not UTF-8, and a named symbolic link to SQUASH-MSG
-must be read through it. The second case runs the suite as a script, under LANG=C.UTF-8, in a
-temporary folder that holds 2 copies of the tracked squash message: --squash alone, --description
-alone, --squash with no path after it and --squash given twice must each exit 2 with that 1 line;
-both options, naming those copies by relative paths, must exit 0 with OK and no skip; and with 1
-byte added to the copy that --squash names, the run must exit 1 with 1 failure that names it. Each
-row that this change adds or changes fails on the code before this change but for these controls,
-which pass there by design: the texts as written, also as this change's texts with the squash
-message filed as .github/squash/299.txt, a word of a block or of a paragraph changed in that
-SQUASH-MSG, the texts of another change named, and a named symbolic link to SQUASH-MSG.
+fail, with its message and shown as given, when it is absent, when both are, when it is a folder, a
+symbolic link to a character device, a dangling symbolic link or below a file, when the paths hold
+./, a doubled slash and a slash after a file, and when the description is not UTF-8, and a named
+symbolic link to SQUASH-MSG must be read through it. The second calls the parser of the options
+directly and requires the exact texts and unittest arguments that it returns, or its exact line:
+both options in each form and in the 2 forms mixed; the options after --, after a test name, after
+-v and in the place of the value of -k, each left to unittest; paths that start with a hyphen in the
+--option=PATH form; paths with ./, a doubled slash and a trailing slash, kept as given; unittest
+arguments with values, in order; and each refusal above, also of an option followed by the other.
+The third runs the suite as a script, under LANG=C.UTF-8, in a temporary folder that holds 3 copies
+of the tracked squash message and a FIFO. Each refusal above must exit 2 with its 1 line. With both
+options and then -v, -b, -f, --locals, -k twice with a value, -- and a method of TextRules that is
+no test, which a run loads only when it is named and which writes 1 line of JSON, the suite, once it
+has started itself again, must give unittest exactly those arguments, in order, name the texts as
+given, keep the working folder and run under LC_ALL=C alone in UTF-8 mode. The options after -- must
+reach unittest with no text named; after a test name, after -v and in the place of the value of -k,
+they must reach unittest, which exits 2 with its own usage. Both options, naming those copies by
+relative paths, also with a path that starts with a hyphen in the --option=PATH form, must exit 0
+with OK and no skip. A slash after the named squash message and a named FIFO must each exit 1 with 2
+failures that name it as given, the FIFO within 60 seconds. With 1 byte added to the copy that
+--squash names, the run must exit 1 with 1 failure that names it. Each row that this change adds or
+changes fails on the code of main before this change but for these controls, which pass there by
+design: the texts as written, also as this change's texts with the squash message filed as
+.github/squash/299.txt, a word of a block or of a paragraph changed in that SQUASH-MSG, the texts of
+another change named, and a named symbolic link to SQUASH-MSG.
 
 Exit 0 when every case passes; 1 otherwise.
 """
@@ -1716,13 +1737,13 @@ class Refusals(GateCase):
 # names its own squash message here, so the record of an earlier change stays as it was merged.
 SQUASH_TEXT = HERE.parent / ".github" / "squash" / "299.txt"
 # The texts for review, a description and a squash message, are the files that the caller names with these
-# options, both or neither, on the command line that runs the suite: {option: path}, or None when the caller
-# names neither. Nothing in the tree says whose texts a file is, so no file at the root or under
+# options, both or neither, at the start of the command line that runs the suite: {option: path}, or None when
+# the caller names neither. Nothing in the tree says whose texts a file is, so no file at the root or under
 # .github/squash is read in their place.
 REVIEW_OPTIONS = ("--description", "--squash")
 NAMED_TEXTS = None
 REVIEW_USAGE = ("usage: python3 -I tools/test-check-licence-names.py [--description PATH --squash PATH] "
-                "[unittest arguments]")
+                "[unittest arguments], each option also as --option=PATH and both before any unittest argument")
 # The blocks that RepeatedText holds the same in each text that states them: for each, its name, its
 # opening words, its closing words and the tracked texts that must state it: gate, the gate's docstring;
 # tests, this file's docstring; and squash, SQUASH_TEXT. Each text for review, PR-BODY.md and SQUASH-MSG,
@@ -1796,27 +1817,40 @@ def docstring(path: Path) -> str:
 
 
 def review_arguments(argv: list) -> tuple:
-    """(named, rest) from argv, the arguments of the suite: named is {option: path} for the texts for review
-    that the caller names with --description PATH and --squash PATH, or None when the caller names neither,
-    and rest is every other argument, in order, for unittest. A path is kept as given, so a relative one is
-    read from the folder in which the suite was started. ValueError names the option when 1 of the 2 is given
-    without the other, when one has no path after it or when one is given twice."""
-    named, rest, args = {}, [], list(argv)
+    """(named, rest) from argv, the arguments of the suite. named is {option: path} for the texts for review
+    that the caller names with --description and --squash, or None when the caller names neither; rest is
+    every other argument, for unittest. The 2 options are taken only before the first argument meant for
+    unittest, each as --option PATH or as --option=PATH: the first argument that is neither option nor the path
+    after one ends the parse, and it and every argument after it are rest, unchanged and in order. So an option
+    after --, after a test name or a unittest option, or in the place of the value of a unittest option, as
+    after -k, is never taken, and --, when it comes first, ends the parse and is passed on as given. A path is
+    the str given, never normalized, so a relative one is read from the folder in which the suite was started,
+    and each message shows it as given. ValueError names the option when 1 of the 2 is given without the other,
+    when one is given twice in either form, when one has no path after it, when its path is empty, and when the
+    argument after it starts with a hyphen, since only the --option=PATH form can give such a path."""
+    named, args = {}, list(argv)
     while args:
-        arg = args.pop(0)
-        if arg not in REVIEW_OPTIONS:
-            rest.append(arg)
-            continue
-        if arg in named:
-            raise ValueError(f"{arg} is given twice")
-        if not args or not args[0] or args[0].startswith("-"):
-            raise ValueError(f"{arg} has no path after it")
-        named[arg] = Path(args.pop(0))
+        option, equals, path = args[0].partition("=")
+        if option not in REVIEW_OPTIONS:
+            break
+        args.pop(0)
+        if option in named:
+            raise ValueError(f"{option} is given twice")
+        if not equals:
+            if not args:
+                raise ValueError(f"{option} has no path after it")
+            path = args.pop(0)
+            if path.startswith("-"):
+                raise ValueError(f"{option} is followed by an argument that starts with a hyphen; a path that starts "
+                                 f"with a hyphen must be given as {option}=PATH")
+        if not path:
+            raise ValueError(f"the path of {option} is empty")
+        named[option] = path
     if len(named) == 1:
         (given,) = named
         missing = next(option for option in REVIEW_OPTIONS if option != given)
         raise ValueError(f"{given} is given without {missing}")
-    return named or None, rest
+    return named or None, args
 
 
 class RepeatedText(unittest.TestCase):
@@ -1994,10 +2028,11 @@ class TextRules(unittest.TestCase):
                  named: tuple | None = ROOT_TEXTS) -> list:
         """(outcome, skip reasons) of each case of RepeatedText, run in this process on texts, where None
         leaves a text out, bytes are written as they are and a Link is a symbolic link, on blocks and
-        paragraphs, with SQUASH_TEXT bound to squash, and with the 2 paths of named, from the temporary
-        folder, as the texts that the caller names with --description and --squash, or with no text named
-        when named is None. When messages, each also has the message of each of its failures, in order, with
-        the temporary folder left out of each path. No git runs, and the folder is no repository."""
+        paragraphs, with SQUASH_TEXT bound to squash, and with the 2 paths of named, each written after the
+        temporary folder and a separator as given, as the texts that the caller names with --description and
+        --squash, or with no text named when named is None. When messages, each also has the message of each of
+        its failures, in order, with the temporary folder left out of each path. No git runs, and the folder is
+        no repository."""
 
         def write(path: Path, text) -> None:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -2014,7 +2049,9 @@ class TextRules(unittest.TestCase):
             for rel, text in texts.items():
                 if text is not None:
                     write(base / rel, text)
-            chosen = None if named is None else {option: base / rel for option, rel in zip(REVIEW_OPTIONS, named)}
+            # Joined as text, not as a Path, so that ./, a doubled slash and a trailing slash in rel reach the case.
+            chosen = (None if named is None
+                      else {option: f"{base}{os.sep}{rel}" for option, rel in zip(REVIEW_OPTIONS, named)})
             found = []
             with mock.patch.multiple(sys.modules[__name__], HERE=base / "tools", GATE=base / "tools" / "gate.py",
                                      SELF=base / "tools" / "tests.py", SQUASH_TEXT=base / squash,
@@ -2033,7 +2070,8 @@ class TextRules(unittest.TestCase):
         self.assertIn(("the text cases", "3 cases, in RepeatedText,", ("tests", "squash")), PARAGRAPHS,
                       "no row of PARAGRAPHS names the paragraph that states the text cases")
         # The control: every case passes on the texts as written, named as the caller names them.
-        self.assertEqual(self.outcomes(RULE_TEXTS), [PASSES, PASSES, PASSES])
+        with self.subTest(change="the texts as written"):
+            self.assertEqual(self.outcomes(RULE_TEXTS), [PASSES, PASSES, PASSES])
 
         def changed(rel: str, old: str, new: str, *more: str, texts: dict = RULE_TEXTS) -> dict:
             texts = dict(texts)
@@ -2163,8 +2201,9 @@ class TextRules(unittest.TestCase):
             "SQUASH-MSG ends its lines with CRLF": dict(own, **{"SQUASH-MSG": own_squash.replace("\n", "\r\n")}),
             "the first line of SQUASH-MSG is empty": dict(own, **{"SQUASH-MSG": "\n" + own_rest}),
         }
-        self.assertEqual(self.outcomes(own, squash=".github/squash/299.txt", messages=True),
-                         [("pass", (), ())] * 3)
+        with self.subTest(change="this change's texts", squash=".github/squash/299.txt"):
+            self.assertEqual(self.outcomes(own, squash=".github/squash/299.txt", messages=True),
+                             [("pass", (), ())] * 3)
         for change, texts in subjects.items():
             with self.subTest(change=change, squash=".github/squash/299.txt"):
                 self.assertEqual(self.outcomes(texts, squash=".github/squash/299.txt", messages=True),
@@ -2197,9 +2236,11 @@ class TextRules(unittest.TestCase):
                 self.assertEqual(self.outcomes(dict(RULE_TEXTS, **{"SQUASH-MSG": ours, ".github/squash/287.txt": theirs}),
                                                messages=True)[2], ("fail", (), (difference(ours, theirs),)))
 
-        # A named path that cannot give a text fails, naming the option, the path and what was found; it is
-        # never skipped. A symbolic link to a text is read through it.
-        held = dict(RULE_TEXTS, **{"held/notes.txt": "held\n", "dangling": Link("missing"), "linked": Link("SQUASH-MSG")})
+        # A named path that cannot give a text fails, naming the option, the path as given and what was found;
+        # it is never skipped. A symbolic link to a text is read through it. A FIFO, which a run that waited on
+        # it would never end, is named in a run of the suite as a script, in the case below.
+        held = dict(RULE_TEXTS, **{"held/notes.txt": "held\n", "dangling": Link("missing"), "linked": Link("SQUASH-MSG"),
+                                   "device": Link(os.devnull)})
         passed = ("pass", (), ())
         paths = {
             "the named description is absent": (dict(held, **{"PR-BODY.md": None}), ROOT_TEXTS,
@@ -2211,6 +2252,14 @@ class TextRules(unittest.TestCase):
             "the named squash message is a folder": (held, ("PR-BODY.md", "held"),
                                                      [passed, ("fail", (), ("--squash held is not a regular file",)),
                                                       ("fail", (), ("--squash held is not a regular file",))]),
+            "the named squash message is a symbolic link to a character device": (
+                held, ("PR-BODY.md", "device"), [passed, ("fail", (), ("--squash device is not a regular file",)),
+                                                 ("fail", (), ("--squash device is not a regular file",))]),
+            "the named paths hold ./, a doubled slash and a slash after a file": (
+                dict(held, **{"PR-BODY.md": None}), ("./PR-BODY.md", ".//SQUASH-MSG/"),
+                [passed, ("fail", (), ("--description ./PR-BODY.md is absent",
+                                       "--squash .//SQUASH-MSG/ cannot be read: NotADirectoryError")),
+                 ("fail", (), ("--squash .//SQUASH-MSG/ cannot be read: NotADirectoryError",))]),
             "the named squash message is a dangling symbolic link": (
                 held, ("PR-BODY.md", "dangling"), [passed, ("fail", (), ("--squash dangling is absent",)),
                                                    ("fail", (), ("--squash dangling is absent",))]),
@@ -2231,34 +2280,150 @@ class TextRules(unittest.TestCase):
             with self.subTest(change=change, named=named):
                 self.assertEqual(self.outcomes(texts, messages=True, named=named), wanted)
 
+    def test_the_options_are_taken_only_at_the_start(self):
+        # review_arguments called directly: the exact named and rest that it returns, or the 1 line of its
+        # refusal, written out here apart from the code, so a change to either fails.
+        def hyphen(option: str) -> str:
+            return (f"{option} is followed by an argument that starts with a hyphen; a path that starts with a "
+                    f"hyphen must be given as {option}=PATH")
+
+        both = {"--description": "d.md", "--squash": "s.txt"}
+        options = ("--description", "d.md", "--squash", "s.txt")
+        given = {
+            "no option": (("RepeatedText", "-v"), (None, ["RepeatedText", "-v"])),
+            "both options, each followed by its path": ((*options, "-v", "RepeatedText"),
+                                                        (both, ["-v", "RepeatedText"])),
+            "both options in the --option=PATH form": (("--squash=s.txt", "--description=d.md"), (both, [])),
+            "the 2 forms mixed, then --": (("--description=d.md", "--squash", "s.txt", "--"), (both, ["--"])),
+            "the options after --": (("--", *options), (None, ["--", *options])),
+            "the options after a test name": (("RepeatedText", *options), (None, ["RepeatedText", *options])),
+            "the options after -v": (("-v", *options), (None, ["-v", *options])),
+            "the options in the place of the value of -k": (("-k", *options, "RepeatedText"),
+                                                            (None, ["-k", *options, "RepeatedText"])),
+            "the options again after -- that follows them": ((*options, "--", *options), (both, ["--", *options])),
+            "paths that start with a hyphen, in the --option=PATH form": (
+                ("--description=-d.md", "--squash=--s.txt"), ({"--description": "-d.md", "--squash": "--s.txt"}, [])),
+            "paths with ./, a doubled slash and a trailing slash": (
+                ("--description", "./d.md", "--squash=.//s.txt/"), ({"--description": "./d.md", "--squash": ".//s.txt/"},
+                                                                     [])),
+            "unittest arguments with values, in order": (
+                (*options, "-k", "b", "-v", "-b", "-f", "--locals", "-k", "a", "--", "RepeatedText"),
+                (both, ["-k", "b", "-v", "-b", "-f", "--locals", "-k", "a", "--", "RepeatedText"])),
+        }
+        refused = {
+            "--squash alone": (("--squash", "s.txt", "RepeatedText"), "--squash is given without --description"),
+            "--description alone, in the --option=PATH form": (("--description=d.md",),
+                                                               "--description is given without --squash"),
+            "an option without its path": (("--description", "d.md", "--squash"), "--squash has no path after it"),
+            "a path that starts with a hyphen after the option": (("--description", "d.md", "--squash", "-s.txt"),
+                                                                  hyphen("--squash")),
+            "an option followed by the other": (("--squash", "--description", "d.md"), hyphen("--squash")),
+            "an empty path after the option": (("--description", "", "--squash", "s.txt"),
+                                               "the path of --description is empty"),
+            "an empty path in the --option=PATH form": (("--description", "d.md", "--squash="),
+                                                        "the path of --squash is empty"),
+            "an option given twice": ((*options, "--squash", "s.txt"), "--squash is given twice"),
+            "an option given twice, in the 2 forms": (("--squash=s.txt", "--description", "d.md", "--squash", "s.txt"),
+                                                      "--squash is given twice"),
+        }
+        for change, (args, wanted) in given.items():
+            with self.subTest(change=change):
+                self.assertEqual(review_arguments(list(args)), wanted)
+        for change, (args, problem) in refused.items():
+            with self.subTest(change=change):
+                with self.assertRaises(ValueError) as caught:
+                    review_arguments(list(args))
+                self.assertEqual(str(caught.exception), problem)
+
+    def report_arguments(self):
+        """Not a test, so a run loads it only when the caller names it, as TextRules.report_arguments. It writes
+        to standard output, past any buffer of unittest, 1 line of JSON: the arguments that this process, run as
+        a script, gives unittest, the texts for review that it names, its working folder, its environment and
+        its UTF-8 mode, so that a case can read what the suite gives unittest once it has started itself again.
+        A value that is not JSON, such as a Path, is written as its repr."""
+        os.write(1, (json.dumps({"arguments": globals().get("ARGUMENTS"), "named": NAMED_TEXTS, "folder": os.getcwd(),
+                                 "environment": dict(os.environ), "utf8_mode": sys.flags.utf8_mode}, default=repr)
+                     + "\n").encode("utf-8"))
+
     def test_the_command_line_names_the_texts(self):
-        # The suite run as a script, as a caller runs it, in a temporary folder that holds 2 copies of
-        # SQUASH_TEXT, which are this change's texts for review, under LANG=C.UTF-8, so the suite starts
-        # itself again before any case runs.
-        def suite(folder: str, *args: str) -> tuple:
-            done = subprocess.run([sys.executable, "-I", str(SELF), *args], capture_output=True,
-                                  env={"LANG": "C.UTF-8"}, cwd=folder, stdin=subprocess.DEVNULL, timeout=120)
+        # The suite run as a script, as a caller runs it, in a temporary folder that holds 3 copies of
+        # SQUASH_TEXT, which are this change's texts for review, and a FIFO, under LANG=C.UTF-8, so the suite
+        # starts itself again before any case runs. A run that does not end within its bound fails.
+        def suite(folder: str, *args: str, bound: int = 120) -> tuple:
+            try:
+                done = subprocess.run([sys.executable, "-I", str(SELF), *args], capture_output=True,
+                                      env={"LANG": "C.UTF-8"}, cwd=folder, stdin=subprocess.DEVNULL, timeout=bound)
+            except subprocess.TimeoutExpired:
+                self.fail(f"the suite run with {args} did not end within {bound} seconds")
             return done.returncode, done.stdout.decode("utf-8", "replace"), done.stderr.decode("utf-8", "replace")
 
+        def hyphen(option: str) -> str:
+            return (f"{option} is followed by an argument that starts with a hyphen; a path that starts with a "
+                    f"hyphen must be given as {option}=PATH")
+
         with tempfile.TemporaryDirectory() as folder:
-            for name in ("named-description.md", "named-squash.txt"):
+            for name in ("named-description.md", "named-squash.txt", "-named-squash.txt"):
                 (Path(folder) / name).write_bytes(SQUASH_TEXT.read_bytes())
+            os.mkfifo(Path(folder) / "named-fifo")
             named = ("--description", "named-description.md", "--squash", "named-squash.txt")
             # Each is refused before any case runs: exit 2, nothing on standard output, and 1 line that names
-            # the option and the usage.
+            # the option and the usage. The options come first, since an option after a test name is not taken,
+            # and the case selector follows, but where an option must end the command line.
             refused = {
-                "--squash alone": (("--squash", "named-squash.txt"), "--squash is given without --description"),
-                "--description alone": (("--description", "named-description.md"),
+                "--squash alone": (("--squash", "named-squash.txt", "RepeatedText"),
+                                   "--squash is given without --description"),
+                "--description alone": (("--description", "named-description.md", "RepeatedText"),
                                         "--description is given without --squash"),
+                "--squash alone, in the --option=PATH form": (("--squash=named-squash.txt", "RepeatedText"),
+                                                             "--squash is given without --description"),
                 "an option without its path": (("--description", "named-description.md", "--squash"),
                                                "--squash has no path after it"),
-                "an option given twice": ((*named, "--squash", "named-squash.txt"), "--squash is given twice"),
+                "a path that starts with a hyphen after the option": (
+                    ("--description", "named-description.md", "--squash", "-named-squash.txt", "RepeatedText"),
+                    hyphen("--squash")),
+                "an empty path after the option": (("--description", "named-description.md", "--squash", "",
+                                                    "RepeatedText"), "the path of --squash is empty"),
+                "an empty path in the --option=PATH form": (("--description=", "--squash", "named-squash.txt",
+                                                             "RepeatedText"), "the path of --description is empty"),
+                "an option given twice": ((*named, "--squash", "named-squash.txt", "RepeatedText"),
+                                          "--squash is given twice"),
+                "an option given twice, in the 2 forms": (("--squash=named-squash.txt", *named, "RepeatedText"),
+                                                          "--squash is given twice"),
             }
             for change, (args, problem) in refused.items():
                 with self.subTest(change=change):
-                    # The case selector comes first, so that an option can end the command line.
-                    self.assertEqual(suite(folder, "RepeatedText", *args),
+                    self.assertEqual(suite(folder, *args),
                                      (2, "", f"test-check-licence-names: {problem}; {REVIEW_USAGE}\n"))
+            # What unittest gets in the process that the suite starts again: every argument after the options,
+            # unchanged and in order, the texts that the options name, as given, and the same working folder.
+            with self.subTest(change="both options, then unittest arguments with values"):
+                code, out, err = suite(folder, "--description", "./named-description.md", "--squash=.//named-squash.txt",
+                                       "-v", "-b", "-f", "--locals", "-k", "report", "-k", "arguments", "--",
+                                       "TextRules.report_arguments")
+                self.assertEqual(code, 0, err)
+                self.assertEqual(json.loads(out), {
+                    "arguments": ["-v", "-b", "-f", "--locals", "-k", "report", "-k", "arguments", "--",
+                                  "TextRules.report_arguments"],
+                    "named": {"--description": "./named-description.md", "--squash": ".//named-squash.txt"},
+                    "folder": str(Path(folder).resolve()), "environment": {"LC_ALL": "C"}, "utf8_mode": 1})
+            with self.subTest(change="the options after --"):
+                code, out, err = suite(folder, "--", "TextRules.report_arguments", *named)
+                # unittest reads each argument after -- as a test name, and the 4 that name no test fail to load.
+                self.assertEqual(code, 1, err)
+                self.assertEqual(json.loads(out)["arguments"], ["--", "TextRules.report_arguments", *named])
+                self.assertIsNone(json.loads(out)["named"])
+            # An option after a test name or a unittest option, or in the place of the value of -k, reaches
+            # unittest, which refuses it with its own usage, so no case runs.
+            for change, args in {"the options after a test name": ("TextRules.report_arguments", *named),
+                                 "the options after -v": ("-v", *named, "TextRules.report_arguments"),
+                                 "the options in the place of the value of -k": ("-k", *named,
+                                                                                 "TextRules.report_arguments")}.items():
+                with self.subTest(change=change):
+                    code, out, err = suite(folder, *args)
+                    self.assertEqual((code, out), (2, ""), err)
+                    self.assertTrue(err.startswith("usage: "), err)
+                    self.assertIn("error: ", err)
+                    self.assertNotIn("test-check-licence-names: ", err)
             # Named by paths relative to the folder in which the suite starts, which it keeps when it starts
             # itself again: both texts are compared, and no case skips.
             with self.subTest(change="both texts named"):
@@ -2266,6 +2431,24 @@ class TextRules(unittest.TestCase):
                 self.assertEqual(code, 0, err)
                 self.assertIn("Ran 3 tests", err)
                 self.assertTrue(err.endswith("\nOK\n"), err)
+            with self.subTest(change="a path that starts with a hyphen, in the --option=PATH form"):
+                code, out, err = suite(folder, "--description", "named-description.md", "--squash=-named-squash.txt",
+                                       "RepeatedText")
+                self.assertEqual(code, 0, err)
+                self.assertIn("Ran 3 tests", err)
+                self.assertTrue(err.endswith("\nOK\n"), err)
+            # A named path that is not a regular file fails, shown as given: a slash after a file, which names
+            # no file, and a FIFO, which the suite must refuse without waiting on it, within a bound.
+            for change, (path, found, bound) in {
+                    "a slash after the named squash message": ("named-squash.txt/", "cannot be read: NotADirectoryError",
+                                                               120),
+                    "the named squash message is a FIFO": ("named-fifo", "is not a regular file", 60)}.items():
+                with self.subTest(change=change):
+                    code, out, err = suite(folder, "--description", "named-description.md", "--squash", path,
+                                           "RepeatedText", bound=bound)
+                    self.assertEqual(code, 1, err)
+                    self.assertEqual(err.count(f"AssertionError: --squash {path} {found}\n"), 2, err)
+                    self.assertTrue(err.endswith("\nFAILED (failures=2)\n"), err)
             with self.subTest(change="the named squash message has 1 byte more"):
                 with open(Path(folder) / "named-squash.txt", "ab") as handle:
                     handle.write(b"\n")
