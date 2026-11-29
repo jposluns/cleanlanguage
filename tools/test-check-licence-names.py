@@ -149,43 +149,73 @@ texts. 1 requires SQUASH-MSG to equal .github/squash/299.txt byte for byte. Each
 counts as 1 space, and the backticks of PR-BODY.md are dropped. The 2 cases that read PR-BODY.md or
 SQUASH-MSG first take the first line of SQUASH-MSG as its bytes before the first LF, or the whole
 file when it has no LF, so a CR before that LF stays in the line. That line names change N when it
-is UTF-8, holds only printable characters and ends with a space and (#N), N in ASCII digits with no
-leading 0; the number of this change is the name of the tracked squash message without .txt, read
-when the case runs. Each of the 2 cases compares a text for review when the line names this change,
-and skips the text and names it, with what it found, when the line names another change, as with the
-texts of another pull request at the root, or when the text is not there, as in CI. The case for
-PR-BODY.md fails when SQUASH-MSG is not there, and each case that reads a text for review fails when
-the first line names no change; the message names what it found: SQUASH-MSG is not there, it is
-empty, or its first line is empty, is not UTF-8, holds a CR or another character that is not
-printable, ends with a space or ends otherwise, shown as the line, or its last 80 bytes when it is
-longer. A case that reads a tracked text that is not there ends in an error. 1 case, in TextRules,
-builds no repository and runs no gate either. It requires a row of PARAGRAPHS to name this
-paragraph, and it runs those 3 cases on texts and rows of its own, with other line breaks in each
-text, backticks in PR-BODY.md and opening words in its first line. Each must pass on those texts as
-written; a case that compares a text must fail when a word of a block, a word inside a paragraph or
-the last word of a paragraph differs in it, when a text for review lacks a block, when opening words
-occur twice or do not start their paragraph and, for the tracked texts, when 2 rows have the same
-name; the byte comparison must fail when SQUASH-MSG gains 1 byte, also as a second space before the
-number; and each case must skip and name each text for review that is not there, and end in an error
-when a tracked text that it reads is not there, also when no text for review is there. The 2 cases
-that read the texts for review must skip and name each of them, and compare neither, when the first
-line of SQUASH-MSG ends with another number, also one that starts with this number or that ends a
-SQUASH-MSG with no LF. The case for PR-BODY.md must fail when SQUASH-MSG is not there, and each case
-that reads a text for review must fail when SQUASH-MSG is empty or ends its lines with CRLF, and
-when its first line is empty, is not UTF-8, holds a vertical tab, lacks the space before (#, gives
-the number with a leading 0 or with digits other than ASCII, ends with (PR #N), holds the number
-before its end, or ends with a space, also with PR-BODY.md not there and in a line of more than 80
-bytes; each message must name what the case found. The number must come from the name of the tracked
-squash message, so TextRules also runs the 3 cases with that message filed under another number: the
-2 cases that read the texts for review must compare both texts when the first line of SQUASH-MSG
-ends with that number, in the form above, must skip and name each, with that number, when the first
-line ends with the number that its other runs use, and must fail when the first line holds that
-number before its end or ends with it in another form. It also runs them with that message filed
-under a number of 1, 4 and 5 digits, whose first line ends with that number, and each must pass.
-Each row that this change adds or changes fails on the code before this change, which compares every
-text for review that is there, but for these controls, which pass there by design: the texts as
-written, the second space before the number, the 3 lengths of number, and the 2 rows that compare
-under another number.
+is UTF-8, holds only printable characters, so no control character, format character, character for
+private use, unassigned character or separator other than the space, and ends with a space and (#N),
+N in ASCII digits with no leading 0; the number of this change is the name of the tracked squash
+message without .txt, read when the case runs. Each of the 2 cases compares a text for review when
+the line names this change, and skips the text and names it, with what it found, when the line names
+another change, N, and SQUASH-MSG equals .github/squash/N.txt byte for byte, as in a review export
+of another pull request, which tracks the squash message of that pull request, or when the text is
+not there, as in CI. The case for PR-BODY.md fails when SQUASH-MSG is not there, and each case that
+reads a text for review fails when the first line names no change; the message names what it found:
+SQUASH-MSG is not there, it is empty, or its first line is empty, is not UTF-8, holds a CR or
+another character that is not printable, ends with a space or ends otherwise, shown as the line or,
+when the line is longer than 80 bytes, as the 80 of its bytes that hold what was found, with their
+place in the line. Such a line fails on the texts of any pull request, also on those of another pull
+request with a CRLF file or a space after its number, since a line that names no change does not say
+whose texts they are, and a skip there would let a damaged first line of this change's own
+SQUASH-MSG skip the very comparisons that catch the damage. Each case that reads a text for review
+also fails when the line names another change, N, and the tree holds no .github/squash/N.txt, that
+file cannot be read, or it differs from SQUASH-MSG; the message names which. So a mistyped number of
+this change, such as (#2990) or (#29) for (#299), fails too, since no squash message of that number
+in the tree holds this change's SQUASH-MSG, and no other automated check catches it:
+tools/check-pr-text.py binds the first line of the tracked squash message to the number of the pull
+request in the Pull request text workflow, which is advisory, and binds that of SQUASH-MSG only when
+run with --squash SQUASH-MSG --number N, which no workflow does. A review export of another pull
+request whose branch does not yet track the squash message of that pull request, such as one made
+before the branch adds it, fails in the same way, and passes once the branch tracks that file, equal
+to SQUASH-MSG, or once the texts for review are removed from the root. A case that reads a tracked
+text that is not there ends in an error. 1 case, in TextRules, builds no repository and runs no gate
+either. It requires a row of PARAGRAPHS to name this paragraph, and it runs those 3 cases on texts
+and rows of its own, with other line breaks in each text, backticks in PR-BODY.md and opening words
+in its first line. Each must pass on those texts as written; a case that compares a text must fail
+when a word of a block, a word inside a paragraph or the last word of a paragraph differs in it,
+when a text for review lacks a block, when opening words occur twice or do not start their paragraph
+and, for the tracked texts, when 2 rows have the same name; the byte comparison must fail when
+SQUASH-MSG gains 1 byte, also as a second space before the number; and each case must skip and name
+each text for review that is not there, and end in an error when a tracked text that it reads is not
+there, also when no text for review is there. The 2 cases that read the texts for review must
+compare both and pass when the first line of SQUASH-MSG and of the tracked squash message holds a
+printable character outside ASCII, and must skip and name each of them, and compare neither, when
+the first line of SQUASH-MSG ends with another number and the tree holds the squash message of that
+number, equal to SQUASH-MSG, also a number that starts with this number or that ends a SQUASH-MSG
+with no LF. The case for PR-BODY.md must fail when SQUASH-MSG is not there, and each case that reads
+a text for review must fail when SQUASH-MSG is empty, is 1 LF or whitespace alone, or ends its lines
+with CRLF, and when its first line is empty, is not UTF-8, also with an encoded surrogate, holds a
+character that is not printable, lacks the space before (#, gives the number with a leading 0 or
+with digits other than ASCII, ends with (PR #N), holds the number before its end, or ends with a
+space, also with PR-BODY.md not there; each message must name what the case found. The characters
+that are not printable are 1 of each kind above: a vertical tab, a tab, DEL and NEL among the
+control characters, a byte order mark, a no-break space, a line separator, a paragraph separator, a
+character for private use, and U+FFFF, which is not assigned. A message must show a first line of 80
+bytes whole, and must show the 80 bytes of a longer line that hold a space at its end, a byte that
+is not UTF-8 at its start, or a CR or a line separator in its middle, after characters of 2 bytes,
+with their place in the line. The number must come from the name of the tracked squash message, so
+TextRules also runs the 3 cases with that message filed under another number: the 2 cases that read
+the texts for review must compare both texts when the first line of SQUASH-MSG ends with that
+number, in the form above, must skip and name each, with that number, when the first line ends with
+the number that its other runs use, beside an equal squash message of that number, and must fail
+when the first line holds that number before its end or ends with it in another form. It also runs
+them with that message filed under a number of 1, 4 and 5 digits, whose first line ends with that
+number, and each must pass. With that message filed under 299, each case that reads a text for
+review must fail when this change's own SQUASH-MSG ends with (#2990) or (#29) and the tree holds no
+squash message of that number, and when the texts of pull request 298 sit beside no
+.github/squash/298.txt, beside one that lacks the last LF of SQUASH-MSG, or beside a folder of that
+name, and each message must name what the case found; and the 2 cases must skip and name each text
+for review when that file equals SQUASH-MSG. Each row that this change adds or changes fails on the
+code before this change but for these controls, which pass there by design: the texts as written,
+the second space before the number, the printable character outside ASCII, the 3 lengths of number,
+and the 2 rows that compare under another number.
 
 Exit 0 when every case passes; 1 otherwise.
 """
@@ -1709,7 +1739,7 @@ SQUASH_COPY = HERE.parent / "SQUASH-MSG"
 # tests, this file's docstring; and squash, SQUASH_TEXT. Each text for review, PR-BODY.md and SQUASH-MSG,
 # must state every block.
 BLOCKS = (
-    ("the first sentence of the change", "Make the text cases of", "when it names no change.", ("squash",)),
+    ("the first sentence of the change", "Make the text cases of", "before they compare them.", ("squash",)),
     ("the git settings", "Git gets the gate's environment without", "than the one it finds at the root.",
      ("gate", "squash")),
     ("the failure rules", "The gate fails on a matching line", "whether or not that earlier row is well formed.",
@@ -1776,33 +1806,46 @@ def docstring(path: Path) -> str:
     return ast.get_docstring(ast.parse(path.read_text(encoding="utf-8")), clean=False) or ""
 
 
+def shown(line: bytes, at: int) -> str:
+    """The end of a message that shows line, the first line of a squash message, as bytes: the whole line
+    when it has 80 bytes or fewer, and otherwise the 80 bytes of it that hold its byte at, counted from 0,
+    starting 40 bytes before that byte, or at the start or the end of the line when it is nearer, with
+    their place in the line."""
+    if len(line) <= 80:
+        return f": {line!r}"
+    start = min(max(at - 40, 0), len(line) - 80)
+    return f", shown as its bytes {start + 1} to {start + 80} of {len(line)}: {line[start:start + 80]!r}"
+
+
 def squash_number(data: bytes) -> tuple:
     """(N, None) when the first line of the squash message data names change N, or (None, what was found)
     when it names none. The first line is the bytes of data before its first LF, or all of them when data
     has no LF, so a CR before that LF stays in it. It names change N when it is UTF-8, holds only
     printable characters and ends with a space and (#N), N in ASCII digits with no leading 0. What was
-    found shows the line, or its last 80 bytes when it is longer."""
+    found shows the line or, when it is longer than 80 bytes, the 80 of its bytes that hold what was
+    found, with their place in the line."""
     line = data.split(b"\n", 1)[0]
-    shown = repr(line[-80:])
     if not data:
         return None, "SQUASH-MSG is empty"
     if not line:
         return None, "the first line of SQUASH-MSG is empty"
     try:
         text = line.decode("utf-8")
-    except UnicodeDecodeError:
-        return None, f"the first line of SQUASH-MSG is not UTF-8: {shown}"
+    except UnicodeDecodeError as error:
+        return None, f"the first line of SQUASH-MSG is not UTF-8{shown(line, error.start)}"
     if "\r" in text:
-        return None, f"the first line of SQUASH-MSG holds a carriage return: {shown}"
-    unprintable = [character for character in text if not character.isprintable()]
+        return None, "the first line of SQUASH-MSG holds a carriage return" + shown(line, line.index(b"\r"))
+    unprintable = [at for at, character in enumerate(text) if not character.isprintable()]
     if unprintable:
-        return None, f"the first line of SQUASH-MSG holds {unprintable[0]!r}, which is not printable: {shown}"
+        at = unprintable[0]
+        return None, (f"the first line of SQUASH-MSG holds {text[at]!r}, which is not printable"
+                      f"{shown(line, len(text[:at].encode('utf-8')))}")
     if text.endswith(" "):
-        return None, f"the first line of SQUASH-MSG ends with a space: {shown}"
+        return None, f"the first line of SQUASH-MSG ends with a space{shown(line, len(line) - 1)}"
     match = re.search(r" \(#([1-9][0-9]*)\)\Z", text)
     if match is None:
         return None, ("the first line of SQUASH-MSG does not end with a space and (#N), N in ASCII digits with "
-                      f"no leading 0: {shown}")
+                      f"no leading 0{shown(line, len(line) - 1)}")
     return match.group(1), None
 
 
@@ -1873,21 +1916,40 @@ class RepeatedText(unittest.TestCase):
     def review_skip(self, path: Path) -> str | None:
         """The reason to skip the text for review at path, or None to compare it. It is compared when the
         first line of SQUASH-MSG names the change whose number is the name of SQUASH_TEXT without .txt, read
-        when the case runs, and skipped when that line names another change; the case fails, naming what
-        it found, when SQUASH-MSG is not there to name a change or its first line names none."""
+        when the case runs, and skipped when that line names another change, N, and SQUASH-MSG equals the
+        squash message of N beside SQUASH_TEXT, .github/squash/N.txt, byte for byte; the case fails, naming
+        what it found, when SQUASH-MSG is not there to name a change, its first line names none, or it names
+        another change whose squash message is not in the tree, cannot be read or differs from SQUASH-MSG."""
         if not path.exists():
             return f"{path.name} is not at the repository root"
         if not SQUASH_COPY.exists():
             self.fail(f"{path.name} is neither compared nor skipped, since SQUASH-MSG is not at the repository "
                       "root to name its change")
         number = SQUASH_TEXT.stem
-        found, problem = squash_number(SQUASH_COPY.read_bytes())
+        data = SQUASH_COPY.read_bytes()
+        found, problem = squash_number(data)
         if problem is not None:
             self.fail(f"{path.name} is neither compared nor skipped, since {problem}")
-        if found != number:
-            return (f"{path.name} is not compared, since the first line of SQUASH-MSG ends with (#{found}), "
-                    f"not (#{number})")
-        return None
+        if found == number:
+            return None
+        named = f"the first line of SQUASH-MSG ends with (#{found}), not (#{number})"
+        other = SQUASH_TEXT.parent / f"{found}.txt"
+        shown_other = other.relative_to(HERE.parent)
+        # A mistyped number of this change names a change whose squash message is not in the tree, or is
+        # not this SQUASH-MSG, so only the tracked squash message of that change, equal to SQUASH-MSG,
+        # says that the texts at the root are its texts.
+        try:
+            tracked = other.read_bytes()
+        except FileNotFoundError:
+            self.fail(f"{path.name} is neither compared nor skipped, since {named}, and the tree holds no "
+                      f"{shown_other}")
+        except OSError as error:
+            self.fail(f"{path.name} is neither compared nor skipped, since {named}, and {shown_other} cannot be "
+                      f"read: {type(error).__name__}")
+        if tracked != data:
+            self.fail(f"{path.name} is neither compared nor skipped, since {named}, and SQUASH-MSG differs from "
+                      f"{shown_other}")
+        return f"{path.name} is not compared, since {named}, and SQUASH-MSG equals {shown_other}"
 
     def test_each_block_is_the_same_in_the_texts_for_review(self):
         for path, markdown in ((DESCRIPTION, True), (SQUASH_COPY, False)):
@@ -1935,19 +1997,24 @@ TEXT_CASES = ("test_each_block_is_the_same_in_the_tracked_texts",
 PASSES, FAILS, ERRS = ("pass", ()), ("fail", ()), ("error", ())
 DESCRIPTION_SKIP = "PR-BODY.md is not at the repository root"
 SQUASH_COPY_SKIP = "SQUASH-MSG is not at the repository root"
-# The skips of each text for review when the first line of SQUASH-MSG ends with (#288) and TextRules binds
-# SQUASH_TEXT to its squash message of number 287.
-DESCRIPTION_OTHER = "PR-BODY.md is not compared, since the first line of SQUASH-MSG ends with (#288), not (#287)"
-SQUASH_COPY_OTHER = "SQUASH-MSG is not compared, since the first line of SQUASH-MSG ends with (#288), not (#287)"
+# The skips of each text for review when the first line of SQUASH-MSG ends with (#288), the tree holds
+# .github/squash/288.txt equal to SQUASH-MSG and TextRules binds SQUASH_TEXT to its squash message of
+# number 287.
+DESCRIPTION_OTHER = ("PR-BODY.md is not compared, since the first line of SQUASH-MSG ends with (#288), not (#287), "
+                     "and SQUASH-MSG equals .github/squash/288.txt")
+SQUASH_COPY_OTHER = ("SQUASH-MSG is not compared, since the first line of SQUASH-MSG ends with (#288), not (#287), "
+                     "and SQUASH-MSG equals .github/squash/288.txt")
 # The start of the failure of a case for a text for review that is there when no first line of SQUASH-MSG
 # names a change; the failure goes on with what the case found.
 UNNAMED = " is neither compared nor skipped, since "
 # The squash message of another number to which TextRules also binds SQUASH_TEXT, so review_skip must read
 # the number from the name of that file; and the skips of each text for review there when the first line of
-# SQUASH-MSG ends with (#287).
+# SQUASH-MSG ends with (#287) and the tree holds .github/squash/287.txt equal to SQUASH-MSG.
 OTHER_SQUASH = ".github/squash/288.txt"
-DESCRIPTION_NOT_288 = "PR-BODY.md is not compared, since the first line of SQUASH-MSG ends with (#287), not (#288)"
-SQUASH_COPY_NOT_288 = "SQUASH-MSG is not compared, since the first line of SQUASH-MSG ends with (#287), not (#288)"
+DESCRIPTION_NOT_288 = ("PR-BODY.md is not compared, since the first line of SQUASH-MSG ends with (#287), not (#288), "
+                       "and SQUASH-MSG equals .github/squash/287.txt")
+SQUASH_COPY_NOT_288 = ("SQUASH-MSG is not compared, since the first line of SQUASH-MSG ends with (#287), not (#288), "
+                       "and SQUASH-MSG equals .github/squash/287.txt")
 
 
 class TextRules(unittest.TestCase):
@@ -1998,6 +2065,11 @@ class TextRules(unittest.TestCase):
                 texts[name] = texts[name].replace(old, new)
             return texts
 
+        def filed_as(texts: dict, number: str) -> dict:
+            """texts with .github/squash/<number>.txt equal to SQUASH-MSG, as a review export of another pull
+            request tracks the squash message of that pull request."""
+            return dict(texts, **{f".github/squash/{number}.txt": texts["SQUASH-MSG"]})
+
         changes = {
             "a word of a block differs": (changed("tools/gate.py", "of the block", "of a block"),
                                           [FAILS, FAILS, PASSES]),
@@ -2042,23 +2114,30 @@ class TextRules(unittest.TestCase):
             "the texts for review are not there": (dict(RULE_TEXTS, **{"PR-BODY.md": None, "SQUASH-MSG": None}),
                                                    [PASSES, ("pass", (DESCRIPTION_SKIP, SQUASH_COPY_SKIP)),
                                                     ("pass", (SQUASH_COPY_SKIP,))]),
-            # The texts of another change: the first line of SQUASH-MSG ends with another number, and a word
-            # of a block differs in SQUASH-MSG, so a case that compared either text for review would fail.
+            # The texts of another change: the first line of SQUASH-MSG ends with another number, the tree
+            # holds the squash message of that number, equal to SQUASH-MSG, and a word of a block differs in
+            # SQUASH-MSG, so a case that compared either text for review would fail.
             "the first line of SQUASH-MSG ends with another number": (
-                changed("SQUASH-MSG", "(#287)\n\nOpen words of the block", "(#288)\n\nOpen words of a block"),
+                filed_as(changed("SQUASH-MSG", "(#287)\n\nOpen words of the block", "(#288)\n\nOpen words of a block"),
+                         "288"),
                 [PASSES, ("pass", (DESCRIPTION_OTHER, SQUASH_COPY_OTHER)), ("pass", (SQUASH_COPY_OTHER,))]),
             "the first line of SQUASH-MSG ends with a number that starts with 287": (
-                changed("SQUASH-MSG", "(#287)\n\nOpen words of the block", "(#2870)\n\nOpen words of a block"),
-                [PASSES, ("pass", tuple(text.replace("(#288)", "(#2870)") for text in (DESCRIPTION_OTHER,
-                                                                                      SQUASH_COPY_OTHER))),
-                 ("pass", (SQUASH_COPY_OTHER.replace("(#288)", "(#2870)"),))]),
+                filed_as(changed("SQUASH-MSG", "(#287)\n\nOpen words of the block", "(#2870)\n\nOpen words of a block"),
+                         "2870"),
+                [PASSES, ("pass", tuple(text.replace("288", "2870") for text in (DESCRIPTION_OTHER, SQUASH_COPY_OTHER))),
+                 ("pass", (SQUASH_COPY_OTHER.replace("288", "2870"),))]),
             # A first line of SQUASH-MSG that still names this change after a space is added before (#287), so
             # the cases compare the texts, and the byte comparison fails on the added space.
             "SQUASH-MSG has 2 spaces before (#287)": (
                 changed("SQUASH-MSG", "squash (#287)", "squash  (#287)"), [PASSES, PASSES, FAILS]),
+            # A printable character outside ASCII in the first line of SQUASH-MSG and of the squash message,
+            # so the line still names this change and the cases compare the texts.
+            "a printable character outside ASCII is in the first line": (
+                changed("SQUASH-MSG", "Title of the squash", "Title of the caf\u00e9 squash", ".github/squash/287.txt"),
+                [PASSES, PASSES, PASSES]),
             # SQUASH-MSG with no LF, so its first line is the whole file, which names another change.
             "SQUASH-MSG is a first line alone that ends with (#288), with no LF": (
-                dict(RULE_TEXTS, **{"SQUASH-MSG": "Title of the squash (#288)"}),
+                filed_as(dict(RULE_TEXTS, **{"SQUASH-MSG": "Title of the squash (#288)"}), "288"),
                 [PASSES, ("pass", (DESCRIPTION_OTHER, SQUASH_COPY_OTHER)), ("pass", (SQUASH_COPY_OTHER,))]),
             "the gate's docstring is not there": (dict(RULE_TEXTS, **{"tools/gate.py": None}), [ERRS, ERRS, PASSES]),
             "the test docstring is not there": (dict(RULE_TEXTS, **{"tools/tests.py": None}), [ERRS, ERRS, PASSES]),
@@ -2093,6 +2172,9 @@ class TextRules(unittest.TestCase):
         unidentified = {
             "SQUASH-MSG is empty": ("", unnamed("SQUASH-MSG is empty")),
             "the first line of SQUASH-MSG is empty": ("\n" + rest, unnamed("the first line of SQUASH-MSG is empty")),
+            # SQUASH-MSG of whitespace alone is not empty, so the message names its first line.
+            "SQUASH-MSG is 1 LF alone": ("\n", unnamed("the first line of SQUASH-MSG is empty")),
+            "SQUASH-MSG is whitespace alone": (" \n\t\n", unnamed("the first line of SQUASH-MSG ends with a space: b' '")),
             "1 space follows (#287)": ("Title of the squash (#287) \n" + rest, unnamed(
                 "the first line of SQUASH-MSG ends with a space: b'Title of the squash (#287) '")),
             "SQUASH-MSG ends its lines with CRLF": (RULE_TEXTS["SQUASH-MSG"].replace("\n", "\r\n"), unnamed(
@@ -2103,6 +2185,10 @@ class TextRules(unittest.TestCase):
             "a byte that is not UTF-8 is in the first line": (b"Title of the \xff squash (#287)\n" + rest.encode(),
                                                               unnamed("the first line of SQUASH-MSG is not UTF-8: "
                                                                       "b'Title of the \\xff squash (#287)'")),
+            # A surrogate, which strict UTF-8 does not encode, so no character of that kind reaches the line.
+            "a surrogate encoded as UTF-8 is in the first line": (
+                b"Title of the \xed\xa0\x80 squash (#287)\n" + rest.encode(),
+                unnamed("the first line of SQUASH-MSG is not UTF-8: b'Title of the \\xed\\xa0\\x80 squash (#287)'")),
             "no space comes before (#287)": ("Title of the squash(#287)\n" + rest,
                                              unnamed(not_ended + "b'Title of the squash(#287)'")),
             "the number has a leading 0": ("Title of the squash (#0287)\n" + rest,
@@ -2114,9 +2200,39 @@ class TextRules(unittest.TestCase):
                                                    unnamed(not_ended + "b'Title of the squash (PR #287)'")),
             "the first line holds (#287) before its end": ("Title of the squash (#287), again\n" + rest,
                                                            unnamed(not_ended + "b'Title of the squash (#287), again'")),
+            # A first line of 80 bytes is shown whole; one of more than 80 bytes is shown as the 80 of its bytes
+            # that hold what was found, with their place: at its end, at its start, and in its middle, where the
+            # bytes start 40 bytes before what was found, counted in bytes also after characters of 2 bytes.
+            "a first line of 80 bytes ends with a space": ("Title of a squash " + "word " * 11 + "(#287) \n" + rest,
+                                                            unnamed("the first line of SQUASH-MSG ends with a space: "
+                                                                    "b'Title of a squash " + "word " * 11 + "(#287) '")),
             "a first line of more than 80 bytes ends with a space": (long_line + "\n" + rest, unnamed(
-                "the first line of SQUASH-MSG ends with a space: b'rd " + "word " * 14 + "(#287) '")),
+                "the first line of SQUASH-MSG ends with a space, shown as its bytes 28 to 107 of 107: b'rd "
+                + "word " * 14 + "(#287) '")),
+            "a byte that is not UTF-8 starts a first line of more than 80 bytes": (
+                b"\xff" + long_line.rstrip().encode() + b"\n" + rest.encode(),
+                unnamed("the first line of SQUASH-MSG is not UTF-8, shown as its bytes 1 to 80 of 107: "
+                        "b'\\xffTitle of the squash " + "word " * 11 + "word'")),
+            "a CR is in the middle of a first line of more than 160 bytes": (
+                "Title of the squash " + "word " * 16 + "\r" + "word " * 16 + "(#287)\n" + rest,
+                unnamed("the first line of SQUASH-MSG holds a carriage return, shown as its bytes 61 to 140 of 187: "
+                        "b'" + "word " * 8 + "\\r" + "word " * 7 + "word'")),
+            "a line separator is in the middle of a first line of more than 160 bytes": (
+                "Title " + "\u00e9" * 60 + "\u2028 squash " + "word " * 16 + "(#287)\n" + rest,
+                unnamed("the first line of SQUASH-MSG holds '\\u2028', which is not printable, shown as its bytes 87 "
+                        "to 166 of 223: b'" + "\\xc3\\xa9" * 20 + "\\xe2\\x80\\xa8 squash " + "word " * 5 + "word'")),
         }
+        # 1 character of each kind that is not printable, in the first line of SQUASH-MSG: a control
+        # character, below the space, DEL and above it, a format character, a separator but the space, a
+        # character for private use and one that is not assigned; the vertical tab above is a control
+        # character below the space too.
+        for kind, character in (("a tab", "\t"), ("DEL", "\x7f"), ("NEL, a control character above DEL", "\x85"),
+                                ("a byte order mark, a format character", "\ufeff"), ("a no-break space", "\xa0"),
+                                ("a line separator", "\u2028"), ("a paragraph separator", "\u2029"),
+                                ("a character for private use", "\ue000"), ("U+FFFF, which is not assigned", "\uffff")):
+            line = "Title of the" + character + "squash (#287)"
+            unidentified[f"the first line holds {kind}"] = (line + "\n" + rest, unnamed(
+                f"the first line of SQUASH-MSG holds {character!r}, which is not printable: {line.encode()!r}"))
         for change, (text, wanted) in unidentified.items():
             with self.subTest(change=change):
                 self.assertEqual(self.outcomes(dict(RULE_TEXTS, **{"SQUASH-MSG": text}), messages=True), wanted)
@@ -2145,9 +2261,10 @@ class TextRules(unittest.TestCase):
         # so the number that review_skip looks for must come from the name of that file: a number fixed in
         # its place, 287 or any other, fails the control above or these rows. In each row but the first, a
         # word of a block differs in SQUASH-MSG, so a case that compared a text for review would fail. A
-        # first line that ends with (#287), the number of the rows above, is skipped, and each skip names
-        # (#288); a first line that holds (#288) before its end, or ends with 288 in another form, names no
-        # change, so each case that reads a text for review fails.
+        # first line that ends with (#287), the number of the rows above, with .github/squash/287.txt equal
+        # to SQUASH-MSG in the tree, is skipped, and each skip names (#288); a first line that holds (#288)
+        # before its end, or ends with 288 in another form, names no change, so each case that reads a text
+        # for review fails.
         filed = dict(RULE_TEXTS)
         filed[OTHER_SQUASH] = filed.pop(".github/squash/287.txt").replace("(#287)", "(#288)")
 
@@ -2162,7 +2279,8 @@ class TextRules(unittest.TestCase):
                                                              [PASSES, PASSES, PASSES]),
             "a word of a block differs in SQUASH-MSG, whose first line ends with (#288)": (
                 subject("Title of the squash (#288)"), [PASSES, FAILS, FAILS]),
-            "the first line of SQUASH-MSG ends with (#287)": (subject("Title of the squash (#287)"), skipped),
+            "the first line of SQUASH-MSG ends with (#287)": (filed_as(subject("Title of the squash (#287)"), "287"),
+                                                             skipped),
         }
         for change, (texts, wanted) in numbered.items():
             with self.subTest(change=change, squash=OTHER_SQUASH):
@@ -2175,6 +2293,49 @@ class TextRules(unittest.TestCase):
             with self.subTest(change=change, squash=OTHER_SQUASH):
                 self.assertEqual(self.outcomes(subject(line), squash=OTHER_SQUASH, messages=True),
                                  unnamed(not_ended + repr(line.encode())))
+        # A first line that ends with another number skips only when the tree holds the squash message of
+        # that number equal to SQUASH-MSG, as a review export of another pull request does: the texts bound
+        # to .github/squash/299.txt, first with this change's own SQUASH-MSG whose number is mistyped as
+        # (#2990) or (#29) and no squash message of that number, so a skip would let the typo pass, and then
+        # with the texts of pull request 298, in which a word of a block differs, so a case that compared
+        # them would fail, beside .github/squash/298.txt: not there, without the last LF of SQUASH-MSG, a
+        # folder, and equal to SQUASH-MSG.
+        own = {rel: text.replace("(#287)", "(#299)") for rel, text in RULE_TEXTS.items()}
+        own[".github/squash/299.txt"] = own.pop(".github/squash/287.txt")
+        own_rest = own["SQUASH-MSG"].split("\n", 1)[1]
+        pr_298 = dict(own, **{"SQUASH-MSG": "Title of another squash (#298)\n"
+                              + own_rest.replace("of the block", "of a block")})
+
+        def unbound(number: str, problem: str) -> list:
+            """unnamed, when the first line of SQUASH-MSG ends with (#number), not (#299), and problem is what
+            the case found about .github/squash/<number>.txt."""
+            return unnamed(f"the first line of SQUASH-MSG ends with (#{number}), not (#299), and {problem}")
+
+        named_298 = "is not compared, since the first line of SQUASH-MSG ends with (#298), not (#299), and SQUASH-MSG "
+        bound = {
+            "this change's SQUASH-MSG ends with (#2990), a mistyped number, and the tree holds no 2990.txt": (
+                dict(own, **{"SQUASH-MSG": "Title of the squash (#2990)\n" + own_rest}),
+                unbound("2990", "the tree holds no .github/squash/2990.txt")),
+            "this change's SQUASH-MSG ends with (#29), a mistyped number, and the tree holds no 29.txt": (
+                dict(own, **{"SQUASH-MSG": "Title of the squash (#29)\n" + own_rest}),
+                unbound("29", "the tree holds no .github/squash/29.txt")),
+            "the texts of pull request 298 and no 298.txt": (
+                pr_298, unbound("298", "the tree holds no .github/squash/298.txt")),
+            "the texts of pull request 298 and a 298.txt without the last LF of SQUASH-MSG": (
+                dict(pr_298, **{".github/squash/298.txt": pr_298["SQUASH-MSG"][:-1]}),
+                unbound("298", "SQUASH-MSG differs from .github/squash/298.txt")),
+            "the texts of pull request 298 and a folder at 298.txt": (
+                dict(pr_298, **{".github/squash/298.txt/held.txt": "held\n"}),
+                unbound("298", ".github/squash/298.txt cannot be read: IsADirectoryError")),
+            "the texts of pull request 298 and a 298.txt equal to SQUASH-MSG": (
+                filed_as(pr_298, "298"),
+                [("pass", (), ()), ("pass", ("PR-BODY.md " + named_298 + "equals .github/squash/298.txt",
+                                             "SQUASH-MSG " + named_298 + "equals .github/squash/298.txt"), ()),
+                 ("pass", ("SQUASH-MSG " + named_298 + "equals .github/squash/298.txt",), ())]),
+        }
+        for change, (texts, wanted) in bound.items():
+            with self.subTest(change=change, squash=".github/squash/299.txt"):
+                self.assertEqual(self.outcomes(texts, squash=".github/squash/299.txt", messages=True), wanted)
 
 
 class Startup(unittest.TestCase):
