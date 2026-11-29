@@ -20,25 +20,30 @@ noindex page, such as the 404 page. The home page, the install page,
 and the licence page description in site-src/site.json name the Apache
 License 2.0.
 
-The licence page is rewritten. Its heading names the licence. Its
-summary gives the grant, conditions, and limits of sections 2 to 9 of
-LICENSE with their clause numbers, including the scope of the patent
-licence, the risk that a user takes on, the exceptions to the liability
-limit, the section 9 condition to indemnify, defend, and hold each
-contributor harmless, and the condition that goes with each place for
-the NOTICE text in 4(d), such as the source form or documentation only
-if provided along with the derivative work. It states commercial use
-as following from sections 2 and 4, which put no limit on purpose. The
-separate AIQT summary is gone, since the AIQT material is under the
-same licence. The owner's note now ends at "the licence that best fits
-it", so it no longer implies that this project was or is under a
-licence other than the Apache License 2.0. At the maintainer's
-direction, the page departs here from the owner's note that
-.baseline/SPECIFICATION.md gives; that vendored file is unchanged.
+The licence page is rewritten. Its heading names the licence. Its meta
+sentence now says that CleanLanguage.ai is published under the Apache
+License, Version 2.0, and gives its SPDX id, "(SPDX: Apache-2.0)". Its
+scope paragraph's list of the material that it covers adds
+"and the code". Its summary gives the grant, conditions, and limits of
+sections 2 to 9 of LICENSE with their clause numbers, including the
+scope of the patent licence, the risk that a user takes on, the
+exceptions to the liability limit, the section 9 condition to
+indemnify, defend, and hold each contributor harmless, and the
+condition that goes with each place for the NOTICE text in 4(d), such
+as the source form or documentation only if provided along with the
+derivative work. It states commercial use as following from sections
+2 and 4, which put no limit on purpose. The separate AIQT summary is
+gone, since the AIQT material is under the same licence. The owner's
+note now ends at "the licence that best fits it", so it no longer
+implies that this project was or is under a licence other than the
+Apache License 2.0. At the maintainer's direction, the page departs
+here from the owner's note that .baseline/SPECIFICATION.md gives; that
+vendored file is unchanged.
 
-Step 3 of the verify page, which tools/build-site.py writes, now begins
-"If the values differ" instead of giving a quantity in words; the rest
-of its paragraph is unchanged.
+The second paragraph of step 3 of the verify page, which
+tools/build-site.py writes, now begins "If the values differ" instead
+of giving a quantity in words; the rest of that paragraph and the first
+paragraph of step 3 are unchanged.
 
 Every content page's modified date in site-src/site.json moves to
 2026-11-28, since each page's JSON-LD changed. The generators rebuild
@@ -74,12 +79,12 @@ b84fb92e05584485e5b39c917f5c3ff43b4a80d7d6b3c2bc1b3b5b0bdd89c16f and
 published
 3fb4b2964bfe282f8e1e5b2abb6b8ee73eaa8ac8904422b99fe8762287e01cfd. Both
 pinned renderings of the verify page change in the JSON-LD licence URL,
-and the published rendering also changes in the opening words of step
-3; the placeholder rendering does not hold that paragraph. With main's
-text put back at those places, each rendering hashes to main's pin, so
-these are the only changes to those renderings. They set every
-modified date to a fixed test date, so they leave out the 2 modified
-dates that the committed verify page also changes.
+and the published rendering also changes in the opening words of the
+second paragraph of step 3; the placeholder rendering holds no step 3.
+With main's text put back at those places, each rendering hashes to
+main's pin, so these are the only changes to those renderings. They set
+every modified date to a fixed test date, so they leave out the 2
+modified dates that the committed verify page also changes.
 
 .github/squash/298.txt holds this message. To check the change, run
 tools/run_all_checks.sh, python3 -I tools/check-licence-names.py, and
