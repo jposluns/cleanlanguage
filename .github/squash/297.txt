@@ -35,8 +35,15 @@ none exists; it used to run git worktree remove for that worktree too
 and discard its failure. A cat
 that cannot read the standard error of the check of GIT_ATTR_SOURCE,
 which the run reads to show it on a failure, now fails the run with
-its own message, where that failure used to be read as an empty file;
-the cmp comparison is unchanged. The header's exit codes now say that
+its own message, where that failure used to be read as an empty file.
+The printf of the mark that follows what cat read, which keeps the
+newlines at its end, now carries the status of cat in that mark, so a
+failure of that printf fails the run with a message of its own that
+names it, never as a failure of cat. The printf that writes git's
+message for cmp to compare is now checked on its own too, after the
+check for a cmp that cannot compare, since a refused write of that
+message used to be taken for a mismatch; the comparison itself is
+unchanged. The header's exit codes now say that
 a status other than 0 and 1 is a failure too, since a command that
 fails outside the script's own checks, such as the cut that reads a
 checksum in step 1a, ends the run with its own status. The statuses
@@ -211,14 +218,17 @@ driver run; the docstring states it.
 
 The test also gains the read-input case, which runs the dry run with a
 filter driver whose name is empty, starts and ends with a space, or
-holds a backslash, each in turn, and requires each run to pass with no
-command of the driver run. A git wrapper records the
+holds a backslash, each in turn, and then with a driver named x beside
+the driver of the empty name, and requires each run to pass with no
+command of a driver run. A git wrapper records the
 GIT_CONFIG_PARAMETERS of each git call of the run, and at the last call
-the filter settings there must be exactly those that turn off that
-driver, under its whole name, and a driver named unspecified, which git
-check-attr prints for a path that no attribute gives a driver. So
-read_lines must return each line whole and unchanged, an empty line and
-a list of only an empty line included, even for the name that starts
+the filter settings there must be, in order, those that turn off each
+name of the 2 lists of names to turn off, as often as each list holds
+it, under its whole name: the drivers of the run and a driver named
+unspecified, which git check-attr prints for a path that no attribute
+gives a driver. So read_lines must return each line whole, unchanged
+and in its place, an empty line, a list of only an empty line and an
+empty line after nonempty ones included, even for the name that starts
 and ends with a space, which no path is given. It also gains the
 message case, which makes 6 checks fail, each in turn, with the write
 to standard error before the end of the run refused, or made to a pipe
@@ -234,6 +244,17 @@ docstring states each case. It no longer says that cat exits 2 when it
 cannot read a file: a run shows that it exits 1. The cat stand-in
 still exits 2.
 
+The test also gains the write case, which runs the dry run with a
+function that bash imports from the environment in place of its printf
+and that refuses, in turn, the printf that writes git's message for cmp
+and the printf of the mark that follows what cat read. Each run must
+fail with exit 1 and exactly the script's message for that write,
+before the version line; the docstring states it. Each fact of the
+test's prose is now stated once, in the docstring paragraph that holds
+it: each comment that restated one is now a pointer to that paragraph,
+and each sentence of the docstring that restated another of its
+sentences is removed.
+
 The searches for a text that must be present, assert_contains, the
 residual paragraph of the test and the messages the run fails with on a
 match are deliberately unchanged. The 2 cases that make assert_contains
@@ -245,7 +266,7 @@ it is, and the sitemap case tests the sitemap searches as they are.
 Checks, each run from the repository root:
 
 python3 -I tools/test-release-dry-run-refs.py exits 0 with
-"Ran 93 tests" and "OK (skipped=2)".
+"Ran 94 tests" and "OK (skipped=2)".
 
 bash -n tools/release-dry-run.sh exits 0.
 
@@ -259,13 +280,13 @@ subtests, since the run passes with exit 0.
 
 With tools/release-dry-run.sh from main, the dirname case, the cleanup
 case in all 9 of its subtests, the exit-status case, the grep case in
-all 7 of its subtests, the call case, the cat subtest, the third
-signal case in all 3 of its subtests and the message case in 12 of its
-13 subtests each fail. The subtest of the message case that passes
-refuses with exit 3, without inherit_errexit, the write that comes
-before the failure of the tag and note listing of the before snapshot,
-for the reason that the change to the writes to standard error above
-gives.
+all 7 of its subtests, the call case, the cat subtest, the write case
+in both of its subtests, the third signal case in all 3 of its
+subtests and the message case in 12 of its 13 subtests each fail. The
+subtest of the message case that passes refuses with exit 3, without
+inherit_errexit, the write that comes before the failure of the tag
+and note listing of the before snapshot, for the reason that the change
+to the writes to standard error above gives.
 
 With tools/release-dry-run.sh from main, the match case, the
 missing-text case, the present-text grep case, the sitemap case, the
@@ -318,15 +339,29 @@ that listing, and no other subtest of it fails.
 With IFS= removed from the read of read_lines, the read-input case
 fails in its subtest of the name that starts and ends with a space;
 with -r removed, it fails in its subtest of the name that holds a
-backslash, and the read case fails in all 12 subtests; with an empty
-line read but not kept, or with an empty list taken for no lines, it
-fails in its subtest of the empty name, since that driver's smudge
-command then runs. With a leading space taken off each line that
+backslash, and the read case fails in all 12 subtests; with every
+empty line read but not kept, it fails in its 2 subtests that hold the
+empty name, and with an empty list taken for no lines, in its subtest
+of the empty name alone, since that driver's smudge command then runs.
+With a leading space taken off each line that
 read_lines returns, and its check that the lines read are the whole
 list left as it is, the read-input case fails in its subtest of the
 name that starts and ends with a space, on the filter settings of the
 run; without that check of the settings, the read-input case passes
 with that change.
+
+With an empty line read but not kept once the list read holds a line,
+the read-input case fails in its subtest of x and the empty name alone,
+since that driver's smudge command then runs; with such an empty line
+kept twice, or moved to the start of the list, it fails in that subtest
+alone, on the filter settings of the run. Without that subtest, the
+read-input case passes with each of these 3 changes.
+
+With the check of the printf that writes git's message for cmp
+removed, the write case fails in its subtest of that printf, since the
+run fails on the message that git did not refuse the source; with the
+check of the printf of the mark removed, it fails in its subtest of the
+mark, since the run goes on past the check.
 
 With 0) fail "${message}" ;; in assert_lacks changed to 0) ;;, so a
 match no longer fails the run, the match case fails in all 7 subtests,
@@ -355,12 +390,11 @@ say that it is not a text of PR 290, the unidentified-description case
 fails.
 
 With tools/release-dry-run.sh from main, the producer case fails in
-both of its subtests and the read case in all 12 of its subtests, since
-the run exits 0 with its success message, or, in the 4 subtests that
-refuse a line of the tag and note listing of a snapshot, fails on the
-snapshot comparison rather than with the message for that list, and
-the worktree-add case fails, for the reason that the change to the
-exit cleanup above gives.
+both of its subtests, since the run exits 0 with its success message,
+the read case fails in all 12 of its subtests, for the reasons given
+above for read_lines without both of its checks, and the worktree-add
+case fails, for the reason that the change to the exit cleanup above
+gives.
 With only the change to turn_off_filters reverted, the producer case
 fails in both subtests and the worktree-add case passes; with only the
 change to the exit cleanup reverted, the worktree-add case fails and

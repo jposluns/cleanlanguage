@@ -467,7 +467,13 @@ trap cleanup EXIT
 # shown through cat -v, which shows a NUL byte as ^@ and a carriage return as
 # ^M. The file is read so on every run, and a cat that cannot read it fails
 # the run, after the checks for exit 0 of git and for a cmp that cannot
-# compare, so a failed read is never taken for an empty file. Before it goes
+# compare, so a failed read is never taken for an empty file. Each printf of
+# the check is checked on its own, after the check for a cmp that cannot
+# compare and before that of cat: the printf that writes git's message to
+# cmp, so a failed write is never taken for a mismatch or named as a failure
+# of cmp, and the printf of the mark that follows what cat read, which keeps
+# the newlines at its end and carries the status of cat, so a failed write is
+# never named as a failure of cat. Before it goes
 # on or fails, the run clears the name of the temporary file
 # of the check of GIT_ATTR_SOURCE, so that the exit cleanup cannot remove a
 # file that another process makes later under that name, and then tries to
@@ -482,19 +488,34 @@ attr_source_log="$(mktemp)" \
 attr_source_rc=0
 GIT_ATTR_SOURCE=.. LC_ALL=C git "${git_off[@]}" check-attr filter -- tools/release-dry-run.sh \
   2>"${attr_source_log}" >/dev/null || attr_source_rc=$?
-attr_source_cmp=0
-printf 'fatal: bad --attr-source or GIT_ATTR_SOURCE\n' | cmp -s - "${attr_source_log}" || attr_source_cmp=$?
-attr_source_read=0
-attr_source_err="$(cat -v "${attr_source_log}" && printf '.')" || attr_source_read=$?
+attr_source_pipe=(0 0)
+printf 'fatal: bad --attr-source or GIT_ATTR_SOURCE\n' | cmp -s - "${attr_source_log}" \
+  || attr_source_pipe=("${PIPESTATUS[@]}")
+attr_source_said="${attr_source_pipe[0]}"
+attr_source_cmp="${attr_source_pipe[1]}"
+attr_source_mark=0
+attr_source_err="$(attr_source_read=0
+  cat -v "${attr_source_log}" || attr_source_read=$?
+  printf '.%s' "${attr_source_read}")" || attr_source_mark=$?
 attr_source_file="${attr_source_log}"
 attr_source_log=""
 rm -f "${attr_source_file}" || fail "could not remove the temporary file ${attr_source_file}"
-attr_source_err="${attr_source_err%.}"
+attr_source_read=""
+if [ "${attr_source_mark}" -eq 0 ]; then
+  attr_source_read="${attr_source_err##*.}"
+  attr_source_err="${attr_source_err%.*}"
+fi
 if [ "${attr_source_rc}" -eq 0 ]; then
   fail "git ignores GIT_ATTR_SOURCE, so the dry run cannot keep the attribute files of its worktree out of reach"
 fi
 if [ "${attr_source_cmp}" -gt 1 ]; then
   fail "could not compare the standard error of the check of GIT_ATTR_SOURCE with git's message (cmp exit ${attr_source_cmp})"
+fi
+if [ "${attr_source_said}" -ne 0 ]; then
+  fail "could not write git's message for cmp to compare with the standard error of the check of GIT_ATTR_SOURCE (printf exit ${attr_source_said})"
+fi
+if [ "${attr_source_mark}" -ne 0 ]; then
+  fail "could not write the mark that ends what cat read of the standard error of the check of GIT_ATTR_SOURCE (printf exit ${attr_source_mark})"
 fi
 if [ "${attr_source_read}" -ne 0 ]; then
   fail "could not read the standard error of the check of GIT_ATTR_SOURCE to show it (cat exit ${attr_source_read})"
