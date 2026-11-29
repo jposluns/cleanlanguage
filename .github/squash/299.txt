@@ -3,21 +3,21 @@ Skip the licence-name text cases on another change's texts (#299)
 Make the text cases of tools/test-check-licence-names.py identify the
 texts for review, PR-BODY.md and SQUASH-MSG at the repository root, by
 the first line of SQUASH-MSG and, when it names another change, by the
-squash message of that change in the tree, before they compare them.
-Until now the cases read any such texts as those of pull request 287,
-which added the licence-name gate, and required its blocks in them, so
-in a review export of another pull request, whose own texts sit at the
-root, 3 cases failed: the case for the texts for review, once for
-PR-BODY.md and once for SQUASH-MSG, and the byte comparison with
-.github/squash/287.txt.
+squash message of that change that the repository tracks, before they
+compare them. Until now the cases read any such texts as those of pull
+request 287, which added the licence-name gate, and required its blocks
+in them, so in a review export of another pull request, whose own texts
+sit at the root, 2 cases failed, with 3 failures: the case for the texts
+for review, once for PR-BODY.md and once for SQUASH-MSG, and the byte
+comparison with .github/squash/287.txt.
 
 A new helper of RepeatedText, review_skip, gives the reason to skip a
 text for review, or none, and a new function, squash_number, reads the
 number from the first line of a squash message or says what it found
 there instead; the paragraph on the text cases, restated below, gives
 the rule that they follow and why they fail on a first line that names
-no change, or names another change whose squash message is not in the
-tree or differs from SQUASH-MSG.
+no change, or names another change whose squash message is not a
+regular file that the repository tracks, equal to SQUASH-MSG.
 
 That paragraph must be word for word the same in the tracked squash
 message, while the comment above SQUASH_TEXT keeps the record of an
@@ -37,8 +37,13 @@ that names another change skipped with no squash message of that number
 in the tree or with one that differs from SQUASH-MSG, a check for the
 vertical tab alone or for the characters below the space alone in place
 of each character that is not printable, a SQUASH-MSG of whitespace
-alone named empty, and a long first line shown always by its last 80
-bytes.
+alone named empty, a long first line shown always by its last 80
+bytes, a squash message of another number compared by its length or
+without its first or last byte, checked through a symbolic link, so
+that a dangling one is named absent, accepted when the repository does
+not track it or when whether it does cannot be decided, a symbolic link
+there named not a regular file, and one that cannot be read named
+absent.
 
 The gate does not change. As the rows of BLOCKS require, this message
 restates its blocks from .github/squash/287.txt. Git gets the gate's
@@ -235,9 +240,18 @@ change is the name of the tracked squash message without .txt, read when
 the case runs. Each of the 2 cases compares a text for review when the
 line names this change, and skips the text and names it, with what it
 found, when the line names another change, N, and SQUASH-MSG equals
-.github/squash/N.txt byte for byte, as in a review export of another
-pull request, which tracks the squash message of that pull request, or
-when the text is not there, as in CI. The case for PR-BODY.md fails when
+.github/squash/N.txt byte for byte, a regular file, not a symbolic
+link, that the index of the repository at the root tracks at stage 0
+with mode 100644 or 100755, as git ls-files lists it when run at the
+root in an environment built from fixed values alone, which leaves out
+the git configuration of the machine and of the user, with the search
+for a repository stopped at the root, or when the text is not there, as
+in CI. A review export of
+another pull request is a clone of its branch, so the index of that
+clone tracks the squash message of that pull request as a regular
+file, and the export meets this rule; a symbolic link, or a file that
+the repository does not track, can be made from SQUASH-MSG itself, so
+neither says whose texts they are. The case for PR-BODY.md fails when
 SQUASH-MSG is not there, and each case that reads a text for review
 fails when the first line names no change; the message names what it
 found: SQUASH-MSG is not there, it is empty, or its first line is empty,
@@ -251,8 +265,11 @@ say whose texts they are, and a skip there would let a damaged first
 line of this change's own SQUASH-MSG skip the very comparisons that
 catch the damage. Each case that reads a text for review also fails when
 the line names another change, N, and the tree holds no
-.github/squash/N.txt, that file cannot be read, or it differs from
-SQUASH-MSG; the message names which. So a mistyped number of this
+.github/squash/N.txt, that entry is a symbolic link, live or dangling,
+or is not a regular file, the repository does not track it as a
+regular file, whether it does cannot be decided, as when the root holds
+no repository, the file cannot be read, or it differs from SQUASH-MSG;
+the message names which. So a mistyped number of this
 change, such as (#2990) or (#29) for (#299), fails too, since no squash
 message of that number in the tree holds this change's SQUASH-MSG, and
 no other automated check catches it: tools/check-pr-text.py binds the
@@ -264,9 +281,12 @@ branch does not yet track the squash message of that pull request, such
 as one made before the branch adds it, fails in the same way, and passes
 once the branch tracks that file, equal to SQUASH-MSG, or once the texts
 for review are removed from the root. A case that reads a tracked text
-that is not there ends in an error. 1 case, in TextRules, builds no
-repository and runs no gate either. It requires a row of PARAGRAPHS to
-name this paragraph, and it runs those 3 cases on texts and rows of its
+that is not there ends in an error. 1 case, in TextRules, runs no gate
+either. Each of its runs writes its texts in a temporary folder that,
+unless its row says otherwise, is a git repository whose index tracks
+each text but PR-BODY.md and SQUASH-MSG. It requires a row of
+PARAGRAPHS to name this paragraph, and it runs those 3 cases on texts
+and rows of its
 own, with other line breaks in each text, backticks in PR-BODY.md and
 opening words in its first line. Each must pass on those texts as
 written; a case that compares a text must fail when a word of a block, a
@@ -312,11 +332,21 @@ a number of 1, 4 and 5 digits, whose first line ends with that number,
 and each must pass. With that message filed under 299, each case that
 reads a text for review must fail when this change's own SQUASH-MSG ends
 with (#2990) or (#29) and the tree holds no squash message of that
-number, and when the texts of pull request 298 sit beside no
-.github/squash/298.txt, beside one that lacks the last LF of SQUASH-MSG,
-or beside a folder of that name, and each message must name what the
-case found; and the 2 cases must skip and name each text for review when
-that file equals SQUASH-MSG. Each row that this change adds or changes
+number, when it ends with (#298) beside a 298.txt equal to it, or a
+symbolic link to it, that the repository does not track, and when the
+texts of pull request 298 sit beside no .github/squash/298.txt, beside
+one that lacks the last LF of SQUASH-MSG, beside one of the same length
+whose first, middle or last byte differs, beside a folder of that name,
+beside a symbolic link of that name to SQUASH-MSG or to nothing,
+tracked and untracked, beside a file equal to SQUASH-MSG that the
+repository does not track, that it tracks as a symbolic link, that sits
+below a symbolic link at .github/squash, or whose open fails with
+PermissionError, which TextRules makes it do since root can read a file
+of mode 000, or beside a file equal to SQUASH-MSG in a folder that is
+no repository, and each message must name what the case found; and the
+2 cases must skip and name each text for review when that file equals
+SQUASH-MSG and the repository tracks it as a regular file. Each row
+that this change adds or changes
 fails on the code before this change but for these controls, which pass
 there by design: the texts as written, the second space before the
 number, the printable character outside ASCII, the 3 lengths of number,
@@ -341,7 +371,7 @@ reads the root texts with no such check and which pull request 297
 fixes, so this change leaves it alone; and 7 in
 tools/test-check-pr-text.py, paths in a tree that the test writes
 itself, which reads no root text. With this change the first file has
-187 such lines.
+232 such lines.
 
 Checks a reviewer can rerun from the repository root, with their
 expected outcomes:
@@ -365,17 +395,24 @@ exits 0, and its last line is "check-licence-names: checked: 59 lines in
 exits 0, and its last line is "pr-text: 0 defect(s)".
 
 In copies of the tree, with this change and without it, this command was
-run with 6 sets of texts at the root:
+run with 7 sets of texts at the root:
 
     python3 -I tools/test-check-licence-names.py -v RepeatedText
 
-- the texts of pull request 298, with its .github/squash/298.txt in the
-  tree: with it "OK (skipped=3)", each skip saying that the first line
-  of SQUASH-MSG ends with (#298), not (#299), and that SQUASH-MSG equals
-  .github/squash/298.txt; without it "FAILED (failures=3)";
+- the texts of pull request 298, with its .github/squash/298.txt
+  tracked in the tree: with it "OK (skipped=3)", each skip saying that
+  the first line of SQUASH-MSG ends with (#298), not (#299), and that
+  SQUASH-MSG equals .github/squash/298.txt; without it
+  "FAILED (failures=3)";
 - the texts of pull request 298 without that file: with it
   "FAILED (failures=3)", each failure saying that the tree holds no
   .github/squash/298.txt; without it "FAILED (failures=3)";
+- texts whose SQUASH-MSG ends its first line with (#298), beside a
+  .github/squash/298.txt equal to it that the repository does not
+  track, a symbolic link of that name to SQUASH-MSG, a dangling one, or
+  a tracked one of mode 000: with it "FAILED (failures=3)" for each,
+  each failure naming what the case found; without it
+  "FAILED (failures=3)" for each;
 - the texts of this change: with it "OK", with no skip; without it
   "FAILED (failures=3)";
 - the texts of this change with SQUASH-MSG changed, in turn, to have a
