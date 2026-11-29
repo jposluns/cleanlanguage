@@ -125,10 +125,21 @@ The test holds the code of the gate by 2 layers.
    gate, the reader pin fails by its binding check for each source of
    GATE_BINDINGS, a 2nd binding of REQUESTED_FILES on the line of its
    statement or by a later statement that leaves 1 statement at the top
-   level that binds it and its value as they were. control_problems()
-   fails unless each
+   level that binds it and its value as they were.
+   binding_form_problems() fails unless, on the committed gate with each
+   name of READER_NAMES and READER_GLOBALS bound by each form of
+   BINDING_FORMS at each depth of BINDING_DEPTHS at which Python compiles
+   it, the reader pin gives exactly 1 problem, which names exactly the
+   line of the name's statement and the line of each such binding, so that
+   a binding check that skips any 1 form at any 1 depth for any 1 name
+   fails. BINDING_FORMS holds the forms by which the language reference
+   says that Python binds a name, with the global and the nonlocal
+   statement; the depths are the top level, the body of a def, of an
+   async def and of a class, and the body of a def inside a def.
+   control_problems() fails unless each
    rule of capture_problems(), pin_value_problems(),
-   scope_sentence_problems() and reader_pin_problems() that its docstring
+   scope_sentence_problems(), reader_pin_problems(),
+   binding_form_problems() and name_site_problems() that its docstring
    lists makes its check
    fail on a stand-in that breaks that rule; the rules of the span and of
    the restore are held by those checks as they run.
@@ -137,13 +148,14 @@ The test holds the code of the gate by 2 layers.
    function included, makes it fail on a stand-in that breaks the rule
    for 1 name, each name of READER_NAMES and READER_GLOBALS in turn;
    unless layout() fails with 0 and with 2 statements of each name that
-   it reads; unless the reader pin gives the problem that names the
-   error for a source that does not parse and for a gate that raises an
-   exception or SystemExit when it loads, and the problem of a star
-   import for 1 inside a true conditional; and unless binding_sites()
-   finds each name of READER_NAMES and READER_GLOBALS in each source of
-   SECOND_BINDINGS and LINE_BINDINGS as pin_value_problems() requires it
-   to find REQUESTED_FILES. So a check narrowed to the names that
+   it reads; unless the reader pin gives exactly 1 problem, the problem
+   that names the error, for a source that does not parse and for a gate
+   that raises an exception or SystemExit when it loads, and the problem
+   of a star import for 1 inside a true conditional; and unless
+   binding_sites() finds each name of READER_NAMES and READER_GLOBALS in
+   each source of SECOND_BINDINGS and LINE_BINDINGS as
+   pin_value_problems() requires it to find REQUESTED_FILES
+   (name_site_problems()). So a check narrowed to the names that
    control_problems() uses fails. The pin holds the
    values that a reviewed gate defines in ordinary code. A value
    built to pose as another kind in a way that pin_value() does not
@@ -218,8 +230,14 @@ change. The residuals, stated once:
    from that control function too. So does an edit that removes or
    weakens any control of control_problems() or
    each_name_control_problems(), whichever control it is, since no check
-   holds the controls themselves. The test cannot hold itself against its
-   own edits.
+   holds the controls themselves. So does an edit that makes the binding
+   check of the reader pin skip a binding by a trait of it that
+   binding_form_problems() does not vary, such as its line, its text, its
+   place among the targets or names of its statement or a nesting other
+   than those of BINDING_DEPTHS, and an edit that makes the
+   reader pin give more than 1 problem for an error other than those that
+   each_name_control_problems() raises: no finite set of gates holds every
+   such trait or error. The test cannot hold itself against its own edits.
 5. The residuals of the gate's own guarantee, which its module docstring
    accepts, are unchanged, including how Pages really matches `:name` and a
    splat across `/`, which has not been observed (an inference, made with
@@ -3204,7 +3222,11 @@ def binding_sites(tree: ast.Module) -> dict[str, list[int]]:
     that an import binds for each of its aliases (its asname, or else the 1st part of its dotted name) and no other
     field of an import or of an alias, such as the module of a from import, and each other string that a node other
     than an import or an alias holds in a field, or in a list in a field, other than a type comment and the fields of
-    UNBOUND_FIELDS. pin_value_problems() holds it with SECOND_BINDINGS and LINE_BINDINGS."""
+    UNBOUND_FIELDS. The forms that it must find are those of BINDING_FORMS, the set of forms by which the language
+    reference says that Python binds a name, with the global and the nonlocal statement, which declare one; the walk
+    reads every node, so it finds each at the top level, in the body of a def, an async def or a class and in a scope
+    nested inside another. pin_value_problems() holds it with SECOND_BINDINGS and LINE_BINDINGS, and
+    binding_form_problems() holds it, through the reader pin, with each form at each depth of BINDING_DEPTHS."""
     found: dict[str, list[int]] = collections.defaultdict(list)
     for node in ast.walk(tree):
         if isinstance(node, ast.Name):
@@ -3393,7 +3415,12 @@ def reader_pin_problems(source: bytes | None = None) -> list[str]:
     of all of these, 1 problem that names the error, if reading the source or loading the gate raises an exception or
     SystemExit: a source that does not parse or compile, a gate from which reader_names() cannot derive the names, or
     a gate whose code raises when it loads. each_name_control_problems() holds each of these rules for every name
-    that it is stated for, and the problem that names the error."""
+    that it is stated for, and the problem that names the error as exactly 1 problem for a SyntaxError, a ValueError,
+    a SystemExit and a KeyError. binding_form_problems() holds the rule of a binding exactly once, by a statement at
+    the top level, for every name with each form of BINDING_FORMS at each depth of BINDING_DEPTHS; a check that skips
+    a binding by another trait of it, such as its line, its text, its place among the targets or names of its
+    statement or another nesting, or an error path that gives more than 1 problem for another error, is held by no
+    finite set of gates (residual 4 of the module docstring)."""
     try:
         source = GATE_BYTES if source is None else source
         tree, code = ast.parse(source), compile(source, str(GATE), "exec", dont_inherit=True)
@@ -3515,6 +3542,88 @@ LINE_BINDINGS = (("{name} = (); del {name}\n", [1, 1]), ("{name} = (lambda {name
 GATE_BINDINGS = ((True, "({name} := ()); ", 1), (True, "[{name} for {name} in ()]; ", 1),
                  (True, "(lambda {name}: 0); ", 1), (False, "\nif False:\n    {name} = ()\n", 3),
                  (False, "\nfor {name} in ():\n    pass\n", 2), (False, "\ndef qz({name}):\n    pass\n", 2))
+# Check 7: the depths at which binding_form_problems() puts each form of BINDING_FORMS, each as its code, its words, the
+# head of the block that holds a form, the head for a form that only an async def can hold, or None, and the number of
+# indents of the form inside that head. A def, an async def and a class are each a statement at the gate's top level,
+# so that a check that reads no body of a statement at the top level fails; nothing that a false conditional holds
+# runs, and the body of a def is not run, so no form runs when the gate loads.
+BINDING_DEPTHS = (("M", "at the top level, inside a false conditional", "if False:\n", None, 1),
+                  ("D", "in the body of a def", "def qz():\n", None, 1),
+                  ("A", "in the body of an async def", "async def qz():\n", "async def qz():\n", 1),
+                  ("C", "in the body of a class, inside a false conditional", "class Qz:\n    if False:\n", None, 2),
+                  ("N", "in the body of a def inside the body of a def", "def qz():\n    def qy():\n",
+                   "def qz():\n    async def qy():\n", 2))
+# Check 7: the forms by which Python source binds or declares a name, each as its words, its text, which binds {name}
+# exactly once on each line that holds {name}, and the codes of the depths of BINDING_DEPTHS at which Python compiles
+# it. The set is that of the language reference, "Naming and binding" (Python 3.14: formal parameters of a function
+# and of a lambda, a class, a def and an async def, an assignment expression, an identifier as the target of an
+# assignment, of a for loop header, after "as" in a with statement, an except clause, an except* clause and a match
+# as pattern, and as a capture pattern, an import, a type statement, a type parameter list and a del target), with
+# each kind of statement and of node by which the language reference states those constructs: a plain, a chained, an
+# augmented and an annotated assignment, an annotation with no value, a name inside a tuple, a list and a starred
+# target, a for and an async for, a with and an async with, the 5 kinds of parameter, a match star, the rest of a
+# mapping pattern and a capture in a class pattern by keyword and by position, a type parameter of each of its 3 kinds
+# and of a def, a class and a type alias, a comprehension target of each of its 4 kinds and of an async
+# comprehension, and the global and the nonlocal statement, which declare a name and which binding_sites() reads as
+# a binding. The star import binds names that the source does not name, so it is not here: the reader pin refuses
+# it apart. The global statement comes 1st, since Python refuses a global statement at the top level after a binding
+# of the name there; the form of the nonlocal statement also assigns the name in the def that encloses it, since
+# Python refuses a nonlocal statement with no such binding; and only an async def holds an async for, an async with
+# and an async comprehension, so a form whose codes do not name D is put in an async def at N too.
+BINDING_FORMS = (("a global statement", "global {name}\n", "MDACN"),
+                 ("an assignment", "{name} = ()\n", "MDACN"),
+                 ("the 2nd target of a chained assignment", "qz = {name} = ()\n", "MDACN"),
+                 ("an augmented assignment", "{name} += ()\n", "MDACN"),
+                 ("an annotated assignment", "{name}: tuple = ()\n", "MDACN"),
+                 ("an annotation with no value", "{name}: tuple\n", "MDACN"),
+                 ("a name inside a tuple target", "qz, {name} = (), ()\n", "MDACN"),
+                 ("a name inside a list target", "[{name}] = [()]\n", "MDACN"),
+                 ("a starred target", "*{name}, = ()\n", "MDACN"),
+                 ("a for target", "for {name} in ():\n    pass\n", "MDACN"),
+                 ("a name inside a tuple target of a for", "for qz, {name} in ():\n    pass\n", "MDACN"),
+                 ("an async for target", "async for {name} in qy:\n    pass\n", "AN"),
+                 ("a with target", "with qy as {name}:\n    pass\n", "MDACN"),
+                 ("a name inside a tuple target of a with", "with qy as (qz, {name}):\n    pass\n", "MDACN"),
+                 ("an async with target", "async with qy as {name}:\n    pass\n", "AN"),
+                 ("an except clause", "try:\n    pass\nexcept Exception as {name}:\n    pass\n", "MDACN"),
+                 ("an except* clause", "try:\n    pass\nexcept* Exception as {name}:\n    pass\n", "MDACN"),
+                 ("an import", "import {name}\n", "MDACN"),
+                 ("a dotted import", "import {name}.qz\n", "MDACN"),
+                 ("an import with an asname", "import os as {name}\n", "MDACN"),
+                 ("a from import", "from os import {name}\n", "MDACN"),
+                 ("a from import with an asname", "from os import path as {name}\n", "MDACN"),
+                 ("a def", "def {name}():\n    pass\n", "MDACN"),
+                 ("an async def", "async def {name}():\n    pass\n", "MDACN"),
+                 ("a class", "class {name}:\n    pass\n", "MDACN"),
+                 ("a positional-only parameter", "def qy({name}, /):\n    pass\n", "MDACN"),
+                 ("a parameter", "def qy({name}):\n    pass\n", "MDACN"),
+                 ("a star parameter", "def qy(*{name}):\n    pass\n", "MDACN"),
+                 ("a keyword-only parameter", "def qy(*, {name}):\n    pass\n", "MDACN"),
+                 ("a double-star parameter", "def qy(**{name}):\n    pass\n", "MDACN"),
+                 ("a lambda parameter", "(lambda {name}: 0)\n", "MDACN"),
+                 ("a nonlocal statement", "{name} = ()\ndef qx():\n    nonlocal {name}\n", "DAN"),
+                 ("an assignment expression", "({name} := ())\n", "MDACN"),
+                 ("a match capture", "match ():\n    case {name}:\n        pass\n", "MDACN"),
+                 ("a match as pattern", "match ():\n    case () as {name}:\n        pass\n", "MDACN"),
+                 ("a match star", "match ():\n    case [*{name}]:\n        pass\n", "MDACN"),
+                 ("the rest of a mapping pattern", "match ():\n    case {{**{name}}}:\n        pass\n", "MDACN"),
+                 ("a capture in a class pattern by keyword", "match ():\n    case qy(a={name}):\n        pass\n",
+                  "MDACN"),
+                 ("a capture in a class pattern by position", "match ():\n    case qy({name}):\n        pass\n",
+                  "MDACN"),
+                 ("a type parameter of a def", "def qy[{name}]():\n    pass\n", "MDACN"),
+                 ("a type variable tuple of a def", "def qy[*{name}]():\n    pass\n", "MDACN"),
+                 ("a parameter specification of a def", "def qy[**{name}]():\n    pass\n", "MDACN"),
+                 ("a type parameter of a class", "class Qy[{name}]:\n    pass\n", "MDACN"),
+                 ("a type parameter of a type alias", "type Qy[{name}] = tuple\n", "MDACN"),
+                 ("a type alias", "type {name} = tuple\n", "MDACN"),
+                 ("a del target", "del {name}\n", "MDACN"),
+                 ("a name inside a tuple del target", "del (qz, {name})\n", "MDACN"),
+                 ("a list comprehension target", "[0 for {name} in ()]\n", "MDACN"),
+                 ("a set comprehension target", "{{0 for {name} in ()}}\n", "MDACN"),
+                 ("a dict comprehension target", "{{0: 0 for {name} in ()}}\n", "MDACN"),
+                 ("a generator expression target", "(0 for {name} in ())\n", "MDACN"),
+                 ("an async comprehension target", "[0 async for {name} in qy]\n", "AN"))
 
 
 def pin_shared_gate(source: bytes) -> bytes:
@@ -3562,7 +3671,8 @@ def pin_value_problems() -> list[str]:
     exactly 2 times in each source of SECOND_BINDINGS after a statement that binds it, and at exactly the lines that
     LINE_BINDINGS gives for each of its sources; unless reader_pin_problems(), given the committed gate with each
     source of GATE_BINDINGS added, gives exactly 1 problem, which starts by naming the lines at which the gate binds
-    PIN_NAME, the line of its statement and the line of the source added; and unless, on each of 3 base
+    PIN_NAME, the line of its statement and the line of the source added, a source placed by that statement and so
+    not added where the committed gate binds PIN_NAME by 0 statements or by more; and unless, on each of 3 base
     gates, the committed gate, pin_shared_gate() of it and pin_reflowed_gate() of it, the gate binds PIN_NAME by
     exactly 1 statement at its top level, and reader_pin_problems(), given the gate with that statement, as the
     syntax tree places it, replaced by PIN_SUBCLASS, gives exactly 1 problem, which says that REQUESTED_FILES cannot
@@ -3771,9 +3881,13 @@ def pin_value_problems() -> list[str]:
         if sorted(sites) != lines:
             problems.append(f"binding_sites() finds {PIN_NAME} at lines {sites} in {source!r}, not at lines {lines}")
     gate_rows = GATE_BYTES.splitlines(keepends=True)
-    pinned_statement = top_statements(ast.parse(GATE_BYTES), PIN_NAME)[0]
-    offset = sum(map(len, gate_rows[:pinned_statement.lineno - 1])) + pinned_statement.col_offset
-    for on_line, text, line in GATE_BINDINGS:
+    # The sources of GATE_BINDINGS are placed by the 1 statement of PIN_NAME in the committed gate; where it binds
+    # PIN_NAME by 0 statements or by more, none is added, and the loop over the base gates below names the count.
+    pinned_statements = top_statements(ast.parse(GATE_BYTES), PIN_NAME)
+    pinned_statement = pinned_statements[0] if len(pinned_statements) == 1 else None
+    offset = (0 if pinned_statement is None
+              else sum(map(len, gate_rows[:pinned_statement.lineno - 1])) + pinned_statement.col_offset)
+    for on_line, text, line in GATE_BINDINGS if pinned_statement is not None else ():
         added = text.format(name=PIN_NAME).encode("utf-8")
         found = reader_pin_problems(GATE_BYTES[:offset] + added + GATE_BYTES[offset:] if on_line
                                     else GATE_BYTES + added)
@@ -3842,6 +3956,86 @@ def pin_value_problems() -> list[str]:
             if not kept:
                 problems.append(f"{label} with {replacement!r} does not keep the comments of {label}, so the replaced "
                                 "span reaches a comment beside the statement")
+    return problems
+
+
+def binding_form_gate(name: str) -> tuple[bytes, int, list[tuple[str, str, int]]]:
+    """The committed gate with name bound by each form of BINDING_FORMS at each depth of BINDING_DEPTHS that its entry
+    names, each in a block of its own, all put before the statement at the gate's top level that binds name, before
+    its decorators; the line of that statement in the result; and, for each binding that a form adds, its words, the
+    words of its depth and its line in the result. Raises ValueError unless the gate binds name by exactly 1 statement
+    at its top level."""
+    statements = top_statements(ast.parse(GATE_BYTES), name)
+    if len(statements) != 1:
+        raise ValueError(f"tools/{GATE.name} binds {name} by {len(statements)} statements at its top level, not by 1 "
+                         "statement")
+    statement = statements[0]
+    decorators = getattr(statement, "decorator_list", [])
+    start = decorators[0].lineno if decorators else statement.lineno
+    depths = {code: (words, head, async_head, indents) for code, words, head, async_head, indents in BINDING_DEPTHS}
+    blocks: list[str] = []
+    bindings: list[tuple[str, str, int]] = []
+    line = start
+    for form, text, codes in BINDING_FORMS:
+        for code in codes:
+            words, head, async_head, indents = depths[code]
+            head = async_head if "D" not in codes and async_head else head
+            rows = text.splitlines(keepends=True)
+            for offset, row in enumerate(rows):
+                if "{name}" in row:
+                    bindings.append((form, words, line + head.count("\n") + offset))
+            blocks.append(head + "".join("    " * indents + row for row in rows).format(name=name))
+            line += head.count("\n") + len(rows)
+    rows = GATE_BYTES.splitlines(keepends=True)
+    added = "".join(blocks).encode("utf-8")
+    return b"".join((*rows[:start - 1], added, *rows[start - 1:])), statement.lineno + line - start, bindings
+
+
+def binding_form_problems(names: tuple[str, ...] | None = None) -> list[str]:
+    """For each name of READER_NAMES and READER_GLOBALS, or of names if given, a problem unless reader_pin_problems(),
+    given binding_form_gate() of the name, gives exactly 1 problem, the problem that the gate binds the name at lines
+    other than once, by a statement at its top level, and names in it exactly the line of that statement and the
+    line of each binding that a form of BINDING_FORMS adds at each depth of BINDING_DEPTHS, each as many times as it
+    binds the name there, so that a binding check that skips any 1 form, at any 1 depth, for any 1 name, fails. Each
+    problem names the form and the depth of each line that the reader pin does not name, and each line that it names
+    and no binding gives. It holds the forms and the depths that those 2 tables give; a check that skips a binding by
+    any other trait of it, such as its line, its text, its place among the targets or names of its statement, or a
+    deeper or other nesting of its block, is not held by any finite set of such gates and rests on review (residual 4
+    of the module docstring). control_problems() holds its rules."""
+    gate = f"tools/{GATE.name}"
+    problems: list[str] = []
+    for name in (*READER_NAMES, *READER_GLOBALS) if names is None else names:
+        where = f"the committed gate with {name} bound by each binding form at each depth"
+        try:
+            source, statement_line, bindings = binding_form_gate(name)
+        except ValueError as error:
+            problems.append(f"{where} could not be built: {error}")
+            continue
+        try:
+            found = reader_pin_problems(source)
+        except (Exception, SystemExit) as error:
+            problems.append(f"reader_pin_problems() raised {error!r} on {where}")
+            continue
+        named = re.fullmatch(rf"{re.escape(gate)} binds {re.escape(name)} at lines \[([0-9, ]*)\], not exactly once, "
+                             r"by a statement at its top level, so the pin cannot hold the binding that runs",
+                             found[0]) if len(found) == 1 else None
+        if named is None:
+            problems.append(f"reader_pin_problems() gives {found!r} on {where}, not exactly 1 problem that names the "
+                            f"lines at which it binds {name}")
+            continue
+        lines = collections.Counter(int(each) for each in named[1].split(", ") if each)
+        wanted = collections.Counter([statement_line, *(line for _, _, line in bindings)])
+        missing, extra = wanted - lines, lines - wanted
+        if missing[statement_line]:
+            problems.append(f"reader_pin_problems() does not name line {statement_line}, the statement of {name}, on "
+                            f"{where}")
+        for form, depth, line in bindings:
+            if missing[line]:
+                problems.append(f"reader_pin_problems() does not find {name} bound by {form} {depth}, at line {line} "
+                                f"of {where}")
+        for line in sorted(extra.elements()):
+            problems.append(f"reader_pin_problems() names line {line} of {where}, at which no form binds {name}, or "
+                            "names it more times than forms bind it there")
     return problems
 
 
@@ -3999,6 +4193,16 @@ def control_problems() -> list[str]:
     to a stand-in that rebinds READER_ROOT in the loaded gate to a function with another code object, and to 1 that
     rebinds it to a function with the code object of its def and other globals, a problem that the loaded gate does
     not bind READER_ROOT to the function that its def makes.
+    A problem unless name_site_problems() gives, with binding_sites() rebound to a stand-in that finds only the 1st
+    binding of each name and to 1 that finds the 1st binding of each name 1 more time, a problem for each name of
+    READER_NAMES and READER_GLOBALS and each source of SECOND_BINDINGS, so that its rule of exactly 2 times is held in
+    both directions. A problem unless binding_form_problems() gives, with reader_pin_problems() rebound to a stand-in
+    that finds no problem, to 1 that gives each problem 2 times, to 1 that leaves out the 1st line that each problem
+    names, to 1 that leaves out the last, to 1 that names line 0 too and to 1 that names the last line 2 times, a
+    problem for each name. A problem unless pin_value_problems() and binding_form_problems(), with GATE_BYTES rebound
+    to the gate with the statement of PIN_NAME renamed, so that it binds PIN_NAME by 0 statements, each give a problem
+    that names that count. A problem unless rebound_problems() and expect() of this function each give exactly 1
+    problem, which names it, for a call that raises SystemExit.
     The rules of the span, which the committed and the 2 built base gates hold, and of capture_problems()'s restore in
     its finally clause are held by those checks as they run. These controls hold each rule for the names and the
     sources written above; each_name_control_problems() holds the rules that reader_pin_problems() and layout() state
@@ -4012,12 +4216,13 @@ def control_problems() -> list[str]:
 
     def expect(what: str, call, wanted: list[tuple[str, str]], **values) -> None:
         """A problem for each (start, inner) of wanted that no problem of call(), run with each name of values
-        rebound in this module to its value, starts with and holds; an entry given n times needs n such problems."""
+        rebound in this module to its value, starts with and holds; an entry given n times needs n such problems; or
+        1 problem, which names the error, if call() raises an exception or SystemExit."""
         saved = {name: space[name] for name in values}
         space.update(values)
         try:
             found = call()
-        except Exception as error:
+        except (Exception, SystemExit) as error:
             problems.append(f"{what} raised {error!r}")
             return
         finally:
@@ -4350,19 +4555,102 @@ def control_problems() -> list[str]:
            lambda: scope_sentence_problems(both),
            [(f"the docstring of {name}() states the scope of the reader pin without the words ", "")
             for name in ("Qz", "qz")])
+    # The rule of name_site_problems() of exactly 2 times, held in both directions: with 1 binding and with 3 found in
+    # each source of SECOND_BINDINGS, a problem for each name and each such source.
+    pinned_names = (*READER_NAMES, *READER_GLOBALS)
+    for what, stand_in in (("finding only the 1st binding of each name",
+                            lambda tree: {name: lines[:1] for name, lines in real_sites(tree).items()}),
+                           ("finding the 1st binding of each name 1 more time",
+                            lambda tree: {name: lines + lines[:1] for name, lines in real_sites(tree).items()})):
+        expect(f"name_site_problems() with binding_sites() {what}", name_site_problems,
+               [("binding_sites() finds ", ", not 2 times")] * (len(pinned_names) * len(SECOND_BINDINGS)),
+               binding_sites=stand_in)
+
+    def relined(change):
+        """A stand-in for reader_pin_problems() that writes the lines that each of its problems names as change() of
+        them."""
+
+        def reader(source=None):
+            return [re.sub(r" at lines \[([0-9, ]*)\]", lambda found: " at lines "
+                           + str(change([int(each) for each in found[1].split(", ") if each])), problem)
+                    for problem in real_reader(source)]
+
+        return reader
+
+    # The rules of binding_form_problems(): exactly 1 problem, and in it exactly the lines of the statement and of each
+    # binding, held with no problem, with each problem 2 times, with the 1st line of the gate's bindings, that of the
+    # global statement at the top level, left out, with the line of the statement, the last, left out, with line 0
+    # added and with the last line named 2 times, a problem for each name.
+    form_gate = "on the committed gate with "
+    for what, stand_in, start, inner in (
+            ("that finds no problem", lambda source=None: [], f"reader_pin_problems() gives [] {form_gate}",
+             ", not exactly 1 problem that names the lines"),
+            ("that gives each problem 2 times", lambda source=None: real_reader(source) * 2,
+             "reader_pin_problems() gives [", ", not exactly 1 problem that names the lines"),
+            ("that leaves out the 1st line", relined(lambda lines: sorted(lines)[1:]),
+             "reader_pin_problems() does not find ", " bound by a global statement at the top level, inside a false "),
+            ("that leaves out the last line", relined(lambda lines: sorted(lines)[:-1]),
+             "reader_pin_problems() does not name line ", ", the statement of "),
+            ("that names line 0 too", relined(lambda lines: [0, *lines]),
+             "reader_pin_problems() names line 0 of the committed gate with ", ", at which no form binds "),
+            ("that names the last line 2 times", relined(lambda lines: [*lines, max(lines)]),
+             "reader_pin_problems() names line ", ", or names it more times than forms bind it there")):
+        expect(f"binding_form_problems() with a reader pin {what}", binding_form_problems,
+               [(start, inner)] * len(pinned_names), reader_pin_problems=stand_in)
+    # A committed gate that binds PIN_NAME by 0 statements, its statement renamed: pin_value_problems() and
+    # binding_form_problems() must each name the count, not raise.
+    statements = top_statements(ast.parse(GATE_BYTES), PIN_NAME)
+    if len(statements) != 1:
+        problems.append(f"tools/{GATE.name} binds {PIN_NAME} by {len(statements)} statements at its top level, not by "
+                        "1 statement, so the controls of a gate that binds it by 0 statements were not run")
+    else:
+        rows = GATE_BYTES.splitlines(keepends=True)
+        row = rows[statements[0].lineno - 1]
+        rows[statements[0].lineno - 1] = row[:statements[0].col_offset] + b"QZ" + row[statements[0].col_offset:]
+        expect("pin_value_problems() with a committed gate that binds PIN_NAME by 0 statements", pin_value_problems,
+               [(f"the committed gate binds {PIN_NAME} by 0 statements at its top level, not by 1 statement", "")],
+               GATE_BYTES=b"".join(rows))
+        expect("binding_form_problems() with a committed gate that binds PIN_NAME by 0 statements",
+               binding_form_problems,
+               [(f"the committed gate with {PIN_NAME} bound by each binding form at each depth could not be built: "
+                 f"tools/{GATE.name} binds {PIN_NAME} by 0 statements at its top level, not by 1 statement", "")],
+               GATE_BYTES=b"".join(rows))
+
+    # The catch of rebound_problems() and of expect() here, held with a call that raises SystemExit: each must give
+    # exactly 1 problem that names it, not let it end the run with no failure line.
+    def exiting():
+        raise SystemExit("qz")
+
+    named = ["a call that raises SystemExit raised SystemExit('qz')"]
+    try:
+        caught = rebound_problems("a call that raises SystemExit", exiting, [])
+    except SystemExit as error:
+        caught = [f"it let through {error!r}"]
+    if caught != named:
+        problems.append(f"rebound_problems() gives {caught!r} for a call that raises SystemExit('qz'), not {named!r}")
+    held = len(problems)
+    try:
+        expect("a call that raises SystemExit", exiting, [])
+        caught = problems[held:]
+    except SystemExit as error:
+        caught = [f"it let through {error!r}"]
+    del problems[held:]
+    if caught != named:
+        problems.append(f"expect() of control_problems() gives {caught!r} for a call that raises SystemExit('qz'), "
+                        f"not {named!r}")
     return problems
 
 
 def rebound_problems(what: str, call, wanted: list[tuple[str, str]], **values) -> list[str]:
     """A problem for each (start, inner) of wanted that no problem of call(), run with each name of values rebound in
     this module to its value and restored after it, starts with and holds, an entry given n times needing n such
-    problems; or 1 problem if call() raises."""
+    problems; or 1 problem, which names the error, if call() raises an exception or SystemExit."""
     space = globals()
     saved = {name: space[name] for name in values}
     space.update(values)
     try:
         found = call()
-    except Exception as error:
+    except (Exception, SystemExit) as error:
         return [f"{what} raised {error!r}"]
     finally:
         space.update(saved)
@@ -4371,6 +4659,26 @@ def rebound_problems(what: str, call, wanted: list[tuple[str, str]], **values) -
             "that it states is not held for that name"
             for entry in dict.fromkeys(wanted)
             if sum(problem.startswith(entry[0]) and entry[1] in problem for problem in found) < wanted.count(entry)]
+
+
+def name_site_problems() -> list[str]:
+    """For each name of READER_NAMES and READER_GLOBALS, a problem unless binding_sites(), which the reader pin reads,
+    finds the name, written in place of PIN_NAME, exactly 2 times in each source of SECOND_BINDINGS after a statement
+    that binds it, and at exactly the lines that LINE_BINDINGS gives for each of its sources, as pin_value_problems()
+    requires for PIN_NAME alone. control_problems() holds its rule of exactly 2 times in both directions."""
+    problems: list[str] = []
+    for name in (*READER_NAMES, *READER_GLOBALS):
+        for text in SECOND_BINDINGS:
+            source = f"{name} = ()\n" + text.format(name=name)
+            found = binding_sites(ast.parse(source)).get(name, [])
+            if len(found) != 2:
+                problems.append(f"binding_sites() finds {name} at lines {found} in {source!r}, not 2 times")
+        for text, lines in LINE_BINDINGS:
+            source = text.format(name=name)
+            found = binding_sites(ast.parse(source)).get(name, [])
+            if sorted(found) != lines:
+                problems.append(f"binding_sites() finds {name} at lines {found} in {source!r}, not at lines {lines}")
+    return problems
 
 
 def each_name_control_problems() -> list[str]:
@@ -4400,15 +4708,15 @@ def each_name_control_problems() -> list[str]:
     other globals, a function with that code object, the gate's globals and an empty closure, or an object that is not
     a function but holds that code object, the gate's globals and no closure as attributes, a problem that the loaded
     gate does not bind it to the function that its def makes.
-    For each name of READER_NAMES and READER_GLOBALS, a problem unless binding_sites(), which the reader pin reads,
-    finds the name, written in place of PIN_NAME, exactly 2 times in each source of SECOND_BINDINGS after a statement
-    that binds it, and at exactly the lines that LINE_BINDINGS gives for each of its sources, as pin_value_problems()
-    requires for PIN_NAME alone. A problem unless reader_pin_problems() gives the problem of a star import for the
-    committed gate with a star import added inside a true conditional, so that a check that reads only the statements
-    at the gate's top level fails.
-    A problem unless reader_pin_problems() gives the problem that the redirect reader could not be read, naming the
-    error, given the committed gate with a line added that does not parse, with a line added that raises ValueError
-    when the gate loads, and with a line added that raises SystemExit.
+    The problems of name_site_problems(). A problem unless reader_pin_problems() gives the problem of a star import for
+    the committed gate with a star import added inside a true conditional, so that a check that reads only the
+    statements at the gate's top level fails.
+    A problem unless reader_pin_problems() gives exactly 1 problem, the problem that the redirect reader could not be
+    read, naming the error, given the committed gate with a line added that does not parse, with a line added that
+    raises ValueError when the gate loads, with a line added that raises SystemExit, and with the statement of
+    READER_ROOT inside a true conditional, which gives the KeyError. A problem, in place of the controls of a name that
+    need its statement, for each name that the committed gate binds by other than exactly 1 statement at its top
+    level, so that such a gate fails with a problem that names the count, not with an exception.
     For each of LOADED_SEGMENTS, PIN_NAME and REDIRECT_TARGETS, the names that layout() reads, a problem unless
     pin_value_problems(), with reader_pin_problems() rebound to a stand-in that finds no problem and each builder
     whose layout reads the name rebound to a stand-in that adds a 2nd statement of the name after the result of the
@@ -4422,9 +4730,24 @@ def each_name_control_problems() -> list[str]:
     def expect(what: str, call, wanted: list[tuple[str, str]], **values) -> None:
         problems.extend(rebound_problems(what, call, wanted, **values))
 
+    gate = f"tools/{GATE.name}"
+
+    def exact(what: str, source: bytes, error: str) -> None:
+        """A problem unless reader_pin_problems(), given source, gives exactly 1 problem, which starts with the words
+        that the redirect reader could not be read and then error, so that the error path gives 1 problem and no
+        more, as its docstring states."""
+        start = f"the redirect reader of {gate} could not be read: {error}"
+        try:
+            found = reader_pin_problems(source)
+        except (Exception, SystemExit) as raised:
+            problems.append(f"reader_pin_problems() given {what} raised {raised!r}")
+            return
+        if len(found) != 1 or not found[0].startswith(start):
+            problems.append(f"reader_pin_problems() gives {found!r} given {what}, not exactly 1 problem, which starts "
+                            f"{start!r}")
+
     tree = ast.parse(GATE_BYTES)
     rows = GATE_BYTES.splitlines(keepends=True)
-    gate = f"tools/{GATE.name}"
     held = "READER_SHA256 does not hold exactly the names of READER_NAMES and READER_GLOBALS: it lacks "
     real_load = load_gate
 
@@ -4469,7 +4792,12 @@ def each_name_control_problems() -> list[str]:
                READER_SHA256={**READER_SHA256, name: changed})
         expect(f"reader_pin_problems() with {name} bound to object() in the loaded gate", reader_pin_problems,
                [(f"{name} of {gate} cannot be pinned: ", "")], load_gate=rebinding(name, lambda value, space: object()))
-        statement = top_statements(tree, name)[0]
+        statements = top_statements(tree, name)
+        if len(statements) != 1:
+            problems.append(f"{gate} binds {name} by {len(statements)} statements at its top level, not by 1 "
+                            "statement, so the controls of its binding were not run")
+            continue
+        statement = statements[0]
         line, end = statement.lineno, statement.end_lineno
         decorated = isinstance(statement, ast.FunctionDef) and statement.decorator_list
         start = statement.decorator_list[0].lineno if decorated else line
@@ -4493,12 +4821,20 @@ def each_name_control_problems() -> list[str]:
                    [(f"{gate} binds {name} at lines {sites}, not exactly once, by a statement at its top level", "")])
         unbound = b"".join((*rows[:start - 1], b"if True:\n", *(b"    " + each for each in rows[start - 1:end]),
                             *rows[end:]))
-        expect(f"reader_pin_problems() given the committed gate with the statement of {name} inside a true conditional",
-               lambda source=unbound: reader_pin_problems(source),
-               [(f"the redirect reader of {gate} could not be read: KeyError({name!r})" if name == READER_ROOT else
-                 f"{gate} binds {name} at lines [{line + 1}], not exactly once, by a statement at its top level", "")])
+        what = f"the committed gate with the statement of {name} inside a true conditional"
+        if name == READER_ROOT:
+            exact(what, unbound, f"KeyError({name!r})")
+        else:
+            expect(f"reader_pin_problems() given {what}", lambda source=unbound: reader_pin_problems(source),
+                   [(f"{gate} binds {name} at lines [{line + 1}], not exactly once, by a statement at its top level",
+                     "")])
     for name in READER_NAMES:
-        line = top_statements(tree, name)[0].lineno
+        statements = top_statements(tree, name)
+        if len(statements) != 1:
+            problems.append(f"{gate} binds {name} by {len(statements)} statements at its top level, not by 1 "
+                            "statement, so the controls of its function were not run")
+            continue
+        line = statements[0].lineno
         for what, change in (
                 ("a function with another code object", lambda function, space: types.FunctionType(
                     (lambda: None).__code__, space, function.__name__, function.__defaults__)),
@@ -4513,17 +4849,7 @@ def each_name_control_problems() -> list[str]:
             expect(f"reader_pin_problems() with {name} bound to {what}", reader_pin_problems,
                    [(f"the loaded gate binds {name} to ", f", not to the function that its def at line {line} makes")],
                    load_gate=rebinding(name, change, inside=True))
-    for name in (*READER_NAMES, *READER_GLOBALS):
-        for text in SECOND_BINDINGS:
-            source = f"{name} = ()\n" + text.format(name=name)
-            found = binding_sites(ast.parse(source)).get(name, [])
-            if len(found) != 2:
-                problems.append(f"binding_sites() finds {name} at lines {found} in {source!r}, not 2 times")
-        for text, lines in LINE_BINDINGS:
-            source = text.format(name=name)
-            found = binding_sites(ast.parse(source)).get(name, [])
-            if sorted(found) != lines:
-                problems.append(f"binding_sites() finds {name} at lines {found} in {source!r}, not at lines {lines}")
+    problems += name_site_problems()
     expect("reader_pin_problems() given the committed gate with a star import added inside a true conditional",
            lambda: reader_pin_problems(GATE_BYTES + b"\nif True:\n    from string import *\n"),
            [(f"{gate} holds a star import, which can bind any name that the pin holds", "")])
@@ -4532,9 +4858,7 @@ def each_name_control_problems() -> list[str]:
                                 b"\nraise ValueError('qz')\n", "ValueError('qz')"),
                                ("a line added that raises SystemExit when the gate loads",
                                 b"\nraise SystemExit('qz')\n", "SystemExit('qz')")):
-        expect(f"reader_pin_problems() given the committed gate with {what}",
-               lambda added=added: reader_pin_problems(GATE_BYTES + added),
-               [(f"the redirect reader of {gate} could not be read: {error}", "")])
+        exact(f"the committed gate with {what}", GATE_BYTES + added, error)
     real_builders = {"pin_shared_gate": pin_shared_gate, "pin_reflowed_gate": pin_reflowed_gate}
     reads = (("pin_shared_gate", "the shared-line gate", (PIN_NEIGHBOURS[0], PIN_NAME, PIN_NEIGHBOURS[1])),
              ("pin_reflowed_gate", "the reflowed gate", (PIN_NAME,)))
@@ -5670,6 +5994,7 @@ def main() -> int:
     failures += [f"the characters of site/_redirects: {problem}" for problem in redirect_break_problems()]
     failures += [f"the reader pin: {problem}" for problem in reader_pin_problems()]
     failures += [f"the pinned values: {problem}" for problem in pin_value_problems()]
+    failures += [f"the binding forms: {problem}" for problem in binding_form_problems()]
     failures += [f"the captured kinds: {problem}" for problem in capture_problems()]
     failures += [f"the scope sentence: {problem}" for problem in scope_sentence_problems()]
     failures += [f"the controls of the pin's checks: {problem}" for problem in control_problems()]
@@ -5712,7 +6037,9 @@ def main() -> int:
           f"the end tags, LOADED_SEGMENTS and the pinned loads, the {len(BREAK_CHARACTERS)} characters of "
           f"redirect_break(), the sha256 of tools/{GATE.name} and its checked load, "
           f"the reader pin of {len(READER_NAMES)} functions and {len(READER_GLOBALS)} other names "
-          f"of check 7 and its refusal of values that it cannot pin, the capture of the kinds that it matches, the "
+          f"of check 7 and its refusal of values that it cannot pin, its binding check of each name by "
+          f"{len(BINDING_FORMS)} binding forms at {len(BINDING_DEPTHS)} depths, the capture of the kinds that it "
+          f"matches, the "
           f"scope sentence of this file's docstrings, the controls of those checks and of each name that they hold, "
           f"the letter-case guard, "
           f"the case loop, the 2nd look, main()'s call of case_run_problems(), the "
