@@ -302,18 +302,19 @@ script's path must be the only run recorded, so the run stops before any git cal
 
 1 more case, the cleanup case, runs the dry run 9 times with a git wrapper, first on PATH, that
 records every call and refuses the exit cleanup's git worktree remove, so the registration of the
-dry run's worktree is left in the repository, which the case reads with git worktree list. In the
-first run nothing else fails: the run must print the success message and then exit 1, with the
-script's message that the exit cleanup could not unregister that worktree, naming it, as its last
-line, and record nothing after that refused call. In the second and the third, a cut stand-in,
-first on PATH, also fails the first read of a checksum in step 1a, with exit 2 and with exit 143, a
-status above 127: the run must keep that status, end with the same message and record nothing
-after that read other than the refused git worktree remove. The next 3 runs repeat those 3 with a
-function that bash imports from the environment in place of its printf, which, on each call given
+dry run's worktree is left in the repository, which the case reads with git worktree list. It runs
+3 times in each of 3 states, 1 state after another. In the first state nothing else fails: the run
+must print the success message and then exit 1, and record nothing after that refused call. In the
+second and the third, a cut stand-in, first on PATH, also fails the first read of a checksum in step
+1a, with exit 2 and with exit 143, a status above 127: the run must keep that status and record
+nothing after that read other than the refused git worktree remove. In each state, the first run
+makes the write of the exit cleanup's message, and must end with the script's message that the
+exit cleanup could not unregister that worktree, naming it, as its last line. The second runs with
+a function that bash imports from the environment in place of its printf, which, on each call given
 %s and a text that starts as the exit cleanup's messages do, writes nothing and fails with exit 3,
-and otherwise runs the builtin printf, and the last 3 repeat them with a function that makes that
-write to a pipe whose read end is closed, so the write raises SIGPIPE in the shell that makes it:
-each of those 6 runs must end with the same status as the run it repeats, without that message,
+and otherwise runs the builtin printf, and the third with a function that makes that write to a
+pipe whose read end is closed, so the write raises SIGPIPE in the shell that makes it: each of
+those 2 runs must end with the same status as the first run of its state, without that message,
 and the function must have refused that write once. So a cleanup that cannot complete fails a run
 that would pass and leaves the status of a run that fails as it is, even when it cannot write its
 message.
@@ -326,7 +327,11 @@ when git warns, in the listing of the leak check, of a branch whose name it reje
 check-attr that must refuse a GIT_ATTR_SOURCE that names no tree gives another message at exit 128,
 and when the probe of tools/skill-release-date-client.py fails with exit 2. Each of the 6 is run 2
 times, with a function like those of the cleanup case that refuses that write with exit 3, and with
-one that makes it to a pipe with no reader. Each of the 12 runs must end with exit 1, without that
+one that makes it to a pipe with no reader. The tag and note listing of a snapshot runs in a command
+substitution, where bash, outside its POSIX mode, keeps set -e only when its option inherit_errexit
+is on, so the refused write of that check runs a third time with BASH_ENV naming a file that turns
+that option on, which bash reads before it runs the script. Each of the 13 runs must end with exit
+1, without that
 text on standard error, with the script's message for that check as its last line, or the
 wrapper's message when fail's own message is the write refused, and with the version line only
 when the check comes after the read of the version, and the function must have refused that write
@@ -476,11 +481,17 @@ read_lines must read whole and unchanged, with clean and smudge commands that re
 empty name, which info/attributes gives the path named file through the word filter= and which only
 the configuration of a linked worktree defines, so the first list of names to turn off is 1 empty
 line; a name that starts and ends with a space, which the configuration that the listing reads
-defines; and the name a\\b, which holds a backslash, which that configuration defines and which
-info/attributes gives the path named file. It first checks, in a repository of its own, that a git
-worktree add runs the smudge command of the empty name and of a\\b, and that git config lists the
-name with the spaces whole. Each run must pass with no command of the driver run and the
-whole-repository listing unchanged.
+defines and which no path is given; and the name a\\b, which holds a backslash, which that
+configuration defines and which info/attributes gives the path named file. It first checks, in a
+repository of its own, that a git worktree add runs the smudge command of the empty name and of
+a\\b, and that git config lists the name with the spaces whole. Each run must pass with no command
+of the driver run and the whole-repository listing unchanged. A git wrapper, first on PATH, records
+the GIT_CONFIG_PARAMETERS of each git call of the run, and the filter settings there at the last
+call must be exactly those that turn off that driver, under its whole name, and a driver named
+unspecified, which git check-attr prints for a path of the dry-run commit that no attribute gives a
+driver: for each, its clean, smudge and process commands set to empty and its required flag set to
+false. So a line that read_lines returns changed fails each run, the run of the name that no path is
+given included.
 
 1 more case, whose configuration names a hook folder, a core.fsmonitor program, an attributes file
 and the commands of 2 filter drivers, reads git's trace2 log of a run and requires every run of git
@@ -1862,8 +1873,7 @@ class FailClosedCases(unittest.TestCase):
                                      "the run left the file of its check of GIT_ATTR_SOURCE in TMPDIR")
 
     def test_a_dirname_that_fails_fails(self):
-        # A dirname stand-in prints what dirname prints, so a cd given that output would succeed, and then
-        # exits 2. The script must stop there with its message, before any git call, not go on to pass.
+        # The docstring describes this case: the dirname stand-in and what the run must do.
         real = shutil.which("dirname", path=os.environ.get("PATH", os.defpath))
         self.assertIsNotNone(real, "no dirname on PATH")
         with tempfile.TemporaryDirectory() as name:
@@ -1878,15 +1888,8 @@ class FailClosedCases(unittest.TestCase):
                              "the run did not stop at its first run of dirname, before any git call")
 
     def test_an_exit_cleanup_that_cannot_unregister_the_worktree_fails(self):
-        # A git wrapper refuses the exit cleanup's git worktree remove, so the registration of the dry run's
-        # worktree is left in the repository. With nothing else failing, the run must end with exit 1 and
-        # the cleanup's message after the success message; with a cut stand-in that also fails the first
-        # read of a checksum in step 1a, with exit 2 or with exit 143, the run must keep that status and
-        # end with the same message, so the cleanup never hides the status of a run that already fails.
-        # Each of those 3 runs is repeated with a function, imported from the environment in place of
-        # bash's printf, that refuses with exit 3 the write of the cleanup's message, and with one that
-        # makes that write to a pipe with no reader, so the run must still end with exit 1 or keep its
-        # status, without that message.
+        # The docstring describes this case: the git wrapper, the 3 states of the run, the 3 writes of the
+        # cleanup's message in each state, in the order of these loops, and what each run must do.
         for cut_status in (None, 2, 143):
             for write in ("made", "refused", "broken"):
                 with self.subTest(cut_status=cut_status, write=write), tempfile.TemporaryDirectory() as name:
@@ -1956,7 +1959,8 @@ class FailClosedCases(unittest.TestCase):
         real_python = shutil.which("python3", path=os.environ.get("PATH", os.defpath))
         self.assertIsNotNone(real_python, "no python3 on PATH")
         for check, refused, form, start, last, reached_version in checks:
-            for write in ("refused", "broken"):
+            writes = ("refused", "broken") + (("refused with set -e kept",) if check == "snapshot" else ())
+            for write in writes:
                 with self.subTest(check=check, write=write), tempfile.TemporaryDirectory() as name:
                     fixture = Fixture(Path(name))
                     folder = fixture.tmp / "wrapper"
@@ -1978,6 +1982,10 @@ class FailClosedCases(unittest.TestCase):
                     broken = broken_pipe() if write == "broken" else None
                     try:
                         env = dict(fixture.env, **{"BASH_FUNC_printf%%": failing_printf(form, start, record, broken)})
+                        if write == "refused with set -e kept":
+                            startup = fixture.tmp / "startup"
+                            startup.write_text("shopt -s inherit_errexit\n", encoding="utf-8")
+                            env["BASH_ENV"] = str(startup)
                         code, out, err = run_script(fixture.script, env, wrapper, () if broken is None else (broken,))
                     finally:
                         if broken is not None:
@@ -1990,10 +1998,7 @@ class FailClosedCases(unittest.TestCase):
                                      ["printf refused"], "the function did not refuse that write once")
 
     def test_a_worktree_add_that_fails_unregisters_nothing(self):
-        # A git wrapper refuses the git worktree add of the dry run, once mktemp has made the folder of its
-        # worktree, so no worktree is registered. The run must end there with the wrapper's status, run no
-        # git worktree remove, print no message that the exit cleanup could not unregister a worktree,
-        # register no worktree and leave in TMPDIR no entry that mktemp names.
+        # The docstring describes this case: the git wrapper and what the run must do.
         with tempfile.TemporaryDirectory() as name:
             fixture = Fixture(Path(name))
             wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env, "--detach")
@@ -2013,9 +2018,8 @@ class FailClosedCases(unittest.TestCase):
             self.assert_ends_at(wrapper, nth_call("--detach", 1))
 
     def test_a_command_that_fails_outside_the_checks_ends_the_run_with_its_status(self):
-        # A cut stand-in fails the first read of a checksum in step 1a with exit 2, a status that none of
-        # the script's own checks gives. The run must end there with that status, and the header's
-        # paragraph of exit codes must say that a status other than 0 and 1 is a failure too.
+        # The docstring describes this case: the cut stand-in, what the run must do and the paragraph of
+        # exit codes that the header must hold.
         last = paragraphs(header_text(DRY_RUN.read_text(encoding="utf-8")))[-1]
         self.assertEqual(last, EXIT_CODES, f"the last paragraph of the header is not that of the exit codes, "
                          f"{EXIT_CODES!r}, but {last!r}")
@@ -2031,9 +2035,7 @@ class FailClosedCases(unittest.TestCase):
             self.assert_ends_at(wrapper, lambda event: event.startswith("cut "))
 
     def test_a_grep_that_cannot_search_for_an_absent_text_fails(self):
-        # (the pattern, the file searched): step 4 searches for each of these to show it is gone. Here grep
-        # cannot read the file on that 1 search, so it exits 2, which the script must report and stop on,
-        # not take for a missing match and go on to pass.
+        # (the pattern, the file searched): the docstring describes this case.
         real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
         self.assertIsNotNone(real, "no grep on PATH")
         for text, _, path, _ in ABSENT_SEARCHES:
@@ -2063,10 +2065,8 @@ class FailClosedCases(unittest.TestCase):
                                     and event.endswith(f" {text} {path}"))
 
     def test_a_text_that_must_be_absent_and_is_found_fails(self):
-        # (the pattern, the text planted, the file searched, the message of that search): step 4 searches
-        # for each of these to show it is gone. Here, on that 1 search, a grep stand-in first appends the
-        # planted text to the file and then runs grep, which finds it and exits 0, so the run must stop
-        # with the script's message for that search, not go on to pass.
+        # (the pattern, the text planted, the file searched, the message of that search): the docstring
+        # describes this case.
         real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
         self.assertIsNotNone(real, "no grep on PATH")
         for text, planted, path, message in ABSENT_SEARCHES:
@@ -2099,9 +2099,7 @@ class FailClosedCases(unittest.TestCase):
                                     and event.endswith(f" {text} {path}"))
 
     def test_a_text_that_must_be_present_and_is_missing_fails(self):
-        # On 1 search of step 4 for a text that must be there, a grep stand-in deletes from the file every
-        # line that the search matches and then runs grep, which finds nothing and exits 1. The script
-        # must stop there with its message that names the file and the text, not go on.
+        # The docstring describes this case: the grep stand-in and what each run must do.
         real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
         self.assertIsNotNone(real, "no grep on PATH")
         for text, path in PRESENT_SEARCHES:
@@ -2133,9 +2131,7 @@ class FailClosedCases(unittest.TestCase):
                 self.assert_ends_at(wrapper, lambda event: event == f"grep -q {text} {path}")
 
     def test_a_grep_that_cannot_search_for_a_present_text_fails(self):
-        # On 1 search of step 4 for a text that must be there, grep cannot read the file and exits 2.
-        # assert_contains takes that for a missing text, so the script must stop there with the message
-        # that names the file and the text, not read the error as a match and go on.
+        # The docstring describes this case: the grep stand-in and what each run must do.
         real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
         self.assertIsNotNone(real, "no grep on PATH")
         for text, path in PRESENT_SEARCHES:
@@ -2161,11 +2157,8 @@ class FailClosedCases(unittest.TestCase):
                 self.assert_ends_at(wrapper, lambda event: event == f"grep -q {text} {path}")
 
     def test_a_sitemap_entry_that_is_missing_or_not_stamped_fails(self):
-        # Step 4 also checks site/sitemap.xml outside assert_contains: for each of the 2 pages it reads the
-        # entry, the line that names the page's address and the line after it, and requires that entry's
-        # lastmod to name the dry run's date. On the read of 1 page's entry, a grep stand-in first rewrites
-        # the stamped sitemap without that entry, or with the seed date as its lastmod, and then runs grep.
-        # The script must stop there with its message for that page, not go on.
+        # The docstring describes this case: the 4 searches of site/sitemap.xml, the grep stand-in and what
+        # each run must do.
         real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
         self.assertIsNotNone(real, "no grep on PATH")
         pages = ("install", "verify")
@@ -2388,9 +2381,7 @@ def unmatched(name: str, list_name: str, calls: list, entries: list, show) -> li
 
 class CallCases(unittest.TestCase):
     def test_the_calls_of_step_4_match_the_lists_of_searches(self):
-        # Each call of assert_contains in the script, in the order of a run, must be the search of the entry
-        # of PRESENT_SEARCHES at the same place, and each call of assert_lacks that of ABSENT_SEARCHES, so a
-        # call added to the script, or removed from it, with no change to the list fails here.
+        # The docstring describes this case: how it reads the calls and how they must match the 2 lists.
         try:
             calls = script_calls(canonical_script(DRY_RUN))
         except UnreadCall as error:
@@ -2413,10 +2404,8 @@ class CallCases(unittest.TestCase):
                          + "\n".join(problems))
 
     def test_the_call_reader_reads_only_calls_alone(self):
-        # (the lines of a script, the calls it holds, or None when the reader must refuse it): a call in a
-        # comment is no call, and a continued call and a call in a loop are read whole. A call inside a
-        # string, after an operator, in another compound command or in a command substitution is refused,
-        # as is a call that names a variable whose value the case does not hold.
+        # (the lines of a script, the calls it holds, or None when the reader must refuse it): the docstring
+        # states the forms that the reading must read and those that it must refuse.
         prefix = "assert_contains() { :; }\nassert_lacks() { :; }\n"
         for lines, expected in (
                 ("# assert_contains site/a b\n", {"assert_contains": [], "assert_lacks": []}),
@@ -2522,11 +2511,8 @@ class SignalCases(unittest.TestCase):
                              "the file left in TMPDIR is not the file made later under that name")
 
     def test_a_signal_ends_the_run_when_the_exit_cleanup_cannot_write_its_message(self):
-        # TERM, sent as in the first signal case while the check of GIT_ATTR_SOURCE runs, ends the run
-        # with an rm stand-in that removes nothing and exits 1, so the exit cleanup cannot remove the
-        # file of the check and writes its message: as it is, refused with exit 3 by the function of the
-        # cleanup case, or made to a pipe with no reader. The run must end by TERM each time, as its exit
-        # status shows, leave that file in TMPDIR and print the cleanup's message only when it is made.
+        # The docstring describes this case, the last of its signal cases: the rm stand-in, the 3 writes of
+        # the cleanup's message and what each run must do.
         message = "release-dry-run: the exit cleanup could not remove the temporary file "
         for write in ("made", "refused", "broken"):
             with self.subTest(write=write), tempfile.TemporaryDirectory() as name:
@@ -2788,12 +2774,13 @@ class ConfiguredProgramCases(unittest.TestCase):
     def ran(self, log: Path) -> str:
         return log.read_text(encoding="utf-8").replace("\n", " ") if log.exists() else ""
 
-    def assert_none_ran(self, fixture: Fixture, env: dict, log: Path, on_terminal: bool = False) -> None:
+    def assert_none_ran(self, fixture: Fixture, env: dict, log: Path, on_terminal: bool = False,
+                        first_on_path: Path | None = None) -> None:
         listing = fixture.git("for-each-ref")
         if on_terminal:
             code, out, err = run_on_terminal(["bash", "--noprofile", "--norc", str(fixture.script)], env, fixture.main)
         else:
-            code, out, err = run_script(fixture.script, env)
+            code, out, err = run_script(fixture.script, env, first_on_path)
         self.assertEqual((code, SUCCESS in out.replace("\r\n", "\n")), (0, True), f"exit {code}\n{out}{err}")
         self.assertEqual(RefComparisonCases.differing(listing, fixture.git("for-each-ref")), (),
                          "the whole-repository listing changed while the run passed")
@@ -3158,7 +3145,8 @@ class ConfiguredProgramCases(unittest.TestCase):
 
     def test_the_lines_of_a_list_are_read_whole_and_unchanged(self):
         # The docstring describes this case: the 3 driver names, whose lines read_lines must read whole
-        # and unchanged, where each is defined and given a path, and what the case checks first. (the
+        # and unchanged, where each is defined and given a path, what the case checks first and the
+        # settings that each run must export. (the
         # name, whether only the configuration of a linked worktree defines it, whether info/attributes
         # gives it the path named file)
         for driver, linked, attributed in (("", True, True), (" x ", False, False), ("a\\b", False, True)):
@@ -3191,7 +3179,21 @@ class ConfiguredProgramCases(unittest.TestCase):
                                      f"git config does not list the name {driver!r} whole: {err}")
                 if linked:
                     worktree_only(fixture, fixture.main, settings)
-                self.assert_none_ran(fixture, env, log)
+                wrapper = fixture.tmp / "wrapper"
+                wrapper.mkdir()
+                exported = wrapper / "exported"
+                (wrapper / "git").write_text(
+                    "#!/bin/sh\n"
+                    f"printf '%s\\n' \"${{GIT_CONFIG_PARAMETERS-}}\" >> {shlex.quote(str(exported))}\n"
+                    f"exec {shlex.quote(real_git(env))} \"$@\"\n", encoding="utf-8")
+                (wrapper / "git").chmod(0o755)
+                self.assert_none_ran(fixture, env, log, first_on_path=wrapper)
+                last = shlex.split(exported.read_text(encoding="utf-8").splitlines()[-1])
+                self.assertEqual(sorted({setting for setting in last if setting.startswith("filter.")}),
+                                 sorted(f"filter.{turned_off}.{setting}" for turned_off in (driver, "unspecified")
+                                        for setting in ("clean=", "smudge=", "process=", "required=false")),
+                                 f"the run did not turn off exactly the driver {driver!r}, under its whole name, and "
+                                 f"unspecified: {last}")
 
     def test_every_git_call_runs_with_the_programs_turned_off(self):
         # git's trace2 log records, for each run of git, the settings it runs with and the programs it

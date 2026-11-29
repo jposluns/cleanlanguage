@@ -20,8 +20,9 @@ fails the run with a message, since a dirname that failed inside the
 argument of cd was lost once that cd succeeded. The exit cleanup now
 names each entry that it cannot remove, the registration that a
 failing git worktree remove leaves included, and ends with exit 1 a
-run that would otherwise exit 0, while a run that already fails keeps
-its status, even when the exit cleanup cannot write those names. It
+run that would otherwise exit 0, while a run that already fails, or
+that a signal is ending, keeps its status, even when the exit cleanup
+cannot write those names. It
 used to discard a failure to remove the temporary file
 or to unregister the worktree, so a run that otherwise passed still
 passed and left that registration behind; a folder that it could not
@@ -78,14 +79,18 @@ fixed too. Each write to standard error that comes before an exit of
 the run, the message of fail and the text that git or a tool wrote
 that 5 checks show before they fail, now runs in a subshell of its own
 whose status is left out. A write that failed used to end the run
-under set -e with the status of printf, other than in a snapshot,
-which runs in a command substitution where bash does not keep set -e,
-and a write to a pipe with no reader raised SIGPIPE in the shell
-itself, which ended the run by that signal, so a check that the header
-says exits 1 could end the run with another status. The exit cleanup
-writes the names of the entries that it could not remove in the same
-way, so a run that already fails, or that a signal is ending, keeps its
-status even when that write fails or raises SIGPIPE.
+under set -e with the status of printf, and a write to a pipe with no
+reader raised SIGPIPE in the shell, which ended the run by that
+signal, so a check that the header says exits 1 could end the run with
+another status. The write before the failure of the tag and note
+listing of a snapshot was the exception: a snapshot runs in a command
+substitution, where bash, outside its POSIX mode, keeps set -e only
+when its option inherit_errexit is on. Without that option, a failed
+write there let the run go on to fail with exit 1, and SIGPIPE ended
+only the command substitution, after which set -e ended the run with
+exit 141; with it, a failed write ended the run with the status of
+printf. The exit cleanup writes the names of the entries that it could
+not remove in the same way.
 
 tools/test-release-dry-run-refs.py gains the grep case, which makes a
 grep stand-in exit 2 on each of those 7 searches in turn and requires
@@ -197,22 +202,30 @@ read of 1 line of each of the 6 lists that read_lines can read in a
 run, in turn: the tag and note listing of the before snapshot and that
 of the after snapshot, the filter settings that git config lists, the
 2 lists of filter driver names and the listing of the leak check,
-which read_lines reads only when a ref holds the dry-run commit, so the
-case first points a branch at the commit that a first run leaves. Each
-line fails with exit 2 in 1 run and with exit 1, the status of a read
-error, in another. Each of the 12 runs must fail with exit 1 and
+which read_lines reads only when it is not empty, so the case first
+points a branch at the commit that a first run leaves, and the leak
+check lists that branch. Each line fails with exit 2 in 1 run and with
+exit 1 in another. Each of the 12 runs must fail with exit 1 and
 exactly the script's message for that list, with no command of either
 driver run; the docstring states it.
 
 The test also gains the read-input case, which runs the dry run with a
 filter driver whose name is empty, starts and ends with a space, or
 holds a backslash, each in turn, and requires each run to pass with no
-command of the driver run, so read_lines must keep each line whole and
-unchanged, an empty line and a list of only an empty line included. It
-also gains the message case, which makes 6 checks fail, each in turn,
-with the write to standard error before the end of the run refused, or
-made to a pipe with no reader, and requires exit 1 every time, and a
-third signal case, which ends a run with TERM while the exit cleanup
+command of the driver run. A git wrapper records the
+GIT_CONFIG_PARAMETERS of each git call of the run, and at the last call
+the filter settings there must be exactly those that turn off that
+driver, under its whole name, and a driver named unspecified, which git
+check-attr prints for a path that no attribute gives a driver. So
+read_lines must return each line whole and unchanged, an empty line and
+a list of only an empty line included, even for the name that starts
+and ends with a space, which no path is given. It also gains the
+message case, which makes 6 checks fail, each in turn, with the write
+to standard error before the end of the run refused, or made to a pipe
+with no reader, refuses the write before the failure of the tag and
+note listing of the before snapshot once more with BASH_ENV naming a
+file that turns on inherit_errexit, and requires exit 1 every time, and
+a third signal case, which ends a run with TERM while the exit cleanup
 cannot remove the file of the check of GIT_ATTR_SOURCE and requires the
 run to end by TERM with the write of the cleanup's message made,
 refused or made to a pipe with no reader. run_bounded and run_script
@@ -247,11 +260,12 @@ subtests, since the run passes with exit 0.
 With tools/release-dry-run.sh from main, the dirname case, the cleanup
 case in all 9 of its subtests, the exit-status case, the grep case in
 all 7 of its subtests, the call case, the cat subtest, the third
-signal case in all 3 of its subtests and the message case in 11 of its
-12 subtests each fail. The subtest of the message case that passes
-refuses with exit 3 the write that comes before the failure of the tag
-and note listing of the before snapshot, which runs in a command
-substitution where bash does not keep set -e.
+signal case in all 3 of its subtests and the message case in 12 of its
+13 subtests each fail. The subtest of the message case that passes
+refuses with exit 3, without inherit_errexit, the write that comes
+before the failure of the tag and note listing of the before snapshot,
+for the reason that the change to the writes to standard error above
+gives.
 
 With tools/release-dry-run.sh from main, the match case, the
 missing-text case, the present-text grep case, the sitemap case, the
@@ -280,9 +294,13 @@ SIGPIPE; with || true added to it there, it fails in the subtest that
 makes that write to a pipe with no reader. With each of the 5 other
 writes before a failing check run outside its subshell in turn, the
 message case fails in both of that check's subtests, other than for
-the tag and note listing of the before snapshot, where only the
-subtest of the pipe with no reader fails, since bash does not keep
-set -e in the command substitution of that listing.
+the tag and note listing of the before snapshot, where it fails in its
+subtest of the pipe with no reader, with exit 141, and in its subtest
+with inherit_errexit, with exit 3, and passes in the other, for the
+reason that the change to the writes to standard error above gives.
+With only || true removed from the guard of that write, the message
+case fails in its subtest with inherit_errexit alone, with exit 3;
+without that subtest, the message case passes with that change.
 
 With read_lines ending at any failing status of read and without its
 check that the lines read are the whole list, the read case fails in
@@ -303,7 +321,12 @@ with -r removed, it fails in its subtest of the name that holds a
 backslash, and the read case fails in all 12 subtests; with an empty
 line read but not kept, or with an empty list taken for no lines, it
 fails in its subtest of the empty name, since that driver's smudge
-command then runs.
+command then runs. With a leading space taken off each line that
+read_lines returns, and its check that the lines read are the whole
+list left as it is, the read-input case fails in its subtest of the
+name that starts and ends with a space, on the filter settings of the
+run; without that check of the settings, the read-input case passes
+with that change.
 
 With 0) fail "${message}" ;; in assert_lacks changed to 0) ;;, so a
 match no longer fails the run, the match case fails in all 7 subtests,
@@ -336,9 +359,8 @@ both of its subtests and the read case in all 12 of its subtests, since
 the run exits 0 with its success message, or, in the 4 subtests that
 refuse a line of the tag and note listing of a snapshot, fails on the
 snapshot comparison rather than with the message for that list, and
-the worktree-add case
-fails, since the exit cleanup runs git
-worktree remove for the worktree that git worktree add did not add.
+the worktree-add case fails, for the reason that the change to the
+exit cleanup above gives.
 With only the change to turn_off_filters reverted, the producer case
 fails in both subtests and the worktree-add case passes; with only the
 change to the exit cleanup reverted, the worktree-add case fails and
