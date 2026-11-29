@@ -66,6 +66,16 @@ states both, with the call case's residual. The 7 searches for a text
 that must be absent are now 1 list, ABSENT_SEARCHES, which the grep,
 match and call cases share, so that the 3 cannot drift apart.
 
+The call case's reading starts its 2 bash processes, bash -n and the
+restricted bash that prints the script, through run_bounded, each in a
+session of its own whose process group is killed once it ends, with the
+fixed environment of the other cases but a PATH that names an empty
+folder, so that the docstring's statement that every bash process the
+test starts runs in a session of its own holds for them. The new
+reader-session case records each process that the reading starts and
+fails when either is not started in a new session that it leads or its
+process group is not killed; the docstring states it.
+
 Its text case now compares PR-BODY.md and SQUASH-MSG at the top of the
 repository only when SQUASH-MSG ends its subject with (#290), as they
 are then the texts of PR 290; otherwise it skips each with a message
@@ -88,7 +98,7 @@ it is, and the sitemap case tests the sitemap searches as they are.
 Checks, each run from the repository root:
 
 python3 -I tools/test-release-dry-run-refs.py exits 0 with
-"Ran 83 tests" and "OK (skipped=2)".
+"Ran 84 tests" and "OK (skipped=2)".
 
 bash -n tools/release-dry-run.sh exits 0.
 
@@ -116,6 +126,11 @@ With 1 assert_contains line added to the script, the call case fails,
 naming that call as missing from PRESENT_SEARCHES; with 1 assert_lacks
 line added, it fails, naming that call as missing from
 ABSENT_SEARCHES.
+
+With canonical_script starting its 2 bash processes through
+subprocess.run, outside run_bounded, the reader-session case fails in
+both of its subtests, since neither bash is started with
+start_new_session=True.
 
 With the message for PR-BODY.md and a missing SQUASH-MSG put back to
 saying that it is not a text of PR 290, the unidentified-description

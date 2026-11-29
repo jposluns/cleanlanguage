@@ -300,7 +300,10 @@ variable named in braces with its value in a run at the fixture's version, and f
 expansion. So a name inside a string, after an operator, in a command substitution or in another
 compound command fails the case as a call that it cannot read. 1 more case gives that reading short
 scripts and requires it to find no call in a comment, to read a continued call and the calls of a
-loop whole, and to refuse each of those other forms. Residual of the call case: it does not see a
+loop whole, and to refuse each of those other forms. 1 more case, the reader-session case, records
+each process that the reading of the script starts and requires exactly 2, each a bash started in a
+new session that it leads and killed with its process group once it ends. Residual of the call
+case: it does not see a
 call in the body of a here-document, a call on a line that it skips as such a body because a string
 holds the form of a here-document operator or a call made through a name that it does not hold, such
 as one built from parts, run by eval or held in a variable. It reads a line that continues a string
@@ -479,6 +482,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DRY_RUN = REPO_ROOT / "tools" / "release-dry-run.sh"
@@ -1904,25 +1908,24 @@ def canonical_script(script: Path) -> list:
     its own, indented 4 spaces for each compound command around it. bash -n must first read the script
     with no error and no warning, so the text cannot end that function before its end. The bash that
     prints it runs restricted, with a PATH that names an empty folder, and defines that function without
-    running it; it must define no other function."""
+    running it; it must define no other function. Each of the 2 bash processes runs through run_bounded,
+    with the environment that environment gives, but with that PATH."""
     bash = shutil.which("bash", path=os.environ.get("PATH", os.defpath))
     if bash is None:
         raise UnreadCall("no bash on PATH")
     with tempfile.TemporaryDirectory() as name:
-        env = {"PATH": name, "HOME": name, "LC_ALL": "C"}
-        checked = subprocess.run([bash, "--norc", "--noprofile", "-n", str(script)], capture_output=True,
-                                 text=True, env=env, cwd=name, timeout=TIMEOUT)
-        if checked.returncode != 0 or checked.stderr:
-            raise UnreadCall(f"bash -n did not read {script} cleanly (exit {checked.returncode}): {checked.stderr}")
+        env = dict(environment(Path(name)), PATH=name)
+        code, _, err = run_bounded([bash, "--norc", "--noprofile", "-n", str(script)], env, Path(name))
+        if code != 0 or err:
+            raise UnreadCall(f"bash -n did not read {script} cleanly (exit {code}): {err}")
         program = 'eval "__script_body () {\n$1\n}" || exit 3\ndeclare -F\ndeclare -f __script_body\n'
-        printed = subprocess.run([bash, "--norc", "--noprofile", "-r", "-c", program, "bash",
-                                  script.read_text(encoding="utf-8")],
-                                 capture_output=True, text=True, env=env, cwd=name, timeout=TIMEOUT)
-    lines = printed.stdout.splitlines()
+        code, out, err = run_bounded([bash, "--norc", "--noprofile", "-r", "-c", program, "bash",
+                                      script.read_text(encoding="utf-8")], env, Path(name))
+    lines = out.splitlines()
     expected_start = ["declare -f __script_body", "__script_body () ", "{ "]
-    if printed.returncode != 0 or printed.stderr or lines[:3] != expected_start or lines[-1] != "}":
-        raise UnreadCall(f"bash did not print {script} as the body of 1 function (exit {printed.returncode}): "
-                         f"{printed.stderr}{printed.stdout[:200]}")
+    if code != 0 or err or lines[:3] != expected_start or lines[-1] != "}":
+        raise UnreadCall(f"bash did not print {script} as the body of 1 function (exit {code}): "
+                         f"{err}{out[:200]}")
     return lines[1:]
 
 
@@ -2099,6 +2102,43 @@ class CallCases(unittest.TestCase):
                         script_calls(canonical_script(script))
                 else:
                     self.assertEqual(script_calls(canonical_script(script)), expected)
+
+    def test_the_call_reader_starts_each_bash_in_a_session_of_its_own(self):
+        # Every process that canonical_script starts is recorded with the start_new_session it is given
+        # and the session id that the kernel gives it, read before it is reaped, and every process group
+        # that run_bounded kills is recorded too. A bash started with subprocess.run, or in the caller's
+        # session, or never killed with its group, fails here.
+        real_popen = subprocess.Popen
+        real_kill_group = kill_group
+        started = []
+        killed = []
+
+        def recording_popen(*args, **kwargs):
+            proc = real_popen(*args, **kwargs)
+            try:
+                session = os.getsid(proc.pid)
+            except ProcessLookupError:
+                session = None
+            command = args[0] if args else kwargs["args"]
+            started.append((command[0], kwargs.get("start_new_session", False), proc.pid, session))
+            return proc
+
+        def recording_kill_group(pgid: int) -> None:
+            killed.append(pgid)
+            real_kill_group(pgid)
+
+        with mock.patch.object(subprocess, "Popen", recording_popen), \
+                mock.patch.object(sys.modules[__name__], "kill_group", recording_kill_group):
+            canonical_script(DRY_RUN)
+        self.assertEqual(len(started), 2, f"canonical_script started {len(started)} processes, not 2: {started}")
+        caller = os.getsid(0)
+        for program, new_session, pid, session in started:
+            with self.subTest(pid=pid):
+                self.assertEqual(Path(program).name, "bash", f"canonical_script started {program}, not bash")
+                self.assertIs(new_session, True, f"bash {pid} was started without start_new_session=True")
+                self.assertEqual(session, pid, f"bash {pid} does not lead a session of its own (session {session}, "
+                                 f"caller's session {caller})")
+                self.assertIn(pid, killed, f"the process group of bash {pid} was not killed once it ended")
 
 
 class SignalCases(unittest.TestCase):
