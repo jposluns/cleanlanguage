@@ -1,49 +1,41 @@
 Skip the licence-name text cases on another change's texts (#299)
 
-Make the text cases of tools/test-check-licence-names.py compare the
-texts for review, PR-BODY.md and SQUASH-MSG at the repository root,
-only when the first line of SQUASH-MSG ends with the number of the
-tracked squash message, and skip them otherwise with a reason. Until
-now the cases read any such texts as those of pull request 287, which
-added the licence-name gate, and required its blocks in them, so in a
-review export of another pull request, whose own texts sit at the root,
-3 cases failed: the case for the texts for review, once for PR-BODY.md
-and once for SQUASH-MSG, and the byte comparison with
-.github/squash/287.txt. The cases did not first identify whose texts
-they read.
+Make the text cases of tools/test-check-licence-names.py identify the
+texts for review, PR-BODY.md and SQUASH-MSG at the repository root, by
+the first line of SQUASH-MSG before they compare them: they compare
+those texts when that line names this change, skip them with a reason
+when it names another change, and fail, naming what they found, when it
+names no change. Until now the cases read any such texts as those of
+pull request 287, which added the licence-name gate, and required its
+blocks in them, so in a review export of another pull request, whose own
+texts sit at the root, 3 cases failed: the case for the texts for
+review, once for PR-BODY.md and once for SQUASH-MSG, and the byte
+comparison with .github/squash/287.txt. The cases did not first identify
+whose texts they read.
 
 A new helper of RepeatedText, review_skip, gives the reason to skip a
-text for review, or none. A text that is not there is skipped as
-before, with the same message. PR-BODY.md is skipped when SQUASH-MSG is
-not there, since then no first line names the change. Both texts are
-skipped, and neither is compared, when the first line of SQUASH-MSG
-does not end with the number of the tracked squash message, its file
-name without .txt, in the form (#299). That number is read when the
-case runs, so it follows each later change that names its own squash
-message in the test file. Each message states only what the case
-found.
+text for review, or none, and a new function, squash_number, reads the
+number from the first line of a squash message or says what it found
+there instead; the paragraph on the text cases, restated below, gives
+the rule that they follow. Failing there, rather than skipping, keeps a
+damaged first line of this change's own SQUASH-MSG, such as one with a
+space after (#299) or a CR from a CRLF file, from skipping the very
+comparisons that catch the damage.
 
-The paragraph of the test docstring that states the text cases now
-states those rules, and it must be word for word the same in the
-tracked squash message, while the comment above SQUASH_TEXT keeps the
-record of an earlier change as it was merged. So this change adds
+That paragraph must be word for word the same in the tracked squash
+message, while the comment above SQUASH_TEXT keeps the record of an
+earlier change as it was merged. So this change adds
 .github/squash/299.txt, which holds this message, points SQUASH_TEXT at
 it, and names the first sentence of this message in the first row of
 BLOCKS; .github/squash/287.txt does not change. TextRules gives its
 mocked squash message the subject (#287), the number of its file name,
-so its control still compares, and it gains 2 rows, each of which fails
-on the code before this change: the first line of SQUASH-MSG ends with
-another number, and PR-BODY.md is there while SQUASH-MSG is not.
-TextRules also runs the 3 cases with its mocked squash message filed as
-.github/squash/288.txt, so the number must come from that file name:
-the cases compare both texts for review when the first line of
-SQUASH-MSG ends with (#288), and skip both, naming (#288), when it ends
-with (#287), holds (#288) before its end, or ends with (PR #288). A
-number fixed in review_skip in place of the one that it reads from the
-file name now fails the suite: 287 fails those rows, as do a number
-fixed in its third message, a test for the number anywhere in the first
-line, and a form without ( or (#; any other number fails the control on
-(#287).
+so its control still compares, and a row of TextRules can now require
+the message of each failure as well as the outcome of each case. Each
+change to review_skip or squash_number that was tried fails TextRules,
+among them a number fixed at 287 or 299 or read as the first 3
+characters of the file name, a first line split with splitlines or
+stripped of trailing whitespace, a number found anywhere in the line,
+and a first line that names no change skipped instead of failed.
 
 The gate does not change. As the rows of BLOCKS require, this message
 restates its blocks from .github/squash/287.txt. Git gets the gate's
@@ -229,36 +221,60 @@ names: the gate's docstring, the test docstring and
 SQUASH-MSG, which state every row, to match those texts. 1 requires
 SQUASH-MSG to equal .github/squash/299.txt byte for byte. Each run of
 whitespace counts as 1 space, and the backticks of PR-BODY.md are
-dropped. The 2 cases that read PR-BODY.md or SQUASH-MSG first look for
-the number of the tracked squash message, in the form (#299), at the end
-of the first line of SQUASH-MSG, and compare a text for review only when
-it is there. Otherwise each skips the text and names it, with what it
-found: the text is not there, as in CI; SQUASH-MSG is not there, so no
-first line names a change; or the first line of SQUASH-MSG ends
-otherwise, as with the texts of another pull request at the root. A case
-that reads a tracked text that is not there ends in an error. 1 case, in
-TextRules, builds no repository and runs no gate either. It requires a
-row of PARAGRAPHS to name this paragraph, and it runs those 3 cases on
-texts and rows of its own, with other line breaks in each text,
+dropped. The 2 cases that read PR-BODY.md or SQUASH-MSG first take the
+first line of SQUASH-MSG as its bytes before the first LF, or the whole
+file when it has no LF, so a CR before that LF stays in the line. That
+line names change N when it is UTF-8, holds only printable characters
+and ends with a space and (#N), N in ASCII digits with no leading 0; the
+number of this change is the name of the tracked squash message without
+.txt, read when the case runs. Each of the 2 cases compares a text for
+review when the line names this change, and skips the text and names it,
+with what it found, when the line names another change, as with the
+texts of another pull request at the root, or when the text is not
+there, as in CI. The case for PR-BODY.md fails when SQUASH-MSG is not
+there, and each case that reads a text for review fails when the first
+line names no change; the message names what it found: SQUASH-MSG is not
+there, it is empty, or its first line is empty, is not UTF-8, holds a CR
+or another character that is not printable, ends with a space or ends
+otherwise, shown as the line, or its last 80 bytes when it is longer. A
+case that reads a tracked text that is not there ends in an error. 1
+case, in TextRules, builds no repository and runs no gate either. It
+requires a row of PARAGRAPHS to name this paragraph, and it runs those 3
+cases on texts and rows of its own, with other line breaks in each text,
 backticks in PR-BODY.md and opening words in its first line. Each must
 pass on those texts as written; a case that compares a text must fail
 when a word of a block, a word inside a paragraph or the last word of a
 paragraph differs in it, when a text for review lacks a block, when
 opening words occur twice or do not start their paragraph and, for the
 tracked texts, when 2 rows have the same name; the byte comparison must
-fail when SQUASH-MSG gains 1 byte; each case must skip and name each
-text for review that is not there, and end in an error when a tracked
-text that it reads is not there, also when no text for review is there;
-and the 2 cases that read the texts for review must skip and name each
-of them, and compare neither, when the first line of SQUASH-MSG ends
-with another number, and must skip and name PR-BODY.md when SQUASH-MSG
-is not there. The number must come from the name of the tracked squash
-message, so TextRules also runs the 3 cases with that message filed
-under another number: the 2 cases that read the texts for review must
-compare both texts when the first line of SQUASH-MSG ends with that
-number, in the form above, and must skip and name each, with that
+fail when SQUASH-MSG gains 1 byte, also as a second space before the
+number; and each case must skip and name each text for review that is
+not there, and end in an error when a tracked text that it reads is not
+there, also when no text for review is there. The 2 cases that read the
+texts for review must skip and name each of them, and compare neither,
+when the first line of SQUASH-MSG ends with another number, also one
+that starts with this number or that ends a SQUASH-MSG with no LF. The
+case for PR-BODY.md must fail when SQUASH-MSG is not there, and each
+case that reads a text for review must fail when SQUASH-MSG is empty or
+ends its lines with CRLF, and when its first line is empty, is not
+UTF-8, holds a vertical tab, lacks the space before (#, gives the number
+with a leading 0 or with digits other than ASCII, ends with (PR #N),
+holds the number before its end, or ends with a space, also with
+PR-BODY.md not there and in a line of more than 80 bytes; each message
+must name what the case found. The number must come from the name of the
+tracked squash message, so TextRules also runs the 3 cases with that
+message filed under another number: the 2 cases that read the texts for
+review must compare both texts when the first line of SQUASH-MSG ends
+with that number, in the form above, must skip and name each, with that
 number, when the first line ends with the number that its other runs
-use, holds that number before its end, or ends with it in another form.
+use, and must fail when the first line holds that number before its end
+or ends with it in another form. It also runs them with that message
+filed under a number of 1, 4 and 5 digits, whose first line ends with
+that number, and each must pass. Each row that this change adds or
+changes fails on the code before this change, which compares every text
+for review that is there, but for these controls, which pass there by
+design: the texts as written, the second space before the number, the 3
+lengths of number, and the 2 rows that compare under another number.
 
 Pull request 287 also made the Agent Plugins manifest workflow and
 tools/run_all_checks.sh run the tests and the gate, and
@@ -272,51 +288,52 @@ they are, was searched for in every tools/test-*.py file:
 
     grep -c -E 'PR-BODY\.md|SQUASH-MSG|\.github/squash' tools/test-*.py
 
-Before this change it searched 43 files and found 63 matching lines in
-3 files and none in the other 40: 38 in
-tools/test-check-licence-names.py, which this change fixes; 18 in
-tools/test-release-dry-run-refs.py, which reads the root texts with no
-such check and which pull request 297 fixes, so this change leaves it
-alone; and 7 in tools/test-check-pr-text.py, paths in a tree that the
-test writes itself, which reads no root text. With this change the
-first file has 73 such lines.
+Before this change it searched 43 files and found 63 matching lines in 3
+files and none in the other 40: 38 in tools/test-check-licence-names.py,
+which this change fixes; 18 in tools/test-release-dry-run-refs.py, which
+reads the root texts with no such check and which pull request 297
+fixes, so this change leaves it alone; and 7 in
+tools/test-check-pr-text.py, paths in a tree that the test writes
+itself, which reads no root text. With this change the first file has
+117 such lines.
 
 Checks a reviewer can rerun from the repository root, with their
 expected outcomes:
 
     python3 -I tools/test-check-licence-names.py
 
-exits 0. With no PR-BODY.md or SQUASH-MSG at the root its last line is
-"OK (skipped=3)", and each skip names a text that is not there; with
-the texts of this change at the root it is "OK".
+exits 0. Its last line is "OK" with the texts of this change at the
+root, and "OK (skipped=3)" with no PR-BODY.md or SQUASH-MSG there.
 
     python3 -I tools/test-check-licence-names.py TextRules
 
-exits 0, and its last line is "OK". Each of its 2 new rows fails on
-the code before this change, and each change to review_skip named above
-fails it.
+exits 0, and its last line is "OK".
 
     python3 -I tools/check-licence-names.py
 
-exits 0, and its last line is
-"check-licence-names: checked: 59 lines in 35 files; 0 problem(s)".
+exits 0, and its last line is "check-licence-names: checked: 59 lines in
+35 files; 0 problem(s)".
 
     python3 -I tools/check-pr-text.py --squash .github/squash/299.txt
 
 exits 0, and its last line is "pr-text: 0 defect(s)".
 
-In copies of the tree, with this change and without it, this command
-was run with 4 sets of texts at the root:
+In copies of the tree, with this change and without it, this command was
+run with 4 sets of texts at the root:
 
     python3 -I tools/test-check-licence-names.py -v RepeatedText
 
-- the texts of pull request 287: with it "OK (skipped=3)", each skip
-  saying that the first line of SQUASH-MSG does not end with (#299);
-  without it "OK", the comparisons having run;
-- the texts of pull request 290: with it "OK (skipped=3)"; without it
-  "FAILED (failures=3)", the 3 failures seen in review exports;
+- the texts of pull request 298: with it "OK (skipped=3)", each skip
+  saying that the first line of SQUASH-MSG ends with (#298), not
+  (#299); without it "FAILED (failures=3)";
 - the texts of this change: with it "OK", with no skip; without it
   "FAILED (failures=3)";
-- no texts: "OK (skipped=3)" both ways, with the same messages. No
-  check of this set can fail without the change, which keeps that
-  branch as it was.
+- the texts of this change with SQUASH-MSG changed, in turn, to have a
+  space after (#299), CRLF line ends, no bytes, an empty first line, no
+  space before (#299), or 2 spaces before it: with it
+  "FAILED (failures=3)" for each of the first 5, each failure naming
+  what the case found, and "FAILED (failures=1)", the byte comparison,
+  for the last; without it "FAILED (failures=3)" for each;
+- no texts: "OK (skipped=3)" both ways, with the same messages, each
+  skip naming a text that is not there. No check of this set can fail
+  without the change, which keeps that branch as it was.
