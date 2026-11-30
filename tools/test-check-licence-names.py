@@ -226,7 +226,9 @@ design: the texts as written, also as this change's texts with the squash messag
 .github/squash/299.txt, a word of a block or of a paragraph changed in that SQUASH-MSG, the texts of
 another change named, a named symbolic link to SQUASH-MSG, and each run of the script in which the
 options after a test name, after -v or in the place of the value of -k, or an unknown option close
-to 1 of the 2, reach unittest, which main, with no parse of the options, gives every argument.
+to 1 of the 2, reach unittest, which main gives every argument. The code of main has no parser of
+the options and no TextRules.report_arguments, so there each row of the second case ends in a
+NameError, and the run of the script with the options after -- writes no line of JSON.
 
 Exit 0 when every case passes; 1 otherwise.
 """
