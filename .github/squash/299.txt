@@ -393,12 +393,17 @@ expected outcomes:
     python3 -I tools/test-check-licence-names.py
 
 exits 0, with or without texts at the root, and its last line is
-"OK (skipped=3)".
+"OK (skipped=3)" for a user that cannot read a file of mode 000; for a
+user that can read it, as root can, 1 more case skips and says so, and
+the last line is "OK (skipped=4)".
 
     python3 -I tools/test-check-licence-names.py \
       --description PR-BODY.md --squash SQUASH-MSG
 
-exits 0 with this change's texts at the root, and its last line is "OK".
+exits 0 with this change's texts at the root, and its last line is "OK"
+for a user that cannot read a file of mode 000; for a user that can
+read it, as root can, 1 more case skips and says so, and the last line
+is "OK (skipped=1)".
 
     python3 -I tools/test-check-licence-names.py TextRules
 
