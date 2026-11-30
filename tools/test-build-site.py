@@ -3500,6 +3500,31 @@ def check_check_mode(failures: list[str]) -> int:
     return ran
 
 
+def check_hosted_static_missing(failures: list[str]) -> int:
+    """In S0, with no site/downloads/SHA256SUMS hosted, a static_files entry for the plugin zip of the release, or for
+    SHA256SUMS, added alone fails --check (exit 1) with the message for a listed file that is missing."""
+    ran = 0
+    version = json.loads((REPO_ROOT / "site-src/release.json").read_text(encoding="utf-8"))["version"]
+    for entry in (f"downloads/cleanlanguage-plugin-{version}.zip", "downloads/SHA256SUMS"):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = make_root(Path(scratch))
+            if (root / "site/downloads/SHA256SUMS").exists() or (root / "site" / entry).exists():
+                failures.append(f"hosted static '{entry}': the copy is not in S0")
+                continue
+            if run(root).returncode != 0 or run(root, "--check").returncode != 0:
+                failures.append(f"hosted static '{entry}': the clean tree did not build and check")
+                continue
+            edit(root, "site-src/site.json", '"static_files": [\n', f'"static_files": [\n    {json.dumps(entry)},\n')
+            result = run(root, "--check")
+            ran += 1
+            if result.returncode == 0:
+                failures.append(f"hosted static '{entry}': --check exit 0, expected non-zero")
+            if f"  - site/{entry} is listed in static_files but missing\n" not in result.stdout:
+                failures.append(f"hosted static '{entry}': --check does not report site/{entry} is listed in "
+                                f"static_files but missing; stdout {result.stdout!r}, stderr {result.stderr!r}")
+    return ran
+
+
 def check_promotion_build(failures: list[str]) -> int:
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
@@ -4153,6 +4178,7 @@ def main() -> int:
     ran += check_verify_page_pin(failures)
     ran += check_committed_render(failures)
     ran += check_check_mode(failures)
+    ran += check_hosted_static_missing(failures)
     ran += check_promotion_build(failures)
     if failures:
         print("test-build-site: failures:")

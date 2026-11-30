@@ -28,7 +28,12 @@ What it verifies
 6. Every version-named zip file name written out on a page outside a release
    URL, such as an example download name or the file in a hash command, names
    that same version, so a page cannot send the reader looking for an old file.
-   This covers every page under ``site/``.
+   This covers every page under ``site/``. The 1 exception is an exact state
+   of check 9: the skill zip line of ``site/downloads/SHA256SUMS`` is not
+   scanned while ``release.json`` holds the zero placeholder and that file is
+   2 well-formed lines naming 1 version (the pre-tag window), since check 9
+   holds that line to the version the file names; in every other state, and
+   for every other file, the scan is as above.
 7. ``site-src/release.json``, the one source of every version string the
    generated pages show, names the same version, the tag ``v<version>``, and a
    well-formed checksum that is the zero placeholder or not close to it: a
@@ -122,6 +127,26 @@ What it verifies
    site-owned stylesheet, ``site-src/assets/site.css``, which the site does
    not have, would add a link to the page, which fails that pin, and
    SITE_CSS_PIN there pins its content.
+9. The hosted plugin side, recorded by ``site/downloads/SHA256SUMS``, is in 1
+   of 3 states (check_hosted). While that file is absent nothing is hosted
+   (S0): no ``cleanlanguage-plugin*`` file may be under ``site/downloads/``
+   and no line of ``site/_redirects`` may name ``cleanlanguage-plugin``; each
+   one present is a failure that names it. Once it is present it must be
+   exactly 2 lines in sha256sum form, ``<sha256>  cleanlanguage-<v>.zip`` and
+   then ``<sha256>  cleanlanguage-plugin-<v>.zip`` (SUMS_LINES), each ended by
+   LF; a file that is not, or cannot be read, is a failure, never S0. Then
+   the plugin zip it names is the only ``cleanlanguage-plugin*`` file under
+   ``site/downloads/`` and hashes to its line, and ``site/_redirects`` holds
+   exactly 1 line naming ``cleanlanguage-plugin``, the plugin latest line
+   ``/downloads/cleanlanguage-plugin-latest.zip
+   /downloads/cleanlanguage-plugin-<v>.zip 302``. The skill zip line names
+   the version the plugin zip line names; while ``release.json`` holds the
+   zero placeholder that is the whole rule for it (S1, the pre-tag window, in
+   which the hosted plugin side keeps the previous release); otherwise (S2,
+   published) it also names the SKILL.md version and gives the checksum
+   ``release.json`` holds. The ``static_files`` entries of the hosted files
+   are held to the files by ``tools/build-site.py --check``, and their
+   ``site/_headers`` rules by ``tools/check-headers.py``.
 
 What it does not verify
 -----------------------
@@ -161,13 +186,16 @@ Exit codes:
   3  a required file is missing or not a regular file, a required file or a
      file under ``site/`` could not be read, the first ``Version:`` line of
      SKILL.md is missing or not a bare X.Y.Z version, ``release.json`` is not
-     a JSON object, no release-asset URL was found under ``site/``, or
+     a JSON object, ``site/downloads/SHA256SUMS`` or the plugin zip it names
+     is there but is not a regular file, no release-asset URL was found
+     under ``site/``, or
      ``tools/build-site.py`` could not render the verify page's download block
      or, for any reason it refuses a build, the whole verify page
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import stat
@@ -191,6 +219,10 @@ RELEASE_URL = re.compile(
     r"(?P<tag>[^/\"\s]+)/cleanlanguage-(?P<version>[0-9][0-9.]*)\.zip(?:\.sha256)?"
 )
 ZIP_NAME = re.compile(r"cleanlanguage-(?P<version>[0-9][0-9.]*)\.zip")
+# site/downloads/SHA256SUMS as tools/set-release-links.py writes it (check 9).
+SUMS_LINES = re.compile(r"([0-9a-f]{64})  cleanlanguage-([0-9]+\.[0-9]+\.[0-9]+)\.zip\n"
+                        r"([0-9a-f]{64})  cleanlanguage-plugin-([0-9]+\.[0-9]+\.[0-9]+)\.zip\n")
+PLUGIN_LATEST = "/downloads/cleanlanguage-plugin-latest.zip"
 SKILL_VERSION = re.compile(r"^Version:[ \t]*([0-9]+\.[0-9]+\.[0-9]+)[ \t]*$", re.M)
 VERSION_LINE = re.compile(r"^Version:[^\n]*", re.M)
 # The verify page's checksum element exactly as tools/build-site.py writes it (the template's
@@ -292,6 +324,10 @@ def main() -> int:
         return found_paths
 
     site_paths = collect_site_files(SITE_ROOT)
+    sums_path = SITE_ROOT / "downloads" / "SHA256SUMS"
+    # Check 6's findings in site/downloads/SHA256SUMS, kept apart: check 9 says whether its exact pre-tag
+    # window state exempts them.
+    sums_names: list[str] = []
 
     for path in sorted(site_paths):
         if path.suffix not in {".html", ""} or path.name.startswith("."):
@@ -324,7 +360,7 @@ def main() -> int:
             if any(start <= name.start() and name.end() <= end for start, end in url_spans):
                 continue
             if name.group("version") != expected:
-                problems.append(
+                (sums_names if path == sums_path else problems).append(
                     f"{relative} names the file cleanlanguage-{name.group('version')}.zip, "
                     f"but SKILL.md says {expected}"
                 )
@@ -373,6 +409,10 @@ def main() -> int:
 
     source_problems, placeholder, near, staged = check_release_source(expected, redirects)
     problems += source_problems
+    hosted_problems, window = check_hosted(expected, redirects, site_paths, placeholder)
+    problems += hosted_problems
+    if not window:
+        problems += sums_names
 
     if problems:
         print("Release link problems found:")
@@ -497,6 +537,95 @@ def check_release_source(expected: str, redirects: str) -> tuple[list[str], bool
                 problems.append(f"{relative} shows a checksum other than site-src/release.json")
     near = isinstance(checksum, str) and bool(SHA256.match(checksum)) and near_placeholder(checksum)
     return problems, checksum == PLACEHOLDER, near, staged
+
+
+def check_hosted(expected: str, redirects: str, site_paths: list[Path],
+                 placeholder: bool) -> tuple[list[str], bool]:
+    """Check 9: the hosted plugin side, recorded by site/downloads/SHA256SUMS, in its state S0, S1 or S2. Returns the
+    problems found, and whether the pre-tag window holds exactly (release.json holds the zero placeholder and
+    SHA256SUMS is 2 well-formed lines naming 1 version), which exempts SHA256SUMS from check 6."""
+    import json
+
+    downloads = SITE_ROOT / "downloads"
+    sums_path = downloads / "SHA256SUMS"
+    plugins = sorted(path.name for path in site_paths
+                     if path.parent == downloads and path.name.startswith("cleanlanguage-plugin"))
+    plugin_lines = [line for line in redirects.split("\n") if "cleanlanguage-plugin" in line]
+    problems: list[str] = []
+    try:
+        info = os.lstat(sums_path)
+    except FileNotFoundError:
+        # S0: nothing is hosted, so no part of the plugin side may be present.
+        for name in plugins:
+            problems.append(f"site/downloads/{name} is hosted, but site/downloads/SHA256SUMS, the record of the "
+                            "hosted plugin zip, is absent")
+        for line in plugin_lines:
+            problems.append(f"site/_redirects holds the plugin line {line!r}, but site/downloads/SHA256SUMS, the "
+                            "record of the hosted plugin zip, is absent")
+        return problems, False
+    except OSError as error:
+        die(f"site/downloads/SHA256SUMS could not be read: {error}")
+    if not stat.S_ISREG(info.st_mode):
+        die("site/downloads/SHA256SUMS is not a regular file")
+    # Read as bytes, not as text, so a CR before an LF is kept and refused, never translated away.
+    try:
+        text = sums_path.read_bytes().decode("utf-8", errors="strict")
+    except (OSError, UnicodeError) as error:
+        die(f"site/downloads/SHA256SUMS could not be read: {error}")
+    match = SUMS_LINES.fullmatch(text)
+    if match is None:
+        problems.append("site/downloads/SHA256SUMS is not 2 lines in sha256sum form, '<sha256>  "
+                        "cleanlanguage-<version>.zip' and then '<sha256>  cleanlanguage-plugin-<version>.zip'")
+        return problems, False
+    skill_sum, skill_version, plugin_sum, hosted = match.groups()
+    zip_name = f"cleanlanguage-plugin-{hosted}.zip"
+    # S1 and S2: the skill line names the version the file names.
+    if skill_version != hosted:
+        problems.append(f"site/downloads/SHA256SUMS names the skill zip of version {skill_version} and the plugin "
+                        f"zip of version {hosted}; both lines must name the hosted version")
+    if not placeholder:
+        # S2: release.json holds a published checksum, so the skill line names the SKILL.md version and gives it.
+        if skill_version != expected:
+            problems.append(f"site/downloads/SHA256SUMS names the skill zip of version {skill_version}, but SKILL.md "
+                            f"says {expected} and site-src/release.json holds a published checksum")
+        try:
+            published = json.loads(RELEASE_JSON.read_text(encoding="utf-8", errors="strict")).get("checksum")
+        except (OSError, UnicodeError, ValueError, AttributeError):
+            published = None  # check 7 reports a release.json it cannot read
+        if isinstance(published, str) and SHA256.match(published) and skill_sum != published:
+            problems.append(f"site/downloads/SHA256SUMS gives the skill zip the digest {skill_sum}, but "
+                            f"site-src/release.json holds the published checksum {published}")
+    if zip_name not in plugins:
+        problems.append(f"site/downloads/{zip_name}, the plugin zip that site/downloads/SHA256SUMS names, is not "
+                        "hosted")
+    else:
+        zip_path = downloads / zip_name
+        try:
+            zip_info = os.lstat(zip_path)
+        except OSError as error:
+            die(f"site/downloads/{zip_name} could not be read: {error}")
+        if not stat.S_ISREG(zip_info.st_mode):
+            die(f"site/downloads/{zip_name} is not a regular file")
+        try:
+            digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+        except OSError as error:
+            die(f"site/downloads/{zip_name} could not be read: {error}")
+        if digest != plugin_sum:
+            problems.append(f"site/downloads/{zip_name} hashes to {digest}, but site/downloads/SHA256SUMS gives "
+                            f"{plugin_sum}")
+    for name in plugins:
+        if name != zip_name:
+            problems.append(f"site/downloads/{name} is hosted, but site/downloads/SHA256SUMS names {zip_name}")
+    latest = f"{PLUGIN_LATEST} /downloads/{zip_name} 302"
+    if latest not in plugin_lines:
+        problems.append(f"site/_redirects does not hold the plugin latest line {latest!r}")
+    for line in plugin_lines:
+        if line != latest:
+            problems.append(f"site/_redirects holds the plugin line {line!r}, but site/downloads/SHA256SUMS names "
+                            f"{zip_name}")
+    if plugin_lines.count(latest) > 1:
+        problems.append(f"site/_redirects holds the plugin latest line {plugin_lines.count(latest)} times")
+    return problems, placeholder and skill_version == hosted
 
 
 def near_placeholder(checksum: str) -> bool:

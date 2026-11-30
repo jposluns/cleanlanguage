@@ -562,7 +562,9 @@ CALL_FORMS = (
     ("view", "gh", ("release", "view", "<TAG>", "--json", "assets", "--jq", ".assets[].name"), "read"),
     ("download", "gh", ("release", "download", "<TAG>", "--dir", "<DIR>", "--clobber",
                         "--pattern", "cleanlanguage.zip", "--pattern", "cleanlanguage.zip.sha256",
-                        "--pattern", "cleanlanguage-<VERSION>.zip", "--pattern", "cleanlanguage-<VERSION>.zip.sha256"),
+                        "--pattern", "cleanlanguage-<VERSION>.zip", "--pattern", "cleanlanguage-<VERSION>.zip.sha256",
+                        "--pattern", "cleanlanguage-plugin-<VERSION>.zip",
+                        "--pattern", "cleanlanguage-plugin-<VERSION>.zip.sha256", "--pattern", "SHA256SUMS"),
      "read"),
     ("tag", "git", ("tag", "<TAG>", "<COMMIT>"), "tag"),
     ("push", "git", ("push", "origin", "refs/tags/<TAG>"), "push"),
@@ -570,7 +572,9 @@ CALL_FORMS = (
     ("push-force", "git", ("push", "--force", "origin", "refs/tags/<TAG>"), "push"),
     ("create", "gh", ("release", "create", "<TAG>", "--verify-tag", "dist/cleanlanguage.zip",
                       "dist/cleanlanguage.zip.sha256", "dist/cleanlanguage-<VERSION>.zip",
-                      "dist/cleanlanguage-<VERSION>.zip.sha256", "--title", "Clean Language <TAG>",
+                      "dist/cleanlanguage-<VERSION>.zip.sha256", "dist/cleanlanguage-plugin-<VERSION>.zip",
+                      "dist/cleanlanguage-plugin-<VERSION>.zip.sha256", "dist/SHA256SUMS",
+                      "--title", "Clean Language <TAG>",
                       "--generate-notes"), "create"),
 )
 # The slots of the templates. No slot pattern matches a text that starts
@@ -690,12 +694,19 @@ with open(os.path.join(STATE, "release.log"), "a", encoding="utf-8") as log:
     log.write(json.dumps([ARGS[1], ARGS[2:]]) + "\\n")
 VERSION = os.environ.get("VERSION", "")
 ASSETS = ["cleanlanguage.zip", "cleanlanguage.zip.sha256",
-          "cleanlanguage-" + VERSION + ".zip", "cleanlanguage-" + VERSION + ".zip.sha256"]
+          "cleanlanguage-" + VERSION + ".zip", "cleanlanguage-" + VERSION + ".zip.sha256",
+          "cleanlanguage-plugin-" + VERSION + ".zip", "cleanlanguage-plugin-" + VERSION + ".zip.sha256",
+          "SHA256SUMS"]
 # The state file "missing" names assets the published release lacks,
 # "corrupt" names zips whose published bytes no longer match their manifest,
 # and "differ" names zips published with other bytes and a manifest that
 # matches them, so the two zips differ while each manifest stays valid.
+# SHA256SUMS is the 2 versioned manifests joined, the skill zip's first;
+# the state file "sums" set to "swapped" publishes them in the other order,
+# and set to "stable" publishes the stable zip's manifest in place of the
+# skill zip's versioned one.
 MISSING = read("missing").split()
+SUMS = read("sums")
 # "extra" is a count of further assets listed after the
 # required ones. Each name is about 200 bytes, so 1000 of them overflow a
 # 64 KiB pipe buffer many times over and a reader that exits on its first
@@ -708,14 +719,25 @@ if ROW == "view":
     sys.exit(0)
 if ROW == "download":
     target = ARGS[ARGS.index("--dir") + 1]
+    lines = {}
     for asset in ASSETS:
+        if asset == "SHA256SUMS":
+            continue
         zip_name = asset[: -len(".sha256")] if asset.endswith(".sha256") else asset
         data = b"published zip bytes" + (b" differ" if zip_name in DIFFER else b"")
         with open(os.path.join(target, asset), "wb") as handle:
             if asset.endswith(".sha256"):
-                handle.write((hashlib.sha256(data).hexdigest() + "  " + zip_name + "\\n").encode("utf-8"))
+                lines[zip_name] = (hashlib.sha256(data).hexdigest() + "  " + zip_name + "\\n").encode("utf-8")
+                handle.write(lines[zip_name])
             else:
                 handle.write(data + (b" altered" if asset in CORRUPT else b""))
+    sums = [lines["cleanlanguage-" + VERSION + ".zip"], lines["cleanlanguage-plugin-" + VERSION + ".zip"]]
+    if SUMS == "swapped":
+        sums.reverse()
+    elif SUMS == "stable":
+        sums[0] = lines["cleanlanguage.zip"]
+    with open(os.path.join(target, "SHA256SUMS"), "wb") as handle:
+        handle.write(b"".join(sums))
     sys.exit(0)
 if ROW == "create":
     # The release creation is appended to gh_writes, whatever the call log
@@ -1365,7 +1387,7 @@ SUPERSEDED_PHRASES = ("latest release", "older release", "to the maintainer")
 # Per step: the remedy lines the note follows (an echo line that names a
 # corrective new version, or the OLDER_TAG_ECHO or TAG_GONE_ECHO line) and
 # the prints of the note. Pinned so the probe cannot pass empty.
-SUPERSEDED_SITES = {DETERMINE: (4, 3), PUBLISH: (9, 8)}
+SUPERSEDED_SITES = {DETERMINE: (4, 3), PUBLISH: (11, 10)}
 # A command name, or a file name, path or archive the advice must not carry.
 ADVICE_NAMES_A_PROCEDURE = re.compile(
     r"\b(gh|git|sha256sum|cmp|unzip|zip|curl)\b|\.(zip|sha256|md|ya?ml)\b|/|--")
@@ -2049,7 +2071,9 @@ TAG_PUSH_CHECK = (
 # slot, and a slot with text after its pattern.
 RELEASES_PATH = "repos/jposluns/cleanlanguage/releases"
 DOWNLOAD_PATTERNS = ["--pattern", "cleanlanguage.zip", "--pattern", "cleanlanguage.zip.sha256",
-                     "--pattern", "cleanlanguage-1.0.15.zip", "--pattern", "cleanlanguage-1.0.15.zip.sha256"]
+                     "--pattern", "cleanlanguage-1.0.15.zip", "--pattern", "cleanlanguage-1.0.15.zip.sha256",
+                     "--pattern", "cleanlanguage-plugin-1.0.15.zip",
+                     "--pattern", "cleanlanguage-plugin-1.0.15.zip.sha256", "--pattern", "SHA256SUMS"]
 OFF_TABLE_CALLS = (
     ("a git option before tag", VCS, ["-c", "user.name=x", "tag", "v1.0.15", COMMIT]),
     ("git --attr-source before tag", VCS, ["--attr-source", "HEAD", "tag", "v1.0.15", COMMIT]),
@@ -2211,7 +2235,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
     def test_a_long_asset_list_never_reads_a_present_asset_as_missing(self):
         # grep -q exits on its first match, so a printf
         # pipe into it took SIGPIPE (141) on a long asset list, and pipefail
-        # then reported a present asset as missing. Here the four required
+        # then reported a present asset as missing. Here the seven required
         # assets come first and 1000 long names follow them.
         self.published()
         self.set_state(extra="1000")
@@ -2237,7 +2261,8 @@ class ImmutableReleaseTest(WorkflowStepTest):
         self.assert_no_mutation(self.calls())
 
     def test_checksum_mismatch_names_a_corrective_new_version_not_the_force_input(self):
-        # For each of the 2 zips, each checked by its own line.
+        # For each of the 2 skill zips, each checked by its own line; the
+        # plugin zip has a case of its own below.
         for zip_name in ("cleanlanguage.zip", "cleanlanguage-1.0.15.zip"):
             with self.subTest(zip_name):
                 self.reset_calls()
@@ -2268,6 +2293,49 @@ class ImmutableReleaseTest(WorkflowStepTest):
                 self.assertIn("This workflow never republishes a published release; cut a corrective new version", err)
                 self.assert_superseded_advice(err)
                 self.assertNotIn("force", err)
+                self.assertNotIn("kept its assets", out)
+                self.assert_no_mutation(self.calls())
+
+    def test_missing_plugin_asset_or_sums_is_named(self):
+        # Each of the 3 assets the plugin release adds is required on a re-run.
+        for asset in ("cleanlanguage-plugin-1.0.15.zip", "cleanlanguage-plugin-1.0.15.zip.sha256", "SHA256SUMS"):
+            with self.subTest(asset):
+                self.reset_calls()
+                self.published()
+                self.set_state(missing=asset)
+                code, out, err = self.run_step(PUBLISH)
+                self.assertEqual(code, 1, err)
+                self.assertIn("is missing the asset " + asset + ".", err)
+                self.assertIn("cannot be completed in place; cut a corrective new version", err)
+                self.assertNotIn("kept its assets", out)
+                self.assert_no_mutation(self.calls())
+
+    def test_plugin_checksum_mismatch_is_refused(self):
+        self.published()
+        self.set_state(corrupt="cleanlanguage-plugin-1.0.15.zip")
+        code, out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 1, err)
+        self.assertIn("Published cleanlanguage-plugin-1.0.15.zip (", err)
+        self.assertIn("does not match its published checksum", err)
+        self.assertIn("fails verification against its own published checksums", err)
+        self.assertNotIn("kept its assets", out)
+        self.assert_no_mutation(self.calls())
+
+    def test_sums_that_disagree_with_the_manifests_are_refused(self):
+        # Each manifest is valid, but SHA256SUMS lists them in the other
+        # order, or lists the stable zip in place of the versioned one.
+        for sums in ("swapped", "stable"):
+            with self.subTest(sums):
+                self.reset_calls()
+                self.published()
+                self.set_state(sums=sums)
+                code, out, err = self.run_step(PUBLISH)
+                self.assertEqual(code, 1, err)
+                self.assertNotIn("does not match its published checksum", err)
+                self.assertIn("The published SHA256SUMS of v1.0.15 is not exactly the 2 versioned published checksums.",
+                              err)
+                self.assertIn("cut a corrective new version", err)
+                self.assert_superseded_advice(err)
                 self.assertNotIn("kept its assets", out)
                 self.assert_no_mutation(self.calls())
 
@@ -2311,10 +2379,11 @@ class ImmutableReleaseTest(WorkflowStepTest):
         # the behavioural pins above fail without the change. The publish
         # step prints the note after, in order from 0: the not-immutable
         # remedy, the day-mismatch remedy, the tag-gone remedy, the older-tag
-        # advice, the missing-asset remedy, the two checksum remedies and the
-        # differing-zips remedy; site 2 and site 5 are dropped here.
+        # advice, the missing-asset remedy, the three checksum remedies, the
+        # SHA256SUMS remedy and the differing-zips remedy; site 2 and site 5
+        # are dropped here.
         script = step_script(PUBLISH)
-        self.assertEqual(script.count(SUPERSEDED_ECHO), 8)
+        self.assertEqual(script.count(SUPERSEDED_ECHO), 10)
         self.published(remote_tag="")
         code, _out, err = self.run_step(PUBLISH, replace_nth(script, SUPERSEDED_ECHO, 2, ":"))
         self.assertEqual(code, 1, err)
@@ -2339,7 +2408,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         # The 2 tag-gone lines print TAG_GONE_ADVICE from
         # the job env, so this count excludes them; the job env values are
         # pinned by test_the_older_tag_advice_and_the_tag_gone_text_each_have_one_source.
-        self.assertEqual(len(remedies), 9, remedies)
+        self.assertEqual(len(remedies), 11, remedies)
         for value in (job_env()["OLDER_TAG_ADVICE"], job_env()["TAG_GONE_ADVICE"],
                       job_env()["SUPERSEDED_RELEASE_ADVICE"]):
             self.assertIn("corrective new version", value)
@@ -2797,7 +2866,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         self.assertEqual(problems_superseded_advice(WF), [])
         self.assertEqual(job_env()["SUPERSEDED_RELEASE_ADVICE"], SUPERSEDED_RELEASE_ADVICE)
         self.assertEqual(WORKFLOW_TEXT.count(SUPERSEDED_RELEASE_ADVICE), 2)
-        self.assertEqual(WORKFLOW_TEXT.count(SUPERSEDED_ECHO), 11)
+        self.assertEqual(WORKFLOW_TEXT.count(SUPERSEDED_ECHO), 13)
         for name, (_remedies, prints) in SUPERSEDED_SITES.items():
             with self.subTest(name):
                 script = step_script(name)
@@ -3440,8 +3509,8 @@ class MutationTest(unittest.TestCase):
     def test_a_note_dropped_from_one_remedy_is_caught(self):
         # Row 88: each print of the note replaced in turn by the no-op :,
         # whole-line sites and inline sites alike.
-        self.assertEqual(WORKFLOW_TEXT.count(SUPERSEDED_ECHO), 11)
-        for k in range(11):
+        self.assertEqual(WORKFLOW_TEXT.count(SUPERSEDED_ECHO), 13)
+        for k in range(13):
             with self.subTest(site=k):
                 wf = Workflow(replace_nth(WORKFLOW_TEXT, SUPERSEDED_ECHO, k, ":"))
                 self.assertNamed(wf, "followed by 0 prints of SUPERSEDED_RELEASE_ADVICE", "not the pinned")
@@ -3473,7 +3542,7 @@ class MutationTest(unittest.TestCase):
         anchor = ("              echo \"::error::Release ${RELEASE_TAG} is published, but its immutable field"
                   " could not be read back.\" >" + chr(38) + "2\n")
         wf = self.mutated(anchor, anchor + "              " + SUPERSEDED_ECHO + "\n")
-        self.assertNamed(wf, "1 times outside a remedy block", "9 times, not the pinned 8")
+        self.assertNamed(wf, "1 times outside a remedy block", "11 times, not the pinned 10")
 
     def test_a_changed_or_dropped_note_declaration_is_caught(self):
         env_line = "      SUPERSEDED_RELEASE_ADVICE: \"" + SUPERSEDED_RELEASE_ADVICE + "\"\n"

@@ -69,6 +69,22 @@ What it verifies
 4. No rule sets or detaches ``X-Content-Type-Options``, ``Referrer-Policy`` or
    ``Strict-Transport-Security``. Cloudflare sends the first 2 by default and the
    zone sends HSTS, so a line here would duplicate or remove them.
+7. The 2 rules that ``tools/set-release-links.py`` owns (owned_rule) are
+   present exactly when the file each names is hosted under
+   ``site/downloads/``. For each hosted ``cleanlanguage-plugin-<v>.zip`` the
+   rule ``/downloads/cleanlanguage-plugin-<v>.zip`` is exactly
+   ``Content-Type: application/zip``, ``Content-Disposition: attachment;
+   filename="cleanlanguage-plugin-<v>.zip"``, ``X-Robots-Tag: noindex`` and
+   ``Cache-Control: `` followed by ``LONG_CACHE``, in that order; while
+   ``SHA256SUMS`` is hosted the rule ``/downloads/SHA256SUMS`` is exactly
+   ``Content-Type: text/plain; charset=utf-8``, ``X-Robots-Tag: noindex``
+   and ``Cache-Control: `` followed by ``SHORT_CACHE``, in that order. A rule
+   whose pattern is ``/downloads/SHA256SUMS`` or starts with
+   ``/downloads/cleanlanguage-plugin`` for a file that is not hosted fails,
+   so while nothing is hosted neither rule may be present. The paths are
+   exact and the values compare exactly, so no ``*``, ``:splat`` or other
+   placeholder can stand in either, and neither rule may name any of the 4
+   headers of check 2.
 
 Header names compare without regard to case, as HTTP defines them. A value
 compares exactly, after the ASCII spaces between the colon and the value are
@@ -95,12 +111,16 @@ only fail closed.
 Exit codes:
   0  every check passes
   1  one or more checks fail; each problem is listed
-  3  site/_headers could not be read or holds a malformed line
+  3  site/_headers could not be read or holds a malformed line, or
+     site/downloads/ could not be listed or holds SHA256SUMS or a plugin zip
+     that is not a regular file
 """
 
 from __future__ import annotations
 
+import os
 import re
+import stat
 import sys
 import unicodedata
 from pathlib import Path
@@ -138,6 +158,25 @@ DRAFT_RULE = [
     ("set", "content-security-policy", DRAFT_CSP),
     ("set", "x-robots-tag", "noindex"),
 ]
+
+# Check 7: the Cache-Control values of the 2 rules tools/set-release-links.py owns, in the form of the other
+# Cache-Control lines of site/_headers: a year and immutable for the version-named plugin zip, 5 minutes for SHA256SUMS.
+LONG_CACHE = "public, max-age=31536000, immutable"
+SHORT_CACHE = "public, max-age=300"
+PLUGIN_ZIP = re.compile(r"cleanlanguage-plugin-[0-9]+\.[0-9]+\.[0-9]+\.zip")
+OWNED_PATTERN = re.compile(r"/downloads/(?:SHA256SUMS|cleanlanguage-plugin.*)")
+
+
+def owned_rule(name: str) -> list[tuple[str, str, str]]:
+    """Check 7: (kind, header name in lower case, value) of each line of the rule for the hosted file name, in
+    order."""
+    if name == "SHA256SUMS":
+        return [("set", "content-type", "text/plain; charset=utf-8"), ("set", "x-robots-tag", "noindex"),
+                ("set", "cache-control", SHORT_CACHE)]
+    return [("set", "content-type", "application/zip"),
+            ("set", "content-disposition", f'attachment; filename="{name}"'),
+            ("set", "x-robots-tag", "noindex"), ("set", "cache-control", LONG_CACHE)]
+
 
 TOKEN = r"[!#$%&'*+.^_`|~0-9A-Za-z-]+"
 HEADER_LINE = re.compile(rf"^({TOKEN}): *(.*)$")
@@ -269,8 +308,52 @@ def robots_rule(entries: list[tuple[int, str, str, str, str | None]]) -> list[st
     return problems
 
 
-def check(entries: list[tuple[int, str, str, str, str | None]]) -> list[str]:
+def hosted_files() -> set[str]:
+    """Check 7: the names under site/downloads/ that an owned rule answers for, SHA256SUMS and each version-named
+    plugin zip. A folder that cannot be listed, or such a name that is not a regular file, fails closed (exit 3)."""
+    downloads = HEADERS.parent / "downloads"
+    try:
+        entries = list(os.scandir(downloads))
+    except FileNotFoundError:
+        return set()
+    except OSError as error:
+        die(f"site/downloads could not be listed: {error}")
+    hosted = set()
+    for entry in entries:
+        if entry.name == "SHA256SUMS" or PLUGIN_ZIP.fullmatch(entry.name):
+            try:
+                mode = os.lstat(entry.path).st_mode
+            except OSError as error:
+                die(f"site/downloads/{entry.name} could not be read: {error}")
+            if not stat.S_ISREG(mode):
+                die(f"site/downloads/{entry.name} is not a regular file")
+            hosted.add(entry.name)
+    return hosted
+
+
+def owned_rules(entries: list[tuple[int, str, str, str, str | None]], hosted: set[str]) -> list[str]:
+    """Check 7: each owned rule is present, exactly, when its file is hosted, and absent when it is not."""
+    problems = []
+    for name in sorted(hosted):
+        pattern = f"/downloads/{name}"
+        mine = [entry for entry in entries if entry[1] == pattern]
+        shape = [(kind, found.lower(), value) for _, _, kind, found, value in mine]
+        if not mine:
+            problems.append(f"site/downloads/{name} is hosted, but site/_headers has no {pattern} rule.")
+        elif shape != owned_rule(name):
+            lines = ", ".join(str(entry[0]) for entry in mine)
+            wanted = ", ".join(f"'{found}: {value}'" for _, found, value in owned_rule(name))
+            problems.append(f"the {pattern} rule (lines {lines}) must be exactly {wanted}, in that order "
+                            "(header names in any case), and nothing else.")
+    for pattern in dict.fromkeys(entry[1] for entry in entries):
+        if OWNED_PATTERN.fullmatch(pattern) and pattern[len("/downloads/"):] not in hosted:
+            problems.append(f"site/_headers has a {pattern} rule, but no such file is hosted under site/downloads/.")
+    return problems
+
+
+def check(entries: list[tuple[int, str, str, str, str | None]], hosted: set[str] | None = None) -> list[str]:
     allowed, problems = draft_rule(entries)
+    problems += owned_rules(entries, hosted if hosted is not None else set())
     problems += robots_rule(entries)
     for name in FORBIDDEN:
         for number, pattern, kind, found, _ in entries:
@@ -308,7 +391,7 @@ def main() -> int:
         text = HEADERS.read_bytes().decode("utf-8", errors="strict")
     except (OSError, UnicodeError) as error:
         die(f"site/_headers could not be read: {error}")
-    problems = check(parse(text))
+    problems = check(parse(text), hosted_files())
     if problems:
         print("site/_headers problems found:")
         for problem in problems:

@@ -11,8 +11,11 @@ mark or whitespace other than the ASCII space; a carriage return at the end of
 the file with no line feed after it; a trailing space; an indented URL or path;
 a first-column line that is not a URL pattern, such as a header written without
 its indent; a header name that is not an HTTP token; invalid UTF-8; and an
-unreadable file. The last test runs the gate on the repository's own
-``site/_headers``. The tests run offline with the standard library.
+unreadable file. The test of HeadersGateTest that runs the gate on the
+repository's own ``site/_headers`` comes last in that class. OwnedRulesTest
+pins check 7 in both directions, each owned rule required while its file is
+hosted under ``site/downloads/`` and refused while it is not, and the state
+with nothing hosted. The tests run offline with the standard library.
 """
 
 from __future__ import annotations
@@ -553,6 +556,115 @@ class DraftRuleTest(unittest.TestCase):
         csp = next(line for line in GOOD_LINES if "Content-Security-Policy" in line)
         lines = [line for line in GOOD_LINES if line != csp] + DRAFT_LINES
         self.expect_fail(lines, "the /* rule sets Content-Security-Policy 0 times")
+
+
+PLUGIN = "cleanlanguage-plugin-1.0.15.zip"
+PLUGIN_LINES = [
+    "",
+    f"/downloads/{PLUGIN}",
+    "  Content-Type: application/zip",
+    f'  Content-Disposition: attachment; filename="{PLUGIN}"',
+    "  X-Robots-Tag: noindex",
+    "  Cache-Control: public, max-age=31536000, immutable",
+]
+SUMS_LINES = [
+    "",
+    "/downloads/SHA256SUMS",
+    "  Content-Type: text/plain; charset=utf-8",
+    "  X-Robots-Tag: noindex",
+    "  Cache-Control: public, max-age=300",
+]
+
+
+class OwnedRulesTest(unittest.TestCase):
+    """Check 7: each rule that tools/set-release-links.py owns is present, exactly, when its file is hosted under
+    site/downloads/, and absent when it is not; while nothing is hosted (S0) neither is present."""
+
+    setUp = HeadersGateTest.setUp
+    tearDown = HeadersGateTest.tearDown
+    run_gate = HeadersGateTest.run_gate
+    run_bytes = HeadersGateTest.run_bytes
+    expect_fail = HeadersGateTest.expect_fail
+
+    def host(self, *names):
+        downloads = gate.HEADERS.parent / "downloads"
+        downloads.mkdir(exist_ok=True)
+        for name in names:
+            (downloads / name).write_bytes(b"hosted\n")
+
+    def test_s0_nothing_hosted_and_no_owned_rule_passes(self):
+        self.assertFalse((gate.HEADERS.parent / "downloads").exists())
+        code, text = self.run_gate(GOOD_LINES)
+        self.assertEqual(code, 0, text)
+
+    def test_both_rules_for_both_hosted_files_pass(self):
+        self.host(PLUGIN, "SHA256SUMS")
+        code, text = self.run_gate(GOOD_LINES + PLUGIN_LINES + SUMS_LINES)
+        self.assertEqual(code, 0, text)
+
+    def test_a_hosted_file_without_its_rule_fails(self):
+        self.host(PLUGIN, "SHA256SUMS")
+        self.expect_fail(GOOD_LINES + SUMS_LINES,
+                         f"site/downloads/{PLUGIN} is hosted, but site/_headers has no /downloads/{PLUGIN} rule.")
+        self.expect_fail(GOOD_LINES + PLUGIN_LINES,
+                         "site/downloads/SHA256SUMS is hosted, but site/_headers has no /downloads/SHA256SUMS rule.")
+
+    def test_a_rule_without_its_hosted_file_fails(self):
+        # S0 and the converse direction: either owned rule with nothing hosted fails, naming its pattern.
+        for lines, pattern in ((PLUGIN_LINES, f"/downloads/{PLUGIN}"), (SUMS_LINES, "/downloads/SHA256SUMS")):
+            with self.subTest(pattern=pattern):
+                self.expect_fail(GOOD_LINES + lines,
+                                 f"site/_headers has a {pattern} rule, but no such file is hosted under site/downloads/.")
+
+    def test_a_rule_for_another_version_or_a_placeholder_fails(self):
+        self.host(PLUGIN, "SHA256SUMS")
+        for pattern in ("/downloads/cleanlanguage-plugin-1.0.14.zip", "/downloads/cleanlanguage-plugin-*",
+                        "/downloads/cleanlanguage-plugin-:version.zip"):
+            with self.subTest(pattern=pattern):
+                lines = [pattern if line == f"/downloads/{PLUGIN}" else line for line in PLUGIN_LINES]
+                self.expect_fail(GOOD_LINES + lines + SUMS_LINES,
+                                 f"site/_headers has a {pattern} rule, but no such file is hosted")
+
+    def test_a_rule_with_another_line_fails(self):
+        self.host(PLUGIN, "SHA256SUMS")
+        cases = [
+            (PLUGIN_LINES, 2, "  Content-Type: application/octet-stream"),
+            (PLUGIN_LINES, 3, '  Content-Disposition: attachment; filename=":splat"'),
+            (PLUGIN_LINES, 4, "  X-Robots-Tag: all"),
+            (PLUGIN_LINES, 5, "  Cache-Control: public, max-age=300"),
+            (SUMS_LINES, 2, "  Content-Type: text/plain"),
+            (SUMS_LINES, 4, "  Cache-Control: public, max-age=31536000, immutable"),
+        ]
+        for rule, index, line in cases:
+            with self.subTest(line=line):
+                changed = list(rule)
+                changed[index] = line
+                lines = GOOD_LINES + (changed + SUMS_LINES if rule is PLUGIN_LINES else PLUGIN_LINES + changed)
+                self.expect_fail(lines, f"the {rule[1]} rule (lines ")
+
+    def test_a_rule_with_an_extra_or_missing_line_or_order_fails(self):
+        self.host(PLUGIN, "SHA256SUMS")
+        # The extra line sets X-Download-Options, a header no check but check 7 refuses: not one of the 4 headers of
+        # check 2, not one of the 3 of check 4 and not X-Robots-Tag, so check 7's message is the only problem.
+        with self.subTest(extra="X-Download-Options"):
+            code, text = self.run_gate(GOOD_LINES + PLUGIN_LINES + ["  X-Download-Options: noopen"] + SUMS_LINES)
+            first = len(GOOD_LINES) + 3
+            self.assertEqual(code, 1, text)
+            self.assertEqual(text, (
+                "site/_headers problems found:\n"
+                f"  - the /downloads/{PLUGIN} rule (lines {', '.join(str(n) for n in range(first, first + 5))}) must "
+                f"be exactly 'content-type: application/zip', 'content-disposition: attachment; filename=\"{PLUGIN}\"', "
+                "'x-robots-tag: noindex', 'cache-control: public, max-age=31536000, immutable', in that order (header "
+                "names in any case), and nothing else.\n"))
+        swapped = list(SUMS_LINES)
+        swapped[2], swapped[3] = swapped[3], swapped[2]
+        for lines in (PLUGIN_LINES[:-1] + SUMS_LINES, PLUGIN_LINES + swapped, PLUGIN_LINES + SUMS_LINES + SUMS_LINES):
+            with self.subTest(lines=lines):
+                self.expect_fail(GOOD_LINES + lines, "rule (lines ")
+
+    def test_a_hosted_name_that_is_not_a_regular_file_fails_closed(self):
+        (gate.HEADERS.parent / "downloads" / "SHA256SUMS").mkdir(parents=True)
+        self.expect_fail(GOOD_LINES, "check-headers: site/downloads/SHA256SUMS is not a regular file", code=3)
 
 
 if __name__ == "__main__":

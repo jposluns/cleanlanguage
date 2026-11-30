@@ -20,7 +20,16 @@ in LOGOS, after every line the writer wrote before them. They also pin that
 every rule of the committed ``site/_redirects`` keeps the closed form that the
 docstring of RedirectHopTest states, and that no scanned file names an old
 name of a portable instructions file outside the redirect rule that answers
-for it. They run
+for it. They pin the hosted plugin side (HostedPluginTest, check 9 of the
+gate): each of its 3 states, nothing hosted, the pre-tag window and
+published, and each failure each state names; and the writer's side of it,
+which writes no plugin output while nothing is hosted, keeps the hosted
+version in the pre-tag window and, without ``--plugin-checksum``, after
+publication, flips it with ``--plugin-checksum``, refuses a missing or
+different hosted zip, a ``--plugin-checksum`` beside the zero placeholder and
+a malformed SHA256SUMS, and removes an unversioned plugin rule and
+``static_files`` entry, its owned-path patterns held to the names that
+tools/check-headers.py owns (OwnedPathPatternTest). They run
 offline with the standard library: the fixtures patch each module's file paths,
 and the writer tests run it on a copy of the generator's inputs under $TMPDIR.
 """
@@ -28,6 +37,7 @@ and the writer tests run it on a copy of the generator's inputs under $TMPDIR.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib.util
 import inspect
 import io
@@ -52,6 +62,11 @@ WRITER_PATH = Path(__file__).resolve().parent / "set-release-links.py"
 writer_spec = importlib.util.spec_from_file_location("set_release_links", WRITER_PATH)
 writer = importlib.util.module_from_spec(writer_spec)
 writer_spec.loader.exec_module(writer)
+
+HEADERS_GATE_PATH = Path(__file__).resolve().parent / "check-headers.py"
+headers_gate_spec = importlib.util.spec_from_file_location("check_headers", HEADERS_GATE_PATH)
+headers_gate = importlib.util.module_from_spec(headers_gate_spec)
+headers_gate_spec.loader.exec_module(headers_gate)
 
 
 SUM = "2b57d83fcbe567d5d617a8d2416770e5a832002aa5f01e196ef6d1bcd12f1336"
@@ -973,42 +988,71 @@ class WriterTest(unittest.TestCase):
                 code = stop.code
         return code, err.getvalue()
 
+    def placeholder_refusals(self) -> tuple:
+        """The rows of the first loop of test_a_checksum_close_to_the_placeholder_is_refused: refused checksums."""
+        return ("0" * 63 + "1", "0" * 56 + "89abcdef")
+
+    def placeholder_passes(self) -> tuple:
+        """The rows of the second loop of test_a_checksum_close_to_the_placeholder_is_refused: checksums that pass."""
+        return (ZEROS, "0" * 55 + "123456789", "1234abcd" * 8)
+
     def test_a_checksum_close_to_the_placeholder_is_refused(self):
         # The writer refuses a checksum other than the zero placeholder with 56 or more of its 64
         # digits 0, such as a mistyped placeholder, before it writes anything, and the gate fails one written by hand
         # (exit 1, not the generator's refusal). The zero placeholder, 55 digits 0 and a real-looking checksum pass.
-        release = self.root / "site-src/release.json"
-        before = release.read_bytes()
-        for checksum in ("0" * 63 + "1", "0" * 56 + "89abcdef"):
+        # Each subtest, and the check after the loops, runs on a fresh copy, made as setUp makes it, so none depends
+        # on what another left behind.
+        for checksum in self.placeholder_refusals():
             with self.subTest(checksum):
+                self.tearDown()
+                self.setUp()
+                release = self.root / "site-src/release.json"
+                before = release.read_bytes()
                 code, err = self.write_links(checksum)
                 self.assertEqual(code, 2, err)
                 self.assertIn(f"set-release-links: {checksum} is not the zero placeholder but has "
                               f"{checksum.count('0')} of its 64 digits 0, such as a mistyped placeholder", err)
                 self.assertEqual(release.read_bytes(), before)
-        for checksum in (ZEROS, "0" * 55 + "123456789", "1234abcd" * 8):
+        for checksum in self.placeholder_passes():
             with self.subTest(checksum):
+                self.tearDown()
+                self.setUp()
+                release = self.root / "site-src/release.json"
                 self.assertEqual(self.write_links(checksum), (0, ""))
                 self.assertEqual(json.loads(release.read_text(encoding="utf-8"))["checksum"], checksum)
                 self.assertEqual(self.gate_code(), 0)
+        self.tearDown()
+        self.setUp()
+        release = self.root / "site-src/release.json"
+        self.assertEqual(self.write_links("1234abcd" * 8), (0, ""))
         release.write_text(release.read_text(encoding="utf-8").replace("1234abcd" * 8, "0" * 63 + "1"),
                            encoding="utf-8")
         self.assertEqual(self.gate_code(), 1)
+
+    def final_newline_refusals(self) -> tuple:
+        """The rows of test_a_version_or_date_with_a_final_newline_is_refused: --version, --date and reason."""
+        with_lf = self.next + "\n"
+        return ((with_lf, "2026-11-04", f"{with_lf!r} is not a version number"),
+                (None, "2026-11-04\n", "'2026-11-04\\n' is not a YYYY-MM-DD date"))
 
     def test_a_version_or_date_with_a_final_newline_is_refused(self):
         # --version and --date are checked with a full match, so a value with a final LF is refused (exit 2) with
         # the reason of its form, before anything is written. A $ anchor would admit that LF past the form check, so
         # the value would be refused later, if at all, and with another reason.
-        release = self.root / "site-src/release.json"
-        before = release.read_bytes()
-        with_lf = self.next + "\n"
-        for version, date, reason in ((with_lf, "2026-11-04", f"{with_lf!r} is not a version number"),
-                                      (None, "2026-11-04\n", "'2026-11-04\\n' is not a YYYY-MM-DD date")):
+        # Each subtest, and the write after the loop, runs on a fresh copy, made as setUp makes it, so none depends
+        # on what another left behind.
+        for version, date, reason in self.final_newline_refusals():
             with self.subTest(version=version, date=date):
+                self.tearDown()
+                self.setUp()
+                release = self.root / "site-src/release.json"
+                before = release.read_bytes()
                 code, err = self.write_links(ZEROS, version, date)
                 self.assertEqual(code, 2, err)
                 self.assertIn(f"set-release-links: {reason}", err)
                 self.assertEqual(release.read_bytes(), before)
+        self.tearDown()
+        self.setUp()
         self.assertEqual(self.write_links(ZEROS), (0, ""))
 
     def test_an_empty_version_is_passed_to_the_writer_and_refused(self):
@@ -1027,18 +1071,28 @@ class WriterTest(unittest.TestCase):
         # The --date form takes only the ASCII digits 0-9, so a date written wholly or partly in other Unicode digits
         # (Arabic-Indic, fullwidth or Devanagari here) is refused (exit 2) as not a YYYY-MM-DD date before anything is
         # written. Without re.ASCII, \d admits those digits, and the date is refused later with another reason.
-        release = self.root / "site-src/release.json"
-        before = release.read_bytes()
-        # 2026-11-04 in each of those digits, and with only its last digit Arabic-Indic.
-        dates = ["".join(chr(zero + int(c)) if c.isdigit() else c for c in "2026-11-04")
-                 for zero in (0x660, 0xFF10, 0x966)]
-        for date in dates + ["2026-11-0" + chr(0x664)]:
+        # Each subtest, and the write after the loop, runs on a fresh copy, made as setUp makes it, so none depends
+        # on what another left behind.
+        for date in self.non_ascii_dates():
             with self.subTest(date=date):
+                self.tearDown()
+                self.setUp()
+                release = self.root / "site-src/release.json"
+                before = release.read_bytes()
                 code, err = self.write_links(ZEROS, None, date)
                 self.assertEqual(code, 2, err)
                 self.assertIn(f"set-release-links: {date!r} is not a YYYY-MM-DD date", err)
                 self.assertEqual(release.read_bytes(), before)
+        self.tearDown()
+        self.setUp()
         self.assertEqual(self.write_links(ZEROS), (0, ""))
+
+    def non_ascii_dates(self) -> list:
+        """The rows of test_a_date_in_digits_outside_ascii_is_refused_for_its_form: the refused --date values."""
+        # 2026-11-04 in each of those digits, and with only its last digit Arabic-Indic.
+        dates = ["".join(chr(zero + int(c)) if c.isdigit() else c for c in "2026-11-04")
+                 for zero in (0x660, 0xFF10, 0x966)]
+        return dates + ["2026-11-0" + chr(0x664)]
 
     def test_only_the_changed_pages_are_restamped(self):
         planned = self.plan()
@@ -1082,6 +1136,252 @@ class WriterTest(unittest.TestCase):
         release = json.loads((self.REPO / "site-src/release.json").read_text(encoding="utf-8"))
         planned = writer.rewrite(release["version"], release["tag"], release["checksum"], "2026-11-04")
         self.assertNotIn(self.root / "site-src/site.json", planned)
+
+    def host_zip(self, version: str, data: bytes = b"plugin zip bytes\n") -> str:
+        """Put a plugin zip for ``version`` under site/downloads/ of the copy, returning its SHA-256."""
+        path = self.root / f"site/downloads/cleanlanguage-plugin-{version}.zip"
+        path.write_bytes(data)
+        return hashlib.sha256(data).hexdigest()
+
+    def apply_plugin(self, checksum: str, plugin_checksum: str | None) -> None:
+        """Write what the writer writes for ``checksum`` and ``plugin_checksum`` into the copy: through its main with
+        ``--plugin-checksum``, which must exit 0, or through rewrite without it."""
+        if plugin_checksum is not None:
+            code, err = self.write_plugin_links(checksum, plugin_checksum)
+            self.assertEqual(code, 0, err)
+            return
+        for path, data in writer.rewrite(self.next, "v" + self.next, checksum, "2026-11-04").items():
+            path.write_bytes(data if isinstance(data, bytes) else data.encode("utf-8"))
+
+    def write_plugin_links(self, checksum: str, plugin_checksum: str) -> tuple[int, str]:
+        """Run set-release-links.py's main on the copy for the next release with ``--plugin-checksum``, returning its
+        exit code and stderr."""
+        argv = ["set-release-links.py", "--version", self.next, "--checksum", checksum, "--date", "2026-11-04",
+                "--plugin-checksum", plugin_checksum]
+        err = io.StringIO()
+        with unittest.mock.patch("sys.argv", argv), contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(err):
+            try:
+                code = writer.main()
+            except SystemExit as stop:
+                code = stop.code
+        return code, err.getvalue()
+
+    def hosted_statics(self) -> list[str]:
+        statics = json.loads((self.root / "site-src/site.json").read_text(encoding="utf-8"))["static_files"]
+        return [name for name in statics if name == "downloads/SHA256SUMS" or name.startswith("downloads/cleanlanguage-plugin")]
+
+    def test_the_writer_writes_no_plugin_side_while_nothing_is_hosted(self):
+        # S0: with no site/downloads/SHA256SUMS, the writer writes no plugin line, rule, entry or SHA256SUMS.
+        self.assertFalse((self.root / "site/downloads/SHA256SUMS").exists())
+        planned = self.plan()
+        self.assertNotIn("cleanlanguage-plugin", planned["site/_redirects"])
+        self.assertNotIn("site/_headers", planned)
+        self.assertNotIn("site/downloads/SHA256SUMS", planned)
+        statics = json.loads(planned.get("site-src/site.json") or (self.root / "site-src/site.json").read_text(
+            encoding="utf-8"))["static_files"]
+        self.assertFalse([name for name in statics if "SHA256SUMS" in name or "cleanlanguage-plugin" in name])
+
+    def test_the_plugin_checksum_flips_the_plugin_side(self):
+        # S2 after the post-release flip: the hosted zip of this release, its latest line, its 2 static_files entries,
+        # its 2 owned _headers rules and SHA256SUMS, the skill line first; the gate passes, and a second run without
+        # --plugin-checksum keeps every byte.
+        plugin = self.host_zip(self.next)
+        self.apply_plugin("a" * 64, plugin)
+        name = f"cleanlanguage-plugin-{self.next}.zip"
+        self.assertEqual((self.root / "site/downloads/SHA256SUMS").read_text(encoding="utf-8"),
+                         f"{'a' * 64}  cleanlanguage-{self.next}.zip\n{plugin}  {name}\n")
+        redirects = (self.root / "site/_redirects").read_text(encoding="utf-8")
+        self.assertEqual([line for line in redirects.splitlines() if "cleanlanguage-plugin" in line],
+                         [f"/downloads/cleanlanguage-plugin-latest.zip /downloads/{name} 302"])
+        self.assertEqual(self.hosted_statics(), [f"downloads/{name}", "downloads/SHA256SUMS"])
+        headers = (self.root / "site/_headers").read_text(encoding="utf-8")
+        self.assertTrue(headers.endswith(
+            f"\n\n/downloads/{name}\n  Content-Type: application/zip\n"
+            f'  Content-Disposition: attachment; filename="{name}"\n  X-Robots-Tag: noindex\n'
+            "  Cache-Control: public, max-age=31536000, immutable\n\n"
+            "/downloads/SHA256SUMS\n  Content-Type: text/plain; charset=utf-8\n  X-Robots-Tag: noindex\n"
+            "  Cache-Control: public, max-age=300\n"), headers)
+        self.assertEqual(self.gate_code(), 0)
+        before = {path: path.read_bytes() for path in (self.root / "site/_redirects", self.root / "site/_headers",
+                                                        self.root / "site-src/site.json",
+                                                        self.root / "site/downloads/SHA256SUMS")}
+        planned = writer.rewrite(self.next, "v" + self.next, "a" * 64, "2026-11-04")
+        self.assertNotIn(self.root / "site/downloads/SHA256SUMS", planned)
+        for path, data in before.items():
+            if path in planned:
+                self.assertEqual(planned[path].encode("utf-8"), data, path)
+
+    def test_the_pre_tag_window_keeps_the_hosted_version(self):
+        # S1: at a bump to the next version with the zero placeholder, the plugin side keeps the version the committed
+        # SHA256SUMS names, SHA256SUMS is left as it is, and the gate passes with its previous-version skill line.
+        plugin = self.host_zip(self.current)
+        sums = f"{'b' * 64}  cleanlanguage-{self.current}.zip\n{plugin}  cleanlanguage-plugin-{self.current}.zip\n"
+        (self.root / "site/downloads/SHA256SUMS").write_text(sums, encoding="utf-8")
+        self.apply_plugin(ZEROS, None)
+        name = f"cleanlanguage-plugin-{self.current}.zip"
+        self.assertEqual((self.root / "site/downloads/SHA256SUMS").read_text(encoding="utf-8"), sums)
+        redirects = (self.root / "site/_redirects").read_text(encoding="utf-8")
+        self.assertIn(f"/downloads/cleanlanguage-plugin-latest.zip /downloads/{name} 302\n", redirects)
+        self.assertEqual(self.hosted_statics(), [f"downloads/{name}", "downloads/SHA256SUMS"])
+        self.assertIn(f"\n/downloads/{name}\n", (self.root / "site/_headers").read_text(encoding="utf-8"))
+        self.assertEqual(self.gate_code(), 0)
+
+    def plugin_checksum_refusals(self) -> tuple:
+        """The rows of test_the_plugin_checksum_refusals: label, setup, --checksum, --plugin-checksum and reason."""
+        plugin = hashlib.sha256(b"plugin zip bytes\n").hexdigest()
+        name = f"site/downloads/cleanlanguage-plugin-{self.next}.zip"
+        return (
+                ("missing zip", lambda: None, "a" * 64, plugin,
+                 f"{name} does not exist; commit the published plugin zip before passing --plugin-checksum"),
+                ("other bytes", lambda: self.host_zip(self.next, b"other bytes\n"), "a" * 64, plugin,
+                 f"{name} hashes to {hashlib.sha256(b'other bytes' + bytes([10])).hexdigest()}, not to the "
+                 f"--plugin-checksum {plugin}"),
+                ("placeholder", lambda: self.host_zip(self.next), ZEROS, plugin,
+                 "--plugin-checksum is refused while --checksum is the zero placeholder"),
+                ("malformed", lambda: self.host_zip(self.next), "a" * 64, "XYZ",
+                 "--plugin-checksum 'XYZ' is not a 64 character lower-case SHA-256"))
+
+    def test_the_plugin_checksum_refusals(self):
+        # Each subtest runs on a fresh copy, made as setUp makes it, so none depends on what another left behind.
+        for label, setup, checksum, given, reason in self.plugin_checksum_refusals():
+            with self.subTest(label):
+                self.tearDown()
+                self.setUp()
+                setup()
+                before = (self.root / "site/_redirects").read_bytes()
+                code, err = self.write_plugin_links(checksum, given)
+                self.assertEqual(code, 2, err)
+                self.assertIn(f"set-release-links: {reason}", err)
+                self.assertEqual((self.root / "site/_redirects").read_bytes(), before)
+                self.assertFalse((self.root / "site/downloads/SHA256SUMS").exists())
+
+    def malformed_sums(self) -> tuple:
+        """The rows of test_a_malformed_sums_is_refused: the committed SHA256SUMS texts that are refused."""
+        return ("garbage\n", f"{'a' * 64}  cleanlanguage-1.0.1.zip\n{'b' * 64}  cleanlanguage-plugin-1.0.2.zip\n")
+
+    def test_a_malformed_sums_is_refused(self):
+        # A committed SHA256SUMS that is not 2 well-formed lines naming 1 version is refused, never read as S0.
+        # Each subtest runs on a fresh copy, made as setUp makes it, so none depends on what another left behind.
+        for text in self.malformed_sums():
+            with self.subTest(text):
+                self.tearDown()
+                self.setUp()
+                (self.root / "site/downloads/SHA256SUMS").write_text(text, encoding="utf-8")
+                with self.assertRaises(SystemExit) as stop, contextlib.redirect_stderr(io.StringIO()) as err:
+                    self.plan()
+                self.assertEqual(stop.exception.code, 2)
+                self.assertIn("set-release-links: site/downloads/SHA256SUMS is not 2 lines in sha256sum form",
+                              err.getvalue())
+
+    def test_an_omitted_plugin_checksum_keeps_the_hosted_version_once_published(self):
+        # At the next version with a published --checksum and no --plugin-checksum, while the committed SHA256SUMS
+        # names the current version, the plugin latest line, the 2 static_files entries and the 2 owned _headers rules
+        # keep the current version, and SHA256SUMS is left as it is.
+        plugin = self.host_zip(self.current)
+        name = f"cleanlanguage-plugin-{self.current}.zip"
+        sums = f"{'b' * 64}  cleanlanguage-{self.current}.zip\n{plugin}  {name}\n"
+        (self.root / "site/downloads/SHA256SUMS").write_text(sums, encoding="utf-8")
+        self.assertEqual(self.write_links("a" * 64), (0, ""))
+        self.assertEqual(json.loads((self.root / "site-src/release.json").read_text(encoding="utf-8")),
+                         {"version": self.next, "tag": "v" + self.next, "checksum": "a" * 64})
+        self.assertEqual((self.root / "site/downloads/SHA256SUMS").read_text(encoding="utf-8"), sums)
+        redirects = (self.root / "site/_redirects").read_text(encoding="utf-8")
+        self.assertEqual([line for line in redirects.splitlines() if "cleanlanguage-plugin" in line],
+                         [f"/downloads/cleanlanguage-plugin-latest.zip /downloads/{name} 302"])
+        self.assertEqual(self.hosted_statics(), [f"downloads/{name}", "downloads/SHA256SUMS"])
+        headers = (self.root / "site/_headers").read_text(encoding="utf-8")
+        self.assertTrue(headers.endswith(
+            f"\n\n/downloads/{name}\n  Content-Type: application/zip\n"
+            f'  Content-Disposition: attachment; filename="{name}"\n  X-Robots-Tag: noindex\n'
+            "  Cache-Control: public, max-age=31536000, immutable\n\n"
+            "/downloads/SHA256SUMS\n  Content-Type: text/plain; charset=utf-8\n  X-Robots-Tag: noindex\n"
+            "  Cache-Control: public, max-age=300\n"), headers)
+        self.assertNotIn(f"cleanlanguage-plugin-{self.next}", headers)
+
+    def headers_gate_run(self) -> tuple[int, str]:
+        """Run check-headers.py's main against site/_headers and site/downloads/ of the copy, returning its exit code
+        and stdout."""
+        saved = headers_gate.HEADERS
+        headers_gate.HEADERS = self.root / "site/_headers"
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                try:
+                    code = headers_gate.main()
+                except SystemExit as stop:
+                    code = stop.code
+        finally:
+            headers_gate.HEADERS = saved
+        return code, out.getvalue()
+
+    def test_an_unversioned_plugin_rule_and_entry_are_removed(self):
+        # A committed /downloads/cleanlanguage-plugin.zip rule, which the header gate refuses, and a static_files entry
+        # downloads/cleanlanguage-plugin.zip are both removed by a writer run, so no unversioned plugin name survives.
+        headers = self.root / "site/_headers"
+        headers.write_text(headers.read_text(encoding="utf-8")
+                           + "\n/downloads/cleanlanguage-plugin.zip\n  Content-Type: application/zip\n", encoding="utf-8")
+        site_json = self.root / "site-src/site.json"
+        text = site_json.read_text(encoding="utf-8")
+        self.assertEqual(text.count('"static_files": [\n'), 1)
+        site_json.write_text(text.replace('"static_files": [\n',
+                                          '"static_files": [\n    "downloads/cleanlanguage-plugin.zip",\n'),
+                             encoding="utf-8")
+        code, out = self.headers_gate_run()
+        self.assertEqual(code, 1, out)
+        self.assertIn("  - site/_headers has a /downloads/cleanlanguage-plugin.zip rule, but no such file is hosted "
+                      "under site/downloads/.\n", out)
+        self.assertEqual(self.write_links("a" * 64), (0, ""))
+        self.assertNotIn("/downloads/cleanlanguage-plugin.zip\n", headers.read_text(encoding="utf-8"))
+        statics = json.loads(site_json.read_text(encoding="utf-8"))["static_files"]
+        self.assertNotIn("downloads/cleanlanguage-plugin.zip", statics)
+        self.assertEqual(self.headers_gate_run()[0], 0)
+
+
+# Names the writer's 2 owned-path patterns and the header gate's OWNED_PATTERN are held equal over, each with and
+# without its leading /: the 2 hosted names, other plugin names (the unversioned one and the latest link's), and names
+# none of them owns.
+OWNED_PATH_NAMES = (
+    "SHA256SUMS",
+    "cleanlanguage-plugin-9.9.9.zip",
+    "cleanlanguage-plugin.zip",
+    "cleanlanguage-plugin-latest.zip",
+    "cleanlanguage-plugin",
+    "cleanlanguage-plugins.zip",
+    "cleanlanguage-plugin-9.9.9.zip.sha256",
+    "cleanlanguage-plugin/x",
+    "cleanlanguage-9.9.9.zip",
+    "cleanlanguage.zip",
+    "cleanlanguage-instructions.md",
+    "SHA256SUMS.txt",
+    "sha256sums",
+    "Cleanlanguage-plugin.zip",
+    "x/cleanlanguage-plugin.zip",
+    "",
+)
+
+
+class OwnedPathPatternTest(unittest.TestCase):
+    """The writer's OWNED_RULE_PATH and HOSTED_STATIC match the names the header gate's OWNED_PATTERN does; the files
+    keep 1 copy each, since a shared pattern needs an import between the writer and the gate."""
+
+    def test_the_writer_and_the_gate_own_the_same_names(self):
+        for name in OWNED_PATH_NAMES:
+            with self.subTest(name):
+                owned = bool(headers_gate.OWNED_PATTERN.fullmatch("/downloads/" + name))
+                self.assertEqual(bool(writer.OWNED_RULE_PATH.fullmatch("/downloads/" + name)), owned)
+                self.assertEqual(bool(writer.HOSTED_STATIC.fullmatch("downloads/" + name)), owned)
+        self.assertTrue(headers_gate.OWNED_PATTERN.fullmatch("/downloads/cleanlanguage-plugin.zip"))
+
+    def test_a_name_with_a_line_feed(self):
+        # A _headers path line never holds a line feed, and neither the gate's pattern nor OWNED_RULE_PATH matches one;
+        # HOSTED_STATIC, a full match with re.S over a JSON string that can hold one, treats it as owned.
+        for name in ("cleanlanguage-plugin\n", "cleanlanguage-plugin-9.9.9.zip\nx"):
+            with self.subTest(name):
+                self.assertIsNone(headers_gate.OWNED_PATTERN.fullmatch("/downloads/" + name))
+                self.assertIsNone(writer.OWNED_RULE_PATH.fullmatch("/downloads/" + name))
+                self.assertIsNotNone(writer.HOSTED_STATIC.fullmatch("downloads/" + name))
+        self.assertIsNone(writer.HOSTED_STATIC.fullmatch("downloads/SHA256SUMS\n"))
 
 
 # The closed form of a source, and of a destination on this site: 1 or more segments, each a / then a lower-case
@@ -2180,6 +2480,151 @@ class GeneratorLoadTest(unittest.TestCase):
                     writer.site_pages(release, "2026-11-04")
                 self.assertEqual(raised.exception.code, 2, stderr.getvalue())
                 self.assertIn(f"set-release-links: tools/build-site.py {words}", stderr.getvalue())
+
+
+class HostedPluginTest(unittest.TestCase):
+    """Check 9: the hosted plugin side in each of its 3 states, S0 (nothing hosted), S1 (the pre-tag window) and S2
+    (published), and each failure that each state names, on the fixture of ReleaseSourceTest (SKILL.md 1.0.14 and a
+    published checksum)."""
+
+    NAMES = ReleaseSourceTest.NAMES
+    setUp = ReleaseSourceTest.setUp
+    tearDown = ReleaseSourceTest.tearDown
+    write = staticmethod(ReleaseSourceTest.write)
+    run_gate = ReleaseSourceTest.run_gate
+
+    def downloads(self) -> Path:
+        return gate.SITE_ROOT / "downloads"
+
+    def host(self, version: str, skill_sum: str, skill_version: str | None = None, latest: bool = True,
+             data: bytes = b"plugin zip bytes\n") -> None:
+        """Host the plugin zip of ``version`` with its SHA256SUMS, whose skill line names ``skill_version`` (``version``
+        when None) with ``skill_sum``, and, with ``latest``, its plugin latest line."""
+        self.downloads().mkdir(parents=True, exist_ok=True)
+        (self.downloads() / f"cleanlanguage-plugin-{version}.zip").write_bytes(data)
+        self.write(self.downloads() / "SHA256SUMS",
+                   f"{skill_sum}  cleanlanguage-{skill_version or version}.zip\n"
+                   f"{hashlib.sha256(data).hexdigest()}  cleanlanguage-plugin-{version}.zip\n")
+        if latest:
+            self.add_latest(version)
+
+    def add_latest(self, version: str) -> None:
+        self.write(gate.REDIRECTS, gate.REDIRECTS.read_text(encoding="utf-8")
+                   + f"/downloads/cleanlanguage-plugin-latest.zip /downloads/cleanlanguage-plugin-{version}.zip 302\n")
+
+    def pre_tag(self) -> None:
+        """Put release.json and the verify page in the zero placeholder state of a bump to 1.0.14."""
+        self.write(gate.RELEASE_JSON, '{"version": "1.0.14", "tag": "v1.0.14", "checksum": "%s"}' % ZEROS)
+        self.write(gate.VERIFY_PAGE, PENDING.format(v="1.0.14"))
+
+    def assert_fails(self, *reasons: str) -> None:
+        code, output = self.run_gate()
+        self.assertEqual(code, 1, output)
+        for reason in reasons:
+            self.assertIn(reason, output)
+
+    def test_s0_nothing_hosted_passes(self):
+        self.assertFalse(self.downloads().exists())
+        code, output = self.run_gate()
+        self.assertEqual(code, 0, output)
+
+    def test_s0_a_hosted_plugin_zip_alone_fails(self):
+        self.downloads().mkdir(parents=True)
+        (self.downloads() / "cleanlanguage-plugin-1.0.14.zip").write_bytes(b"zip")
+        self.assert_fails("site/downloads/cleanlanguage-plugin-1.0.14.zip is hosted, but site/downloads/SHA256SUMS, "
+                          "the record of the hosted plugin zip, is absent")
+
+    def test_s0_an_unversioned_plugin_zip_fails(self):
+        self.downloads().mkdir(parents=True)
+        (self.downloads() / "cleanlanguage-plugin.zip").write_bytes(b"zip")
+        self.assert_fails("site/downloads/cleanlanguage-plugin.zip is hosted, but site/downloads/SHA256SUMS")
+
+    def test_s0_a_plugin_latest_line_alone_fails(self):
+        self.add_latest("1.0.14")
+        self.assert_fails("site/_redirects holds the plugin line '/downloads/cleanlanguage-plugin-latest.zip "
+                          "/downloads/cleanlanguage-plugin-1.0.14.zip 302', but site/downloads/SHA256SUMS, the record "
+                          "of the hosted plugin zip, is absent")
+
+    def test_a_malformed_sums_is_not_s0(self):
+        for text in ("", "garbage\n", f"{SUM}  cleanlanguage-1.0.14.zip\n",
+                     f"{SUM}  cleanlanguage-1.0.14.zip\r\n{SUM}  cleanlanguage-plugin-1.0.14.zip\r\n",
+                     f"{SUM}  cleanlanguage-plugin-1.0.14.zip\n{SUM}  cleanlanguage-1.0.14.zip\n"):
+            with self.subTest(text):
+                self.write(self.downloads() / "SHA256SUMS", text)
+                self.assert_fails("site/downloads/SHA256SUMS is not 2 lines in sha256sum form")
+
+    def test_an_unreadable_sums_is_not_s0(self):
+        (self.downloads() / "SHA256SUMS").mkdir(parents=True)
+        code, output = self.run_gate()
+        self.assertEqual(code, 3, output)
+        self.assertIn("site/downloads/SHA256SUMS is not a regular file", output)
+
+    def test_s1_the_pre_tag_window_passes(self):
+        # The skill line names 1.0.13, the hosted version, while SKILL.md names 1.0.14: check 6 exempts it.
+        self.pre_tag()
+        self.host("1.0.13", OTHER)
+        code, output = self.run_gate()
+        self.assertEqual(code, 0, output)
+
+    def test_s1_a_skill_line_of_another_version_fails(self):
+        self.pre_tag()
+        self.host("1.0.13", OTHER, skill_version="1.0.14")
+        self.assert_fails("site/downloads/SHA256SUMS names the skill zip of version 1.0.14 and the plugin zip of "
+                          "version 1.0.13; both lines must name the hosted version")
+
+    def test_s1_the_exemption_needs_the_window_state(self):
+        # Outside the exact window state, check 6 scans SHA256SUMS: a skill line naming 1.0.12 with a plugin line
+        # naming 1.0.13 fails check 6 as well as check 9.
+        self.pre_tag()
+        self.host("1.0.13", OTHER, skill_version="1.0.12")
+        self.assert_fails("site/downloads/SHA256SUMS names the file cleanlanguage-1.0.12.zip, but SKILL.md says 1.0.14")
+
+    def test_s2_published_passes(self):
+        self.host("1.0.14", SUM)
+        code, output = self.run_gate()
+        self.assertEqual(code, 0, output)
+
+    def test_s2_a_previous_version_fails(self):
+        self.host("1.0.13", OTHER)
+        self.assert_fails("site/downloads/SHA256SUMS names the skill zip of version 1.0.13, but SKILL.md says 1.0.14 "
+                          "and site-src/release.json holds a published checksum",
+                          "site/downloads/SHA256SUMS names the file cleanlanguage-1.0.13.zip, but SKILL.md says 1.0.14")
+
+    def test_s2_a_skill_digest_other_than_release_json_fails(self):
+        self.host("1.0.14", OTHER)
+        self.assert_fails(f"site/downloads/SHA256SUMS gives the skill zip the digest {OTHER}, but "
+                          f"site-src/release.json holds the published checksum {SUM}")
+
+    def test_a_missing_hosted_zip_fails(self):
+        self.host("1.0.14", SUM)
+        (self.downloads() / "cleanlanguage-plugin-1.0.14.zip").unlink()
+        self.assert_fails("site/downloads/cleanlanguage-plugin-1.0.14.zip, the plugin zip that "
+                          "site/downloads/SHA256SUMS names, is not hosted")
+
+    def test_a_hosted_zip_with_other_bytes_fails(self):
+        self.host("1.0.14", SUM)
+        (self.downloads() / "cleanlanguage-plugin-1.0.14.zip").write_bytes(b"other")
+        self.assert_fails(f"site/downloads/cleanlanguage-plugin-1.0.14.zip hashes to "
+                          f"{hashlib.sha256(b'other').hexdigest()}, but site/downloads/SHA256SUMS gives")
+
+    def test_another_hosted_plugin_zip_fails(self):
+        self.host("1.0.14", SUM)
+        (self.downloads() / "cleanlanguage-plugin-1.0.13.zip").write_bytes(b"old")
+        self.assert_fails("site/downloads/cleanlanguage-plugin-1.0.13.zip is hosted, but site/downloads/SHA256SUMS "
+                          "names cleanlanguage-plugin-1.0.14.zip")
+
+    def test_a_missing_plugin_latest_line_fails(self):
+        self.host("1.0.14", SUM, latest=False)
+        self.assert_fails("site/_redirects does not hold the plugin latest line '/downloads/cleanlanguage-plugin-"
+                          "latest.zip /downloads/cleanlanguage-plugin-1.0.14.zip 302'")
+
+    def test_a_plugin_latest_line_for_another_version_fails(self):
+        self.host("1.0.14", SUM, latest=False)
+        self.add_latest("1.0.13")
+        self.assert_fails("site/_redirects does not hold the plugin latest line",
+                          "site/_redirects holds the plugin line '/downloads/cleanlanguage-plugin-latest.zip "
+                          "/downloads/cleanlanguage-plugin-1.0.13.zip 302', but site/downloads/SHA256SUMS names "
+                          "cleanlanguage-plugin-1.0.14.zip")
 
 
 if __name__ == "__main__":

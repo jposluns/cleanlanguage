@@ -458,7 +458,7 @@ jobs:
               # grep -q exits on its first match, so a here-string (not a printf
               # pipe) avoids a SIGPIPE that set -o pipefail would turn into a
               # present asset reported as missing on a long asset list.
-              for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256"; do
+              for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" SHA256SUMS; do
                 grep -qxF -- "${asset}" <<< "${published_assets}" || {
                   echo "Published release ${RELEASE_TAG} is missing the asset ${asset}." >&2
                   echo "This workflow never changes a published release, so it cannot be completed in place; cut a corrective new version." >&2
@@ -472,7 +472,10 @@ jobs:
                 --pattern "cleanlanguage.zip" \
                 --pattern "cleanlanguage.zip.sha256" \
                 --pattern "cleanlanguage-${VERSION}.zip" \
-                --pattern "cleanlanguage-${VERSION}.zip.sha256"
+                --pattern "cleanlanguage-${VERSION}.zip.sha256" \
+                --pattern "cleanlanguage-plugin-${VERSION}.zip" \
+                --pattern "cleanlanguage-plugin-${VERSION}.zip.sha256" \
+                --pattern "SHA256SUMS"
               verify_published_asset() {
                 zip="$1"; manifest="$2"
                 # The manifest must be EXACTLY one line: a 64-hex digest, the two
@@ -497,6 +500,15 @@ jobs:
                 || { echo "The published release ${RELEASE_TAG} fails verification against its own published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
               verify_published_asset "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" \
                 || { echo "The published release ${RELEASE_TAG} fails verification against its own published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
+              verify_published_asset "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" \
+                || { echo "The published release ${RELEASE_TAG} fails verification against its own published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
+              # SHA256SUMS must be exactly the 2 versioned manifests joined in
+              # LC_ALL=C name order (the skill zip's sorts first), each line
+              # byte-equal to its manifest; the manifests are bound to the
+              # downloaded bytes by verify_published_asset above, so SHA256SUMS
+              # is bound to them too.
+              cmp -s "${verify_dir}/SHA256SUMS" <(cat "${verify_dir}/cleanlanguage-${VERSION}.zip.sha256" "${verify_dir}/cleanlanguage-plugin-${VERSION}.zip.sha256") \
+                || { echo "The published SHA256SUMS of ${RELEASE_TAG} is not exactly the 2 versioned published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
               cmp -s "${verify_dir}/cleanlanguage.zip" "${verify_dir}/cleanlanguage-${VERSION}.zip" \
                 || { echo "The published stable and version-named zips of ${RELEASE_TAG} differ. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
               rm -rf "${verify_dir}"; trap - EXIT
@@ -559,6 +571,9 @@ jobs:
             dist/cleanlanguage.zip.sha256 \
             "dist/cleanlanguage-${VERSION}.zip" \
             "dist/cleanlanguage-${VERSION}.zip.sha256" \
+            "dist/cleanlanguage-plugin-${VERSION}.zip" \
+            "dist/cleanlanguage-plugin-${VERSION}.zip.sha256" \
+            dist/SHA256SUMS \
             --title "Clean Language ${RELEASE_TAG}" \
             --generate-notes
           # Item 26, item 57: the first-publication readback, dated or not.

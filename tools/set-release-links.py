@@ -32,6 +32,22 @@ What it updates
   page-metadata gate still passes on the pull request this rewrite feeds.
   ``site/sitemap.xml`` is regenerated separately by
   ``tools/generate-sitemap.py``; this writer does not edit it.
+* The hosted plugin side: the plugin latest line of ``site/_redirects``
+  (``/downloads/cleanlanguage-plugin-latest.zip`` sent with 302 to
+  ``/downloads/cleanlanguage-plugin-<v>.zip``), the 2 hosted names
+  (``downloads/cleanlanguage-plugin-<v>.zip`` and ``downloads/SHA256SUMS``)
+  in ``static_files`` of ``site-src/site.json``, the 2 exact-path
+  ``site/_headers`` rules it owns (the plugin zip, with a long immutable
+  cache, and ``SHA256SUMS``, with a short cache; owned_header_rules), and
+  ``site/downloads/SHA256SUMS``. With ``--plugin-checksum`` they name this
+  release: ``site/downloads/cleanlanguage-plugin-<version>.zip`` must exist
+  and hash to that value, and ``SHA256SUMS`` is written as 2 lines in
+  sha256sum form, the skill zip line (``--checksum``) first, then the
+  plugin zip line. Without it they keep the version that the committed
+  ``site/downloads/SHA256SUMS`` names, and ``SHA256SUMS`` is left as it is;
+  while that file is absent nothing is hosted, and the writer writes none
+  of them. The writer neither adds nor removes a zip under
+  ``site/downloads/``.
 
 The stable ``cleanlanguage.zip`` is deliberately not linked from the site. It
 exists as an always-latest URL to share by hand; the site serves version-named
@@ -46,7 +62,16 @@ Usage
 exits non-zero if anything would, without writing. ``--checksum`` is the zero
 placeholder until the release is published, and the published checksum after
 that; a checksum other than the placeholder with 56 or more of its 64 digits 0,
-such as a mistyped placeholder, is refused (exit 2). A ``tools/build-site.py``
+such as a mistyped placeholder, is refused (exit 2). ``--plugin-checksum``,
+the SHA-256 of ``cleanlanguage-plugin-<version>.zip``, is validated as
+``--checksum`` is; it is refused (exit 2) while ``--checksum`` is the zero
+placeholder, since the plugin side keeps the previously hosted version until
+the release is published, and when the hosted plugin zip for the version is
+missing, is not a regular file, or hashes to another value. A committed
+``site/downloads/SHA256SUMS`` that cannot be read or is not 2 well-formed
+lines, and a ``site/_headers`` that is not in the layout the writer keeps
+(blocks separated by 1 blank line, ending with 1 LF), are refused (exit 2). A
+``tools/build-site.py``
 that is not a regular file, that cannot be read, compiled or run, or that
 defines no ``build()``, ``BuildError`` or ``Unreadable`` is refused with the
 same exit 2, the exit of every refusal this writer makes.
@@ -56,6 +81,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -74,6 +100,22 @@ SHA256 = re.compile(r"^[0-9a-f]{64}$")
 # and tools/check-release-links.py refuse it; a real SHA-256 has that many with a probability of about 10^-58.
 PLACEHOLDER = "0" * 64
 NEAR_PLACEHOLDER_ZEROS = 56
+# site/downloads/SHA256SUMS, the record of the hosted plugin version and checksum: 2 lines in sha256sum form, the skill
+# zip line first and then the plugin zip line (their LC_ALL=C name order), both naming the 1 hosted version.
+SUMS_LINES = re.compile(r"([0-9a-f]{64})  cleanlanguage-([0-9]+\.[0-9]+\.[0-9]+)\.zip\n"
+                        r"([0-9a-f]{64})  cleanlanguage-plugin-([0-9]+\.[0-9]+\.[0-9]+)\.zip\n")
+PLUGIN_LATEST = "/downloads/cleanlanguage-plugin-latest.zip"
+# The Cache-Control values of the 2 site/_headers rules the writer owns (owned_header_rules): a year and immutable for
+# the version-named plugin zip, whose bytes never change, and 5 minutes for SHA256SUMS, which each release rewrites.
+LONG_CACHE = "public, max-age=31536000, immutable"
+SHORT_CACHE = "public, max-age=300"
+# The path line of a site/_headers rule the writer owns: SHA256SUMS, or any name that starts cleanlanguage-plugin, the
+# names OWNED_PATTERN of tools/check-headers.py fails while their file is not hosted, so a rule for a version no longer
+# hosted, or for the unversioned cleanlanguage-plugin.zip, is removed with the rest. A path line holds no line feed.
+OWNED_RULE_PATH = re.compile(r"/downloads/(?:SHA256SUMS|cleanlanguage-plugin.*)")
+# The static_files entries of the hosted plugin side, in site-src/site.json: the same names under downloads/, and with
+# re.S also such a cleanlanguage-plugin entry that holds a line feed, so the writer removes it too.
+HOSTED_STATIC = re.compile(r"downloads/(?:SHA256SUMS|cleanlanguage-plugin.*)", re.S)
 # The logo files under /assets/baseline/logos/ that the site served at baseline 1.11.4 and stopped serving with the
 # move to baseline 1.13.0, whose copy holds only the logos the pages load (LOGOS in tools/check-baseline-pin.py). Each
 # is redirected (301) to the full-colour logo of its own project, <key>.svg, which the pages still load, so an outside
@@ -109,9 +151,11 @@ def die(message: str) -> None:
     raise SystemExit(2)
 
 
-def redirects_body(zip_url: str, sum_url: str) -> str:
+def redirects_body(zip_url: str, sum_url: str, hosted: str | None = None) -> str:
+    """The text of site/_redirects; with hosted, a plugin version, it also holds the plugin latest line for it."""
     dropped = "".join(f"/assets/baseline/logos/{name} /assets/baseline/logos/{target} 301\n"
                       for name, target in DROPPED_LOGOS.items())
+    plugin = f"{PLUGIN_LATEST} /downloads/cleanlanguage-plugin-{hosted}.zip 302\n" if hosted is not None else ""
     return (
         f"/claude/download {zip_url} 302\n"
         f"/download {zip_url} 302\n"
@@ -123,6 +167,7 @@ def redirects_body(zip_url: str, sum_url: str) -> str:
         f"/downloads/cleanlanguage-29k.md /downloads/cleanlanguage-instructions-29k.md 302\n"
         f"/downloads/cleanlanguage-11k.md /downloads/cleanlanguage-instructions-11k.md 302\n"
         f"/downloads/cleanlanguage-8k.md /downloads/cleanlanguage-instructions-8k.md 302\n"
+        f"{plugin}"
         f"/privacy https://posluns.ca/privacy/ 301\n"
         f"/privacy/ https://posluns.ca/privacy/ 301\n"
         f"/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301\n"
@@ -144,15 +189,136 @@ def stamp_modified(text: str, page_id: str, date: str) -> str:
     return text
 
 
-def rewrite(version: str, tag: str, checksum: str, date: str) -> dict[Path, str | bytes]:
+def regular_bytes(path: Path) -> bytes | None:
+    """The bytes of the regular file at path, or None when nothing is there; any other entry at path, or a read that
+    fails, is refused (exit 2)."""
+    name = path.relative_to(REPO_ROOT).as_posix()
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        die(f"{name} could not be read: {error}")
+    if not stat.S_ISREG(info.st_mode):
+        die(f"{name} is not a regular file")
+    try:
+        return path.read_bytes()
+    except OSError as error:
+        die(f"{name} could not be read: {error}")
+
+
+def hosted_version() -> str | None:
+    """The plugin version that the committed site/downloads/SHA256SUMS names, or None while that file is absent and
+    nothing is hosted. A SHA256SUMS that is not 2 well-formed lines naming 1 version (SUMS_LINES) is refused."""
+    data = regular_bytes(SITE / "downloads" / "SHA256SUMS")
+    if data is None:
+        return None
+    try:
+        match = SUMS_LINES.fullmatch(data.decode("ascii"))
+    except UnicodeError:
+        match = None
+    if match is None or match.group(2) != match.group(4):
+        die("site/downloads/SHA256SUMS is not 2 lines in sha256sum form, the skill zip line and then the plugin zip "
+            "line, naming 1 version")
+    return match.group(4)
+
+
+def check_hosted_plugin(version: str, plugin_checksum: str) -> None:
+    """Refuse unless site/downloads/cleanlanguage-plugin-<version>.zip is a regular file that hashes to
+    plugin_checksum."""
+    name = f"site/downloads/cleanlanguage-plugin-{version}.zip"
+    data = regular_bytes(REPO_ROOT / name)
+    if data is None:
+        die(f"{name} does not exist; commit the published plugin zip before passing --plugin-checksum")
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != plugin_checksum:
+        die(f"{name} hashes to {digest}, not to the --plugin-checksum {plugin_checksum}")
+
+
+def owned_header_rules(version: str) -> list[str]:
+    """The 2 site/_headers rules the writer owns while the plugin zip of version is hosted, each without its final
+    LF."""
+    name = f"cleanlanguage-plugin-{version}.zip"
+    return [
+        f"/downloads/{name}\n"
+        f"  Content-Type: application/zip\n"
+        f'  Content-Disposition: attachment; filename="{name}"\n'
+        f"  X-Robots-Tag: noindex\n"
+        f"  Cache-Control: {LONG_CACHE}",
+        f"/downloads/SHA256SUMS\n"
+        f"  Content-Type: text/plain; charset=utf-8\n"
+        f"  X-Robots-Tag: noindex\n"
+        f"  Cache-Control: {SHORT_CACHE}",
+    ]
+
+
+def owned_headers(hosted: str | None) -> str | None:
+    """The text of site/_headers with every rule the writer owns (OWNED_RULE_PATH) removed and, when hosted names a
+    plugin version, its 2 rules appended, or None when that is the committed text. A file not in blocks separated by
+    1 blank line, ending with 1 LF, is refused."""
+    data = regular_bytes(SITE / "_headers")
+    if data is None:
+        die("site/_headers does not exist")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeError as error:
+        die(f"site/_headers could not be read: {error}")
+    blocks = text[:-1].split("\n\n") if text.endswith("\n") else []
+    if not blocks or any(not block or block.startswith("\n") or block.endswith("\n") for block in blocks):
+        die("site/_headers is not in blocks separated by 1 blank line and ending with 1 LF")
+    kept = [block for block in blocks if not OWNED_RULE_PATH.fullmatch(block.split("\n", 1)[0])]
+    if hosted is not None:
+        kept += owned_header_rules(hosted)
+    rewritten = "\n\n".join(kept) + "\n"
+    return None if rewritten == text else rewritten
+
+
+def hosted_statics(text: str, hosted: str | None) -> str:
+    """The text of site-src/site.json with every hosted plugin entry of static_files (HOSTED_STATIC) removed and, when
+    hosted names a plugin version, downloads/cleanlanguage-plugin-<hosted>.zip and downloads/SHA256SUMS appended, in
+    the list's layout of 1 entry a line. A static_files list not in that layout is refused."""
+    found = list(re.finditer(r'\n  "static_files": \[\n(.*?)\n  \]', text, re.S))
+    if len(found) != 1:
+        die(f"expected one static_files list in site-src/site.json, found {len(found)}")
+    body = found[0].group(1)
+    try:
+        entries = json.loads("[" + body + "]")
+    except ValueError as error:
+        die(f"site-src/site.json static_files could not be read: {error}")
+    layout = ",\n".join("    " + json.dumps(entry) for entry in entries)
+    if not all(isinstance(entry, str) for entry in entries) or layout != body:
+        die("site-src/site.json static_files is not a list of file paths, 1 a line")
+    kept = [entry for entry in entries if not HOSTED_STATIC.fullmatch(entry)]
+    if hosted is not None:
+        kept += [f"downloads/cleanlanguage-plugin-{hosted}.zip", "downloads/SHA256SUMS"]
+    start, end = found[0].span(1)
+    return text[:start] + ",\n".join("    " + json.dumps(entry) for entry in kept) + text[end:]
+
+
+def rewrite(version: str, tag: str, checksum: str, date: str,
+            plugin_checksum: str | None = None) -> dict[Path, str | bytes]:
     base = f"https://github.com/{REPO_SLUG}/releases/download/{tag}"
     zip_url = f"{base}/cleanlanguage-{version}.zip"
     sum_url = f"{zip_url}.sha256"
 
-    planned: dict[Path, str | bytes] = {SITE / "_redirects": redirects_body(zip_url, sum_url)}
+    # With plugin_checksum the hosted plugin side names this release; without it, the version the committed
+    # site/downloads/SHA256SUMS names, or nothing while that file is absent.
+    if plugin_checksum is not None:
+        check_hosted_plugin(version, plugin_checksum)
+        hosted = version
+    else:
+        hosted = hosted_version()
+    planned: dict[Path, str | bytes] = {SITE / "_redirects": redirects_body(zip_url, sum_url, hosted)}
     release = {"version": version, "tag": tag, "checksum": checksum}
     planned[REPO_ROOT / "site-src" / "release.json"] = json.dumps(release, indent=2) + "\n"
-    planned.update(site_pages(release, date))
+    # site/_headers is planned only when its owned rules change, as site-src/site.json is only when it changes.
+    headers = owned_headers(hosted)
+    if headers is not None:
+        planned[SITE / "_headers"] = headers
+    if plugin_checksum is not None:
+        planned[SITE / "downloads" / "SHA256SUMS"] = (f"{checksum}  cleanlanguage-{version}.zip\n"
+                                                      f"{plugin_checksum}  cleanlanguage-plugin-{version}.zip\n")
+    planned.update(site_pages(release, date, hosted))
     return planned
 
 
@@ -187,8 +353,9 @@ def output_name(page: dict) -> str:
     return page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
 
 
-def site_pages(release: dict, date: str) -> dict[Path, str | bytes]:
-    """The generated pages with this release's values, and site.json restamped for each page that changes.
+def site_pages(release: dict, date: str, hosted: str | None = None) -> dict[Path, str | bytes]:
+    """The generated pages with this release's values, and site.json with the hosted plugin entries of static_files
+    set for hosted (hosted_statics) and restamped for each page that changes.
 
     A page changes when its regenerated output differs from the committed file. Only an
     indexable page carries a modified date, so a noindex page is regenerated but never stamped.
@@ -202,21 +369,38 @@ def site_pages(release: dict, date: str) -> dict[Path, str | bytes]:
     except (OSError, UnicodeError, ValueError, KeyError, TypeError) as error:
         die(f"site-src/site.json could not be read: {error}")
     planned: dict[Path, str | bytes] = {}
+    statics = hosted_statics(original, hosted)
     try:
-        out, outputs, _ = module.build(REPO_ROOT, release=release, config=json.loads(original))
-        text = original
+        out, outputs, _ = module.build(REPO_ROOT, release=release, config=json.loads(statics))
+        text = statics
         for page_id, name, noindex in names:
             path = REPO_ROOT / out / name
             current = path.read_bytes() if path.is_file() else None
             if not noindex and outputs[name] != current:
                 text = stamp_modified(text, page_id, date)
+        if text != statics:
+            out, outputs, _ = module.build(REPO_ROOT, release=release, config=json.loads(text))
         if text != original:
             planned[site_json] = text
-            out, outputs, _ = module.build(REPO_ROOT, release=release, config=json.loads(text))
     except (module.BuildError, module.Unreadable) as error:
         die(f"the site pages could not be regenerated: {error}")
     planned.update({REPO_ROOT / out / name: data for name, data in outputs.items()})
     return planned
+
+
+def valid_checksum(raw: str, option: str) -> str:
+    """The checksum given as raw, its first word, refused unless it is a 64 character lower-case SHA-256 that is the
+    zero placeholder or not close to it; option, empty or the option name and a space, leads each refusal."""
+    checksum = raw.strip().split()[0] if raw.strip() else ""
+    if not SHA256.match(checksum):
+        die(f"{option}{raw!r} is not a 64 character lower-case SHA-256")
+    if checksum != PLACEHOLDER and checksum.count("0") >= NEAR_PLACEHOLDER_ZEROS:
+        die(
+            f"{option}{checksum} is not the zero placeholder but has {checksum.count('0')} of its 64 digits 0, such "
+            "as a mistyped placeholder; pass the zero placeholder until the release is published, and the "
+            "published release checksum after that"
+        )
+    return checksum
 
 
 def main() -> int:
@@ -229,21 +413,24 @@ def main() -> int:
         required=True,
         help="date to stamp as modified on the pages this run changes, YYYY-MM-DD",
     )
+    parser.add_argument(
+        "--plugin-checksum",
+        default=None,
+        help="SHA-256 of the version-named plugin zip, once it is committed under site/downloads/",
+    )
     parser.add_argument("--check", action="store_true", help="report changes without writing")
     args = parser.parse_args()
 
     # --version and --date are checked with re.fullmatch, since a $ anchor admits a final LF.
     if not re.fullmatch(r"[0-9][0-9.]*", args.version):
         die(f"{args.version!r} is not a version number")
-    checksum = args.checksum.strip().split()[0] if args.checksum.strip() else ""
-    if not SHA256.match(checksum):
-        die(f"{args.checksum!r} is not a 64 character lower-case SHA-256")
-    if checksum != PLACEHOLDER and checksum.count("0") >= NEAR_PLACEHOLDER_ZEROS:
-        die(
-            f"{checksum} is not the zero placeholder but has {checksum.count('0')} of its 64 digits 0, such as "
-            "a mistyped placeholder; pass the zero placeholder until the release is published, and the "
-            "published release checksum after that"
-        )
+    checksum = valid_checksum(args.checksum, "")
+    plugin_checksum = None
+    if args.plugin_checksum is not None:
+        plugin_checksum = valid_checksum(args.plugin_checksum, "--plugin-checksum ")
+        if checksum == PLACEHOLDER:
+            die("--plugin-checksum is refused while --checksum is the zero placeholder; the plugin side keeps the "
+                "version that site/downloads/SHA256SUMS names until the release is published")
     # re.ASCII limits \d to 0-9; without it \d matches a digit of any script, such as U+0664.
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.date, re.ASCII):
         die(f"{args.date!r} is not a YYYY-MM-DD date")
@@ -253,7 +440,7 @@ def main() -> int:
         die(f"{args.date!r} is not a real calendar date")
     tag = args.tag or f"v{args.version}"
 
-    planned = rewrite(args.version, tag, checksum, args.date)
+    planned = rewrite(args.version, tag, checksum, args.date, plugin_checksum)
 
     changed = []
     for path, new_text in planned.items():
