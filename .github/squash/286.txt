@@ -162,11 +162,13 @@ unchanged.
   a list of builtins, each the builtin of that name by its type, its
   module and its name, so that a name planted in builtins fails it; a
   builtin replaced by another of the same type, module and name
-  passes it. It reads the bytes of the module and checks the text
-  that CPython runs for them, by their coding declaration or byte
-  order mark, if any, and fails, with the line, where that text
-  differs from the UTF-8 reading of those bytes, so that a coding
-  declaration cannot hide a statement from its checks. It checks
+  passes it. It reads the bytes of the module and accepts them
+  only as plain UTF-8: they decode as strict UTF-8 with no byte
+  order mark, neither line 1 nor line 2 holds a coding declaration
+  other than 1 that names utf-8, and no CR stands outside CRLF, or
+  it fails with the line and the reason. For each module of its
+  reading rows that it accepts, it compares the parse of that
+  UTF-8 text with CPython's own parse of the bytes. It checks
   each statement at module level by the syntax tree of that text
   against a short, closed list of allowed shapes, and any other
   statement fails it with its line and why: the
@@ -176,7 +178,7 @@ unchanged.
   NON_READER_VALUES, the values that decide nothing, each with a
   reason; a def with no decorator, whose name a list holds, whose
   defaults are constants or names and whose annotations and type
-  parameters hold no call, lambda or comprehension; a class
+  parameters hold no call, lambda, comprehension or :=; a class
   NAME(unittest.TestCase) whose name a list holds and whose body
   holds only its docstring, such defs, which staticmethod or
   classmethod may decorate, and such assignments, each under a name
@@ -196,7 +198,7 @@ unchanged.
   globals or globals().setdefault. Putting the members of another
   class, or of all classes, in place of those of a class fails the
   test too. Subtests also hold that the check gives its problems for
-  each of the 1926 rows that a new method, shape_grid, writes from a
+  each of the 1940 rows that a new method, shape_grid, writes from a
   grid: a call, a lambda, a :=, a list, set or dict comprehension and
   a generator expression in the annotation of the first, second and
   last of 3 positional-only, positional and keyword-only parameters
@@ -228,7 +230,10 @@ unchanged.
   async def and a for, and a text as the second or last; and execve,
   staticmethod, classmethod and a call of unittest.skip as the first,
   second or last of 3 decorators on a def at module level and on a
-  member of a class. Each row that puts a := in an annotation or a
+  member of a class; and in each class of the grid, a member def with
+  staticmethod or classmethod twice or called with an argument, and a
+  class nested in the class body as the first, second or last of 3
+  members. Each row that puts a := in an annotation or a
   type parameter parses with ast.parse, which the check uses, but
   CPython 3.14.4 refuses to compile it, so it pins only that the check
   refuses a := there. Narrowing a membership list, a loop over a

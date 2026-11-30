@@ -411,12 +411,14 @@ reference digest. The cases, all in that clone:
     the builtin of that name by its type, its module and its name, so
     that a name planted in builtins fails the case; a builtin replaced
     by another of the same type, module and name is not found this way.
-    The case reads the bytes of the module and checks the text that
-    CPython runs for them, which importlib.util.decode_source gives by
-    its coding declaration or byte order mark, if any, and fails, with
-    the line, where that text differs from the UTF-8 reading of those
-    bytes, so that a coding declaration cannot hide a statement from its
-    checks. It checks each statement at module level by the syntax tree
+    The case reads the bytes of the module and accepts them only as
+    plain UTF-8: they decode as strict UTF-8 with no byte order mark,
+    neither line 1 nor line 2 holds a coding declaration other than 1
+    that names utf-8, and no CR stands outside CRLF, or the case fails
+    with the line and the reason. Its checks parse that UTF-8 text, and
+    for each module of its reading rows that the rule accepts, the case
+    compares that parse with CPython's own parse of the bytes. It checks
+    each statement at module level by the syntax tree
     of that text: each must have 1 of a short, closed list of shapes,
     and any other fails the case, with its line and why. The
     shapes are the docstring, as the first statement; import NAME and
@@ -3708,7 +3710,7 @@ class TraceReaderTests(unittest.TestCase):
     # Fragments of a module that each hold a statement outside the allowed
     # shapes of module_shape_problems, a near miss of an allowed shape or a
     # statement of another kind, each with the problems, 1 or more, that
-    # module_shape_problems must give for it. These rows, the 1926 rows of
+    # module_shape_problems must give for it. These rows, the 1940 rows of
     # shape_grid, the rows of the tables below and the check of the module
     # itself hold each rule of module_shape_problems: dropping it or, for a
     # comparison or a set operation, inverting it fails the pin, and so
@@ -3744,7 +3746,11 @@ class TraceReaderTests(unittest.TestCase):
     # assignment, an async def and a for, and a text as the second or last;
     # and execve, staticmethod, classmethod and a call of unittest.skip as
     # the first, second or last of 3 decorators on a def at module level
-    # and on a member of a class. Each row that puts a := in an annotation
+    # and on a member of a class; and in each class of the grid,
+    # DistTests and TraceReaderTests, a member def with staticmethod or
+    # classmethod twice or called with an argument, and a class nested in
+    # the class body as the first, second or last of 3 members. Each row
+    # that puts a := in an annotation
     # or a type parameter parses with ast.parse, which the check uses, but
     # CPython 3.14.4 refuses to compile it, so it pins only that the check
     # refuses a := there. Narrowing a membership list,
@@ -3801,11 +3807,11 @@ class TraceReaderTests(unittest.TestCase):
         ('def git(calls=["execve"]):\n    return calls', ["line 1: a default that is not a constant or a name"]),
         ('def git(*, calls=frozenset()):\n    return calls', ["line 1: a default that is not a constant or a name"]),
         ('def git(calls: exec("EXEC_CALLS = 1")):\n    return calls',
-         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
         ('def git() -> [EXEC_CALLS for EXEC_CALLS in "x"]:\n    pass',
-         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
         ('def git[T: exec("EXEC_CALLS = 1")]():\n    pass',
-         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
         ('class DistTests((EXEC_CALLS := unittest.TestCase)):\n    """A docstring."""',
          ["line 1: a class that is not class NAME(unittest.TestCase) with no decorator, keyword or type parameter"]),
         ('@unittest.skip("unused")\nclass DistTests(unittest.TestCase):\n    """A docstring."""',
@@ -3887,23 +3893,23 @@ class TraceReaderTests(unittest.TestCase):
         ('break', ["line 1: a statement of kind Break, which no allowed shape takes"]),
         ('continue', ["line 1: a statement of kind Continue, which no allowed shape takes"]),
         ('def git(calls: lambda: 1):\n    return calls',
-         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
         ('def git(calls: (EXEC_CALLS := 1)):\n    return calls',
-         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
         ('def git(calls: {calls for calls in "x"}):\n    return calls',
-         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
         ('def git(calls: {calls: 1 for calls in "x"}):\n    return calls',
-         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
         ('def git(calls: (calls for calls in "x")):\n    return calls',
-         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
         ('def git(calls: len(), /):\n    return calls',
-         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
         ('def git(*, calls: len()):\n    return calls',
-         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
         ('def git(*calls: len()):\n    return calls',
-         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
         ('def git(**calls: len()):\n    return calls',
-         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
         ('class DistTests(unittest.TestCase):\n    setUp = KEEP = None',
          ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
         ('class DistTests(unittest.TestCase):\n    os.SEEK_SET = None',
@@ -3928,7 +3934,7 @@ class TraceReaderTests(unittest.TestCase):
         ('def git(keep=None, calls=frozenset()):\n    return calls',
          ["line 1: a default that is not a constant or a name"]),
         ('def git[T, U: exec("EXEC_CALLS = 1")]():\n    pass',
-         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
         ('import os, re as regex', ["line 1: an import with an alias or a star"]),
         ('import os, execve', ["line 1: import execve, which MODULE_IMPORTS does not list"]),
         ('git = None', ["line 1: git, which neither READER_VALUES nor NON_READER_VALUES lists"]),
@@ -3984,27 +3990,61 @@ class TraceReaderTests(unittest.TestCase):
         ('del TOOLS', []),
     )
     # Whole modules as bytes, each with the problems that module_reading and
-    # then module_shape_problems, given the text that CPython runs, must
-    # give. A reading by a coding declaration or a byte order mark that
-    # differs from the UTF-8 reading gives a problem at the first line where
-    # they differ, whether that reading hides a statement from the UTF-8
-    # reading, as utf-7 and raw_unicode_escape do here, or only drops or
-    # changes text, as a byte order mark does, or latin-1 inside a string;
-    # a declaration whose reading is the UTF-8 reading gives no problem of
-    # its reading, only those of its statements.
+    # then module_shape_problems, on the text that module_reading gives,
+    # must give. module_reading accepts a module only as plain UTF-8: it
+    # decodes as strict UTF-8 with no byte order mark, neither line 1 nor
+    # line 2 holds a coding declaration other than 1 that names utf-8, and
+    # no CR stands outside CRLF; else it gives the empty text and, for each
+    # rule broken, a problem with the line, 1 plus the LF bytes before it,
+    # and the reason. The rows that it refuses hide a statement behind a
+    # declaration of utf-7 or raw_unicode_escape, after LF, CRLF or CR line
+    # ends, a blank or a blank-looking line 1, or a form feed, or start with
+    # a byte order mark, or hold latin-1, a declaration with no name, bytes
+    # that are not UTF-8 or an encoded surrogate, a CR at the end or a CR
+    # alone after CRLF; the 2 rows that it accepts, each with a declaration
+    # of utf-8, 1 with CRLF and 1 with LF line ends, give only the problems
+    # of their statements.
     READING_MUTANTS = (
+        (b'#!/usr/bin/env python3\r# coding: raw_unicode_escape\r# \\u000aprint("HIDDEN")\rprint("ok")\r',
+         ["line 1: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8",
+          "line 1: a CR that LF does not follow"]),
+        (b'# coding: raw_unicode_escape\r# \\u000aprint("HIDDEN")\rprint("ok")\r',
+         ["line 1: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8",
+          "line 1: a CR that LF does not follow"]),
+        (b'#!/usr/bin/env python3\r# coding: utf-7\r# +AAo-print("HIDDEN")\rprint("ok")\r',
+         ["line 1: a coding declaration of 'utf-7', which codecs.lookup does not take to utf-8",
+          "line 1: a CR that LF does not follow"]),
+        (b'#!/usr/bin/env python3\r\n# coding: raw_unicode_escape\r\n# \\u000aprint("HIDDEN")\r\nprint("ok")\r\n',
+         ["line 2: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8"]),
+        (b'#!/usr/bin/env python3\n# coding: raw_unicode_escape\n# \\u000aprint("HIDDEN")\nprint("ok")\n',
+         ["line 2: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8"]),
+        (b'#!/usr/bin/env python3\n\x0c# coding: raw_unicode_escape\n# \\u000aprint("HIDDEN")\nprint("ok")\n',
+         ["line 2: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8"]),
+        (b'\r# coding: raw_unicode_escape\r# \\u000aprint("HIDDEN")\rprint("ok")\r',
+         ["line 1: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8",
+          "line 1: a CR that LF does not follow"]),
+        (b'  \r# coding: raw_unicode_escape\r# \\u000aprint("HIDDEN")\rprint("ok")\r',
+         ["line 1: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8",
+          "line 1: a CR that LF does not follow"]),
+        (b'# coding: raw_unicode_escape \\u000aprint("HIDDEN")\nprint("ok")\n',
+         ["line 1: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8"]),
         (b'#!/usr/bin/env python3\n# coding: utf-7\n# +AAo-os.EXEC_CALLS = {"execve"}\n',
-         ["line 3: a reading by utf-7 that differs from the UTF-8 reading",
-          "line 4: an assignment that does not bind exactly 1 name"]),
+         ["line 2: a coding declaration of 'utf-7', which codecs.lookup does not take to utf-8"]),
         (b'#!/usr/bin/env python3\n# coding: raw_unicode_escape\n# \\u000aos.EXEC_CALLS = {"execve"}\n',
-         ["line 3: a reading by raw_unicode_escape that differs from the UTF-8 reading",
-          "line 4: an assignment that does not bind exactly 1 name"]),
+         ["line 2: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8"]),
         (b'# coding: raw_unicode_escape\nKEEP = "keep.txt"\n# \\u000a\\u000aos.EXEC_CALLS = {"execve"}',
-         ["line 3: a reading by raw_unicode_escape that differs from the UTF-8 reading",
-          "line 5: an assignment that does not bind exactly 1 name"]),
-        (b'\xef\xbb\xbfKEEP = "keep.txt"\n', ["line 1: a reading by utf-8-sig that differs from the UTF-8 reading"]),
-        (b'\xef\xbb\xbf', ["line 1: a reading by utf-8-sig that differs from the UTF-8 reading"]),
-        (b'# coding: latin-1\nKEEP = "\xe9"\n', ["line 2: a reading by iso-8859-1 that differs from the UTF-8 reading"]),
+         ["line 1: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8"]),
+        (b'\xef\xbb\xbfKEEP = "keep.txt"\n', ["line 1: a UTF-8 byte order mark"]),
+        (b'\xef\xbb\xbf', ["line 1: a UTF-8 byte order mark"]),
+        (b'# coding: latin-1\nKEEP = "\xe9"\n',
+         ["line 2: a byte that is not strict UTF-8",
+          "line 1: a coding declaration of 'latin-1', which codecs.lookup does not take to utf-8"]),
+        (b'KEEP = 1\nKEEP = b"\xff"\n', ["line 2: a byte that is not strict UTF-8"]),
+        (b'KEEP = 1\n\nKEEP = "\xed\xa0\x80"\n', ["line 3: a byte that is not strict UTF-8"]),
+        (b'KEEP = "keep.txt"\nKEEP = 2\r', ["line 2: a CR that LF does not follow"]),
+        (b'KEEP = 1\r\nKEEP = 2\r\nKEEP = 3\rKEEP = 4\n', ["line 3: a CR that LF does not follow"]),
+        (b'# coding:\nKEEP = 1\n', ["line 1: a coding declaration of '', which codecs.lookup does not take to utf-8"]),
+        (b'#!/usr/bin/env python3\r\n# -*- coding: utf-8 -*-\r\nKEEP = "keep.txt"\r\n', []),
         (b'# coding: utf-8\nEXEC_CALLS = {"execve"}\n',
          ["line 2: EXEC_CALLS, which neither READER_VALUES nor NON_READER_VALUES lists"]),
     )
@@ -4135,6 +4175,7 @@ class TraceReaderTests(unittest.TestCase):
                              "READER_DEFAULTS", "READER_BUILTINS", "READER_MODULES", "MODULE_DEFS", "MODULE_IMPORTS",
                              "CLASS_MEMBERS", "typed", "code_constants", "module_shape_problems", "module_value_calls",
                              "module_names", "module_reading", "module_names_unbound", "shape_grid",
+                             "reading_grid",
                              "test_trace_reader_values_are_pinned"),
     }
 
@@ -4256,7 +4297,7 @@ class TraceReaderTests(unittest.TestCase):
             header = [argument.annotation for argument in named if argument is not None]
             header += [node.returns, *node.type_params]
             if any(isinstance(part, hidden) for top in header if top is not None for part in ast.walk(top)):
-                problem(node, "an annotation or type parameter that holds a call, lambda or comprehension")
+                problem(node, "an annotation or type parameter that holds a call, lambda, comprehension or :=")
 
         for place, node in enumerate(tree.body):
             if isinstance(node, ast.Expr):
@@ -4347,22 +4388,49 @@ class TraceReaderTests(unittest.TestCase):
 
     @staticmethod
     def module_reading(data: bytes) -> tuple:
-        """The text that CPython runs for data, the bytes of a module, which
-        importlib.util.decode_source gives by its coding declaration or
-        byte order mark, if any, and the problems of data: line N: for the
-        first line where that text differs from the UTF-8 reading of data,
-        if it does, so that a check of that text is a check of what runs."""
-        import importlib.util
-        import io
-        import tokenize
-        text = importlib.util.decode_source(data)
-        lines, utf8 = text.splitlines(), data.decode("utf-8", "surrogateescape").splitlines()
-        if lines == utf8:
-            return text, []
-        line = 1 + next(place for place in range(max(len(lines), len(utf8)))
-                        if lines[place:place + 1] != utf8[place:place + 1])
-        codec = tokenize.detect_encoding(io.BytesIO(data).readline)[0]
-        return text, ["line %d: a reading by %s that differs from the UTF-8 reading" % (line, codec)]
+        """The text of data, the bytes of a module, that the checks parse,
+        and the problems of data. data is accepted only as plain UTF-8: it
+        decodes as strict UTF-8 and does not start with the UTF-8 byte
+        order mark; neither line 1 nor line 2 holds a coding declaration,
+        the text coding followed by : or =, whatever stands before it,
+        whose name, the run of letters, digits, _, - and . after any spaces
+        or tabs, codecs.lookup does not take to utf-8, an empty name or 1
+        that codecs.lookup refuses among them; and no CR is followed by
+        anything but LF, a CR at the end of data among them. The line of a
+        byte is 1 plus the number of LF bytes before it, which, with no CR
+        outside CRLF, is the line that CPython's tokenizer gives. Accepted,
+        data gives its strict UTF-8 text and no problems; refused, the
+        empty text and 1 problem, line N: and the reason, for each rule
+        that it breaks, in this order: the byte order mark or else the
+        first byte that is not strict UTF-8; the first declaration that
+        does not name utf-8, line 1 before line 2; the first CR that LF
+        does not follow."""
+        import codecs
+        import re
+        problems, text = [], ""
+        if data.startswith(codecs.BOM_UTF8):
+            problems.append("line 1: a UTF-8 byte order mark")
+        else:
+            try:
+                text = data.decode("utf-8")
+            except UnicodeDecodeError as error:
+                problems.append("line %d: a byte that is not strict UTF-8" % (1 + data.count(b"\n", 0, error.start)))
+        refused = []
+        for number, line in enumerate(data.split(b"\n")[:2], 1):
+            for match in re.finditer(rb"coding[:=][ \t]*([A-Za-z0-9_.-]*)", line):
+                name = match.group(1).decode("ascii")
+                try:
+                    utf8 = codecs.lookup(name).name == "utf-8"
+                except LookupError:
+                    utf8 = False
+                if not utf8:
+                    refused.append("line %d: a coding declaration of %r, which codecs.lookup does not take to utf-8"
+                                   % (number, name))
+        problems += refused[:1]
+        cr = re.search(rb"\r(?!\n)", data)
+        if cr is not None:
+            problems.append("line %d: a CR that LF does not follow" % (1 + data.count(b"\n", 0, cr.start())))
+        return ("", problems) if problems else (text, [])
 
     @classmethod
     def module_names_unbound(cls, namespace: dict, source: str) -> list:
@@ -4428,12 +4496,19 @@ class TraceReaderTests(unittest.TestCase):
         execve, staticmethod, classmethod or a call of unittest.skip stands
         as the first, second and last of 3 decorators, the other 2 each
         staticmethod or classmethod, on a def at module level, on line 4,
-        and on a member of a class, on line 5, the line of the def. The
+        and on a member of a class, on line 5, the line of the def. In a
+        class body of DistTests and of TraceReaderTests, a def under a
+        name that CLASS_MEMBERS lists for the class stands with
+        staticmethod twice, with classmethod twice, and with
+        staticmethod(execve) or classmethod(execve), a call of 1 of them,
+        and a class nested in the class body stands as the first, second
+        and last of 3 members, the other 2 each a def that CLASS_MEMBERS
+        lists for the class. The
         problems of each row are written here from the rules that the
         docstring of module_shape_problems states, by the line of the row
         and the reason that the rule gives, not taken from
         module_shape_problems."""
-        holds_hidden = "an annotation or type parameter that holds a call, lambda or comprehension"
+        holds_hidden = "an annotation or type parameter that holds a call, lambda, comprehension or :="
         not_constant = "a default that is not a constant or a name"
         holds_named = "a value that holds := or lambda"
         alias_or_star = "an import with an alias or a star"
@@ -4558,6 +4633,181 @@ class TraceReaderTests(unittest.TestCase):
                     rows.append((head + "".join("%s@%s\n" % (indent, each) for each in listed)
                                  + "%sdef %s(): pass" % (indent, name),
                                  ["line %d: a def with a decorator that it may not have" % line]))
+        for name, listed in (("DistTests", ["setUp", "plants"]), ("TraceReaderTests", ["module_reading", "shape_grid"])):
+            head = "class %s(unittest.TestCase):\n" % name
+            for allowed in ("staticmethod", "classmethod"):
+                for decorators in ([allowed, allowed], [allowed + "(execve)"]):
+                    rows.append((head + "".join("    @%s\n" % each for each in decorators)
+                                 + "    def %s(): pass" % listed[0],
+                                 ["line %d: a def with a decorator that it may not have" % (2 + len(decorators))]))
+            for place in range(3):
+                members = ["def %s(self): pass" % each for each in listed]
+                members.insert(place, "class Inner:\n        EXEC_CALLS = frozenset()")
+                rows.append((head + "\n".join("    " + each for each in members),
+                             ["line %d: %s" % (2 + place, other_member)]))
+        return rows
+
+    @staticmethod
+    def reading_grid() -> list:
+        """Modules as bytes, each with the problems that module_reading must
+        give for it, made from a grid that crosses each line-end form, LF,
+        CRLF, CR, LF and CRLF in turn, and LF and CR in turn, with each
+        form of line 1, a comment, a blank line, a line of spaces, a line
+        of 1 form feed and a shebang, and with each declaration on line 2:
+        none; each spelling that codecs.lookup takes to utf-8, from the keys
+        and values of encodings.aliases.aliases and utf-8, each also with -
+        in place of _ and in upper case; 1 spelling of each other codec, of
+        those names and of the modules of the encodings package, that
+        codecs.lookup takes and io.TextIOWrapper takes as a text
+        encoding, such as raw_unicode_escape, unicode_escape, utf-7 and
+        utf-8-sig; a name that codecs.lookup refuses; and a declaration
+        with no name. Further rows put each such declaration on line 1, and
+        each declaration of another codec after a shebang and a comment,
+        with each line-end form. Lines are counted by LF bytes, so that
+        declaration stands on line 3 with LF, CRLF, and LF and CRLF in
+        turn, where the rule does not count it and the row has no
+        problem; on line 1 with CR, since the whole module is then line
+        1, and on line 2 with LF and CR in turn, where the rule counts it,
+        so each such row has a coding declaration problem as well as the
+        CR problem. Rows put
+        a form feed, \\x1c, \\x1d, \\x1e, \\x85, U+2028 or
+        U+2029 on lines 1 and 2 before a declaration on line 2, a CR on
+        line 3 that LF does not follow, or a byte on line 3 that is not
+        UTF-8. A further grid crosses the spelling of a declaration, with
+        each line-end form: the marker coding: or coding=; a space, a tab,
+        a form feed or nothing after the marker; the name utf-8,
+        raw_unicode_escape, a name that codecs.lookup refuses, utf-8.x or
+        no name; the declaration in a comment, # coding: NAME, # -*-
+        coding: NAME -*- or # vim: set fileencoding=NAME :, or in a text
+        that is not a comment, KEEP = 'coding: NAME', each with the marker
+        and the separator of the row; 1 declaration on line 1, 2 or
+        3, or 2 on 1 line, utf-8 first and the other name second or the
+        reverse, on line 1, 2 or 3; and 1 declaration on each of lines 1
+        and 2, utf-8 first or second. Each line-end form other than LF,
+        CRLF, and LF and CRLF in turn moves line 3 as above. After its
+        first lines, each row holds a statement, a
+        triple-quoted string that spans a line end and a comment that
+        would hide a statement under raw_unicode_escape. The problems of
+        each row are given by oracle, written here from the rule that the
+        docstring of module_reading states, by a scan of the surrogate
+        escapes of the bytes, of the text coding and of each CR byte, not
+        taken from module_reading."""
+        import codecs
+        import encodings
+        import encodings.aliases
+        import io
+        import pkgutil
+        aliases = encodings.aliases.aliases
+        modules = sorted(module.name for module in pkgutil.iter_modules(encodings.__path__))
+        names = modules + sorted(set(aliases) | set(aliases.values()))
+        spellings = set()
+        for name in names + ["utf-8"]:
+            spellings.update((name, name.replace("_", "-"), name.upper(), name.replace("_", "-").upper()))
+
+        def codec(name):
+            try:
+                io.TextIOWrapper(io.BytesIO(), encoding=name)
+                return codecs.lookup(name).name
+            except LookupError:
+                return None
+
+        utf8_names = sorted(name for name in spellings if codec(name) == "utf-8")
+        others = {}
+        for name in names:
+            if codec(name) not in (None, "utf-8"):
+                others.setdefault(codec(name), name)
+        other_names = sorted(others.values())
+        unknown = "no-such-codec"
+        if codec(unknown) is not None:
+            raise AssertionError("%s is a codec" % unknown)
+
+        def oracle(data):
+            problems = []
+            escaped = data.decode("utf-8", "surrogateescape")
+            if escaped[:1] == "\ufeff":
+                problems.append("line 1: a UTF-8 byte order mark")
+            else:
+                for place, char in enumerate(escaped):
+                    if 0xdc80 <= ord(char) <= 0xdcff:
+                        problems.append("line %d: a byte that is not strict UTF-8"
+                                        % (1 + escaped[:place].count("\n")))
+                        break
+            first_lines, start = [], 0
+            while len(first_lines) < 2 and start <= len(escaped):
+                end = escaped.find("\n", start)
+                end = len(escaped) if end < 0 else end
+                first_lines.append(escaped[start:end])
+                start = end + 1
+            declared = []
+            for number, line in enumerate(first_lines, 1):
+                at = line.find("coding")
+                while at >= 0:
+                    if line[at + 6:at + 7] in (":", "="):
+                        name = ""
+                        for char in line[at + 7:].lstrip(" \t"):
+                            if not (char.isascii() and (char.isalnum() or char in "_-.")):
+                                break
+                            name += char
+                        if name not in utf8_names:
+                            declared.append("line %d: a coding declaration of %r, which codecs.lookup does not take "
+                                            "to utf-8" % (number, name))
+                    at = line.find("coding", at + 1)
+            if declared:
+                problems.append(declared[0])
+            for place, byte in enumerate(data):
+                if byte == 13 and data[place + 1:place + 2] != b"\n":
+                    problems.append("line %d: a CR that LF does not follow" % (1 + sum(1 for each in data[:place]
+                                                                                        if each == 10)))
+                    break
+            return problems
+
+        ends = (("\n",), ("\r\n",), ("\r",), ("\n", "\r\n"), ("\n", "\r"))
+        firsts = ("# a comment", "", "    ", "\x0c", "#!/usr/bin/env python3")
+        body = ["KEEP = 1", 'TEXT = """a', 'b"""', '# \\u000aEXEC_CALLS = {"execve"}']
+        declarations = ["# coding: " + name for name in utf8_names + other_names + [unknown, ""]]
+        rows = []
+
+        def row(lines, end):
+            data = "".join(line + end[number % len(end)] for number, line in enumerate(lines)).encode("utf-8")
+            rows.append((data, oracle(data)))
+
+        for end in ends:
+            for first in firsts:
+                for declaration in ["# a comment"] + declarations:
+                    row([first, declaration] + body, end)
+            for declaration in declarations:
+                row([declaration, "# a comment"] + body, end)
+            for name in other_names:
+                row(["#!/usr/bin/env python3", "# a comment", "# coding: " + name] + body, end)
+        for separator in ("\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"):
+            lines = ["# a%sb" % separator, "KEEP = 1  # c%sd" % separator]
+            row(["# a%sb" % separator, "# c%sd coding: raw_unicode_escape" % separator] + body, ("\n",))
+            row(lines + ["KEEP = 2\rKEEP = 3"] + body, ("\n",))
+            data = ("\n".join(lines) + "\nKEEP = b'").encode("utf-8") + b"\xff'\n" + "\n".join(body).encode("utf-8")
+            rows.append((data, oracle(data)))
+        markers = ("coding:", "coding=")
+        separators = (" ", "\t", "\x0c", "")
+        spelt = ("utf-8", "raw_unicode_escape", unknown, "utf-8.x", "")
+        holders = (("# ", "", ""), ("# -*- ", "", " -*-"), ("# vim: set ", "fileen", " :"), ("KEEP = '", "", "'"))
+        places = (([], ["# a comment"]), (["# a comment"], []), (["#!/usr/bin/env python3", "# a comment"], []))
+
+        def holding(holder, spelling, held):
+            head, prefix, tail = holder
+            return head + " ".join(prefix + spelling + each for each in held) + tail
+
+        for end in ends:
+            for holder in holders:
+                for marker in markers:
+                    for separator in separators:
+                        spelling = marker + separator
+                        for name in spelt:
+                            counts = [[name]] + ([["utf-8", name], [name, "utf-8"]] if name != "utf-8" else [])
+                            for held in counts:
+                                for before, after in places:
+                                    row(before + [holding(holder, spelling, held)] + after + body, end)
+                            if name != "utf-8":
+                                row([holding(holder, spelling, ["utf-8"]), holding(holder, spelling, [name])] + body, end)
+                                row([holding(holder, spelling, [name]), holding(holder, spelling, ["utf-8"])] + body, end)
         return rows
 
     def test_trace_reader_values_are_pinned(self):
@@ -4579,12 +4829,12 @@ class TraceReaderTests(unittest.TestCase):
         functions read the builtins of Python; so a name planted in
         builtins that a reader function loads fails this test, while a
         builtin replaced by another of the same type, module and name
-        passes it. These checks read the bytes of the module and parse the
-        text that CPython runs for them, which module_reading gives by its
-        coding declaration or byte order mark, if any, and this test fails
-        with the line where that text differs from the UTF-8 reading of
-        those bytes, so that a coding declaration cannot hide a statement
-        from them. Each statement at module level has 1 of the allowed
+        passes it. These checks read the bytes of the module, which
+        module_reading accepts only as plain UTF-8: they decode as strict
+        UTF-8 with no byte order mark, neither line 1 nor line 2 holds a
+        coding declaration other than 1 that names utf-8, and no CR stands
+        outside CRLF, or this test fails with the line and the reason; the
+        checks parse that UTF-8 text. Each statement at module level has 1 of the allowed
         shapes of module_shape_problems, by the syntax tree of that
         text, and any other statement fails this test with its line and
         why: so each name that an assignment at module level binds is in
@@ -4610,12 +4860,16 @@ class TraceReaderTests(unittest.TestCase):
         {"execve"}, and its problems for each module of READING_MUTANTS,
         whole, as bytes, a statement hidden behind a coding declaration of
         utf-7 or raw_unicode_escape among them, given the text of
-        module_reading; that module_names_unbound gives EXEC_CALLS for each
+        module_reading; that module_reading gives its problems for each
+        row of reading_grid; that, for each module of READING_MUTANTS and
+        of reading_grid that module_reading accepts, ast.parse of its text
+        gives the syntax tree that compile gives for the bytes, which
+        CPython's own tokenizer reads; that module_names_unbound gives EXEC_CALLS for each
         fragment of SIDE_EFFECT_NAMES once it has run, and its names for
         each row of UNBOUND_NAMES; and that module_value_calls and
         module_names give theirs for each row of VALUE_CALLS and
         BOUND_NAMES, and that module_shape_problems gives its problems for
-        each of the 1926 rows of shape_grid. These rows and the checks of
+        each of the 1940 rows of shape_grid. These rows and the checks of
         the module itself hold each rule of module_shape_problems,
         module_reading, module_value_calls, module_names and
         module_names_unbound: dropping it or, for a comparison or a set
@@ -4653,7 +4907,10 @@ class TraceReaderTests(unittest.TestCase):
         an async def and a for, and a text as the second or last; and
         execve, staticmethod, classmethod and a call of unittest.skip as
         the first, second or last of 3 decorators on a def at module level
-        and on a member of a class. Each row that puts a := in an
+        and on a member of a class; and in each class of the grid, a member
+        def with staticmethod or classmethod twice or called with an
+        argument, and a class nested in the class body as the first, second
+        or last of 3 members. Each row that puts a := in an
         annotation or a type parameter parses with ast.parse, which
         module_shape_problems uses, but CPython 3.14.4 refuses to compile
         it, so it pins only that module_shape_problems refuses a := there.
@@ -4697,7 +4954,7 @@ class TraceReaderTests(unittest.TestCase):
             self.assertEqual(sorted(name for name in module if name.startswith("TRACE_")),
                              sorted(name for name in self.READER_VALUES if name.startswith("TRACE_")))
         source, reading = self.module_reading(Path(__file__).read_bytes())
-        with self.subTest("the text that CPython runs for the bytes of the module and its UTF-8 reading"):
+        with self.subTest("the bytes of the module are plain UTF-8, with no other coding and no CR outside CRLF"):
             self.assertEqual(reading, [])
         with self.subTest("the shape of each statement at module level"):
             self.assertEqual(self.module_shape_problems(source), [])
@@ -4743,10 +5000,21 @@ class TraceReaderTests(unittest.TestCase):
         for fragment, problems in self.shape_grid():
             with self.subTest("a form refused at a place of the grid of shape_grid", fragment=fragment):
                 self.assertEqual(self.module_shape_problems(fragment), problems)
+        import ast
         for data, problems in self.READING_MUTANTS:
             with self.subTest("a statement hidden behind a coding declaration", data=data):
                 text, reading = self.module_reading(data)
                 self.assertEqual(reading + self.module_shape_problems(text), problems)
+                if not reading:
+                    self.assertEqual(ast.dump(ast.parse(text)),
+                                     ast.dump(compile(data, "<row>", "exec", ast.PyCF_ONLY_AST)))
+        for data, problems in self.reading_grid():
+            with self.subTest("a module of the grid of reading_grid", data=data):
+                text, reading = self.module_reading(data)
+                self.assertEqual(reading, problems)
+                if not reading:
+                    self.assertEqual(ast.dump(ast.parse(text)),
+                                     ast.dump(compile(data, "<row>", "exec", ast.PyCF_ONLY_AST)))
         for fragment, names in self.SIDE_EFFECT_NAMES:
             with self.subTest("a name made at module level as a side effect", fragment=fragment):
                 namespace = {}
