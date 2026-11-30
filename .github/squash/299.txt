@@ -252,11 +252,27 @@ to name this paragraph, and it runs those 3 cases on texts and rows of
 its own, with other line breaks in each text, backticks in PR-BODY.md
 and opening words in its first line. Each must pass on those texts as
 written, also with 2 form feeds in the first line of PR-BODY.md, since a
-line of the description ends only at a line feed, and with the block's
+line of the description ends only at a line feed, with the block's
 opening words in a second line of PR-BODY.md that is not empty, since
-the description starts at its third line; a case that compares a text
-must fail when a word of a block, a word inside a paragraph or the last
-word of a paragraph differs in it, when a text for review lacks a block,
+the description starts at its third line, and with them in a third line
+of PR-BODY.md after a second line that is not empty, since the
+description starts there whether or not an empty line comes before it.
+With the block as the only row, each must also keep the rule on a grid
+of 83 texts of PR-BODY.md: the 64 shapes of its first 3 lines, each line
+empty, a title with the block's opening words, the block on 1 line or
+other words with a form feed, each followed by the block in a fourth
+line, and texts of 0, 1, 2 and 3 line feeds in all, with the block in
+each line in turn and every other line empty or of other words. The
+outcome of each is worked out from the rule alone, by counting line
+feeds: the description is all after the second line feed, also when the
+first line is empty, and empty when there are fewer than 2, and the case
+that compares a text passes exactly when the description holds the block
+whole and its opening words once. A case that compares a text must fail
+when a word of a block, a word
+inside a paragraph or the last word of a paragraph differs in it, when a
+text for review lacks a block, also when, with the block as the only
+row, PR-BODY.md has the block in its second line and 1 line feed or in
+its only line and no line feed, since then the description is empty,
 when opening words occur twice or do not start their paragraph, when the
 texts of another change are named and, for the tracked texts, when 2
 rows have the same name; and each case must end in an error when a
@@ -317,11 +333,15 @@ with 2 failures that name it as given, the FIFO within 60 seconds. With
 failure that names it. Each row that this change adds or changes fails
 on the code of main before this change but for these controls, which
 pass there by design: the texts as written, also with the block's
-opening words in a second line of PR-BODY.md that is not empty, and as
-this change's texts with the squash message filed as
-.github/squash/299.txt, a word of a
-block or of a paragraph changed in that SQUASH-MSG, the texts of another
-change named, a named symbolic link to SQUASH-MSG, and each run of the
+opening words in a second line of PR-BODY.md that is not empty or in a
+third line after a second line that is not empty, 76 of the 83 texts of
+the grid, all but the 7 whose outcome changes because the form feed in
+their first line makes the code of main start the description at their
+second line, and as this change's texts with the squash message filed
+as .github/squash/299.txt, a word of a block or of a paragraph changed
+in that SQUASH-MSG, the texts of another change named, PR-BODY.md with
+the block in its second line and 1 line feed or in its only line and no
+line feed, a named symbolic link to SQUASH-MSG, and each run of the
 script in which the options after a test name, after -v or in the place
 of the value of -k, or an unknown option close to 1 of the 2, reach
 unittest, which main gives every argument. The code of main has no
@@ -353,7 +373,7 @@ tools/test-check-licence-names.py, which this change fixes; 18 in
 tools/test-release-dry-run-refs.py, which pull request 297 changes; and
 7 in tools/test-check-pr-text.py, paths in a tree that the test writes
 itself, which reads no root text. With this change the first file has
-123 such lines, and in it no file at the root decides whether a case
+138 such lines, and in it no file at the root decides whether a case
 compares: a root text is read only when the caller names it.
 
 Checks a reviewer can rerun from the repository root, with their
@@ -435,8 +455,14 @@ when it is --description; a named path refused only when it is a folder,
 or never; a FIFO opened with waiting, which the bound of 60 seconds
 ends; a named path that is absent skipped; a text at the root read when
 no option names one; the description read from its second line, or from
-its fourth, not its third; a skip for a first line that ends with
+its fourth, not its third, with its lines ended where str.splitlines
+ends them, from after its first empty line, or from its third line
+counted after its leading empty lines; the description taken as its last
+line, as its third line by index, or as the whole text, when it has
+fewer than 3 lines; a skip for a first line that ends with
 another number beside an equal squash message of that number; and a byte
 comparison that omits the second byte, accepts a prefix in either
 direction, compares only the first 64 bytes or only the lengths, or
-decodes with replacement.
+decodes with replacement. Each change in that list to where the
+description starts, or to what it is when there are fewer than 3 lines,
+also fails at least 1 text of the grid.

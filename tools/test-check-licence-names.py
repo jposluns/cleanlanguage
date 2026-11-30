@@ -179,11 +179,23 @@ PR-BODY.md and SQUASH-MSG there as the texts for review, unless its row says oth
 a row of PARAGRAPHS to name this paragraph, and it runs those 3 cases on texts and rows of its own,
 with other line breaks in each text, backticks in PR-BODY.md and opening words in its first line.
 Each must pass on those texts as written, also with 2 form feeds in the first line of PR-BODY.md,
-since a line of the description ends only at a line feed, and with the block's opening words in a
-second line of PR-BODY.md that is not empty, since the description starts at its third line; a case
+since a line of the description ends only at a line feed, with the block's opening words in a
+second line of PR-BODY.md that is not empty, since the description starts at its third line, and
+with them in a third line of PR-BODY.md after a second line that is not empty, since the
+description starts there whether or not an empty line comes before it. With the block as the
+only row, each must also keep the rule on a grid of 83 texts of PR-BODY.md: the 64 shapes of its
+first 3 lines, each line empty, a title with the block's opening words, the block on 1 line or
+other words with a form feed, each followed by the block in a fourth line, and texts of 0, 1, 2
+and 3 line feeds in all, with the block in each line in turn and every other line empty or of
+other words. The outcome of each is worked out from the rule alone, by counting line feeds: the
+description is all after the second line feed, also when the first line is empty, and empty when
+there are fewer than 2, and the case that compares a text passes exactly when the description
+holds the block whole and its opening words once. A case
 that compares a text must fail when a word of a block, a word inside a paragraph or the last word of
 a paragraph differs in it, when a text for
-review lacks a block, when opening words occur twice or do not start their paragraph, when the texts
+review lacks a block, also when, with the block as the only row, PR-BODY.md has the block in its
+second line and 1 line feed or in its only line and no line feed, since then the description is
+empty, when opening words occur twice or do not start their paragraph, when the texts
 of another change are named and, for the tracked texts, when 2 rows have the same name; and each
 case must end in an error when a tracked text that it reads is not there. With no text named, each
 case that reads a text for review must skip it and say why with no text at the root, with the texts
@@ -226,9 +238,13 @@ failures that name it as given, the FIFO within 60 seconds. With 1 byte added to
 --squash names, the run must exit 1 with 1 failure that names it. Each row that this change adds or
 changes fails on the code of main before this change but for these controls, which pass there by
 design: the texts as written, also with the block's opening words in a second line of PR-BODY.md
-that is not empty, and as this change's texts with the squash message filed as
+that is not empty or in a third line after a second line that is not empty, 76 of the 83 texts of
+the grid, all but the 7 whose outcome changes because the form feed in their first line makes the
+code of main start the description at their second line, and as this change's
+texts with the squash message filed as
 .github/squash/299.txt, a word of a block or of a paragraph changed in that SQUASH-MSG, the texts of
-another change named, a named symbolic link to SQUASH-MSG, and each run of the script in which the
+another change named, PR-BODY.md with the block in its second line and 1 line feed or in its only
+line and no line feed, a named symbolic link to SQUASH-MSG, and each run of the script in which the
 options after a test name, after -v or in the place of the value of -k, or an unknown option close
 to 1 of the 2, reach unittest, which main gives every argument. The code of main has no parser of
 the options and no TextRules.report_arguments, so there each row of the second case ends in a
@@ -2031,6 +2047,51 @@ UNNAMED_SKIPS = [PASSES, ("pass", (NOT_NAMED.format("--description"), NOT_NAMED.
 # Unknown options close to 1 of the 2: a longer name, also in the --option=PATH form, a prefix, another letter
 # case and a single hyphen. Each ends the parse, as any other argument for unittest does.
 CLOSE_OPTIONS = ("--squash-x", "--descriptionx", "--squash-x=s.txt", "--squ", "--desc", "--Squash", "-squash")
+# The kinds of line of the grid of PR-BODY.md texts, each with no line feed: an empty line, a title that holds
+# the block's opening words, the block on 1 line, and other words with a form feed, where str.splitlines
+# would end a line but the description does not.
+GRID_LINES = {"empty": "", "title": "Open words in a title",
+              "block": "Open words of the `block` run to its close words.", "other": "Other words\x0cof a line"}
+
+
+def description_by_hand(text: str) -> str:
+    """The description of a PR-BODY.md text by the rule alone, counted here character by character and
+    independent of the code that the suite runs: all after the second line feed, and empty when there are
+    fewer than 2."""
+    feeds = 0
+    for at, char in enumerate(text):
+        if char == "\n":
+            feeds += 1
+            if feeds == 2:
+                return text[at + 1:]
+    return ""
+
+
+def description_grid() -> dict:
+    """{name: (PR-BODY.md text, outcomes)} for the grid, run with the block as the only row: every shape of
+    the first 3 lines, each a kind of GRID_LINES and each ended by a line feed, followed by the block on a
+    fourth line; and texts of 0, 1, 2 and 3 line feeds in all, with the block in each line in turn and every
+    other line empty or of other words. With the block as the only row and these kinds of line, the case that
+    compares a text passes exactly when the description holds the block's opening words once and the block
+    whole; the other 2 cases read no PR-BODY.md and pass."""
+    rows = {}
+    for first, second, third in ((a, b, c) for a in GRID_LINES for b in GRID_LINES for c in GRID_LINES):
+        rows[f"lines 1 to 3 {first}, {second} and {third}, then the block"] = "".join(
+            GRID_LINES[kind] + "\n" for kind in (first, second, third, "block"))
+    for feeds in range(4):
+        for at in range(feeds + 1):
+            for filler in ("empty", "other"):
+                kinds = [filler] * (feeds + 1)
+                kinds[at] = "block"
+                rows.setdefault(f"{feeds} line feed{'s' * (feeds > 1)}, the block in line {at + 1} of {feeds + 1}, "
+                                f"other lines {filler}" if feeds else "no line feed, the block in the only line",
+                                "\n".join(GRID_LINES[kind] for kind in kinds))
+    grid = {}
+    for name, text in rows.items():
+        description = description_by_hand(text)
+        kept = description.count("Open words") == 1 and GRID_LINES["block"] in description
+        grid[name] = (text, [PASSES, PASSES if kept else FAILS, PASSES])
+    return grid
 
 
 def repeats(paths: dict) -> list:
@@ -2154,6 +2215,12 @@ class TextRules(unittest.TestCase):
             "the block's opening words in the second line of a text for review": (
                 changed("PR-BODY.md", "Open words in a title\n\n", "Open words in a title\nOpen words in a line\n\n"),
                 [PASSES, PASSES, PASSES]),
+            # The block's opening words in the third line of PR-BODY.md, after a second line that is not empty
+            # and holds none of them, so a reader that took the body from after the first empty line, not from
+            # the third line, would lack the block.
+            "the block's opening words in the third line of a text for review, after a second line": (
+                changed("PR-BODY.md", "Open words in a title\n\n", "Open words in a title\nA second line\n"),
+                [PASSES, PASSES, PASSES]),
             "opening words occur twice": (changed("tools/gate.py", '\n"""\n', '\n\nOpen words again.\n"""\n'),
                                           [FAILS, FAILS, PASSES]),
             # The opening words of a paragraph again, in a paragraph that they do not start, so the paragraph
@@ -2184,6 +2251,24 @@ class TextRules(unittest.TestCase):
         with self.subTest(change="2 rows of PARAGRAPHS have the same name"):
             self.assertEqual(self.outcomes(RULE_TEXTS, paragraphs=RULE_PARAGRAPHS + RULE_PARAGRAPHS),
                              [FAILS, PASSES, PASSES])
+        # PR-BODY.md with 1 line feed, the block in its second line, and with none, the block in its only line,
+        # each with the block as the only row: the description, from the third line, is empty and lacks the
+        # block, so a reader that took the last line as the body would pass, and one that took the third line
+        # by its index would end in an error.
+        with self.subTest(change="a text for review has 1 line feed, the block in its second line"):
+            self.assertEqual(self.outcomes(dict(RULE_TEXTS, **{
+                "PR-BODY.md": "Open words in a title\nOpen words of the `block` run to its close words."}),
+                paragraphs=()), [PASSES, FAILS, PASSES])
+        with self.subTest(change="a text for review has no line feed, the block in its only line"):
+            self.assertEqual(self.outcomes(dict(RULE_TEXTS, **{
+                "PR-BODY.md": "Open words of the `block` run to its close words."}), paragraphs=()),
+                [PASSES, FAILS, PASSES])
+        # The grid of PR-BODY.md texts, with the block as the only row: each outcome is worked out by
+        # description_by_hand from the rule alone, so a reader that started the description at another line
+        # feed, counted lines after leading empty lines or ended lines elsewhere fails some text of it.
+        for change, (text, wanted) in description_grid().items():
+            with self.subTest(change=f"grid: {change}"):
+                self.assertEqual(self.outcomes(dict(RULE_TEXTS, **{"PR-BODY.md": text}), paragraphs=()), wanted)
 
         # No text named: each case that reads a text for review skips it and says why, whatever the root and
         # .github/squash hold, as in CI, which holds no text for review, and in a review export of another
