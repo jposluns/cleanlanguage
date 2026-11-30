@@ -183,11 +183,16 @@ since a line of the description ends only at a line feed, with the block's openi
 second line of PR-BODY.md that is not empty, since the description starts at its third line, and
 with them in a third line of PR-BODY.md after a second line that is not empty, since the
 description starts there whether or not an empty line comes before it. With the block as the
-only row, each must also keep the rule on a grid of 83 texts of PR-BODY.md: the 64 shapes of its
+only row, each must also keep the rule on a grid of 103 texts of PR-BODY.md: the 64 shapes of its
 first 3 lines, each line empty, a title with the block's opening words, the block on 1 line or
-other words with a form feed, each followed by the block in a fourth line, and texts of 0, 1, 2
-and 3 line feeds in all, with the block in each line in turn and every other line empty or of
-other words. The outcome of each is worked out from the rule alone, by counting line feeds: the
+other words with a form feed, each followed by the block in a fourth line; texts of 0, 1, 2 and 3
+line feeds in all, with the block in each line in turn and every other line empty or of other
+words; and 20 texts, 2 for each of the 10 line ends that str.splitlines has besides the line feed,
+found by testing it, with other words that hold that line end in the first line, followed by the
+block, an empty line and the block, or in the second line, before the block's opening words and
+followed by the block. The test requires those 10 to be the carriage return, the carriage return
+then line feed, the vertical tab, the form feed, U+001C to U+001E, U+0085, U+2028 and U+2029. The
+outcome of each is worked out from the rule alone, by counting line feeds: the
 description is all after the second line feed, also when the first line is empty, and empty when
 there are fewer than 2, and the case that compares a text passes exactly when the description
 holds the block whole and its opening words once. A case
@@ -238,9 +243,12 @@ failures that name it as given, the FIFO within 60 seconds. With 1 byte added to
 --squash names, the run must exit 1 with 1 failure that names it. Each row that this change adds or
 changes fails on the code of main before this change but for these controls, which pass there by
 design: the texts as written, also with the block's opening words in a second line of PR-BODY.md
-that is not empty or in a third line after a second line that is not empty, 76 of the 83 texts of
-the grid, all but the 7 whose outcome changes because the form feed in their first line makes the
-code of main start the description at their second line, and as this change's
+that is not empty or in a third line after a second line that is not empty, 78 of the 103 texts of
+the grid, all but the 7 of the 83 texts of line shapes and line feeds whose outcome changes because
+the form feed in their first line makes the code of main start the description at their second line
+and the 18 of the 20 texts of line ends other than the 2 of the carriage return then line feed, the
+test of the 10 line ends, and as
+this change's
 texts with the squash message filed as
 .github/squash/299.txt, a word of a block or of a paragraph changed in that SQUASH-MSG, the texts of
 another change named, PR-BODY.md with the block in its second line and 1 line feed or in its only
@@ -1776,8 +1784,8 @@ REVIEW_USAGE = ("usage: python3 -I tools/test-check-licence-names.py [--descript
                 "[unittest arguments], each option also as --option=PATH and both before any unittest argument")
 # The blocks that RepeatedText holds the same in each text that states them: for each, its name, its
 # opening words, its closing words and the tracked texts that must state it: gate, the gate's docstring;
-# tests, this file's docstring; and squash, SQUASH_TEXT. Each text for review, PR-BODY.md and SQUASH-MSG,
-# must state every block.
+# tests, this file's docstring; and squash, SQUASH_TEXT. Each text for review, the description and the squash
+# message that the caller names, such as PR-BODY.md and SQUASH-MSG, must state every block.
 BLOCKS = (
     ("the first sentence of the change", "Make the text cases of", "and skip them otherwise.", ("squash",)),
     ("the git settings", "Git gets the gate's environment without", "than the one it finds at the root.",
@@ -2047,11 +2055,27 @@ UNNAMED_SKIPS = [PASSES, ("pass", (NOT_NAMED.format("--description"), NOT_NAMED.
 # Unknown options close to 1 of the 2: a longer name, also in the --option=PATH form, a prefix, another letter
 # case and a single hyphen. Each ends the parse, as any other argument for unittest does.
 CLOSE_OPTIONS = ("--squash-x", "--descriptionx", "--squash-x=s.txt", "--squ", "--desc", "--Squash", "-squash")
-# The kinds of line of the grid of PR-BODY.md texts, each with no line feed: an empty line, a title that holds
-# the block's opening words, the block on 1 line, and other words with a form feed, where str.splitlines
-# would end a line but the description does not.
+# The kinds of line of the 64 shapes of the grid of PR-BODY.md texts, each with no line feed: an empty line, a
+# title that holds the block's opening words, the block on 1 line, and other words with a form feed, where
+# str.splitlines would end a line but the description does not. The rows of each other line end are built
+# from line_ends.
 GRID_LINES = {"empty": "", "title": "Open words in a title",
               "block": "Open words of the `block` run to its close words.", "other": "Other words\x0cof a line"}
+
+
+def line_ends() -> list:
+    """Each line end of str.splitlines but the line feed, found by testing it and not listed by hand: every
+    character at which str.splitlines ends a line, and every pair of those characters or the line feed that
+    it ends as 1 line, in the order of their code points."""
+    ends = [chr(point) for point in range(0x110000)
+            if chr(point) != "\n" and len(f"a{chr(point)}b".splitlines()) == 2]
+    return ends + [first + second for first in ends + ["\n"] for second in ends + ["\n"]
+                   if len(f"a{first}{second}b".splitlines()) == 2]
+
+
+def code_points(text: str) -> str:
+    """The code points of text, such as U+000D U+000A."""
+    return " ".join(f"U+{ord(char):04X}" for char in text)
 
 
 def description_by_hand(text: str) -> str:
@@ -2070,10 +2094,15 @@ def description_by_hand(text: str) -> str:
 def description_grid() -> dict:
     """{name: (PR-BODY.md text, outcomes)} for the grid, run with the block as the only row: every shape of
     the first 3 lines, each a kind of GRID_LINES and each ended by a line feed, followed by the block on a
-    fourth line; and texts of 0, 1, 2 and 3 line feeds in all, with the block in each line in turn and every
-    other line empty or of other words. With the block as the only row and these kinds of line, the case that
-    compares a text passes exactly when the description holds the block's opening words once and the block
-    whole; the other 2 cases read no PR-BODY.md and pass."""
+    fourth line; texts of 0, 1, 2 and 3 line feeds in all, with the block in each line in turn and every
+    other line empty or of other words; and for each line end of line_ends, 2 texts with other words that hold
+    it: in the first line, followed by the block, an empty line and the block, and in the second line, after a
+    title and before the block's opening words, followed by the block. In each of the 2, a reader that also
+    ended a line at that line end would start the description at another place, where it holds the block's
+    opening words twice, but for the carriage return then line feed, which ends with a line feed, so that a
+    reader that ends a line at that pair starts the description where the rule does. With the block as the
+    only row and these kinds of line, the case that compares a text passes exactly when the description holds
+    the block's opening words once and the block whole; the other 2 cases read no PR-BODY.md and pass."""
     rows = {}
     for first, second, third in ((a, b, c) for a in GRID_LINES for b in GRID_LINES for c in GRID_LINES):
         rows[f"lines 1 to 3 {first}, {second} and {third}, then the block"] = "".join(
@@ -2086,6 +2115,12 @@ def description_grid() -> dict:
                 rows.setdefault(f"{feeds} line feed{'s' * (feeds > 1)}, the block in line {at + 1} of {feeds + 1}, "
                                 f"other lines {filler}" if feeds else "no line feed, the block in the only line",
                                 "\n".join(GRID_LINES[kind] for kind in kinds))
+    block = GRID_LINES["block"]
+    for end in line_ends():
+        rows[f"the line end {code_points(end)} in line 1, then the block, an empty line and the block"] = (
+            f"Other words{end}of a line\n{block}\n\n{block}\n")
+        rows[f"the line end {code_points(end)} in line 2, after a title, then the block"] = (
+            f"A title\nOther words{end}Open words in a line\n{block}\n")
     grid = {}
     for name, text in rows.items():
         description = description_by_hand(text)
@@ -2263,9 +2298,20 @@ class TextRules(unittest.TestCase):
             self.assertEqual(self.outcomes(dict(RULE_TEXTS, **{
                 "PR-BODY.md": "Open words of the `block` run to its close words."}), paragraphs=()),
                 [PASSES, FAILS, PASSES])
+        # The line ends of the grid are those of str.splitlines but the line feed: the carriage return, the
+        # carriage return then line feed, the vertical tab, the form feed, U+001C to U+001E, U+0085, U+2028 and
+        # U+2029, all 10, so a later Python whose str.splitlines ends a line at another fails here.
+        with self.subTest(change="the line ends of the grid"):
+            ends = line_ends()
+            self.assertEqual([code_points(end) for end in ends],
+                             ["U+000B", "U+000C", "U+000D", "U+001C", "U+001D", "U+001E", "U+0085", "U+2028",
+                              "U+2029", "U+000D U+000A"])
+            for end in ends:
+                self.assertEqual(f"a{end}b".splitlines(), ["a", "b"], code_points(end))
         # The grid of PR-BODY.md texts, with the block as the only row: each outcome is worked out by
         # description_by_hand from the rule alone, so a reader that started the description at another line
-        # feed, counted lines after leading empty lines or ended lines elsewhere fails some text of it.
+        # feed, counted lines after leading empty lines or also ended a line at any line end of str.splitlines
+        # but the line feed, the carriage return then line feed aside, fails some text of it.
         for change, (text, wanted) in description_grid().items():
             with self.subTest(change=f"grid: {change}"):
                 self.assertEqual(self.outcomes(dict(RULE_TEXTS, **{"PR-BODY.md": text}), paragraphs=()), wanted)
