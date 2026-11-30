@@ -176,9 +176,10 @@ The test also gains the dirname case, the cleanup case, whose 9 runs
 pass, fail with exit 2 or fail with exit 143 before the exit cleanup,
 each with the write of the exit cleanup's message made, refused or made
 to a pipe with no reader, and require exit 1 or the run's own status
-every time, and the exit-status case, and 2 subtests
+every time, and the exit-status case, and 5 subtests
 with a cat that cannot read the file, the second of which first writes
-a line that holds full stops,
+a line that holds full stops and the last 3 of which exit 10, 126 and
+130, so that the status of cat must be read whole from the mark,
 in the case of the tools of the check of GIT_ATTR_SOURCE; the
 docstring states each. The docstring no longer says that the text case
 is the only case that reads the script's text: it names the call case,
@@ -262,11 +263,22 @@ own, and ends in 1 to 3 newlines, and now requires the whole standard
 error of each run to be git's standard error as cat -v shows it, with a
 newline added when it does not end with one, and then the script's
 message; it used to require only that the run's standard error contain
-that text.
+that text. The test now reads the standard output and standard error
+of each process that it starts as bytes and translates no newline
+itself, and, outside run_on_terminal, decodes each stream that a check
+reads strictly, so that comparison sees a carriage return before a
+newline, which a read in text mode turned into a newline alone. The
+docstring names the exception of run_on_terminal, whose standard output
+passes through a pseudo-terminal.
 
-Each comment and helper docstring of the test that restated a fact of
-the docstring now points to the docstring paragraph that states it, and
-no fact is stated in 2 paragraphs of the docstring.
+Each comment and helper docstring of the test that points to a
+docstring paragraph, or that restated one without a pointer, now states
+only what no paragraph states, such as its parameters, what it returns
+and the files it writes. The docstring paragraph on the 5 points at
+which a ref case's writes are made no longer names the cases that make
+the writes of a point, which the list of ref cases states; it names a
+case only for what a wrong script does that fails it, or for the points
+that the case requires the run to reach.
 
 The searches for a text that must be present, assert_contains, the
 residual paragraph of the test and the messages the run fails with on a
@@ -293,7 +305,7 @@ subtests, since the run passes with exit 0.
 
 With tools/release-dry-run.sh from main, the dirname case, the cleanup
 case in all 9 of its subtests, the exit-status case, the grep case in
-all 7 of its subtests, the call case, the 2 cat subtests, the write case
+all 7 of its subtests, the call case, the 5 cat subtests, the write case
 in both of its subtests, the third signal case in all 3 of its
 subtests and the message case in 12 of its 13 subtests each fail. The
 subtest of the message case that passes refuses with exit 3, without
@@ -396,6 +408,15 @@ in its second cat subtest, since the run exits 0, and no other case
 fails. With the case of git's own message and the case of the tools of
 that check as they were, before the subtests above, each change passes
 both.
+
+With ##*. changed to : -1 where that check reads the status of cat from
+the mark, so that status is read from its last digit alone, the case of
+the tools of that check fails in its 3 cat subtests of exit 10, 126 and
+130, and no other case fails; before those 3 subtests, the suite passed
+with that change. With a carriage return written after the text that
+check shows, before its newline, the case of git's own message fails in
+all 16 of its subtests, and no other case fails; before the test read
+standard error as bytes, the suite passed with that change.
 
 With 0) fail "${message}" ;; in assert_lacks changed to 0) ;;, so a
 match no longer fails the run, the match case fails in all 7 subtests,

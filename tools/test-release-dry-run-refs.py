@@ -5,7 +5,7 @@ folders.
 The script's header states what the dry run proves at exit, how it proves it, what it does not
 catch and the rules that its git calls keep; this docstring does not repeat them, and states what the
 cases do and what they show. In these cases the script's worktree is the main worktree of the case's
-repository, and no case runs in a clone made shallow, although case 38 writes a shallow entry. Cases
+repository, and no case runs in a clone made shallow. Cases
 12, 13, 23 and 27 show the first sentence of the header's residual, and cases 15, 28, 29 and 30 the
 second. No case shows the third or the fourth. Both runs of the skipped-ref case show the fifth, for a
 tag and for a branch written before the run; no case writes such a ref during the run.
@@ -25,16 +25,15 @@ A ref case's writes are made at 5 points. A git stand-in, first on PATH for the 
 git for every call and makes the writes of the first 4 points. When the script first asks git to add
 a worktree, the stand-in makes the case's first writes, which are all another worktree's, before it
 adds the worktree. Once that call has added the worktree, the stand-in records the commit that the
-new worktree's HEAD resolves to, makes the case's added writes, which only cases 42 and 44 make, and
-records the commit that HEAD then resolves to. When the script runs git commit-tree given the dry
-run's message, which it does once it has read the parent of its commit, the stand-in first makes the
-case's parent writes, in the dry run's worktree, which only case 43 makes, then runs that call and
-records the commit it prints. After the first later git call that leaves the HEAD of the dry run's
-worktree at that commit, before that call returns, the stand-in makes the case's second writes, in
-the dry run's worktree: these are the dry run's own writes, except in cases 28 and 29, which make
-another worktree's writes there because they need the dry run's commit. Once the check of step 5,
+new worktree's HEAD resolves to, makes the case's added writes and records the commit that HEAD then
+resolves to. When the script runs git commit-tree given the dry run's message, which it does once it
+has read the parent of its commit, the stand-in first makes the case's parent writes, in the dry
+run's worktree, then runs that call and records the commit it prints. After the first later git call
+that leaves the HEAD of the dry run's worktree at that commit, before that call returns, the
+stand-in makes the case's second writes, in the dry run's worktree: these are the dry run's own
+writes, or another worktree's writes when they need the dry run's commit. Once the check of step 5,
 the script's last step before step 6, has passed, its stand-in makes the case's late writes, in the
-dry run's worktree, which only cases 32, 33 and 39 make. So the before snapshot must precede the dry
+dry run's worktree. So the before snapshot must precede the dry
 run's first ref write, the leak check must read the commit that the dry run's git commit-tree wrote,
 not the HEAD of its worktree at step 6 (case 39), and the after snapshot and the leak check must
 follow step 5; a script in which any of these does not hold fails a ref case. A write that fails
@@ -42,16 +41,15 @@ ends the git call, or the run of that check, that makes it with exit 97, so the 
 Every ref case also requires the commit that git commit-tree wrote to be a child of the commit that
 the dry run's worktree resolved to once the added writes had run, with the dry run's identity, dates
 and message, and with the tree of the commit that worktree was added at, changed only in the version
-bump and the Released line. Case 42 moves that worktree to feature first, so a script that reads the
-parent in another folder fails it, and a script that writes the tree in another folder, whose index
-holds no version bump, fails every ref case. Case 44 attaches that worktree's HEAD to feature first,
-so a script whose move of that HEAD follows it to the branch moves feature onto its commit and fails
-the case. Case 43 moves that worktree to feature after the script has read the parent, so a script
-whose git commit-tree reads HEAD again makes a child of feature and fails the case, and a script
-whose move of that HEAD does not require it to be at the parent moves it from feature and passes,
-which fails the case. Every ref case other than cases 31 and 43 requires all 5 points to have been
-reached and its writes to have succeeded; case 31 requires the first 4, and requires the run to stop
-before the fifth, and case 43 requires the first 3, and requires the run to stop before the fourth.
+bump and the Released line. So a script that reads the parent in another folder fails case 42, and
+a script that writes the tree in another folder, whose index holds no version bump, fails every ref
+case. A script whose move of the HEAD of that worktree follows it to the branch moves feature onto
+its commit and fails case 44. A script whose git commit-tree reads HEAD again makes a child of
+feature and fails case 43, and a script whose move of that HEAD does not require it to be at the
+parent moves it from feature and passes, which fails case 43. Every ref case other than cases 31 and
+43 requires all 5 points to have been reached and its writes to have succeeded; case 31 requires
+the first 4, and requires the run to stop before the fifth, and case 43 requires the first 3, and
+requires the run to stop before the fourth.
 Concurrency is modelled as sequenced writes, which a snapshot comparison cannot tell from a race,
 and no real race is run.
 
@@ -179,10 +177,11 @@ cat or rm is a stand-in of that name, first on PATH: the mktemp stand-in exits 1
 of a file in a folder that does not exist, so that the redirection of standard error to it fails,
 git does not run and cmp cannot read that file; the cmp stand-in exits 2, as cmp does when it cannot
 compare; the cat stand-in exits 2, in 1 run at once and in another once it has written a line that
-holds full stops, where cat itself exits 1 when it cannot read a file, and the script fails the run
-on any status of that read other than 0; and the rm stand-in exits 1 and removes nothing. A run
-that a stand-in fails must record nothing after the check of GIT_ATTR_SOURCE, or, when that check's
-git call does not run, after the naming of the empty tree. Each of these
+holds full stops, where cat itself exits 1 when it cannot read a file, and the stand-in exits 10, 126
+and 130 at once in 3 more runs, so the script must read a status of more than 1 digit whole, and the
+script fails the run on any status of that read other than 0; and the rm stand-in exits 1 and removes
+nothing. A run that a stand-in fails must record nothing after the check of GIT_ATTR_SOURCE, or,
+when that check's git call does not run, after the naming of the empty tree. Each of these
 wrappers, and the ones of the case of an info/attributes file that cannot be read and of the case
 of those stand-ins, which refuse nothing, also records, in order, every
 git call and, through a python3 wrapper first on PATH, every run of python3, which runs every tool
@@ -597,7 +596,16 @@ writes. Every git and bash process that the test starts itself is bounded by a t
 session of its own, and is killed with its process group when it ends or times out. A process that
 one of those starts, such as a git call of the script or the bash of a case's writes, has no
 session or timeout of its own: it runs in that process group, unless it leaves it, and is killed
-with it.
+with it. The test reads the standard output and standard error of each process that it starts as
+bytes, and translates no newline itself. Outside run_on_terminal, it decodes each stream that a
+check reads as UTF-8, strictly, so each such check sees every byte, a carriage return before a
+newline included; it never decodes the standard output of the 2 runs of the test itself, which no
+check reads. run_on_terminal is the exception: the process that it starts writes its standard
+output to a pseudo-terminal, whose own newline handling can turn a newline into a carriage return
+and a newline before the test reads it, the test decodes both of its streams as UTF-8 with
+replacement, so the bytes of a UTF-8 character that is cut short read as 1 U+FFFD, as does each
+other byte that is not UTF-8, and the check of what it wrote there removes each carriage return
+before a newline first.
 
 Residual of the test: stand-ins replace the packaging, the gates and the site rewrite, which the
 next step of release-dry-run.yml runs with the real tools, and the script runs with an environment
@@ -706,8 +714,9 @@ ABSENT_SEARCHES = (
 SCRIPT_VALUES = {"dry_tag": "v1.0.1", "dry_version": "1.0.1", "version": "1.0.0", "checksum": DRY_CHECKSUM,
                  "dry_date": DRY_DATE, "seed_date": "2020-01-01"}
 
-# The stand-in that the docstring paragraph on how a ref case runs the real script describes.
-STUB = r'''"""A stand-in for a tool of the release path, chosen by its file name, for the ref cases."""
+# The stand-in that the docstring paragraph on how a ref case runs the real script describes, which
+# Fixture writes for every case that builds a repository.
+STUB = r'''"""A stand-in for a tool of the release path, chosen by its file name."""
 import hashlib
 import os
 import subprocess
@@ -872,12 +881,12 @@ dry="$(cat "${{hooks}}/dry")" PATH={path} bash --noprofile --norc -e "${{hooks}}
 
 
 def run_bounded(args: list, env: dict, cwd: Path, timeout: float = TIMEOUT, pass_fds: tuple = ()):
-    """Run args in a new session with standard input from /dev/null, and the descriptors pass_fds
-    left open, and return (exit code, stdout, stderr). A run that outlives timeout fails the test.
-    However the wait ends, the process group is killed and the process is reaped, so nothing it
-    started keeps running unless it left that process group."""
+    """Run args, as the docstring paragraph on the environment of every process says, with standard
+    input from /dev/null, the descriptors pass_fds left open and timeout the bound in seconds, and
+    return (exit code, stdout, stderr), each stream read as that paragraph says. A run that outlives
+    timeout fails the test, and however the wait ends, the process is reaped."""
     proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            text=True, env=env, cwd=cwd, start_new_session=True, pass_fds=pass_fds)
+                            env=env, cwd=cwd, start_new_session=True, pass_fds=pass_fds)
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -892,7 +901,7 @@ def run_bounded(args: list, env: dict, cwd: Path, timeout: float = TIMEOUT, pass
             for stream in (proc.stdout, proc.stderr):
                 if stream is not None:
                     stream.close()
-    return proc.returncode, stdout, stderr
+    return proc.returncode, stdout.decode("utf-8"), stderr.decode("utf-8")
 
 
 def kill_group(pgid: int) -> None:
@@ -925,7 +934,8 @@ def real_git(env: dict) -> str:
 
 
 def place_script(folder: Path) -> Path:
-    """Copy the real script, byte for byte, to folder/tools/release-dry-run.sh."""
+    """Write the copy of the script that the docstring paragraph on how a ref case runs the real script
+    describes at folder/tools/release-dry-run.sh, and return its path."""
     target = folder / "tools" / "release-dry-run.sh"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(DRY_RUN.read_bytes())
@@ -934,11 +944,10 @@ def place_script(folder: Path) -> Path:
 
 
 def recording_python(folder: Path, env: dict) -> str:
-    """Write folder/python3, a wrapper that appends "python3" and the arguments of each run it is
-    given, joined by spaces, as a line of folder/events, and runs python3, so that the events log
-    records, in order with the git calls that a git wrapper in folder records there, every Python
-    tool and every inline Python program that the script runs. Return the shell line with which such
-    a git wrapper records a git call there."""
+    """Write folder/python3, the python3 wrapper that the docstring paragraph of the fail-closed cases
+    describes, which appends "python3" and the arguments of each run it is given, joined by spaces, as
+    a line of folder/events. Return the shell line with which a git wrapper in folder records a git
+    call there."""
     real = shutil.which("python3", path=env["PATH"])
     if real is None:
         raise AssertionError("no python3 on PATH")
@@ -951,8 +960,7 @@ def recording_python(folder: Path, env: dict) -> str:
 
 def temporary_files(folder: Path) -> list:
     """The names of the entries of folder, the TMPDIR of a case, that start with tmp., as the names
-    that mktemp gives by its default template do, such as the file in which the script's check of
-    GIT_ATTR_SOURCE writes standard error and the folder of its throwaway worktree."""
+    that mktemp gives by its default template do."""
     return sorted(entry.name for entry in folder.iterdir() if entry.name.startswith("tmp."))
 
 
@@ -984,8 +992,8 @@ def refusing_git(folder: Path, env: dict, refused: str | None = None, status: in
     """A folder holding the git wrapper that refuses a call, which the docstring paragraph of the
     fail-closed cases describes, with refused the argument, status the exit status and after the
     number of calls given that argument that it lets through first. It also appends the arguments of
-    each call it is given, joined by spaces, as a line of folder/log, and records each call in
-    folder/events, with every python3 run, as recording_python does."""
+    each call it is given, joined by spaces, as a line of folder/log, appends the character x to
+    folder/count for each call given refused, and writes folder/events through recording_python."""
     real = real_git(env)
     folder.mkdir()
     record = recording_python(folder, env)
@@ -1015,8 +1023,8 @@ def refusing_git(folder: Path, env: dict, refused: str | None = None, status: in
 def mimicking_git(folder: Path, env: dict, status: int, message: bytes) -> Path:
     """A folder holding the git wrapper that gives git's own message, which the docstring paragraph of
     the fail-closed cases describes, with message the standard error and status the exit status. It
-    writes message from the file folder/stderr, since a shell argument cannot hold a NUL byte. It
-    records each call in folder/events, with every python3 run, as recording_python does."""
+    keeps message in the file folder/stderr, since a shell argument cannot hold a NUL byte, and writes
+    folder/events through recording_python."""
     folder.mkdir()
     record = recording_python(folder, env)
     (folder / "stderr").write_bytes(message)
@@ -1040,8 +1048,7 @@ def mimicking_git(folder: Path, env: dict, status: int, message: bytes) -> Path:
 
 def ignoring_git(folder: Path, env: dict) -> Path:
     """A folder holding the git wrapper that ignores GIT_ATTR_SOURCE, which the docstring paragraph of
-    the fail-closed cases describes. It records each call in folder/events, with every python3 run, as
-    recording_python does."""
+    the fail-closed cases describes. It writes folder/events through recording_python."""
     folder.mkdir()
     record = recording_python(folder, env)
     (folder / "git").write_text(f"#!/bin/sh\n{record}unset GIT_ATTR_SOURCE\nexec {shlex.quote(real_git(env))} "
@@ -1051,12 +1058,11 @@ def ignoring_git(folder: Path, env: dict) -> Path:
 
 
 def locale_recording_git(folder: Path, env: dict, log: Path, entries: Path) -> Path:
-    """A folder holding the git wrapper of the locale case, which the docstring describes. At the check
-    of GIT_ATTR_SOURCE it appends the value of LC_ALL, or "unset", as a line of log, and the name of
-    each entry of TMPDIR that starts with tmp. as a line of folder/names; at the read of the version,
-    a git show call, it appends the word show and then the name of each such entry, each as a line of
-    entries, before it writes the line later to the file under each name that folder/names holds. It
-    runs git for every call."""
+    """A folder holding the git wrapper of the locale case, which the docstring describes. It writes
+    log, a line for each value of LC_ALL that it records, or "unset"; folder/names, a line for each
+    name that it records while the check runs; and entries, the line show and then a line for each
+    name that it records at the read of the version, a git show call. The file it makes under each
+    name of folder/names holds the line later. It runs git for every call."""
     folder.mkdir()
     names = shlex.quote(str(folder / "names"))
     (folder / "git").write_text(
@@ -1091,8 +1097,8 @@ def locale_recording_git(folder: Path, env: dict, log: Path, entries: Path) -> P
 
 def signalling_git(folder: Path, env: dict, name: str, entries: Path) -> Path:
     """A folder holding the git wrapper of the first signal case, which the docstring describes, with
-    name the signal that it sends. It records the name of each entry of TMPDIR that starts with tmp. as
-    a line of entries; it runs git for every other call."""
+    name the signal that it sends. It writes each name of the entry list that it records as a line of
+    entries, and runs git for every other call."""
     folder.mkdir()
     (folder / "git").write_text(
         "#!/bin/sh\n"
@@ -1116,9 +1122,10 @@ def signalling_git(folder: Path, env: dict, name: str, entries: Path) -> Path:
 
 def signalling_rm(folder: Path, env: dict, name: str) -> Path:
     """A folder holding the rm stand-in of the second signal case, which the docstring describes, with
-    name the signal that it sends. It acts only the first time it is given a regular file of TMPDIR
-    whose name starts with tmp., as the script's removal of the file of its check of GIT_ATTR_SOURCE
-    is, and writes the line later to the new file; it runs rm for every other call."""
+    name the signal that it sends. It acts on the first regular file of TMPDIR whose name starts with
+    tmp. that it is given: it creates folder/signalled, empty, as the mark that makes it act once,
+    removes the file it acts on, writes the line later to a new file under that file's name and sends
+    the signal. It runs rm for every other call."""
     real = shutil.which("rm", path=env["PATH"])
     if real is None:
         raise AssertionError("no rm on PATH")
@@ -1152,7 +1159,7 @@ def git_log(folder: Path) -> list:
 
 def git_starts(log: Path) -> list:
     """The arguments of each run of git that git's trace2 log at log records, in order, without the
-    program name: every run of git writes a start line there, whatever path it is started by."""
+    program name."""
     starts = []
     for line in log.read_text(encoding="utf-8").splitlines():
         fields = line.split(None, 3)
@@ -1162,14 +1169,15 @@ def git_starts(log: Path) -> list:
 
 
 def last_line(err: str) -> str:
-    """The last line of err, the message of the failure that ended the run."""
+    """The last line of err."""
     lines = err.rstrip("\n").split("\n")
     return lines[-1]
 
 
 def run_script(script: Path, env: dict, first_on_path: Path | None = None, pass_fds: tuple = ()):
-    """Run the copy of the script with bash from its repository root, the folder from which the
-    workflow runs the script."""
+    """Run the copy of the script as the docstring paragraph on how a ref case runs the real script
+    says, from the folder from which the workflow runs the script, with first_on_path, when given,
+    first on PATH, and return what run_bounded returns."""
     env = dict(env)
     if first_on_path is not None:
         env["PATH"] = str(first_on_path) + os.pathsep + env["PATH"]
@@ -1177,8 +1185,8 @@ def run_script(script: Path, env: dict, first_on_path: Path | None = None, pass_
 
 
 def broken_pipe() -> int:
-    """The write end of a new pipe whose read end is already closed, so a write to it raises SIGPIPE
-    in the process that makes it. The caller closes it."""
+    """The write end of a new pipe whose read end is already closed, the pipe with no reader that the
+    docstring paragraph of the cleanup case describes. The caller closes it."""
     read_end, write_end = os.pipe()
     os.close(read_end)
     return write_end
@@ -1219,8 +1227,7 @@ git -C "${other}" update-ref refs/remotes/origin/main "${fetched}\""""
 # {before} for the before snapshot and {after} for the after one, and the refs whose line in the
 # whole-repository listing must differ): the docstring describes the writes of each point, the
 # outcomes and the listing. A case expected to fail prints SNAPSHOT_MESSAGE when its texts hold BEFORE
-# and LEAK_MESSAGE otherwise; one expected to fail closed must exit 1 with its texts and need print
-# neither.
+# and LEAK_MESSAGE otherwise; one expected to fail closed need print neither.
 CASES = (
     ("01 the dry run alone", "", "", "", "pass", (), ()),
     ("02 a concurrent commit on a branch in another worktree", "", CONCURRENT_COMMIT, "", "pass", (),
@@ -1364,10 +1371,9 @@ STOP_AT_MOVE = ("43",)
 
 
 class Fixture:
-    """A throwaway repository whose commits hold a copy of the script and the stand-ins: main
-    checked out in the main worktree, feature 1 commit past the base, other checked out in a second
-    worktree, v1.0.0 lightweight at main, v0.9.0 annotated at the base, and refs/remotes/origin/main
-    at main."""
+    """The repository of a case, which the docstring paragraph on how a ref case runs the real script
+    describes, with main checked out in the main worktree, feature 1 commit past the base, v1.0.0 and
+    refs/remotes/origin/main at main, and v0.9.0 at the base."""
 
     def __init__(self, tmp: Path):
         self.tmp = tmp
@@ -1408,8 +1414,9 @@ class Fixture:
         return out
 
     def snapshot(self) -> str | None:
-        """The refs that step 6 compares, read from the main worktree in the format its failure
-        message prints, or None when HEAD resolves to no commit."""
+        """The refs that step 6 compares, read from the main worktree as the docstring paragraph on what
+        a case expected to fail must print says the test reads them, or None when HEAD resolves to no
+        commit."""
         code, ref, _ = run_bounded(["git", "symbolic-ref", "-q", "HEAD"], self.env, self.main)
         if code not in (0, 1):
             return None
@@ -1589,8 +1596,7 @@ for _case in CASES:
 # The line the script prints once it has read the version at HEAD, after the before snapshot, the
 # reads of the filter settings and the check of GIT_ATTR_SOURCE.
 VERSION_LINE = "release-dry-run: version 1.0.0 at HEAD"
-# The text of the exit cleanup's git worktree remove, which the docstring lets follow the call that
-# fails a run.
+# The text of the exit cleanup's git worktree remove, as a git wrapper records it.
 CLEANUP = " worktree remove --force "
 # The paragraph of exit codes that the docstring paragraph of the exit-status case says the case holds,
 # each run of whitespace read as 1 space.
@@ -1612,8 +1618,9 @@ def recording_stand_in(folder: Path, tool: str, commands: str) -> None:
 
 class FailClosedCases(unittest.TestCase):
     def assert_stops(self, code, out, err, message, reached_version):
-        """The run failed with exit 1, its last message starts with message, and it printed the version
-        line exactly when reached_version is true."""
+        """Assert the end of a failing run that the docstring paragraph of the fail-closed cases requires,
+        with message the start of its last line and reached_version whether it must print the version
+        line."""
         self.assertEqual((code, SUCCESS in out), (1, False), f"exit {code}\n{out}{err}")
         self.assertTrue(last_line(err).startswith(message),
                         f"the run did not end with {message!r}\n{err}")
@@ -1621,10 +1628,10 @@ class FailClosedCases(unittest.TestCase):
                          f"the run {'did not reach' if reached_version else 'went on to'} the version line\n{out}{err}")
 
     def assert_ends_at(self, folder: Path, failing, partners: tuple = ()) -> None:
-        """The run did no work after the event that failed it, the first event that the wrappers in
-        folder recorded for which failing is true: every later event is a git call that holds the text
-        of one of partners, the calls that run in the same pipeline as the failing one, or of the exit
-        cleanup's git worktree remove, so no later step, no tool and no other python3 run."""
+        """Assert that nothing is recorded after the failing call or run other than what the docstring
+        paragraph of the fail-closed cases allows, with failing true of the event of that call or run,
+        the first such event that the wrappers in folder recorded, and partners the texts of the git
+        calls of its pipeline."""
         recorded = events(folder)
         index = next((number for number, event in enumerate(recorded) if failing(event)), None)
         self.assertIsNotNone(index, f"the wrappers recorded no event that fails the run: {recorded}")
@@ -1795,8 +1802,7 @@ class FailClosedCases(unittest.TestCase):
                                  "the run left the file of its check of GIT_ATTR_SOURCE in TMPDIR")
 
     def test_the_attribute_source_check_runs_in_the_c_locale(self):
-        # The docstring describes this case: the caller's locale, the git wrapper, the file that it makes
-        # later under the name of the file of the check and what the run must do.
+        # The docstring describes this case: the caller's locale, the git wrapper and what the run must do.
         with tempfile.TemporaryDirectory() as name:
             fixture = Fixture(Path(name))
             env = {key: value for key, value in fixture.env.items() if key != "LC_ALL"}
@@ -1859,6 +1865,12 @@ class FailClosedCases(unittest.TestCase):
                  "GIT_ATTR_SOURCE to show it (cat exit 2)", True, True),
                 ("cat", "printf 'cat: a.b: a reason.\\n'\nexit 2\n", "release-dry-run: could not read the standard "
                  "error of the check of GIT_ATTR_SOURCE to show it (cat exit 2)", True, True),
+                ("cat", "exit 10\n", "release-dry-run: could not read the standard error of the check of "
+                 "GIT_ATTR_SOURCE to show it (cat exit 10)", True, True),
+                ("cat", "exit 126\n", "release-dry-run: could not read the standard error of the check of "
+                 "GIT_ATTR_SOURCE to show it (cat exit 126)", True, True),
+                ("cat", "exit 130\n", "release-dry-run: could not read the standard error of the check of "
+                 "GIT_ATTR_SOURCE to show it (cat exit 130)", True, True),
                 ("rm", "exit 1\n", "release-dry-run: could not remove the temporary file ", True, False)):
             with self.subTest(tool=tool, commands=commands), tempfile.TemporaryDirectory() as name:
                 fixture = Fixture(Path(name))
@@ -1976,11 +1988,10 @@ class FailClosedCases(unittest.TestCase):
                                         else nth_call("remove", 1))
 
     def test_a_check_whose_message_cannot_be_written_still_exits_1(self):
-        # The docstring describes this case: the check that fails in each run, the write that the function
-        # imported in place of bash's printf refuses or makes to a pipe with no reader, and what the run
-        # must still do. (what fails, the argument that the git wrapper refuses, or None, the form and the
-        # start of the text of that write, the start of the last line of the run, whether the run reaches
-        # the version line)
+        # The docstring describes this case: the check that fails in each run, the write of the function
+        # imported in place of bash's printf and what the run must still do. (what fails, the argument that
+        # the git wrapper refuses, or None, the form and the start of the text of that write, the start of
+        # the last line of the run, whether the run reaches the version line)
         checks = (
             ("fail", "--get-regexp", "release-dry-run: %s\\n", "could not list the filter drivers ",
              "wrapper: refused --get-regexp", False),
@@ -2400,8 +2411,7 @@ def enclosing_loops(body: list, position: int, indent: int) -> list:
 
 def unmatched(name: str, list_name: str, calls: list, entries: list, show) -> list:
     """A line for each call of name that has no entry at its place in the list named list_name, and for
-    each entry of that list that has no call at its place, so calls and entries must agree in number
-    and in order."""
+    each entry of that list that has no call at its place."""
     problems = []
     matcher = difflib.SequenceMatcher(None, calls, entries, autojunk=False)
     for tag, call_start, call_end, entry_start, entry_end in matcher.get_opcodes():
@@ -2657,8 +2667,8 @@ class SigningCases(unittest.TestCase):
             self.assertFalse(called.exists(), "the dry run asked git to sign a commit")
 
 
-# The 8 hooks of the hook case, which the docstring describes, with what each does beside recording
-# its name in the log of that case; the post-commit hook keeps its commit in refs/keep/hooked.
+# The 8 hooks of the hook case, which the docstring describes, and the commands that HOOK_ACTIONS adds
+# to 3 of them; the post-commit hook's ref is refs/keep/hooked.
 HOOK_NAMES = ("pre-commit", "prepare-commit-msg", "commit-msg", "post-commit", "post-checkout",
               "reference-transaction", "post-index-change", "pre-auto-gc")
 HOOK_ACTIONS = {
@@ -2733,8 +2743,8 @@ def recorder(path: Path, name: str, log: Path, body: str = "cat\n") -> str:
 
 def worktree_only(fixture: "Fixture", repository: Path, settings: dict) -> None:
     """Give the configuration of repository a conditional include, for every git folder under
-    worktrees/, of a new file that holds settings, so git reads them only in a linked worktree of
-    repository, and a listing read from its main worktree does not see them."""
+    worktrees/, of a new file that holds settings, as the docstring paragraph of the linked-worktree
+    filter case describes."""
     path = repository.parent / f"{repository.name}-worktree-only.config"
     for key, value in settings.items():
         fixture.git("config", "-f", str(path), key, value)
@@ -2742,8 +2752,9 @@ def worktree_only(fixture: "Fixture", repository: Path, settings: dict) -> None:
 
 
 def run_on_terminal(args: list, env: dict, cwd: Path, timeout: float = TIMEOUT):
-    """Run args as run_bounded does, but with standard output on a new pseudo-terminal, and return (exit
-    code, what it wrote there, stderr)."""
+    """Run args as run_bounded does, but with standard output on a new pseudo-terminal and each stream
+    read as the docstring paragraph on the environment of every process says for this function, and
+    return (exit code, what it wrote there, stderr)."""
     master, slave = os.openpty()
     proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=slave, stderr=subprocess.PIPE, env=env, cwd=cwd,
                             start_new_session=True)
@@ -3093,10 +3104,10 @@ class ConfiguredProgramCases(unittest.TestCase):
 
     def test_a_failing_read_of_the_lines_of_a_list_fails(self):
         # The docstring describes this case: the function that bash imports in place of its read, the
-        # lines on which it fails and the drivers and the packager's stand-in, which are those of the
-        # producer case. (the pattern of the line refused, the number of the line read that matches it
-        # that is refused, counted from 1, the list that the message names, whether the run reaches the
-        # version line, whether the branch held must hold the dry-run commit)
+        # lines on which it fails, the drivers and the packager's stand-in. (the pattern of the line
+        # refused, the number of the line read that matches it that is refused, counted from 1, the list
+        # that the message names, whether the run reaches the version line, whether the branch held must
+        # hold the dry-run commit)
         lists = (
             ("'ref '*' refs/tags/v1.0.0'", 1, "the listing of the tags and notes of {main}", False, False),
             ("'ref '*' refs/tags/v1.0.0'", 2, "the listing of the tags and notes of {main}", True, False),
@@ -3157,11 +3168,11 @@ class ConfiguredProgramCases(unittest.TestCase):
                     FailClosedCases.assert_ends_at(self, wrapper, lambda event: event == "read refused")
 
     def test_the_lines_of_a_list_are_read_whole_and_unchanged(self):
-        # The docstring describes this case: the 5 runs and the driver names of each, whose lines read_lines
-        # must read whole and unchanged, where each is defined and given a path, what the case checks first
-        # and the settings that each run must export. (the drivers of the run, each as (the name, whether
-        # only the configuration of a linked worktree defines it, the path that info/attributes gives it or
-        # None), and the names of the drivers turned off, in the order of their settings at the last call)
+        # The docstring describes this case: the 5 runs, the driver names of each, where each is defined and
+        # given a path, what the case checks first and the settings that each run must export. (the drivers
+        # of the run, each as (the name, whether only the configuration of a linked worktree defines it, the
+        # path that info/attributes gives it or None), and the names of the drivers turned off, in the order
+        # of their settings at the last call)
         runs = (
             ((("", True, "file"),), ("", "", "unspecified")),
             (((" x ", False, None),), (" x ", " x ", "unspecified")),
@@ -3299,8 +3310,8 @@ class ConfiguredProgramCases(unittest.TestCase):
                     wanted = {key: off[key] for key in early}
                 self.assertEqual({key: run["params"].get(key) for key in wanted}, wanted,
                                  f"git {' '.join(argv)} ran without every program turned off")
-                # A program that git starts is a run of git itself, which this loop checks in turn; the
-                # docstring states which programs it may be.
+                # The docstring states which programs a run of git may start; a run of git that it starts
+                # is checked in turn by this loop.
                 for child in run["children"]:
                     self.assertTrue(child and child[0] == "git" and child[1:2] not in (["gc"], ["maintenance"],
                                                                                     ["fetch"]),
@@ -3551,18 +3562,18 @@ class RepeatedTextCases(unittest.TestCase):
                 (root / "SQUASH-MSG").write_text(f"{subject}\n\nA text that repeats none of the texts.\n",
                                                  encoding="utf-8")
                 result = subprocess.run([sys.executable, "-I", str(root / "tools" / Path(__file__).name), case],
-                                        cwd=root, capture_output=True, text=True, timeout=120,
-                                        start_new_session=True)
+                                        cwd=root, capture_output=True, timeout=120, start_new_session=True)
+                stderr = result.stderr.decode("utf-8")
                 if passes:
-                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.returncode, 0, stderr)
                     for place in EXPORTED:
                         self.assertIn(f"{place} at the top of the repository is not a text of PR 290, since "
                                       f"SQUASH-MSG there does not end its subject with {OWN_SUBJECT_END}",
-                                      result.stderr)
+                                      stderr)
                 else:
-                    self.assertEqual(result.returncode, 1, result.stderr)
-                    self.assertIn("PR-BODY.md holds no paragraph that starts with", result.stderr)
-                    self.assertIn("SQUASH-MSG holds the sentence 0 times", result.stderr)
+                    self.assertEqual(result.returncode, 1, stderr)
+                    self.assertIn("PR-BODY.md holds no paragraph that starts with", stderr)
+                    self.assertIn("SQUASH-MSG holds the sentence 0 times", stderr)
 
     def test_a_description_without_squash_msg_cannot_be_identified(self):
         # The docstring describes this case.
@@ -3574,14 +3585,15 @@ class RepeatedTextCases(unittest.TestCase):
             shutil.copyfile(__file__, root / "tools" / Path(__file__).name)
             (root / "PR-BODY.md").write_text("A text that repeats none of the texts.\n", encoding="utf-8")
             result = subprocess.run([sys.executable, "-I", str(root / "tools" / Path(__file__).name), case],
-                                    cwd=root, capture_output=True, text=True, timeout=120, start_new_session=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
+                                    cwd=root, capture_output=True, timeout=120, start_new_session=True)
+            stderr = result.stderr.decode("utf-8")
+            self.assertEqual(result.returncode, 0, stderr)
             expected = ("PR-BODY.md at the top of the repository cannot be identified as a text of PR 290, since "
                         "SQUASH-MSG there is missing, so it is left out of the repeated blocks, the repeated "
                         "sentences and the check for changed copies; every text that this case does not skip is "
                         "compared")
-            self.assertIn(f"(text='PR-BODY.md') ... skipped {expected!r}", result.stderr)
-            self.assertNotIn("is not a text of PR 290", result.stderr)
+            self.assertIn(f"(text='PR-BODY.md') ... skipped {expected!r}", stderr)
+            self.assertNotIn("is not a text of PR 290", stderr)
 
 
 if __name__ == "__main__":
