@@ -178,7 +178,9 @@ no git. Each run of the first writes its texts in a temporary folder that is no 
 PR-BODY.md and SQUASH-MSG there as the texts for review, unless its row says otherwise. It requires
 a row of PARAGRAPHS to name this paragraph, and it runs those 3 cases on texts and rows of its own,
 with other line breaks in each text, backticks in PR-BODY.md and opening words in its first line.
-Each must pass on those texts as written; a case that compares a text must fail when a word of a
+Each must pass on those texts as written, also with 2 form feeds in the first line of PR-BODY.md,
+since a line of the description ends only at a line feed; a case that compares a text must fail
+when a word of a
 block, a word inside a paragraph or the last word of a paragraph differs in it, when a text for
 review lacks a block, when opening words occur twice or do not start their paragraph, when the texts
 of another change are named and, for the tracked texts, when 2 rows have the same name; and each
@@ -1976,8 +1978,10 @@ class RepeatedText(unittest.TestCase):
                     self.fail(f"{source} is not UTF-8 at byte {start + 1}")
                 found = self.tracked_blocks()
                 if markdown:
-                    # The description is the body of the pull request, from the third line of its file.
-                    text = "".join(text.splitlines(keepends=True)[2:])
+                    # The description is the body of the pull request, from the third line of its file: all
+                    # after its second line feed, since a line ends only at a line feed, never at a form feed
+                    # or another end of a line for str.splitlines.
+                    text = "".join(text.split("\n", 2)[2:])
                 for name, piece in self.pieces(source, text, markdown).items():
                     copies = dict(found[name])
                     copies[source] = piece
@@ -2108,7 +2112,6 @@ class TextRules(unittest.TestCase):
                 texts[name] = texts[name].replace(old, new)
             return texts
 
-        rest = RULE_TEXTS["SQUASH-MSG"].split("\n", 1)[1]
         damaged = changed("SQUASH-MSG", "of the block", "of a block", texts=changed("PR-BODY.md", "it here.", "it there."))
         changes = {
             "a word of a block differs": (changed("tools/gate.py", "of the block", "of a block"),
@@ -2139,6 +2142,11 @@ class TextRules(unittest.TestCase):
             "a text for review lacks a block": (
                 changed("PR-BODY.md", "Open words of the `block` run to\nits close words.\n\n", ""),
                 [PASSES, FAILS, PASSES]),
+            # 2 form feeds in the first line of PR-BODY.md, where str.splitlines would end 2 more lines, so a
+            # reader that counted lines so would take the block's opening words there into the body.
+            "2 form feeds in the first line of a text for review": (
+                changed("PR-BODY.md", "Open words in a title", "A\x0ctitle\x0cOpen words in a title"),
+                [PASSES, PASSES, PASSES]),
             "opening words occur twice": (changed("tools/gate.py", '\n"""\n', '\n\nOpen words again.\n"""\n'),
                                           [FAILS, FAILS, PASSES]),
             # The opening words of a paragraph again, in a paragraph that they do not start, so the paragraph

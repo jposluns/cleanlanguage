@@ -251,7 +251,9 @@ review, unless its row says otherwise. It requires a row of PARAGRAPHS
 to name this paragraph, and it runs those 3 cases on texts and rows of
 its own, with other line breaks in each text, backticks in PR-BODY.md
 and opening words in its first line. Each must pass on those texts as
-written; a case that compares a text must fail when a word of a block, a
+written, also with 2 form feeds in the first line of PR-BODY.md, since a
+line of the description ends only at a line feed; a case that compares a
+text must fail when a word of a block, a
 word inside a paragraph or the last word of a paragraph differs in it,
 when a text for review lacks a block, when opening words occur twice or
 do not start their paragraph, when the texts of another change are named
@@ -347,7 +349,7 @@ tools/test-check-licence-names.py, which this change fixes; 18 in
 tools/test-release-dry-run-refs.py, which pull request 297 changes; and
 7 in tools/test-check-pr-text.py, paths in a tree that the test writes
 itself, which reads no root text. With this change the first file has
-117 such lines, and in it no file at the root decides whether a case
+119 such lines, and in it no file at the root decides whether a case
 compares: a root text is read only when the caller names it.
 
 Checks a reviewer can rerun from the repository root, with their
