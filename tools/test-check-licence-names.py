@@ -179,9 +179,10 @@ PR-BODY.md and SQUASH-MSG there as the texts for review, unless its row says oth
 a row of PARAGRAPHS to name this paragraph, and it runs those 3 cases on texts and rows of its own,
 with other line breaks in each text, backticks in PR-BODY.md and opening words in its first line.
 Each must pass on those texts as written, also with 2 form feeds in the first line of PR-BODY.md,
-since a line of the description ends only at a line feed; a case that compares a text must fail
-when a word of a
-block, a word inside a paragraph or the last word of a paragraph differs in it, when a text for
+since a line of the description ends only at a line feed, and with the block's opening words in a
+second line of PR-BODY.md that is not empty, since the description starts at its third line; a case
+that compares a text must fail when a word of a block, a word inside a paragraph or the last word of
+a paragraph differs in it, when a text for
 review lacks a block, when opening words occur twice or do not start their paragraph, when the texts
 of another change are named and, for the tracked texts, when 2 rows have the same name; and each
 case must end in an error when a tracked text that it reads is not there. With no text named, each
@@ -224,7 +225,8 @@ with OK and no skip. A slash after the named squash message and a named FIFO mus
 failures that name it as given, the FIFO within 60 seconds. With 1 byte added to the copy that
 --squash names, the run must exit 1 with 1 failure that names it. Each row that this change adds or
 changes fails on the code of main before this change but for these controls, which pass there by
-design: the texts as written, also as this change's texts with the squash message filed as
+design: the texts as written, also with the block's opening words in a second line of PR-BODY.md
+that is not empty, and as this change's texts with the squash message filed as
 .github/squash/299.txt, a word of a block or of a paragraph changed in that SQUASH-MSG, the texts of
 another change named, a named symbolic link to SQUASH-MSG, and each run of the script in which the
 options after a test name, after -v or in the place of the value of -k, or an unknown option close
@@ -2146,6 +2148,11 @@ class TextRules(unittest.TestCase):
             # reader that counted lines so would take the block's opening words there into the body.
             "2 form feeds in the first line of a text for review": (
                 changed("PR-BODY.md", "Open words in a title", "A\x0ctitle\x0cOpen words in a title"),
+                [PASSES, PASSES, PASSES]),
+            # The block's opening words in the second line of PR-BODY.md, which is not empty, so a reader
+            # that took the body from the second line, not the third, would read them twice.
+            "the block's opening words in the second line of a text for review": (
+                changed("PR-BODY.md", "Open words in a title\n\n", "Open words in a title\nOpen words in a line\n\n"),
                 [PASSES, PASSES, PASSES]),
             "opening words occur twice": (changed("tools/gate.py", '\n"""\n', '\n\nOpen words again.\n"""\n'),
                                           [FAILS, FAILS, PASSES]),

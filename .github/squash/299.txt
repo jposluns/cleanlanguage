@@ -252,16 +252,18 @@ to name this paragraph, and it runs those 3 cases on texts and rows of
 its own, with other line breaks in each text, backticks in PR-BODY.md
 and opening words in its first line. Each must pass on those texts as
 written, also with 2 form feeds in the first line of PR-BODY.md, since a
-line of the description ends only at a line feed; a case that compares a
-text must fail when a word of a block, a
-word inside a paragraph or the last word of a paragraph differs in it,
-when a text for review lacks a block, when opening words occur twice or
-do not start their paragraph, when the texts of another change are named
-and, for the tracked texts, when 2 rows have the same name; and each
-case must end in an error when a tracked text that it reads is not
-there. With no text named, each case that reads a text for review must
-skip it and say why with no text at the root, with the texts as written
-there, and with damaged texts there, also when the first line of
+line of the description ends only at a line feed, and with the block's
+opening words in a second line of PR-BODY.md that is not empty, since
+the description starts at its third line; a case that compares a text
+must fail when a word of a block, a word inside a paragraph or the last
+word of a paragraph differs in it, when a text for review lacks a block,
+when opening words occur twice or do not start their paragraph, when the
+texts of another change are named and, for the tracked texts, when 2
+rows have the same name; and each case must end in an error when a
+tracked text that it reads is not there. With no text named, each case
+that reads a text for review must skip it and say why with no text at
+the root, with the texts as written there, and with damaged texts there,
+also when the first line of
 SQUASH-MSG ends with (#288) beside a .github/squash/288.txt equal to it,
 beside a symbolic link of that name to it or below a symbolic link at
 .github/squash to a folder that holds such a file, or ends with a number
@@ -314,8 +316,10 @@ with 2 failures that name it as given, the FIFO within 60 seconds. With
 1 byte added to the copy that --squash names, the run must exit 1 with 1
 failure that names it. Each row that this change adds or changes fails
 on the code of main before this change but for these controls, which
-pass there by design: the texts as written, also as this change's texts
-with the squash message filed as .github/squash/299.txt, a word of a
+pass there by design: the texts as written, also with the block's
+opening words in a second line of PR-BODY.md that is not empty, and as
+this change's texts with the squash message filed as
+.github/squash/299.txt, a word of a
 block or of a paragraph changed in that SQUASH-MSG, the texts of another
 change named, a named symbolic link to SQUASH-MSG, and each run of the
 script in which the options after a test name, after -v or in the place
@@ -349,7 +353,7 @@ tools/test-check-licence-names.py, which this change fixes; 18 in
 tools/test-release-dry-run-refs.py, which pull request 297 changes; and
 7 in tools/test-check-pr-text.py, paths in a tree that the test writes
 itself, which reads no root text. With this change the first file has
-119 such lines, and in it no file at the root decides whether a case
+123 such lines, and in it no file at the root decides whether a case
 compares: a root text is read only when the caller names it.
 
 Checks a reviewer can rerun from the repository root, with their
@@ -430,8 +434,9 @@ second copy is in the --option=PATH form, when its first copy is, or
 when it is --description; a named path refused only when it is a folder,
 or never; a FIFO opened with waiting, which the bound of 60 seconds
 ends; a named path that is absent skipped; a text at the root read when
-no option names one; a skip for a first line that ends with another
-number beside an equal squash message of that number; and a byte
+no option names one; the description read from its second line, or from
+its fourth, not its third; a skip for a first line that ends with
+another number beside an equal squash message of that number; and a byte
 comparison that omits the second byte, accepts a prefix in either
 direction, compares only the first 64 bytes or only the lengths, or
 decodes with replacement.
