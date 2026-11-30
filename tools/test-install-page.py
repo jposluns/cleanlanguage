@@ -79,14 +79,14 @@ The test holds the code of the gate by 2 layers.
    level, so that a later binding of it, a local one, a parameter, a global
    statement or a star import fails; unless the gate as loaded binds each
    function to the function that its def makes, with that def's own code
-   object, the gate's globals and no closure; and unless, for each name,
-   the sha256 of its statement, as the
+   object, the gate's globals and no closure; and unless,
+   for each name, the sha256 of its statement, as the
    syntax tree gives it with any docstring left out, and of its value as
    the loaded gate holds it, in the text that pin_value() writes for it,
    equals READER_SHA256, and it names each name that differs. Where
    reading the bytes or loading the gate raises an exception or
-   SystemExit, it gives in place of all of these 1 problem that names the
-   error, so that a gate that does not load fails. That text
+   SystemExit, it gives in place of all of these 1 problem that names
+   the error, so that a gate that does not load fails. That text
    gives plain data by repr(), a pattern by its text and flags, and a
    module, a class or a path by its name, so another module, class or path
    of the same name gives the same digest. Plain data is a str, bytes,
@@ -119,8 +119,8 @@ The test holds the code of the gate by 2 layers.
    built gate in that layout, each part of it checked apart; that
    binding_sites() finds a 2nd binding by each source of SECOND_BINDINGS,
    a name inside each kind of unpacking target included, and finds each
-   binding of each source of LINE_BINDINGS at its line,
-   for each kind of node that binds or declares a name a source that
+   binding of each source of LINE_BINDINGS at its line, for each
+   kind of node that binds or declares a name a source that
    binds it 2 or 3 times on 1 line included; and that, on the committed
    gate, the reader pin fails by its binding check for each source of
    GATE_BINDINGS, a 2nd binding of REQUESTED_FILES on the line of its
@@ -140,9 +140,10 @@ The test holds the code of the gate by 2 layers.
    of scope; 1170 placements in all, and 1217 bindings of each name. It
    fails, too, unless the binding nodes that ast.walk finds across the
    placements, each as its parent node class, field, node class and async
-   flag, are exactly the 74 of binding_inventory(), which reads them from
-   the ast node classes and their fields apart from BINDING_FORMS, less the
-   6 that Python compiles nowhere (INVENTORY_REFUSED); unless each
+   flag, are exactly the 74 that remain of the 80 that binding_inventory()
+   reads from the ast node classes and their fields apart from
+   BINDING_FORMS, once the 6 that Python compiles nowhere
+   (INVENTORY_REFUSED) are taken away; unless each
    placement that BINDING_NEEDS leaves out fails to compile, for the reason
    that it gives; and unless binding_form_gate() places exactly the pairs
    of form and depth of binding_pairs(), read from the tables apart from
@@ -157,12 +158,12 @@ The test holds the code of the gate by 2 layers.
    that the counts of forms, depths, placements, bindings, inventory
    members and refused members above, and that of the docstring of
    binding_depths(), are those that the literals give.
-   control_problems() fails unless each
-   rule of capture_problems(), pin_value_problems(),
+   control_problems() fails unless each rule of
+   capture_problems(), pin_value_problems(),
    scope_sentence_problems(), reader_pin_problems(),
    binding_form_problems() and name_site_problems() that its docstring
-   lists makes its check
-   fail on a stand-in that breaks that rule; the rules of the span and of
+   lists makes its check fail on a stand-in that
+   breaks that rule; the rules of the span and of
    the restore are held by those checks as they run.
    each_name_control_problems() fails unless each rule that
    reader_pin_problems() states for each name, those of the binding of a
@@ -177,8 +178,8 @@ The test holds the code of the gate by 2 layers.
    each source of SECOND_BINDINGS and LINE_BINDINGS as
    pin_value_problems() requires it to find REQUESTED_FILES
    (name_site_problems()). So a check narrowed to the names that
-   control_problems() uses fails. The pin holds the
-   values that a reviewed gate defines in ordinary code. A value
+   control_problems() uses fails. The pin holds the values
+   that a reviewed gate defines in ordinary code. A value
    built to pose as another kind in a way that pin_value() does not
    refuse, and code at the gate's top level that changes this test's
    functions or values, are held only by the reviewer who reads the gate's
@@ -249,9 +250,19 @@ change. The residuals, stated once:
    main_call_problems() runs, and an edit that removes a rule from 1 of the
    checks that control_problems() or each_name_control_problems() holds and
    from that control function too. So does an edit that removes or
-   weakens any control of control_problems() or
-   each_name_control_problems(), whichever control it is, since no check
-   holds the controls themselves. So does an edit that makes the binding
+   weakens a control of a check in control_problems() or
+   each_name_control_problems(), other than a rule of their control
+   helpers. The grids of wanted_grid_problems(), place_grid_problems() and
+   exact_grid_problems(), and the grid of zero_controls(), hold the rules
+   of the control helpers: the n times rule and the raise path of both
+   expect() and of rebound_problems(), the place rule of exactly(), the
+   rule of exact_problems() of exactly 1 problem, the guard of
+   zero_controls() of exactly 1 statement, and what the 2 wrappers of
+   each_name_control_problems() pass on; each grid holds its count of
+   cells to a literal written apart from its variables, so that a grid
+   narrowed or widened alone fails. An edit that changes a helper
+   together with its grid, its oracle and the literal of its count of
+   cells still rests on review. So does an edit that makes the binding
    check of the reader pin skip a binding by a trait of it that
    binding_form_problems() does not vary, such as its line, its text, its
    place among the targets or names of its statement, the statement that
@@ -267,8 +278,8 @@ change. The residuals, stated once:
    check_call_problems() does not read, and a change to MAIN_CALL_PIN
    made together with the same change to main() and MAIN_CHECKS, such as
    a check removed from all 3 and its words from the pass line; and an
-   edit that makes the
-   reader pin give more than 1 problem for an error other than those that
+   edit that makes the reader pin give more than
+   1 problem for an error other than those that
    each_name_control_problems() raises: no finite set of gates holds every
    such trait or error. An edit that changes a pinned literal, such as
    MAIN_CALL_PIN, BINDING_PIN_TEXTS or BINDING_PIN_INVENTORY, together with
@@ -3271,8 +3282,8 @@ def binding_sites(tree: ast.Module) -> dict[str, list[int]]:
     UNBOUND_FIELDS. The forms that it must find are those of BINDING_FORMS, which binding_forms() makes as the product
     of each binding node and each parent node that holds it, sync and async, with the global and the nonlocal
     statement, which declare a name; binding_inventory_problems() holds them against binding_inventory(), read from the
-    ast module, and binding_pin_problems() against literals apart from the generator. The walk
-    reads every node, so it finds each at the top level, in the body of a def, an async def or a class and in a scope
+    ast module, and binding_pin_problems() against literals apart from the generator. The walk reads every
+    node, so it finds each at the top level, in the body of a def, an async def or a class and in a scope
     nested inside another. pin_value_problems() holds it with SECOND_BINDINGS and LINE_BINDINGS, and
     binding_form_problems() holds it, through the reader pin, with each form at each depth of BINDING_DEPTHS."""
     found: dict[str, list[int]] = collections.defaultdict(list)
@@ -3407,8 +3418,8 @@ def pin_value(value) -> str:
     own metaclass, an object whose class gives 1 kind of PIN_KINDS as its __class__, or an object whose type compares
     equal to a type of plain data. pin_value_problems() names the values that it holds.
     The pin holds the values that a reviewed gate defines in ordinary code. It writes a module, a class or a path by
-    its name, so a helper that such a module, class or path carries, as an attribute, through getattr() or in a slot,
-    is in no digest here (the module docstring, residual 2). A value built to pose as another kind in a
+    its name, so a helper that such a module, class or path carries, as an attribute, through getattr() or in a
+    slot, is in no digest here (the module docstring, residual 2). A value built to pose as another kind in a
     way that this check does not refuse, and code at the gate's top level that changes this test's functions or
     values, are held only by the reviewer who reads the gate's diff, since the gate's code runs in this process before
     the pin reads any value. The digest of the gate's bytes (gate_bytes()) is the control that makes every such gate
@@ -3466,9 +3477,9 @@ def reader_pin_problems(source: bytes | None = None) -> list[str]:
     that it is stated for, and the problem that names the error as exactly 1 problem for a SyntaxError, a ValueError,
     a SystemExit and a KeyError. binding_form_problems() holds the rule of a binding exactly 1 time, by a statement at
     the top level, for every name with each form of BINDING_FORMS at each depth of BINDING_DEPTHS; a check that skips
-    a binding by another trait of it, such as its line, its text, its place among the targets or names of its
-    statement or a nesting of 3 scopes or more, or an error path that gives more than 1 problem for another error, is
-    held by no finite set of gates (residual 4 of the module docstring)."""
+    a binding by another trait of it, the traits that residual 4 of the module docstring names, or an error path that
+    gives more than 1 problem for another error, is held by no finite set of gates (residual 4 of the module
+    docstring)."""
     try:
         source = GATE_BYTES if source is None else source
         tree, code = ast.parse(source), compile(source, str(GATE), "exec", dont_inherit=True)
@@ -3609,12 +3620,13 @@ BINDING_NEEDS = {"": ("MDAC", ""),
 def binding_depths() -> tuple[tuple[str, str, str, int, str], ...]:
     """The depths at which binding_form_problems() puts each form of BINDING_FORMS, made from BINDING_SCOPES and not
     listed by hand: the top level, inside a false conditional, each kind of scope of BINDING_SCOPES alone at the top
-    level and each nesting of 2 of them, the 1st named the outer, 13 depths in all. Each is its code, the codes of its
-    scopes, outer first, or M for the top level; its words; its head; the number of indents of a form inside that head;
-    and the code of its innermost scope, by which BINDING_NEEDS says whether Python compiles a form there. A class whose
-    body runs when the gate loads, one at the top level or inside 1 there, holds the form inside a false conditional;
-    nothing that a false conditional holds runs, and the body of a def is not run, so no form runs when the gate loads.
-    A nesting of 3 scopes or more is not held (residual 4 of the module docstring)."""
+    level and each nesting of 2 of them, the 1st named the outer; the module docstring states the count of depths.
+    Each is its code, the codes of its scopes, outer first, or M for the top level; its words; its head; the number of
+    indents of a form inside that head; and the code of its innermost scope, by which BINDING_NEEDS says whether Python
+    compiles a form there. A class whose body runs when the gate loads, one at the top level or inside 1 there, holds
+    the form inside a false conditional; nothing that a false conditional holds runs, and the body of a def is not run,
+    so no form runs when the gate loads.
+    Residual 4 of the module docstring states the nestings that are not held."""
     scopes = {code: (words, head) for code, words, head in BINDING_SCOPES}
     depths = [("M", "at the top level, inside a false conditional", "if False:\n", 1, "M")]
     for chain in [*([code] for code in scopes), *([outer, inner] for outer in scopes for inner in scopes)]:
@@ -4099,8 +4111,8 @@ def pin_value_problems() -> list[str]:
     # it (memoryview, for example), or until made_from gives the arguments that an instance of its bare subclass needs
     # (functools.partial, for example); a kind added to PLAIN_CONTAINERS, which plain_data() unpacks by position, or
     # to PIN_KINDS, which pin_value() and this check unpack by position, stops this check with ValueError until that
-    # code is edited too. A subclass
-    # that cannot be made, as a class or as an instance from the arguments here, fails, never a skip, and so does a
+    # code is edited too. A subclass that cannot be made, as a class or as an
+    # instance from the arguments here, fails, never a skip, and so does a
     # kind of FINAL_KINDS that Python lets a class subclass, or that is in none of the 3 tuples, such as slice, which
     # Python lets no class subclass either.
     made_from = {types.ModuleType: ("qz",), kind_of_class: ("QzClass", (), {})}
@@ -4419,12 +4431,12 @@ def binding_pin_problems() -> list[str]:
     placements, which bind each name BINDING_PIN_BINDINGS times; unless binding_inventory() less INVENTORY_REFUSED
     holds BINDING_PIN_INVENTORY members and INVENTORY_REFUSED holds BINDING_PIN_REFUSED; and unless the module
     docstring states the counts of forms, of depths, of placements, of bindings, of inventory members and of refused
-    members, and the docstring of binding_depths() the count of depths, as those literals give them. The pins are
-    literals written apart from the generator, so that a generator narrowed to fewer forms, depths or placements, a
-    form whose text changes while its words stay, such as a dotted import made a plain import, or a docstring count
-    that differs, fails, though binding_pairs() reads the same tables as binding_placements(). An edit that changes a
-    pinned literal together with the code that it pins passes; that is a visible change, held by review (residual 4
-    of the module docstring)."""
+    members, as those literals give them, and the docstring of binding_depths() points to the module docstring for the
+    count of depths. The pins are literals written apart from the generator, so that a generator narrowed to fewer
+    forms, depths or placements, a form whose text changes while its words stay, such as a dotted import made a plain
+    import, or a docstring count that differs, fails, though binding_pairs() reads the same tables as
+    binding_placements(). An edit that changes a pinned literal together with the code that it pins passes; that is a
+    visible change, held by review (residual 4 of the module docstring)."""
     problems: list[str] = []
     for table, pinned, made in (
             ("binding_forms()", BINDING_PIN_FORMS, tuple(form for form, _, _ in binding_forms())),
@@ -4464,10 +4476,12 @@ def binding_pin_problems() -> list[str]:
              f"binding_depths() makes the {len(BINDING_PIN_DEPTHS)} depths of BINDING_DEPTHS"),
             ("the module docstring", module_doc,
              f"{BINDING_PIN_PLACEMENTS} placements in all, and {BINDING_PIN_BINDINGS} bindings of each name"),
-            ("the module docstring", module_doc, f"are exactly the {BINDING_PIN_INVENTORY} of binding_inventory()"),
             ("the module docstring", module_doc,
-             f"less the {BINDING_PIN_REFUSED} that Python compiles nowhere (INVENTORY_REFUSED)"),
-            ("the docstring of binding_depths()", depth_doc, f"{len(BINDING_PIN_DEPTHS)} depths in all")):
+             f"are exactly the {BINDING_PIN_INVENTORY} that remain of the "
+             f"{BINDING_PIN_INVENTORY + BINDING_PIN_REFUSED} that binding_inventory() reads"),
+            ("the module docstring", module_doc,
+             f"once the {BINDING_PIN_REFUSED} that Python compiles nowhere (INVENTORY_REFUSED) are taken away"),
+            ("the docstring of binding_depths()", depth_doc, "the module docstring states the count of depths")):
         if words not in doc:
             problems.append(f"{where} does not state {words!r}, the count that the pinned literals give")
     return problems
@@ -4485,10 +4499,9 @@ def binding_form_problems(names: tuple[str, ...] | None = None) -> list[str]:
     BINDING_DEPTHS, each as many times as it binds the name there, so that a binding check that skips any 1 form, at
     any 1 depth, for any 1 name, fails. Each problem names the form and the depth of each line that the reader pin does
     not name, and each line that it names and no binding gives. It holds the forms and the depths that those 2 tables
-    give; a check that skips a binding by any other trait of it, such as its line,
-    its text, its place among the targets or names of its statement, the statement that holds it other than a scope,
-    or a nesting of 3 scopes or more, is not held by any finite set of such gates and rests on review (residual 4 of
-    the module docstring). control_problems() holds its rules."""
+    give; a check that skips a binding by any other trait of it, the traits that residual 4 of the module docstring
+    names, is not held by any finite set of such gates and rests on review (residual 4 of the module docstring).
+    control_problems() holds its rules."""
     gate = f"tools/{GATE.name}"
     problems: list[str] = binding_pin_problems() + binding_inventory_problems()
     pairs = binding_pairs()
@@ -4637,8 +4650,8 @@ def control_problems() -> list[str]:
     list and dict); with 1 stand-in that writes a real value otherwise while any of those names is rebound, a problem
     for each name that it does not write it as before; and with 1 stand-in that, while dict is rebound, rebinds each of
     the other 10 names, a problem for each of them that it was not restored, after which each name is
-    restored. A problem unless pin_value_problems() gives: with pin_value() rebound to a
-    stand-in that writes every value, a problem for each of the 10 plain values that it does not write by its repr(),
+    restored. A problem unless pin_value_problems() gives: with pin_value() rebound to a stand-in
+    that writes every value, a problem for each of the 10 plain values that it does not write by its repr(),
     for each of the 19 committed refused values, for each derived object whose class gives a kind of the 3 tuples as
     its __class__, for each derived instance of a bare subclass of a kind that FINAL_KINDS does not name, and for the
     value with __wrapped__; with FINAL_KINDS rebound to (int, slice) and map added to PLAIN_TYPES, a problem for each
@@ -4647,8 +4660,8 @@ def control_problems() -> list[str]:
     arguments; with binding_sites() rebound to a stand-in that finds no binding, to 1 that finds each binding 2
     times and to 1 that finds the 1st binding of each name 1 more time, a problem for each of the 32 sources of
     SECOND_BINDINGS and for each of the 17 sources of LINE_BINDINGS; with binding_sites() rebound to a stand-in that
-    finds only the 1st binding of each name, a problem for each source of SECOND_BINDINGS and for each of
-    the 15 sources of LINE_BINDINGS that give more than 1 line; with binding_sites() rebound to a stand-in that
+    finds only the 1st binding of each name, a problem for each source of SECOND_BINDINGS and for each of the
+    15 sources of LINE_BINDINGS that give more than 1 line; with binding_sites() rebound to a stand-in that
     finds each binding 1 line lower, a problem for each source of LINE_BINDINGS; with binding_sites()
     rebound to a stand-in that reads no name inside a tuple, a list or a starred target, a problem for each of the 6
     sources of SECOND_BINDINGS that bind PIN_NAME inside such a target, each written here; with
@@ -4658,24 +4671,24 @@ def control_problems() -> list[str]:
     gates, and with the 3rd a problem for PIN_PLAIN on each base gate; with reader_pin_problems() rebound
     to a stand-in that names the 2nd of the lines 1 line lower, a problem for each source of GATE_BINDINGS,
     and to 1 that puts 0 before the digest that READER_SHA256 records, a problem for PIN_PLAIN on each base
-    gate; with both builders rebound to stand-ins that
-    return their source unchanged, a problem for each built base gate, which lacks the layout of its builder; with 1
-    builder at a time rebound to a stand-in that
-    changes the result of the builder so that it breaks exactly 1 of the 2 parts of its layout, 5 stand-ins for the
+    gate; with both builders rebound to stand-ins that return their source unchanged,
+    a problem for each built base gate, which lacks the layout of its builder; with 1
+    builder at a time rebound to a stand-in that changes the result of the builder
+    so that it breaks exactly 1 of the 2 parts of its layout, 5 stand-ins for the
     shared-line layout, which move each of its 3 statements out of its place or drop its comment, and 4 stand-ins for
     the reflowed layout, which put its statement on 2 lines or on 4 lines, drop its comment or put a statement that
     holds # in a string in place of the comment, a problem for its built base gate that names that part; with
     pin_shared_gate() rebound to a stand-in that puts such a statement in place of its comment, which breaks both
     parts, since the 3 statements then no longer end their line, a problem that names each part; with both builders
     rebound to a stand-in that raises ValueError on every source, a problem for each built base gate, which could not
-    be built; with GATE_BYTES rebound to the gate with a 2nd statement of PIN_NAME after it,
-    a problem that the committed gate binds PIN_NAME by 2 statements; with both builders rebound to stand-ins that add
-    a binding of LOADED_SEGMENTS after the result of the builder, a problem that each built base gate is no faithful
+    be built; with GATE_BYTES rebound to the gate with a 2nd statement of PIN_NAME after it, a problem that
+    the committed gate binds PIN_NAME by 2 statements; with both builders rebound to stand-ins that add a
+    binding of LOADED_SEGMENTS after the result of the builder, a problem that each built base gate is no faithful
     stand-in; with both builders rebound to stand-ins that add a 2nd statement of PIN_NAME after the result of the
     builder, and reader_pin_problems() to 1 that finds no problem, a problem for each built base gate that it does not
     bind each name that its layout reads by exactly 1 statement; and with PIN_SUBCLASS rebound to PIN_PLAIN and
-    PIN_PLAIN to PIN_PLAIN with a comment after it, a problem
-    on each base gate that it does not give the 1 problem that starts as written, and 1 problem that it does
+    PIN_PLAIN to PIN_PLAIN with a comment after it, a problem on each base gate that
+    it does not give the 1 problem that starts as written, and 1 problem that it does
     not keep the comments. A problem unless scope_sentence_problems() fails a source whose docstring holds no
     SCOPE_SENTENCE, 1 source whose module docstring holds it without SCOPE_RESIDUAL, and 1 source each whose class,
     def or async def docstring does so, and gives 2 problems for 1 source whose class and def docstrings both do so.
@@ -4698,8 +4711,13 @@ def control_problems() -> list[str]:
     that names that count. A problem unless rebound_problems() and expect() of this function each give exactly 1
     problem, which names it, for a call that raises SystemExit. A problem unless exactly() of this function gives,
     for 2 starts, exactly 1 problem, which names what it gives, for a stand-in call that gives 1 problem and for 1 that
-    gives 3, and no problem for 1 that gives 2 problems, each starting with the start in its place, so that its rule
-    of exactly as many problems as starts is held in both directions.
+    gives 3, and no problem for 1 that gives 2 problems, each starting with the start in its place. A problem unless
+    expect() of this function and rebound_problems() each hold the grid of wanted_grid_problems(), exactly() of this
+    function the grid of place_grid_problems(), which holds its rule of exactly as many problems as starts, each
+    starting with the start in its place, and exact_problems() the grid of exact_grid_problems(); and unless
+    zero_controls() runs its 2 controls once each for a committed gate that binds PIN_NAME by 1 statement, and none,
+    giving exactly 1 problem that names the count or the SyntaxError, for 0, 2 and 3 statements and for a gate that
+    does not parse.
     A problem unless name_site_problems(), with binding_sites() rebound to a stand-in that finds each binding 1 line
     lower, gives a problem for each name of READER_NAMES and READER_GLOBALS and each source of LINE_BINDINGS. A problem
     unless, with GATE_BYTES rebound to the gate with a 2nd statement of PIN_NAME after it, pin_value_problems() gives
@@ -4721,13 +4739,15 @@ def control_problems() -> list[str]:
     2 main() at its top level and with 0, with 2 pass lines and with 0, with the case loop named 2 times in the pass
     line and 0 times, with the statement that adds the problems of copied to failures made 2 times and 0 times, and
     with head_pin_problems() called 2 times and 0 times, gives exactly 1 problem of that rule, which names the count,
-    so that each of its 5 rules of exactly 1 time is held in both directions.
+    so that each of its 5 rules of exactly 1 time is held in both directions; and given this file with its single
+    pass line made not to end with PASS_END, the problem of the pass line rule with the count 1.
     The rules of the span, which the committed and the 2 built base gates hold, and of capture_problems()'s restore in
     its finally clause are held by those checks as they run. These controls hold each rule for the names and the
     sources written above; each_name_control_problems() holds the rules that reader_pin_problems() and layout() state
-    for each name for every such name. An edit that removes a rule from its check and from this function too, and an
-    edit that removes or weakens any control here, whichever control it is, rest on review (residual 4 of the module
-    docstring)."""
+    for each name for every such name. The grids above hold the rules of the control helpers. An edit that removes a
+    rule from its check and from this function too, an edit that removes or weakens a control of a check here, other
+    than a rule of a control helper, and an edit that changes a helper together with its grid and its oracle rest on
+    review (residual 4 of the module docstring)."""
     space = globals()
     real_pin, real_shared, real_reflowed = pin_value, pin_shared_gate, pin_reflowed_gate
     original_dict = dict
@@ -5200,6 +5220,64 @@ def control_problems() -> list[str]:
             problems.append(f"exactly() of control_problems() gives {caught!r} for a stand-in call that gives {what}, "
                             f"not {wanted!r}")
 
+    # The rules of the control helpers, each held by a grid over the domain that its docstring states, judged by an
+    # oracle written apart from it, with a count of the cells run and of the calls of the stand-in calls.
+    def taking(judge):
+        def run(*args, **values) -> list[str]:
+            held = len(problems)
+            try:
+                judge(*args, **values)
+                return problems[held:]
+            finally:
+                del problems[held:]
+        return run
+
+    problems.extend(wanted_grid_problems("expect() of control_problems()", taking(expect)))
+    problems.extend(wanted_grid_problems("rebound_problems()", rebound_problems))
+    problems.extend(place_grid_problems("exactly() of control_problems()", taking(exactly)))
+    problems.extend(exact_grid_problems("exact_problems()", exact_problems))
+    # The grid of zero_controls(): GATE_BYTES binding PIN_NAME by 0 to 3 statements, and not parsing. With 1 statement
+    # each of its 2 controls must run once; otherwise none may run, and it must give exactly 1 problem, which names
+    # the count or the SyntaxError.
+    controls = {"pin_value_problems": 0, "binding_form_problems": 0}
+    real_controls = {name: space[name] for name in controls}
+
+    def counting(name: str):
+        def call() -> list[str]:
+            controls[name] += 1
+            return []
+        return call
+
+    zero_sources = [(count, (f"{PIN_NAME} = ()\n" * count).encode("utf-8")) for count in range(4)]
+    zero_cells = 0
+    for count, source in [*zero_sources, (None, b")\n")]:
+        zero_cells += 1
+        before = dict(controls)
+        held = len(problems)
+        saved = space["GATE_BYTES"]
+        space.update({name: counting(name) for name in controls}, GATE_BYTES=source)
+        try:
+            zero_controls()
+            caught = problems[held:]
+        except (Exception, SystemExit) as error:
+            caught = [f"it let through {error!r}"]
+        finally:
+            space.update(real_controls, GATE_BYTES=saved)
+            del problems[held:]
+        ran = sum(controls.values()) - sum(before.values())
+        if count == 1:
+            right = ran == len(controls) and all(controls[name] - before[name] == 1 for name in controls)
+        else:
+            named = "SyntaxError(" if count is None else f"binds {PIN_NAME} by {count} statements at its top level"
+            right = ran == 0 and len(caught) == 1 and named in caught[0]
+        if not right:
+            problems.append(f"zero_controls() gives {caught!r} and runs {ran} control(s) for a committed gate that "
+                            f"binds {PIN_NAME} by {count} statements, so its rule that the controls run only for "
+                            "exactly 1 statement, with 1 problem that names the count otherwise, is not held")
+    if zero_cells != 5 or sum(controls.values()) != 2:
+        problems.append(f"the grid of zero_controls() runs {zero_cells} cells and calls its stand-in calls "
+                        f"{sum(controls.values())} times, not 5 cells and 2 calls, the counts of its stated domain")
+
     def built() -> list[str]:
         """The text of the ValueError that binding_form_gate() of PIN_NAME raises, or no text."""
         try:
@@ -5314,7 +5392,10 @@ def control_problems() -> list[str]:
             ("head_pin_problems() called 2 times", own.replace(heading, heading * 2, 1),
              "main() calls head_pin_problems() ", "main() calls head_pin_problems() 2 times, not exactly 1 time"),
             ("head_pin_problems() not called", own.replace(heading, "", 1),
-             "main() calls head_pin_problems() ", "main() calls head_pin_problems() 0 times, not exactly 1 time")):
+             "main() calls head_pin_problems() ", "main() calls head_pin_problems() 0 times, not exactly 1 time"),
+            ("a pass line that does not end with PASS_END",
+             own.replace(printed, printed.replace(f'{PASS_END}")\n', f'{PASS_END}qz")\n', 1), 1), "main() prints ",
+             passing.format(1))):
         exactly(f"check_call_problems() given this file with {what}", lambda: check_call_problems(source), [wanted],
                 among=among)
     return problems
@@ -5338,6 +5419,224 @@ def rebound_problems(what: str, call, wanted: list[tuple[str, str]], **values) -
             "that it states is not held for that name"
             for entry in dict.fromkeys(wanted)
             if sum(problem.startswith(entry[0]) and entry[1] in problem for problem in found) < wanted.count(entry)]
+
+
+def chains_of(kinds: tuple, length: int) -> list[list]:
+    """Every list of length entries, each an entry of kinds."""
+    chains: list[list] = [[]]
+    for _ in range(length):
+        chains = [[*chain, kind] for chain in chains for kind in kinds]
+    return chains
+
+
+def wanted_grid_problems(what: str, run) -> list[str]:
+    """A problem unless the helper that run(name, call, wanted, **values) runs, giving the problems that it gives, holds
+    its rule in every cell of a grid over its stated domain: wanted lists of 2 entries, each given 0 to 3 times;
+    stand-in calls that give 0 to 3 problems that start with the start of each entry and hold its inner, with and
+    without a problem that starts with each start but lacks its inner and a problem that holds each inner but starts
+    otherwise; and, for each wanted list, a stand-in call that raises ValueError and 1 that raises SystemExit. Each
+    cell runs with GATE_BYTES rebound to a marker, which the stand-in call must see and which must be restored after
+    the call, on return and on raise. The oracle, written apart from the helpers, counts the matches of each entry and
+    wants exactly 1 problem, which names the entry and its count of matches, for each entry whose matches fall below
+    the times it is given, and none for the others; and, for a call that raises, exactly 1 problem, which names the
+    error. A problem unless the grid runs exactly 544 cells, and the stand-in calls are called exactly 544 times, a
+    literal written apart from the grid's variables, so that a grid narrowed or widened alone fails."""
+    space = globals()
+    entries = (("qz a", "x1"), ("qz b", "y1"))
+    times = range(4)
+    misses = (False, True)
+    errors = (ValueError("qz"), SystemExit("qz"))
+    marker, real = b"qz marker", space["GATE_BYTES"]
+    faults: list[str] = []
+    failed: list[str] = []
+    cells, calls = 0, [0]
+
+    def standing(found: list[str], error: BaseException | None = None):
+        def call() -> list[str]:
+            calls[0] += 1
+            if space["GATE_BYTES"] is not marker:
+                faults.append(f"{what} runs a stand-in call with GATE_BYTES not rebound to its value")
+            if error is not None:
+                raise error
+            return list(found)
+        return call
+
+    def judged(name: str, call, wanted: list[tuple[str, str]]) -> list[str]:
+        try:
+            got = run(name, call, wanted, GATE_BYTES=marker)
+        except (Exception, SystemExit) as error:
+            got = [f"it let through {error!r}"]
+        if space["GATE_BYTES"] is not real:
+            faults.append(f"{what} does not restore GATE_BYTES after {name}")
+            space["GATE_BYTES"] = real
+        return got
+
+    for first in times:
+        for second in times:
+            wanted = [entries[0]] * first + [entries[1]] * second
+            for count_a in times:
+                for count_b in times:
+                    for missed in misses:
+                        found = [f"qz a x1 {k}" for k in range(count_a)] + [f"qz b y1 {k}" for k in range(count_b)]
+                        if missed:
+                            found = ["qz a no inner", "zz x1", *found, "qz b no inner", "zz y1"]
+                        cells += 1
+                        got = judged("qz", standing(found), wanted)
+                        short = []
+                        for start, inner in entries:
+                            given = len([entry for entry in wanted if entry == (start, inner)])
+                            matched = len([text for text in found if text[:len(start)] == start and inner in text[4:]])
+                            if matched < given:
+                                short.append((start, inner, matched))
+                        if len(got) != len(short) or not all(
+                                repr(start) in text and repr(inner) in text and f"only {matched} time(s)" in text
+                                for text, (start, inner, matched) in zip(got, short)):
+                            failed.append(f"wanted {wanted!r} and a stand-in call that gives {found!r} give {got!r}")
+            for error in errors:
+                cells += 1
+                got = judged("qz", standing([], error), wanted)
+                if len(got) != 1 or not got[0].startswith(f"qz raised {error!r}"):
+                    failed.append(f"wanted {wanted!r} and a stand-in call that raises {error!r} give {got!r}")
+    problems = list(dict.fromkeys(faults))
+    if failed:
+        problems.append(f"{what} breaks its rule that an entry given n times needs n problems that start with its "
+                        f"start and hold its inner, or 1 problem that names the error of a call that raises, in "
+                        f"{len(failed)} cell(s) of its grid; the 1st: {failed[0]}")
+    if cells != 544 or calls[0] != 544:
+        problems.append(f"the grid of {what} runs {cells} cells and calls its stand-in calls {calls[0]} times, not "
+                        "544 times each, the count of cells of its stated domain")
+    return problems
+
+
+def place_grid_problems(what: str, run) -> list[str]:
+    """A problem unless the helper that run(name, call, starts, among) runs, giving the problems that it gives, holds
+    its rule in every cell of a grid over its stated domain: starts lists of 0 to 3 entries and stand-in calls that give
+    0 to 4 problems, each starting with the start of its place, with the start of another place (2 starts swapped) or
+    with no start, with and without a problem that does not start with among before each, which the helper must
+    ignore; and, for each starts list, a stand-in call that raises ValueError and 1 that raises SystemExit. The oracle,
+    written apart from the helper, keeps the problems that start with among and wants no problem if they number exactly
+    as many as starts and the i-th starts with the i-th start, and exactly 1 problem, which names what the call
+    gives, otherwise; for a call that raises, the problem that names the error, and the problem of the count unless
+    starts is empty. A problem unless the grid runs exactly 976 cells, and the stand-in calls are called exactly 976
+    times, a literal written apart from the grid's variables, so that a grid narrowed or widened alone fails."""
+    places = [f"qz {letter}" for letter in "abcdef"]
+    among = "qz "
+    counts, lengths = range(4), range(5)
+    kinds, mixes = ("own", "other", "none"), (False, True)
+    errors = (ValueError("qz"), SystemExit("qz"))
+    failed: list[str] = []
+    cells, calls = 0, [0]
+
+    def standing(given: list[str], error: BaseException | None = None):
+        def call() -> list[str]:
+            calls[0] += 1
+            if error is not None:
+                raise error
+            return list(given)
+        return call
+
+    def judged(call, starts: list[str]) -> list[str]:
+        try:
+            return run("qz", call, starts, among)
+        except (Exception, SystemExit) as error:
+            return [f"it let through {error!r}"]
+
+    for count in counts:
+        starts = places[:count]
+        for length in lengths:
+            for chosen in chains_of(kinds, length):
+                for mixed in mixes:
+                    given: list[str] = []
+                    for place, kind in enumerate(chosen):
+                        if mixed:
+                            given.append(f"zz {place}")
+                        given.append({"own": places[place], "other": places[place ^ 1], "none": "qz z"}[kind]
+                                     + f" {place}")
+                    cells += 1
+                    got = judged(standing(given), starts)
+                    kept = [text for text in given if text[:len(among)] == among]
+                    right = len(kept) == count and all(kept[i][:len(starts[i])] == starts[i] for i in range(count))
+                    if got != ([] if right else got[:1]) or not right and (
+                            len(got) != 1 or f"gives {kept!r}, not exactly {count} problem(s)" not in got[0]):
+                        failed.append(f"starts {starts!r} and a stand-in call that gives {given!r} give {got!r}")
+        for error in errors:
+            cells += 1
+            got = judged(standing([], error), starts)
+            if len(got) != (1 if count == 0 else 2) or not got[0].startswith(f"qz raised {error!r}"):
+                failed.append(f"starts {starts!r} and a stand-in call that raises {error!r} give {got!r}")
+    problems = []
+    if failed:
+        problems.append(f"{what} breaks its rule that the problems of a call that start with among number exactly as "
+                        f"many as starts, each starting with the start in its place, in {len(failed)} cell(s) of its "
+                        f"grid; the 1st: {failed[0]}")
+    if cells != 976 or calls[0] != 976:
+        problems.append(f"the grid of {what} runs {cells} cells and calls its stand-in calls {calls[0]} times, not "
+                        "976 times each, the count of cells of its stated domain")
+    return problems
+
+
+def exact_grid_problems(what: str, run) -> list[str]:
+    """A problem unless the helper that run(name, source, error) runs, giving the problems that it gives, holds its
+    rule in every cell of a grid over its stated domain, with reader_pin_problems() rebound for each cell to a stand-in
+    call and restored after it: stand-in calls that give 0 to 3 problems, each starting with the words that the
+    redirect reader could not be read and then the error, with those words and another error, or with neither; and a
+    stand-in call that raises ValueError and 1 that raises SystemExit. The oracle, written apart from the helper, wants
+    no problem if the stand-in call gives exactly 1 problem and it starts with those words and the error, and exactly 1
+    problem, which names what the call gives, otherwise; for a call that raises, exactly 1 problem, which names the
+    error. A problem unless the grid runs exactly 42 cells, and the stand-in calls are called exactly 42 times, a
+    literal written apart from the grid's variables, so that a grid narrowed or widened alone fails."""
+    space = globals()
+    real = space["reader_pin_problems"]
+    head = f"the redirect reader of tools/{GATE.name} could not be read: "
+    kinds = (head + "qz error 1", head + "qz other", "qz error")
+    lengths = range(4)
+    errors = (ValueError("qz"), SystemExit("qz"))
+    source = b"qz source"
+    faults: list[str] = []
+    failed: list[str] = []
+    cells, calls = 0, [0]
+
+    def judged(given: list[str], error: BaseException | None = None) -> list[str]:
+        def stand_in(read: bytes) -> list[str]:
+            calls[0] += 1
+            if read is not source:
+                faults.append(f"{what} does not give reader_pin_problems() its source")
+            if error is not None:
+                raise error
+            return list(given)
+
+        space["reader_pin_problems"] = stand_in
+        try:
+            return run("qz", source, "qz error")
+        except (Exception, SystemExit) as raised:
+            return [f"it let through {raised!r}"]
+        finally:
+            space["reader_pin_problems"] = real
+
+    for length in lengths:
+        for given in chains_of(kinds, length):
+            cells += 1
+            got = judged(given)
+            if len(given) == 1 and given[0][:len(head) + 8] == head + "qz error":
+                right = got == []
+            else:
+                right = len(got) == 1 and f"gives {given!r} given qz, not exactly 1 problem" in got[0]
+            if not right:
+                failed.append(f"a stand-in reader_pin_problems() that gives {given!r} gives {got!r}")
+    for error in errors:
+        cells += 1
+        got = judged([], error)
+        if len(got) != 1 or not got[0].endswith(f" raised {error!r}"):
+            failed.append(f"a stand-in reader_pin_problems() that raises {error!r} gives {got!r}")
+    problems = list(dict.fromkeys(faults))
+    if failed:
+        problems.append(f"{what} breaks its rule of exactly 1 problem, which starts with the words that the redirect "
+                        f"reader could not be read and then the error, or 1 problem that names the error of a call "
+                        f"that raises, in {len(failed)} cell(s) of its grid; the 1st: {failed[0]}")
+    if cells != 42 or calls[0] != 42:
+        problems.append(f"the grid of {what} runs {cells} cells and calls its stand-in calls {calls[0]} times, not "
+                        "42 times each, the count of cells of its stated domain")
+    return problems
 
 
 def name_site_problems() -> list[str]:
@@ -5400,8 +5699,8 @@ def each_name_control_problems(names: tuple[str, ...] | None = None) -> list[str
     For each name of READER_NAMES, a problem unless reader_pin_problems() gives, with load_gate() rebound to a stand-in
     that sets the __wrapped__ attribute of the innermost wrapper that a decorator put around the function that the
     name holds in the loaded gate, the link that the reader pin follows to the function, or, with no wrapper, binds
-    the name, to a function with another code object, a function with the code object of its def and
-    other globals, a function with that code object, the gate's globals and an empty closure, or an object that is not
+    the name, to a function with another code object, a function with the code object of its def and other
+    globals, a function with that code object, the gate's globals and an empty closure, or an object that is not
     a function but holds that code object, the gate's globals and no closure as attributes, a problem that the loaded
     gate does not bind it to the function that its def makes.
     The problems of name_site_problems(). A problem unless reader_pin_problems() gives the problem of a star import for
@@ -5413,16 +5712,22 @@ def each_name_control_problems(names: tuple[str, ...] | None = None) -> list[str
     READER_ROOT inside a true conditional, which gives the KeyError (exact_problems()). A problem, in place of the
     controls of a name that need its statement, for each name that the committed gate binds by other than exactly 1
     statement at its top level, so that such a gate fails with a problem that names the count, not with an exception;
-    and 1 problem, which names the error, in place of every control, if the committed gate does not parse.
-    control_problems() holds these 3 guards. Given names, only the controls above for each name run, for those names.
+    and 1 problem, which names the error, in place of every other control and of the problems of the 2 wrapper grids
+    below, if the committed gate does not parse. control_problems() holds these 3 guards. The 2 wrapper grids run
+    first, before the gate is parsed, for every gate and also given names. Given names, only those 2 grids and then
+    the controls above for each name run, for those names.
     For each of LOADED_SEGMENTS, PIN_NAME and REDIRECT_TARGETS, the names that layout() reads, a problem unless
     pin_value_problems(), with reader_pin_problems() rebound to a stand-in that finds no problem and each builder
     whose layout reads the name rebound to a stand-in that adds a 2nd statement of the name after the result of the
     real builder, and then to a stand-in that renames the statement of the name in that result so that no statement
     binds it, gives a problem for each built base gate of those builders that it does not bind each name that its
     layout reads by exactly 1 statement.
-    An edit that removes or weakens a rule in its check and in this function too rests on review (residual 4 of the
-    module docstring)."""
+    A problem unless expect() of this function holds the grid of wanted_grid_problems() and exact() of this function
+    the grid of exact_grid_problems(), so that a wrapper that drops what it passes on, or passes it on 2 times, fails.
+    Each grid holds its count of cells to a literal written apart from its variables, so that a grid narrowed or
+    widened alone fails. An edit that removes or weakens a rule in its check and in this function too, and an edit
+    that changes a helper together with its grid, its oracle and the literal of its count of cells, rest on review
+    (residual 4 of the module docstring)."""
     problems: list[str] = []
 
     def expect(what: str, call, wanted: list[tuple[str, str]], **values) -> None:
@@ -5432,6 +5737,21 @@ def each_name_control_problems(names: tuple[str, ...] | None = None) -> list[str
 
     def exact(what: str, source: bytes, error: str) -> None:
         problems.extend(exact_problems(what, source, error))
+
+    # The 2 wrappers, each held by the grid of the helper whose problems it passes on, so that a wrapper that drops
+    # them or passes them on 2 times fails.
+    def taking(judge):
+        def run(*args, **values) -> list[str]:
+            held = len(problems)
+            try:
+                judge(*args, **values)
+                return problems[held:]
+            finally:
+                del problems[held:]
+        return run
+
+    problems.extend(wanted_grid_problems("expect() of each_name_control_problems()", taking(expect)))
+    problems.extend(exact_grid_problems("exact() of each_name_control_problems()", taking(exact)))
 
     try:
         tree = ast.parse(GATE_BYTES)
@@ -6730,8 +7050,8 @@ MAIN_CALL_PIN = frozenset((
 
 def check_call_problems(source: str | None = None) -> list[str]:
     """A problem unless there is exactly 1 main() in the syntax tree of source, this file by default, and unless it
-    prints exactly 1 pass line, which starts with PASS_HEAD and ends with PASS_END; a problem for each part of that pass
-    line, read from the syntax tree with each value that it formats written as {expression} and split at ", " and
+    prints exactly 1 pass line, which starts with PASS_HEAD and ends with PASS_END; a problem for each part of that
+    pass line, read from the syntax tree with each value that it formats written as {expression} and split at ", " and
     " and " where a phrase of MAIN_CHECKS ends, that is no phrase of MAIN_CHECKS, and for each phrase of MAIN_CHECKS
     that the pass line names other than exactly 1 time; and a problem for each call or statement that MAIN_CHECKS ties
     to a phrase that the pass line names and that main() makes other than exactly 1 time, as ast.unparse() writes it.

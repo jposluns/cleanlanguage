@@ -57,8 +57,8 @@ message lists none of them.
   dotted import, a from import, an augmented and an annotated
   assignment, an async for, an async with, a type alias and a name
   inside each kind of unpacking target among them, in each of which
-  it must
-  find the name exactly 2 times, and with LINE_BINDINGS, 17 sources,
+  it must find the name exactly 2 times,
+  and with LINE_BINDINGS, 17 sources,
   each with the lines at which it must find the name: 14 sources with
   a 2nd or 3rd binding on the line of a binding, by each kind of node
   that binds or declares a name on 1 line, a lambda parameter
@@ -83,8 +83,8 @@ message lists none of them.
   stand-in for 1 call, each rule of capture_problems(),
   pin_value_problems(), scope_sentence_problems() and
   reader_pin_problems() that its docstring lists must make that check
-  fail, each part of the
-  shared-line layout and of the reflowed layout included, each
+  fail, each part of the shared-line layout
+  and of the reflowed layout included, each
   broken alone by its own stand-ins, and both parts of the shared-line
   layout broken together, so an edit that removes such a rule from its
   check alone fails. binding_sites() stand-ins that find each binding
@@ -107,9 +107,18 @@ message lists none of them.
   names, of the names of READER_SHA256, of a star import and of the
   binding of redirect_problems().
   The rules of the span and of the restore are held by those checks as
-  they run. An edit of a check and of its control together, and an edit
-  that removes or weakens any control, whichever control it is, rest on
-  review (residual 4).
+  they run. Grids judged by oracles written apart from the helpers, with
+  a count of the cells run and of the calls of each stand-in held to a
+  literal written apart from the grid's variables, hold the rules of the
+  control helpers: the n times rule and the raise path of expect() and
+  of rebound_problems(), the place rule of exactly(), the rule of
+  exact_problems() of exactly 1 problem, the guard of zero_controls()
+  and what the 2 wrappers of each_name_control_problems() pass on, so
+  that a grid narrowed or widened alone fails. An edit of a check and of
+  its control together, an edit that removes or weakens a control of a
+  check other than a rule of a control helper, and an edit that changes
+  a helper together with its grid, its oracle and the literal of its
+  count of cells rest on review (residual 4).
 - Add each_name_control_problems(), which holds each rule that the
   reader pin states for each name for every name in turn, so that a
   check narrowed to the 1 name that a control above uses fails. For
@@ -122,15 +131,15 @@ message lists none of them.
   innermost wrapper, the link that the reader pin follows, or the name
   where no wrapper holds the function, set to 1 with another code
   object, other globals or an empty closure, or to an object that is
-  not a function. Exactly 1 problem,
-  the one that names the error, for a gate with a line that does not
+  not a function. Exactly 1 problem, the one that names
+  the error, for a gate with a line that does not
   parse, for a gate that raises ValueError or SystemExit when it
   loads, and for a gate with no statement of redirect_problems() at
   its top level. For each name that layout() reads, 0 and 2
   statements of it in each built gate whose layout reads it.
   binding_sites() must find each name of READER_NAMES and
-  READER_GLOBALS in each source of
-  SECOND_BINDINGS and LINE_BINDINGS as it must find REQUESTED_FILES
+  READER_GLOBALS in each source of SECOND_BINDINGS
+  and LINE_BINDINGS as it must find REQUESTED_FILES
   (name_site_problems(), whose rule of exactly 2 times
   control_problems() holds in both directions), and the reader pin
   must fail on a star import inside a true conditional. A name that
@@ -146,10 +155,11 @@ message lists none of them.
   nonlocal statement, and binding_depths() generates the depths: the
   top level, the body of a def, of an async def and of a class, and
   each nesting of 2 of those scopes. binding_inventory_problems()
-  requires the placements to hold exactly the 74 binding nodes in
-  their parents that binding_inventory() reads from the ast module,
-  less the 6 that Python compiles nowhere, and binding_pin_problems()
-  holds the generated tables against literals written apart from them.
+  requires the placements to hold exactly the 74 binding nodes in their
+  parents that remain of the 80 that binding_inventory() reads from the
+  ast module once the 6 that Python compiles nowhere are taken away, and
+  binding_pin_problems() holds the generated tables against literals
+  written apart from them.
   So a binding check that skips any 1 form at any 1 depth for any 1
   name fails, one that skips an augmented assignment, a type parameter
   or each binding in the body of a def among them. A check that skips
