@@ -795,12 +795,29 @@ def probe_release_date_tool() -> int:
     return 0
 
 
+# The problems check_plugin_side has found and not yet reported. die and cannot_verify report them before their own
+# line, so a stop that ends the plugin side never hides a problem found before it.
+UNREPORTED_PLUGIN_PROBLEMS: list[str] = []
+
+
+def report_plugin_problems() -> None:
+    """Print each problem in UNREPORTED_PLUGIN_PROBLEMS under its heading, then empty the list."""
+    if UNREPORTED_PLUGIN_PROBLEMS:
+        print("Hosted plugin inconsistency found:")
+        for problem in UNREPORTED_PLUGIN_PROBLEMS:
+            print(f"  - {problem}")
+        sys.stdout.flush()
+        UNREPORTED_PLUGIN_PROBLEMS.clear()
+
+
 def die(message: str) -> None:
+    report_plugin_problems()
     print(f"check-release-checksum-live: {message}", file=sys.stderr)
     raise SystemExit(3)
 
 
 def cannot_verify(message: str) -> None:
+    report_plugin_problems()
     print(f"check-release-checksum-live: could not verify: {message}", file=sys.stderr)
     raise SystemExit(2)
 
@@ -810,9 +827,10 @@ def require_regular_file(path: Path, shown: str) -> None:
     file, naming the real reason. An absent path reads as missing; a stat that
     fails for another reason, such as a directory that cannot be searched, is
     reported as that error, never as a missing file, since ``Path.is_file``
-    reads any such error as False."""
+    reads any such error as False. The path itself is read with lstat, so a
+    symbolic link is not a regular file, even when it resolves to one."""
     try:
-        mode = path.stat().st_mode
+        mode = os.lstat(path).st_mode
     except (FileNotFoundError, NotADirectoryError):
         die(f"{shown} does not exist")
     except OSError as error:
@@ -1135,8 +1153,9 @@ def published_digest(tag: str, zip_name: str, manifest_name: str) -> str:
 def published_plugin_assets(tag: str, version: str) -> tuple[str, bytes]:
     """Download the plugin ``.sha256`` and ``SHA256SUMS`` of release ``tag`` through the route published_digest uses,
     and return the plugin digest and the bytes of ``SHA256SUMS``; exits 2 when either cannot be downloaded or read,
-    or is malformed: the manifest must be exactly ``<digest>  cleanlanguage-plugin-<version>.zip`` and an optional
-    final LF, and ``SHA256SUMS`` must be 2 lines in sha256sum form (SUMS_LINES) that both name ``version``."""
+    or is malformed: the manifest must be exactly ``<digest>  cleanlanguage-plugin-<version>.zip`` and 1 LF, the
+    line tools/release-package.sh writes, and ``SHA256SUMS`` must be 2 lines in sha256sum form (SUMS_LINES) that
+    both name ``version``."""
     manifest_name = f"cleanlanguage-plugin-{version}.zip.sha256"
     zip_name = manifest_name.removesuffix(".sha256")
     with tempfile.TemporaryDirectory() as tmp:
@@ -1162,9 +1181,9 @@ def published_plugin_assets(tag: str, version: str) -> tuple[str, bytes]:
                 read[name] = asset.read_bytes()
             except OSError as error:
                 cannot_verify(f"could not read {name} from {tag}: {type(error).__name__}: {error}")
-    manifest = re.fullmatch(rb"([0-9a-f]{64})  " + re.escape(zip_name.encode("ascii")) + rb"\n?", read[manifest_name])
+    manifest = re.fullmatch(rb"([0-9a-f]{64})  " + re.escape(zip_name.encode("ascii")) + rb"\n", read[manifest_name])
     if manifest is None:
-        cannot_verify(f"the published {manifest_name} of {tag} is not '<digest>  {zip_name}'")
+        cannot_verify(f"the published {manifest_name} of {tag} is not '<digest>  {zip_name}' and 1 LF")
     sums = SUMS_LINES.fullmatch(read["SHA256SUMS"])
     if sums is None or sums.group(2) != sums.group(4) or sums.group(4).decode("ascii") != version:
         cannot_verify(f"the published SHA256SUMS of {tag} is not 2 lines in sha256sum form naming the zips of {version}")
@@ -1176,7 +1195,8 @@ def check_plugin_side(version: str, redirects: str, pending: bool) -> int:
     docstring): the unhosted state with no gh call, the pre-tag state (``pending``, the page carrying the
     not-yet-published note) with no gh call, and the published state against the plugin ``.sha256`` and
     ``SHA256SUMS`` of release ``v<version>``, which the caller has found published. Returns 0, or 1 after reporting
-    each problem; exits 2 or 3 as die and cannot_verify do."""
+    each problem; exits 2 or 3 as die and cannot_verify do, after reporting each problem found before the stop
+    (UNREPORTED_PLUGIN_PROBLEMS), as plugin_side_code does before it returns 2 for an uncaught read error."""
     try:
         names = sorted(entry.name for entry in os.scandir(DOWNLOADS) if entry.name.startswith("cleanlanguage-plugin"))
     except FileNotFoundError:
@@ -1184,7 +1204,8 @@ def check_plugin_side(version: str, redirects: str, pending: bool) -> int:
     except OSError as error:
         die(f"site/downloads could not be listed: {type(error).__name__}: {error}")
     sums_path = DOWNLOADS / "SHA256SUMS"
-    problems: list[str] = []
+    problems = UNREPORTED_PLUGIN_PROBLEMS
+    problems.clear()
     try:
         info = os.lstat(sums_path)
     except (FileNotFoundError, NotADirectoryError):
@@ -1252,9 +1273,7 @@ def check_plugin_side(version: str, redirects: str, pending: bool) -> int:
                     print(f"The hosted site/downloads/{zip_name} and site/downloads/SHA256SUMS match the published "
                           f"{manifest_name} and SHA256SUMS of release {tag}.")
     if problems:
-        print("Hosted plugin inconsistency found:")
-        for problem in problems:
-            print(f"  - {problem}")
+        report_plugin_problems()
         return 1
     return 0
 
@@ -1270,6 +1289,7 @@ def plugin_side_code(version: str, redirects: str, pending: bool) -> int:
             return stop.code
         raise
     except (OSError, UnicodeError) as error:
+        report_plugin_problems()
         print(
             f"check-release-checksum-live: could not verify: could not download or read the hosted plugin side of "
             f"v{version}: {type(error).__name__}: {error}",

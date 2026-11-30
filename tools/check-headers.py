@@ -111,9 +111,10 @@ only fail closed.
 Exit codes:
   0  every check passes
   1  one or more checks fail; each problem is listed
-  3  site/_headers could not be read or holds a malformed line, or
-     site/downloads/ could not be listed or holds SHA256SUMS or a plugin zip
-     that is not a regular file
+  3  site/_headers could not be read, is not a regular file (a symbolic link
+     included) or holds a malformed line, or site/downloads/ is there but is
+     not a folder (a symbolic link included), could not be listed or holds
+     SHA256SUMS or a plugin zip that is not a regular file
 """
 
 from __future__ import annotations
@@ -310,8 +311,19 @@ def robots_rule(entries: list[tuple[int, str, str, str, str | None]]) -> list[st
 
 def hosted_files() -> set[str]:
     """Check 7: the names under site/downloads/ that an owned rule answers for, SHA256SUMS and each version-named
-    plugin zip. A folder that cannot be listed, or such a name that is not a regular file, fails closed (exit 3)."""
+    plugin zip. A site/downloads that is not a folder (a symbolic link included), a folder that cannot be listed, or
+    such a name that is not a regular file, fails closed (exit 3)."""
     downloads = HEADERS.parent / "downloads"
+    # os.lstat first, so a site/downloads that is a symbolic link, or any other entry that is not a folder, is refused
+    # (exit 3), never listed through the link.
+    try:
+        downloads_mode = os.lstat(downloads).st_mode
+    except FileNotFoundError:
+        return set()
+    except OSError as error:
+        die(f"site/downloads could not be listed: {error}")
+    if not stat.S_ISDIR(downloads_mode):
+        die("site/downloads could not be listed: it is not a folder")
     try:
         entries = list(os.scandir(downloads))
     except FileNotFoundError:
@@ -387,6 +399,14 @@ def check(entries: list[tuple[int, str, str, str, str | None]], hosted: set[str]
 
 
 def main() -> int:
+    # os.lstat first, so a site/_headers that is a symbolic link, or any other entry that is not a regular file, is
+    # refused (exit 3), never read through the link.
+    try:
+        headers_mode = os.lstat(HEADERS).st_mode
+    except OSError as error:
+        die(f"site/_headers could not be read: {error}")
+    if not stat.S_ISREG(headers_mode):
+        die("site/_headers could not be read: it is not a regular file")
     try:
         text = HEADERS.read_bytes().decode("utf-8", errors="strict")
     except (OSError, UnicodeError) as error:

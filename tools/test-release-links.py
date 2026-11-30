@@ -701,15 +701,16 @@ class VersionParseTest(unittest.TestCase):
         # exists but cannot be stat'd (an unreadable parent, say): the latter
         # reports "could not be read", not the misleading "does not exist". It
         # still fails closed either way; only the message differs.
+        # The pre-check reads the entry with os.lstat, so that is the call made to fail.
         gate.SKILL.write_text("Version: 1.0.14\n", encoding="utf-8")
-        real_stat = Path.stat
+        real_lstat = os.lstat
 
-        def fake_stat(self, *args, **kwargs):
-            if self == gate.SKILL:
+        def fake_lstat(path, *args, **kwargs):
+            if Path(path) == gate.SKILL:
                 raise PermissionError(13, "Permission denied")
-            return real_stat(self, *args, **kwargs)
+            return real_lstat(path, *args, **kwargs)
 
-        with unittest.mock.patch.object(Path, "stat", fake_stat):
+        with unittest.mock.patch.object(gate.os, "lstat", fake_lstat):
             self._expect_die("SKILL.md could not be read: [Errno 13]")
 
     def test_present_but_non_regular_skill_is_rejected(self):
@@ -773,7 +774,8 @@ class VersionParseTest(unittest.TestCase):
     def test_directory_classification_error_fails_closed(self):
         # os.walk treats an entry whose is_dir() raises an OSError as a
         # non-directory and never descends it, silently dropping the subtree.
-        # The scandir walk must fail closed on such a classification error.
+        # The scandir walk must fail closed on such a classification error. It classifies each entry by its stat,
+        # without following a symbolic link, so the error is injected there as well as in is_dir().
         gate.SKILL.write_text("Version: 1.0.14\n", encoding="utf-8")
         gate.SITE_ROOT.mkdir(parents=True, exist_ok=True)
         (gate.SITE_ROOT / "index.html").write_text(
@@ -790,6 +792,7 @@ class VersionParseTest(unittest.TestCase):
                     proxy.name = entry.name
                     proxy.path = entry.path
                     proxy.is_dir.side_effect = OSError(5, "injected classification error")
+                    proxy.stat.side_effect = OSError(5, "injected classification error")
                     yield proxy
                 else:
                     yield entry
@@ -1278,6 +1281,159 @@ class WriterTest(unittest.TestCase):
                 self.assertEqual(stop.exception.code, 2)
                 self.assertIn("set-release-links: site/downloads/SHA256SUMS is not 2 lines in sha256sum form",
                               err.getvalue())
+
+    def run_writer(self, flag: bool, check: bool) -> tuple[int, str]:
+        """Run set-release-links.py's main on the copy for the next release with a published --checksum, with
+        --plugin-checksum for the hosted zip of host_zip when flag is set, and --check when check is set, returning its
+        exit code and stderr."""
+        argv = ["set-release-links.py", "--version", self.next, "--checksum", "a" * 64, "--date", "2026-11-04"]
+        if flag:
+            argv += ["--plugin-checksum", hashlib.sha256(b"plugin zip bytes\n").hexdigest()]
+        if check:
+            argv.append("--check")
+        err = io.StringIO()
+        with unittest.mock.patch("sys.argv", argv), contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(err):
+            try:
+                code = writer.main()
+            except SystemExit as stop:
+                code = stop.code
+        return code, err.getvalue()
+
+    def tree_bytes(self) -> dict[str, bytes | str]:
+        """Every entry under the copy, by relative path: the bytes of a regular file, or its kind otherwise."""
+        found: dict[str, bytes | str] = {}
+        for folder, names, files in os.walk(self.root):
+            for name in names + files:
+                path = Path(folder) / name
+                relative = path.relative_to(self.root).as_posix()
+                if path.is_symlink():
+                    found[relative] = "link to " + os.readlink(path)
+                elif path.is_file():
+                    found[relative] = path.read_bytes()
+                elif path.is_dir():
+                    found[relative] = "folder"
+        return found
+
+    @staticmethod
+    def planned_bytes(paths: list[Path]) -> list[bytes | str]:
+        """The bytes of each regular file of paths, or its kind otherwise."""
+        return [path.read_bytes() if path.is_file() and not path.is_symlink() else
+                ("link" if path.is_symlink() else "folder" if path.is_dir() else "absent") for path in paths]
+
+    def test_every_planned_path_that_is_a_link_or_a_folder_is_refused(self):
+        # Each path the writer plans (rewrite with --plugin-checksum plans every one of them, the hosted side
+        # included), made in turn a link to a file outside the tree and a folder: each run exits 2, names the path,
+        # writes nothing and leaves the outside file as it was. The named paths below run with and without
+        # --plugin-checksum and --check; every other generated page, read and written by the same code, runs once
+        # each way with --plugin-checksum and without --check, which keeps the case to about a minute.
+        self.host_zip(self.next)
+        plugin = hashlib.sha256(b"plugin zip bytes\n").hexdigest()
+        names = sorted(path.relative_to(self.root).as_posix()
+                       for path in writer.rewrite(self.next, "v" + self.next, "a" * 64, "2026-11-04", plugin))
+        named = ("site/_redirects", "site-src/release.json", "site/_headers", "site/downloads/SHA256SUMS",
+                 "site-src/site.json", "site/install/index.html", "site/verify/index.html")
+        for name in named:
+            self.assertIn(name, names)
+        planned = [self.root / name for name in names]
+        outside_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(outside_dir.cleanup)
+        outside = Path(outside_dir.name) / "outside.txt"
+        outside.write_bytes(b"outside the tree\n")
+        for name in names:
+            path = self.root / name
+            saved = path.read_bytes() if path.is_file() else None
+            for kind in ("link", "folder"):
+                if path.is_file():
+                    path.unlink()
+                path.symlink_to(outside) if kind == "link" else path.mkdir()
+                before = self.planned_bytes(planned)
+                modes = ((False, False), (False, True), (True, False), (True, True)) if name in named else ((True, False),)
+                for flag, check in modes:
+                    with self.subTest(name=name, kind=kind, flag=flag, check=check):
+                        code, err = self.run_writer(flag, check)
+                        self.assertEqual(code, 2, err)
+                        self.assertIn(f"set-release-links: {name} is not a regular file", err)
+                        self.assertEqual(outside.read_bytes(), b"outside the tree\n")
+                        self.assertEqual(self.planned_bytes(planned), before)
+                path.unlink() if kind == "link" else path.rmdir()
+            if saved is not None:
+                path.write_bytes(saved)
+
+    def test_a_downloads_folder_that_is_a_link_is_refused(self):
+        # site/downloads made a link to a folder outside the tree: each run exits 2, names it and writes nothing.
+        outside_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(outside_dir.cleanup)
+        outside = Path(outside_dir.name)
+        downloads = self.root / "site/downloads"
+        if downloads.exists():
+            shutil.copytree(downloads, outside, dirs_exist_ok=True)
+            shutil.rmtree(downloads)
+        (outside / f"cleanlanguage-plugin-{self.next}.zip").write_bytes(b"plugin zip bytes\n")
+        downloads.symlink_to(outside, target_is_directory=True)
+        before, outside_before = self.tree_bytes(), sorted(os.listdir(outside))
+        for flag in (False, True):
+            for check in (False, True):
+                with self.subTest(flag=flag, check=check):
+                    code, err = self.run_writer(flag, check)
+                    self.assertEqual(code, 2, err)
+                    self.assertIn("set-release-links: site/downloads is not a folder", err)
+                    self.assertEqual(self.tree_bytes(), before)
+                    self.assertEqual(sorted(os.listdir(outside)), outside_before)
+
+    def test_the_write_never_follows_a_link(self):
+        # The write itself, apart from the read before it: a link at the path, or at a folder of it, is refused (exit
+        # 2) and the file outside the tree it points at is left as it was.
+        outside_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(outside_dir.cleanup)
+        outside = Path(outside_dir.name) / "outside.txt"
+        outside.write_bytes(b"outside the tree\n")
+        (self.root / "site/linked").symlink_to(outside_dir.name, target_is_directory=True)
+        (self.root / "site/_redirects").unlink()
+        (self.root / "site/_redirects").symlink_to(outside)
+        for name in ("site/_redirects", "site/linked/outside.txt"):
+            with self.subTest(name):
+                with self.assertRaises(SystemExit) as stop, contextlib.redirect_stderr(io.StringIO()):
+                    writer.write_regular(self.root / name, b"written\n")
+                self.assertEqual(stop.exception.code, 2)
+                self.assertEqual(outside.read_bytes(), b"outside the tree\n")
+
+    def test_a_committed_sums_refused_without_the_flag_is_refused_with_it(self):
+        # With --plugin-checksum the committed SHA256SUMS is read and validated as without it: a CR LF file, a file
+        # whose skill line names another version, a link to a file outside the tree and a folder each exit 2 and are
+        # left as they were, the outside file included.
+        outside_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(outside_dir.cleanup)
+        outside = Path(outside_dir.name) / "SHA256SUMS"
+        plugin = hashlib.sha256(b"plugin zip bytes\n").hexdigest()
+        good = f"{'b' * 64}  cleanlanguage-{self.current}.zip\n{plugin}  cleanlanguage-plugin-{self.current}.zip\n"
+        rows = (
+            ("CR LF", good.replace("\n", "\r\n"), "site/downloads/SHA256SUMS is not 2 lines in sha256sum form"),
+            ("skill line of another version",
+             f"{'b' * 64}  cleanlanguage-{self.current}.zip\n{plugin}  cleanlanguage-plugin-{self.next}.zip\n",
+             "site/downloads/SHA256SUMS is not 2 lines in sha256sum form"),
+            ("link", None, "site/downloads/SHA256SUMS is not a regular file"),
+            ("folder", None, "site/downloads/SHA256SUMS is not a regular file"),
+        )
+        for label, text, reason in rows:
+            with self.subTest(label):
+                self.tearDown()
+                self.setUp()
+                self.host_zip(self.next)
+                sums = self.root / "site/downloads/SHA256SUMS"
+                outside.write_text(good, encoding="utf-8")
+                if label == "link":
+                    sums.symlink_to(outside)
+                elif label == "folder":
+                    sums.mkdir()
+                else:
+                    sums.write_bytes(text.encode("utf-8"))
+                before = self.tree_bytes()
+                code, err = self.write_plugin_links("a" * 64, plugin)
+                self.assertEqual(code, 2, err)
+                self.assertIn(f"set-release-links: {reason}", err)
+                self.assertEqual(self.tree_bytes(), before)
+                self.assertEqual(outside.read_text(encoding="utf-8"), good)
 
     def test_an_omitted_plugin_checksum_keeps_the_hosted_version_once_published(self):
         # At the next version with a published --checksum and no --plugin-checksum, while the committed SHA256SUMS
@@ -2184,7 +2340,7 @@ class WholePageTest(unittest.TestCase):
             self.page.write_text(page, encoding="utf-8")
 
     def test_a_staged_draft_names_promotion_as_the_remedy(self):
-        # With a draft staged under /draft/ and one nav label changed, tools/build-site.py
+        # With a draft staged under /draft/ and 1 nav label changed, tools/build-site.py
         # writes only site/draft/, so the correct live page is not the render; the gate says so and names promotion,
         # and still fails a wrong live page. Without a draft, it still says to run tools/build-site.py.
         # The advice says what each tool writes and points to the whole promotion.
@@ -2623,6 +2779,88 @@ class HostedPluginTest(unittest.TestCase):
         self.assert_fails("site/_redirects does not hold the plugin latest line '/downloads/cleanlanguage-plugin-"
                           "latest.zip /downloads/cleanlanguage-plugin-1.0.14.zip 302'")
 
+    def test_a_plugin_latest_line_held_twice_fails(self):
+        self.host("1.0.14", SUM)
+        self.add_latest("1.0.14")
+        self.assert_fails("site/_redirects holds the plugin latest line 2 times")
+
+    def tree_file(self) -> Path:
+        """A regular file of the tree, outside site/downloads/, for a link to point at."""
+        target = gate.REPO_ROOT / "elsewhere" / "plugin.zip"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"plugin zip bytes\n")
+        return target
+
+    def assert_link_refused(self, entry: Path) -> None:
+        """A symbolic link under site/ is refused (exit 3) by the site walk, naming it, before check 9 reads it."""
+        code, output = self.run_gate()
+        self.assertEqual(code, 3, output)
+        self.assertIn(f"{entry.relative_to(gate.REPO_ROOT).as_posix()} is a symbolic link", output)
+
+    def test_unhosted_state_a_plugin_named_folder_or_link_fails(self):
+        for kind in ("folder", "link"):
+            with self.subTest(kind):
+                self.tearDown()
+                self.setUp()
+                self.downloads().mkdir(parents=True)
+                entry = self.downloads() / "cleanlanguage-plugin-1.0.14.zip"
+                if kind == "link":
+                    entry.symlink_to(self.tree_file())
+                    self.assert_link_refused(entry)
+                    continue
+                entry.mkdir()
+                self.assert_fails("site/downloads/cleanlanguage-plugin-1.0.14.zip is hosted, but "
+                                  "site/downloads/SHA256SUMS, the record of the hosted plugin zip, is absent")
+
+    def test_a_hosted_zip_name_held_by_a_folder_or_link_is_not_a_regular_file(self):
+        for kind in ("folder", "link"):
+            with self.subTest(kind):
+                self.tearDown()
+                self.setUp()
+                self.host("1.0.14", SUM)
+                entry = self.downloads() / "cleanlanguage-plugin-1.0.14.zip"
+                entry.unlink()
+                if kind == "link":
+                    entry.symlink_to(self.tree_file())
+                    self.assert_link_refused(entry)
+                    continue
+                entry.mkdir()
+                code, output = self.run_gate()
+                self.assertEqual(code, 3, output)
+                self.assertIn("site/downloads/cleanlanguage-plugin-1.0.14.zip is not a regular file", output)
+
+    def test_another_plugin_named_folder_or_link_fails(self):
+        for kind in ("folder", "link"):
+            with self.subTest(kind):
+                self.tearDown()
+                self.setUp()
+                self.host("1.0.14", SUM)
+                entry = self.downloads() / "cleanlanguage-plugin-1.0.13.zip"
+                if kind == "link":
+                    entry.symlink_to(self.tree_file())
+                    self.assert_link_refused(entry)
+                    continue
+                entry.mkdir()
+                self.assert_fails("site/downloads/cleanlanguage-plugin-1.0.13.zip is hosted, but "
+                                  "site/downloads/SHA256SUMS names cleanlanguage-plugin-1.0.14.zip")
+
+    def test_a_required_path_that_is_a_link_to_a_regular_file_is_refused(self):
+        # Each required file replaced by a link to a regular file of the tree with the same bytes: os.lstat refuses
+        # it (exit 3), where a stat that follows the link passed it.
+        for name in ("SKILL", "REDIRECTS", "INSTALL_PAGE", "VERIFY_PAGE", "RELEASE_JSON"):
+            with self.subTest(name):
+                self.tearDown()
+                self.setUp()
+                path = getattr(gate, name)
+                target = gate.REPO_ROOT / "elsewhere" / path.name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(path.read_bytes())
+                path.unlink()
+                path.symlink_to(target)
+                code, output = self.run_gate()
+                self.assertEqual(code, 3, output)
+                self.assertIn(f"{path.relative_to(gate.REPO_ROOT)} is not a regular file", output)
+
     def test_a_plugin_latest_line_for_another_version_fails(self):
         self.host("1.0.14", SUM, latest=False)
         self.add_latest("1.0.13")
@@ -2630,6 +2868,77 @@ class HostedPluginTest(unittest.TestCase):
                           "site/_redirects holds the plugin line '/downloads/cleanlanguage-plugin-latest.zip "
                           "/downloads/cleanlanguage-plugin-1.0.13.zip 302', but site/downloads/SHA256SUMS names "
                           "cleanlanguage-plugin-1.0.14.zip")
+
+
+class SiteEntryTypeTest(unittest.TestCase):
+    """The site walk refuses (exit 3), naming the path, each entry under site/ that is a symbolic link, whatever it
+    points at, or that is neither a regular file nor a folder, so check 6 and every check that reads the walk's
+    files never skips it and never reads through it; and a page that becomes a symbolic link or a folder after the walk
+    is refused (exit 3) by the os.lstat before check 6 reads it; on the fixture of ReleaseSourceTest (SKILL.md 1.0.14)."""
+
+    NAMES = ReleaseSourceTest.NAMES
+    setUp = ReleaseSourceTest.setUp
+    tearDown = ReleaseSourceTest.tearDown
+    write = staticmethod(ReleaseSourceTest.write)
+    run_gate = ReleaseSourceTest.run_gate
+
+    def assert_refused(self, relative: str, reason: str) -> None:
+        code, output = self.run_gate()
+        self.assertEqual(code, 3, output)
+        self.assertIn(f"check-release-links: {relative} {reason}", output)
+
+    def test_a_link_to_a_page_that_links_at_another_version_is_refused(self):
+        stale = gate.REPO_ROOT / "elsewhere" / "stale.html"
+        self.write(stale, '<a href="' + URL.format(v="1.0.1") + '">x</a>\n')
+        (gate.SITE_ROOT / "extra.html").symlink_to(stale)
+        self.assert_refused("site/extra.html", "is a symbolic link")
+
+    def test_a_link_to_a_folder_is_refused(self):
+        folder = gate.REPO_ROOT / "elsewhere"
+        self.write(folder / "index.html", '<a href="' + URL.format(v="1.0.1") + '">x</a>\n')
+        (gate.SITE_ROOT / "linked").symlink_to(folder, target_is_directory=True)
+        self.assert_refused("site/linked", "is a symbolic link")
+
+    def test_a_link_to_a_missing_target_is_refused(self):
+        (gate.SITE_ROOT / "missing.html").symlink_to(gate.REPO_ROOT / "absent.html")
+        self.assert_refused("site/missing.html", "is a symbolic link")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "needs os.mkfifo")
+    def test_a_fifo_is_refused(self):
+        os.mkfifo(gate.SITE_ROOT / "pipe")
+        self.assert_refused("site/pipe", "is neither a regular file nor a folder")
+
+    def test_a_page_that_becomes_a_link_or_a_folder_after_the_walk_is_refused(self):
+        # The walk lists site/extra.html as a regular file; a hook on os.lstat then replaces it, before the gate's
+        # own os.lstat of it runs, by a symbolic link to a copy of it or by a folder, as a change between the 2 steps
+        # would, and the real os.lstat classifies what is there.
+        real_lstat = os.lstat
+        for kind in ("link", "folder"):
+            with self.subTest(kind):
+                self.tearDown()
+                self.setUp()
+                page = gate.SITE_ROOT / "extra.html"
+                text = '<a href="' + URL.format(v="1.0.14") + '">x</a>\n'
+                self.write(page, text)
+                code, output = self.run_gate()
+                self.assertEqual(code, 0, output)
+                swapped = []
+
+                def replace_then_lstat(path, *args, **kwargs):
+                    if Path(path) == page and not swapped:
+                        swapped.append(path)
+                        page.unlink()
+                        if kind == "link":
+                            copy = gate.REPO_ROOT / "elsewhere" / "extra.html"
+                            self.write(copy, text)
+                            page.symlink_to(copy)
+                        else:
+                            page.mkdir()
+                    return real_lstat(path, *args, **kwargs)
+
+                with unittest.mock.patch.object(gate.os, "lstat", replace_then_lstat):
+                    self.assert_refused("site/extra.html", "is not a regular file")
+                self.assertEqual(swapped, [page])
 
 
 if __name__ == "__main__":

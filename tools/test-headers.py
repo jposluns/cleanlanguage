@@ -232,6 +232,19 @@ class HeadersGateTest(unittest.TestCase):
         self.assertEqual(stop.exception.code, 3)
         self.assertIn("could not be read", err.getvalue())
 
+    def test_a_linked_headers_file_fails_closed(self):
+        # A site/_headers that is a symbolic link to a valid file elsewhere is refused (exit 3), never read through.
+        target = Path(self._tmp.name) / "elsewhere" / "_headers"
+        target.parent.mkdir()
+        target.write_bytes(("\n".join(GOOD_LINES) + "\n").encode("utf-8"))
+        gate.HEADERS.symlink_to(target)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as stop:
+                gate.main()
+        self.assertEqual(stop.exception.code, 3, out.getvalue() + err.getvalue())
+        self.assertIn("check-headers: site/_headers could not be read: it is not a regular file", err.getvalue())
+
     def test_line_breaks_only_at_line_feed(self):
         for sep in ("\f", "\v", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"):
             with self.subTest(sep=f"U+{ord(sep):04X}"):
@@ -666,6 +679,14 @@ class OwnedRulesTest(unittest.TestCase):
     def test_a_hosted_name_that_is_not_a_regular_file_fails_closed(self):
         (gate.HEADERS.parent / "downloads" / "SHA256SUMS").mkdir(parents=True)
         self.expect_fail(GOOD_LINES, "check-headers: site/downloads/SHA256SUMS is not a regular file", code=3)
+
+    def test_a_linked_downloads_folder_fails_closed(self):
+        # A site/downloads that is a symbolic link to an empty folder elsewhere is refused (exit 3), never listed
+        # through the link, where a listing through it found nothing hosted and passed.
+        elsewhere = Path(self._tmp.name) / "elsewhere"
+        elsewhere.mkdir()
+        (gate.HEADERS.parent / "downloads").symlink_to(elsewhere, target_is_directory=True)
+        self.expect_fail(GOOD_LINES, "check-headers: site/downloads could not be listed: it is not a folder", code=3)
 
 
 if __name__ == "__main__":

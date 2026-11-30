@@ -40,7 +40,7 @@ workflow itself: the variables the runner sets, the job ``env:`` keys, the
 step ``env:`` keys (their expressions resolved from the test inputs), and the
 values earlier steps wrote to ``GITHUB_ENV``. The test supplies no step
 variable of its own, and it asserts that every variable a step script reads is
-declared by one of those sources, so deleting a declaration goes red. One
+declared by one of those sources, so deleting a declaration goes red. 1
 chained test runs the determine, package and publish steps in sequence,
 carrying ``GITHUB_ENV`` forward.
 
@@ -48,9 +48,9 @@ The structure the harness models is pinned on the parsed data: the exact list
 of steps; the key set of every step; ``shell: bash`` on every modelled step;
 the ``env:`` key set of the job and of every modelled step; no step or job
 ``env:`` key overlapping a key an earlier step writes to ``GITHUB_ENV`` (so no
-result depends on the precedence the runner gives the two, which these tests
+result depends on the precedence the runner gives the 2, which these tests
 do not model); no step other than the validate and determine steps naming
-``GITHUB_ENV`` in any form, and every mention in those two being a write in
+``GITHUB_ENV`` in any form, and every mention in those 2 being a write in
 the one form the harness reads; no step naming ``GITHUB_PATH``; no duplicate
 mapping key anywhere in the file (``safe_load`` would otherwise keep the last
 silently); and no read of the repository immutable-releases setting, which the
@@ -133,7 +133,7 @@ LAUNCH_PROBES = (
 # exactly "python3 -I tools/skill-release-date-client.py" and its
 # arguments, so any other line that names it fails:
 # a launch without -I, with another interpreter word, quoted or from a
-# variable, over a continuation line, by its shebang, or one more launch in
+# variable, over a continuation line, by its shebang, or 1 more launch in
 # the listed form. Residual: a launch that builds the name from parts or
 # reads it from a variable is not seen.
 CLIENT_NAME = 'skill-release-date-client.py'
@@ -380,7 +380,7 @@ def problems_setting_endpoint(wf: Workflow) -> list[str]:
 
 
 def problems_duplicate_keys(wf: Workflow) -> list[str]:
-    """Every mapping key repeated within one mapping, from the composed node
+    """Every mapping key repeated within 1 mapping, from the composed node
     tree (no object is constructed), since safe_load keeps the last silently."""
     problems = []
     pending = [yaml.compose(wf.text, Loader=yaml.SafeLoader)]
@@ -416,7 +416,7 @@ STALE_REPUBLISH_TEXT = (
     "Create or update GitHub Release",
 )
 
-# The publication readback labels of the publish step, in order: one for each
+# The publication readback labels of the publish step, in order: 1 for each
 # path that ends a run green, dated or not (a re-run at the same commit, and
 # the first creation).
 READBACK_LABELS = ["Re-run readback", "First-publication readback"]
@@ -425,7 +425,7 @@ READBACK_CALL = re.compile(r"confirm_published_release \"([^\"]+)\"")
 
 def problems_republish(wf: Workflow) -> list[str]:
     """Item 57: no asset upload, no clobbering call but the verification
-    download, none of the old republish wording, and exactly one readback per
+    download, none of the old republish wording, and exactly 1 readback per
     success path of the publish step."""
     problems = []
     for number, line in enumerate(wf.text.split("\n"), 1):
@@ -444,12 +444,12 @@ def problems_republish(wf: Workflow) -> list[str]:
 
 
 def problems_superseded_advice(wf: Workflow) -> list[str]:
-    """Row 88: the superseded-release note has one source, the job env value
+    """Row 88: the superseded-release note has 1 source, the job env value
     SUPERSEDED_RELEASE_ADVICE, and the force input description repeats it
     once, verbatim. In the determine and publish steps every remedy line (an
     echo line naming a corrective new version, or the OLDER_TAG_ECHO or
     TAG_GONE_ECHO line) is followed, before its block ends at exit 1, else,
-    fi or }, by exactly one SUPERSEDED_ECHO, the note prints nowhere else,
+    fi or }, by exactly 1 SUPERSEDED_ECHO, the note prints nowhere else,
     and no script carries the note's words inline. The remedy and print
     counts are pinned, so the probe cannot pass empty. Residual: a remedy
     phrased without the word corrective is not found, the same residual as
@@ -542,7 +542,7 @@ def script_reads(script: str) -> set[str]:
 # itself, and each slot of SLOTS in it matches the slot's pattern. A call
 # matches a row only when it names the row's program and has exactly as many
 # arguments as the row, each matching its template in full, so a call that
-# adds an argument to a row, drops one or joins 2 does not match that row.
+# adds an argument to a row, drops 1 or joins 2 does not match that row.
 # The fakes of git and gh answer a call by the row it matches, and the call
 # predicates below read a recorded call by the same row, so the routing is
 # written once, here. A call that matches no row is off the table: the fake
@@ -700,13 +700,19 @@ ASSETS = ["cleanlanguage.zip", "cleanlanguage.zip.sha256",
 # The state file "missing" names assets the published release lacks,
 # "corrupt" names zips whose published bytes no longer match their manifest,
 # and "differ" names zips published with other bytes and a manifest that
-# matches them, so the two zips differ while each manifest stays valid.
+# matches them, so the 2 zips differ while each manifest stays valid.
 # SHA256SUMS is the 2 versioned manifests joined, the skill zip's first;
 # the state file "sums" set to "swapped" publishes them in the other order,
 # and set to "stable" publishes the stable zip's manifest in place of the
 # skill zip's versioned one.
+# The state file "shape" publishes a manifest in another byte layout:
+# "skill-nolf" or "plugin-nolf" drops the final LF of that versioned
+# manifest, "both-nolf" drops both, so SHA256SUMS joins them into 1 line,
+# "crlf" ends the skill zip's versioned manifest with CR LF, and "third"
+# appends the stable zip's manifest to SHA256SUMS as a 3rd line.
 MISSING = read("missing").split()
 SUMS = read("sums")
+SHAPE = read("shape")
 # "extra" is a count of further assets listed after the
 # required ones. Each name is about 200 bytes, so 1000 of them overflow a
 # 64 KiB pipe buffer many times over and a reader that exits on its first
@@ -728,6 +734,12 @@ if ROW == "download":
         with open(os.path.join(target, asset), "wb") as handle:
             if asset.endswith(".sha256"):
                 lines[zip_name] = (hashlib.sha256(data).hexdigest() + "  " + zip_name + "\\n").encode("utf-8")
+                kind = {"cleanlanguage-" + VERSION + ".zip": "skill",
+                        "cleanlanguage-plugin-" + VERSION + ".zip": "plugin"}.get(zip_name)
+                if kind is not None and SHAPE in (kind + "-nolf", "both-nolf"):
+                    lines[zip_name] = lines[zip_name][:-1]
+                elif kind == "skill" and SHAPE == "crlf":
+                    lines[zip_name] = lines[zip_name][:-1] + b"\\r\\n"
                 handle.write(lines[zip_name])
             else:
                 handle.write(data + (b" altered" if asset in CORRUPT else b""))
@@ -736,6 +748,8 @@ if ROW == "download":
         sums.reverse()
     elif SUMS == "stable":
         sums[0] = lines["cleanlanguage.zip"]
+    if SHAPE == "third":
+        sums.append(lines["cleanlanguage.zip"])
     with open(os.path.join(target, "SHA256SUMS"), "wb") as handle:
         handle.write(b"".join(sums))
     sys.exit(0)
@@ -801,7 +815,7 @@ CRASH_HOOK = (
     "_crash_mod.category = _crash\n"
 )
 
-# Row 89: a copy of the real extractor whose --json mode breaks for one op
+# Row 89: a copy of the real extractor whose --json mode breaks for 1 op
 # only, in the way the mode names, while every other op still answers, and
 # whose CLI content modes exit 1, so the probe passes and a step that still
 # read the CLI would take the content as malformed.
@@ -1063,15 +1077,15 @@ class WorkflowStepTest(unittest.TestCase):
 
 # An unconditional claim that a release or its assets are immutable, or that
 # nothing (or no workflow) can republish one. Its close variants count too:
-# up to three words (an adverb such as always, permanently or forever) may
+# up to 3 words (an adverb such as always, permanently or forever) may
 # stand between the verb and the adjective, the verb may be stay or remain,
 # never mutable or not mutable counts as immutable, no one and nobody count as
 # nothing, and can not and can't count as cannot. Row 87: a pair of commas may
-# set off an aside of up to three words right after the verb (a single comma
+# set off an aside of up to 3 words right after the verb (a single comma
 # elsewhere ends the claim, so "is published, but its immutable field" is not
-# one), and up to three words may follow the aside, no-one counts as no one, and
+# one), and up to 3 words may follow the aside, no-one counts as no one, and
 # could not, couldn't, will not, won't and can, could or will never count as
-# cannot, and one word (such as ever or again) may stand before be republished.
+# cannot, and 1 word (such as ever or again) may stand before be republished.
 IMMUTABILITY_CLAIM = re.compile(
     r"\b(releases?|assets?)\b[^.;:]*\b(is|are|stays?|remains?)"
     r"(\s+(\w+\s+){0,3}?|\s*,\s*(\w+\s+){0,2}\w+\s*,\s*(\w+\s+){0,3}?)"
@@ -1349,7 +1363,7 @@ OLDER_TAG_ADVICE = ("A tag without the step " + PUBLISH + " carries an older wor
                     " nothing about the release. If the release fails that check, turn on immutable releases if"
                     " they are off, then cut a corrective new version.")
 # Each condition the advice states, pinned by its words; the
-# advice reaches all 3 sites from one source, so each is pinned at each.
+# advice reaches all 3 sites from 1 source, so each is pinned at each.
 ADVICE_CONDITIONS = (
     "never dispatch this workflow at such a tag, or repeat any of its runs, with or without the force input",
     "its step texts that advise a republish do not apply",
@@ -2235,7 +2249,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
     def test_a_long_asset_list_never_reads_a_present_asset_as_missing(self):
         # grep -q exits on its first match, so a printf
         # pipe into it took SIGPIPE (141) on a long asset list, and pipefail
-        # then reported a present asset as missing. Here the seven required
+        # then reported a present asset as missing. Here the 7 required
         # assets come first and 1000 long names follow them.
         self.published()
         self.set_state(extra="1000")
@@ -2280,7 +2294,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
                 self.assert_no_mutation(self.calls())
 
     def test_differing_zips_name_a_corrective_new_version_not_the_force_input(self):
-        # Each zip matches its own published manifest, but the two differ.
+        # Each zip matches its own published manifest, but the 2 differ.
         for zip_name in ("cleanlanguage.zip", "cleanlanguage-1.0.15.zip"):
             with self.subTest(zip_name):
                 self.reset_calls()
@@ -2339,6 +2353,42 @@ class ImmutableReleaseTest(WorkflowStepTest):
                 self.assertNotIn("kept its assets", out)
                 self.assert_no_mutation(self.calls())
 
+    def test_canonical_manifests_and_sums_are_accepted(self):
+        # The bytes sha256sum writes: each manifest 1 line ended by LF, and
+        # SHA256SUMS the 2 versioned manifests joined.
+        self.published()
+        code, out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("Manifest ", err)
+        self.assertIn("kept its assets", out)
+        self.assert_no_mutation(self.calls())
+
+    def test_manifests_not_in_sha256sum_bytes_are_refused(self):
+        # mapfile accepts a last line with no LF, so a manifest is held to the
+        # exact bytes sha256sum writes; SHA256SUMS, compared with the 2
+        # versioned manifests joined, is then 2 LF-ended lines.
+        skill, plugin = "cleanlanguage-1.0.15.zip", "cleanlanguage-plugin-1.0.15.zip"
+        no_lf = "Manifest {}.sha256 does not end with the 1 LF sha256sum writes."
+        cases = (
+            ("skill-nolf", no_lf.format(skill)),
+            ("plugin-nolf", no_lf.format(plugin)),
+            ("both-nolf", no_lf.format(skill)),
+            ("crlf", f"Manifest {skill}.sha256 is not exactly '<digest>  {skill}'."),
+            ("third", "The published SHA256SUMS of v1.0.15 is not exactly the 2 versioned published checksums."),
+        )
+        for shape, message in cases:
+            with self.subTest(shape):
+                self.reset_calls()
+                self.published()
+                self.set_state(shape=shape)
+                code, out, err = self.run_step(PUBLISH)
+                self.assertEqual(code, 1, err)
+                self.assertIn(message, err)
+                self.assertIn("cut a corrective new version", err)
+                self.assert_superseded_advice(err)
+                self.assertNotIn("kept its assets", out)
+                self.assert_no_mutation(self.calls())
+
     def test_moved_tag_of_a_published_release_offers_no_force_remedy(self):
         # The test also keeps the former check that FORCE reaches the script
         # only through the declared input: without it the run is refused.
@@ -2374,12 +2424,12 @@ class ImmutableReleaseTest(WorkflowStepTest):
                 self.assert_no_mutation(self.calls())
 
     def test_a_dropped_note_leaves_the_refusal_without_it(self):
-        # Row 88: a deliberate flip. With one print of the note replaced by
+        # Row 88: a deliberate flip. With 1 print of the note replaced by
         # the no-op :, the refusal it followed no longer carries the note, so
         # the behavioural pins above fail without the change. The publish
         # step prints the note after, in order from 0: the not-immutable
         # remedy, the day-mismatch remedy, the tag-gone remedy, the older-tag
-        # advice, the missing-asset remedy, the three checksum remedies, the
+        # advice, the missing-asset remedy, the 3 checksum remedies, the
         # SHA256SUMS remedy and the differing-zips remedy; site 2 and site 5
         # are dropped here.
         script = step_script(PUBLISH)
@@ -2828,7 +2878,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
 
     def test_the_older_tag_advice_and_the_tag_gone_text_each_have_one_source(self):
         # The job env declares each text once and each step
-        # prints it through one line; the description repeats the advice
+        # prints it through 1 line; the description repeats the advice
         # verbatim. The advice names no command, file or path, and no
         # sentence repeats.
         self.assertEqual(job_env()["OLDER_TAG_ADVICE"], OLDER_TAG_ADVICE)
@@ -2847,7 +2897,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
             with self.subTest(probe=bad):
                 self.assertIsNotNone(ADVICE_NAMES_A_PROCEDURE.search(bad))
         # Each stated condition, in the one source and in the
-        # verbatim repeat; the two steps print the one source (above).
+        # verbatim repeat; the 2 steps print the one source (above).
         description = WF.data.get("on", WF.data.get(True))["workflow_dispatch"]["inputs"]["force"]["description"]
         for condition in ADVICE_CONDITIONS:
             with self.subTest(condition=condition):
@@ -2862,7 +2912,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         # only through SUPERSEDED_ECHO, after every remedy line and nowhere
         # else; the description ends with it verbatim; it names no command,
         # file or path, makes no immutability claim, carries none of the
-        # words the refusal tests forbid, and is two sentences.
+        # words the refusal tests forbid, and is 2 sentences.
         self.assertEqual(problems_superseded_advice(WF), [])
         self.assertEqual(job_env()["SUPERSEDED_RELEASE_ADVICE"], SUPERSEDED_RELEASE_ADVICE)
         self.assertEqual(WORKFLOW_TEXT.count(SUPERSEDED_RELEASE_ADVICE), 2)
@@ -2891,7 +2941,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
     def test_a_failed_tag_lookup_stops_the_publish_step_with_no_tag_gone_advice(self):
         # A failed lookup is not a tag gone from origin. The
         # mutant that ignores the failure (|| true) reads it as gone, so this
-        # test distinguishes the two.
+        # test distinguishes the 2.
         self.published()
         self.set_state(ls_remote="FAIL")
         code, _out, err = self.run_step(PUBLISH)
@@ -2952,7 +3002,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
                       "Published assets are never mutable.",
                       "Nobody can republish it.",
                       "A release remains immutable forever.",
-                      # Row 87: one probe per alternative the guard lacked or
+                      # Row 87: 1 probe per alternative the guard lacked or
                       # left unprobed, each caught by that alternative alone.
                       "Releases are, once published, immutable.",
                       "Releases are, once published, always immutable.",
@@ -2971,7 +3021,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
                 self.assertNotEqual(immutability_claims(probe), [])
 
     def test_every_success_path_reads_back(self):
-        # One readback per remaining success path, dated or not.
+        # 1 readback per remaining success path, dated or not.
         self.assertEqual(READBACK_CALL.findall(step_script(PUBLISH)), READBACK_LABELS)
 
 
@@ -3150,7 +3200,7 @@ class DetermineStepTest(WorkflowStepTest):
 
     def test_a_broken_extractor_reply_is_unavailable_at_each_determine_call(self):
         # Row 89: an extractor that passes the probe but breaks the contract
-        # for one call is the tool failing at that call, never a verdict on
+        # for 1 call is the tool failing at that call, never a verdict on
         # the content, the version or published_at.
         sites = (
             ("extract", "reading the Released line of cleanlanguage/skills/cleanlanguage/SKILL.md",
@@ -3197,7 +3247,7 @@ class PackageStepTest(WorkflowStepTest):
         self.assertEqual(self.packager_args(), [["--tag", "v1.0.15"]])
 
 
-# Row 89: the two ways errexit can be inherited by a command substitution.
+# Row 89: the 2 ways errexit can be inherited by a command substitution.
 INHERITED_ERREXIT = (("inherit_errexit", ("-O", "inherit_errexit")), ("posix", ("-o", "posix")))
 
 # Row 89: a stand-in client whose baseline is a version followed by another
@@ -3248,7 +3298,7 @@ class InheritedErrexitStepTest(WorkflowStepTest):
                 self.set_state(clock="2026-11-15T12:00:00Z")
 
 
-# Row 89: a stand-in client that, for one word, prints a valid value and then
+# Row 89: a stand-in client that, for 1 word, prints a valid value and then
 # a second line at exit 0, and runs the real client for every other word.
 VALUE_AND_A_LINE_CLIENT = (
     "import os, sys\n"
@@ -3470,7 +3520,7 @@ class MutationTest(unittest.TestCase):
     def test_the_old_step_name_is_caught(self):
         # Item 57: the step no longer promises an update.
         # The other structural checks look the publish step up by its name
-        # and raise when it is missing, so the two that name this defect are
+        # and raise when it is missing, so the 2 that name this defect are
         # called directly.
         wf = self.mutated("      - name: " + PUBLISH + "\n", "      - name: Create or update GitHub Release\n")
         problems = problems_step_list(wf) + problems_republish(wf)
@@ -3517,7 +3567,7 @@ class MutationTest(unittest.TestCase):
 
     def test_an_inline_copy_of_the_note_is_caught(self):
         # Row 88: the note's text written where the echo of the env value
-        # belongs, verbatim at each site and reworded at one.
+        # belongs, verbatim at each site and reworded at 1.
         inline = "echo \"" + SUPERSEDED_RELEASE_ADVICE + "\" >" + chr(38) + "2"
         for k in range(11):
             with self.subTest(site=k):
@@ -3560,7 +3610,7 @@ TAG_LIKE = re.compile(r"v[0-9]+[.][0-9]+[.][0-9]+")
 
 
 class ApiPathTest(WorkflowStepTest):
-    """Row 59: the fake gh answers every API path from one shared state, so
+    """Row 59: the fake gh answers every API path from 1 shared state, so
     the exact path of each status probe and of both readback fields is pinned
     here: the release of RELEASE_TAG, never another release or endpoint.
     The tag of every gh release subcommand (view, download and create) is

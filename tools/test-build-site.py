@@ -3500,6 +3500,58 @@ def check_check_mode(failures: list[str]) -> int:
     return ran
 
 
+def check_output_links(failures: list[str]) -> int:
+    """A listed static file, a generated page or an output folder that is a symbolic link, to a copy of the same bytes
+    outside site/, is refused by --check (exit 3) naming the path; a build refuses to write through the page or the
+    folder link (exit 3) and leaves its target unchanged."""
+    ran = 0
+
+    def linked(relative: str):
+        def apply(root: Path) -> Path:
+            path = root / "site" / relative
+            copy = root / "outside" / relative
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            if path.is_dir():
+                shutil.copytree(path, copy)
+                shutil.rmtree(path)
+            else:
+                shutil.copyfile(path, copy)
+                path.unlink()
+            path.symlink_to(copy)
+            return copy
+        return apply
+
+    for name, relative, build in (
+        ("a listed static file", "robots.txt", False),
+        ("a generated page", "verify/index.html", True),
+        ("an output folder", "verify", True),
+        ("the output folder itself", ".", True),
+    ):
+        shown = "site" if relative == "." else f"site/{relative}"
+        with tempfile.TemporaryDirectory() as scratch:
+            root = make_root(Path(scratch))
+            if run(root).returncode != 0 or run(root, "--check").returncode != 0:
+                failures.append(f"output link '{name}': the clean tree did not build and check")
+                continue
+            copy = linked(relative)(root)
+            result = run(root, "--check")
+            ran += 1
+            if result.returncode != 3 or f"{shown} is not a regular file" not in result.stderr and \
+                    f"{shown} is not a folder" not in result.stderr:
+                failures.append(f"output link '{name}': --check exit {result.returncode}, expected 3 naming "
+                                f"{shown}; stdout {result.stdout!r}, stderr {result.stderr!r}")
+            if build:
+                page = copy if copy.is_file() else copy / "index.html"
+                page.write_bytes(b"stale\n")
+                result = run(root)
+                ran += 1
+                if result.returncode != 3 or f"{shown} is not a " not in result.stderr \
+                        or page.read_bytes() != b"stale\n":
+                    failures.append(f"output link '{name}': a build exit {result.returncode}, expected 3 naming "
+                                    f"{shown} with the link target unwritten; stderr {result.stderr!r}")
+    return ran
+
+
 def check_hosted_static_missing(failures: list[str]) -> int:
     """In the unhosted state, with no site/downloads/SHA256SUMS hosted, a static_files entry for the plugin zip of the
     release, or for SHA256SUMS, added alone fails --check (exit 1) with the message for a listed file that is
@@ -4179,6 +4231,7 @@ def main() -> int:
     ran += check_verify_page_pin(failures)
     ran += check_committed_render(failures)
     ran += check_check_mode(failures)
+    ran += check_output_links(failures)
     ran += check_hosted_static_missing(failures)
     ran += check_promotion_build(failures)
     if failures:

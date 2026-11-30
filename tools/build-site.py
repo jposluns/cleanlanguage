@@ -2959,9 +2959,41 @@ def resolve_links(root: Path, out: Path, base: str, config: dict, outputs: dict,
         raise BuildError("; ".join(problems))
 
 
+def require_entry(path: Path, folder: bool) -> bool:
+    """Read path with lstat: return False when nothing is there, True when it is a folder (folder) or a regular file
+    (not folder); raise Unreadable, naming the path, for anything else, a symbolic link included, so nothing under the
+    output folder is read or written through a link."""
+    try:
+        mode = os.lstat(path).st_mode
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError as error:
+        raise Unreadable(f"{path} could not be read: {error}") from error
+    if folder and not stat.S_ISDIR(mode):
+        raise Unreadable(f"{path} is not a folder; a symbolic link or other entry is refused under the output folder")
+    if not folder and not stat.S_ISREG(mode):
+        raise Unreadable(f"{path} is not a regular file; a symbolic link or other entry is refused under the output folder")
+    return True
+
+
+def require_output_path(target: Path, name: str) -> None:
+    """Raise Unreadable when the output folder target, a folder between it and name, or name itself is present and is
+    a symbolic link or another entry of the wrong type."""
+    path = target
+    require_entry(path, True)
+    parts = name.split("/")
+    for part in parts[:-1]:
+        path = path / part
+        require_entry(path, True)
+    require_entry(path / parts[-1], False)
+
+
 def existing_files(directory: Path) -> list[str]:
+    """The regular files under directory, as paths relative to it, skipping assets/baseline. Every other entry is read
+    with lstat: a folder is walked, and anything that is neither a folder nor a regular file, a symbolic link
+    included, raises Unreadable naming its path."""
     found = []
-    if not directory.exists():
+    if not require_entry(directory, True):
         return found
     stack = [directory]
     while stack:
@@ -2974,10 +3006,11 @@ def existing_files(directory: Path) -> list[str]:
             relative = Path(entry.path).relative_to(directory).as_posix()
             if relative == "assets/baseline":
                 continue
-            if entry.is_dir(follow_symlinks=False):
-                stack.append(Path(entry.path))
-            else:
-                found.append(relative)
+            if require_entry(Path(entry.path), entry.is_dir(follow_symlinks=False)):
+                if entry.is_dir(follow_symlinks=False):
+                    stack.append(Path(entry.path))
+                else:
+                    found.append(relative)
     return sorted(found)
 
 
@@ -3025,6 +3058,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         for name, data in outputs.items():
             path = target / name
+            require_output_path(target, name)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
         removed = [name for name in existing_files(target) if name not in outputs] if not args.out and out != Path("site") else []

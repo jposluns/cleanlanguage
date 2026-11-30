@@ -3,7 +3,7 @@
 
 The site links straight at published release assets so a reader or a crawler sees
 the real URL and can copy it elsewhere. That puts the version in the pages, so
-every release has to rewrite them. This does that rewriting in one place, and
+every release has to rewrite them. This does that rewriting in 1 place, and
 `check-release-links.py` verifies the result.
 
 It is the writer; that check is the reader. Keeping them apart means the release
@@ -69,8 +69,17 @@ placeholder, since the plugin side keeps the previously hosted version until
 the release is published, and when the hosted plugin zip for the version is
 missing, is not a regular file, or hashes to another value. A committed
 ``site/downloads/SHA256SUMS`` that cannot be read or is not 2 well-formed
-lines, and a ``site/_headers`` that is not in the layout the writer keeps
-(blocks separated by 1 blank line, ending with 1 LF), are refused (exit 2). A
+lines naming 1 version is refused (exit 2), with ``--plugin-checksum`` as
+without it, and so is a ``site/_headers`` that is not in the layout the
+writer keeps (blocks separated by 1 blank line, ending with 1 LF). Every
+file the writer reads or writes (each planned output, ``site-src/site.json``,
+``SHA256SUMS`` and the hosted plugin zip) is checked with ``os.lstat``
+first: one that is a symbolic link, a folder or any other entry that is not
+a regular file, or that is reached through a folder below the tree root that
+is a symbolic link or not a folder, is refused (exit 2) with a message that
+names it, in ``--check`` mode as in a write. Every planned output is read
+before any is written, so a refused run writes nothing, and each is written
+without following a symbolic link. A
 ``tools/build-site.py``
 that is not a regular file, that cannot be read, compiled or run, or that
 defines no ``build()``, ``BuildError`` or ``Unreadable`` is refused with the
@@ -185,14 +194,35 @@ def stamp_modified(text: str, page_id: str, date: str) -> str:
     pattern = r'(\{"id": "' + re.escape(page_id) + r'", [^\n]*?"modified": ")[0-9]{4}-[0-9]{2}-[0-9]{2}(")'
     text, n = re.subn(pattern, lambda m: m.group(1) + date + m.group(2), text)
     if n != 1:
-        die(f"expected one modified date for page {page_id!r} in site-src/site.json, found {n}")
+        die(f"expected 1 modified date for page {page_id!r} in site-src/site.json, found {n}")
     return text
 
 
+def folders_present(path: Path) -> bool:
+    """Whether every folder of path below REPO_ROOT is there, each checked with os.lstat; a folder that is a symbolic
+    link or any other entry that is not a folder, or one that cannot be read, is refused (exit 2). False when a
+    folder is absent, so nothing is at path."""
+    folder = REPO_ROOT
+    for part in path.parent.relative_to(REPO_ROOT).parts:
+        folder = folder / part
+        name = folder.relative_to(REPO_ROOT).as_posix()
+        try:
+            info = os.lstat(folder)
+        except FileNotFoundError:
+            return False
+        except OSError as error:
+            die(f"{name} could not be read: {error}")
+        if not stat.S_ISDIR(info.st_mode):
+            die(f"{name} is not a folder")
+    return True
+
+
 def regular_bytes(path: Path) -> bytes | None:
-    """The bytes of the regular file at path, or None when nothing is there; any other entry at path, or a read that
-    fails, is refused (exit 2)."""
+    """The bytes of the regular file at path, or None when nothing is there; any other entry at path, a folder of
+    path that is not a folder (folders_present), or a read that fails, is refused (exit 2)."""
     name = path.relative_to(REPO_ROOT).as_posix()
+    if not folders_present(path):
+        return None
     try:
         info = os.lstat(path)
     except FileNotFoundError:
@@ -205,6 +235,24 @@ def regular_bytes(path: Path) -> bytes | None:
         return path.read_bytes()
     except OSError as error:
         die(f"{name} could not be read: {error}")
+
+
+def write_regular(path: Path, data: bytes) -> None:
+    """Write data to the regular file at path, or create it, without following a symbolic link at path or at any of
+    its folders below REPO_ROOT (folders_present, then os.O_NOFOLLOW); a write that fails is refused (exit 2)."""
+    name = path.relative_to(REPO_ROOT).as_posix()
+    if not folders_present(path):
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            die(f"{name} could not be written: {error}")
+        folders_present(path)
+    try:
+        handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644)
+        with os.fdopen(handle, "wb") as stream:
+            stream.write(data)
+    except OSError as error:
+        die(f"{name} could not be written: {error}")
 
 
 def hosted_version() -> str | None:
@@ -279,7 +327,7 @@ def hosted_statics(text: str, hosted: str | None) -> str:
     the list's layout of 1 entry a line. A static_files list not in that layout is refused."""
     found = list(re.finditer(r'\n  "static_files": \[\n(.*?)\n  \]', text, re.S))
     if len(found) != 1:
-        die(f"expected one static_files list in site-src/site.json, found {len(found)}")
+        die(f"expected 1 static_files list in site-src/site.json, found {len(found)}")
     body = found[0].group(1)
     try:
         entries = json.loads("[" + body + "]")
@@ -302,12 +350,14 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
     sum_url = f"{zip_url}.sha256"
 
     # With plugin_checksum the hosted plugin side names this release; without it, the version the committed
-    # site/downloads/SHA256SUMS names, or nothing while that file is absent.
+    # site/downloads/SHA256SUMS names, or nothing while that file is absent. The committed file is read and
+    # validated on both paths, so a SHA256SUMS that hosted_version refuses is refused with plugin_checksum too.
+    committed = hosted_version()
     if plugin_checksum is not None:
         check_hosted_plugin(version, plugin_checksum)
         hosted = version
     else:
-        hosted = hosted_version()
+        hosted = committed
     planned: dict[Path, str | bytes] = {SITE / "_redirects": redirects_body(zip_url, sum_url, hosted)}
     release = {"version": version, "tag": tag, "checksum": checksum}
     planned[REPO_ROOT / "site-src" / "release.json"] = json.dumps(release, indent=2) + "\n"
@@ -362,8 +412,11 @@ def site_pages(release: dict, date: str, hosted: str | None = None) -> dict[Path
     """
     module = load_generator()
     site_json = REPO_ROOT / "site-src" / "site.json"
+    data = regular_bytes(site_json)
+    if data is None:
+        die("site-src/site.json could not be read: it does not exist")
     try:
-        original = site_json.read_text(encoding="utf-8")
+        original = data.decode("utf-8")
         pages = json.loads(original)["pages"]
         names = [(page["id"], output_name(page), bool(page.get("noindex"))) for page in pages]
     except (OSError, UnicodeError, ValueError, KeyError, TypeError) as error:
@@ -375,7 +428,7 @@ def site_pages(release: dict, date: str, hosted: str | None = None) -> dict[Path
         text = statics
         for page_id, name, noindex in names:
             path = REPO_ROOT / out / name
-            current = path.read_bytes() if path.is_file() else None
+            current = regular_bytes(path)
             if not noindex and outputs[name] != current:
                 text = stamp_modified(text, page_id, date)
         if text != statics:
@@ -442,15 +495,20 @@ def main() -> int:
 
     planned = rewrite(args.version, tag, checksum, args.date, plugin_checksum)
 
+    # Every planned path is read (regular_bytes) before any is written, so a path that is a link, a folder or any
+    # other entry that is not a regular file, or that is reached through such a folder, refuses the whole run (exit
+    # 2), in --check mode as in a write, and a refused run writes nothing.
     changed = []
+    writes = []
     for path, new_text in planned.items():
         new_bytes = new_text if isinstance(new_text, bytes) else new_text.encode("utf-8")
-        current = path.read_bytes() if path.is_file() else None
+        current = regular_bytes(path)
         if current != new_bytes:
             changed.append(path.relative_to(REPO_ROOT).as_posix())
-            if not args.check:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(new_bytes)
+            writes.append((path, new_bytes))
+    if not args.check:
+        for path, new_bytes in writes:
+            write_regular(path, new_bytes)
 
     if not changed:
         print(f"The site already points at {tag}; nothing to change.")

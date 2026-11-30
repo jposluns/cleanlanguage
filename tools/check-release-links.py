@@ -4,7 +4,7 @@
 The site links straight at the published release assets rather than through a
 redirect, so a reader or a crawler sees the real URL and can copy it. The cost of
 that choice is that the version now appears in the pages themselves, in more than
-one place, and every one of them goes stale the moment a release ships.
+1 place, and every one of them goes stale the moment a release ships.
 
 This makes that failure loud. Without it, a stale link still returns a file, just
 the wrong one: an old version, silently, with a checksum on the page that does not
@@ -129,15 +129,16 @@ What it verifies
    SITE_CSS_PIN there pins its content.
 9. The hosted plugin side, recorded by ``site/downloads/SHA256SUMS``, is in 1
    of 3 states (check_hosted). While that file is absent nothing is hosted
-   (the unhosted state): no ``cleanlanguage-plugin*`` file may be under
-   ``site/downloads/`` and no line of ``site/_redirects`` may name
-   ``cleanlanguage-plugin``; each one present is a failure that names it.
+   (the unhosted state): no ``cleanlanguage-plugin*`` entry, a file or a
+   folder (a symbolic link under ``site/`` exits 3), may be in ``site/downloads/``
+   and no line of ``site/_redirects`` may name ``cleanlanguage-plugin``;
+   each one present is a failure that names it.
    Once it is present it must be exactly 2 lines in sha256sum form,
    ``<sha256>  cleanlanguage-<v>.zip`` and then
    ``<sha256>  cleanlanguage-plugin-<v>.zip`` (SUMS_LINES), each ended by LF;
    a file that is not, or cannot be read, is a failure, never the unhosted
-   state. Then the plugin zip it names is the only ``cleanlanguage-plugin*`` file under
-   ``site/downloads/`` and hashes to its line, and ``site/_redirects`` holds
+   state. Then the plugin zip it names is the only ``cleanlanguage-plugin*`` entry of
+   ``site/downloads/``, a file or a folder, and hashes to its line, and ``site/_redirects`` holds
    exactly 1 line naming ``cleanlanguage-plugin``, the plugin latest line
    ``/downloads/cleanlanguage-plugin-latest.zip
    /downloads/cleanlanguage-plugin-<v>.zip 302``. The skill zip line names
@@ -184,10 +185,16 @@ Exit codes:
      holds, or, while that is the zero placeholder, for the note that the
      checksum appears when that version is published
   1  something disagrees
-  3  a required file is missing or not a regular file, a required file or a
+  3  a required file is missing or not a regular file (a symbolic link, at
+     the file or at a folder of its path, included), ``tools/build-site.py``
+     is there but is not a regular file, an entry under ``site/`` is a symbolic
+     link (whatever it points at, a missing target included) or is neither a
+     regular file nor a folder (such as a fifo), naming the path, so check 6
+     never skips a page or reads one through a link, a required file or a
      file under ``site/`` could not be read, the first ``Version:`` line of
      SKILL.md is missing or not a bare X.Y.Z version, ``release.json`` is not
-     a JSON object, ``site/downloads/SHA256SUMS`` or the plugin zip it names
+     a JSON object, ``site/downloads`` is there but is not a folder or cannot
+     be listed, ``site/downloads/SHA256SUMS`` or the plugin zip it names
      is there but is not a regular file, no release-asset URL was found
      under ``site/``, or
      ``tools/build-site.py`` could not render the verify page's download block
@@ -269,19 +276,46 @@ def die(message: str) -> NoReturn:
     raise SystemExit(3)
 
 
+def require_regular(path: Path) -> None:
+    """Refuse (exit 3) unless path is a regular file reached through folders, each checked with os.lstat, so a
+    symbolic link at path or at any of its folders below REPO_ROOT is refused, never followed."""
+    name = path.relative_to(REPO_ROOT)
+    folder = REPO_ROOT
+    for part in name.parts[:-1]:
+        folder = folder / part
+        try:
+            folder_info = os.lstat(folder)
+        except FileNotFoundError:
+            die(f"{name} does not exist")
+        except OSError as error:
+            die(f"{name} could not be read: {error}")
+        if not stat.S_ISDIR(folder_info.st_mode):
+            die(f"{name} could not be read: {folder.relative_to(REPO_ROOT)} is not a folder")
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        die(f"{name} does not exist")
+    except OSError as error:
+        die(f"{name} could not be read: {error}")
+    # os.lstat, not stat, so a symbolic link is refused as well as a fifo, socket or directory at a required path,
+    # which fails closed here instead of reaching a read that could hang (a writer-less fifo) or read other bytes.
+    if not stat.S_ISREG(info.st_mode):
+        die(f"{name} is not a regular file")
+
+
 def main() -> int:
     for path in (SKILL, REDIRECTS, INSTALL_PAGE, VERIFY_PAGE, RELEASE_JSON):
-        try:
-            info = path.stat()
-        except FileNotFoundError:
-            die(f"{path.relative_to(REPO_ROOT)} does not exist")
-        except OSError as error:
-            die(f"{path.relative_to(REPO_ROOT)} could not be read: {error}")
-        # is_file() rejected non-regular files; preserve that so a fifo, socket,
-        # or directory at a required path fails closed here instead of reaching a
-        # read that could hang (a writer-less fifo) or consume unintended bytes.
-        if not stat.S_ISREG(info.st_mode):
-            die(f"{path.relative_to(REPO_ROOT)} is not a regular file")
+        require_regular(path)
+    # The generator is read by the verify page's gate; a symbolic link or other entry that is not a regular file there
+    # is refused, and a missing generator is left to that gate, which reports it as one that cannot render.
+    try:
+        generator_info = os.lstat(GENERATOR)
+    except FileNotFoundError:
+        generator_info = None
+    except OSError as error:
+        die(f"tools/build-site.py could not be read: {error}")
+    if generator_info is not None and not stat.S_ISREG(generator_info.st_mode):
+        die("tools/build-site.py is not a regular file")
 
     try:
         skill_text = SKILL.read_text(encoding="utf-8")
@@ -301,9 +335,12 @@ def main() -> int:
     def collect_site_files(root: Path) -> list[Path]:
         # Walk site/ with os.scandir so every listing or classification error
         # fails closed. os.walk and Path.rglob both swallow such errors: a
-        # directory that cannot be listed, or an entry whose is_dir() raises,
+        # directory that cannot be listed, or an entry whose stat raises,
         # is silently dropped along with its subtree. Here each OSError, from
-        # scandir or from is_dir, routes through die (exit 3), naming the path.
+        # scandir or from the entry's stat, routes through die (exit 3), naming the path.
+        # Each entry is classified without following a symbolic link: a symbolic link, whatever it points at, and any
+        # entry that is neither a regular file nor a folder (a fifo, a socket or a device) is refused (exit 3), naming
+        # the path, so no check that reads site_paths skips it or reads through it.
         found_paths: list[Path] = []
         stack = [root]
         while stack:
@@ -314,14 +351,19 @@ def main() -> int:
                 die(f"{directory.relative_to(REPO_ROOT).as_posix()} could not be read: {error}")
             for entry in entries:
                 entry_path = Path(entry.path)
+                relative = entry_path.relative_to(REPO_ROOT).as_posix()
                 try:
-                    is_directory = entry.is_dir(follow_symlinks=False)
+                    mode = entry.stat(follow_symlinks=False).st_mode
                 except OSError as error:
-                    die(f"{entry_path.relative_to(REPO_ROOT).as_posix()} could not be read: {error}")
-                if is_directory:
+                    die(f"{relative} could not be read: {error}")
+                if stat.S_ISLNK(mode):
+                    die(f"{relative} is a symbolic link; no entry under site/ may be one")
+                if stat.S_ISDIR(mode):
                     stack.append(entry_path)
-                else:
+                elif stat.S_ISREG(mode):
                     found_paths.append(entry_path)
+                else:
+                    die(f"{relative} is neither a regular file nor a folder")
         return found_paths
 
     site_paths = collect_site_files(SITE_ROOT)
@@ -333,12 +375,14 @@ def main() -> int:
     for path in sorted(site_paths):
         if path.suffix not in {".html", ""} or path.name.startswith("."):
             continue
+        # collect_site_files refused every entry that is not a regular file or a folder; os.lstat here refuses (exit 3)
+        # a path that has become one since the walk, so it is never skipped and never read through a symbolic link.
         try:
-            mode = path.stat().st_mode
+            mode = os.lstat(path).st_mode
         except OSError as error:
             die(f"{path.relative_to(REPO_ROOT).as_posix()} could not be read: {error}")
         if not stat.S_ISREG(mode):
-            continue
+            die(f"{path.relative_to(REPO_ROOT).as_posix()} is not a regular file")
         try:
             text = path.read_text(encoding="utf-8", errors="strict")
         except (OSError, UnicodeError) as error:
@@ -410,7 +454,7 @@ def main() -> int:
 
     source_problems, placeholder, near, staged = check_release_source(expected, redirects)
     problems += source_problems
-    hosted_problems, window = check_hosted(expected, redirects, site_paths, placeholder)
+    hosted_problems, window = check_hosted(expected, redirects, placeholder)
     problems += hosted_problems
     if not window:
         problems += sums_names
@@ -540,8 +584,7 @@ def check_release_source(expected: str, redirects: str) -> tuple[list[str], bool
     return problems, checksum == PLACEHOLDER, near, staged
 
 
-def check_hosted(expected: str, redirects: str, site_paths: list[Path],
-                 placeholder: bool) -> tuple[list[str], bool]:
+def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list[str], bool]:
     """Check 9: the hosted plugin side, recorded by site/downloads/SHA256SUMS, in its unhosted, pre-tag or published
     state. Returns the problems found, and whether the pre-tag window holds exactly (release.json holds the zero
     placeholder and SHA256SUMS is 2 well-formed lines naming 1 version), which exempts SHA256SUMS from check 6."""
@@ -549,8 +592,7 @@ def check_hosted(expected: str, redirects: str, site_paths: list[Path],
 
     downloads = SITE_ROOT / "downloads"
     sums_path = downloads / "SHA256SUMS"
-    plugins = sorted(path.name for path in site_paths
-                     if path.parent == downloads and path.name.startswith("cleanlanguage-plugin"))
+    plugins = plugin_entries(downloads)
     plugin_lines = [line for line in redirects.split("\n") if "cleanlanguage-plugin" in line]
     problems: list[str] = []
     try:
@@ -630,6 +672,28 @@ def check_hosted(expected: str, redirects: str, site_paths: list[Path],
     return problems, placeholder and skill_version == hosted
 
 
+def plugin_entries(downloads: Path) -> list[str]:
+    """The names, sorted, of every entry of site/downloads whose name starts with cleanlanguage-plugin, whatever its
+    type. A symbolic link with such a name never reaches check 9: the site walk (collect_site_files) refuses it
+    (exit 3) first. A folder with such a name is classified by check 9 as a file is: it is a hosted entry, a failure
+    (exit 1) while SHA256SUMS is absent or names another zip, and, at the name SHA256SUMS gives, refused as not a
+    regular file (exit 3). Empty while site/downloads is absent; a site/downloads that is not a folder (a symbolic
+    link included, which the site walk refuses first), or a listing that fails, is refused (exit 3)."""
+    try:
+        info = os.lstat(downloads)
+    except FileNotFoundError:
+        return []
+    except OSError as error:
+        die(f"site/downloads could not be read: {error}")
+    if not stat.S_ISDIR(info.st_mode):
+        die("site/downloads could not be read: it is not a folder")
+    try:
+        with os.scandir(downloads) as entries:
+            return sorted(entry.name for entry in entries if entry.name.startswith("cleanlanguage-plugin"))
+    except OSError as error:
+        die(f"site/downloads could not be read: {error}")
+
+
 def near_placeholder(checksum: str) -> bool:
     """Whether ``checksum`` is not the zero placeholder but has NEAR_PLACEHOLDER_ZEROS or more of its digits 0, such as
     a mistyped placeholder, which check 7 fails."""
@@ -663,8 +727,11 @@ def staged_draft() -> str | None:
     refuses a site.json it cannot read (exit 3)."""
     import json
 
+    site_json = REPO_ROOT / "site-src" / "site.json"
     try:
-        config = json.loads((REPO_ROOT / "site-src" / "site.json").read_text(encoding="utf-8", errors="strict"))
+        if not stat.S_ISREG(os.lstat(site_json).st_mode):
+            return None
+        config = json.loads(site_json.read_text(encoding="utf-8", errors="strict"))
     except (OSError, UnicodeError, ValueError):
         return None
     base = config.get("base") if isinstance(config, dict) else None

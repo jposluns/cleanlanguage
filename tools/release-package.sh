@@ -828,8 +828,19 @@ sums_order="$(printf '%s\n' "cleanlanguage-${version}.zip.sha256" \
     cat -- "./${manifest}"
   done <<< "${sums_order}" > SHA256SUMS
 )
-[ "$(grep -c '' "${work}/SHA256SUMS")" = "2" ] \
-  || fail "SHA256SUMS must hold exactly 2 lines"
+# Hold SHA256SUMS to the grammar every reader of the published file takes:
+# exactly 2 lines, each ending with LF, in sha256sum form (64 lower-case hex
+# digits, 2 spaces, a name), naming the 2 versioned zips in LC_ALL=C name
+# order. grep -c counts a last line with no LF, so the final byte is read
+# apart; a CR stays in the name sed reads and so fails the comparison.
+sums_names="$(printf '%s\n' "cleanlanguage-${version}.zip" \
+  "cleanlanguage-plugin-${version}.zip" | LC_ALL=C sort)"
+sums_named="$(LC_ALL=C sed -E -n 's/^[0-9a-f]{64}  (.*)$/\1/p' "${work}/SHA256SUMS")"
+if [ "$(LC_ALL=C grep -c '' "${work}/SHA256SUMS")" != "2" ] \
+  || [ -n "$(tail -c 1 -- "${work}/SHA256SUMS")" ] \
+  || [ "${sums_named}" != "${sums_names}" ]; then
+  fail "SHA256SUMS must be exactly 2 LF-ended lines in sha256sum form naming the 2 versioned zips"
+fi
 
 # The plugin zip's entry list must equal the git tree under cleanlanguage/
 # exactly, with no filter: both manifests and the skills/cleanlanguage/

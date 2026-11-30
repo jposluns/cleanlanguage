@@ -1525,6 +1525,55 @@ class DistTests(unittest.TestCase):
             ("      | grep -Fvx 'cleanlanguage/plugin.json' \\\n", ""),
         ), "release-package: the Agent Plugins manifest (plugin.json) must not ship in the skill zip")
 
+    # The plugin layout refusals. Every committed tree reaches them only
+    # through the skill zip steps, which need the same files, so each case
+    # edits the clone's packager instead of its tree.
+    PLUGIN_EXTRACT = 'git archive --format=tar HEAD cleanlanguage | tar -xf - -C "${work}/plugin"\n'
+    PLUGIN_EXPECTED = "plugin_expected=\"$(printf '%s\\n' \"${files}\" | LC_ALL=C sort)\""
+
+    def test_plugin_entry_list_refusal(self):
+        """With the root plugin.json removed from the plugin layout folder,
+        the plugin zip lacks a tree entry and is refused by the entry-list
+        check, which no earlier check shadows."""
+        self.assert_refusal_after_revert("plugin-entry-list-clone", (
+            (self.PLUGIN_EXTRACT, self.PLUGIN_EXTRACT + 'rm "${work}/plugin/cleanlanguage/plugin.json"\n'),
+        ), "release-package: the plugin archive entry list does not match the git tree:")
+
+    def test_plugin_top_level_refusal_after_revert(self):
+        """With the plugin zip recipe run from plugin/cleanlanguage/ and the
+        expected list's cleanlanguage/ prefix stripped, the coordinated revert
+        its comment names, the entry-list check passes and the plugin zip is
+        refused by the top-level folder check."""
+        self.assert_refusal_after_revert("plugin-top-level-clone", (
+            ('  cd -- "${work}/plugin"\n  find . -type f -printf',
+             '  cd -- "${work}/plugin/cleanlanguage"\n  find . -type f -printf'),
+            (self.PLUGIN_EXPECTED, self.PLUGIN_EXPECTED.replace(
+                "| LC_ALL=C sort", "| sed 's#^cleanlanguage/##' | LC_ALL=C sort")),
+        ), "release-package: every plugin archive entry must sit under 1 top-level cleanlanguage/ folder")
+
+    def test_plugin_required_entry_refusal_after_revert(self):
+        """With the root plugin.json removed from the plugin layout folder and
+        filtered from the expected list, the entry-list check passes and the
+        plugin zip is refused by the required-entry check."""
+        self.assert_refusal_after_revert("plugin-required-clone", (
+            (self.PLUGIN_EXTRACT, self.PLUGIN_EXTRACT + 'rm "${work}/plugin/cleanlanguage/plugin.json"\n'),
+            (self.PLUGIN_EXPECTED, self.PLUGIN_EXPECTED.replace(
+                "| LC_ALL=C sort", "| grep -Fvx 'cleanlanguage/plugin.json' | LC_ALL=C sort")),
+        ), "release-package: the plugin archive is missing cleanlanguage/plugin.json")
+
+    def test_sums_grammar_refusal(self):
+        """A SHA256SUMS whose last line has no LF, whose lines end with CR LF,
+        or that holds a 3rd line is refused by the SHA256SUMS grammar check
+        and leaves no output in dist/."""
+        joined = '  done <<< "${sums_order}" > SHA256SUMS\n'
+        for label, change in (("no final LF", "  truncate -s -1 SHA256SUMS\n"),
+                              ("CR LF", "  sed -i 's/$/\\r/' SHA256SUMS\n"),
+                              ("a 3rd line", "  printf '%s\\n' extra >> SHA256SUMS\n")):
+            with self.subTest(label):
+                self.assert_refusal_after_revert("sums-grammar-clone", ((joined, joined + change),),
+                                                 "release-package: SHA256SUMS must be exactly 2 LF-ended lines in "
+                                                 "sha256sum form naming the 2 versioned zips")
+
     def test_refused_tag_leaves_nothing(self):
         self.assert_refused_leaves_nothing("--tag", "v0.0.0", reason="does not match the tag (v0.0.0)")
 

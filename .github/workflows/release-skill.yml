@@ -24,7 +24,7 @@ permissions:
   contents: write
 
 concurrency:
-  # Serialize releases for a tag so two runs cannot interleave the tag and the
+  # Serialize releases for a tag so 2 runs cannot interleave the tag and the
   # release. A release in progress is never cancelled.
   group: release-skill-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
   cancel-in-progress: false
@@ -35,7 +35,7 @@ jobs:
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
       # The advice for a published release whose tag may lack the publish
-      # step, from one source: the determine and publish steps print this
+      # step, from 1 source: the determine and publish steps print this
       # value and the force input description repeats it verbatim, so the 3
       # copies cannot drift. Whatever the run ref, at the tag or away from it,
       # the determine step prints it when the published_at of an existing
@@ -50,7 +50,7 @@ jobs:
       # longer on origin, with <tag> replaced by the release tag.
       TAG_GONE_ADVICE: "The tag <tag> is no longer on origin, so no dispatch can select it as the run ref to verify the published release; cut a corrective new version."
       # Row 88: what every corrective-version remedy that a run can reach
-      # for an older release prints after it, from one source. Both steps
+      # for an older release prints after it, from 1 source. Both steps
       # print this value after each such remedy, and the force input
       # description ends with it verbatim. It is conditional in its own
       # words, so the readback prints it at a first publication too.
@@ -71,7 +71,7 @@ jobs:
           set -euo pipefail
           # The first Version: line is authoritative and must be a bare X.Y.Z,
           # the same strict rule the release gates apply; a malformed first line
-          # is rejected, never skipped to a later matching line. One shared strict
+          # is rejected, never skipped to a later matching line. 1 shared strict
           # extractor, the skill version reader, reads and validates it for every
           # site, so the workflow, the dry run, and the gate scripts agree byte
           # for byte (including on a NUL, which the old capture-then-sed form
@@ -127,7 +127,7 @@ jobs:
           # extractor, the one place that states the assumption about that
           # field. Any other status fails closed. The packager compares this
           # date with the Released line at HEAD. This probe duplicates the one
-          # in the publish step on purpose (one purpose each), and the publish
+          # in the publish step on purpose (1 purpose each), and the publish
           # step re-checks the UTC day immediately before it creates a release
           # and reads the publication day back afterwards.
           #
@@ -449,7 +449,7 @@ jobs:
               # release is immutable); but prove the published release is COMPLETE and
               # SELF-CONSISTENT before the run ends. Each zip is bound to its
               # checksum by hashing the download DIRECTLY, and each manifest must
-              # be exactly one 64-hex digest and the matching basename, so a
+              # be exactly 1 digest of 64 hex digits and the matching basename, so a
               # crafted path inside a downloaded manifest cannot redirect the
               # check at another file. The published checksum, not a fresh local
               # build, is authoritative, so a runner-image zip/zlib change
@@ -478,19 +478,24 @@ jobs:
                 --pattern "SHA256SUMS"
               verify_published_asset() {
                 zip="$1"; manifest="$2"
-                # The manifest must be EXACTLY one line: a 64-hex digest, the two
-                # spaces sha256sum writes, and the expected basename, nothing
-                # more. mapfile counts every line, so a trailing blank line or a
-                # second line is rejected, and the exact-string test rejects any
-                # trailing data after the name.
+                # The manifest must be EXACTLY the bytes sha256sum writes: a
+                # 64-hex digest, 2 spaces, the expected basename and 1 LF,
+                # nothing more. mapfile counts every line, so a trailing blank
+                # line or a 2nd line is rejected, and the exact-string test
+                # rejects any trailing data after the name, a CR included;
+                # mapfile also accepts a last line with no LF, so the final
+                # cmp binds the file to those bytes, LF included. The cmp of
+                # SHA256SUMS below then binds it to 2 LF-ended lines.
                 mapfile -t mlines < "${verify_dir}/${manifest}"
                 [ "${#mlines[@]}" -eq 1 ] \
-                  || { echo "Manifest ${manifest} is not exactly one line." >&2; return 1; }
+                  || { echo "Manifest ${manifest} is not exactly 1 line." >&2; return 1; }
                 claimed="${mlines[0]%%  *}"
                 printf '%s' "${claimed}" | grep -Eqx '[0-9a-f]{64}' \
                   || { echo "Manifest ${manifest} carries no valid sha256 digest." >&2; return 1; }
                 [ "${mlines[0]}" = "${claimed}  ${zip}" ] \
                   || { echo "Manifest ${manifest} is not exactly '<digest>  ${zip}'." >&2; return 1; }
+                cmp -s "${verify_dir}/${manifest}" <(printf '%s  %s\n' "${claimed}" "${zip}") \
+                  || { echo "Manifest ${manifest} does not end with the 1 LF sha256sum writes." >&2; return 1; }
                 computed="$(sha256sum "${verify_dir}/${zip}" | cut -d' ' -f1)"
                 [ "${computed}" = "${claimed}" ] \
                   || { echo "Published ${zip} (${computed}) does not match its published checksum (${claimed})." >&2; return 1; }

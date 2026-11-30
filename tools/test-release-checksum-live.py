@@ -4364,10 +4364,10 @@ class ConditionalPassTest(unittest.TestCase):
              f"release v{CURRENT} is missing {manifest} or SHA256SUMS"),
             ("no SHA256SUMS", {manifest: good}, f"release v{CURRENT} is missing {manifest} or SHA256SUMS"),
             ("a 2-line .sha256", {manifest: good + good, "SHA256SUMS": plugin_sums(CURRENT)},
-             f"the published {manifest} of v{CURRENT} is not '<digest>  cleanlanguage-plugin-{CURRENT}.zip'"),
+             f"the published {manifest} of v{CURRENT} is not '<digest>  cleanlanguage-plugin-{CURRENT}.zip' and 1 LF"),
             ("a .sha256 for another name", {manifest: f"{PLUGIN_SUM}  cleanlanguage-plugin.zip\n".encode(),
                                             "SHA256SUMS": plugin_sums(CURRENT)},
-             f"the published {manifest} of v{CURRENT} is not '<digest>  cleanlanguage-plugin-{CURRENT}.zip'"),
+             f"the published {manifest} of v{CURRENT} is not '<digest>  cleanlanguage-plugin-{CURRENT}.zip' and 1 LF"),
             ("a SHA256SUMS with CR LF", {manifest: good, "SHA256SUMS": plugin_sums(CURRENT).replace(b"\n", b"\r\n")},
              f"the published SHA256SUMS of v{CURRENT} is not 2 lines in sha256sum form naming the zips of {CURRENT}"),
             ("a SHA256SUMS for another version", {manifest: good, "SHA256SUMS": plugin_sums(AHEAD)},
@@ -4451,6 +4451,180 @@ class ConditionalPassTest(unittest.TestCase):
         code, out, err = self.main_reports()
         self.assertEqual(code, 3, (out, err))
         self.assertIn("check-release-checksum-live: site/downloads/SHA256SUMS is not a regular file\n", err)
+
+    def test_published_state_a_plugin_sha256_without_its_final_lf_cannot_be_verified(self):
+        # The published plugin .sha256 is read in the grammar tools/release-package.sh writes: the digest, 2 spaces,
+        # the zip name and 1 LF. Without its LF, or with CR LF, the release is malformed and cannot be verified.
+        manifest = f"cleanlanguage-plugin-{CURRENT}.zip.sha256"
+        line = f"{PLUGIN_SUM}  cleanlanguage-plugin-{CURRENT}.zip".encode()
+        for label, data in (("no final LF", line), ("CR LF", line + b"\r\n")):
+            with self.subTest(label):
+                self.published_state_page()
+                self.host_plugin(CURRENT)
+                self.plugin_assets = {manifest: data, "SHA256SUMS": plugin_sums(CURRENT)}
+                code, out, err = self.main_reports()
+                self.assertEqual(code, 2, (out, err))
+                self.assertIn(f"{self.CV}the published {manifest} of v{CURRENT} is not '<digest>  "
+                              f"cleanlanguage-plugin-{CURRENT}.zip' and 1 LF\n", err)
+                self.assertNotIn("match the published", out)
+
+    def test_a_problem_found_before_a_stop_of_the_plugin_side_is_reported(self):
+        # Every problem the plugin side has found is reported before a die or cannot_verify that ends it, and the
+        # stop keeps its exit code: here the committed SHA256SUMS names 2 versions, then the plugin side stops.
+        two = (f"Hosted plugin inconsistency found:\n  - site/downloads/SHA256SUMS names the skill zip of version "
+               f"{AHEAD} and the plugin zip of version {CURRENT}; both lines must name the hosted version\n")
+        manifest = f"cleanlanguage-plugin-{CURRENT}.zip.sha256"
+        zip_path = lambda: gate.DOWNLOADS / f"cleanlanguage-plugin-{CURRENT}.zip"
+        for label, assets, make, code_expected, reason in (
+            ("published state, a published asset missing", {"SHA256SUMS": plugin_sums(CURRENT)}, None, 2,
+             f"{self.CV}release v{CURRENT} is missing {manifest} or SHA256SUMS\n"),
+            ("published state, a malformed published manifest",
+             {manifest: f"{PLUGIN_SUM}  cleanlanguage-plugin-{CURRENT}.zip".encode(), "SHA256SUMS": plugin_sums(CURRENT)},
+             None, 2, f"{self.CV}the published {manifest} of v{CURRENT} is not "),
+            ("published state, a malformed published SHA256SUMS", {manifest: f"{PLUGIN_SUM}  cleanlanguage-plugin-"
+                                                                   f"{CURRENT}.zip\n".encode(), "SHA256SUMS": b""},
+             None, 2, f"{self.CV}the published SHA256SUMS of v{CURRENT} is not 2 lines"),
+            ("published state, a hosted zip missing", {}, lambda: zip_path().unlink(), 3,
+             f"check-release-checksum-live: site/downloads/cleanlanguage-plugin-{CURRENT}.zip does not exist\n"),
+            ("published state, a hosted zip that is a folder", {}, lambda: (zip_path().unlink(), zip_path().mkdir()), 3,
+             f"check-release-checksum-live: site/downloads/cleanlanguage-plugin-{CURRENT}.zip is not a regular file\n"),
+        ):
+            with self.subTest(label):
+                self.published_state_page()
+                self.download_patterns = []
+                self.host_plugin(CURRENT, sums=two_version_sums(AHEAD, CURRENT))
+                self.plugin_assets = assets
+                if make is not None:
+                    make()
+                try:
+                    code, out, err = self.main_reports()
+                finally:
+                    if zip_path().is_dir():
+                        zip_path().rmdir()
+                self.assertEqual(code, code_expected, (out, err))
+                self.assertIn(reason, err)
+                self.assertIn(two, out)
+        with self.subTest("pre-tag state, a hosted zip missing"):
+            self.fixtures(AHEAD, OTHER_SUM, AHEAD, "Released: 2026-11-15")
+            gate.VERIFY_PAGE.write_text(PENDING.format(version=AHEAD), encoding="utf-8")
+            self.published(None, statuses={f"v{AHEAD}": 404})
+            gate.gh = unexpected_call
+            self.host_plugin(CURRENT, sums=two_version_sums(AHEAD, CURRENT))
+            zip_path().unlink()
+            code, out, err = self.main_reports()
+            self.assertEqual(code, 3, (out, err))
+            self.assertIn(f"site/downloads/cleanlanguage-plugin-{CURRENT}.zip does not exist\n", err)
+            self.assertIn(two, out)
+        with self.subTest("published state, a plugin-side download that raises an operating-system error"):
+            self.published_state_page()
+            self.host_plugin(CURRENT, sums=two_version_sums(AHEAD, CURRENT))
+
+            def raising(*args, check=True):
+                if "SHA256SUMS" in args:
+                    raise FileNotFoundError(2, "No such file or directory", "gh")
+                return self.fake_download(*args, check=check)
+
+            gate.gh = raising
+            code, out, err = self.main_reports()
+            self.assertEqual(code, 2, (out, err))
+            self.assertIn(f"{self.CV}could not download or read the hosted plugin side of v{CURRENT}: FileNotFoundError",
+                          err)
+            self.assertIn(two, out)
+        with self.subTest("published state, a plugin-side download that fails"):
+            self.published_state_page()
+            self.host_plugin(CURRENT, sums=two_version_sums(AHEAD, CURRENT))
+
+            def failing(*args, check=True):
+                if "SHA256SUMS" in args:
+                    raise subprocess.CalledProcessError(1, ["gh", *args], "", "HTTP 404\n")
+                return self.fake_download(*args, check=check)
+
+            gate.gh = failing
+            code, out, err = self.main_reports()
+            self.assertEqual(code, 2, (out, err))
+            self.assertIn(f"{self.CV}could not download {manifest} / SHA256SUMS from v{CURRENT}: HTTP 404\n", err)
+            self.assertIn(two, out)
+        if os.geteuid() != 0:
+            with self.subTest("published state, a published asset that cannot be read"):
+                self.published_state_page()
+                self.host_plugin(CURRENT, sums=two_version_sums(AHEAD, CURRENT))
+                self.publish_plugin(CURRENT)
+
+                def unreadable(*args, check=True):
+                    result = self.fake_download(*args, check=check)
+                    if "SHA256SUMS" in args:
+                        (Path(args[args.index("--dir") + 1]) / manifest).chmod(0)
+                    return result
+
+                gate.gh = unreadable
+                code, out, err = self.main_reports()
+                self.assertEqual(code, 2, (out, err))
+                self.assertIn(f"{self.CV}could not read {manifest} from v{CURRENT}: PermissionError", err)
+                self.assertIn(two, out)
+            with self.subTest("published state, a hosted zip that cannot be read"):
+                self.published_state_page()
+                self.host_plugin(CURRENT, sums=two_version_sums(AHEAD, CURRENT))
+                self.publish_plugin(CURRENT)
+                zip_path().chmod(0)
+                try:
+                    code, out, err = self.main_reports()
+                finally:
+                    zip_path().chmod(0o600)
+                self.assertEqual(code, 3, (out, err))
+                self.assertIn(f"site/downloads/cleanlanguage-plugin-{CURRENT}.zip could not be read: PermissionError", err)
+                self.assertIn(two, out)
+            with self.subTest("published state, a downloaded asset behind an unsearchable folder"):
+                self.published_state_page()
+                self.host_plugin(CURRENT, sums=two_version_sums(AHEAD, CURRENT))
+                self.publish_plugin(CURRENT)
+
+                def locked(*args, check=True):
+                    result = self.fake_download(*args, check=check)
+                    if "SHA256SUMS" in args:
+                        Path(args[args.index("--dir") + 1]).chmod(0o600)
+                    return result
+
+                gate.gh = locked
+                code, out, err = self.main_reports()
+                self.assertEqual(code, 2, (out, err))
+                self.assertIn(f"{self.CV}could not read {manifest} from v{CURRENT}: PermissionError", err)
+                self.assertIn(two, out)
+        with self.subTest("published state, a hosted zip whose stat fails for another reason"):
+            # A plugin line naming a version too long for a file name makes the stat of its zip fail with
+            # ENAMETOOLONG, after the 2-version problem is found.
+            long = "1.0." + "9" * 300
+            self.published_state_page()
+            self.host_plugin(CURRENT, sums=two_version_sums(AHEAD, long))
+            self.publish_plugin(CURRENT)
+            code, out, err = self.main_reports()
+            self.assertEqual(code, 3, (out, err))
+            self.assertIn(f"site/downloads/cleanlanguage-plugin-{long}.zip could not be read: OSError", err)
+            self.assertIn(f"Hosted plugin inconsistency found:\n  - site/downloads/SHA256SUMS names the skill zip of "
+                          f"version {AHEAD} and the plugin zip of version {long}; both lines must name the hosted "
+                          f"version\n", out)
+
+    def test_a_required_file_that_is_a_symbolic_link_exits_3(self):
+        # The verify page, site/_redirects, SKILL.md and the hosted plugin zip are each read only as a regular file:
+        # a symbolic link to a regular file of the same bytes is refused, naming the path.
+        for label in ("verify page", "redirects", "SKILL.md", "hosted plugin zip"):
+            with self.subTest(label):
+                self.published_state_page()
+                self.host_plugin(CURRENT)
+                self.publish_plugin(CURRENT)
+                path = {"verify page": gate.VERIFY_PAGE, "redirects": gate.REDIRECTS, "SKILL.md": gate.SKILL,
+                        "hosted plugin zip": gate.DOWNLOADS / f"cleanlanguage-plugin-{CURRENT}.zip"}[label]
+                target = path.with_name(path.name + ".target")
+                path.rename(target)
+                path.symlink_to(target.name)
+                try:
+                    code, out, err = self.main_reports()
+                finally:
+                    path.unlink()
+                    target.rename(path)
+                self.assertEqual(code, 3, (out, err))
+                shown = (f"site/downloads/{path.name}" if label == "hosted plugin zip"
+                         else str(path.relative_to(gate.REPO_ROOT)))
+                self.assertIn(f"check-release-checksum-live: {shown} is not a regular file\n", err)
 
 
 class ModuleLoadTest(unittest.TestCase):
