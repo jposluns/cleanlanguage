@@ -274,7 +274,8 @@ outcome of each is worked out from the rule alone, by counting line
 feeds: the description is all after the second line feed, also when the
 first line is empty, and empty when there are fewer than 2, and the case
 that compares a text passes exactly when the description holds the block
-whole and its opening words once. A case that compares a text must fail
+whole and its opening words once. No 2 texts of the grid are the same,
+and the case requires it. A case that compares a text must fail
 when a word of a block, a word
 inside a paragraph or the last word of a paragraph differs in it, when a
 text for review lacks a block, also when, with the block as the only
@@ -346,8 +347,8 @@ of the grid, all but the 7 of the 83 texts of line shapes and line
 feeds whose outcome changes because the form feed in their first line
 makes the code of main start the description at their second line and
 the 18 of the 20 texts of line ends other than the 2 of the carriage
-return then line feed, the test of the 10 line ends, and as
-this change's texts with
+return then line feed, the test of the 10 line ends, the test that no 2
+texts of the grid are the same, and as this change's texts with
 the squash message filed
 as .github/squash/299.txt, a word of a block or of a paragraph changed
 in that SQUASH-MSG, the texts of another change named, PR-BODY.md with
@@ -392,18 +393,18 @@ expected outcomes:
 
     python3 -I tools/test-check-licence-names.py
 
-exits 0, with or without texts at the root, and its last line is
-"OK (skipped=3)" for a user that cannot read a file of mode 000; for a
-user that can read it, as root can, 1 more case skips and says so, and
-the last line is "OK (skipped=4)".
+exits 0 with git on PATH, with or without texts at the root, and its
+last line is "OK (skipped=3)" for a user that cannot read a file of
+mode 000; for a user that can read it, as root can, 1 more case skips
+and says so, and the last line is "OK (skipped=4)".
 
     python3 -I tools/test-check-licence-names.py \
       --description PR-BODY.md --squash SQUASH-MSG
 
-exits 0 with this change's texts at the root, and its last line is "OK"
-for a user that cannot read a file of mode 000; for a user that can
-read it, as root can, 1 more case skips and says so, and the last line
-is "OK (skipped=1)".
+exits 0 with git on PATH and this change's texts at the root, and its
+last line is "OK" for a user that cannot read a file of mode 000; for
+a user that can read it, as root can, 1 more case skips and says so,
+and the last line is "OK (skipped=1)".
 
     python3 -I tools/test-check-licence-names.py TextRules
 
@@ -411,8 +412,8 @@ exits 0, and its last line is "OK".
 
     python3 -I tools/check-licence-names.py
 
-exits 0, and its last line is "check-licence-names: checked: 59 lines in
-35 files; 0 problem(s)".
+exits 0 with git on PATH, and its last line is
+"check-licence-names: checked: 59 lines in 35 files; 0 problem(s)".
 
     python3 -I tools/check-pr-text.py --squash .github/squash/299.txt
 
@@ -455,6 +456,12 @@ exits 2, and no case runs:
 
     python3 -I tools/test-check-licence-names.py \
       --description PR-BODY.md --squash
+
+With a selection that matches no test, this command runs none, exits
+5, and its last line on standard error is
+"test-check-licence-names: no test ran":
+
+    python3 -I tools/test-check-licence-names.py -k zzzznomatch
 
 Each of these changes to the code fails at least 1 row of TextRules: a
 path that starts with a hyphen accepted after the option; an empty path

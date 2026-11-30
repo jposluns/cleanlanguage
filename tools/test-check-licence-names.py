@@ -19,7 +19,7 @@ GIT_CONFIG_GLOBAL set to the null device); git's messages in the C locale (LC_AL
 search for a repository stopped at the temporary folder (GIT_CEILING_DIRECTORIES). git init
 takes no template (--template=), so no hook, exclude file or description of a template reaches
 the repository. The caller's environment is read for 3 things only. The tests build settings
-from 2 of them: where git is, whose folder is the PATH of each process but the 42 named below, and
+from 2 of them: where git is, whose folder is the PATH of each process but the 43 named below, and
 where Python's tempfile makes the temporary folder, which holds HOME and the repository. The third
 is the locale (LANG, LANGUAGE and each variable whose name starts with LC_), which python3 -I does
 not ignore. The suite, run as a script, replaces it: unless it already runs so, it starts itself
@@ -30,16 +30,17 @@ case builds a repository, the temporary
 folder or, in 2 cases, a folder named case inside it, is the value of GIT_CEILING_DIRECTORIES and
 the working folder of each process that the case starts with an environment built from the one
 of that repository; the git that the gate starts works in the root folder that the gate opened.
-42 other processes get no such environment. The one that the case for a git found through a
+43 other processes get no such environment. The one that the case for a git found through a
 relative PATH entry starts works in a folder named relative inside the temporary folder and gets
 PATH alone, the relative folder bin there, which holds a link to the git found. The 2 that the
 case for the locale starts each run the suite to run only the 2 cases that require this process
 to write file names in UTF-8 and to run in the C locale, each in a temporary folder of its own:
 1, run as python3 -I -X utf8=0, gets LC_ALL=C alone, under which, on Linux, Python writes file
 names in ASCII; the other gets LANG=C.UTF-8 alone, a UTF-8 locale that is not the C locale. The
-case requires each to exit 0, which each does only when the suite starts itself again. The 39 that
+case requires each to exit 0, which each does only when the suite starts itself again. The 40 that
 the third case of TextRules starts each run the suite as a script, in 1 temporary folder that holds
-3 copies of the tracked squash message and a FIFO, and get LANG=C.UTF-8 alone. Each
+3 copies of the tracked squash message and a FIFO, and get LANG=C.UTF-8 alone. Run as a script, the
+suite exits 5 with 1 last line of its own on standard error when it runs no test, as 1 of those 40 requires. Each
 stand-in git below and
 each probe process records the environment that it gets, and the case requires it to equal those
 values exactly.
@@ -195,7 +196,8 @@ then line feed, the vertical tab, the form feed, U+001C to U+001E, U+0085, U+202
 outcome of each is worked out from the rule alone, by counting line feeds: the
 description is all after the second line feed, also when the first line is empty, and empty when
 there are fewer than 2, and the case that compares a text passes exactly when the description
-holds the block whole and its opening words once. A case
+holds the block whole and its opening words once. No 2 texts of the grid are the same, and the case
+requires it. A case
 that compares a text must fail when a word of a block, a word inside a paragraph or the last word of
 a paragraph differs in it, when a text for
 review lacks a block, also when, with the block as the only row, PR-BODY.md has the block in its
@@ -247,7 +249,7 @@ that is not empty or in a third line after a second line that is not empty, 78 o
 the grid, all but the 7 of the 83 texts of line shapes and line feeds whose outcome changes because
 the form feed in their first line makes the code of main start the description at their second line
 and the 18 of the 20 texts of line ends other than the 2 of the carriage return then line feed, the
-test of the 10 line ends, and as
+test of the 10 line ends, the test that no 2 texts of the grid are the same, and as
 this change's
 texts with the squash message filed as
 .github/squash/299.txt, a word of a block or of a paragraph changed in that SQUASH-MSG, the texts of
@@ -258,7 +260,9 @@ to 1 of the 2, reach unittest, which main gives every argument. The code of main
 the options and no TextRules.report_arguments, so there each row of the second case ends in a
 NameError, and the run of the script with the options after -- writes no line of JSON.
 
-Exit 0 when every case passes; 1 otherwise.
+Run as a script, the suite exits 0 when every case passes or skips, 1 when a case fails or ends in
+an error, 5 when it runs no test, after unittest's report, with 1 last line of its own on standard
+error, and 2 when it or unittest refuses an argument before any case runs.
 """
 
 from __future__ import annotations
@@ -2116,9 +2120,11 @@ def description_grid() -> dict:
                                 f"other lines {filler}" if feeds else "no line feed, the block in the only line",
                                 "\n".join(GRID_LINES[kind] for kind in kinds))
     block = GRID_LINES["block"]
+    # The first line of a line-end row starts with words that no kind of GRID_LINES starts with, so the row
+    # for the form feed is no shape row with other words in its first line.
     for end in line_ends():
         rows[f"the line end {code_points(end)} in line 1, then the block, an empty line and the block"] = (
-            f"Other words{end}of a line\n{block}\n\n{block}\n")
+            f"More words{end}of a line\n{block}\n\n{block}\n")
         rows[f"the line end {code_points(end)} in line 2, after a title, then the block"] = (
             f"A title\nOther words{end}Open words in a line\n{block}\n")
     grid = {}
@@ -2311,8 +2317,12 @@ class TextRules(unittest.TestCase):
         # The grid of PR-BODY.md texts, with the block as the only row: each outcome is worked out by
         # description_by_hand from the rule alone, so a reader that started the description at another line
         # feed, counted lines after leading empty lines or also ended a line at any line end of str.splitlines
-        # but the line feed, the carriage return then line feed aside, fails some text of it.
-        for change, (text, wanted) in description_grid().items():
+        # but the line feed, the carriage return then line feed aside, fails some text of it. Each row has a
+        # text of its own, so a count of the grid's rows is also a count of its texts.
+        grid = description_grid()
+        with self.subTest(change="grid: each row has a text of its own"):
+            self.assertEqual(len({text for text, wanted in grid.values()}), len(grid))
+        for change, (text, wanted) in grid.items():
             with self.subTest(change=f"grid: {change}"):
                 self.assertEqual(self.outcomes(dict(RULE_TEXTS, **{"PR-BODY.md": text}), paragraphs=()), wanted)
 
@@ -2611,6 +2621,12 @@ class TextRules(unittest.TestCase):
                 self.assertEqual(code, 0, err)
                 self.assertIn("Ran 3 tests", err)
                 self.assertTrue(err.endswith("\nOK\n"), err)
+            # A selection that matches no test runs none, so the run fails with its own status and 1 line.
+            with self.subTest(change="a selection that matches no test"):
+                code, out, err = suite(folder, "-k", "zzzznomatch")
+                self.assertEqual(code, NO_TEST_STATUS, err)
+                self.assertIn("Ran 0 tests", err)
+                self.assertTrue(err.endswith(f"\n{NO_TEST_LINE}\n"), err)
             with self.subTest(change="a path that starts with a hyphen, in the --option=PATH form"):
                 code, out, err = suite(folder, "--description", "named-description.md", "--squash=-named-squash.txt",
                                        "RepeatedText")
@@ -2674,6 +2690,9 @@ class Startup(unittest.TestCase):
 UNLOCALIZED = {name: value for name, value in os.environ.items()
                if not name.startswith("LC_") and name not in ("LANG", "LANGUAGE")}
 FIXED_ENVIRONMENT = dict(UNLOCALIZED, LC_ALL="C")
+# The status and the line on standard error of a run of the suite as a script that runs no test.
+NO_TEST_STATUS = 5
+NO_TEST_LINE = "test-check-licence-names: no test ran"
 
 
 if __name__ == "__main__":
@@ -2691,4 +2710,9 @@ if __name__ == "__main__":
         os.execve(sys.executable, [sys.executable, "-I", "-X", "utf8", str(SELF), *sys.argv[1:]],
                   FIXED_ENVIRONMENT)
     result = unittest.main(argv=[sys.argv[0], *ARGUMENTS], exit=False, verbosity=1).result
+    if not result.testsRun:
+        # A run that selects no test checks nothing, so it must not pass; 5 is the status that
+        # unittest.main itself gives such a run from Python 3.12.
+        print(NO_TEST_LINE, file=sys.stderr)
+        sys.exit(NO_TEST_STATUS)
     sys.exit(0 if result.wasSuccessful() else 1)
