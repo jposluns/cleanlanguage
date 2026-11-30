@@ -179,18 +179,19 @@ Behaviour:
     docstring.
   - The hosted plugin side (plugin_side_code), in the state that the committed
     ``site/downloads/SHA256SUMS`` records, is checked in the pre-tag window
-    and whenever the release the site names is published. S0, that file
-    absent: nothing is hosted, no gh call is made for the plugin side, and no
-    ``cleanlanguage-plugin*`` file under ``site/downloads/`` and no line of
-    ``site/_redirects`` naming ``cleanlanguage-plugin`` may be committed. S1,
-    the page carrying the not-yet-published note: the plugin side keeps the
-    previously hosted version, so with no gh call the file must be 2 lines in
-    sha256sum form (SUMS_LINES) whose skill line and plugin line name the same
-    version, and the committed plugin zip it names must hash to its plugin
-    line. S2, the page showing a published checksum of a published release:
-    the file is held to the same form and the same version rule, and the gate
-    also downloads that release's ``cleanlanguage-plugin-<v>.zip.sha256`` and
-    ``SHA256SUMS`` through the same release-asset route as the zip above
+    and whenever the release the site names is published. The unhosted state,
+    that file absent: nothing is hosted, no gh call is made for the plugin
+    side, and no ``cleanlanguage-plugin*`` file under ``site/downloads/`` and
+    no line of ``site/_redirects`` naming ``cleanlanguage-plugin`` may be
+    committed. The pre-tag state, the page carrying the not-yet-published
+    note: the plugin side keeps the previously hosted version, so with no gh
+    call the file must be 2 lines in sha256sum form (SUMS_LINES) whose skill
+    line and plugin line name the same version, and the committed plugin zip
+    it names must hash to its plugin line. The published state, the page
+    showing a published checksum of a published release: the file is held to
+    the same form and the same version rule, and the gate also downloads that
+    release's ``cleanlanguage-plugin-<v>.zip.sha256`` and ``SHA256SUMS``
+    through the same release-asset route as the zip above
     (published_plugin_assets), and requires the plugin line of the committed
     ``SHA256SUMS`` to name that version and give the published digest, the
     committed hosted zip to hash to it, and the committed ``SHA256SUMS`` to be
@@ -217,28 +218,30 @@ Exit codes:
      the SKILL.md Released date disagrees with the UTC day of the
      ``published_at`` record of the release SKILL.md names, or the Released
      line is missing above the undated baseline (also in the pre-tag window),
-     or the hosted plugin side breaks its state: in S0 a plugin file or plugin
-     line is committed; in S1 or S2 the committed ``site/downloads/SHA256SUMS``
-     is not 2 lines in sha256sum form, its skill line and plugin line name
-     different versions, or the hosted zip it names does not hash to its
-     plugin line; in S2 that file names another version, its plugin line or
-     the hosted zip differs from the published plugin ``.sha256``, or it is
-     not byte-equal to the published ``SHA256SUMS``
+     or the hosted plugin side breaks its state: in the unhosted state a plugin
+     file or plugin line is committed; in the pre-tag or published state the
+     committed ``site/downloads/SHA256SUMS`` is not 2 lines in sha256sum form,
+     its skill line and plugin line name different versions, or the hosted
+     zip it names does not hash to its plugin line; in the published state
+     that file names another version, its plugin line or the hosted zip
+     differs from the published plugin ``.sha256``, or it is not byte-equal to
+     the published ``SHA256SUMS``
   2  could not verify: a gh call that cannot be run or whose status or value
      the gate cannot read; a status other than 200 or 404 for a release or a
      tag the gate reads; a tag the gate reads that exists with no published
      release; for the release the site names, when it is published, a zip or
      ``.sha256`` the gate cannot download or read, a malformed manifest, or a
-     zip that does not hash to its manifest, and, in S2, a plugin ``.sha256``
-     or ``SHA256SUMS`` the gate cannot download or read or that is malformed;
+     zip that does not hash to its manifest, and, in the published state, a
+     plugin ``.sha256`` or ``SHA256SUMS`` the gate cannot download or read or
+     that is malformed;
      or, for the release SKILL.md names, when it is published and SKILL.md has
      a Released line or names a version above the undated baseline, an
      ``immutable`` field that is not exactly true, or, with a Released line, a
      ``published_at`` that is malformed
   3  a required file is missing, is not a regular file or could not be read,
-     among them, outside S0, ``site/downloads/SHA256SUMS`` and the hosted
-     plugin zip it names, and in any state a ``site/downloads/`` that exists
-     but cannot be listed; the verify page, when it does not carry the
+     among them, outside the unhosted state, ``site/downloads/SHA256SUMS`` and
+     the hosted plugin zip it names, and in any state a ``site/downloads/``
+     that exists but cannot be listed; the verify page, when it does not carry the
      not-yet-published note, has no checksum element, shows a checksum that is
      not a 64 character lower-case SHA-256 or that is the zero placeholder, or
      does not state which version its checksum belongs to; the verify page is
@@ -1170,9 +1173,10 @@ def published_plugin_assets(tag: str, version: str) -> tuple[str, bytes]:
 
 def check_plugin_side(version: str, redirects: str, pending: bool) -> int:
     """Check the hosted plugin side in the state the committed site/downloads/SHA256SUMS records (see the module
-    docstring): S0 with no gh call, S1 (``pending``, the page carrying the not-yet-published note) with no gh call,
-    and S2 against the plugin ``.sha256`` and ``SHA256SUMS`` of release ``v<version>``, which the caller has found
-    published. Returns 0, or 1 after reporting each problem; exits 2 or 3 as die and cannot_verify do."""
+    docstring): the unhosted state with no gh call, the pre-tag state (``pending``, the page carrying the
+    not-yet-published note) with no gh call, and the published state against the plugin ``.sha256`` and
+    ``SHA256SUMS`` of release ``v<version>``, which the caller has found published. Returns 0, or 1 after reporting
+    each problem; exits 2 or 3 as die and cannot_verify do."""
     try:
         names = sorted(entry.name for entry in os.scandir(DOWNLOADS) if entry.name.startswith("cleanlanguage-plugin"))
     except FileNotFoundError:
@@ -1188,7 +1192,8 @@ def check_plugin_side(version: str, redirects: str, pending: bool) -> int:
     except OSError as error:
         die(f"site/downloads/SHA256SUMS could not be read: {type(error).__name__}: {error}")
     if info is None:
-        # S0: nothing is hosted, so no gh call is made and no part of the plugin side may be committed.
+        # The unhosted state: nothing is hosted, so no gh call is made and no part of the plugin side may be
+        # committed.
         absent = "but site/downloads/SHA256SUMS, the record of the hosted plugin zip, is absent"
         problems += [f"site/downloads/{name} is committed, {absent}" for name in names]
         problems += [f"site/_redirects holds the plugin line {line!r}, {absent}"
@@ -1207,7 +1212,7 @@ def check_plugin_side(version: str, redirects: str, pending: bool) -> int:
         else:
             plugin_sum, hosted = match.group(3).decode("ascii"), match.group(4).decode("ascii")
             skill_version = match.group(2).decode("ascii")
-            # S1 and S2: the skill line names the version the file names.
+            # The pre-tag and published states: the skill line names the version the file names.
             if skill_version != hosted:
                 problems.append(f"site/downloads/SHA256SUMS names the skill zip of version {skill_version} and the "
                                 f"plugin zip of version {hosted}; both lines must name the hosted version")
@@ -1219,7 +1224,7 @@ def check_plugin_side(version: str, redirects: str, pending: bool) -> int:
             except OSError as error:
                 die(f"site/downloads/{zip_name} could not be read: {type(error).__name__}: {error}")
             if pending:
-                # S1: the plugin side keeps the previously hosted version, checked with no gh call.
+                # The pre-tag state: the plugin side keeps the previously hosted version, checked with no gh call.
                 if digest != plugin_sum:
                     problems.append(f"site/downloads/{zip_name} hashes to {digest}, but site/downloads/SHA256SUMS "
                                     f"gives {plugin_sum}")
@@ -1227,7 +1232,7 @@ def check_plugin_side(version: str, redirects: str, pending: bool) -> int:
                     print(f"The hosted site/downloads/{zip_name} hashes to its line in site/downloads/SHA256SUMS; "
                           f"the plugin side stays at version {hosted} until release v{version} is published.")
             else:
-                # S2: the committed plugin side is held to the release the site names.
+                # The published state: the committed plugin side is held to the release the site names.
                 tag = f"v{version}"
                 published, published_sums = published_plugin_assets(tag, version)
                 manifest_name = f"cleanlanguage-plugin-{version}.zip.sha256"
@@ -1668,9 +1673,9 @@ def check_site_checksum(load_code: int = 0) -> int:
         # The release and its tag are confirmed absent, so the Released line
         # is checked offline: a malformed line, or one missing above the
         # undated baseline, is still reported in this window, and so is the
-        # hosted plugin side, in S0 or S1, with no gh call. The window says
-        # there is nothing to reconcile only when those checks and the
-        # extractor probe all pass, so the gate then exits 0.
+        # hosted plugin side, in the unhosted or pre-tag state, with no gh
+        # call. The window says there is nothing to reconcile only when those
+        # checks and the extractor probe all pass, so the gate then exits 0.
         code = max(offline_release_line_code(situation), plugin_side_code(version, redirects, pending=True))
         if max(load_code, code) == 0:
             print("Nothing to reconcile.")
@@ -1736,9 +1741,9 @@ def check_site_checksum(load_code: int = 0) -> int:
             f"for release {tag}."
         )
         checksum_code = 0
-    # The hosted plugin side of this published release: S0 makes no gh call, S1 (the page still carries the note)
-    # keeps the previously hosted version, and S2 is held to the release's plugin .sha256 and SHA256SUMS. A failure
-    # here hides neither report above, nor they it.
+    # The hosted plugin side of this published release: the unhosted state makes no gh call, the pre-tag state (the
+    # page still carries the note) keeps the previously hosted version, and the published state is held to the
+    # release's plugin .sha256 and SHA256SUMS. A failure here hides neither report above, nor they it.
     plugin_code = plugin_side_code(version, redirects, pending=pending is not None)
     return max(date_code, checksum_code, plugin_code)
 

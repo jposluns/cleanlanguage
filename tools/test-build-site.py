@@ -3501,15 +3501,16 @@ def check_check_mode(failures: list[str]) -> int:
 
 
 def check_hosted_static_missing(failures: list[str]) -> int:
-    """In S0, with no site/downloads/SHA256SUMS hosted, a static_files entry for the plugin zip of the release, or for
-    SHA256SUMS, added alone fails --check (exit 1) with the message for a listed file that is missing."""
+    """In the unhosted state, with no site/downloads/SHA256SUMS hosted, a static_files entry for the plugin zip of the
+    release, or for SHA256SUMS, added alone fails --check (exit 1) with the message for a listed file that is
+    missing."""
     ran = 0
     version = json.loads((REPO_ROOT / "site-src/release.json").read_text(encoding="utf-8"))["version"]
     for entry in (f"downloads/cleanlanguage-plugin-{version}.zip", "downloads/SHA256SUMS"):
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))
             if (root / "site/downloads/SHA256SUMS").exists() or (root / "site" / entry).exists():
-                failures.append(f"hosted static '{entry}': the copy is not in S0")
+                failures.append(f"hosted static '{entry}': the copy is not in the unhosted state")
                 continue
             if run(root).returncode != 0 or run(root, "--check").returncode != 0:
                 failures.append(f"hosted static '{entry}': the clean tree did not build and check")

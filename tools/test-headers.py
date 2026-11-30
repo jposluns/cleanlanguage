@@ -578,7 +578,7 @@ SUMS_LINES = [
 
 class OwnedRulesTest(unittest.TestCase):
     """Check 7: each rule that tools/set-release-links.py owns is present, exactly, when its file is hosted under
-    site/downloads/, and absent when it is not; while nothing is hosted (S0) neither is present."""
+    site/downloads/, and absent when it is not; while nothing is hosted (the unhosted state) neither is present."""
 
     setUp = HeadersGateTest.setUp
     tearDown = HeadersGateTest.tearDown
@@ -592,7 +592,7 @@ class OwnedRulesTest(unittest.TestCase):
         for name in names:
             (downloads / name).write_bytes(b"hosted\n")
 
-    def test_s0_nothing_hosted_and_no_owned_rule_passes(self):
+    def test_unhosted_state_with_no_owned_rule_passes(self):
         self.assertFalse((gate.HEADERS.parent / "downloads").exists())
         code, text = self.run_gate(GOOD_LINES)
         self.assertEqual(code, 0, text)
@@ -610,7 +610,8 @@ class OwnedRulesTest(unittest.TestCase):
                          "site/downloads/SHA256SUMS is hosted, but site/_headers has no /downloads/SHA256SUMS rule.")
 
     def test_a_rule_without_its_hosted_file_fails(self):
-        # S0 and the converse direction: either owned rule with nothing hosted fails, naming its pattern.
+        # The unhosted state and the converse direction: either owned rule with nothing hosted fails, naming its
+        # pattern.
         for lines, pattern in ((PLUGIN_LINES, f"/downloads/{PLUGIN}"), (SUMS_LINES, "/downloads/SHA256SUMS")):
             with self.subTest(pattern=pattern):
                 self.expect_fail(GOOD_LINES + lines,

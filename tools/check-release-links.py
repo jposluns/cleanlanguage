@@ -129,24 +129,25 @@ What it verifies
    SITE_CSS_PIN there pins its content.
 9. The hosted plugin side, recorded by ``site/downloads/SHA256SUMS``, is in 1
    of 3 states (check_hosted). While that file is absent nothing is hosted
-   (S0): no ``cleanlanguage-plugin*`` file may be under ``site/downloads/``
-   and no line of ``site/_redirects`` may name ``cleanlanguage-plugin``; each
-   one present is a failure that names it. Once it is present it must be
-   exactly 2 lines in sha256sum form, ``<sha256>  cleanlanguage-<v>.zip`` and
-   then ``<sha256>  cleanlanguage-plugin-<v>.zip`` (SUMS_LINES), each ended by
-   LF; a file that is not, or cannot be read, is a failure, never S0. Then
-   the plugin zip it names is the only ``cleanlanguage-plugin*`` file under
+   (the unhosted state): no ``cleanlanguage-plugin*`` file may be under
+   ``site/downloads/`` and no line of ``site/_redirects`` may name
+   ``cleanlanguage-plugin``; each one present is a failure that names it.
+   Once it is present it must be exactly 2 lines in sha256sum form,
+   ``<sha256>  cleanlanguage-<v>.zip`` and then
+   ``<sha256>  cleanlanguage-plugin-<v>.zip`` (SUMS_LINES), each ended by LF;
+   a file that is not, or cannot be read, is a failure, never the unhosted
+   state. Then the plugin zip it names is the only ``cleanlanguage-plugin*`` file under
    ``site/downloads/`` and hashes to its line, and ``site/_redirects`` holds
    exactly 1 line naming ``cleanlanguage-plugin``, the plugin latest line
    ``/downloads/cleanlanguage-plugin-latest.zip
    /downloads/cleanlanguage-plugin-<v>.zip 302``. The skill zip line names
    the version the plugin zip line names; while ``release.json`` holds the
-   zero placeholder that is the whole rule for it (S1, the pre-tag window, in
-   which the hosted plugin side keeps the previous release); otherwise (S2,
-   published) it also names the SKILL.md version and gives the checksum
-   ``release.json`` holds. The ``static_files`` entries of the hosted files
-   are held to the files by ``tools/build-site.py --check``, and their
-   ``site/_headers`` rules by ``tools/check-headers.py``.
+   zero placeholder that is the whole rule for it (the pre-tag state, the
+   window in which the hosted plugin side keeps the previous release);
+   otherwise (the published state) it also names the SKILL.md version and
+   gives the checksum ``release.json`` holds. The ``static_files`` entries of
+   the hosted files are held to the files by ``tools/build-site.py --check``,
+   and their ``site/_headers`` rules by ``tools/check-headers.py``.
 
 What it does not verify
 -----------------------
@@ -541,9 +542,9 @@ def check_release_source(expected: str, redirects: str) -> tuple[list[str], bool
 
 def check_hosted(expected: str, redirects: str, site_paths: list[Path],
                  placeholder: bool) -> tuple[list[str], bool]:
-    """Check 9: the hosted plugin side, recorded by site/downloads/SHA256SUMS, in its state S0, S1 or S2. Returns the
-    problems found, and whether the pre-tag window holds exactly (release.json holds the zero placeholder and
-    SHA256SUMS is 2 well-formed lines naming 1 version), which exempts SHA256SUMS from check 6."""
+    """Check 9: the hosted plugin side, recorded by site/downloads/SHA256SUMS, in its unhosted, pre-tag or published
+    state. Returns the problems found, and whether the pre-tag window holds exactly (release.json holds the zero
+    placeholder and SHA256SUMS is 2 well-formed lines naming 1 version), which exempts SHA256SUMS from check 6."""
     import json
 
     downloads = SITE_ROOT / "downloads"
@@ -555,7 +556,7 @@ def check_hosted(expected: str, redirects: str, site_paths: list[Path],
     try:
         info = os.lstat(sums_path)
     except FileNotFoundError:
-        # S0: nothing is hosted, so no part of the plugin side may be present.
+        # The unhosted state: nothing is hosted, so no part of the plugin side may be present.
         for name in plugins:
             problems.append(f"site/downloads/{name} is hosted, but site/downloads/SHA256SUMS, the record of the "
                             "hosted plugin zip, is absent")
@@ -579,12 +580,13 @@ def check_hosted(expected: str, redirects: str, site_paths: list[Path],
         return problems, False
     skill_sum, skill_version, plugin_sum, hosted = match.groups()
     zip_name = f"cleanlanguage-plugin-{hosted}.zip"
-    # S1 and S2: the skill line names the version the file names.
+    # The pre-tag and published states: the skill line names the version the file names.
     if skill_version != hosted:
         problems.append(f"site/downloads/SHA256SUMS names the skill zip of version {skill_version} and the plugin "
                         f"zip of version {hosted}; both lines must name the hosted version")
     if not placeholder:
-        # S2: release.json holds a published checksum, so the skill line names the SKILL.md version and gives it.
+        # The published state: release.json holds a published checksum, so the skill line names the SKILL.md
+        # version and gives it.
         if skill_version != expected:
             problems.append(f"site/downloads/SHA256SUMS names the skill zip of version {skill_version}, but SKILL.md "
                             f"says {expected} and site-src/release.json holds a published checksum")

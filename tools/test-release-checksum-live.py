@@ -31,9 +31,10 @@ check. A date failure never hides checksum drift: both are reported and the
 more severe code wins. A release state that cannot be verified never hides the
 Released line check, and an unreadable verify page or downloaded asset is
 reported as such, never read as drift. The hosted plugin side is held to its
-state: S0 (no site/downloads/SHA256SUMS) makes no plugin-side call and fails on
-a committed plugin file or plugin line; S1 (the pre-tag window) keeps the
-previously hosted version with no gh call; S2 fails on a published plugin
+state: the unhosted state (no site/downloads/SHA256SUMS) makes no plugin-side
+call and fails on a committed plugin file or plugin line; the pre-tag state
+(the pre-tag window) keeps the previously hosted version with no gh call; the
+published state fails on a published plugin
 .sha256 that disagrees with the committed SHA256SUMS, a hosted zip that does
 not hash to it, or a published SHA256SUMS that differs from the committed one,
 and a published asset that cannot be read or is malformed is a named refusal
@@ -356,8 +357,8 @@ class ConditionalPassTest(unittest.TestCase):
         gate.SKILL = root / "SKILL.md"
         gate.REDIRECTS = root / "_redirects"
         gate.REDIRECTS.write_text(REDIRECTS, encoding="utf-8")
-        # Nothing is hosted (S0) unless a test writes the plugin side here (host_plugin). A gate without the name is
-        # given it, so each case reaches its own assertion.
+        # Nothing is hosted (the unhosted state) unless a test writes the plugin side here (host_plugin). A gate
+        # without the name is given it, so each case reaches its own assertion.
         self._saved_downloads = getattr(gate, "DOWNLOADS", None)
         gate.DOWNLOADS = root / "downloads"
         # What the fake release download writes for a plugin asset it is asked for, and the patterns of each call.
@@ -4258,7 +4259,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertEqual(result, ("exit", 3), err)
         self.assertEqual(err, self.unavailable("was killed by signal SIGHUP", "extract") + "; it printed: hung up\n")
 
-    # --- The hosted plugin side (S0, S1 and S2) -----------------------------
+    # --- The hosted plugin side (unhosted, pre-tag and published states) -----
 
     def host_plugin(self, version, zip_bytes=PLUGIN_BYTES, sums=None):
         """Commit the plugin side of ``version`` to the fixture's site/downloads/: its zip and SHA256SUMS (by default
@@ -4274,7 +4275,7 @@ class ConditionalPassTest(unittest.TestCase):
             "SHA256SUMS": plugin_sums(version) if sums is None else sums,
         }
 
-    def published_s2(self):
+    def published_state_page(self):
         """The verify page shows the published checksum of release CURRENT, which is published (an undated release at
         the baseline, so the date check reads no record)."""
         self.fixtures(CURRENT, ZIP_SUM, CURRENT)
@@ -4285,8 +4286,8 @@ class ConditionalPassTest(unittest.TestCase):
         return [patterns for patterns in self.download_patterns
                 if any(p.startswith("cleanlanguage-plugin") or p == "SHA256SUMS" for p in patterns)]
 
-    def test_s2_a_plugin_side_that_matches_the_release_passes(self):
-        self.published_s2()
+    def test_published_state_a_plugin_side_that_matches_the_release_passes(self):
+        self.published_state_page()
         self.host_plugin(CURRENT)
         self.publish_plugin(CURRENT)
         code, out, err = self.main_reports()
@@ -4296,8 +4297,8 @@ class ConditionalPassTest(unittest.TestCase):
                       f"match the published cleanlanguage-plugin-{CURRENT}.zip.sha256 and SHA256SUMS of release "
                       f"v{CURRENT}.\n", out)
 
-    def test_s2_a_published_plugin_sha256_that_disagrees_with_the_committed_sums_fails(self):
-        self.published_s2()
+    def test_published_state_a_published_plugin_sha256_that_disagrees_with_the_committed_sums_fails(self):
+        self.published_state_page()
         self.host_plugin(CURRENT)
         self.publish_plugin(CURRENT, digest=OTHER_SUM, sums=plugin_sums(CURRENT))
         code, out, err = self.main_reports()
@@ -4306,8 +4307,8 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertIn(f"  - the plugin line of site/downloads/SHA256SUMS gives {PLUGIN_SUM}, but the published "
                       f"cleanlanguage-plugin-{CURRENT}.zip.sha256 gives {OTHER_SUM}\n", out)
 
-    def test_s2_a_hosted_zip_that_does_not_hash_to_the_published_digest_fails(self):
-        self.published_s2()
+    def test_published_state_a_hosted_zip_that_does_not_hash_to_the_published_digest_fails(self):
+        self.published_state_page()
         self.host_plugin(CURRENT, zip_bytes=b"other bytes")
         self.publish_plugin(CURRENT)
         code, out, err = self.main_reports()
@@ -4317,8 +4318,8 @@ class ConditionalPassTest(unittest.TestCase):
                          f"  - site/downloads/cleanlanguage-plugin-{CURRENT}.zip hashes to {other}, but the published "
                          f"cleanlanguage-plugin-{CURRENT}.zip.sha256 gives {PLUGIN_SUM}\n")
 
-    def test_s2_a_published_sums_that_differs_from_the_committed_one_fails(self):
-        self.published_s2()
+    def test_published_state_a_published_sums_that_differs_from_the_committed_one_fails(self):
+        self.published_state_page()
         self.host_plugin(CURRENT)
         self.publish_plugin(CURRENT, sums=plugin_sums(CURRENT, skill_sum=OTHER_SUM))
         code, out, err = self.main_reports()
@@ -4328,12 +4329,12 @@ class ConditionalPassTest(unittest.TestCase):
                          f"v{CURRENT}\n")
 
     def test_a_committed_sums_whose_lines_name_2_versions_fails(self):
-        # In S1 and S2 alike, the skill line of the committed SHA256SUMS must name the version its plugin line names,
-        # and every later check of the plugin side still runs and reports.
+        # In the pre-tag and published states alike, the skill line of the committed SHA256SUMS must name the version
+        # its plugin line names, and every later check of the plugin side still runs and reports.
         two = (f"  - site/downloads/SHA256SUMS names the skill zip of version {AHEAD} and the plugin zip of version "
                f"{CURRENT}; both lines must name the hosted version\n")
-        with self.subTest("S2"):
-            self.published_s2()
+        with self.subTest("published state"):
+            self.published_state_page()
             self.host_plugin(CURRENT, sums=two_version_sums(AHEAD, CURRENT))
             self.publish_plugin(CURRENT)
             code, out, err = self.main_reports()
@@ -4341,7 +4342,7 @@ class ConditionalPassTest(unittest.TestCase):
                              two + f"  - site/downloads/SHA256SUMS is not byte-equal to the published SHA256SUMS of "
                              f"release v{CURRENT}\n")
             self.assertEqual(code, 1, (out, err))
-        with self.subTest("S1"):
+        with self.subTest("pre-tag state"):
             self.fixtures(AHEAD, OTHER_SUM, AHEAD, "Released: 2026-11-15")
             gate.VERIFY_PAGE.write_text(PENDING.format(version=AHEAD), encoding="utf-8")
             self.published(None, statuses={f"v{AHEAD}": 404})
@@ -4355,7 +4356,7 @@ class ConditionalPassTest(unittest.TestCase):
                              f"site/downloads/SHA256SUMS; the plugin side stays at version {CURRENT} until release "
                              f"v{AHEAD} ", out)
 
-    def test_s2_an_unreadable_or_malformed_published_asset_is_a_named_refusal(self):
+    def test_published_state_an_unreadable_or_malformed_published_asset_is_a_named_refusal(self):
         manifest = f"cleanlanguage-plugin-{CURRENT}.zip.sha256"
         good = f"{PLUGIN_SUM}  cleanlanguage-plugin-{CURRENT}.zip\n".encode()
         for label, assets, reason in (
@@ -4376,7 +4377,7 @@ class ConditionalPassTest(unittest.TestCase):
              f"the published SHA256SUMS of v{CURRENT} is not 2 lines in sha256sum form naming the zips of {CURRENT}"),
         ):
             with self.subTest(label):
-                self.published_s2()
+                self.published_state_page()
                 self.host_plugin(CURRENT)
                 self.plugin_assets = assets
                 code, out, err = self.main_reports()
@@ -4384,7 +4385,7 @@ class ConditionalPassTest(unittest.TestCase):
                 self.assertIn(f"{self.CV}{reason}\n", err)
                 self.assertNotIn("match the published", out)
         with self.subTest("a download that fails"):
-            self.published_s2()
+            self.published_state_page()
             self.host_plugin(CURRENT)
 
             def failing(*args, check=True):
@@ -4397,8 +4398,8 @@ class ConditionalPassTest(unittest.TestCase):
             self.assertEqual(code, 2, (out, err))
             self.assertIn(f"{self.CV}could not download {manifest} / SHA256SUMS from v{CURRENT}: HTTP 404\n", err)
 
-    def test_s0_makes_no_plugin_side_call(self):
-        self.published_s2()
+    def test_unhosted_state_makes_no_plugin_side_call(self):
+        self.published_state_page()
         code, out, err = self.main_reports()
         self.assertEqual(code, 0, (out, err))
         self.assertEqual(len(self.download_patterns), 1)
@@ -4418,7 +4419,7 @@ class ConditionalPassTest(unittest.TestCase):
                          f"  - site/downloads/cleanlanguage-plugin-{CURRENT}.zip is committed, {absent}\n"
                          f"  - site/_redirects holds the plugin line {line!r}, {absent}\n")
 
-    def test_s1_the_pre_tag_window_keeps_the_hosted_version(self):
+    def test_pre_tag_state_keeps_the_hosted_version(self):
         self.fixtures(AHEAD, OTHER_SUM, AHEAD, "Released: 2026-11-15")
         gate.VERIFY_PAGE.write_text(PENDING.format(version=AHEAD), encoding="utf-8")
         self.published(None, statuses={f"v{AHEAD}": 404})
@@ -4439,7 +4440,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertNotIn("Nothing to reconcile", out)
 
     def test_a_malformed_or_unreadable_committed_sums_is_never_a_pass(self):
-        self.published_s2()
+        self.published_state_page()
         self.publish_plugin(CURRENT)
         self.host_plugin(CURRENT, sums=plugin_sums(CURRENT).replace(b"\n", b"\r\n"))
         code, out, err = self.main_reports()

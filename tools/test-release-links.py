@@ -1174,7 +1174,8 @@ class WriterTest(unittest.TestCase):
         return [name for name in statics if name == "downloads/SHA256SUMS" or name.startswith("downloads/cleanlanguage-plugin")]
 
     def test_the_writer_writes_no_plugin_side_while_nothing_is_hosted(self):
-        # S0: with no site/downloads/SHA256SUMS, the writer writes no plugin line, rule, entry or SHA256SUMS.
+        # The unhosted state: with no site/downloads/SHA256SUMS, the writer writes no plugin line, rule, entry or
+        # SHA256SUMS.
         self.assertFalse((self.root / "site/downloads/SHA256SUMS").exists())
         planned = self.plan()
         self.assertNotIn("cleanlanguage-plugin", planned["site/_redirects"])
@@ -1185,9 +1186,9 @@ class WriterTest(unittest.TestCase):
         self.assertFalse([name for name in statics if "SHA256SUMS" in name or "cleanlanguage-plugin" in name])
 
     def test_the_plugin_checksum_flips_the_plugin_side(self):
-        # S2 after the post-release flip: the hosted zip of this release, its latest line, its 2 static_files entries,
-        # its 2 owned _headers rules and SHA256SUMS, the skill line first; the gate passes, and a second run without
-        # --plugin-checksum keeps every byte.
+        # The published state after the post-release flip: the hosted zip of this release, its latest line, its 2
+        # static_files entries, its 2 owned _headers rules and SHA256SUMS, the skill line first; the gate passes, and a
+        # second run without --plugin-checksum keeps every byte.
         plugin = self.host_zip(self.next)
         self.apply_plugin("a" * 64, plugin)
         name = f"cleanlanguage-plugin-{self.next}.zip"
@@ -1215,8 +1216,9 @@ class WriterTest(unittest.TestCase):
                 self.assertEqual(planned[path].encode("utf-8"), data, path)
 
     def test_the_pre_tag_window_keeps_the_hosted_version(self):
-        # S1: at a bump to the next version with the zero placeholder, the plugin side keeps the version the committed
-        # SHA256SUMS names, SHA256SUMS is left as it is, and the gate passes with its previous-version skill line.
+        # The pre-tag state: at a bump to the next version with the zero placeholder, the plugin side keeps the version
+        # the committed SHA256SUMS names, SHA256SUMS is left as it is, and the gate passes with its previous-version
+        # skill line.
         plugin = self.host_zip(self.current)
         sums = f"{'b' * 64}  cleanlanguage-{self.current}.zip\n{plugin}  cleanlanguage-plugin-{self.current}.zip\n"
         (self.root / "site/downloads/SHA256SUMS").write_text(sums, encoding="utf-8")
@@ -1263,7 +1265,8 @@ class WriterTest(unittest.TestCase):
         return ("garbage\n", f"{'a' * 64}  cleanlanguage-1.0.1.zip\n{'b' * 64}  cleanlanguage-plugin-1.0.2.zip\n")
 
     def test_a_malformed_sums_is_refused(self):
-        # A committed SHA256SUMS that is not 2 well-formed lines naming 1 version is refused, never read as S0.
+        # A committed SHA256SUMS that is not 2 well-formed lines naming 1 version is refused, never read as the
+        # unhosted state.
         # Each subtest runs on a fresh copy, made as setUp makes it, so none depends on what another left behind.
         for text in self.malformed_sums():
             with self.subTest(text):
@@ -2485,9 +2488,9 @@ class GeneratorLoadTest(unittest.TestCase):
 
 
 class HostedPluginTest(unittest.TestCase):
-    """Check 9: the hosted plugin side in each of its 3 states, S0 (nothing hosted), S1 (the pre-tag window) and S2
-    (published), and each failure that each state names, on the fixture of ReleaseSourceTest (SKILL.md 1.0.14 and a
-    published checksum)."""
+    """Check 9: the hosted plugin side in each of its 3 states, the unhosted state (nothing hosted), the pre-tag state
+    (the pre-tag window) and the published state, and each failure that each state names, on the fixture of
+    ReleaseSourceTest (SKILL.md 1.0.14 and a published checksum)."""
 
     NAMES = ReleaseSourceTest.NAMES
     setUp = ReleaseSourceTest.setUp
@@ -2525,29 +2528,29 @@ class HostedPluginTest(unittest.TestCase):
         for reason in reasons:
             self.assertIn(reason, output)
 
-    def test_s0_nothing_hosted_passes(self):
+    def test_unhosted_state_passes(self):
         self.assertFalse(self.downloads().exists())
         code, output = self.run_gate()
         self.assertEqual(code, 0, output)
 
-    def test_s0_a_hosted_plugin_zip_alone_fails(self):
+    def test_unhosted_state_a_hosted_plugin_zip_alone_fails(self):
         self.downloads().mkdir(parents=True)
         (self.downloads() / "cleanlanguage-plugin-1.0.14.zip").write_bytes(b"zip")
         self.assert_fails("site/downloads/cleanlanguage-plugin-1.0.14.zip is hosted, but site/downloads/SHA256SUMS, "
                           "the record of the hosted plugin zip, is absent")
 
-    def test_s0_an_unversioned_plugin_zip_fails(self):
+    def test_unhosted_state_an_unversioned_plugin_zip_fails(self):
         self.downloads().mkdir(parents=True)
         (self.downloads() / "cleanlanguage-plugin.zip").write_bytes(b"zip")
         self.assert_fails("site/downloads/cleanlanguage-plugin.zip is hosted, but site/downloads/SHA256SUMS")
 
-    def test_s0_a_plugin_latest_line_alone_fails(self):
+    def test_unhosted_state_a_plugin_latest_line_alone_fails(self):
         self.add_latest("1.0.14")
         self.assert_fails("site/_redirects holds the plugin line '/downloads/cleanlanguage-plugin-latest.zip "
                           "/downloads/cleanlanguage-plugin-1.0.14.zip 302', but site/downloads/SHA256SUMS, the record "
                           "of the hosted plugin zip, is absent")
 
-    def test_a_malformed_sums_is_not_s0(self):
+    def test_a_malformed_sums_is_not_the_unhosted_state(self):
         for text in ("", "garbage\n", f"{SUM}  cleanlanguage-1.0.14.zip\n",
                      f"{SUM}  cleanlanguage-1.0.14.zip\r\n{SUM}  cleanlanguage-plugin-1.0.14.zip\r\n",
                      f"{SUM}  cleanlanguage-plugin-1.0.14.zip\n{SUM}  cleanlanguage-1.0.14.zip\n"):
@@ -2555,44 +2558,44 @@ class HostedPluginTest(unittest.TestCase):
                 self.write(self.downloads() / "SHA256SUMS", text)
                 self.assert_fails("site/downloads/SHA256SUMS is not 2 lines in sha256sum form")
 
-    def test_an_unreadable_sums_is_not_s0(self):
+    def test_an_unreadable_sums_is_not_the_unhosted_state(self):
         (self.downloads() / "SHA256SUMS").mkdir(parents=True)
         code, output = self.run_gate()
         self.assertEqual(code, 3, output)
         self.assertIn("site/downloads/SHA256SUMS is not a regular file", output)
 
-    def test_s1_the_pre_tag_window_passes(self):
+    def test_pre_tag_state_passes(self):
         # The skill line names 1.0.13, the hosted version, while SKILL.md names 1.0.14: check 6 exempts it.
         self.pre_tag()
         self.host("1.0.13", OTHER)
         code, output = self.run_gate()
         self.assertEqual(code, 0, output)
 
-    def test_s1_a_skill_line_of_another_version_fails(self):
+    def test_pre_tag_state_a_skill_line_of_another_version_fails(self):
         self.pre_tag()
         self.host("1.0.13", OTHER, skill_version="1.0.14")
         self.assert_fails("site/downloads/SHA256SUMS names the skill zip of version 1.0.14 and the plugin zip of "
                           "version 1.0.13; both lines must name the hosted version")
 
-    def test_s1_the_exemption_needs_the_window_state(self):
+    def test_pre_tag_state_the_exemption_needs_the_window_state(self):
         # Outside the exact window state, check 6 scans SHA256SUMS: a skill line naming 1.0.12 with a plugin line
         # naming 1.0.13 fails check 6 as well as check 9.
         self.pre_tag()
         self.host("1.0.13", OTHER, skill_version="1.0.12")
         self.assert_fails("site/downloads/SHA256SUMS names the file cleanlanguage-1.0.12.zip, but SKILL.md says 1.0.14")
 
-    def test_s2_published_passes(self):
+    def test_published_state_passes(self):
         self.host("1.0.14", SUM)
         code, output = self.run_gate()
         self.assertEqual(code, 0, output)
 
-    def test_s2_a_previous_version_fails(self):
+    def test_published_state_a_previous_version_fails(self):
         self.host("1.0.13", OTHER)
         self.assert_fails("site/downloads/SHA256SUMS names the skill zip of version 1.0.13, but SKILL.md says 1.0.14 "
                           "and site-src/release.json holds a published checksum",
                           "site/downloads/SHA256SUMS names the file cleanlanguage-1.0.13.zip, but SKILL.md says 1.0.14")
 
-    def test_s2_a_skill_digest_other_than_release_json_fails(self):
+    def test_published_state_a_skill_digest_other_than_release_json_fails(self):
         self.host("1.0.14", OTHER)
         self.assert_fails(f"site/downloads/SHA256SUMS gives the skill zip the digest {OTHER}, but "
                           f"site-src/release.json holds the published checksum {SUM}")
