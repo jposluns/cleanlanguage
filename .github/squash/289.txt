@@ -118,15 +118,18 @@ message lists none of them.
   whole problem required, a value that pin_value() refuses, a 2nd
   binding on the line of its statement, inside a false conditional or
   by a 2nd statement at the top level, and no statement at the top
-  level. For each of the 13 functions: the function inside any wrapper
-  replaced by 1 with another code object, other globals or an empty
-  closure, or by an object that is not a function. Exactly 1 problem,
+  level. For each of the 13 functions: the __wrapped__ attribute of the
+  innermost wrapper, the link that the reader pin follows, or the name
+  where no wrapper holds the function, set to 1 with another code
+  object, other globals or an empty closure, or to an object that is
+  not a function. Exactly 1 problem,
   the one that names the error, for a gate with a line that does not
   parse, for a gate that raises ValueError or SystemExit when it
   loads, and for a gate with no statement of redirect_problems() at
-  its top level. For each of the 3 names that layout() reads, 0 and 2
+  its top level. For each name that layout() reads, 0 and 2
   statements of it in each built gate whose layout reads it.
-  binding_sites() must find each of those names in each source of
+  binding_sites() must find each name of READER_NAMES and
+  READER_GLOBALS in each source of
   SECOND_BINDINGS and LINE_BINDINGS as it must find REQUESTED_FILES
   (name_site_problems(), whose rule of exactly 2 times
   control_problems() holds in both directions), and the reader pin
@@ -134,21 +137,37 @@ message lists none of them.
   the committed gate binds by other than 1 statement gives a problem
   that names the count in place of the controls that need it.
 - Add binding_form_problems(): for each name, the committed gate with
-  that name bound by each of the 52 forms of BINDING_FORMS, the forms
-  by which the language reference says that Python binds a name, with
-  the global and the nonlocal statement, at each of the 5 depths of
-  BINDING_DEPTHS at which Python compiles it (the top level, the body
-  of a def, of an async def and of a class, and the body of a def
-  inside a def), must make the reader pin give exactly 1 problem that
-  names exactly the line of the statement and of each binding. So a
-  binding check that skips any 1 form at any 1 depth for any 1 name
-  fails, one that skips an augmented assignment, a type parameter or
-  each binding in the body of a def among them. A check that skips a
-  binding by another trait, such as its line, its text, its place
-  among the targets or names of its statement or another nesting, is
-  held by no finite set of such gates (residual 4).
+  that name bound by each of the 98 forms of BINDING_FORMS at each of
+  the 13 depths of BINDING_DEPTHS at which Python compiles it, 1170
+  placements, must make the reader pin give exactly 1 problem that
+  names exactly the line of the statement and of each binding.
+  binding_forms() generates the forms as the product of each binding
+  node and each parent node that holds it, with the global and the
+  nonlocal statement, and binding_depths() generates the depths: the
+  top level, the body of a def, of an async def and of a class, and
+  each nesting of 2 of those scopes. binding_inventory_problems()
+  requires the placements to hold exactly the 74 binding nodes in
+  their parents that binding_inventory() reads from the ast module,
+  less the 6 that Python compiles nowhere, and binding_pin_problems()
+  holds the generated tables against literals written apart from them.
+  So a binding check that skips any 1 form at any 1 depth for any 1
+  name fails, one that skips an augmented assignment, a type parameter
+  or each binding in the body of a def among them. A check that skips
+  a binding by another trait, such as its line, its text, its place
+  among the targets or names of its statement or a nesting of 3 scopes
+  or more, is held by no finite set of such gates (residual 4).
   control_problems() holds its rules of exactly 1 problem and of
   exactly those lines, each line as many times as it binds.
+- Add check_call_problems(): main() must make each call of a check
+  that its pass line names, by MAIN_CHECKS and MAIN_CALL_PIN, exactly
+  1 time.
+- Hold in control_problems() the per-name line rule of
+  name_site_problems(), both sides of each rule of exactly 1 statement
+  or 1 problem in pin_value_problems(), binding_form_gate(),
+  exact_problems() and each_name_control_problems(), and the catch of
+  SystemExit in binding_form_problems() and exact_problems(), and
+  guard each parse of the committed gate, so that a gate that does not
+  parse gives a problem that names the error, not a traceback.
 - Give the problem that names the count, not IndexError, when the
   committed gate binds REQUESTED_FILES by 0 statements, in
   pin_value_problems() and binding_form_problems(), each held by a
