@@ -162,9 +162,14 @@ unchanged.
   a list of builtins, each the builtin of that name by its type, its
   module and its name, so that a name planted in builtins fails it; a
   builtin replaced by another of the same type, module and name
-  passes it. It checks each statement at module level by the syntax
-  tree of the module against a short, closed list of allowed shapes,
-  and any other statement fails it with its line and why: the
+  passes it. It reads the bytes of the module and checks the text
+  that CPython runs for them, by their coding declaration or byte
+  order mark, if any, and fails, with the line, where that text
+  differs from the UTF-8 reading of those bytes, so that a coding
+  declaration cannot hide a statement from its checks. It checks
+  each statement at module level by the syntax tree of that text
+  against a short, closed list of allowed shapes, and any other
+  statement fails it with its line and why: the
   docstring; import NAME and from NAME import NAME, with no alias and
   no star, each in a list of imports; an assignment of a value to
   exactly 1 name, which must be pinned with its value or listed in
@@ -188,10 +193,53 @@ unchanged.
   its problems for a near miss of each shape and a statement of each
   other kind, among them a def at module level with staticmethod or
   classmethod, a class with a second base and a call of sorted, set,
-  globals or globals().setdefault. The names in the globals of the
-  module, less those that Python sets, must also be those that its
-  statements bind, which holds a name that a statement makes there as
-  a side effect at import, but not 1 made elsewhere, such as in
+  globals or globals().setdefault. Putting the members of another
+  class, or of all classes, in place of those of a class fails the
+  test too. Subtests also hold that the check gives its problems for
+  each of the 1926 rows that a new method, shape_grid, writes from a
+  grid: a call, a lambda, a :=, a list, set or dict comprehension and
+  a generator expression in the annotation of the first, second and
+  last of 3 positional-only, positional and keyword-only parameters
+  and of a var and a var-keyword parameter, in a return annotation,
+  and in the bound or default of the first, second and last of 3 type
+  parameters, at depths 0 to 3; a call, an attribute, a list, a
+  lambda and a := as the default of the first, second and last of 3
+  parameters of each of those 3 kinds, at depths 0 to 3; each such
+  def at module level and in a class body; a :=, a lambda, a call
+  that ALLOWED_CALLS does not list and a call and a subscript of a
+  class in a value at module level and in a class body, alone or as
+  the first, second or last of 3 elements of lists 1 to 3 deep; and a
+  name that MODULE_IMPORTS does not list and an alias as the first,
+  second or last of 3 names of an import and of a from import, and a
+  star; as the first, second or last of 3 members of a class body, a
+  def and an assignment of a name that CLASS_MEMBERS does not list, a
+  def with a default that is not a constant or a name, a value that
+  calls a function that ALLOWED_CALLS does not list or subscripts a
+  class, a pass, an annotated, chained or attribute assignment, an
+  async def and a number, and a text as the second or last; as the
+  first, second or last of 3 statements at module level, a number, an
+  import that MODULE_IMPORTS does not list, an import alias, a star, a
+  chained assignment, an assignment of a name that the value lists do
+  not hold, a value that calls a function that ALLOWED_CALLS does not
+  list, a def that MODULE_DEFS does not list, a def with a default
+  that is not a constant or a name, a class that is not
+  NAME(unittest.TestCase), a class that CLASS_MEMBERS does not list,
+  an if other than the main guard, a pass, an annotated assignment, an
+  async def and a for, and a text as the second or last; and execve,
+  staticmethod, classmethod and a call of unittest.skip as the first,
+  second or last of 3 decorators on a def at module level and on a
+  member of a class. Each row that puts a := in an annotation or a
+  type parameter parses with ast.parse, which the check uses, but
+  CPython 3.14.4 refuses to compile it, so it pins only that the check
+  refuses a := there. Narrowing a membership list, a loop over a
+  collection or a walk of a tree in the check to its first element or
+  its top fails the test where it changes the problems of a row of
+  those subtests or of the grid, or of the module itself; no broader
+  narrowing is claimed.
+  The names in the globals of the module, less those that Python
+  sets, must also be those that its statements bind, which holds a
+  name that a statement makes there as a side effect at import, but
+  not 1 made elsewhere, such as in
   builtins; and the names that start with TRACE_ must be those that
   it pins. The bodies of the functions are not checked this way, nor
   is what a call of ALLOWED_CALLS or an imported module does when it
@@ -209,11 +257,12 @@ unchanged.
   patterns and to FORKING_CALLS, each of which makes the reader read
   a form that it refuses here, are expected to fail this test and,
   but for the edit to FORKING_CALLS, to pass the other tests of case
-  27, and 6 edits that each bind a new name at module level outside
-  those shapes and make traced_removals skip a call of execve are
-  expected to fail this test and the next. An edit to other code of
-  the reader functions is held only as far as the traces of the
-  other tests and the calls of the next test hold it.
+  27, and 10 edits that each bind a new name outside those shapes,
+  at module level or in a class body, and make traced_removals skip
+  a call of execve are expected to fail this test and the next. An
+  edit to other code of the reader functions is held only as far as
+  the traces of the other tests and the calls of the next test hold
+  it.
 - A new test feeds the reader a call of each of 373 names of system
   calls of Linux on x86_64 that are not names of TRACED_CALLS, the
   calls that the test asks strace for, which it takes from the

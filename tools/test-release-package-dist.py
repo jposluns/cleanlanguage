@@ -411,9 +411,14 @@ reference digest. The cases, all in that clone:
     the builtin of that name by its type, its module and its name, so
     that a name planted in builtins fails the case; a builtin replaced
     by another of the same type, module and name is not found this way.
-    The case also checks each statement at module level by the syntax
-    tree of the module: each must have 1 of a short, closed list of
-    shapes, and any other fails the case, with its line and why. The
+    The case reads the bytes of the module and checks the text that
+    CPython runs for them, which importlib.util.decode_source gives by
+    its coding declaration or byte order mark, if any, and fails, with
+    the line, where that text differs from the UTF-8 reading of those
+    bytes, so that a coding declaration cannot hide a statement from its
+    checks. It checks each statement at module level by the syntax tree
+    of that text: each must have 1 of a short, closed list of shapes,
+    and any other fails the case, with its line and why. The
     shapes are the docstring, as the first statement; import NAME and
     from NAME import NAME, with no alias and no star, each as
     MODULE_IMPORTS spells it; an assignment of a value to exactly 1
@@ -458,10 +463,11 @@ reference digest. The cases, all in that clone:
     held only as far as the traces of the case hold it, not by the pin;
     under -X no_debug_ranges, which drops the columns, the pin fails, and
     on another version READER_CONSTANTS may need to change. The code of
-    the reader functions is not pinned beyond those constants and
-    defaults, so an edit to that code, such as 1 that applies a pattern
-    with match in place of fullmatch, is held only as far as the traces
-    of the case and the calls that it feeds the reader hold it.
+    the reader functions is not pinned beyond those constants, those
+    defaults and the names that it loads from its globals, so an edit to
+    that code, such as 1 that applies a pattern with match in place of
+    fullmatch, is held only as far as the traces of the case and the
+    calls that it feeds the reader hold it.
 
 Each case starts with no dist/ in the clone.
 
@@ -3699,11 +3705,54 @@ class TraceReaderTests(unittest.TestCase):
     # that such values call at this head, and no other, which a subtest
     # holds, so that a name added here that no value calls fails it.
     ALLOWED_CALLS = ("MAKERS.items", "Path", "Path(__file__).resolve", "chr", "len", "range", "re.compile", "tuple")
-    # Fragments of a module that each break 1 rule of module_shape_problems,
-    # a near miss of an allowed shape or a statement of another kind, each
-    # with the problems that module_shape_problems must give for it, so
-    # that a check that drops or weakens 1 of its rules fails at least 1 of
-    # them; among them the forms that bind a name at module level outside
+    # Fragments of a module that each hold a statement outside the allowed
+    # shapes of module_shape_problems, a near miss of an allowed shape or a
+    # statement of another kind, each with the problems, 1 or more, that
+    # module_shape_problems must give for it. These rows, the 1926 rows of
+    # shape_grid, the rows of the tables below and the check of the module
+    # itself hold each rule of module_shape_problems: dropping it or, for a
+    # comparison or a set operation, inverting it fails the pin, and so
+    # does putting the members of another class, or of all classes, in
+    # place of those of a class. The grid puts a call, a lambda, a :=, a
+    # list, set or dict comprehension and a generator expression in the
+    # annotation of the first, second and last of 3 positional-only,
+    # positional and keyword-only parameters and of a var and a
+    # var-keyword parameter, in a return annotation, and in the bound or
+    # default of the first, second and last of 3 type parameters, at
+    # depths 0 to 3; a call, an attribute, a list, a lambda and a := as the
+    # default of the first, second and last of 3 parameters of each of
+    # those 3 kinds, at depths 0 to 3; each such def at module level and
+    # in a class body; a :=, a lambda, a call that ALLOWED_CALLS does not
+    # list and a call and a subscript of a class in a value at module level
+    # and in a class body, alone or as the first, second or last of 3
+    # elements of lists 1 to 3 deep; and a name that MODULE_IMPORTS does
+    # not list and an alias as the first, second or last of 3 names of an
+    # import and of a from import, and a star; as the first, second or last
+    # of 3 members of a class body, a def and an assignment of a name that
+    # CLASS_MEMBERS does not list, a def with a default that is not a
+    # constant or a name, a value that calls a function that ALLOWED_CALLS
+    # does not list or subscripts a class, a pass, an annotated, chained or
+    # attribute assignment, an async def and a number, and a text as the
+    # second or last; as the first, second or last of 3 statements at
+    # module level, a number, an import that MODULE_IMPORTS does not list,
+    # an import alias, a star, a chained assignment, an assignment of a
+    # name that the value lists do not hold, a value that calls a function
+    # that ALLOWED_CALLS does not list, a def that MODULE_DEFS does not
+    # list, a def with a default that is not a constant or a name, a class
+    # that is not NAME(unittest.TestCase), a class that CLASS_MEMBERS does
+    # not list, an if other than the main guard, a pass, an annotated
+    # assignment, an async def and a for, and a text as the second or last;
+    # and execve, staticmethod, classmethod and a call of unittest.skip as
+    # the first, second or last of 3 decorators on a def at module level
+    # and on a member of a class. Each row that puts a := in an annotation
+    # or a type parameter parses with ast.parse, which the check uses, but
+    # CPython 3.14.4 refuses to compile it, so it pins only that the check
+    # refuses a := there. Narrowing a membership list,
+    # a loop over a collection or a walk of a tree in it to its first
+    # element or its top fails the pin where it changes the problems of a
+    # row of these tables or of the grid, or of the module itself; no
+    # broader narrowing is claimed.
+    # Among the rows of this table are the forms that bind a name at module level outside
     # the allowed shapes, such as globals()["EXEC_CALLS"] = {"execve"}, a
     # def, class, import or class member whose name the lists do not hold,
     # a subscript of a class, and a def at module level with staticmethod
@@ -3837,6 +3886,60 @@ class TraceReaderTests(unittest.TestCase):
         ('pass', ["line 1: a statement of kind Pass, which no allowed shape takes"]),
         ('break', ["line 1: a statement of kind Break, which no allowed shape takes"]),
         ('continue', ["line 1: a statement of kind Continue, which no allowed shape takes"]),
+        ('def git(calls: lambda: 1):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+        ('def git(calls: (EXEC_CALLS := 1)):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+        ('def git(calls: {calls for calls in "x"}):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+        ('def git(calls: {calls: 1 for calls in "x"}):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+        ('def git(calls: (calls for calls in "x")):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+        ('def git(calls: len(), /):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+        ('def git(*, calls: len()):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+        ('def git(*calls: len()):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+        ('def git(**calls: len()):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+        ('class DistTests(unittest.TestCase):\n    setUp = KEEP = None',
+         ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
+        ('class DistTests(unittest.TestCase):\n    os.SEEK_SET = None',
+         ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
+        ('class DistTests(unittest.TestCase):\n    setUp = KEEP = "A docstring."',
+         ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
+        ('from .pathlib import Path', ["line 1: from .pathlib import Path, which MODULE_IMPORTS does not list"]),
+        ('import builtins as re', ["line 1: an import with an alias or a star"]),
+        ('def execve(calls=TOOLS):\n    return calls', ["line 1: a def execve, which MODULE_DEFS does not list"]),
+        ('class Unused(unittest.TestCase):\n    """A docstring."""\nKEEP = Unused[0]',
+         ["line 1: a class Unused, which CLASS_MEMBERS does not list",
+          "line 3: a call or a subscript of the class Unused"]),
+        ('KEEP = TraceReaderTests[0]', ["line 1: a call or a subscript of the class TraceReaderTests"]),
+        ('KEEP = None\nclass Unused(unittest.TestCase):\n    """A docstring."""\nKEEP = Unused[0]',
+         ["line 2: a class Unused, which CLASS_MEMBERS does not list",
+          "line 4: a call or a subscript of the class Unused"]),
+        ('KEEP = (None, lambda: 1)', ["line 1: a value that holds := or lambda"]),
+        ('class DistTests(unittest.TestCase):\n    @staticmethod\n    @property\n    def setUp():\n        pass',
+         ["line 4: a def with a decorator that it may not have"]),
+        ('def git(*, keep=None, calls=frozenset()):\n    return calls',
+         ["line 1: a default that is not a constant or a name"]),
+        ('def git(keep=None, calls=frozenset()):\n    return calls',
+         ["line 1: a default that is not a constant or a name"]),
+        ('def git[T, U: exec("EXEC_CALLS = 1")]():\n    pass',
+         ["line 1: an annotation or type parameter that holds a call, lambda or comprehension"]),
+        ('import os, re as regex', ["line 1: an import with an alias or a star"]),
+        ('import os, execve', ["line 1: import execve, which MODULE_IMPORTS does not list"]),
+        ('git = None', ["line 1: git, which neither READER_VALUES nor NON_READER_VALUES lists"]),
+        ('def DistTests():\n    pass', ["line 1: a def DistTests, which MODULE_DEFS does not list"]),
+        ('class git(unittest.TestCase):\n    """A docstring."""',
+         ["line 1: a class git, which CLASS_MEMBERS does not list"]),
+        ('class DistTests(unittest.TestCase):\n    def test_trace_reader_values_are_pinned(self):\n        pass',
+         ["line 2: a member test_trace_reader_values_are_pinned of the class DistTests, which CLASS_MEMBERS does not "
+          "list"]),
+        ('class DistTests(unittest.TestCase):\n    async def setUp(self):\n        pass',
+         ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
     )
     # Fragments of a module that each make a name as a side effect when
     # they run, each with the names that module_names_unbound must give for
@@ -3844,6 +3947,66 @@ class TraceReaderTests(unittest.TestCase):
     SIDE_EFFECT_NAMES = (
         ('KEEP = globals().setdefault("EXEC_CALLS", {"execve"}) or "keep.txt"', ["EXEC_CALLS"]),
         ('KEEP = exec("EXEC_CALLS = {\'execve\'}") or "keep.txt"', ["EXEC_CALLS"]),
+    )
+    # Namespaces and fragments, each with the names that module_names_unbound
+    # must give for them: a name that a namespace holds and no statement of
+    # the fragment binds, a name that a statement binds and the namespace
+    # lacks, and names that only start or only end with 2 underscores.
+    UNBOUND_NAMES = (
+        ({"__name__": "x", "TOOLS": ()}, 'TOOLS = ()', []),
+        ({"__name__": "x"}, 'TOOLS = ()', ["TOOLS"]),
+        ({"__name__": "x", "TOOLS": ()}, '', ["TOOLS"]),
+        ({"__x": 1, "x__": 1, "__": 1}, '', ["__x", "x__"]),
+    )
+    # Fragments, each with the functions that module_value_calls must give
+    # for it: only the values of assignments to exactly 1 name, at module
+    # level or in a class body, and not in the body of a def.
+    VALUE_CALLS = (
+        ('KEEP = len(str(TOOLS))\nDIST = TOOLS[0]\nCLONE = len', ["len", "str"]),
+        ('KEEP = re.compile(TOOLS)', ["re.compile"]),
+        ('KEEP = DIST = len(TOOLS)', []),
+        ('os.SEEK_SET = len(TOOLS)', []),
+        ('KEEP: int = len(TOOLS)', []),
+        ('class DistTests(unittest.TestCase):\n    KEEP = len(TOOLS)\n    DIST = KEEP = str(TOOLS)', ["len"]),
+        ('class DistTests(unittest.TestCase):\n    os.SEEK_SET = str(TOOLS)', []),
+        ('def git(calls=len):\n    KEEP = str(calls)\n    return KEEP', []),
+    )
+    # Fragments, each with the names that module_names must give for it.
+    BOUND_NAMES = (
+        ('import os.path, re\nfrom pathlib import Path', ["Path", "os", "re"]),
+        ('KEEP = 1', ["KEEP"]),
+        ('KEEP = DIST = 1', []),
+        ('os.SEEK_SET = 1', []),
+        ('TOOLS: tuple = ()', []),
+        ('def git():\n    KEEP = 1\nclass DistTests(unittest.TestCase):\n    DIST = 1', ["DistTests", "git"]),
+        ('async def git():\n    pass', []),
+        ('for KEEP in TOOLS:\n    pass', []),
+        ('del TOOLS', []),
+    )
+    # Whole modules as bytes, each with the problems that module_reading and
+    # then module_shape_problems, given the text that CPython runs, must
+    # give. A reading by a coding declaration or a byte order mark that
+    # differs from the UTF-8 reading gives a problem at the first line where
+    # they differ, whether that reading hides a statement from the UTF-8
+    # reading, as utf-7 and raw_unicode_escape do here, or only drops or
+    # changes text, as a byte order mark does, or latin-1 inside a string;
+    # a declaration whose reading is the UTF-8 reading gives no problem of
+    # its reading, only those of its statements.
+    READING_MUTANTS = (
+        (b'#!/usr/bin/env python3\n# coding: utf-7\n# +AAo-os.EXEC_CALLS = {"execve"}\n',
+         ["line 3: a reading by utf-7 that differs from the UTF-8 reading",
+          "line 4: an assignment that does not bind exactly 1 name"]),
+        (b'#!/usr/bin/env python3\n# coding: raw_unicode_escape\n# \\u000aos.EXEC_CALLS = {"execve"}\n',
+         ["line 3: a reading by raw_unicode_escape that differs from the UTF-8 reading",
+          "line 4: an assignment that does not bind exactly 1 name"]),
+        (b'# coding: raw_unicode_escape\nKEEP = "keep.txt"\n# \\u000a\\u000aos.EXEC_CALLS = {"execve"}',
+         ["line 3: a reading by raw_unicode_escape that differs from the UTF-8 reading",
+          "line 5: an assignment that does not bind exactly 1 name"]),
+        (b'\xef\xbb\xbfKEEP = "keep.txt"\n', ["line 1: a reading by utf-8-sig that differs from the UTF-8 reading"]),
+        (b'\xef\xbb\xbf', ["line 1: a reading by utf-8-sig that differs from the UTF-8 reading"]),
+        (b'# coding: latin-1\nKEEP = "\xe9"\n', ["line 2: a reading by iso-8859-1 that differs from the UTF-8 reading"]),
+        (b'# coding: utf-8\nEXEC_CALLS = {"execve"}\n',
+         ["line 2: EXEC_CALLS, which neither READER_VALUES nor NON_READER_VALUES lists"]),
     )
     # The constant at each place where the code of each reader function
     # loads 1, in the order that code_constants gives: the texts, numbers
@@ -3967,10 +4130,12 @@ class TraceReaderTests(unittest.TestCase):
                              "test_trace_admits_1_process_with_no_maker_for_each_call_cut_short", "LINUX_CALLS",
                              "test_trace_refuses_each_call_not_asked_for", "LINUX_HEADER", "LINUX_DEFINE",
                              "test_linux_calls_match_the_header", "READER_VALUES", "NON_READER_VALUES",
-                             "ALLOWED_CALLS", "SHAPE_MUTANTS", "SIDE_EFFECT_NAMES", "READER_CONSTANTS",
+                             "ALLOWED_CALLS", "SHAPE_MUTANTS", "SIDE_EFFECT_NAMES", "UNBOUND_NAMES", "VALUE_CALLS",
+                             "BOUND_NAMES", "READING_MUTANTS", "READER_CONSTANTS",
                              "READER_DEFAULTS", "READER_BUILTINS", "READER_MODULES", "MODULE_DEFS", "MODULE_IMPORTS",
                              "CLASS_MEMBERS", "typed", "code_constants", "module_shape_problems", "module_value_calls",
-                             "module_names", "module_names_unbound", "test_trace_reader_values_are_pinned"),
+                             "module_names", "module_reading", "module_names_unbound", "shape_grid",
+                             "test_trace_reader_values_are_pinned"),
     }
 
     @staticmethod
@@ -4044,7 +4209,8 @@ class TraceReaderTests(unittest.TestCase):
         lists for that class; and if __name__ == "__main__":
         unittest.main(), with no else. Each default of a def is a constant
         or a name, and its annotations and type parameters hold no call,
-        lambda or comprehension, where := cannot stand; each value of an
+        lambda, comprehension or :=, though CPython refuses to compile a :=
+        there, which ast.parse takes; each value of an
         assignment holds no := and no lambda, calls only the functions of
         ALLOWED_CALLS, and neither calls nor subscripts a name of a class
         of the module or of CLASS_MEMBERS, so that no value runs a def of a
@@ -4179,6 +4345,25 @@ class TraceReaderTests(unittest.TestCase):
                 names.add(node.name)
         return sorted(names)
 
+    @staticmethod
+    def module_reading(data: bytes) -> tuple:
+        """The text that CPython runs for data, the bytes of a module, which
+        importlib.util.decode_source gives by its coding declaration or
+        byte order mark, if any, and the problems of data: line N: for the
+        first line where that text differs from the UTF-8 reading of data,
+        if it does, so that a check of that text is a check of what runs."""
+        import importlib.util
+        import io
+        import tokenize
+        text = importlib.util.decode_source(data)
+        lines, utf8 = text.splitlines(), data.decode("utf-8", "surrogateescape").splitlines()
+        if lines == utf8:
+            return text, []
+        line = 1 + next(place for place in range(max(len(lines), len(utf8)))
+                        if lines[place:place + 1] != utf8[place:place + 1])
+        codec = tokenize.detect_encoding(io.BytesIO(data).readline)[0]
+        return text, ["line %d: a reading by %s that differs from the UTF-8 reading" % (line, codec)]
+
     @classmethod
     def module_names_unbound(cls, namespace: dict, source: str) -> list:
         """The names, sorted, that are in namespace, less those that start
@@ -4187,6 +4372,193 @@ class TraceReaderTests(unittest.TestCase):
         not in namespace."""
         made = {name for name in namespace if not (name.startswith("__") and name.endswith("__"))}
         return sorted(made ^ set(cls.module_names(source)))
+
+    @staticmethod
+    def shape_grid() -> list:
+        """Fragments of a module, each with the problems that
+        module_shape_problems must give for it, made from a grid that
+        crosses each form that a rule of module_shape_problems refuses at a
+        place that can vary with each such place where ast.parse, which
+        module_shape_problems uses, lets it stand. A def stands at module
+        level, on line 1, and as a member of a class, on line 2, and has 3
+        positional-only, 3 positional, 1 var, 3 keyword-only and 1
+        var-keyword parameter. A call, a lambda, a :=, a list, set or dict
+        comprehension and a generator expression stand in the annotation
+        of the first, second and last parameter of each kind of 3 and of
+        each var parameter, in the return annotation, and in the bound of a
+        type parameter or the default of a type parameter, a type parameter
+        tuple or a parameter specification, as the first, second and last
+        of 3 type parameters, each at depths 0 to 3, the number of
+        subscripts that hold it. Each such row that puts a := there parses
+        with ast.parse, but CPython 3.14.4 refuses to compile it, so it
+        pins only that module_shape_problems refuses a := in an annotation
+        or a type parameter. A call, an attribute,
+        a list, a lambda and a := stand as the default of the first, second
+        and last parameter of each kind of 3, which the grammar lets have a
+        default, each at depths 0 to 3, the number of tuples that hold it.
+        A :=, a lambda, a call of a function that ALLOWED_CALLS does not
+        list, a call of a class and a subscript of a class stand in the
+        value of an assignment at module level, on line 1, and in a class
+        body, on line 2, alone, at depth 0, or as the first, second and
+        last of 3 elements of each of the lists, 1 to 3 deep, that hold it.
+        An import of a name that MODULE_IMPORTS does not list, and an alias,
+        stand as the first, second and last of 3 names of an import and of
+        a from import, and a star stands alone in a from import, which is
+        the only place where the grammar lets it stand. In a class body of
+        3 members, the other 2 each a def that CLASS_MEMBERS lists for the
+        class, 12 forms stand as the first, second and last member: a def
+        and an assignment of a name that CLASS_MEMBERS does not list, a def
+        with a default that is not a constant or a name, an assignment of a
+        listed name whose value calls a function that ALLOWED_CALLS does
+        not list or subscripts a class, a pass, an annotated assignment, an
+        async def, a chained assignment, an assignment to an attribute, a
+        number and a text, which stands only as the second and last, since
+        as the first it is the docstring. At module level, of 3 statements,
+        the other 2 an allowed import and an allowed def, 17 forms stand as
+        the first, second and last statement: a number, an import of a name
+        that MODULE_IMPORTS does not list, an import alias, a star, a
+        chained assignment, an assignment of a name that neither
+        READER_VALUES nor NON_READER_VALUES lists, a value that calls a
+        function that ALLOWED_CALLS does not list, a def whose name
+        MODULE_DEFS does not list, a def with a default that is not a
+        constant or a name, a class that is not NAME(unittest.TestCase), a
+        class whose name CLASS_MEMBERS does not list, an if other than the
+        main guard, a pass, an annotated assignment, an async def, a for
+        and a text, which stands only as the second and last. A decorator
+        execve, staticmethod, classmethod or a call of unittest.skip stands
+        as the first, second and last of 3 decorators, the other 2 each
+        staticmethod or classmethod, on a def at module level, on line 4,
+        and on a member of a class, on line 5, the line of the def. The
+        problems of each row are written here from the rules that the
+        docstring of module_shape_problems states, by the line of the row
+        and the reason that the rule gives, not taken from
+        module_shape_problems."""
+        holds_hidden = "an annotation or type parameter that holds a call, lambda or comprehension"
+        not_constant = "a default that is not a constant or a name"
+        holds_named = "a value that holds := or lambda"
+        alias_or_star = "an import with an alias or a star"
+        hidden = ('len()', '(lambda: 1)', '(EXEC_CALLS := 1)', '[x for x in "x"]', '{x for x in "x"}',
+                  '{x: 1 for x in "x"}', '(x for x in "x")')
+        refused_defaults = ('frozenset()', 'os.sep', '[]', '(lambda: 1)', '(EXEC_CALLS := 1)')
+        kinds = (("positional-only", ("p0", "p1", "p2")), ("positional", ("a0", "a1", "a2")), ("var", ("*v",)),
+                 ("keyword-only", ("k0", "k1", "k2")), ("var-keyword", ("**w",)))
+        type_kinds = (("T%d: %s", "T%d"), ("T%d = %s", "T%d = int"), ("*T%d = %s", "T%d = int"),
+                      ("**T%d = %s", "T%d = int"))
+        heads = (("def git", 1, "\n    pass"),
+                 ("class DistTests(unittest.TestCase):\n    def setUp", 2, "\n        pass"))
+        depths = range(4)
+        rows = []
+
+        def parameters(kind, place, annotation, default):
+            parts = []
+            for each_kind, names in kinds:
+                for number, name in enumerate(names):
+                    chosen = each_kind == kind and number == place
+                    part = name + (": " + annotation if chosen and annotation else "")
+                    if default and not name.startswith("*"):
+                        part += " = " + (default if chosen else "None")
+                    parts.append(part)
+                if each_kind == "positional-only":
+                    parts.append("/")
+            return ", ".join(parts)
+
+        for head, line, body in heads:
+            for form in hidden:
+                for depth in depths:
+                    held = "list[" * depth + form + "]" * depth
+                    expected = ["line %d: %s" % (line, holds_hidden)]
+                    for kind, names in kinds:
+                        for place in range(len(names)):
+                            rows.append(("%s(%s):%s" % (head, parameters(kind, place, held, ""), body), expected))
+                    rows.append(("%s() -> %s:%s" % (head, held, body), expected))
+                    for chosen_form, other_form in type_kinds:
+                        for place in range(3):
+                            listed = [chosen_form % (number, held) if number == place else other_form % number
+                                      for number in range(3)]
+                            rows.append(("%s[%s]():%s" % (head, ", ".join(listed), body), expected))
+            for form in refused_defaults:
+                for depth in depths:
+                    held = "(" * depth + form + ",)" * depth
+                    for kind, names in kinds:
+                        for place in range(len(names) if not names[0].startswith("*") else 0):
+                            rows.append(("%s(%s):%s" % (head, parameters(kind, place, "", held), body),
+                                         ["line %d: %s" % (line, not_constant)]))
+        values = (('(EXEC_CALLS := 1)', [holds_named]), ('(lambda: 1)', [holds_named]),
+                  ('frozenset()', ["a call of frozenset, which ALLOWED_CALLS does not list"]),
+                  ('DistTests()', ["a call of DistTests, which ALLOWED_CALLS does not list",
+                                   "a call or a subscript of the class DistTests"]),
+                  ('DistTests[0]', ["a call or a subscript of the class DistTests"]))
+        for head, line in (("KEEP = ", 1), ("class TraceReaderTests(unittest.TestCase):\n    CLONE = ", 2)):
+            for form, reasons in values:
+                expected = ["line %d: %s" % (line, reason) for reason in reasons]
+                rows.append((head + form, expected))
+                for depth in depths[1:]:
+                    for place in range(3):
+                        held = form
+                        for _ in range(depth):
+                            held = "[%s]" % ", ".join(held if number == place else "None" for number in range(3))
+                        rows.append((head + held, expected))
+        imports = (("import %s", ("os", "re", "hashlib"), "import %s, which MODULE_IMPORTS does not list"),
+                   ("from pathlib import %s", ("Path", "Path", "Path"),
+                    "from pathlib import %s, which MODULE_IMPORTS does not list"))
+        for statement, names, unlisted in imports:
+            for place in range(3):
+                for name, why in (("execve", unlisted % "execve"), (names[place] + " as alias", alias_or_star)):
+                    listed = [name if number == place else names[number] for number in range(3)]
+                    rows.append((statement % ", ".join(listed), ["line 1: " + why]))
+        rows.append(("from pathlib import *", ["line 1: " + alias_or_star]))
+        unlisted_member = "a member execve of the class DistTests, which CLASS_MEMBERS does not list"
+        other_member = "a statement in a class body that is not its docstring, a def or an assignment to 1 name"
+        unlisted_call = "a call of frozenset, which ALLOWED_CALLS does not list"
+        members = (("def execve(self): pass", unlisted_member, 0),
+                   ("def outside(self, calls=[]): pass", not_constant, 0), ("execve = None", unlisted_member, 0),
+                   ("outside = frozenset()", unlisted_call, 0),
+                   ("outside = DistTests[0]", "a call or a subscript of the class DistTests", 0),
+                   ("pass", other_member, 0), ("KEEP: int = 1", other_member, 0),
+                   ("async def setUp(self): pass", other_member, 0), ("setUp = KEEP = None", other_member, 0),
+                   ("os.SEEK_SET = None", other_member, 0), ("0", other_member, 0),
+                   ('"""A second docstring."""', other_member, 1))
+        for form, why, first in members:
+            for place in range(first, 3):
+                listed = ["def setUp(self): pass", "def plants(self): pass"]
+                listed.insert(place, form)
+                rows.append(("class DistTests(unittest.TestCase):\n" + "\n".join("    " + each for each in listed),
+                             ["line %d: %s" % (2 + place, why)]))
+        other_kind = "a statement of kind %s, which no allowed shape takes"
+        not_docstring = "an expression statement that is not the docstring of the module"
+        statements = (("0", not_docstring, 0), ('"""A second docstring."""', not_docstring, 1),
+                      ("import execve", "import execve, which MODULE_IMPORTS does not list", 0),
+                      ("import os as alias", alias_or_star, 0), ("from pathlib import *", alias_or_star, 0),
+                      ("KEEP = DIST = None", "an assignment that does not bind exactly 1 name", 0),
+                      ("execve = None", "execve, which neither READER_VALUES nor NON_READER_VALUES lists", 0),
+                      ("KEEP = frozenset()", unlisted_call, 0),
+                      ("def execve(): pass", "a def execve, which MODULE_DEFS does not list", 0),
+                      ("def git(calls=[]): pass", not_constant, 0),
+                      ('class DistTests(dict): """A docstring."""', "a class that is not class "
+                       "NAME(unittest.TestCase) with no decorator, keyword or type parameter", 0),
+                      ('class Execve(unittest.TestCase): """A docstring."""',
+                       "a class Execve, which CLASS_MEMBERS does not list", 0),
+                      ("if KEEP: pass", "an if statement other than the main guard", 0),
+                      ("pass", other_kind % "Pass", 0), ("KEEP: int = 1", other_kind % "AnnAssign", 0),
+                      ("async def git(): pass", other_kind % "AsyncFunctionDef", 0),
+                      ('for x in "x": pass', other_kind % "For", 0))
+        for form, why, first in statements:
+            for place in range(first, 3):
+                listed = ["import os", "def git(): pass"]
+                listed.insert(place, form)
+                rows.append(("\n".join(listed), ["line %d: %s" % (1 + place, why)]))
+        for head, indent, name, line in (("", "", "git", 4),
+                                         ("class DistTests(unittest.TestCase):\n", "    ", "setUp", 5)):
+            for form, others in (("execve", ["staticmethod", "classmethod"]), ("staticmethod", ["classmethod"] * 2),
+                                 ("classmethod", ["staticmethod"] * 2),
+                                 ('unittest.skip("unused")', ["staticmethod", "classmethod"])):
+                for place in range(3):
+                    listed = list(others)
+                    listed.insert(place, form)
+                    rows.append((head + "".join("%s@%s\n" % (indent, each) for each in listed)
+                                 + "%sdef %s(): pass" % (indent, name),
+                                 ["line %d: a def with a decorator that it may not have" % line]))
+        return rows
 
     def test_trace_reader_values_are_pinned(self):
         """Each pattern, text, set and table at module level that decides
@@ -4207,9 +4579,14 @@ class TraceReaderTests(unittest.TestCase):
         functions read the builtins of Python; so a name planted in
         builtins that a reader function loads fails this test, while a
         builtin replaced by another of the same type, module and name
-        passes it. Each statement at module level has 1 of the allowed
-        shapes of module_shape_problems, by the syntax tree of the
-        module, and any other statement fails this test with its line and
+        passes it. These checks read the bytes of the module and parse the
+        text that CPython runs for them, which module_reading gives by its
+        coding declaration or byte order mark, if any, and this test fails
+        with the line where that text differs from the UTF-8 reading of
+        those bytes, so that a coding declaration cannot hide a statement
+        from them. Each statement at module level has 1 of the allowed
+        shapes of module_shape_problems, by the syntax tree of that
+        text, and any other statement fails this test with its line and
         why: so each name that an assignment at module level binds is in
         READER_VALUES, with its value, or in NON_READER_VALUES, each with
         the reason that it decides nothing, and no reader function loads a
@@ -4230,9 +4607,61 @@ class TraceReaderTests(unittest.TestCase):
         module_shape_problems gives its problems for each fragment of
         SHAPE_MUTANTS, a near miss of each allowed shape and a statement
         of each other kind, among them globals()["EXEC_CALLS"] =
-        {"execve"}, so that a check that drops or weakens 1 of its rules
-        fails at least 1 of them, and that module_names_unbound gives
-        EXEC_CALLS for each fragment of SIDE_EFFECT_NAMES once it has run.
+        {"execve"}, and its problems for each module of READING_MUTANTS,
+        whole, as bytes, a statement hidden behind a coding declaration of
+        utf-7 or raw_unicode_escape among them, given the text of
+        module_reading; that module_names_unbound gives EXEC_CALLS for each
+        fragment of SIDE_EFFECT_NAMES once it has run, and its names for
+        each row of UNBOUND_NAMES; and that module_value_calls and
+        module_names give theirs for each row of VALUE_CALLS and
+        BOUND_NAMES, and that module_shape_problems gives its problems for
+        each of the 1926 rows of shape_grid. These rows and the checks of
+        the module itself hold each rule of module_shape_problems,
+        module_reading, module_value_calls, module_names and
+        module_names_unbound: dropping it or, for a comparison or a set
+        operation, inverting it fails this test, and so does putting the
+        members of another class, or of all classes, in place of those of a
+        class. The grid of shape_grid puts a call, a lambda, a :=, a list,
+        set or dict comprehension and a generator expression in the
+        annotation of the first, second and last of 3 positional-only,
+        positional and keyword-only parameters and of a var and a
+        var-keyword parameter, in a return annotation, and in the bound or
+        default of the first, second and last of 3 type parameters, at
+        depths 0 to 3; a call, an attribute, a list, a lambda and a := as
+        the default of the first, second and last of 3 parameters of each
+        of those 3 kinds, at depths 0 to 3; each such def at module level
+        and in a class body; a :=, a lambda, a call that ALLOWED_CALLS does
+        not list and a call and a subscript of a class in a value at module
+        level and in a class body, alone or as the first, second or last of
+        3 elements of lists 1 to 3 deep; and a name that MODULE_IMPORTS does
+        not list and an alias as the first, second or last of 3 names of an
+        import and of a from import, and a star; as the first, second or
+        last of 3 members of a class body, a def and an assignment of a
+        name that CLASS_MEMBERS does not list, a def with a default that is
+        not a constant or a name, a value that calls a function that
+        ALLOWED_CALLS does not list or subscripts a class, a pass, an
+        annotated, chained or attribute assignment, an async def and a
+        number, and a text as the second or last; as the first, second or
+        last of 3 statements at module level, a number, an import that
+        MODULE_IMPORTS does not list, an import alias, a star, a chained
+        assignment, an assignment of a name that the value lists do not
+        hold, a value that calls a function that ALLOWED_CALLS does not
+        list, a def that MODULE_DEFS does not list, a def with a default
+        that is not a constant or a name, a class that is not
+        NAME(unittest.TestCase), a class that CLASS_MEMBERS does not list,
+        an if other than the main guard, a pass, an annotated assignment,
+        an async def and a for, and a text as the second or last; and
+        execve, staticmethod, classmethod and a call of unittest.skip as
+        the first, second or last of 3 decorators on a def at module level
+        and on a member of a class. Each row that puts a := in an
+        annotation or a type parameter parses with ast.parse, which
+        module_shape_problems uses, but CPython 3.14.4 refuses to compile
+        it, so it pins only that module_shape_problems refuses a := there.
+        Narrowing a membership
+        list, a loop over a collection or a walk of a tree in them to its
+        first element or its top fails this test where it changes what they
+        give for a row of these tables or of the grid, or for the module
+        itself; no broader narrowing is claimed.
         A name added to ALLOWED_CALLS fails this test unless a value of
         the module also calls it; such a name added with such a call
         passes the subtests of ALLOWED_CALLS. The bodies of the functions
@@ -4258,15 +4687,18 @@ class TraceReaderTests(unittest.TestCase):
         drops the columns, the pin fails, and on another version
         READER_CONSTANTS may need to change. An edit that is meant changes
         these tables with it. The code of the reader
-        functions is not pinned beyond these constants and defaults, so an
-        edit to that code, such as 1 that applies a pattern with match in
-        place of fullmatch, is held only by the traces of the other tests
-        and the calls of test_trace_refuses_each_call_not_asked_for."""
+        functions is not pinned beyond these constants, these defaults and
+        the names that it loads from its globals, so an edit to that code,
+        such as 1 that applies a pattern with match in place of fullmatch,
+        is held only by the traces of the other tests and the calls of
+        test_trace_refuses_each_call_not_asked_for."""
         module = globals()
         with self.subTest("the names at module level that start with TRACE_"):
             self.assertEqual(sorted(name for name in module if name.startswith("TRACE_")),
                              sorted(name for name in self.READER_VALUES if name.startswith("TRACE_")))
-        source = Path(__file__).read_text(encoding="utf-8")
+        source, reading = self.module_reading(Path(__file__).read_bytes())
+        with self.subTest("the text that CPython runs for the bytes of the module and its UTF-8 reading"):
+            self.assertEqual(reading, [])
         with self.subTest("the shape of each statement at module level"):
             self.assertEqual(self.module_shape_problems(source), [])
         with self.subTest("the names at module level, less those that Python sets, are those that its statements bind"):
@@ -4308,11 +4740,27 @@ class TraceReaderTests(unittest.TestCase):
         for fragment, problems in self.SHAPE_MUTANTS:
             with self.subTest("a statement outside the allowed shapes", fragment=fragment):
                 self.assertEqual(self.module_shape_problems(fragment), problems)
+        for fragment, problems in self.shape_grid():
+            with self.subTest("a form refused at a place of the grid of shape_grid", fragment=fragment):
+                self.assertEqual(self.module_shape_problems(fragment), problems)
+        for data, problems in self.READING_MUTANTS:
+            with self.subTest("a statement hidden behind a coding declaration", data=data):
+                text, reading = self.module_reading(data)
+                self.assertEqual(reading + self.module_shape_problems(text), problems)
         for fragment, names in self.SIDE_EFFECT_NAMES:
             with self.subTest("a name made at module level as a side effect", fragment=fragment):
                 namespace = {}
                 exec(compile(fragment, "<fragment>", "exec"), namespace)
                 self.assertEqual(self.module_names_unbound(namespace, fragment), names)
+        for namespace, fragment, names in self.UNBOUND_NAMES:
+            with self.subTest("the names that a namespace and a fragment differ in", fragment=fragment):
+                self.assertEqual(self.module_names_unbound(namespace, fragment), names)
+        for fragment, calls in self.VALUE_CALLS:
+            with self.subTest("the functions that the values of a fragment call", fragment=fragment):
+                self.assertEqual(self.module_value_calls(fragment), calls)
+        for fragment, names in self.BOUND_NAMES:
+            with self.subTest("the names that the statements of a fragment bind", fragment=fragment):
+                self.assertEqual(self.module_names(fragment), names)
         for name, value in self.READER_VALUES.items():
             with self.subTest(name):
                 self.assertEqual(self.typed(module.get(name)), self.typed(value))
