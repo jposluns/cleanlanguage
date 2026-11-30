@@ -295,10 +295,7 @@ python3 -I tools/test-release-dry-run-refs.py exits 0 with
 
 bash -n tools/release-dry-run.sh exits 0.
 
-python3 -I tools/test-run-all-checks.py exits 0 and prints:
-
-    OK: 19 workflows, 84 run steps, 73 command lines in
-    tools/run_all_checks.sh, 10 behaviour cases, 17 reading cases
+python3 -I tools/test-run-all-checks.py passes.
 
 With the assert_lacks change reverted, the grep case fails in all 7
 subtests, since the run passes with exit 0.

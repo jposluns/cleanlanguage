@@ -1061,8 +1061,8 @@ def locale_recording_git(folder: Path, env: dict, log: Path, entries: Path) -> P
     """A folder holding the git wrapper of the locale case, which the docstring describes. It writes
     log, a line for each value of LC_ALL that it records, or "unset"; folder/names, a line for each
     name that it records while the check runs; and entries, the line show and then a line for each
-    name that it records at the read of the version, a git show call. The file it makes under each
-    name of folder/names holds the line later. It runs git for every call."""
+    name that it records at the read of the version, a git show call. Its text for each name of
+    folder/names is the line later. It runs git for every call."""
     folder.mkdir()
     names = shlex.quote(str(folder / "names"))
     (folder / "git").write_text(
@@ -1123,9 +1123,8 @@ def signalling_git(folder: Path, env: dict, name: str, entries: Path) -> Path:
 def signalling_rm(folder: Path, env: dict, name: str) -> Path:
     """A folder holding the rm stand-in of the second signal case, which the docstring describes, with
     name the signal that it sends. It acts on the first regular file of TMPDIR whose name starts with
-    tmp. that it is given: it creates folder/signalled, empty, as the mark that makes it act once,
-    removes the file it acts on, writes the line later to a new file under that file's name and sends
-    the signal. It runs rm for every other call."""
+    tmp. that it is given, and creates folder/signalled, empty, as the mark that makes it act once.
+    Its text for the name of that file is the line later. It runs rm for every other call."""
     real = shutil.which("rm", path=env["PATH"])
     if real is None:
         raise AssertionError("no rm on PATH")
