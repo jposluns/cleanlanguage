@@ -428,7 +428,7 @@ reference digest. The cases, all in that clone:
     NON_READER_VALUES, the values that decide nothing, each with a
     reason; a def with no decorator, whose name MODULE_DEFS lists, whose
     defaults are constants or names and whose annotations and type
-    parameters hold no call, lambda or comprehension; a class
+    parameters hold no call, lambda, comprehension or :=; a class
     NAME(unittest.TestCase) with no decorator, keyword or type
     parameter, whose name CLASS_MEMBERS lists and whose body holds only
     its docstring, such defs, which staticmethod or classmethod may
