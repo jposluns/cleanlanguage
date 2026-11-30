@@ -485,9 +485,10 @@ after its first empty line, or from its third line counted after its
 leading empty lines; the description taken as its last
 line, as its third line by index, or as the whole text, when it has
 fewer than 3 lines; a skip for a first line that ends with
-another number beside an equal squash message of that number; and a byte
+another number beside an equal squash message of that number; a byte
 comparison that omits the second byte, accepts a prefix in either
 direction, compares only the first 64 bytes or only the lengths, or
-decodes with replacement. Each change in that list to where the
-description starts, or to what it is when there are fewer than 3 lines,
-also fails at least 1 text of the grid.
+decodes with replacement; the no-test status set to 0 or to 1; the
+no-test line changed; and the usage text changed. Each change in that
+list to where the description starts, or to what it is when there are
+fewer than 3 lines, also fails at least 1 text of the grid.

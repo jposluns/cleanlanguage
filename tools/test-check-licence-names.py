@@ -12,14 +12,14 @@ launcher that first removes os.O_NOFOLLOW, and in 4 through another python3 -I l
 The gate, git and the
 probe process below each run in the temporary folder and get an environment built from fixed
 values alone, so no variable of the caller's environment, such as XDG_CONFIG_HOME, HOME or a
-variable whose name starts with GIT_, is passed on to them: PATH, the folder of the git found on
-the caller's PATH, made an absolute path; HOME, an empty folder in the temporary folder; the git
+variable whose name starts with GIT_, is passed on to them: PATH, as the rule of PATH below says;
+HOME, an empty folder in the temporary folder; the git
 configuration of the machine and of the user left out (GIT_CONFIG_NOSYSTEM=1 and
 GIT_CONFIG_GLOBAL set to the null device); git's messages in the C locale (LC_ALL=C); and the
 search for a repository stopped at the temporary folder (GIT_CEILING_DIRECTORIES). git init
 takes no template (--template=), so no hook, exclude file or description of a template reaches
 the repository. The caller's environment is read for 3 things only. The tests build settings
-from 2 of them: where git is, whose folder is the PATH of each process but the 43 named below, and
+from 2 of them: where git is, whose folder the rule of PATH below uses, and
 where Python's tempfile makes the temporary folder, which holds HOME and the repository. The third
 is the locale (LANG, LANGUAGE and each variable whose name starts with LC_), which python3 -I does
 not ignore. The suite, run as a script, replaces it: unless it already runs so, it starts itself
@@ -40,10 +40,26 @@ names in ASCII; the other gets LANG=C.UTF-8 alone, a UTF-8 locale that is not th
 case requires each to exit 0, which each does only when the suite starts itself again. The 40 that
 the third case of TextRules starts each run the suite as a script, in 1 temporary folder that holds
 3 copies of the tracked squash message and a FIFO, and get LANG=C.UTF-8 alone. Run as a script, the
-suite exits 5 with 1 last line of its own on standard error when it runs no test, as 1 of those 40 requires. Each
+suite exits 5 with 1 last line of its own on standard error when it runs no test, as 1 of those 40 requires,
+with the status and the line written out in the case. Each
 stand-in git below and
 each probe process records the environment that it gets, and the case requires it to equal those
 values exactly.
+
+The rule of PATH, for each process that the suite starts and for the process that the suite
+becomes when it starts itself again: the environment that Repo builds, Repo.env, holds PATH, the
+folder of the git found on the caller's PATH, made an absolute path, and each dict made from
+Repo.env with no PATH key keeps it, so the git that a case runs, the probe process and the gate,
+run directly or through a launcher, get it unless a case gives the gate another; the git that the
+gate starts gets the gate's PATH. Each dict made from Repo.env with a PATH key puts another folder
+in its place: the stand-in folder, fake-git in the temporary folder, which holds the stand-in git
+alone, for the gate of each stand-in case below and for that stand-in git; and the folder
+no-commands in the temporary folder, an empty folder, for the gate of the 2 cases in which git
+cannot run. The process of the case for a git found through a relative PATH entry gets PATH alone,
+the relative folder bin. Each environment with no PATH key, LC_ALL=C alone or LANG=C.UTF-8 alone,
+gives each run of the suite that the case for the locale or the third case of TextRules starts no
+PATH. The suite's own restart, os.execve with FIXED_ENVIRONMENT, keeps the PATH of the process
+that starts itself again, if it has one.
 
 Every refusal case that runs the gate, but the case that pins the rule of the helper below, first
 runs it on the unchanged repository, a control that must exit 0 and print exactly the summary
@@ -286,7 +302,8 @@ HERE = Path(__file__).resolve().parent
 # Where git is, found once on the caller's PATH: with the temporary folder that tempfile picks, the
 # only value from which the tests build a setting; the locale, the only other value of the caller's
 # environment that is read, the suite run as a script replaces with LC_ALL=C in UTF-8 mode (see the end
-# of this file). Its folder is the PATH of each process.
+# of this file). Which process gets its folder as its PATH, and which gets another PATH or none, the
+# rule of PATH in the docstring above says.
 FOUND_GIT = shutil.which("git")
 # Made absolute, since a relative entry of the caller's PATH would be read again from the working folder
 # of each process, which is the temporary folder.
@@ -2321,7 +2338,7 @@ class TextRules(unittest.TestCase):
         # text of its own, so a count of the grid's rows is also a count of its texts.
         grid = description_grid()
         with self.subTest(change="grid: each row has a text of its own"):
-            self.assertEqual(len({text for text, wanted in grid.values()}), len(grid))
+            self.assertEqual(len({text for text, _ in grid.values()}), len(grid))
         for change, (text, wanted) in grid.items():
             with self.subTest(change=f"grid: {change}"):
                 self.assertEqual(self.outcomes(dict(RULE_TEXTS, **{"PR-BODY.md": text}), paragraphs=()), wanted)
@@ -2576,10 +2593,14 @@ class TextRules(unittest.TestCase):
             }
             refused.update({change: ((*args, "RepeatedText"), f"{option} is given twice") for change, option, args
                             in repeats({"--description": "named-description.md", "--squash": "named-squash.txt"})})
+            # Written out here apart from REVIEW_USAGE, which the end of this file prints, so a change to the
+            # usage that a refusal gives fails.
+            usage = ("usage: python3 -I tools/test-check-licence-names.py [--description PATH --squash PATH] "
+                     "[unittest arguments], each option also as --option=PATH and both before any unittest argument")
             for change, (args, problem) in refused.items():
                 with self.subTest(change=change):
                     self.assertEqual(suite(folder, *args),
-                                     (2, "", f"test-check-licence-names: {problem}; {REVIEW_USAGE}\n"))
+                                     (2, "", f"test-check-licence-names: {problem}; {usage}\n"))
             # What unittest gets in the process that the suite starts again: every argument after the options,
             # unchanged and in order, the texts that the options name, as given, and the same working folder.
             with self.subTest(change="both options, then unittest arguments with values"):
@@ -2621,12 +2642,14 @@ class TextRules(unittest.TestCase):
                 self.assertEqual(code, 0, err)
                 self.assertIn("Ran 3 tests", err)
                 self.assertTrue(err.endswith("\nOK\n"), err)
-            # A selection that matches no test runs none, so the run fails with its own status and 1 line.
+            # A selection that matches no test runs none, so the run fails with its own status and 1 line,
+            # written out here apart from NO_TEST_STATUS and NO_TEST_LINE, which the end of this file uses, so
+            # a change to either fails.
             with self.subTest(change="a selection that matches no test"):
                 code, out, err = suite(folder, "-k", "zzzznomatch")
-                self.assertEqual(code, NO_TEST_STATUS, err)
+                self.assertEqual(code, 5, err)
                 self.assertIn("Ran 0 tests", err)
-                self.assertTrue(err.endswith(f"\n{NO_TEST_LINE}\n"), err)
+                self.assertTrue(err.endswith("\ntest-check-licence-names: no test ran\n"), err)
             with self.subTest(change="a path that starts with a hyphen, in the --option=PATH form"):
                 code, out, err = suite(folder, "--description", "named-description.md", "--squash=-named-squash.txt",
                                        "RepeatedText")
