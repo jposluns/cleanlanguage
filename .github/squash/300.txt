@@ -1,0 +1,39 @@
+Build the plugin zip, SHA256SUMS, and the gates that host them (#300)
+
+The packager builds cleanlanguage-plugin-<version>.zip from a second,
+untouched git archive extraction, with both manifests and the
+skills/cleanlanguage/ nesting kept. It checks the plugin zip's entry
+list, its layout and every entry's bytes against git. It holds the skill
+zip to the D-129 skill-only limits and checks that each skill file is
+byte-equal in the 2 zips. It writes dist/SHA256SUMS, the 2 versioned
+.sha256 files joined in LC_ALL=C name order, and extends its name rules,
+its refusal loop and its move loop to the 7 outputs. It writes no
+unversioned plugin zip.
+
+The release workflow publishes the plugin zip, its .sha256 and
+SHA256SUMS. On a re-run it requires all 7 assets, verifies the plugin
+zip against its published checksum, and refuses a SHA256SUMS that is
+not exactly the 2 versioned published checksums.
+
+The site writer gains --plugin-checksum: it requires the hosted plugin
+zip to hash to the value, then writes site/downloads/SHA256SUMS, the
+plugin latest line, the 2 static_files entries and the 2 _headers rules
+it owns. Without it, the plugin side keeps the version that the
+committed SHA256SUMS names. check-release-links holds the hosted plugin
+side to its state: nothing hosted, the pre-tag window, or published.
+check-headers requires each owned rule exactly while its file is
+hosted. When the verify page shows a published checksum, the live
+checksum check holds a hosted plugin zip and SHA256SUMS to the plugin
+.sha256 and SHA256SUMS of the published release. It requires the 2
+lines of a hosted SHA256SUMS to name 1 version, and makes no
+plugin-side call while nothing is hosted.
+
+The release dry run checks the 7 outputs and the plugin zip's
+reproducibility, then hosts the dry-built plugin zip in its worktree,
+runs the writer with --plugin-checksum, and checks the plugin latest
+line, SHA256SUMS and the site and header gates. New mutation cases pin
+the 4 older skill zip refusals that earlier checks shadow.
+site/README.md describes the hosted files.
+
+The post-release pull request that commits a published plugin zip and
+SHA256SUMS to the site is a later unit.
