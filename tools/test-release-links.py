@@ -1067,6 +1067,15 @@ class WriterTest(unittest.TestCase):
         self.assertEqual(self.write_links(ZEROS), (0, ""))
         self.assertEqual(json.loads(release.read_text(encoding="utf-8"))["version"], self.next)
 
+    def non_ascii_dates(self) -> list:
+        """The rows of test_a_date_in_digits_outside_ascii_is_refused_for_its_form: the refused --date values."""
+        # 2026-11-04 written wholly in each of 3 digit sets, each the 10 digits that start at its zero: Arabic-Indic
+        # (U+0660 to U+0669), fullwidth (U+FF10 to U+FF19) and Devanagari (U+0966 to U+096F); then 2026-11-04 with
+        # only its last digit Arabic-Indic, U+0664 (ARABIC-INDIC DIGIT FOUR) in place of the ASCII 4.
+        dates = ["".join(chr(zero + int(c)) if c.isdigit() else c for c in "2026-11-04")
+                 for zero in (0x660, 0xFF10, 0x966)]
+        return dates + ["2026-11-0" + chr(0x664)]
+
     def test_a_date_in_digits_outside_ascii_is_refused_for_its_form(self):
         # The --date form takes only the ASCII digits 0-9, so a date written wholly or partly in other Unicode digits
         # (Arabic-Indic, fullwidth or Devanagari here) is refused (exit 2) as not a YYYY-MM-DD date before anything is
@@ -1086,13 +1095,6 @@ class WriterTest(unittest.TestCase):
         self.tearDown()
         self.setUp()
         self.assertEqual(self.write_links(ZEROS), (0, ""))
-
-    def non_ascii_dates(self) -> list:
-        """The rows of test_a_date_in_digits_outside_ascii_is_refused_for_its_form: the refused --date values."""
-        # 2026-11-04 in each of those digits, and with only its last digit Arabic-Indic.
-        dates = ["".join(chr(zero + int(c)) if c.isdigit() else c for c in "2026-11-04")
-                 for zero in (0x660, 0xFF10, 0x966)]
-        return dates + ["2026-11-0" + chr(0x664)]
 
     def test_only_the_changed_pages_are_restamped(self):
         planned = self.plan()
