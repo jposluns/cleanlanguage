@@ -5,7 +5,7 @@ folders.
 The script's header states what the dry run proves at exit, how it proves it, what it does not
 catch and the rules that its git calls keep; this docstring does not repeat them, and states what the
 cases do and what they show. In these cases the script's worktree is the main worktree of the case's
-repository, and no case runs in a clone made shallow, although case 38 writes a shallow entry. Cases
+repository, and no case runs in a clone made shallow. Cases
 12, 13, 23 and 27 show the first sentence of the header's residual, and cases 15, 28, 29 and 30 the
 second. No case shows the third or the fourth. Both runs of the skipped-ref case show the fifth, for a
 tag and for a branch written before the run; no case writes such a ref during the run.
@@ -14,8 +14,7 @@ This test runs the real script, not an excerpt of it. Each ref case builds a rep
 temporary folder whose commits hold a copy of tools/release-dry-run.sh, byte for byte, and
 stand-ins for the tools it calls, and runs that copy with bash from the main worktree, so bash
 itself reads every line of the script, in whatever spelling, and runs every line that the run
-reaches, with the stand-ins in place of the tools, the git stand-in below first on PATH and the
-fixed environment below, not those of release-dry-run.yml. The stand-ins are 1 small Python
+reaches. The stand-ins are 1 small Python
 program, written under the name of each Python tool, and a tools/release-package.sh that runs it:
 they read and stamp the versions and dates, build a fixed archive, refuse a release date that the
 Released line does not name, write the site files that the script's assertions read, and pass every
@@ -26,32 +25,31 @@ A ref case's writes are made at 5 points. A git stand-in, first on PATH for the 
 git for every call and makes the writes of the first 4 points. When the script first asks git to add
 a worktree, the stand-in makes the case's first writes, which are all another worktree's, before it
 adds the worktree. Once that call has added the worktree, the stand-in records the commit that the
-new worktree's HEAD resolves to, makes the case's added writes, which only cases 42 and 44 make, and
-records the commit that HEAD then resolves to. When the script runs git commit-tree given the dry
-run's message, which it does once it has read the parent of its commit, the stand-in first makes the
-case's parent writes, in the dry run's worktree, which only case 43 makes, then runs that call and
-records the commit it prints. After the first later git call that leaves the HEAD of the dry run's
-worktree at that commit, before that call returns, the stand-in makes the case's second writes, in
-the dry run's worktree: these are the dry run's own writes, except in cases 28 and 29, which make
-another worktree's writes there because they need the dry run's commit. Once the check of step 5,
+new worktree's HEAD resolves to, makes the case's added writes and records the commit that HEAD then
+resolves to. When the script runs git commit-tree given the dry run's message, which it does once it
+has read the parent of its commit, the stand-in first makes the case's parent writes, in the dry
+run's worktree, then runs that call and records the commit it prints. After the first later git call
+that leaves the HEAD of the dry run's worktree at that commit, before that call returns, the
+stand-in makes the case's second writes, in the dry run's worktree: these are the dry run's own
+writes, or another worktree's writes when they need the dry run's commit. Once the check of step 5,
 the script's last step before step 6, has passed, its stand-in makes the case's late writes, in the
-dry run's worktree. So the before snapshot must
-precede the dry run's first ref write, the leak check must read the commit that the dry run's git
-commit-tree wrote, not the HEAD of its worktree at step 6 (case 39), and the after snapshot and the
-leak check must follow step 5; a script in which any of these does not hold fails a ref case. Every
-ref case also requires the commit that git commit-tree wrote to be a child of the commit that the
-dry run's worktree resolved to once the added writes had run, with the dry run's identity, dates and
-message, and with the tree of the commit that worktree was added at, changed only in the version
-bump and the Released line. Case 42 moves that worktree to feature first, so a script that reads the
-parent in another folder fails it, and a script that writes the tree in another folder, whose index
-holds no version bump, fails every ref case. Case 44 attaches that worktree's HEAD to feature first,
-so a script whose move of that HEAD follows it to the branch moves feature onto its commit and fails
-the case. Case 43 moves that worktree to feature after the script has read the parent, so a script
-whose git commit-tree reads HEAD again makes a child of feature and fails the case, and a script
-whose move of that HEAD does not require it to be at the parent moves it from feature and passes,
-which fails the case. Every ref case other than cases 31 and 43 requires all 5 points to have been
-reached and its writes to have succeeded; case 31 requires the first 4, and requires the run to stop
-before the fifth, and case 43 requires the first 3, and requires the run to stop before the fourth.
+dry run's worktree. So the before snapshot must precede the dry
+run's first ref write, the leak check must read the commit that the dry run's git commit-tree wrote,
+not the HEAD of its worktree at step 6 (case 39), and the after snapshot and the leak check must
+follow step 5; a script in which any of these does not hold fails a ref case. A write that fails
+ends the git call, or the run of that check, that makes it with exit 97, so the run cannot pass.
+Every ref case also requires the commit that git commit-tree wrote to be a child of the commit that
+the dry run's worktree resolved to once the added writes had run, with the dry run's identity, dates
+and message, and with the tree of the commit that worktree was added at, changed only in the version
+bump and the Released line. So a script that reads the parent in another folder fails case 42, and
+a script that writes the tree in another folder, whose index holds no version bump, fails every ref
+case. A script whose move of the HEAD of that worktree follows it to the branch moves feature onto
+its commit and fails case 44. A script whose git commit-tree reads HEAD again makes a child of
+feature and fails case 43, and a script whose move of that HEAD does not require it to be at the
+parent moves it from feature and passes, which fails case 43. Every ref case other than cases 31 and
+43 requires all 5 points to have been reached and its writes to have succeeded; case 31 requires
+the first 4, and requires the run to stop before the fifth, and case 43 requires the first 3, and
+requires the run to stop before the fourth.
 Concurrency is modelled as sequenced writes, which a snapshot comparison cannot tell from a race,
 and no real race is run.
 
@@ -157,22 +155,31 @@ dry run's commit name, git ls-tree and git check-attr, refused in turn, with the
 asks git to refuse a GIT_ATTR_SOURCE that names no tree refused with another message than git's
 own for that refusal, at exit 128 or at exit 1, or given git's own message at exit 1, or at exit
 128 with another line after it or before it, with a blank line after it or before it, without the
-newline that ends it, with a NUL byte after it, before it, inside it or before its newline, or with
-a carriage return or a space before its newline, with an info/attributes file that cannot be read,
-since it is a folder, with a git that ignores GIT_ATTR_SOURCE, and, in the check of
+newline that ends it, with a NUL byte after it, before it, inside it or before its newline, with a
+carriage return or a space before its newline, after a line that holds a full stop, with a full stop
+at its end and a blank line after it, with 3 full stops in a row and more words after it, or with a
+line of only a full stop and then 2 blank lines after it, with an info/attributes file that cannot
+be read, since it is a folder, with a git that ignores GIT_ATTR_SOURCE, and, in the check of
 GIT_ATTR_SOURCE, with a mktemp that fails, a temporary file that standard error cannot be written
-to, a cmp that cannot compare and an rm that cannot remove, each in turn, each fails with exit 1
+to, a cmp that cannot compare, a cat that cannot read that file to show it and an rm that cannot
+remove, each in turn, each fails with exit 1
 and the script's message, never read as an empty listing; in a repository with no tag and no note
-it passes. A refused call is made by a git wrapper, first on PATH, that records every call and prints
-"wrapper: refused" and the argument it refuses and exits 128, or the status the case names, when it
-is given that argument, from the call that the case names on, and otherwise runs git. git's own
+it passes. A refused call is made by a git wrapper, first on PATH, that prints "wrapper: refused"
+and the argument it refuses and exits 128, or the status the case names, when it is given that
+argument, from the call that the case names on, and otherwise runs git. git's own
 message is given by a git wrapper, first on PATH, that writes the standard error that the case
 names, byte for byte, from a file, and exits with the status the case names, on each git check-attr
-call not given --source, and otherwise runs git. The git that ignores GIT_ATTR_SOURCE is a git
-wrapper, first on PATH, that removes it from the environment of every call. A failing mktemp, cmp
-or rm is a stand-in of that name, first on PATH: the mktemp stand-in exits 1, or prints the name of
-a file in a folder that does not exist, so that the redirection of standard error to it fails; the
-cmp stand-in exits 2, as cmp does when it cannot compare; and the rm stand-in exits 1 and removes
+call not given --source, and otherwise runs git; the whole standard error of each run with that
+wrapper must be that standard error as cat -v shows it, with a newline added when it does not end
+with one, and then the script's message. The git that ignores GIT_ATTR_SOURCE is a git
+wrapper, first on PATH, that removes it from the environment of every call. A failing mktemp, cmp,
+cat or rm is a stand-in of that name, first on PATH: the mktemp stand-in exits 1, or prints the name
+of a file in a folder that does not exist, so that the redirection of standard error to it fails,
+git does not run and cmp cannot read that file; the cmp stand-in exits 2, as cmp does when it cannot
+compare; the cat stand-in exits 2, in 1 run at once and in another once it has written a line that
+holds full stops, where cat itself exits 1 when it cannot read a file, and the stand-in exits 10, 126
+and 130 at once in 3 more runs, so the script must read a status of more than 1 digit whole, and the
+script fails the run on any status of that read other than 0; and the rm stand-in exits 1 and removes
 nothing. A run that a stand-in fails must record nothing after the check of GIT_ATTR_SOURCE, or,
 when that check's git call does not run, after the naming of the empty tree. Each of these
 wrappers, and the ones of the case of an info/attributes file that cannot be read and of the case
@@ -197,6 +204,18 @@ repository, and in a repository whose HEAD resolves to no commit, the script mak
 before those reads, through PATH or by any other path, other than one that turns that log off. No
 case shows which git call the script makes first in a repository whose HEAD resolves to a commit.
 
+1 more case, the write case, runs the dry run 2 times with a git wrapper, first on PATH, that
+records every call, and with a function that bash imports from the environment in place of its
+printf, which, on the call that the run names, writes nothing and fails with exit 3, and otherwise
+runs the builtin printf. The 2 runs name, in turn, the printf that writes git's message for cmp to
+compare with the standard error of the check of GIT_ATTR_SOURCE, and the printf of the mark that
+follows what cat reads of that standard error, the second call whose first argument starts with a
+full stop, after that of turn_off_filters. Each run must fail with exit 1 and exactly the script's
+message that it could not write that text, which names printf, before the version line, without a
+message that gives a status of cmp or cat or says that git did not refuse that source, with the
+function's refusal recorded once, nothing recorded after the check's git call and no entry that
+mktemp names left in its TMPDIR.
+
 1 more case, the locale case, runs the dry run with LC_ALL removed from its environment, LANG set
 to C.UTF-8 and LANGUAGE to fr, with a git wrapper, first on PATH, that records the LC_ALL of each git
 check-attr not given --source, and requires the run to pass and that check to run once, with LC_ALL
@@ -215,18 +234,24 @@ it.
 1 more case, the signal case, ends a run with HUP, INT or TERM, each in turn, which a git wrapper,
 first on PATH, sends to the process group of the run when the script runs its check of
 GIT_ATTR_SOURCE, once it has recorded the entries that mktemp names in the run's TMPDIR. The case
-requires that entry list to hold 1 entry, the file in which the check writes standard error, the
-run to end by that signal, as its exit status shows, before its read of the version, and the run to
+requires that entry list to hold 1 entry, the file in which the check writes standard error, the run
+to end by that signal, as its exit status shows, before its read of the version, and the run to
 leave in its TMPDIR no entry that mktemp names, so the script must remove that file on an exit that
-such a signal causes while the check's git call runs. 1 more signal case ends a run with TERM,
-which an rm stand-in, first on PATH, sends to the process group of the run once it has removed that
-file, when the script removes it, and has made a new file under its name, as another process that
-mktemp gives that name would; the case requires the run to end by TERM, as its exit status shows,
-and to leave in its TMPDIR only that new file, with the text the stand-in wrote in it, so the
-script must clear the name of the file before it removes it. The git wrapper and the rm stand-in
-each exit 1 if their signal does not end them, and a run that the signal does not end fails the
-case. No case sends a signal
-while mktemp runs, or makes a removal of the exit cleanup fail.
+such a signal causes while the check's git call runs. 1 more signal case ends a run with TERM, which
+an rm stand-in, first on PATH, sends to the process group of the run once it has removed that file,
+when the script removes it, and has made a new file under its name, as another process that mktemp
+gives that name would; the case requires the run to end by TERM, as its exit status shows, and to
+leave in its TMPDIR only that new file, with the text the stand-in wrote in it, so the script must
+clear the name of the file before it removes it. The git wrapper and the rm stand-in each exit 1 if
+their signal does not end them, which the script reads as a failure of the check or of the removal,
+and a run that the signal does not end fails the case. 1 more signal case sends TERM in the same way
+as the first, with an rm stand-in, first on PATH, that removes nothing and exits 1, so the exit
+cleanup cannot remove the file of the check and writes its message, 3 times: with that write made,
+refused with exit 3 and made to a pipe with no reader, each by the function of the cleanup case.
+Each run must end by TERM, as its exit status shows, and leave that file in TMPDIR, the message must
+be on standard error only when its write is made, and the function must have refused that write once
+in each of the other 2 runs. No case sends a signal while mktemp runs, or makes the exit cleanup's
+removal of a folder fail.
 
 1 more case, the line-ending case, runs the locale case and the second signal case again, each
 once with a writer of the file made later that ends the line later with a CRLF and once with one
@@ -272,18 +297,156 @@ no LF, and requires the reader to fail the test, with a message that names the f
 to return the lines of an LF-only file and no line for an empty one.
 
 1 more case, the skipped-ref case, writes a ref whose name git rejects, as a file of the ref store,
-before the run: a tag, which the tag and note listing of the before snapshot skips with a warning,
-and, in turn, a branch, which only the leak check lists. The run must fail with exit 1 at that
-listing, with the script's message that git wrote other text than the listing, after git's warning
-that names the ref, and print the version line only in the run with the branch.
+before the run: a tag, which the tag and note listing of the before snapshot skips with a warning
+while git still exits 0, and, in turn, a branch, which only the leak check lists. The run must fail
+with exit 1 at that listing, with the script's message that git wrote other text than the listing,
+after git's warning that names the ref, and print the version line only in the run with the branch.
+
+1 more case, the grep case, runs the dry run with a grep stand-in, first on PATH, that records each
+of its runs among the git calls and exits 2, as grep does when it cannot read a file, when it is
+given both the text and the file that the run names, and otherwise runs grep. Step 4 makes 7
+searches for a text that must be absent, at its 4 calls of assert_lacks, 3 of them in loops that
+run twice: 3 in each of the 2 pages
+and 1 in site-src/site.json. The 7 runs name, in turn, each of those 7 searches: the old zip name,
+the old version and the sentinel date in each page, and the sentinel date in site-src/site.json.
+Each run must fail with exit 1 at that search, after the version line, with the script's message
+that it could not search that file, and record nothing after it other than the exit cleanup's git
+worktree remove.
+
+1 more case, the match case, runs the dry run with a grep stand-in, first on PATH, that records each
+of its runs among the git calls and, when it is given both the text and the file that the run
+names, first appends to that file a text that the search matches, and then runs grep. The 7 runs
+name, in turn, each of the 7 searches of the grep case, so grep finds a match in each. Each run must
+fail with exit 1 at that search, after the version line, with exactly the script's message for that
+search, and record nothing after it other than the exit cleanup's git worktree remove. The script at
+main passes this case too, since a match there already failed the run with the same message: the
+case pins that behaviour, which the change to step 4 keeps, and fails once a match no longer fails
+the run.
+
+1 more case, the missing-text case, runs the dry run with a grep stand-in, first on PATH, that records
+each of its runs among the git calls and, when it is given exactly -q, the text and the file that the
+run names, first removes from that file every line that the search matches, which it requires grep to
+have found before and to find no longer, and then runs grep, which exits 1. Step 4 makes 22 searches
+for a text that must be present through assert_contains, at its 19 lines that call it, 3 of them in
+loops that run twice: 5 in site/_redirects, 6 in the install page, 7 in the verify page and 2 each in
+site-src/release.json and site-src/site.json. The 22 runs name, in turn, each of those 22 searches.
+Each run must fail with exit 1 at that search, after the version line, with exactly the script's
+message for that search, which names the file and the text, and record nothing after it other than
+the exit cleanup's git worktree remove.
+
+1 more case, the present-text grep case, runs the dry run with a grep stand-in, first on PATH, that
+records each of its runs among the git calls and exits 2, as that of the grep case does, when it is
+given exactly -q, the text and the file that the run names, and otherwise runs grep. The
+22 runs name, in turn, each of the 22 searches of the missing-text case. Since assert_contains reads
+any exit status of grep other than 0 as a failure, each run must fail in the same way as in the
+missing-text case, with the same message.
+
+1 more case, the sitemap case, covers the 4 searches of step 4 in site/sitemap.xml, which do not run
+through assert_contains, 2 for each of the 2 pages: a grep -A1 that reads the page's entry, the line
+that names its address and the line after it, and a grep -q that requires that entry to name the dry
+run's date as its lastmod. It runs the dry run with a grep stand-in, first on PATH, that records
+each of its runs among the git calls and, when it is given exactly -A1, the line that names the
+address of the page that the run names and site/sitemap.xml, first requires that file to be the
+stamped sitemap, then rewrites it without that page's entry or with the seed date as that entry's
+lastmod, and then runs grep. The 4 runs name, in turn, each page with each of those 2 changes. Each
+run must fail with exit 1 at the search that the change defeats, the read of the entry or the search
+for its lastmod, after the version line, with exactly the script's message for that page, and record
+nothing after it other than the exit cleanup's git worktree remove.
+
+1 more case, the dirname case, runs the dry run with a dirname stand-in, first on PATH, that records
+each of its runs, prints what dirname prints for its arguments, so a cd given that output would
+succeed, and then exits 2. The run must fail with exit 1 and exactly the script's message that it
+could not find the folder that holds it, before the version line, and the stand-in's run on the
+script's path must be the only run recorded, so the run stops before any git call.
+
+1 more case, the cleanup case, runs the dry run 9 times with a git wrapper, first on PATH, that
+records every call and refuses the exit cleanup's git worktree remove, so the registration of the
+dry run's worktree is left in the repository, which the case reads with git worktree list. It runs
+3 times in each of 3 states, 1 state after another. In the first state nothing else fails: the run
+must print the success message and then exit 1, and record nothing after that refused call. In the
+second and the third, a cut stand-in, first on PATH, also fails the first read of a checksum in step
+1a, with exit 2 and with exit 143, a status above 127: the run must keep that status and record
+nothing after that read other than the refused git worktree remove. In each state, the first run
+makes the write of the exit cleanup's message, and must end with the script's message that the
+exit cleanup could not unregister that worktree, naming it, as its last line. The second runs with
+a function that bash imports from the environment in place of its printf, which, on each call given
+%s and a text that starts as the exit cleanup's messages do, writes nothing and fails with exit 3,
+and otherwise runs the builtin printf, and the third with a function that makes that write to a
+pipe whose read end is closed, so the write raises SIGPIPE in the shell that makes it: each of
+those 2 runs must end with the same status as the first run of its state, without that message,
+and the function must have refused that write once.
+
+1 more case, the message case, makes 6 checks of the script fail, each in turn, together with the
+write to standard error that comes before the end of that run: fail's own message, when git refuses
+the listing of the filter drivers; and the text that git or a tool wrote before the check fails,
+when git refuses the tag and note listing of the before snapshot or the listing of the leak check,
+when git warns, in the listing of the leak check, of a branch whose name it rejects, when the git
+check-attr that must refuse a GIT_ATTR_SOURCE that names no tree gives another message at exit 128,
+and when the probe of tools/skill-release-date-client.py fails with exit 2. Each of the 6 is run 2
+times, with a function like those of the cleanup case that refuses that write with exit 3, and with
+one that makes it to a pipe with no reader. The tag and note listing of a snapshot runs in a command
+substitution, where bash, outside its POSIX mode, keeps set -e only when its option inherit_errexit
+is on, so the refused write of that check runs a third time with BASH_ENV naming a file that turns
+that option on, which bash reads before it runs the script. Each of the 13 runs must end with exit
+1, without that
+text on standard error, with the script's message for that check as its last line, or the
+wrapper's message when fail's own message is the write refused, and with the version line only
+when the check comes after the read of the version, and the function must have refused that write
+once.
+
+1 more case, the worktree-add case, runs the dry run with a git wrapper, first on PATH, that records
+every call and refuses the dry run's git worktree add, once mktemp has made the folder of its
+worktree, so no worktree is registered. The run must end at that refusal with the wrapper's status,
+128, after the version line, without the success message, with the wrapper's message as its last
+line and without the exit cleanup's message that it could not unregister a worktree. It must record
+no git worktree remove and nothing else after that refused call, leave no worktree registered other
+than those of the fixture, which the case reads with git worktree list, and leave in its TMPDIR no
+entry that mktemp names. So the exit cleanup tries to unregister only a worktree that git worktree
+add has added.
+
+1 more case, the exit-status case, runs the dry run with a cut stand-in, first on PATH, that records
+each of its runs and exits 2. The run must end at the first read of a checksum in step 1a, after
+the version line, with exit 2, a status that no check of the script gives, without the success
+message and with the stand-in's message as its last line, and record nothing after that read other
+than the exit cleanup's git worktree remove. The case also requires the last paragraph of the
+script's header to be, word for word, the paragraph of exit codes that the case holds, which counts
+a status other than 0 and 1 as a failure too, so a header that names only 0 and 1 fails it.
+
+1 more case, the call case, reads the calls of assert_contains and assert_lacks in the script's text
+and requires them to match the 22 searches of the missing-text case and the 7 searches of the grep
+case, in number and in order, each call in a loop written out once for each word of its loop: each
+call of assert_contains must give the file and the text of the search at its place among the 22, and
+each call of assert_lacks the file, the message and, as its last grep argument, the text of the
+search at its place among the 7. It fails with a line that names each call missing from a list and
+each entry of a list with no call. It does not read the script with a regular expression alone:
+bash -n must first read the script with no error and no warning; a restricted bash, with a PATH that
+names an empty folder, then defines the script's text as the body of 1 function, which it does not
+run, and prints that body as bash reads it, with no comment, each continued line joined and each
+simple command on a line of its own. In that printing, outside the body of each here-document, each
+line that names either function must be its definition, which must be there once, or a call of it
+alone, at the top of the script or in for loops over a list of words; the case writes out each
+variable named in braces with its value in a run at the fixture's version, and fails on any other
+expansion. So a name inside a string, after an operator, in a command substitution or in another
+compound command fails the case as a call that it cannot read. 1 more case gives that reading short
+scripts and requires it to find no call in a comment, to read a continued call and the calls of a
+loop whole, and to refuse each of those other forms. 1 more case, the reader-session case, records
+each process that the reading of the script starts and requires exactly 2, each a bash started in a
+new session that it leads and killed with its process group once it ends. Residual of the call
+case: it does not see a
+call in the body of a here-document, a call on a line that it skips as such a body because a string
+holds the form of a here-document operator or a call made through a name that it does not hold, such
+as one built from parts, run by eval or held in a variable. It reads a line that continues a string
+and starts with a call as a call, which fails the case. It does not compare the grep options before
+the text of a call of assert_lacks, reads as written a word outside quotes that bash would expand in
+another way, such as a file name pattern, and does not show that the values it writes out are those
+of a run, which the cases that run the script show for each search of the 2 lists.
 
 1 more case, the held-commit case, runs the dry run once, which must pass, and finds the dry-run
 commit that the run left in the object store, which is the same object in a second run at the same
 HEAD, since its parent, tree, identity, dates and message are. It then points a lightweight tag and
 an annotated tag at that commit, a tag at a child of it, and 2 notes refs at that commit and at that
 child, and runs the dry run again. Since nothing moves those refs, the 2 snapshots agree; the run
-must fail on the leak check alone, with its sentence, which says that no ref may contain the dry
-run's commit, not that the run changed a ref, naming exactly those 5 refs, with the
+must fail on the leak check alone, with its sentence, naming exactly those 5 refs, with the
 whole-repository listing unchanged. Every ref case that writes a tag or a note fails on the
 snapshot comparison, before the leak check, so this case is the one that requires the leak check
 to list tags and notes.
@@ -321,24 +484,86 @@ whole-repository listing unchanged, or, in the partial clone, fail closed at its
 with no fetch run.
 
 1 more case, the linked-worktree filter case, configures the clean and smudge commands of 3 filter
-drivers only in a file that a conditional include adds to the configuration of a linked worktree,
-so the listing of the filter drivers from the main worktree does not see them: info/attributes
-gives the first to 1 path, a .gitattributes file committed in the tree that the dry run releases
-gives the second to every path under site/, and the file that core.attributesFile names gives the
-third to every path under site-src/. The packager's stand-in also runs git archive of HEAD, as
-tools/release-package.sh does. The case first checks, in a repository of its own, that a git
-worktree add then runs the smudge command of each driver, and that a git archive in that worktree
-runs that of the second although GIT_ATTR_SOURCE names the empty tree. The dry run must then pass
-with none of them run and the whole-repository listing unchanged. 1 more case gives every path,
-through info/attributes, a filter driver named a=b, whose commands either the configuration that
-the listing reads or only that of a linked worktree defines, and requires the run to fail with
-exit 1 at the script's refusal of that name, before its read of the version, with no command of the
-driver run.
+drivers only in a file that a conditional include adds to the configuration of a linked worktree, so
+the listing of the filter drivers from the main worktree does not see them: info/attributes gives
+the first to 1 path, a .gitattributes file committed in the tree that the dry run releases gives the
+second to every path under site/, and the file that core.attributesFile names gives the third to
+every path under site-src/. The packager's stand-in of this case, of the producer case and of the
+read case also runs git archive of HEAD, as tools/release-package.sh does. The case first checks, in
+a repository of its own, that a git worktree add then runs the smudge command of each driver, and
+that a git archive in that worktree runs that of the second although GIT_ATTR_SOURCE names the empty
+tree. The dry run must then pass with none of them run and the whole-repository listing unchanged. 1
+more case gives every path, through info/attributes, a filter driver named a=b, whose commands
+either the configuration that the listing reads or only that of a linked worktree defines, and
+requires the run to fail with exit 1 at the script's refusal of that name, before its read of the
+version, with no command of the driver run. 1 more case, the producer case, gives the path named
+file, through info/attributes, a required filter driver that the configuration that the listing
+reads defines, and every path under site/, through a .gitattributes file committed in the tree that
+the dry run releases, a second driver that only the configuration of a linked worktree defines. It
+runs the dry run with a function that bash imports from the environment in place of its printf,
+which fails with exit 2, from the call that the run names on, on each call given %s and 1 more
+argument, the form in which the script writes the names of the filter drivers to turn off, and
+otherwise runs the builtin printf. The 2 runs name, in turn, the first such call, which writes the
+names that the listing and info/attributes give, and the second, which writes those that the
+attributes of the dry-run commit give. Each run must fail with exit 1 and exactly the script's
+message that it could not read the names of the filter drivers to turn off, before the version line
+in the first run and after it in the second, with no command of either driver run and nothing
+recorded after that call other than the exit cleanup's git worktree remove.
+
+1 more case, the read case, gives the same paths the same 2 drivers, with the same packager's
+stand-in, and runs the dry run with a function that bash imports from the environment in place of
+its read. On each call given -r and the name of a variable, the form in which the script reads the
+lines of a list, the function runs the builtin read and then, when the line read is the one that
+the run names, fails with the status that the run names, and otherwise returns what the builtin
+read returns; it runs the builtin read for every other call. The lines named are, in turn, the line
+of the tag v1.0.0 in the tag and note listing of the before snapshot, the same line in that of the
+after snapshot, the second line read that matches it, the setting filter.listed.clean in the
+listing of the filter settings that git config gives, the name listed among the names of the filter
+drivers that the listing and info/attributes give, the name tree among those that the attributes of
+the dry-run commit give, and the line of a branch held in the listing of the leak check, each at
+exit 2 and at exit 1, the status that bash's read gives an error in reading, as at the end of its
+input. Those are the 6 lists that read_lines can read in a run, so there are 12 runs. read_lines
+reads the listing of the leak check only when it is not empty, so before each run that names the
+branch held, a first run of the dry run, which must pass, leaves the dry-run commit in the object
+store, and the case points held at that commit, so the leak check of the second run lists that
+branch. Each of the 12 runs must fail with exit 1 and exactly the script's message that it could
+not read a line of that list, at exit 2, or every line of it, at exit 1, after the version line for
+the after snapshot, the name tree and the leak check only, with no command of either driver run,
+the function's refusal recorded once and nothing recorded after it other than the exit cleanup's
+git worktree remove.
+
+1 more case, the read-input case, runs the dry run 5 times, with filter drivers whose names
+read_lines must read whole and unchanged, each with clean and smudge commands that record each run.
+Each of the first 3 runs has 1 driver: an empty name, which info/attributes gives the path named
+file through the word filter= and which only the configuration of a linked worktree defines; a
+name that starts and ends with a space, which the configuration that the listing reads defines and
+which no path is given; and the name a\\b, which holds a backslash, which that configuration defines
+and which info/attributes gives the path named file. The fourth run has 2: the name x, which that
+configuration defines and which no path is given, and the empty name, defined and given that path as
+in the first run. The fifth run has those 2 and the name y, which info/attributes gives the path
+site/_redirects and which only the configuration of a linked worktree defines. The first list of
+names to turn off holds the names that the listing gives, in the order of the configuration, and
+then those that info/attributes names, sorted; the second holds those that the attributes of the
+dry-run commit give, sorted, so an empty name comes first in it. So an empty line stands alone in
+the first list of the first run, first and before a nonempty line in the second list of the first,
+fourth and fifth runs, last and after nonempty lines in the first list of the fourth run, and
+between 2 nonempty lines, x and y, in the first list of the fifth run. It first checks, in a
+repository of its own, that a git worktree add runs the smudge command of each name that
+info/attributes gives a path, and that git config lists each other name whole. Each run must pass
+with no command of a driver run and the whole-repository listing unchanged. A git wrapper, first on
+PATH, records the GIT_CONFIG_PARAMETERS of each git call of the run, and the filter settings there at
+the last call must be, in order, those that turn off each name that the 2 lists of names to turn off
+hold, in the order in which they hold it and as many times, under its whole name: the drivers of the
+run and a driver named unspecified, which git check-attr prints for a path of the dry-run commit
+that no attribute gives a driver; for each, its clean, smudge and process commands set to empty and
+its required flag set to false. So a line that read_lines returns changed fails each run, the run of
+the name that no path is given included, and an empty line that it drops, repeats or moves fails
+each run that holds an empty line in the place where that happens, of the 4 places above.
 
 1 more case, whose configuration names a hook folder, a core.fsmonitor program, an attributes file
 and the commands of 2 filter drivers, reads git's trace2 log of a run and requires every run of git
-that the script starts after the before snapshot, other than a run in the form of the reads of the
-2 snapshots or of the leak check, the exit cleanup's git worktree remove included, to run with
+that the script starts after the before snapshot, other than a run in the form of the reads of the 2
+snapshots or of the leak check, the exit cleanup's git worktree remove included, to run with
 core.hooksPath set to the null device and core.fsmonitor set to false, and each of them other than
 the first 3, which list the filter drivers, find the info/attributes file and name the empty tree
 before the attribute and filter settings exist, and the check that git refuses a GIT_ATTR_SOURCE
@@ -346,9 +571,11 @@ that names no tree, which sets its own, also to run with GIT_ATTR_NOSYSTEM set, 
 to the empty tree, core.attributesFile set to the null device and the commands of both configured
 filter drivers empty. Each of those 4 is exempt from these settings only in the argument form and
 with the GIT_ATTR_SOURCE that the script gives it, and only once, so a later run in that form must
-run with them. Every run of git, the reads of the 2 snapshots and the leak check included, must run
-with lazy fetching turned off; the reads must start no program, and the other runs no
-program other than git, and no automatic maintenance or fetch, although the case's gc.auto and
+run with them. The first 3 need no attribute or filter setting, since they read no index and pass no
+file content through a filter, although the configuration that they read can include a file that
+lies in a worktree. Every run of git, the reads of the 2 snapshots and the leak check included, must
+run with lazy fetching turned off; the reads must start no program, and the other runs no program
+other than git, and no automatic maintenance or fetch, although the case's gc.auto and
 maintenance.auto ask for it. A run in the form of those reads is a git symbolic-ref, rev-parse or
 for-each-ref given -C and the path of the main worktree first, or a git call given --contains; the
 case reads every such run as one of those reads, wherever the script makes it, so it does not show
@@ -380,10 +607,29 @@ stop, a semicolon or a colon followed by a space. The 2 squash messages are not 
 other in this way; fourth, they must be equal byte for byte. The header, the script's other comment lines, this
 docstring, the test's comment lines and the committed squash message are read in every checkout,
 CI included, and the case fails when a folder that holds .git lacks the committed squash message.
-PR-BODY.md and SQUASH-MSG are not committed, so a checkout lacks them. A folder that lacks
-PR-BODY.md or SQUASH-MSG, or that holds neither .git nor the committed squash message, as a copy of
-the tools can, skips each missing text in a subtest that says so and compares every other text. It
-is the only case that reads the script's text, and it reads only its comment lines.
+PR-BODY.md and SQUASH-MSG are not committed, so a checkout lacks them. A folder that holds neither
+.git nor the committed squash message, as a copy of the tools can, skips that message in a subtest
+that says so and names every check it skips, and a folder that lacks PR-BODY.md or SQUASH-MSG skips
+each missing one in the same way. A review export of a later pull request holds that pull request's
+texts as PR-BODY.md and SQUASH-MSG, so the case compares each of these 2 that the folder holds only
+when SQUASH-MSG ends its subject with (#290). When SQUASH-MSG ends its subject otherwise, it skips
+each of them in a subtest that says it is not a text of PR 290 and names every check it skips. When
+SQUASH-MSG is missing, the case has no subject by which to tell whose text PR-BODY.md is, so it
+skips a PR-BODY.md that the folder holds in a subtest that says it cannot be identified as a text of
+PR 290 and names every check it skips. The case compares every text that it does not skip. It reads
+only the script's comment lines. The call case, the reader-session case and the exit-status case
+also read the script's text themselves, and every other case that reads it copies it, to run it or,
+as the export case and the unidentified-description case do, to run the text case on that copy.
+
+1 more case, the export case, runs the text case alone in a temporary folder that holds only copies
+of the script and the test, with a PR-BODY.md and a SQUASH-MSG that repeat none of the texts. The run
+must pass, skipping both with the message that each is not a text of PR 290, when the subject of
+SQUASH-MSG ends with (#291), and fail on them when it ends with (#290).
+
+1 more case, the unidentified-description case, runs the text case alone in the same way, in a
+folder that holds a PR-BODY.md and no SQUASH-MSG. The run must pass and skip PR-BODY.md with exactly
+the message for a missing SQUASH-MSG, and its output must not say that PR-BODY.md is not a text of
+PR 290.
 
 Every git and bash process runs with a fixed environment: HOME and TMPDIR in the temporary folder,
 the global and system git configuration pointed at the null device, the commit identity and the
@@ -393,7 +639,16 @@ writes. Every git and bash process that the test starts itself is bounded by a t
 session of its own, and is killed with its process group when it ends or times out. A process that
 one of those starts, such as a git call of the script or the bash of a case's writes, has no
 session or timeout of its own: it runs in that process group, unless it leaves it, and is killed
-with it.
+with it. The test reads the standard output and standard error of each process that it starts as
+bytes, and translates no newline itself. Outside run_on_terminal, it decodes each stream that a
+check reads as UTF-8, strictly, so each such check sees every byte, a carriage return before a
+newline included; it never decodes the standard output of the 2 runs of the test itself, which no
+check reads. run_on_terminal is the exception: the process that it starts writes its standard
+output to a pseudo-terminal, whose own newline handling can turn a newline into a carriage return
+and a newline before the test reads it, the test decodes both of its streams as UTF-8 with
+replacement, so the bytes of a UTF-8 character that is cut short read as 1 U+FFFD, as does each
+other byte that is not UTF-8, and the check of what it wrote there removes each carriage return
+before a newline first.
 
 Residual of the test: stand-ins replace the packaging, the gates and the site rewrite, which the
 next step of release-dry-run.yml runs with the real tools, and the script runs with an environment
@@ -416,6 +671,7 @@ from __future__ import annotations
 import ast
 import datetime
 import difflib
+import hashlib
 import json
 import os
 import re
@@ -423,10 +679,12 @@ import shlex
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DRY_RUN = REPO_ROOT / "tools" / "release-dry-run.sh"
@@ -434,11 +692,10 @@ DRY_RUN = REPO_ROOT / "tools" / "release-dry-run.sh"
 TIMEOUT = 120
 REAP_TIMEOUT = 5
 # The sentence with which the snapshot comparison fails, and the one with which the leak check
-# fails. Neither says who wrote the ref: another worktree's write fails the comparison too, and a ref
-# that held the dry run's commit before the run fails the leak check too.
+# fails; the docstring paragraph on what a case expected to fail must print states what each says.
 SNAPSHOT_MESSAGE = "a git ref that the dry run must never move changed during the run"
 LEAK_MESSAGE = "no git ref may contain the dry-run commit at the end of the run"
-# The text a snapshot mismatch must print: the whole before snapshot, then the whole after one.
+# The text of the 2 snapshots that a snapshot mismatch must print, as the docstring states.
 BEFORE = "before:\n{before}\nand after:\n{after}\n"
 # The date every run stamps, and the success message of a run at the fixture's version.
 DRY_DATE = "2026-01-02"
@@ -448,9 +705,61 @@ DRY_EPOCH = int(datetime.datetime.fromisoformat(f"{DRY_DATE}T12:00:00+00:00").ti
 SUCCESS = "release-dry-run: every step, gate, and assertion passed for v1.0.1 (nothing was published).\n"
 # The name of the empty tree in a repository of SHA-1 object names, as the fixture's are.
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+# The checksum of the archive that the packager's stand-in builds for version 1.0.1.
+DRY_CHECKSUM = hashlib.sha256(b"archive of 1.0.1\n").hexdigest()
+# (the text, the file searched) of each search of the missing-text case, in order; the docstring
+# paragraph of that case states which searches these are.
+PRESENT_SEARCHES = (
+    ("releases/download/v1.0.1/cleanlanguage-1.0.1.zip", "site/_redirects"),
+    ("cleanlanguage-1.0.1.zip", "site/install/index.html"),
+    ("cleanlanguage-1.0.1.zip.sha256", "site/verify/index.html"),
+    (DRY_CHECKSUM, "site/verify/index.html"),
+    ("published checksum for version 1.0.1 is", "site/verify/index.html"),
+    ('"version": "1.0.1"', "site-src/release.json"),
+    (f'"checksum": "{DRY_CHECKSUM}"', "site-src/release.json"),
+    ("releases/download/v1.0.1/cleanlanguage-1.0.1.zip", "site/install/index.html"),
+    ("zip, version 1.0.1", "site/install/index.html"),
+    ("for example <code>cleanlanguage-1.0.1.zip</code>", "site/install/index.html"),
+    (f'<code class="sum" id="published-checksum">{DRY_CHECKSUM}</code>', "site/verify/index.html"),
+    ("sha256sum cleanlanguage-1.0.1.zip", "site/verify/index.html"),
+    (f'article:modified_time" content="{DRY_DATE}"', "site/install/index.html"),
+    (f'"dateModified": "{DRY_DATE}"', "site/install/index.html"),
+    (f'article:modified_time" content="{DRY_DATE}"', "site/verify/index.html"),
+    (f'"dateModified": "{DRY_DATE}"', "site/verify/index.html"),
+    (f'"id": "install", .*"modified": "{DRY_DATE}"', "site-src/site.json"),
+    (f'"id": "verify", .*"modified": "{DRY_DATE}"', "site-src/site.json"),
+    ("^/privacy https://posluns.ca/privacy/ 301$", "site/_redirects"),
+    ("^/privacy/ https://posluns.ca/privacy/ 301$", "site/_redirects"),
+    ("^/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301$", "site/_redirects"),
+    ("^/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301$", "site/_redirects"),
+)
+# (the pattern, the text planted, the file searched, the message of that search) of each search of the
+# grep case, in order; the docstring paragraph of that case states which searches these are. The grep
+# case, the match case and the call case read them.
+ABSENT_SEARCHES = (
+    ("cleanlanguage-1.0.0.zip", "cleanlanguage-1.0.0.zip", "site/install/index.html",
+     "site/install/index.html still names cleanlanguage-1.0.0.zip after the rewrite"),
+    ("cleanlanguage-1.0.0.zip", "cleanlanguage-1.0.0.zip", "site/verify/index.html",
+     "site/verify/index.html still names cleanlanguage-1.0.0.zip after the rewrite"),
+    ("version 1.0.0\\b", "version 1.0.0", "site/install/index.html",
+     "site/install/index.html still names version 1.0.0 after the flip"),
+    ("version 1.0.0\\b", "version 1.0.0", "site/verify/index.html",
+     "site/verify/index.html still names version 1.0.0 after the flip"),
+    ("2020-01-01", "2020-01-01", "site/install/index.html",
+     "the sentinel date survived in site/install/index.html; stamping did not run"),
+    ("2020-01-01", "2020-01-01", "site/verify/index.html",
+     "the sentinel date survived in site/verify/index.html; stamping did not run"),
+    ("2020-01-01", "2020-01-01", "site-src/site.json",
+     "the sentinel date survived in site-src/site.json; stamping did not run"),
+)
+# The values, by variable name, with which the call case writes out the calls it reads, as its docstring
+# paragraph states.
+SCRIPT_VALUES = {"dry_tag": "v1.0.1", "dry_version": "1.0.1", "version": "1.0.0", "checksum": DRY_CHECKSUM,
+                 "dry_date": DRY_DATE, "seed_date": "2020-01-01"}
 
-# The stand-in for every Python tool the script runs, named by its file name.
-STUB = r'''"""A stand-in for a tool of the release path, chosen by its file name, for the ref cases."""
+# The stand-in that the docstring paragraph on how a ref case runs the real script describes, which
+# Fixture writes for every case that builds a repository.
+STUB = r'''"""A stand-in for a tool of the release path, chosen by its file name."""
 import hashlib
 import os
 import subprocess
@@ -536,8 +845,7 @@ elif NAME == "set-release-links":
                 sys.exit(f"set-release-links: {path} is out of date")
         else:
             Path(path).write_text(text, encoding="utf-8")
-    # The late point of a ref case: once the check of step 5, the script's last step before step 6,
-    # has passed, make the case's late writes in the dry run's worktree.
+    # The late point of a ref case, which the docstring describes.
     hooks = os.environ.get("REF_CASE_HOOKS")
     if "--check" in found and hooks and not (Path(hooks) / "late.done").exists():
         (Path(hooks) / "late.done").write_bytes(b"")
@@ -563,14 +871,11 @@ FILES = {
                                 for page in ("install", "verify")),
     "site/_redirects": "/privacy https://posluns.ca/privacy/ 301\n",
 }
-# The git stand-in of the ref cases. It runs the real git for every call. Before the first call that
-# adds a worktree it runs concurrent.sh; once that call has added the worktree, it records the
-# commit that the new worktree's HEAD resolves to as checked, runs added.sh with ${wt} naming that
-# worktree, and records the commit that HEAD then resolves to as base. On the first git commit-tree
-# given the dry run's message, it runs parent.sh with ${wt} naming the folder it runs in, then runs
-# that call and records the commit it prints, which is the commit the call wrote, as dry. After the
-# first later call that leaves the HEAD of the folder it runs in at that commit, it runs own.sh there.
-# A failing write fails the call, so the run cannot pass.
+# The git stand-in of the ref cases, whose first 4 points the docstring describes. It runs the first
+# writes as concurrent.sh, the added writes as added.sh, with ${wt} naming the new worktree, the parent
+# writes as parent.sh, with ${wt} naming the folder it runs in, and the second writes as own.sh; of the
+# commits that the docstring says it records, it names the 2 around the added writes checked and base,
+# and the one that git commit-tree prints dry.
 HOOK = """#!/bin/sh
 real={real}
 hooks={hooks}
@@ -618,14 +923,13 @@ dry="$(cat "${{hooks}}/dry")" PATH={path} bash --noprofile --norc -e "${{hooks}}
 """
 
 
-def run_bounded(args: list, env: dict, cwd: Path, timeout: float = TIMEOUT):
-    """Run args in a new session with standard input from /dev/null and return (exit code, stdout,
-    stderr). A run that outlives timeout fails the test. However the wait ends, the process group
-    is killed and the process is reaped, so nothing it started keeps running unless it left that
-    process group. It captures the bytes of both streams and decodes them as UTF-8, which translates
-    no newline, so a CR or a CRLF that the process wrote is returned as it was written."""
+def run_bounded(args: list, env: dict, cwd: Path, timeout: float = TIMEOUT, pass_fds: tuple = ()):
+    """Run args, as the docstring paragraph on the environment of every process says, with standard
+    input from /dev/null, the descriptors pass_fds left open and timeout the bound in seconds, and
+    return (exit code, stdout, stderr), each stream read as that paragraph says. A run that outlives
+    timeout fails the test, and however the wait ends, the process is reaped."""
     proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            env=env, cwd=cwd, start_new_session=True)
+                            env=env, cwd=cwd, start_new_session=True, pass_fds=pass_fds)
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -673,7 +977,8 @@ def real_git(env: dict) -> str:
 
 
 def place_script(folder: Path) -> Path:
-    """Copy the real script, byte for byte, to folder/tools/release-dry-run.sh."""
+    """Write the copy of the script that the docstring paragraph on how a ref case runs the real script
+    describes at folder/tools/release-dry-run.sh, and return its path."""
     target = folder / "tools" / "release-dry-run.sh"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(DRY_RUN.read_bytes())
@@ -682,11 +987,10 @@ def place_script(folder: Path) -> Path:
 
 
 def recording_python(folder: Path, env: dict) -> str:
-    """Write folder/python3, a wrapper that appends "python3" and the arguments of each run it is
-    given, joined by spaces, as a line of folder/events, and runs python3, so that the events log
-    records, in order with the git calls that a git wrapper in folder records there, every Python
-    tool and every inline Python program that the script runs. Return the shell line with which such
-    a git wrapper records a git call there."""
+    """Write folder/python3, the python3 wrapper that the docstring paragraph of the fail-closed cases
+    describes, which appends "python3" and the arguments of each run it is given, joined by spaces, as
+    a line of folder/events. Return the shell line with which a git wrapper in folder records a git
+    call there."""
     real = shutil.which("python3", path=env["PATH"])
     if real is None:
         raise AssertionError("no python3 on PATH")
@@ -699,8 +1003,7 @@ def recording_python(folder: Path, env: dict) -> str:
 
 def temporary_files(folder: Path) -> list:
     """The names of the entries of folder, the TMPDIR of a case, that start with tmp., as the names
-    that mktemp gives by its default template do, such as the file in which the script's check of
-    GIT_ATTR_SOURCE writes standard error and the folder of its throwaway worktree."""
+    that mktemp gives by its default template do."""
     return sorted(entry.name for entry in folder.iterdir() if entry.name.startswith("tmp."))
 
 
@@ -751,17 +1054,17 @@ def nth_call(word: str, number: int):
 
 
 def attribute_source_check(event: str) -> bool:
-    """True of the git check-attr not given --source, which asks git to refuse a GIT_ATTR_SOURCE that
-    names no tree."""
+    """True of the event of the check of GIT_ATTR_SOURCE, a git check-attr not given --source."""
     words = event.split()
     return words[:1] == ["git"] and "check-attr" in words and "--source" not in words
 
 
 def refusing_git(folder: Path, env: dict, refused: str | None = None, status: int = 128, after: int = 0) -> Path:
-    """A folder holding a git wrapper that appends the arguments of each call it is given, joined by
-    spaces, as a line of folder/log, and exits status, without running git, on each call given the
-    argument refused after the first after such calls; it runs git for every other call. It also
-    records each call in folder/events, with every python3 run, as recording_python does."""
+    """A folder holding the git wrapper that refuses a call, which the docstring paragraph of the
+    fail-closed cases describes, with refused the argument, status the exit status and after the
+    number of calls given that argument that it lets through first. It also appends the arguments of
+    each call it is given, joined by spaces, as a line of folder/log, appends the character x to
+    folder/count for each call given refused, and writes folder/events through recording_python."""
     real = real_git(env)
     folder.mkdir()
     record = recording_python(folder, env)
@@ -789,11 +1092,10 @@ def refusing_git(folder: Path, env: dict, refused: str | None = None, status: in
 
 
 def mimicking_git(folder: Path, env: dict, status: int, message: bytes) -> Path:
-    """A folder holding a git wrapper that, on each git check-attr call not given --source, writes
-    message, byte for byte, on standard error and exits status without running git, and runs git for
-    every other call. It writes message from the file folder/stderr, since a shell argument cannot
-    hold a NUL byte. It records each call in folder/events, with every python3 run, as
-    recording_python does."""
+    """A folder holding the git wrapper that gives git's own message, which the docstring paragraph of
+    the fail-closed cases describes, with message the standard error and status the exit status. It
+    keeps message in the file folder/stderr, since a shell argument cannot hold a NUL byte, and writes
+    folder/events through recording_python."""
     folder.mkdir()
     record = recording_python(folder, env)
     (folder / "stderr").write_bytes(message)
@@ -816,9 +1118,8 @@ def mimicking_git(folder: Path, env: dict, status: int, message: bytes) -> Path:
 
 
 def ignoring_git(folder: Path, env: dict) -> Path:
-    """A folder holding a git wrapper that removes GIT_ATTR_SOURCE from the environment of every call,
-    as a git that does not read it would ignore it, and runs git. It records each call in
-    folder/events, with every python3 run, as recording_python does."""
+    """A folder holding the git wrapper that ignores GIT_ATTR_SOURCE, which the docstring paragraph of
+    the fail-closed cases describes. It writes folder/events through recording_python."""
     folder.mkdir()
     record = recording_python(folder, env)
     (folder / "git").write_text(f"#!/bin/sh\n{record}unset GIT_ATTR_SOURCE\nexec {shlex.quote(real_git(env))} "
@@ -833,12 +1134,11 @@ def printf_ending(ending: str) -> str:
 
 
 def locale_recording_git(folder: Path, env: dict, log: Path, entries: Path, ending: str = "\n") -> Path:
-    """A folder holding a git wrapper that, on each git check-attr call not given --source, appends the
-    value of LC_ALL in its environment, or "unset", as a line of log, and the name of each entry of
-    TMPDIR that starts with tmp. as a line of folder/names; on each git show call, appends the word
-    show and then the name of each such entry, each as a line of entries, and then writes later and
-    ending to a file of TMPDIR under each name that folder/names holds, as another process that mktemp
-    gives that name would; and runs git for every call."""
+    """A folder holding the git wrapper of the locale case, which the docstring describes. It writes
+    log, a line for each value of LC_ALL that it records, or "unset"; folder/names, a line for each
+    name that it records while the check runs; and entries, the line show and then a line for each
+    name that it records at the read of the version, a git show call. Its text for each name of
+    folder/names is later and then ending. It runs git for every call."""
     folder.mkdir()
     names = shlex.quote(str(folder / "names"))
     (folder / "git").write_text(
@@ -873,10 +1173,9 @@ def locale_recording_git(folder: Path, env: dict, log: Path, entries: Path, endi
 
 
 def signalling_git(folder: Path, env: dict, name: str, entries: Path) -> Path:
-    """A folder holding a git wrapper that, on each git check-attr call not given --source, appends the
-    name of each entry of TMPDIR that starts with tmp. as a line of entries, then sends the signal name
-    to its process group, which is that of the run, and exits 1 if that signal does not end it; it runs
-    git for every other call."""
+    """A folder holding the git wrapper of the first signal case, which the docstring describes, with
+    name the signal that it sends. It writes each name of the entry list that it records as a line of
+    entries, and runs git for every other call."""
     folder.mkdir()
     (folder / "git").write_text(
         "#!/bin/sh\n"
@@ -899,11 +1198,10 @@ def signalling_git(folder: Path, env: dict, name: str, entries: Path) -> Path:
 
 
 def signalling_rm(folder: Path, env: dict, name: str, ending: str = "\n") -> Path:
-    """A folder holding an rm stand-in that, the first time it is given a regular file of TMPDIR whose
-    name starts with tmp., as the script's removal of the file of its check of GIT_ATTR_SOURCE is,
-    removes that file with rm, writes later and ending to a new file under its name, as another process
-    that mktemp gives that name would, then sends the signal name to its process group, which is that
-    of the run, and exits 1 if that signal does not end it; it runs rm for every other call."""
+    """A folder holding the rm stand-in of the second signal case, which the docstring describes, with
+    name the signal that it sends. It acts on the first regular file of TMPDIR whose name starts with
+    tmp. that it is given, and creates folder/signalled, empty, as the mark that makes it act once.
+    Its text for the name of that file is later and then ending. It runs rm for every other call."""
     real = shutil.which("rm", path=env["PATH"])
     if real is None:
         raise AssertionError("no rm on PATH")
@@ -937,7 +1235,7 @@ def git_log(folder: Path) -> list:
 
 def git_starts(log: Path) -> list:
     """The arguments of each run of git that git's trace2 log at log records, in order, without the
-    program name: every run of git writes a start line there, whatever path it is started by."""
+    program name."""
     starts = []
     for line in lines_of(log):
         fields = line.split(None, 3)
@@ -947,9 +1245,8 @@ def git_starts(log: Path) -> list:
 
 
 def last_line(err: str) -> str:
-    """The last line of err, the message of the failure that ended the run. The script's fail() and
-    the stand-in end each message with 1 LF and no CR, so the test fails, saying how err ends, when
-    err does not end with exactly 1 LF or its last line holds a CR."""
+    """The last line of err. The docstring paragraph of the last-line case states the texts on which
+    the test fails instead; it also fails when that line holds a CR in any place."""
     if not err.endswith("\n"):
         raise AssertionError(f"the run's standard error does not end with an LF: {err!r}")
     if err.endswith("\n\n"):
@@ -961,18 +1258,52 @@ def last_line(err: str) -> str:
 
 
 def printed_success(out: str) -> bool:
-    """Whether out holds the success message, whatever ends its line, since a run that prints it with
-    a CRLF, a lone CR or no line end has still printed it."""
+    """Whether out holds the success message without its final LF; the docstring paragraph of the
+    success-text case describes this helper."""
     return SUCCESS.rstrip("\n") in out
 
 
-def run_script(script: Path, env: dict, first_on_path: Path | None = None):
-    """Run the copy of the script with bash from its repository root, the folder from which the
-    workflow runs the script."""
+def run_script(script: Path, env: dict, first_on_path: Path | None = None, pass_fds: tuple = ()):
+    """Run the copy of the script as the docstring paragraph on how a ref case runs the real script
+    says, from the folder from which the workflow runs the script, with first_on_path, when given,
+    first on PATH, and return what run_bounded returns."""
     env = dict(env)
     if first_on_path is not None:
         env["PATH"] = str(first_on_path) + os.pathsep + env["PATH"]
-    return run_bounded(["bash", "--noprofile", "--norc", str(script)], env, script.parent.parent)
+    return run_bounded(["bash", "--noprofile", "--norc", str(script)], env, script.parent.parent, pass_fds=pass_fds)
+
+
+def broken_pipe() -> int:
+    """The write end of a new pipe whose read end is already closed, the pipe with no reader that the
+    docstring paragraph of the cleanup case describes. The caller closes it."""
+    read_end, write_end = os.pipe()
+    os.close(read_end)
+    return write_end
+
+
+def failing_printf(form: str, start: str, record: Path, broken: int | None) -> str:
+    """The value of BASH_FUNC_printf%% for a function of the cleanup case, which the docstring
+    describes, with the write that it refuses, or makes to a pipe with no reader, given as the call
+    with exactly 2 arguments, form and a text that starts with start: on each such call it first
+    appends the line printf refused to record. broken is None for the function that refuses the
+    write, or otherwise the descriptor of that pipe."""
+    failure = "return 3" if broken is None else f"builtin printf \"$@\" >&{broken}\nreturn"
+    return ("() { if [ \"$#\" -eq 2 ] && [ \"$1\" = " + shlex.quote(form) + " ]; then\n"
+            f"case \"$2\" in {shlex.quote(start)}*)\n"
+            f"builtin printf 'printf refused\\n' >> {shlex.quote(str(record))}\n"
+            f"{failure} ;;\nesac\nfi\nbuiltin printf \"$@\"\n}}")
+
+
+def dry_run_commit(fixture: "Fixture") -> str:
+    """The name of the 1 dry-run commit that a run that passed left in the object store of fixture."""
+    commits = [line.split() for line in fixture.git("cat-file", "--batch-all-objects",
+                                                    "--batch-check=%(objecttype) %(objectname)").splitlines()]
+    subjects = fixture.git("log", "--no-walk=unsorted", "--format=%H %s",
+                           *[object_name for kind, object_name in commits if kind == "commit"]).splitlines()
+    dry = [line.split()[0] for line in subjects if line.split(" ", 1)[1] == "Dry run: version 1.0.1"]
+    if len(dry) != 1:
+        raise AssertionError(f"the run did not leave exactly 1 dry-run commit: {subjects}")
+    return dry[0]
 
 
 CONCURRENT_COMMIT = """printf 'other\\n' >> "${other}/file"
@@ -980,17 +1311,12 @@ git -C "${other}" commit -q -am "Other worktree\""""
 FETCHED = """fetched="$(git -C "${other}" commit-tree -p refs/remotes/origin/main -m Fetched 'refs/remotes/origin/main^{tree}')"
 git -C "${other}" update-ref refs/remotes/origin/main "${fetched}\""""
 
-# (case, setup before the run, writes another worktree makes before the dry run adds its worktree,
-# writes made in the dry run's worktree once its HEAD is at the dry run's commit, before the git call
-# that put it there returns, with ${dry} naming that commit (the dry run's own writes, except in
-# cases 28 and 29), expected
-# outcome, the texts a failure must print, {dry} standing for the dry run's commit, {before} for the
-# before snapshot and {after} for the after one, and the refs whose line in the whole-repository
-# listing differs between the end of the setup and the end of the run, which the old
-# whole-repository hash compared, so the old hash failed the case exactly when that tuple is not
-# empty). A case expected to fail must print the sentence of the check it fails, SNAPSHOT_MESSAGE
-# when its texts hold BEFORE and LEAK_MESSAGE otherwise; one expected to fail closed must exit 1 with
-# its texts and need print neither.
+# (case, setup before the run, the first writes, the second writes, with ${dry} naming the dry run's
+# commit, expected outcome, the texts a failure must print, {dry} standing for the dry run's commit,
+# {before} for the before snapshot and {after} for the after one, and the refs whose line in the
+# whole-repository listing must differ): the docstring describes the writes of each point, the
+# outcomes and the listing. A case expected to fail prints SNAPSHOT_MESSAGE when its texts hold BEFORE
+# and LEAK_MESSAGE otherwise; one expected to fail closed need print neither.
 CASES = (
     ("01 the dry run alone", "", "", "", "pass", (), ()),
     ("02 a concurrent commit on a branch in another worktree", "", CONCURRENT_COMMIT, "", "pass", (),
@@ -1108,40 +1434,35 @@ CASES = (
     ("44 the dry run's worktree is attached to feature before the dry run makes its commit", "", "", "",
      "pass", (), ()),
 )
-# The writes made in the dry run's worktree once the dry run has read the parent of its commit, before
-# its git commit-tree runs, by case number, with ${wt} naming that worktree. Every other ref case makes
-# none.
+# The parent writes that the docstring describes, by case number, with ${wt} naming the dry run's
+# worktree.
 PARENT = {
     "43": 'git update-ref --no-deref HEAD refs/heads/feature\n'
           'test "$(git rev-parse --verify HEAD)" = "$(git rev-parse --verify refs/heads/feature)"',
 }
-# The late writes of the cases that make them, by case number: writes the dry run makes in its
-# worktree once the check of step 5, its last step before step 6, has passed, with ${dry} naming the
-# dry-run commit. Every other ref case makes no late writes.
+# The late writes that the docstring describes, by case number, with ${dry} naming the dry-run commit.
 LATE = {
     "32": "git tag -f v1.0.0 HEAD",
     "33": "git update-ref refs/keep/late HEAD",
     "39": 'git update-ref refs/keep/held "${dry}"\nchild="$(git commit-tree -p "${dry}" -m Later "${dry}^{tree}")"\n'
           'git update-ref --no-deref HEAD "${child}"\ntest "$(git rev-parse --verify HEAD)" = "${child}"',
 }
-# The writes made once the dry run has added its worktree, before it makes its commit, by case
-# number, with ${wt} naming that worktree. Every other ref case makes none.
+# The added writes that the docstring describes, by case number, with ${wt} naming the dry run's
+# worktree.
 ADDED = {
     "42": 'git -C "${wt}" update-ref --no-deref HEAD refs/heads/feature',
     "44": 'git -C "${wt}" symbolic-ref HEAD refs/heads/feature',
 }
-# The ref cases that must stop at the dry-run commit, and so must not reach the late point.
+# The ref cases that the docstring requires to reach only the first 4 points.
 STOP_AT_COMMIT = ("31",)
-# The ref cases that must stop at the move of the dry run's worktree to its commit, and so must reach
-# neither the point after that move nor the late point.
+# The ref cases that the docstring requires to reach only the first 3 points.
 STOP_AT_MOVE = ("43",)
 
 
 class Fixture:
-    """A throwaway repository whose commits hold a copy of the script and the stand-ins: main
-    checked out in the main worktree, feature 1 commit past the base, other checked out in a second
-    worktree, v1.0.0 lightweight at main, v0.9.0 annotated at the base, and refs/remotes/origin/main
-    at main."""
+    """The repository of a case, which the docstring paragraph on how a ref case runs the real script
+    describes, with main checked out in the main worktree, feature 1 commit past the base, v1.0.0 and
+    refs/remotes/origin/main at main, and v0.9.0 at the base."""
 
     def __init__(self, tmp: Path):
         self.tmp = tmp
@@ -1182,8 +1503,9 @@ class Fixture:
         return out
 
     def snapshot(self) -> str | None:
-        """The refs that step 6 compares, read from the main worktree in the format its failure
-        message prints, or None when HEAD resolves to no commit."""
+        """The refs that step 6 compares, read from the main worktree as the docstring paragraph on what
+        a case expected to fail must print says the test reads them, or None when HEAD resolves to no
+        commit."""
         code, ref, _ = run_bounded(["git", "symbolic-ref", "-q", "HEAD"], self.env, self.main)
         if code not in (0, 1):
             return None
@@ -1216,8 +1538,8 @@ class Fixture:
 class RefComparisonCases(unittest.TestCase):
     def run_case(self, number: str, setup: str, concurrent: str, own: str):
         """(fixture, exit code, stdout, stderr, dry commit, before snapshot, after snapshot, listing
-        before, listing after). The listing is git for-each-ref of the whole repository, taken by
-        the test after the case's setup and once the run has ended, and so are the snapshots."""
+        before, listing after), the snapshots and the listings that the docstring says the test reads
+        itself."""
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         fixture = Fixture(Path(tmp.name))
@@ -1249,10 +1571,9 @@ class RefComparisonCases(unittest.TestCase):
         return fixture, code, out, err, dry, before, fixture.snapshot(), listing_before, fixture.git("for-each-ref")
 
     def assert_dry_commit(self, name: str, fixture: Fixture, dry: str) -> None:
-        """The commit that the dry run's git commit-tree wrote is a child of base, the commit that
-        the HEAD of the dry run's worktree resolved to once the case's writes at that point had run,
-        with the dry run's identity, dates and message, and its tree is that of checked, the commit
-        the worktree was added at, with only the version bump and the Released line changed."""
+        """Assert what the docstring requires every ref case to show of dry, the commit that the dry
+        run's git commit-tree wrote, with base and checked the 2 commits that the git stand-in records
+        after and before the added writes."""
         checked = single_line(fixture.hooks / "checked")
         base = single_line(fixture.hooks / "base")
         tree = fixture.git("rev-parse", "--verify", f"{dry}^{{tree}}").strip()
@@ -1366,15 +1687,31 @@ for _case in CASES:
 # The line the script prints once it has read the version at HEAD, after the before snapshot, the
 # reads of the filter settings and the check of GIT_ATTR_SOURCE.
 VERSION_LINE = "release-dry-run: version 1.0.0 at HEAD"
-# The text of the exit cleanup's git worktree remove, the only git call that may follow the call that
-# fails a run, other than a call that runs in the same pipeline as it.
+# The text of the exit cleanup's git worktree remove, as a git wrapper records it.
 CLEANUP = " worktree remove --force "
+# The paragraph of exit codes that the docstring paragraph of the exit-status case says the case holds,
+# each run of whitespace read as 1 space.
+EXIT_CODES = ("Exit codes: 0 every step, gate, and assertion passed 1 something failed Any status other than 0 "
+              "and 1 means that something failed too: the script's own checks exit 1, but a command that fails "
+              "outside them ends the run with its own status, which set -e passes on, and a signal that ends the "
+              "run gives the status of that signal.")
+# The message with which the exit cleanup reports that git worktree remove did not remove the worktree.
+UNREGISTERED = "release-dry-run: the exit cleanup could not unregister the worktree "
+
+
+def recording_stand_in(folder: Path, tool: str, commands: str) -> None:
+    """Write folder/tool, a stand-in that appends its name and its arguments, joined by spaces, as a line
+    of folder/events and then runs commands."""
+    (folder / tool).write_text(f"#!/bin/sh\nprintf '{tool} %s\\n' \"$*\" >> {shlex.quote(str(folder / 'events'))}\n"
+                               + commands, encoding="utf-8")
+    (folder / tool).chmod(0o755)
 
 
 class FailClosedCases(unittest.TestCase):
     def assert_stops(self, code, out, err, message, reached_version):
-        """The run failed with exit 1, its last message starts with message, and it printed the version
-        line exactly when reached_version is true."""
+        """Assert the end of a failing run that the docstring paragraph of the fail-closed cases requires,
+        with message the start of its last line and reached_version whether it must print the version
+        line."""
         self.assertEqual((code, printed_success(out)), (1, False), f"exit {code}\n{out}{err}")
         self.assertTrue(last_line(err).startswith(message),
                         f"the run did not end with {message!r}\n{err}")
@@ -1382,10 +1719,10 @@ class FailClosedCases(unittest.TestCase):
                          f"the run {'did not reach' if reached_version else 'went on to'} the version line\n{out}{err}")
 
     def assert_ends_at(self, folder: Path, failing, partners: tuple = ()) -> None:
-        """The run did no work after the event that failed it, the first event that the wrappers in
-        folder recorded for which failing is true: every later event is a git call that holds the text
-        of one of partners, the calls that run in the same pipeline as the failing one, or of the exit
-        cleanup's git worktree remove, so no later step, no tool and no other python3 run."""
+        """Assert that nothing is recorded after the failing call or run other than what the docstring
+        paragraph of the fail-closed cases allows, with failing true of the event of that call or run,
+        the first such event that the wrappers in folder recorded, and partners the texts of the git
+        calls of its pipeline."""
         recorded = events(folder)
         index = next((number for number, event in enumerate(recorded) if failing(event)), None)
         self.assertIsNotNone(index, f"the wrappers recorded no event that fails the run: {recorded}")
@@ -1466,7 +1803,7 @@ class FailClosedCases(unittest.TestCase):
 
     def test_a_git_call_of_the_dry_run_commit_that_fails_fails(self):
         # (the argument refused, the number of such calls let through first, the message that must end
-        # the run): each git call that makes or reads the dry-run commit fails the run with exit 1.
+        # the run): the docstring paragraph of the fail-closed cases describes these refusals.
         for refused, after, message in (
                 ("-u", 0, "release-dry-run: could not stage the dry-run version bump"),
                 ("write-tree", 0, "release-dry-run: could not write the tree of the dry-run commit"),
@@ -1493,14 +1830,9 @@ class FailClosedCases(unittest.TestCase):
 
     def test_a_git_call_of_the_filter_settings_that_fails_fails(self):
         # (the argument refused, the number of such calls let through first, the exit status of the
-        # refusal, the message that must end the run, whether the run reaches the version line): each git
-        # call that lists the filter drivers, finds the info/attributes file, names the empty tree or reads
-        # the filter drivers that the attributes of the dry-run commit name, git ls-tree and the second git
-        # check-attr, fails the run with exit 1. The first git check-attr asks git to refuse a
-        # GIT_ATTR_SOURCE that names no tree; a refusal of it with the wrapper's message, at exit 128 or at
-        # another exit status, is not git's refusal of such a source, so it fails the run too. The calls of
-        # the pipeline that reads the drivers of the dry-run commit, git ls-tree and the second git
-        # check-attr, are each the other's partner, which may run on once the other is refused.
+        # refusal, the message that must end the run, whether the run reaches the version line, the
+        # partners of the call refused): the docstring paragraph of the fail-closed cases describes these
+        # refusals. The second git check-attr is the one of the pipeline with git ls-tree.
         drivers = "release-dry-run: could not read the filter drivers that the attributes of the dry-run commit "
         source = ("release-dry-run: git did not refuse a GIT_ATTR_SOURCE that names no tree as it refuses such "
                   "a source")
@@ -1525,46 +1857,47 @@ class FailClosedCases(unittest.TestCase):
                 self.assert_ends_at(wrapper, nth_call(refused, after + 1), partners)
                 self.assertEqual(temporary_files(fixture.tmp), [],
                                  "the run left the file of its check of GIT_ATTR_SOURCE, or its worktree, in TMPDIR")
-        # (the exit status, the standard error of the first git check-attr, byte for byte, the text of it
-        # that the run must print, as cat -v shows it): git's own message for the refusal of a
-        # GIT_ATTR_SOURCE that names no tree, at another exit status than 128, or at 128 with another line
-        # after it or before it, with a blank line after it or before it, without the newline that ends
-        # it, with a NUL byte after it, before it, inside it or before its newline, or with a carriage
-        # return or a space before its newline, is not that refusal either. A command substitution drops
-        # every NUL byte, so only a comparison of the bytes themselves fails the 4 NUL outcomes.
+        # (the exit status, the standard error of the first git check-attr, byte for byte, the whole
+        # standard error that the run must print before its message, as cat -v shows it): the docstring
+        # paragraph of the fail-closed cases lists these outcomes of git's own message. A command
+        # substitution drops every NUL byte, so only a comparison of the bytes themselves fails the 4 NUL
+        # outcomes.
         refusal = b"fatal: bad --attr-source or GIT_ATTR_SOURCE"
         shown = refusal.decode("ascii")
         for status, stderr, printed in (
-                (1, refusal + b"\n", shown), (128, refusal + b"\nerror: and another reason\n",
-                                              f"{shown}\nerror: and another reason"),
-                (128, b"error: an earlier reason\n" + refusal + b"\n", f"error: an earlier reason\n{shown}"),
-                (128, refusal + b"\n\n", shown), (128, b"\n" + refusal + b"\n", shown), (128, refusal, shown),
-                (128, refusal + b"\n\0", f"{shown}\n^@"), (128, b"\0" + refusal + b"\n", f"^@{shown}"),
+                (1, refusal + b"\n", f"{shown}\n"), (128, refusal + b"\nerror: and another reason\n",
+                                                     f"{shown}\nerror: and another reason\n"),
+                (128, b"error: an earlier reason\n" + refusal + b"\n", f"error: an earlier reason\n{shown}\n"),
+                (128, refusal + b"\n\n", f"{shown}\n\n"), (128, b"\n" + refusal + b"\n", f"\n{shown}\n"),
+                (128, refusal, f"{shown}\n"),
+                (128, refusal + b"\n\0", f"{shown}\n^@\n"), (128, b"\0" + refusal + b"\n", f"^@{shown}\n"),
                 (128, b"fatal: bad\0 --attr-source or GIT_ATTR_SOURCE\n",
-                 "fatal: bad^@ --attr-source or GIT_ATTR_SOURCE"),
-                (128, refusal + b"\0\n", f"{shown}^@"), (128, refusal + b"\r\n", f"{shown}^M"),
-                (128, refusal + b" \n", f"{shown} \n")):
+                 "fatal: bad^@ --attr-source or GIT_ATTR_SOURCE\n"),
+                (128, refusal + b"\0\n", f"{shown}^@\n"), (128, refusal + b"\r\n", f"{shown}^M\n"),
+                (128, refusal + b" \n", f"{shown} \n"),
+                (128, b"error: a reason in file.txt\n" + refusal + b"\n", f"error: a reason in file.txt\n{shown}\n"),
+                (128, refusal + b".\n\n", f"{shown}.\n\n"), (128, refusal + b" ... or another\n",
+                                                            f"{shown} ... or another\n"),
+                (128, refusal + b"\n.\n\n\n", f"{shown}\n.\n\n\n")):
             with self.subTest(status=status, stderr=stderr), tempfile.TemporaryDirectory() as name:
                 fixture = Fixture(Path(name))
                 wrapper = mimicking_git(fixture.tmp / "wrapper", fixture.env, status, stderr)
                 code, out, err = run_script(fixture.script, fixture.env, wrapper)
-                self.assertIn(printed, err)
-                self.assert_stops(code, out, err, f"{source}, so the dry run cannot show that git reads that "
-                                  f"variable (git check-attr exit {status})", False)
+                message = (f"{source}, so the dry run cannot show that git reads that variable (git check-attr exit "
+                           f"{status})")
+                self.assertEqual(err, f"{printed}{message}\n", "the run did not print exactly that standard error, "
+                                 "as cat -v shows it, and then its message")
+                self.assert_stops(code, out, err, message, False)
                 self.assert_ends_at(wrapper, attribute_source_check)
                 self.assertEqual(temporary_files(fixture.tmp), [],
                                  "the run left the file of its check of GIT_ATTR_SOURCE in TMPDIR")
 
     def test_the_attribute_source_check_runs_in_the_c_locale(self):
-        # The caller's environment names a locale other than C, in which a git with a translation of its
-        # messages would translate its refusal; the check must still run with LC_ALL set to C, and the
-        # run must pass. Once the script has removed the file of its check, the wrapper makes a file
-        # under that name, as another process that mktemp gives the name would, and the run must leave
-        # that file in place, so the script must clear the name of the file it has removed.
+        # The docstring describes this case: the caller's locale, the git wrapper and what the run must do.
         self.run_in_the_c_locale("\n")
 
     def run_in_the_c_locale(self, ending: str) -> None:
-        """The locale case, with a wrapper that ends the line of each file it makes later with ending."""
+        """The locale case, which the docstring describes, with ending passed to locale_recording_git."""
         with tempfile.TemporaryDirectory() as name:
             fixture = Fixture(Path(name))
             env = {key: value for key, value in fixture.env.items() if key != "LC_ALL"}
@@ -1601,8 +1934,7 @@ class FailClosedCases(unittest.TestCase):
                                 and event.endswith(" .git/info/attributes"))
 
     def test_a_git_that_ignores_the_attribute_source_fails(self):
-        # A git wrapper, first on PATH, removes GIT_ATTR_SOURCE from the environment of every call, as a
-        # git that does not read it would ignore it.
+        # The docstring paragraph of the fail-closed cases describes the git wrapper of this case.
         with tempfile.TemporaryDirectory() as name:
             fixture = Fixture(Path(name))
             wrapper = ignoring_git(fixture.tmp / "ignoring", fixture.env)
@@ -1613,13 +1945,10 @@ class FailClosedCases(unittest.TestCase):
                              "the run left the file of its check of GIT_ATTR_SOURCE in TMPDIR")
 
     def test_a_tool_of_the_attribute_source_check_that_fails_fails(self):
-        # (the tool that a stand-in, first on PATH, replaces, the stand-in's commands, the message that must
-        # end the run, whether the check's git call runs, whether the run must leave no entry that mktemp
-        # names in TMPDIR): a mktemp that fails; a mktemp that names a file in a folder that does not
-        # exist, so that the redirection of standard error to it fails, git does not run and cmp cannot
-        # read the file; a cmp that cannot compare, which exits 2; and an rm that cannot remove the file
-        # each fail the run with exit 1 and the script's message, before its read of the version. The rm
-        # stand-in removes nothing, so that run leaves the file.
+        # The docstring paragraph of the fail-closed cases describes the stand-ins of this case and what
+        # each run must do. (the tool that a stand-in replaces, the stand-in's commands, the message that
+        # must end the run, whether the check's git call runs, whether the run must leave no entry that
+        # mktemp names in TMPDIR)
         compare = ("release-dry-run: could not compare the standard error of the check of GIT_ATTR_SOURCE with "
                    "git's message (cmp exit 2)")
         for tool, commands, message, checked, clean in (
@@ -1627,6 +1956,16 @@ class FailClosedCases(unittest.TestCase):
                  "the check of GIT_ATTR_SOURCE", False, True),
                 ("mktemp", "printf '%s\\n' \"${TMPDIR}/missing/stderr\"\n", compare, False, True),
                 ("cmp", "cat > /dev/null\nexit 2\n", compare, True, True),
+                ("cat", "exit 2\n", "release-dry-run: could not read the standard error of the check of "
+                 "GIT_ATTR_SOURCE to show it (cat exit 2)", True, True),
+                ("cat", "printf 'cat: a.b: a reason.\\n'\nexit 2\n", "release-dry-run: could not read the standard "
+                 "error of the check of GIT_ATTR_SOURCE to show it (cat exit 2)", True, True),
+                ("cat", "exit 10\n", "release-dry-run: could not read the standard error of the check of "
+                 "GIT_ATTR_SOURCE to show it (cat exit 10)", True, True),
+                ("cat", "exit 126\n", "release-dry-run: could not read the standard error of the check of "
+                 "GIT_ATTR_SOURCE to show it (cat exit 126)", True, True),
+                ("cat", "exit 130\n", "release-dry-run: could not read the standard error of the check of "
+                 "GIT_ATTR_SOURCE to show it (cat exit 130)", True, True),
                 ("rm", "exit 1\n", "release-dry-run: could not remove the temporary file ", True, False)):
             with self.subTest(tool=tool, commands=commands), tempfile.TemporaryDirectory() as name:
                 fixture = Fixture(Path(name))
@@ -1642,15 +1981,635 @@ class FailClosedCases(unittest.TestCase):
                     self.assertEqual(temporary_files(fixture.tmp), [],
                                      "the run left the file of its check of GIT_ATTR_SOURCE in TMPDIR")
 
+    def test_a_write_of_the_attribute_source_check_that_fails_fails(self):
+        # The docstring describes this case: the function imported in place of bash's printf, the 2 writes
+        # that it refuses and what each run must do. (the pattern of the first argument of the call
+        # refused, the number of the call with such a first argument that is refused, counted from 1, the
+        # message that must end the run)
+        writes = (
+            (shlex.quote("fatal: bad --attr-source or GIT_ATTR_SOURCE\\n"), 1,
+             "release-dry-run: could not write git's message for cmp to compare with the standard error of the "
+             "check of GIT_ATTR_SOURCE (printf exit 3)"),
+            ("'.'*", 2, "release-dry-run: could not write the mark that ends what cat read of the standard error of "
+             "the check of GIT_ATTR_SOURCE (printf exit 3)"),
+        )
+        for pattern, nth, message in writes:
+            with self.subTest(pattern=pattern, nth=nth), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                count = shlex.quote(str(wrapper / "matches"))
+                record = wrapper / "refused-writes"
+                env = dict(fixture.env)
+                env["BASH_FUNC_printf%%"] = (
+                    f"() {{ case \"${{1-}}\" in {pattern})\n"
+                    f"builtin printf x >> {count}\n"
+                    f"if [ \"$(wc -c < {count})\" -eq {nth} ]; then\n"
+                    f"builtin printf 'printf refused\\n' >> {shlex.quote(str(record))}\n"
+                    "return 3\nfi ;;\nesac\nbuiltin printf \"$@\"\n}")
+                code, out, err = run_script(fixture.script, env, wrapper)
+                self.assertEqual(last_line(err), message, f"the run did not end with {message!r}\n{err}")
+                self.assert_stops(code, out, err, message, False)
+                self.assertNotIn("(cat exit ", err)
+                self.assertNotIn("(cmp exit ", err)
+                self.assertNotIn("git did not refuse", err)
+                self.assertEqual(lines_of(record) if record.exists() else [],
+                                 ["printf refused"], "the function did not refuse that write once")
+                self.assert_ends_at(wrapper, attribute_source_check)
+                self.assertEqual(temporary_files(fixture.tmp), [],
+                                 "the run left the file of its check of GIT_ATTR_SOURCE in TMPDIR")
+
+    def test_a_dirname_that_fails_fails(self):
+        # The docstring describes this case: the dirname stand-in and what the run must do.
+        real = shutil.which("dirname", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real, "no dirname on PATH")
+        with tempfile.TemporaryDirectory() as name:
+            fixture = Fixture(Path(name))
+            wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+            recording_stand_in(wrapper, "dirname", f"{shlex.quote(real)} \"$@\" || exit 3\nexit 2\n")
+            code, out, err = run_script(fixture.script, fixture.env, wrapper)
+            message = "release-dry-run: could not find the folder that holds the script"
+            self.assert_stops(code, out, err, message, False)
+            self.assertEqual(last_line(err), message, f"the run did not end with exactly that message\n{err}")
+            self.assertEqual(events(wrapper), [f"dirname {fixture.script}"],
+                             "the run did not stop at its first run of dirname, before any git call")
+
+    def test_an_exit_cleanup_that_cannot_unregister_the_worktree_fails(self):
+        # The docstring describes this case: the git wrapper, the 3 states of the run, the 3 writes of the
+        # cleanup's message in each state, in the order of these loops, and what each run must do.
+        for cut_status in (None, 2, 143):
+            for write in ("made", "refused", "broken"):
+                with self.subTest(cut_status=cut_status, write=write), tempfile.TemporaryDirectory() as name:
+                    fixture = Fixture(Path(name))
+                    wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env, "remove")
+                    if cut_status is not None:
+                        recording_stand_in(wrapper, "cut",
+                                           f"printf 'cut: the stand-in cannot read it\\n' >&2\nexit {cut_status}\n")
+                    env = dict(fixture.env)
+                    refused_writes = wrapper / "refused-writes"
+                    broken = broken_pipe() if write == "broken" else None
+                    try:
+                        if write != "made":
+                            env["BASH_FUNC_printf%%"] = failing_printf(
+                                "%s", "release-dry-run: the exit cleanup could not ", refused_writes, broken)
+                        code, out, err = run_script(fixture.script, env, wrapper, () if broken is None else (broken,))
+                    finally:
+                        if broken is not None:
+                            os.close(broken)
+                    self.assertEqual(sum("remove" in call.split() for call in git_log(wrapper)), 1,
+                                     "the exit cleanup did not run git worktree remove once")
+                    self.assertEqual((code, printed_success(out)) if cut_status else (code, SUCCESS in out),
+                                     (cut_status, False) if cut_status else (1, True),
+                                     f"exit {code}\n{out}{err}")
+                    if cut_status:
+                        self.assertIn("cut: the stand-in cannot read it", err)
+                    listed = [line.split(" ", 1)[1] for line in
+                              fixture.git("worktree", "list", "--porcelain").splitlines() if line.startswith("worktree ")]
+                    known = (os.path.realpath(fixture.main), os.path.realpath(fixture.other))
+                    left = [path for path in listed if os.path.realpath(path) not in known]
+                    self.assertEqual(len(left), 1, f"the run did not leave the registration of its worktree: {listed}")
+                    self.assertEqual(lines_of(refused_writes) if refused_writes.exists()
+                                     else [], [] if write == "made" else ["printf refused"],
+                                     "the function did not refuse the write of the cleanup's message once")
+                    if write != "made":
+                        self.assertNotIn(UNREGISTERED, err)
+                    else:
+                        last = last_line(err)
+                        suffix = f" from {fixture.main}"
+                        self.assertTrue(last.startswith(UNREGISTERED) and last.endswith(suffix),
+                                        f"the run did not end with the cleanup's message\n{err}")
+                        self.assertEqual(os.path.realpath(last[len(UNREGISTERED):-len(suffix)]),
+                                         os.path.realpath(left[0]),
+                                         "the cleanup's message does not name the worktree whose registration is left")
+                    self.assert_ends_at(wrapper, (lambda event: event.startswith("cut ")) if cut_status
+                                        else nth_call("remove", 1))
+
+    def test_a_check_whose_message_cannot_be_written_still_exits_1(self):
+        # The docstring describes this case: the check that fails in each run, the write of the function
+        # imported in place of bash's printf and what the run must still do. (what fails, the argument that
+        # the git wrapper refuses, or None, the form and the start of the text of that write, the start of
+        # the last line of the run, whether the run reaches the version line)
+        checks = (
+            ("fail", "--get-regexp", "release-dry-run: %s\\n", "could not list the filter drivers ",
+             "wrapper: refused --get-regexp", False),
+            ("snapshot", "refs/tags", "%s\\n", "wrapper: refused refs/tags",
+             "release-dry-run: could not list the tags and notes of ", False),
+            ("leak check", "--contains", "%s\\n", "wrapper: refused --contains",
+             "release-dry-run: could not list the refs of ", True),
+            ("warning", None, "%s", "warning: ignoring ref with broken name ",
+             "release-dry-run: git wrote other text than the listing of the refs of ", True),
+            ("attribute source", None, "%s\\n", "mimic: another message",
+             "release-dry-run: git did not refuse a GIT_ATTR_SOURCE that names no tree ", False),
+            ("probe", None, "%s\\n", "python3: the probe fails",
+             "release-dry-run: tools/skill-release-date.py is unavailable or broken (probe exit 2)", True),
+        )
+        real_python = shutil.which("python3", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real_python, "no python3 on PATH")
+        for check, refused, form, start, last, reached_version in checks:
+            writes = ("refused", "broken") + (("refused with set -e kept",) if check == "snapshot" else ())
+            for write in writes:
+                with self.subTest(check=check, write=write), tempfile.TemporaryDirectory() as name:
+                    fixture = Fixture(Path(name))
+                    folder = fixture.tmp / "wrapper"
+                    if check == "attribute source":
+                        wrapper = mimicking_git(folder, fixture.env, 128, b"mimic: another message\n")
+                    else:
+                        wrapper = refusing_git(folder, fixture.env, refused)
+                    if check == "warning":
+                        head = fixture.git("rev-parse", "HEAD").strip()
+                        (fixture.main / ".git" / "refs" / "heads" / "bad..name").write_text(head + "\n", encoding="ascii")
+                    if check == "probe":
+                        (wrapper / "python3").write_text(
+                            "#!/bin/sh\n"
+                            f"printf 'python3 %s\\n' \"$*\" >> {shlex.quote(str(wrapper / 'events'))}\n"
+                            "case \"$*\" in *'skill-release-date-client.py baseline'*)\n"
+                            "  printf 'python3: the probe fails\\n' >&2\n  exit 2 ;;\nesac\n"
+                            f"exec {shlex.quote(real_python)} \"$@\"\n", encoding="utf-8")
+                    record = fixture.tmp / "refused-writes"
+                    broken = broken_pipe() if write == "broken" else None
+                    try:
+                        env = dict(fixture.env, **{"BASH_FUNC_printf%%": failing_printf(form, start, record, broken)})
+                        if write == "refused with set -e kept":
+                            startup = fixture.tmp / "startup"
+                            startup.write_text("shopt -s inherit_errexit\n", encoding="utf-8")
+                            env["BASH_ENV"] = str(startup)
+                        code, out, err = run_script(fixture.script, env, wrapper, () if broken is None else (broken,))
+                    finally:
+                        if broken is not None:
+                            os.close(broken)
+                    self.assertEqual((code, printed_success(out)), (1, False), f"exit {code}\n{out}{err}")
+                    self.assertTrue(last_line(err).startswith(last), f"the run did not end with {last!r}\n{err}")
+                    self.assertNotIn(start, err, "the text whose write the function refused is on standard error")
+                    self.assertEqual(VERSION_LINE in out, reached_version, f"{out}{err}")
+                    self.assertEqual(lines_of(record) if record.exists() else [],
+                                     ["printf refused"], "the function did not refuse that write once")
+
+    def test_a_worktree_add_that_fails_unregisters_nothing(self):
+        # The docstring describes this case: the git wrapper and what the run must do.
+        with tempfile.TemporaryDirectory() as name:
+            fixture = Fixture(Path(name))
+            wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env, "--detach")
+            code, out, err = run_script(fixture.script, fixture.env, wrapper)
+            self.assertEqual((code, printed_success(out)), (128, False), f"exit {code}\n{out}{err}")
+            self.assertIn(VERSION_LINE, out)
+            self.assertEqual(last_line(err), "wrapper: refused --detach", f"the run did not end at that refusal\n{err}")
+            self.assertNotIn(UNREGISTERED, err)
+            self.assertEqual([call for call in git_log(wrapper) if "remove" in call.split()], [],
+                             "the exit cleanup ran git worktree remove for a worktree that git worktree add did not add")
+            listed = [line.split(" ", 1)[1] for line in fixture.git("worktree", "list", "--porcelain").splitlines()
+                      if line.startswith("worktree ")]
+            known = (os.path.realpath(fixture.main), os.path.realpath(fixture.other))
+            self.assertEqual([path for path in listed if os.path.realpath(path) not in known], [],
+                             f"a worktree other than those of the fixture is registered: {listed}")
+            self.assertEqual(temporary_files(fixture.tmp), [], "the run left the folder of its worktree in TMPDIR")
+            self.assert_ends_at(wrapper, nth_call("--detach", 1))
+
+    def test_a_command_that_fails_outside_the_checks_ends_the_run_with_its_status(self):
+        # The docstring describes this case: the cut stand-in, what the run must do and the paragraph of
+        # exit codes that the header must hold.
+        last = paragraphs(header_text(DRY_RUN.read_text(encoding="utf-8")))[-1]
+        self.assertEqual(last, EXIT_CODES, f"the last paragraph of the header is not that of the exit codes, "
+                         f"{EXIT_CODES!r}, but {last!r}")
+        with tempfile.TemporaryDirectory() as name:
+            fixture = Fixture(Path(name))
+            wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+            recording_stand_in(wrapper, "cut", "printf 'cut: the stand-in cannot read it\\n' >&2\nexit 2\n")
+            code, out, err = run_script(fixture.script, fixture.env, wrapper)
+            self.assertEqual((code, printed_success(out)), (2, False), f"exit {code}\n{out}{err}")
+            self.assertIn(VERSION_LINE, out)
+            self.assertEqual(last_line(err), "cut: the stand-in cannot read it",
+                             f"the run did not end at the failing cut\n{err}")
+            self.assert_ends_at(wrapper, lambda event: event.startswith("cut "))
+
+    def test_a_grep_that_cannot_search_for_an_absent_text_fails(self):
+        # The docstring describes this case; ABSENT_SEARCHES gives the fields of each search.
+        real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real, "no grep on PATH")
+        for text, _, path, _ in ABSENT_SEARCHES:
+            with self.subTest(text=text, path=path), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                (wrapper / "grep").write_text(
+                    "#!/bin/sh\n"
+                    f"printf 'grep %s\\n' \"$*\" >> {shlex.quote(str(wrapper / 'events'))}\n"
+                    "text=no\n"
+                    "file=no\n"
+                    "for arg in \"$@\"; do\n"
+                    f"  if [ \"${{arg}}\" = {shlex.quote(text)} ]; then text=yes; fi\n"
+                    f"  if [ \"${{arg}}\" = {shlex.quote(path)} ]; then file=yes; fi\n"
+                    "done\n"
+                    "if [ \"${text}\" = yes ] && [ \"${file}\" = yes ]; then\n"
+                    f"  printf 'grep: %s: the stand-in cannot read it\\n' {shlex.quote(path)} >&2\n"
+                    "  exit 2\n"
+                    "fi\n"
+                    f"exec {shlex.quote(real)} \"$@\"\n", encoding="utf-8")
+                (wrapper / "grep").chmod(0o755)
+                code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                self.assertIn(f"grep: {path}: the stand-in cannot read it", err)
+                self.assert_stops(code, out, err, f"release-dry-run: could not search {path} for a text that must "
+                                  "be absent from it (grep exit 2)", True)
+                self.assert_ends_at(wrapper, lambda event: event.startswith("grep ")
+                                    and event.endswith(f" {text} {path}"))
+
+    def test_a_text_that_must_be_absent_and_is_found_fails(self):
+        # The docstring describes this case; ABSENT_SEARCHES gives the fields of each search.
+        real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real, "no grep on PATH")
+        for text, planted, path, message in ABSENT_SEARCHES:
+            with self.subTest(text=text, path=path), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                planted_in = wrapper / "planted"
+                (wrapper / "grep").write_text(
+                    "#!/bin/sh\n"
+                    f"printf 'grep %s\\n' \"$*\" >> {shlex.quote(str(wrapper / 'events'))}\n"
+                    "text=no\n"
+                    "file=no\n"
+                    "for arg in \"$@\"; do\n"
+                    f"  if [ \"${{arg}}\" = {shlex.quote(text)} ]; then text=yes; fi\n"
+                    f"  if [ \"${{arg}}\" = {shlex.quote(path)} ]; then file=yes; fi\n"
+                    "done\n"
+                    "if [ \"${text}\" = yes ] && [ \"${file}\" = yes ]; then\n"
+                    f"  printf '\\n%s\\n' {shlex.quote(planted)} >> {shlex.quote(path)} || exit 3\n"
+                    f"  printf '%s\\n' {shlex.quote(path)} >> {shlex.quote(str(planted_in))}\n"
+                    "fi\n"
+                    f"exec {shlex.quote(real)} \"$@\"\n", encoding="utf-8")
+                (wrapper / "grep").chmod(0o755)
+                code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                self.assertEqual(lines_of(planted_in) if planted_in.exists() else [],
+                                 [path], "the stand-in did not plant the text in that file once")
+                self.assert_stops(code, out, err, f"release-dry-run: {message}", True)
+                self.assertEqual(last_line(err), f"release-dry-run: {message}",
+                                 f"the run did not end with exactly the message of that search\n{err}")
+                self.assert_ends_at(wrapper, lambda event: event.startswith("grep ")
+                                    and event.endswith(f" {text} {path}"))
+
+    def test_a_text_that_must_be_present_and_is_missing_fails(self):
+        # The docstring describes this case: the grep stand-in and what each run must do.
+        real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real, "no grep on PATH")
+        for text, path in PRESENT_SEARCHES:
+            with self.subTest(text=text, path=path), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                removed_from = wrapper / "removed"
+                left = shlex.quote(str(wrapper / "left"))
+                (wrapper / "grep").write_text(
+                    "#!/bin/sh\n"
+                    f"printf 'grep %s\\n' \"$*\" >> {shlex.quote(str(wrapper / 'events'))}\n"
+                    f"if [ \"$#\" -eq 3 ] && [ \"$1\" = -q ] && [ \"$2\" = {shlex.quote(text)} ] "
+                    f"&& [ \"$3\" = {shlex.quote(path)} ]; then\n"
+                    f"  {shlex.quote(real)} -q -e \"$2\" \"$3\" || exit 3\n"
+                    f"  {shlex.quote(real)} -v -e \"$2\" \"$3\" > {left} || [ \"$?\" -eq 1 ] || exit 3\n"
+                    f"  cat {left} > \"$3\" || exit 3\n"
+                    f"  if {shlex.quote(real)} -q -e \"$2\" \"$3\"; then exit 3; fi\n"
+                    f"  printf '%s\\n' \"$3\" >> {shlex.quote(str(removed_from))}\n"
+                    "fi\n"
+                    f"exec {shlex.quote(real)} \"$@\"\n", encoding="utf-8")
+                (wrapper / "grep").chmod(0o755)
+                code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                self.assertEqual(lines_of(removed_from) if removed_from.exists() else [],
+                                 [path], "the stand-in did not remove the text from that file once")
+                message = f"release-dry-run: expected {path} to contain: {text}"
+                self.assert_stops(code, out, err, message, True)
+                self.assertEqual(last_line(err), message,
+                                 f"the run did not end with exactly the message of that search\n{err}")
+                self.assert_ends_at(wrapper, lambda event: event == f"grep -q {text} {path}")
+
+    def test_a_grep_that_cannot_search_for_a_present_text_fails(self):
+        # The docstring describes this case: the grep stand-in and what each run must do.
+        real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real, "no grep on PATH")
+        for text, path in PRESENT_SEARCHES:
+            with self.subTest(text=text, path=path), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                (wrapper / "grep").write_text(
+                    "#!/bin/sh\n"
+                    f"printf 'grep %s\\n' \"$*\" >> {shlex.quote(str(wrapper / 'events'))}\n"
+                    f"if [ \"$#\" -eq 3 ] && [ \"$1\" = -q ] && [ \"$2\" = {shlex.quote(text)} ] "
+                    f"&& [ \"$3\" = {shlex.quote(path)} ]; then\n"
+                    "  printf 'grep: %s: the stand-in cannot read it\\n' \"$3\" >&2\n"
+                    "  exit 2\n"
+                    "fi\n"
+                    f"exec {shlex.quote(real)} \"$@\"\n", encoding="utf-8")
+                (wrapper / "grep").chmod(0o755)
+                code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                self.assertIn(f"grep: {path}: the stand-in cannot read it", err)
+                message = f"release-dry-run: expected {path} to contain: {text}"
+                self.assert_stops(code, out, err, message, True)
+                self.assertEqual(last_line(err), message,
+                                 f"the run did not end with exactly the message of that search\n{err}")
+                self.assert_ends_at(wrapper, lambda event: event == f"grep -q {text} {path}")
+
+    def test_a_sitemap_entry_that_is_missing_or_not_stamped_fails(self):
+        # The docstring describes this case: the 4 searches of site/sitemap.xml, the grep stand-in and what
+        # each run must do.
+        real = shutil.which("grep", path=os.environ.get("PATH", os.defpath))
+        self.assertIsNotNone(real, "no grep on PATH")
+        pages = ("install", "verify")
+
+        def sitemap(dates: dict) -> str:
+            return "".join(f"<loc>https://cleanlanguage.ai/{page}/</loc>\n<lastmod>{dates[page]}</lastmod>\n"
+                           for page in pages if page in dates)
+        stamped = sitemap({page: DRY_DATE for page in pages})
+        lastmod = f"grep -q <lastmod>{DRY_DATE}</lastmod>"
+        for page in pages:
+            for part in ("entry", "lastmod"):
+                with self.subTest(page=page, part=part), tempfile.TemporaryDirectory() as name:
+                    fixture = Fixture(Path(name))
+                    wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                    loc = f"<loc>https://cleanlanguage.ai/{page}/</loc>"
+                    dates = {other: DRY_DATE for other in pages if other != page}
+                    if part == "lastmod":
+                        dates[page] = "2020-01-01"
+                    (wrapper / "stamped").write_text(stamped, encoding="utf-8")
+                    (wrapper / "changed").write_text(sitemap(dates), encoding="utf-8")
+                    changed_in = wrapper / "changed-in"
+                    (wrapper / "grep").write_text(
+                        "#!/bin/sh\n"
+                        f"printf 'grep %s\\n' \"$*\" >> {shlex.quote(str(wrapper / 'events'))}\n"
+                        f"if [ \"$#\" -eq 3 ] && [ \"$1\" = -A1 ] && [ \"$2\" = {shlex.quote(loc)} ] "
+                        "&& [ \"$3\" = site/sitemap.xml ]; then\n"
+                        f"  cmp -s {shlex.quote(str(wrapper / 'stamped'))} \"$3\" || exit 3\n"
+                        f"  cat {shlex.quote(str(wrapper / 'changed'))} > \"$3\" || exit 3\n"
+                        f"  printf '%s\\n' \"$3\" >> {shlex.quote(str(changed_in))}\n"
+                        "fi\n"
+                        f"exec {shlex.quote(real)} \"$@\"\n", encoding="utf-8")
+                    (wrapper / "grep").chmod(0o755)
+                    code, out, err = run_script(fixture.script, fixture.env, wrapper)
+                    self.assertEqual(lines_of(changed_in) if changed_in.exists() else [],
+                                     ["site/sitemap.xml"], "the stand-in did not rewrite the stamped sitemap once")
+                    message = f"release-dry-run: the sitemap lastmod for /{page}/ was not stamped to {DRY_DATE}"
+                    self.assert_stops(code, out, err, message, True)
+                    self.assertEqual(last_line(err), message,
+                                     f"the run did not end with exactly the message of that page\n{err}")
+                    read = [False]
+
+                    def failing(event: str) -> bool:
+                        if read[0]:
+                            return event == lastmod
+                        read[0] = event == f"grep -A1 {loc} site/sitemap.xml"
+                        return read[0] and part == "entry"
+                    self.assert_ends_at(wrapper, failing)
+
+
+# The 2 functions of step 4 whose calls the call case reads.
+CHECKED_FUNCTIONS = ("assert_contains", "assert_lacks")
+# A name of 1 of those functions as a whole word, in a line of bash's printing of the script.
+NAMED = re.compile(r"\bassert_(?:contains|lacks)\b")
+# A here-document operator, which bash prints with its body on the lines after it, ended by a line that
+# holds only its delimiter; a here-string operator, <<<, is not one.
+HERE_DOCUMENT = re.compile(r"(?<!<)<<(?!<)(-?)\s*\\?(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
+# A variable named in braces, the only expansion that the call case writes out.
+BRACED = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+# Any other expansion: a variable not in braces, a special parameter, a command substitution, an
+# arithmetic expansion, a quoting of $'...' or $"..." form, or a backtick.
+OTHER_EXPANSION = re.compile(r"\$[{(\w'\"@*#?!$-]|`")
+# The header of a for loop over a list of words, as bash prints it.
+LOOP_HEADER = re.compile(r"for ([A-Za-z_][A-Za-z0-9_]*) in (.*);")
+# The characters of a shell operator, which no word of a call that the case reads may be made of.
+OPERATOR_CHARACTERS = frozenset("();<>|&")
+
+
+class UnreadCall(Exception):
+    """A text of the script that the call case cannot read as a call that it can write out."""
+
+
+def canonical_script(script: Path) -> list:
+    """The lines of the printing of the script's text that the docstring paragraph of the call case
+    describes, each indented 4 spaces for each compound command around it. The read of bash -n that
+    comes first keeps the text from ending that function before its end, and the bash that prints it
+    must define no other function. Each of the 2 bash processes runs through run_bounded, with the
+    environment that environment gives, but with the PATH that that paragraph names."""
+    bash = shutil.which("bash", path=os.environ.get("PATH", os.defpath))
+    if bash is None:
+        raise UnreadCall("no bash on PATH")
+    with tempfile.TemporaryDirectory() as name:
+        env = dict(environment(Path(name)), PATH=name)
+        code, _, err = run_bounded([bash, "--norc", "--noprofile", "-n", str(script)], env, Path(name))
+        if code != 0 or err:
+            raise UnreadCall(f"bash -n did not read {script} cleanly (exit {code}): {err}")
+        program = 'eval "__script_body () {\n$1\n}" || exit 3\ndeclare -F\ndeclare -f __script_body\n'
+        code, out, err = run_bounded([bash, "--norc", "--noprofile", "-r", "-c", program, "bash",
+                                      script.read_text(encoding="utf-8")], env, Path(name))
+    lines = out.splitlines()
+    expected_start = ["declare -f __script_body", "__script_body () ", "{ "]
+    if code != 0 or err or lines[:3] != expected_start or lines[-1] != "}":
+        raise UnreadCall(f"bash did not print {script} as the body of 1 function (exit {code}): "
+                         f"{err}{out[:200]}")
+    return lines[1:]
+
+
+def call_words(line: str) -> list:
+    """The words of 1 call that bash prints on line, quotes removed, or UnreadCall when the line holds an
+    unclosed quote, another command, a redirection or an operator, other than the ; that ends it."""
+    lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    try:
+        words = list(lexer)
+    except ValueError as error:
+        raise UnreadCall(f"cannot split {line!r} into words: {error}") from None
+    if words and words[-1] == ";":
+        words.pop()
+    if any(word and set(word) <= OPERATOR_CHARACTERS for word in words):
+        raise UnreadCall(f"{line!r} holds an operator or a redirection, not 1 call alone")
+    return words
+
+
+def written_out(word: str, values: dict) -> str:
+    """word written out with values, the value of each variable by name, or UnreadCall, as the
+    docstring paragraph of the call case states; a variable that values lacks raises UnreadCall too."""
+    if OTHER_EXPANSION.search(BRACED.sub("", word)):
+        raise UnreadCall(f"the word {word!r} holds an expansion that the call case does not write out")
+    missing = [name for name in BRACED.findall(word) if name not in values]
+    if missing:
+        raise UnreadCall(f"the word {word!r} names {', '.join(missing)}, whose value the call case does not hold")
+    return BRACED.sub(lambda match: values[match.group(1)], word)
+
+
+def script_calls(lines: list) -> dict:
+    """{function name: the words that follow it in each of its calls, written out with SCRIPT_VALUES and
+    the words of each for loop around the call, in the order in which a run reaches them}, read from
+    canonical_script's lines. Each line that names 1 of CHECKED_FUNCTIONS must keep the rule that the
+    docstring paragraph of the call case states for such a line, or raises UnreadCall rather than being
+    passed over."""
+    body = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        body.append((index, len(line) - len(line.lstrip(" ")), line.strip()))
+        index += 1
+        for dash, _, delimiter in HERE_DOCUMENT.findall(line):
+            while index < len(lines) and (lines[index].lstrip("\t") if dash else lines[index]) != delimiter:
+                index += 1
+            if index == len(lines):
+                raise UnreadCall(f"the here-document that {delimiter} ends has no end")
+            index += 1
+    definitions = dict.fromkeys(CHECKED_FUNCTIONS, 0)
+    top = []
+    loops = {}
+    for position, (index, indent, text) in enumerate(body):
+        if not NAMED.search(text):
+            continue
+        words = text.split()
+        if len(words) == 3 and words[0] == "function" and words[1] in CHECKED_FUNCTIONS and words[2] == "()":
+            definitions[words[1]] += 1
+            continue
+        if words[0] not in CHECKED_FUNCTIONS or indent < 4 or indent % 4:
+            raise UnreadCall(f"line {index + 1} of bash's printing of the script names "
+                             f"{NAMED.search(text).group()} other than as a call alone or its definition: {text}")
+        children = top
+        for header in enclosing_loops(body, position, indent):
+            if header not in loops:
+                header_text = body[header][2]
+                variable, listed = LOOP_HEADER.fullmatch(header_text).groups()
+                loop_words = call_words(listed)
+                if any(OTHER_EXPANSION.search(word) or set(word) & set("*?[") for word in loop_words):
+                    raise UnreadCall(f"the for loop {header_text!r} runs over words that the call case does "
+                                     "not write out")
+                loops[header] = (variable, loop_words, [])
+                children.append(("loop", loops[header]))
+            children = loops[header][2]
+        children.append(("call", (words[0], call_words(text)[1:])))
+    for name, count in definitions.items():
+        if count != 1:
+            raise UnreadCall(f"bash's printing of the script defines {name} {count} times, not once")
+    calls = {name: [] for name in CHECKED_FUNCTIONS}
+
+    def expand(items: list, values: dict) -> None:
+        for kind, item in items:
+            if kind == "call":
+                calls[item[0]].append(tuple(written_out(word, values) for word in item[1]))
+            else:
+                variable, loop_words, inner = item
+                for word in loop_words:
+                    expand(inner, dict(values, **{variable: word}))
+
+    expand(top, SCRIPT_VALUES)
+    return calls
+
+
+def enclosing_loops(body: list, position: int, indent: int) -> list:
+    """The positions in body of the headers of the for loops around the line at position, outermost
+    first, or UnreadCall when any compound command around it is not a for loop over a list of words."""
+    headers = []
+    while indent > 4:
+        before = next((number for number in range(position - 1, -1, -1) if body[number][1] < indent), None)
+        if (before is None or before == 0 or body[before][2] != "do" or body[before][1] != indent - 4
+                or body[before - 1][1] != indent - 4 or not LOOP_HEADER.fullmatch(body[before - 1][2])):
+            raise UnreadCall(f"line {body[position][0] + 1} of bash's printing of the script is inside a "
+                             "compound command that is not a for loop over a list of words")
+        headers.insert(0, before - 1)
+        position, indent = before - 1, indent - 4
+    return headers
+
+
+def unmatched(name: str, list_name: str, calls: list, entries: list, show) -> list:
+    """A line for each call of name that has no entry at its place in the list named list_name, and for
+    each entry of that list that has no call at its place."""
+    problems = []
+    matcher = difflib.SequenceMatcher(None, calls, entries, autojunk=False)
+    for tag, call_start, call_end, entry_start, entry_end in matcher.get_opcodes():
+        if tag == "equal":
+            continue
+        for number in range(call_start, call_end):
+            problems.append(f"call {number + 1} of {name}, {show(calls[number])}, is missing from {list_name}")
+        for number in range(entry_start, entry_end):
+            problems.append(f"entry {number + 1} of {list_name}, {show(entries[number])}, has no call of {name}")
+    return problems
+
+
+class CallCases(unittest.TestCase):
+    def test_the_calls_of_step_4_match_the_lists_of_searches(self):
+        # The docstring describes this case: how it reads the calls and how they must match the 2 lists.
+        try:
+            calls = script_calls(canonical_script(DRY_RUN))
+        except UnreadCall as error:
+            self.fail(f"the call case cannot read the calls of {DRY_RUN.name}: {error}")
+        problems = []
+        present = [words for words in calls["assert_contains"] if len(words) != 2]
+        absent = [words for words in calls["assert_lacks"] if len(words) < 3]
+        problems += [f"a call of assert_contains is given {len(words)} words, not a file and a text: "
+                     f"{shlex.join(words)}" for words in present]
+        problems += [f"a call of assert_lacks is given {len(words)} words, not a file, a message and a grep "
+                     f"argument: {shlex.join(words)}" for words in absent]
+        problems += unmatched("assert_contains", "PRESENT_SEARCHES",
+                              [(words[1], words[0]) for words in calls["assert_contains"] if len(words) == 2],
+                              list(PRESENT_SEARCHES), lambda search: f"the text {search[0]!r} in {search[1]}")
+        problems += unmatched("assert_lacks", "ABSENT_SEARCHES",
+                              [(words[-1], words[0], words[1]) for words in calls["assert_lacks"] if len(words) >= 3],
+                              [(text, path, message) for text, _, path, message in ABSENT_SEARCHES],
+                              lambda search: f"the text {search[0]!r} in {search[1]}, with the message {search[2]!r}")
+        self.assertEqual(problems, [], "the calls of step 4 do not match the lists of its searches:\n"
+                         + "\n".join(problems))
+
+    def test_the_call_reader_reads_only_calls_alone(self):
+        # (the lines of a script, the calls it holds, or None when the reader must refuse it): the docstring
+        # states the forms that the reading must read and those that it must refuse.
+        prefix = "assert_contains() { :; }\nassert_lacks() { :; }\n"
+        for lines, expected in (
+                ("# assert_contains site/a b\n", {"assert_contains": [], "assert_lacks": []}),
+                ("assert_contains \\\n  site/a \"${dry_version}\"\n",
+                 {"assert_contains": [("site/a", "1.0.1")], "assert_lacks": []}),
+                ("for page in a b; do\n  assert_lacks \"${page}\" \"m ${page}\" -F x\ndone\n",
+                 {"assert_contains": [], "assert_lacks": [("a", "m a", "-F", "x"), ("b", "m b", "-F", "x")]}),
+                ("echo \"assert_contains site/a b\"\n", None),
+                ("true && assert_lacks site/a m b\n", None),
+                ("if true; then\n  assert_contains site/a b\nfi\n", None),
+                ("x=\"$(assert_contains site/a b)\"\n", None),
+                ("assert_contains site/a \"${unknown}\"\n", None)):
+            with self.subTest(lines=lines), tempfile.TemporaryDirectory() as name:
+                script = Path(name) / "script.sh"
+                script.write_text(prefix + lines, encoding="utf-8")
+                if expected is None:
+                    with self.assertRaises(UnreadCall):
+                        script_calls(canonical_script(script))
+                else:
+                    self.assertEqual(script_calls(canonical_script(script)), expected)
+
+    def test_the_call_reader_starts_each_bash_in_a_session_of_its_own(self):
+        # The docstring describes this case. Each process is recorded with the start_new_session it is
+        # given and the session id that the kernel gives it, read before it is reaped, and each process
+        # group that run_bounded kills is recorded too.
+        real_popen = subprocess.Popen
+        real_kill_group = kill_group
+        started = []
+        killed = []
+
+        def recording_popen(*args, **kwargs):
+            proc = real_popen(*args, **kwargs)
+            try:
+                session = os.getsid(proc.pid)
+            except ProcessLookupError:
+                session = None
+            command = args[0] if args else kwargs["args"]
+            started.append((command[0], kwargs.get("start_new_session", False), proc.pid, session))
+            return proc
+
+        def recording_kill_group(pgid: int) -> None:
+            killed.append(pgid)
+            real_kill_group(pgid)
+
+        with mock.patch.object(subprocess, "Popen", recording_popen), \
+                mock.patch.object(sys.modules[__name__], "kill_group", recording_kill_group):
+            canonical_script(DRY_RUN)
+        self.assertEqual(len(started), 2, f"canonical_script started {len(started)} processes, not 2: {started}")
+        caller = os.getsid(0)
+        for program, new_session, pid, session in started:
+            with self.subTest(pid=pid):
+                self.assertEqual(Path(program).name, "bash", f"canonical_script started {program}, not bash")
+                self.assertIs(new_session, True, f"bash {pid} was started without start_new_session=True")
+                self.assertEqual(session, pid, f"bash {pid} does not lead a session of its own (session {session}, "
+                                 f"caller's session {caller})")
+                self.assertIn(pid, killed, f"the process group of bash {pid} was not killed once it ended")
+
 
 class SignalCases(unittest.TestCase):
     def test_a_signal_during_the_attribute_source_check_leaves_no_file(self):
-        # HUP, INT and TERM, each sent to the process group of the run while the check of GIT_ATTR_SOURCE
-        # runs, as a hang-up, an interrupt typed at a terminal or a kill of the job sends it, end the run
-        # once the file in which the check writes standard error exists. The run must end by that signal,
-        # as its exit status shows, since the wrapper exits 1 if the signal does not end it, which a run
-        # can read as a failure of the check, stop before its read of the version and leave no entry that
-        # mktemp names in TMPDIR.
+        # The docstring describes this case, the first of its signal cases: the signals, when the git
+        # wrapper sends them and what each run must do. Each is a signal that a hang-up, an interrupt
+        # typed at a terminal or a kill of the job sends.
         for name_of_signal in ("HUP", "INT", "TERM"):
             with self.subTest(signal=name_of_signal), tempfile.TemporaryDirectory() as name:
                 fixture = Fixture(Path(name))
@@ -1669,16 +2628,12 @@ class SignalCases(unittest.TestCase):
                                  f"{name_of_signal} (exit {code})")
 
     def test_a_signal_during_the_removal_of_the_file_of_the_check_removes_no_later_file(self):
-        # TERM, sent to the process group of the run by an rm stand-in once it has removed the file in
-        # which the check of GIT_ATTR_SOURCE writes standard error and has made a new file under its
-        # name, as another process that mktemp gives that name would, ends the run, as its exit status
-        # must show, since the stand-in exits 1 if TERM does not end it, which the script reads as a failed
-        # removal. The exit cleanup must not remove that new file, so the script must clear the name before
-        # it removes the file.
+        # The docstring describes this case, the second of its signal cases: the rm stand-in, the new file
+        # that it makes and what the run must do.
         self.end_the_removal_with_term("\n")
 
     def end_the_removal_with_term(self, ending: str) -> None:
-        """The second signal case, with an rm stand-in that ends the line of the file it makes with ending."""
+        """The second signal case, which the docstring describes, with ending passed to signalling_rm."""
         with tempfile.TemporaryDirectory() as name:
             fixture = Fixture(Path(name))
             stand_in = signalling_rm(fixture.tmp / "stand-in", fixture.env, "TERM", ending)
@@ -1691,6 +2646,36 @@ class SignalCases(unittest.TestCase):
             self.assertEqual(len(left), 1, f"the run did not leave in TMPDIR only the file made later: {left}")
             self.assertTrue(holds_exactly(fixture.tmp / left[0], b"later\n"),
                             "the file left in TMPDIR is not the file made later under that name")
+
+    def test_a_signal_ends_the_run_when_the_exit_cleanup_cannot_write_its_message(self):
+        # The docstring describes this case, the last of its signal cases: the rm stand-in, the 3 writes of
+        # the cleanup's message and what each run must do.
+        message = "release-dry-run: the exit cleanup could not remove the temporary file "
+        for write in ("made", "refused", "broken"):
+            with self.subTest(write=write), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                entries = fixture.tmp / "entries"
+                wrapper = signalling_git(fixture.tmp / "wrapper", fixture.env, "TERM", entries)
+                (wrapper / "rm").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+                (wrapper / "rm").chmod(0o755)
+                record = fixture.tmp / "refused-writes"
+                env = dict(fixture.env)
+                broken = broken_pipe() if write == "broken" else None
+                try:
+                    if write != "made":
+                        env["BASH_FUNC_printf%%"] = failing_printf("%s", message, record, broken)
+                    code, out, err = run_script(fixture.script, env, wrapper, () if broken is None else (broken,))
+                finally:
+                    if broken is not None:
+                        os.close(broken)
+                self.assertEqual(code, -signal.SIGTERM, f"the run did not end by TERM\n{out}{err}")
+                self.assertNotIn(VERSION_LINE, out, f"the run went on past the check\n{out}{err}")
+                self.assertEqual(len(temporary_files(fixture.tmp)), 1,
+                                 f"the run did not leave the file of the check: {temporary_files(fixture.tmp)}")
+                self.assertEqual(message in err, write == "made", f"{err}")
+                self.assertEqual(lines_of(record) if record.exists() else [],
+                                 [] if write == "made" else ["printf refused"],
+                                 "the function did not refuse the write of the cleanup's message once")
 
 
 class ExactFileCases(unittest.TestCase):
@@ -1793,10 +2778,7 @@ class LogReaderCases(unittest.TestCase):
 
 class SkippedRefCases(unittest.TestCase):
     def test_a_ref_that_git_skips_with_a_warning_fails(self):
-        # git for-each-ref skips a ref whose name it rejects, with a warning on standard error, and still
-        # exits 0. A tag of such a name, which the tag and note listing of the before snapshot skips, must
-        # fail the run there, before its read of the version, and a branch of such a name, which only the
-        # leak check lists, must fail it there, after that read, each with the script's message.
+        # The docstring describes this case: the 2 refs whose names git rejects and what each run must do.
         for kind, ref, message, reached_version in (
                 ("tag", "refs/tags/bad..name",
                  "release-dry-run: git wrote other text than the listing of the tags and notes of ", False),
@@ -1816,13 +2798,8 @@ class SkippedRefCases(unittest.TestCase):
 
 class HeldCommitCases(unittest.TestCase):
     def test_a_tag_or_note_that_already_holds_the_dry_run_commit_fails(self):
-        # The dry-run commit is the same object in each run at the same HEAD, since its parent, tree,
-        # identity, dates and message are, so a ref can hold it from an earlier run. After a first run,
-        # which must pass, a lightweight tag and an annotated tag at that commit, a tag at a child of it,
-        # and 2 notes refs, 1 at that commit and 1 at that child, hold it before the second run starts,
-        # and nothing moves them. The 2 snapshots then agree, and the second run must fail on the leak
-        # check alone, naming exactly those refs, so a leak check that leaves out tags, or notes, fails
-        # this case although no ref case reaches the leak check with such a ref.
+        # The docstring describes this case: the first run, the 5 refs that then hold its commit and what
+        # the second run must do.
         with tempfile.TemporaryDirectory() as name:
             fixture = Fixture(Path(name))
             code, out, err = run_script(fixture.script, fixture.env)
@@ -1888,8 +2865,8 @@ class SigningCases(unittest.TestCase):
             self.assertFalse(called.exists(), "the dry run asked git to sign a commit")
 
 
-# The 8 hooks of the hook case, which the docstring describes, with what each does beside recording
-# its name in the log of that case; the post-commit hook keeps its commit in refs/keep/hooked.
+# The 8 hooks of the hook case, which the docstring describes, and the commands that HOOK_ACTIONS adds
+# to 3 of them; the commands of the post-commit hook write refs/keep/hooked.
 HOOK_NAMES = ("pre-commit", "prepare-commit-msg", "commit-msg", "post-commit", "post-checkout",
               "reference-transaction", "post-index-change", "pre-auto-gc")
 HOOK_ACTIONS = {
@@ -1900,8 +2877,7 @@ HOOK_ACTIONS = {
                     'git update-ref --no-deref HEAD "${named}"\n'),
     "reference-transaction": "cat > /dev/null\n",
 }
-# The hooks that the probe of the hook case must see run: a git commit and a git worktree add run
-# these under the case's configuration.
+# The hooks that the probe of the hook case must see run, as its docstring paragraph states.
 PROBED_HOOKS = ("pre-commit", "prepare-commit-msg", "commit-msg", "post-commit", "post-checkout",
                 "reference-transaction")
 
@@ -1965,8 +2941,8 @@ def recorder(path: Path, name: str, log: Path, body: str = "cat\n") -> str:
 
 def worktree_only(fixture: "Fixture", repository: Path, settings: dict) -> None:
     """Give the configuration of repository a conditional include, for every git folder under
-    worktrees/, of a new file that holds settings, so git reads them only in a linked worktree of
-    repository, and a listing read from its main worktree does not see them."""
+    worktrees/, of a new file that holds settings, as the docstring paragraph of the linked-worktree
+    filter case describes."""
     path = repository.parent / f"{repository.name}-worktree-only.config"
     for key, value in settings.items():
         fixture.git("config", "-f", str(path), key, value)
@@ -1974,8 +2950,9 @@ def worktree_only(fixture: "Fixture", repository: Path, settings: dict) -> None:
 
 
 def run_on_terminal(args: list, env: dict, cwd: Path, timeout: float = TIMEOUT):
-    """Run args as run_bounded does, but with standard output on a new pseudo-terminal, and return (exit
-    code, what it wrote there, stderr)."""
+    """Run args as run_bounded does, but with standard output on a new pseudo-terminal and each stream
+    read as the docstring paragraph on the environment of every process says for this function, and
+    return (exit code, what it wrote there, stderr)."""
     master, slave = os.openpty()
     proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=slave, stderr=subprocess.PIPE, env=env, cwd=cwd,
                             start_new_session=True)
@@ -2017,19 +2994,19 @@ SUBCOMMANDS = ("symbolic-ref", "rev-parse", "for-each-ref", "config", "hash-obje
 
 
 class ConfiguredProgramCases(unittest.TestCase):
-    """Each case configures programs that git runs from its configuration or from attributes, each of
-    which records its name when it runs, first checks, in a repository of its own, that git then runs
-    them, and requires the dry run to run none of them."""
+    """The cases of programs that git runs from its configuration or from attributes, which the
+    docstring describes."""
 
     def ran(self, log: Path) -> str:
         return " ".join(lines_of(log)) if log.exists() else ""
 
-    def assert_none_ran(self, fixture: Fixture, env: dict, log: Path, on_terminal: bool = False) -> None:
+    def assert_none_ran(self, fixture: Fixture, env: dict, log: Path, on_terminal: bool = False,
+                        first_on_path: Path | None = None) -> None:
         listing = fixture.git("for-each-ref")
         if on_terminal:
             code, out, err = run_on_terminal(["bash", "--noprofile", "--norc", str(fixture.script)], env, fixture.main)
         else:
-            code, out, err = run_script(fixture.script, env)
+            code, out, err = run_script(fixture.script, env, first_on_path)
         self.assertEqual((code, SUCCESS in (out.replace("\r\n", "\n") if on_terminal else out)), (0, True),
                          f"exit {code}\n{out}{err}")
         self.assertEqual(RefComparisonCases.differing(listing, fixture.git("for-each-ref")), (),
@@ -2057,9 +3034,9 @@ class ConfiguredProgramCases(unittest.TestCase):
         log.unlink()
 
     def test_no_fsmonitor_program_runs(self):
-        # On its third run in a linked worktree, which git add -u starts in the dry run's worktree, the
-        # core.fsmonitor program also moves the HEAD of that worktree to a new child of it, once, as a
-        # program that changes the parent of the dry-run commit would.
+        # The docstring describes the core.fsmonitor program of this case. git add -u in the dry run's
+        # worktree would start a third run of the program in a linked worktree, and a move of HEAD there
+        # would act as a program that changes the parent of the dry-run commit would.
         with tempfile.TemporaryDirectory() as name:
             fixture = Fixture(Path(name))
             log = fixture.tmp / "programs-ran"
@@ -2118,9 +3095,8 @@ class ConfiguredProgramCases(unittest.TestCase):
             self.assert_none_ran(fixture, env, log)
 
     def test_no_pager_runs_on_a_terminal(self):
-        # A pager that pager.<command> names for each subcommand that the script runs, and, in a second
-        # run, one that core.pager names, with pager.<command> set to true for each of them, so that git
-        # pages each of them with the pager that core.pager names.
+        # The docstring describes the 2 runs of this case. pager.<command> set to true makes git page each
+        # subcommand with the pager that core.pager names.
         for where in ("pager.<command>", "core.pager"):
             with self.subTest(where=where), tempfile.TemporaryDirectory() as name:
                 fixture = Fixture(Path(name))
@@ -2164,8 +3140,9 @@ class ConfiguredProgramCases(unittest.TestCase):
             self.assert_none_ran(fixture, env, log)
 
     def test_no_editor_runs(self):
-        # An editor that core.editor names, which git commit runs for a message it is not given, and one
-        # that sequence.editor names, which git rebase -i runs for its list of commits.
+        # The docstring names the 2 editors of this case. git commit runs the editor of core.editor for a
+        # message it is not given, and git rebase -i runs the editor of sequence.editor for its list of
+        # commits.
         with tempfile.TemporaryDirectory() as name:
             fixture = Fixture(Path(name))
             log = fixture.tmp / "programs-ran"
@@ -2177,9 +3154,8 @@ class ConfiguredProgramCases(unittest.TestCase):
             self.assert_none_ran(fixture, env, log)
 
     def test_no_lazy_fetch_runs(self):
-        # A partial clone of the fixture made without blobs: the dry run must fail closed at its first read
-        # of a missing blob, without fetching it from the promisor remote, whose upload-pack program records
-        # each run.
+        # The docstring describes the partial clone of this case and what the run must do. The read of the
+        # version is the run's first read of a missing blob.
         with tempfile.TemporaryDirectory() as name:
             fixture = Fixture(Path(name))
             log = fixture.tmp / "programs-ran"
@@ -2204,7 +3180,7 @@ class ConfiguredProgramCases(unittest.TestCase):
 
     def test_no_filter_that_only_a_linked_worktree_defines_runs(self):
         # The docstring describes this case: its 3 drivers, the paths that each is given and the
-        # packager's stand-in that runs git archive. The first is given to the path named file.
+        # packager's stand-in that runs git archive. info below gives a driver to the path named file.
         with tempfile.TemporaryDirectory() as name:
             fixture = Fixture(Path(name))
             log = fixture.tmp / "programs-ran"
@@ -2255,10 +3231,8 @@ class ConfiguredProgramCases(unittest.TestCase):
             self.assert_none_ran(fixture, env, log)
 
     def test_a_filter_driver_whose_name_holds_an_equals_sign_fails(self):
-        # A driver named a=b, which info/attributes gives every path: git -c would read the equals sign as
-        # the end of the setting's name, so the dry run cannot turn it off and must fail before it runs
-        # it, whether the configuration that the listing reads defines it or only that of a linked
-        # worktree does.
+        # The docstring describes this case. git -c would read the equals sign as the end of the setting's
+        # name, so the dry run cannot turn that driver off.
         for where in ("listed", "linked"):
             with self.subTest(where=where), tempfile.TemporaryDirectory() as name:
                 fixture = Fixture(Path(name))
@@ -2289,6 +3263,186 @@ class ConfiguredProgramCases(unittest.TestCase):
                 self.assertNotIn(VERSION_LINE, out)
                 self.assertFalse(log.exists(), "these programs ran during the dry run: " + self.ran(log))
 
+    def test_a_failing_writer_of_the_filter_driver_names_fails(self):
+        # The docstring describes this case: the function that bash imports in place of its printf, the 2
+        # drivers, the paths that each is given and the packager's stand-in that runs git archive.
+        for after, reached_version in ((0, False), (1, True)):
+            with self.subTest(after=after), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                log = fixture.tmp / "programs-ran"
+                listed = {f"filter.listed.{command}": recorder(fixture.tmp / f"listed-{command}", f"listed-{command}",
+                                                               log) for command in ("clean", "smudge")}
+                listed["filter.listed.required"] = "true"
+                tree = {f"filter.tree.{command}": recorder(fixture.tmp / f"tree-{command}", f"tree-{command}", log)
+                        for command in ("clean", "smudge")}
+                (fixture.main / ".gitattributes").write_text("site/** filter=tree\n", encoding="utf-8")
+                (fixture.main / "tools" / "release-package.sh").write_text(
+                    '#!/bin/sh\ngit archive --format=tar HEAD > /dev/null || exit 1\n'
+                    'exec python3 -I "$(dirname "$0")/release-package.py" "$@"\n', encoding="utf-8")
+                fixture.git("add", ".gitattributes", "tools/release-package.sh")
+                fixture.git("commit", "-q", "-m", "Attributes")
+                (fixture.main / ".git" / "info" / "attributes").write_text("file filter=listed\n", encoding="utf-8")
+                worktree_only(fixture, fixture.main, tree)
+                wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                count = shlex.quote(str(wrapper / "count"))
+                env = configured(fixture.env, listed)
+                env["BASH_FUNC_printf%%"] = (
+                    "() { if [ \"$#\" -eq 2 ] && [ \"$1\" = '%s' ]; then\n"
+                    f"builtin printf x >> {count}\n"
+                    f"if [ \"$(wc -c < {count})\" -gt {after} ]; then\n"
+                    f"builtin printf 'printf refused\\n' >> {shlex.quote(str(wrapper / 'events'))}\n"
+                    "return 2\nfi\nfi\nbuiltin printf \"$@\"\n}")
+                code, out, err = run_script(fixture.script, env, wrapper)
+                self.assertEqual((code, printed_success(out)), (1, False), f"exit {code}\n{out}{err}")
+                self.assertEqual(last_line(err), "release-dry-run: could not read the names of the filter drivers to "
+                                                 "turn off", err)
+                self.assertEqual(VERSION_LINE in out, reached_version, f"{out}{err}")
+                self.assertEqual(events(wrapper).count("printf refused"), 1,
+                                 f"the function did not refuse the writing of the names once: {events(wrapper)}")
+                self.assertFalse(log.exists(), "these programs ran during the dry run: " + self.ran(log))
+                FailClosedCases.assert_ends_at(self, wrapper, lambda event: event == "printf refused")
+
+    def test_a_failing_read_of_the_lines_of_a_list_fails(self):
+        # The docstring describes this case: the function that bash imports in place of its read, the
+        # lines on which it fails, the drivers and the packager's stand-in. (the pattern of the line
+        # refused, the number of the line read that matches it that is refused, counted from 1, the list
+        # that the message names, whether the run reaches the version line, whether the branch held must
+        # hold the dry-run commit)
+        lists = (
+            ("'ref '*' refs/tags/v1.0.0'", 1, "the listing of the tags and notes of {main}", False, False),
+            ("'ref '*' refs/tags/v1.0.0'", 2, "the listing of the tags and notes of {main}", True, False),
+            ("filter.listed.clean", 1, "the filter settings that git config lists from {main}", False, False),
+            ("listed", 1, "the names of the filter drivers to turn off", False, False),
+            ("tree", 1, "the names of the filter drivers to turn off", True, False),
+            ("'ref refs/heads/held'", 1, "the listing of the refs of {main} that contain the dry-run commit {dry}",
+             True, True),
+        )
+        for pattern, nth, what, reached_version, held in lists:
+            for status in (2, 1):
+                with self.subTest(pattern=pattern, nth=nth, status=status), tempfile.TemporaryDirectory() as name:
+                    fixture = Fixture(Path(name))
+                    log = fixture.tmp / "programs-ran"
+                    listed = {f"filter.listed.{command}": recorder(fixture.tmp / f"listed-{command}",
+                                                                   f"listed-{command}", log)
+                              for command in ("clean", "smudge")}
+                    listed["filter.listed.required"] = "true"
+                    tree = {f"filter.tree.{command}": recorder(fixture.tmp / f"tree-{command}", f"tree-{command}", log)
+                            for command in ("clean", "smudge")}
+                    (fixture.main / ".gitattributes").write_text("site/** filter=tree\n", encoding="utf-8")
+                    (fixture.main / "tools" / "release-package.sh").write_text(
+                        '#!/bin/sh\ngit archive --format=tar HEAD > /dev/null || exit 1\n'
+                        'exec python3 -I "$(dirname "$0")/release-package.py" "$@"\n', encoding="utf-8")
+                    fixture.git("add", ".gitattributes", "tools/release-package.sh")
+                    fixture.git("commit", "-q", "-m", "Attributes")
+                    (fixture.main / ".git" / "info" / "attributes").write_text("file filter=listed\n",
+                                                                               encoding="utf-8")
+                    worktree_only(fixture, fixture.main, tree)
+                    env = configured(fixture.env, listed)
+                    dry = ""
+                    if held:
+                        code, out, err = run_script(fixture.script, env)
+                        self.assertEqual((code, SUCCESS in out), (0, True), f"the first run: exit {code}\n{out}{err}")
+                        dry = dry_run_commit(fixture)
+                        fixture.git("branch", "held", dry)
+                    wrapper = refusing_git(fixture.tmp / "wrapper", fixture.env)
+                    count = shlex.quote(str(wrapper / "matches"))
+                    env["BASH_FUNC_read%%"] = (
+                        "() { if [ \"$#\" -eq 2 ] && [ \"$1\" = -r ]; then\n"
+                        "builtin read -r \"$2\" || return\n"
+                        f"case \"${{!2}}\" in {pattern})\n"
+                        f"builtin printf x >> {count}\n"
+                        f"if [ \"$(wc -c < {count})\" -eq {nth} ]; then\n"
+                        f"builtin printf 'read refused\\n' >> {shlex.quote(str(wrapper / 'events'))}\n"
+                        f"return {status}\nfi ;;\nesac\nreturn 0\nfi\nbuiltin read \"$@\"\n}}")
+                    code, out, err = run_script(fixture.script, env, wrapper)
+                    named = what.format(main=fixture.main, dry=dry)
+                    message = (f"release-dry-run: could not read a line of {named} (read exit 2)" if status == 2
+                               else f"release-dry-run: could not read every line of {named} (read exit 1 before "
+                                    "the end of it)")
+                    self.assertEqual((code, printed_success(out)), (1, False), f"exit {code}\n{out}{err}")
+                    self.assertEqual(last_line(err), message, err)
+                    self.assertEqual(VERSION_LINE in out, reached_version, f"{out}{err}")
+                    self.assertEqual(events(wrapper).count("read refused"), 1,
+                                     f"the function did not refuse the read of that line once: {events(wrapper)}")
+                    self.assertFalse(log.exists(), "these programs ran during the dry run: " + self.ran(log))
+                    FailClosedCases.assert_ends_at(self, wrapper, lambda event: event == "read refused")
+
+    def test_the_lines_of_a_list_are_read_whole_and_unchanged(self):
+        # The docstring describes this case: the 5 runs, the driver names of each, where each is defined and
+        # given a path, what the case checks first and the settings that each run must export. (the drivers
+        # of the run, each as (the name, whether only the configuration of a linked worktree defines it, the
+        # path that info/attributes gives it or None), and the names of the drivers turned off, in the order
+        # of their settings at the last call)
+        runs = (
+            ((("", True, "file"),), ("", "", "unspecified")),
+            (((" x ", False, None),), (" x ", " x ", "unspecified")),
+            ((("a\\b", False, "file"),), ("a\\b", "a\\b", "a\\b", "a\\b", "unspecified")),
+            ((("x", False, None), ("", True, "file")), ("x", "x", "", "", "unspecified")),
+            ((("x", False, None), ("", True, "file"), ("y", True, "site/_redirects")),
+             ("x", "x", "", "y", "", "unspecified", "y")),
+        )
+        for drivers, turned_off in runs:
+            names = [driver for driver, _, _ in drivers]
+            with self.subTest(drivers=names), tempfile.TemporaryDirectory() as name:
+                fixture = Fixture(Path(name))
+                log = fixture.tmp / "programs-ran"
+                settings = [{f"filter.{driver}.{command}": recorder(fixture.tmp / f"{command}-{index}",
+                                                                    f"{command}-{index}", log)
+                             for command in ("clean", "smudge")} for index, driver in enumerate(names)]
+                env = fixture.env
+                linked_settings = {}
+                for (_, linked, _), own in zip(drivers, settings):
+                    if linked:
+                        linked_settings.update(own)
+                    else:
+                        env = configured(env, own)
+                attributed = [(index, driver, path) for index, (driver, _, path) in enumerate(drivers)
+                              if path is not None]
+                probe = fixture.tmp / "probe"
+                probe.mkdir()
+                self.assertEqual(run_bounded(["git", "init", "-q"], env, probe)[0], 0)
+                for driver, _, path in drivers:
+                    if path is None:
+                        code, keys, err = run_bounded(["git", "config", "--name-only", "--get-regexp", "^filter\\."],
+                                                      env, probe)
+                        self.assertEqual((code, keys), (0, f"filter.{driver}.clean\nfilter.{driver}.smudge\n"),
+                                         f"git config does not list the name {driver!r} whole: {err}")
+                if attributed:
+                    attributes = "".join(f"{path} filter={driver}\n" for _, driver, path in attributed)
+                    (probe / ".git" / "info" / "attributes").write_text(attributes, encoding="utf-8")
+                    paths = [path for _, _, path in attributed]
+                    for path in paths:
+                        (probe / path).parent.mkdir(parents=True, exist_ok=True)
+                        (probe / path).write_text("probe\n", encoding="utf-8")
+                    if linked_settings:
+                        worktree_only(fixture, probe, linked_settings)
+                    for args in (["git", "add", *paths], ["git", "commit", "-q", "-m", "Probe"],
+                                 ["git", "worktree", "add", "-q", "--detach", str(fixture.tmp / "probe-worktree")]):
+                        code, _, err = run_bounded(args, env, probe)
+                        self.assertEqual(code, 0, f"the probe's {' '.join(args)} exited {code}: {err}")
+                    for index, driver, _ in attributed:
+                        self.assertIn(f"smudge-{index}", self.ran(log).split(),
+                                      f"git does not run the smudge command of {driver!r}")
+                    log.unlink()
+                    (fixture.main / ".git" / "info" / "attributes").write_text(attributes, encoding="utf-8")
+                if linked_settings:
+                    worktree_only(fixture, fixture.main, linked_settings)
+                wrapper = fixture.tmp / "wrapper"
+                wrapper.mkdir()
+                exported = wrapper / "exported"
+                (wrapper / "git").write_text(
+                    "#!/bin/sh\n"
+                    f"printf '%s\\n' \"${{GIT_CONFIG_PARAMETERS-}}\" >> {shlex.quote(str(exported))}\n"
+                    f"exec {shlex.quote(real_git(env))} \"$@\"\n", encoding="utf-8")
+                (wrapper / "git").chmod(0o755)
+                self.assert_none_ran(fixture, env, log, first_on_path=wrapper)
+                last = shlex.split(lines_of(exported)[-1])
+                self.assertEqual([setting for setting in last if setting.startswith("filter.")],
+                                 [f"filter.{driver}.{setting}" for driver in turned_off
+                                  for setting in ("clean=", "smudge=", "process=", "required=false")],
+                                 f"the run did not turn off exactly the drivers {names!r}, each under its whole name, "
+                                 f"and unspecified, in the order {turned_off!r}: {last}")
+
     def test_every_git_call_runs_with_the_programs_turned_off(self):
         # git's trace2 log records, for each run of git, the settings it runs with and the programs it
         # starts. The docstring states which runs must have which settings, the 4 runs exempt from some
@@ -2296,9 +3450,9 @@ class ConfiguredProgramCases(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             fixture = Fixture(Path(name))
             trace = fixture.tmp / "trace2"
-            # The configuration names a hook folder, a core.fsmonitor program and an attributes file, so a
-            # run of git that does not turn them off records their values, not those of the script's
-            # settings. It defines 2 filter drivers, so a script that turns off only the first fails.
+            # The values below, which the docstring lists, differ from those of the script's settings, so
+            # a run of git that does not turn them off records them, and a script that turns off only the
+            # first filter driver fails.
             env = configured(fixture.env, {"filter.probe.clean": "false", "filter.probe.smudge": "false",
                                            "filter.probe.process": "false", "filter.second.clean": "false",
                                            "filter.second.smudge": "false", "filter.second.process": "false",
@@ -2331,11 +3485,9 @@ class ConfiguredProgramCases(unittest.TestCase):
                    "GIT_ATTR_NOSYSTEM": "1", "GIT_ATTR_SOURCE": EMPTY_TREE, "GIT_NO_LAZY_FETCH": "1"}
             early = ("core.hookspath", "core.fsmonitor", "GIT_NO_LAZY_FETCH")
             reads = {"symbolic-ref", "rev-parse", "for-each-ref"}
-            # The 4 runs that need only the early settings, each in the argument form that the script gives
-            # it, after the options of git_off, with the GIT_ATTR_SOURCE that it runs with: the first 3,
-            # before the attribute and filter settings exist, and the check that git refuses a
-            # GIT_ATTR_SOURCE that names no tree. Each is exempt from the other settings only in that form
-            # and only once, so a later run in that form, or a repeat of one of them, must run with them.
+            # The 4 runs that the docstring exempts from all but the early settings, each in the argument
+            # form that the script gives it, after the options of git_off, with the GIT_ATTR_SOURCE that it
+            # runs with.
             git_off = ["--no-pager", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
             exempt = {("config", "--name-only", "--get-regexp", "^filter\\."): None,
                       ("rev-parse", "--git-path", "info/attributes"): None,
@@ -2350,11 +3502,6 @@ class ConfiguredProgramCases(unittest.TestCase):
                                      f"the read {argv} ran without lazy fetching turned off, or started a program")
                     continue
                 seen.append(" ".join(argv))
-                # The listing of the filter drivers, the lookup of the info/attributes file and the naming
-                # of the empty tree run before the attribute and filter settings exist, and read no index
-                # and pass no file content through a filter, although the configuration that they read can
-                # include a file that lies in a worktree; the check that git refuses a GIT_ATTR_SOURCE that
-                # names no tree sets its own.
                 wanted = off
                 form = tuple(argv[len(git_off):]) if argv[:len(git_off)] == git_off else None
                 if (form in exempt and form not in exempted
@@ -2363,8 +3510,8 @@ class ConfiguredProgramCases(unittest.TestCase):
                     wanted = {key: off[key] for key in early}
                 self.assertEqual({key: run["params"].get(key) for key in wanted}, wanted,
                                  f"git {' '.join(argv)} ran without every program turned off")
-                # A program that git starts is a run of git itself, which this loop checks in turn, and
-                # never automatic maintenance or a fetch, although gc.auto and maintenance.auto ask for it.
+                # The docstring states which programs a run of git may start; a run of git that it starts
+                # is checked in turn by this loop.
                 for child in run["children"]:
                     self.assertTrue(child and child[0] == "git" and child[1:2] not in (["gc"], ["maintenance"],
                                                                                     ["fetch"]),
@@ -2376,11 +3523,7 @@ class ConfiguredProgramCases(unittest.TestCase):
                 self.assertTrue(any(call in run for run in seen), f"no run of git {call} was recorded: {seen}")
 
 
-# The texts that state or repeat what the script and the test do: the script's header, its other
-# comment lines, this test's docstring and its comment lines, which every checkout holds; the squash
-# message as .github/squash/290.txt commits it, which every checkout of the branch holds; and the
-# description and the squash message as the export of the branch holds them at the top of the
-# repository, PR-BODY.md and SQUASH-MSG, which no checkout holds, since neither is committed.
+# The names and paths of the texts that the text case reads, which its docstring paragraph lists.
 HEADER = "the script's header"
 SCRIPT_COMMENTS = "the script's other comment lines"
 DOCSTRING = "the test's docstring"
@@ -2390,11 +3533,12 @@ DESCRIPTION = REPO_ROOT / "PR-BODY.md"
 SQUASH_MESSAGE = REPO_ROOT / "SQUASH-MSG"
 COMMITTED = ".github/squash/290.txt"
 EXPORTED = {"PR-BODY.md": DESCRIPTION, "SQUASH-MSG": SQUASH_MESSAGE}
+# The end of the subject that the docstring paragraph of the text case names for SQUASH-MSG.
+OWN_SUBJECT_END = "(#290)"
 # The 2 squash messages and the description, which repeat what the other texts state.
 HOUSE = (COMMITTED, "PR-BODY.md", "SQUASH-MSG")
 # (name, the text that states the block, first words, last words, the texts that repeat it) of each
-# block that is repeated word for word. Each block is 1 whole paragraph, which starts with its first
-# words and ends with its last words, in every text that holds it.
+# block of the first check of the text case, which its docstring paragraph states.
 REPEATED = (
     ("the residual", HEADER, "Residual: the proof does not catch", "standard error while that listing runs.",
      HOUSE),
@@ -2404,9 +3548,8 @@ REPEATED = (
      HOUSE),
     ("the residual of the test", DOCSTRING, "Residual of the test:", "with its default ref backend.", HOUSE),
 )
-# (name, sentence, the texts that hold it) of each sentence that is repeated word for word inside
-# paragraphs that differ. Each text that holds the sentence must hold it once, each run of whitespace
-# read as 1 space, so a word removed or changed inside it in any of those texts fails the case.
+# (name, sentence, the texts that hold it) of each sentence of the second check of the text case, which
+# its docstring paragraph states.
 SENTENCES = (
     ("the listing rule",
      "The tag and note listing of each snapshot and the listing of the leak check fail the run when git writes "
@@ -2435,15 +3578,15 @@ SENTENCES = (
      "ends the run between that clearing and that removal, or a failure of that removal, leaves the file "
      "behind, since the exit cleanup then has no name to remove.", (SCRIPT_COMMENTS,) + HOUSE),
 )
-# A sentence of fewer words than SHORTEST is not compared for drift, and 2 sentences of 2 texts whose
-# words difflib.SequenceMatcher finds at least ALIKE alike must be equal.
+# The least number of words and the share of words alike of the third check of the text case, which
+# its docstring paragraph states.
 SHORTEST = 8
 ALIKE = 0.85
 
 
 def header_text(script: str) -> str:
-    """The comment lines at the top of the script, after its first line, without their comment
-    marks."""
+    """The header that the docstring paragraph of the text case names, without the script's first line
+    and without comment marks."""
     lines = []
     for line in script.splitlines()[1:]:
         if not line.startswith("#"):
@@ -2467,8 +3610,7 @@ def comment_text(source: str, skip_header: bool) -> str:
 
 
 def paragraphs(text: str) -> list:
-    """The paragraphs of text, each a run of lines that holds no blank line, from a blank line or the
-    start of text to a blank line or its end, with each run of whitespace read as 1 space."""
+    """The paragraphs of text, each read as the docstring paragraph of the text case reads a block."""
     found, lines = [], []
     for line in text.split("\n") + [""]:
         if line.strip():
@@ -2480,10 +3622,9 @@ def paragraphs(text: str) -> list:
 
 
 def repeated_block(text: str, first: str, last: str):
-    """The paragraph of text that holds first, each run of whitespace read as 1 space, or None when
-    first occurs in text other than once, or when that paragraph does not start with first or does
-    not end with last. So the block is the whole paragraph, and a word added, removed or changed
-    anywhere in it, before first or after last included, changes or loses the block."""
+    """The paragraph of text that holds first, as paragraphs reads it, or None when first occurs in text
+    other than once, or when that paragraph does not start with first or does not end with last, which
+    the docstring paragraph of the text case requires of a block."""
     if " ".join(text.split()).count(first) != 1:
         return None
     for paragraph in paragraphs(text):
@@ -2502,9 +3643,9 @@ def first_difference(block: str, other: str) -> str:
 
 
 def sentences(text: str) -> list:
-    """The sentences of text of at least SHORTEST words, once backticks are dropped and each run of
-    whitespace is read as 1 space, each ending at a full stop, a semicolon or a colon followed by a
-    space, or at the end of text, each listed once."""
+    """The sentences of text of at least SHORTEST words, each listed once, read and split as the
+    docstring paragraph of the text case states for its third check, the last ending at the end of
+    text."""
     flat = " ".join(text.replace("`", "").split())
     return list(dict.fromkeys(part for part in re.split(r"(?<=[.;:]) ", flat) if len(part.split()) >= SHORTEST))
 
@@ -2551,17 +3692,33 @@ class RepeatedTextCases(unittest.TestCase):
             with self.subTest(text=COMMITTED):
                 self.assertFalse((REPO_ROOT / ".git").exists(),
                                  f"{COMMITTED} is missing from a folder that holds .git, as a checkout does")
-                self.skipTest(f"{COMMITTED} is not in this folder, which holds no .git, so its copies are not "
-                              "compared; every other text is")
+                self.skipTest(f"{COMMITTED} is not in this folder, which holds no .git, so it is left out of the "
+                              "repeated blocks, the repeated sentences, the check for changed copies and the byte "
+                              "comparison of the 2 squash messages; every text that this case does not skip is "
+                              "compared")
+        # The docstring paragraph of this case states when it compares PR-BODY.md and SQUASH-MSG and how it
+        # skips each otherwise.
+        subject = SQUASH_MESSAGE.read_text(encoding="utf-8").split("\n", 1)[0] if SQUASH_MESSAGE.is_file() else None
         for place, path in EXPORTED.items():
-            if path.is_file():
+            checks = ("the repeated blocks, the repeated sentences, the check for changed copies and the byte "
+                      "comparison of the 2 squash messages" if place == "SQUASH-MSG" else
+                      "the repeated blocks, the repeated sentences and the check for changed copies")
+            if path.is_file() and subject is not None and subject.endswith(OWN_SUBJECT_END):
                 texts[place] = path.read_text(encoding="utf-8")
+            elif path.is_file() and subject is None:
+                with self.subTest(text=place):
+                    self.skipTest(f"{place} at the top of the repository cannot be identified as a text of PR 290, "
+                                  f"since SQUASH-MSG there is missing, so it is left out of {checks}; every text "
+                                  "that this case does not skip is compared")
+            elif path.is_file():
+                with self.subTest(text=place):
+                    self.skipTest(f"{place} at the top of the repository is not a text of PR 290, since SQUASH-MSG "
+                                  f"there does not end its subject with {OWN_SUBJECT_END}, so it is left out of "
+                                  f"{checks}; every text that this case does not skip is compared")
             else:
                 with self.subTest(text=place):
                     self.skipTest(f"{place} is not at the top of the repository, as in a checkout, so it is left "
-                                  "out of the repeated blocks, the repeated sentences, the check for changed copies "
-                                  "and, for SQUASH-MSG, the byte comparison of the 2 squash messages; every other "
-                                  "text is compared")
+                                  f"out of {checks}; every text that this case does not skip is compared")
         for name, source_text, first, last, copies in REPEATED:
             with self.subTest(block=name):
                 stated = repeated_block(texts[source_text], first, last)
@@ -2591,6 +3748,52 @@ class RepeatedTextCases(unittest.TestCase):
             with self.subTest(check="the 2 squash messages"):
                 self.assertEqual(COMMITTED_SQUASH.read_bytes(), SQUASH_MESSAGE.read_bytes(),
                                  f"{COMMITTED} and SQUASH-MSG differ")
+
+    def test_the_texts_at_the_top_are_compared_only_when_they_are_those_of_pr_290(self):
+        # The docstring describes this case. (the subject of SQUASH-MSG, whether the text case must pass)
+        case = "RepeatedTextCases.test_each_repeated_text_is_the_same_in_every_text_that_holds_it"
+        for subject, passes in (("Change another thing (#291)", True), ("Change another thing (#290)", False)):
+            with self.subTest(subject=subject), tempfile.TemporaryDirectory() as name:
+                root = Path(name)
+                (root / "tools").mkdir()
+                shutil.copyfile(DRY_RUN, root / "tools" / DRY_RUN.name)
+                shutil.copyfile(__file__, root / "tools" / Path(__file__).name)
+                (root / "PR-BODY.md").write_text("A text that repeats none of the texts.\n", encoding="utf-8")
+                (root / "SQUASH-MSG").write_text(f"{subject}\n\nA text that repeats none of the texts.\n",
+                                                 encoding="utf-8")
+                result = subprocess.run([sys.executable, "-I", str(root / "tools" / Path(__file__).name), case],
+                                        cwd=root, capture_output=True, timeout=120, start_new_session=True)
+                stderr = result.stderr.decode("utf-8")
+                if passes:
+                    self.assertEqual(result.returncode, 0, stderr)
+                    for place in EXPORTED:
+                        self.assertIn(f"{place} at the top of the repository is not a text of PR 290, since "
+                                      f"SQUASH-MSG there does not end its subject with {OWN_SUBJECT_END}",
+                                      stderr)
+                else:
+                    self.assertEqual(result.returncode, 1, stderr)
+                    self.assertIn("PR-BODY.md holds no paragraph that starts with", stderr)
+                    self.assertIn("SQUASH-MSG holds the sentence 0 times", stderr)
+
+    def test_a_description_without_squash_msg_cannot_be_identified(self):
+        # The docstring describes this case.
+        case = "RepeatedTextCases.test_each_repeated_text_is_the_same_in_every_text_that_holds_it"
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            (root / "tools").mkdir()
+            shutil.copyfile(DRY_RUN, root / "tools" / DRY_RUN.name)
+            shutil.copyfile(__file__, root / "tools" / Path(__file__).name)
+            (root / "PR-BODY.md").write_text("A text that repeats none of the texts.\n", encoding="utf-8")
+            result = subprocess.run([sys.executable, "-I", str(root / "tools" / Path(__file__).name), case],
+                                    cwd=root, capture_output=True, timeout=120, start_new_session=True)
+            stderr = result.stderr.decode("utf-8")
+            self.assertEqual(result.returncode, 0, stderr)
+            expected = ("PR-BODY.md at the top of the repository cannot be identified as a text of PR 290, since "
+                        "SQUASH-MSG there is missing, so it is left out of the repeated blocks, the repeated "
+                        "sentences and the check for changed copies; every text that this case does not skip is "
+                        "compared")
+            self.assertIn(f"(text='PR-BODY.md') ... skipped {expected!r}", stderr)
+            self.assertNotIn("is not a text of PR 290", stderr)
 
 
 if __name__ == "__main__":

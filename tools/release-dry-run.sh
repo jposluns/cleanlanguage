@@ -38,7 +38,11 @@
 # cleanup's git worktree remove included, runs with hooks, the core.fsmonitor
 # program and a pager turned off, whatever the configuration asks, and every
 # git process of the dry run runs with lazy fetching from a promisor remote
-# turned off. Every git process of the dry run that starts after the first 3
+# turned off (GIT_NO_LAZY_FETCH=1). So in a partial clone, a git call of the
+# dry run, its tools' included, that needs an object the clone lacks, such as
+# the git show that reads the version at HEAD, fails the run where a fetch
+# would have let it go on. Every git process of the dry run that starts after
+# the first 3
 # git calls that follow the before snapshot, its tools' included, reads no
 # attribute file other than the info/attributes file of the repository and,
 # in git archive, the .gitattributes files of the tree it archives and, in
@@ -121,6 +125,10 @@
 # Exit codes:
 #   0  every step, gate, and assertion passed
 #   1  something failed
+# Any status other than 0 and 1 means that something failed too: the
+# script's own checks exit 1, but a command that fails outside them ends the
+# run with its own status, which set -e passes on, and a signal that ends the
+# run gives the status of that signal.
 
 set -euo pipefail
 
@@ -133,13 +141,49 @@ export TZ=UTC
 # starts.
 export GIT_NO_LAZY_FETCH=1
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
-repo_root="$(pwd)"
-
+# fail MESSAGE: write MESSAGE to standard error and end the run with exit 1.
+# Every write of the script to standard error that comes before an exit of
+# the run, this one included, runs in a subshell of its own whose status is
+# left out, so a write that fails, or a signal that the write takes, such as
+# the SIGPIPE of a pipe with no reader, ends only that subshell: the run
+# still ends with the status that the script states for it.
 fail() {
-  printf 'release-dry-run: %s\n' "$1" >&2
+  (printf 'release-dry-run: %s\n' "$1" >&2) || true
   exit 1
 }
+
+# read_lines TEXT WHAT: set the array lines to the lines of TEXT, each without
+# its newline, read with read from a here-string, or fail the run, naming WHAT.
+# read exits 1 at the end of its input, but bash's read exits 1 too when it
+# meets an error in reading, and above 1 when it fails in another way. So a
+# status above 1 fails the run, and so do lines that, each followed by a
+# newline, are not the whole of TEXT and its newline, as when a read error
+# ends the reading before the end of TEXT; a failure of read is never taken
+# for the end of TEXT, which would leave the rest of it unread. Every loop of
+# the script over lines reads them through this function.
+read_lines() {
+  local line read_rc whole=""
+  lines=()
+  while :; do
+    read_rc=0
+    IFS= read -r line || read_rc=$?
+    case "${read_rc}" in
+      0) lines+=("${line}"); whole+="${line}"$'\n' ;;
+      1) break ;;
+      *) fail "could not read a line of $2 (read exit ${read_rc})" ;;
+    esac
+  done <<< "$1"
+  [ "${whole}" = "$1"$'\n' ] \
+    || fail "could not read every line of $2 (read exit 1 before the end of it)"
+}
+
+# The folder of the script is read in an assignment of its own, so a dirname
+# that fails fails the run, rather than being lost in the argument of a cd that
+# then succeeds.
+script_dir="$(dirname "${BASH_SOURCE[0]}")" \
+  || fail "could not find the folder that holds the script"
+cd "${script_dir}/.."
+repo_root="$(pwd)"
 
 # ref_snapshot: print, reading the script's worktree at repo_root, the refs
 # that step 6 compares: the branch HEAD names, or "detached"; the commit HEAD
@@ -158,7 +202,7 @@ ref_snapshot() {
   head_commit="$(git -C "${repo_root}" rev-parse --verify -q HEAD)" \
     || fail "could not resolve HEAD to a commit in ${repo_root}"
   listing="$(git -C "${repo_root}" for-each-ref --format='ref %(objectname) %(refname)' refs/tags refs/notes 2>&1)" \
-    || { [ -z "${listing}" ] || printf '%s\n' "${listing}" >&2; fail "could not list the tags and notes of ${repo_root}"; }
+    || { [ -z "${listing}" ] || (printf '%s\n' "${listing}" >&2) || true; fail "could not list the tags and notes of ${repo_root}"; }
   listed_refs "${listing}" "the tags and notes of ${repo_root}"
   printf 'HEAD ref: %s\nHEAD commit: %s\n%s\n' "${head_ref}" "${head_commit}" "${listed}"
 }
@@ -170,19 +214,22 @@ ref_snapshot() {
 # git for-each-ref skips a ref whose name it rejects, with a warning on
 # standard error, and still exits 0, so a listing during which git writes to
 # standard error fails the run and is never read as complete without that ref.
+# The lines of OUTPUT are read through read_lines.
 listed_refs() {
   local line other=""
+  local -a lines=()
   listed=""
   if [ -n "$1" ]; then
-    while IFS= read -r line; do
+    read_lines "$1" "the listing of $2"
+    for line in "${lines[@]}"; do
       case "${line}" in
         "ref "*) listed+="${line#ref }"$'\n' ;;
         *) other+="${line}"$'\n' ;;
       esac
-    done <<< "$1"
+    done
   fi
   if [ -n "${other}" ]; then
-    printf '%s' "${other}" >&2
+    (printf '%s' "${other}" >&2) || true
     fail "git wrote other text than the listing of $2, such as a warning for a ref that it skips, so that listing cannot be read as complete"
   fi
   listed="${listed%$'\n'}"
@@ -210,7 +257,7 @@ ref_leak_check() {
   local holders
   holders="$(GIT_GRAFT_FILE='' git -C "${repo_root}" --no-replace-objects --shallow-file '' \
     for-each-ref --contains "$1" --format='ref %(refname)' 2>&1)" \
-    || { [ -z "${holders}" ] || printf '%s\n' "${holders}" >&2
+    || { [ -z "${holders}" ] || (printf '%s\n' "${holders}" >&2) || true
          fail "could not list the refs of ${repo_root} that contain the dry-run commit $1"; }
   listed_refs "${holders}" "the refs of ${repo_root} that contain the dry-run commit $1"
   [ -z "${listed}" ] \
@@ -262,17 +309,27 @@ export_settings() {
 # reads as no command, and its required flag set to false, so that driver runs
 # on checking out, staging, hashing or archiving no file. A name that holds an
 # equals sign fails the run, since git would read that sign as the end of the
-# setting's name and leave the driver on.
+# setting's name and leave the driver on. The loop reads NAMES from a variable
+# that a checked assignment sets, through read_lines, not from a process
+# substitution, whose exit status bash drops, so a failure of the printf that
+# writes NAMES fails the run and is never read as an empty list, or a shorter
+# one, which would leave a driver on.
 turn_off_filters() {
-  local name
-  local -a settings=()
-  while IFS= read -r name; do
-    case "${name}" in
-      *=*) fail "could not turn off the filter driver ${name}, whose name holds an equals sign" ;;
-    esac
-    settings+=("filter.${name}.clean=" "filter.${name}.smudge=" "filter.${name}.process="
-      "filter.${name}.required=false")
-  done < <(printf '%s' "$1")
+  local name names
+  local -a settings=() lines=()
+  names="$(printf '%s' "$1" && printf '.')" \
+    || fail "could not read the names of the filter drivers to turn off"
+  names="${names%.}"
+  if [ -n "${names}" ]; then
+    read_lines "${names%$'\n'}" "the names of the filter drivers to turn off"
+    for name in "${lines[@]}"; do
+      case "${name}" in
+        *=*) fail "could not turn off the filter driver ${name}, whose name holds an equals sign" ;;
+      esac
+      settings+=("filter.${name}.clean=" "filter.${name}.smudge=" "filter.${name}.process="
+        "filter.${name}.required=false")
+    done
+  fi
   [ "${#settings[@]}" -eq 0 ] || export_settings "${settings[@]}"
 }
 
@@ -298,13 +355,14 @@ case "${filter_rc}" in
   *) fail "could not list the filter drivers of ${repo_root} (git config exit ${filter_rc})" ;;
 esac
 filter_drivers=""
-while IFS= read -r filter_key; do
+read_lines "${filter_keys}" "the filter settings that git config lists from ${repo_root}"
+for filter_key in "${lines[@]}"; do
   case "${filter_key}" in
     filter.*.*) filter_driver="${filter_key#filter.}"; filter_driver="${filter_driver%.*}" ;;
     *) continue ;;
   esac
   filter_drivers+="${filter_driver}"$'\n'
-done <<< "${filter_keys}"
+done
 # The info/attributes file of the repository, which every worktree of it
 # reads, is the attribute file that the settings below leave in reach. Every
 # word of it that starts with filter= names a driver, the rest of the word, up
@@ -352,22 +410,44 @@ turn_off_filters "${filter_drivers}${attributes_drivers}"
 # script holds its name, and the throwaway worktree, once the script holds the
 # name of its folder. It is set before either exists, and bash runs it on every
 # exit of the run from here on, an exit through fail or one that a signal such
-# as HUP, INT or TERM causes included. A removal that fails there leaves its
-# entry behind. A signal that no trap can catch, such as KILL, leaves both
+# as HUP, INT or TERM causes included. It tries to unregister the worktree only
+# once git worktree add has succeeded, which worktree_added records, and
+# otherwise only removes its folder, so a git worktree add that fails is never
+# reported as a registration that the exit cleanup could not remove. A removal
+# that fails there leaves its entry behind; the exit cleanup then names each
+# entry that it could not remove, the registration of a worktree that git
+# worktree add has added included, and ends with exit 1 a
+# run that would otherwise exit 0, while a run that already fails, or that a
+# signal is ending, keeps its own status, even when the exit cleanup cannot
+# write those names. A signal
+# that no trap can catch, such as KILL, leaves both
 # behind, and a signal that ends the run after mktemp has made the file or the
 # folder and before the script holds its name leaves that entry behind, since
 # the exit cleanup then has no name to remove; the run's own removal of the
-# file, below, has a window of the same kind.
+# file, below, has a window of the same kind, and so has the record that git
+# worktree add has succeeded, since a signal that ends the run after that git
+# call and before that record leaves the registration behind.
 attr_source_log=""
 worktree=""
+worktree_added=""
 cleanup() {
+  local status=$? left=""
   if [ -n "${attr_source_log}" ]; then
-    rm -f "${attr_source_log}" || true
+    rm -f "${attr_source_log}" \
+      || left+="release-dry-run: the exit cleanup could not remove the temporary file ${attr_source_log}"$'\n'
   fi
   if [ -n "${worktree}" ]; then
-    cd "${repo_root}"
-    git "${git_off[@]}" worktree remove --force "${worktree}" >/dev/null 2>&1 || true
-    rm -rf "${worktree}"
+    if [ -n "${worktree_added}" ]; then
+      cd "${repo_root}" && git "${git_off[@]}" worktree remove --force "${worktree}" >/dev/null 2>&1 \
+        || left+="release-dry-run: the exit cleanup could not unregister the worktree ${worktree} from ${repo_root}"$'\n'
+    fi
+    rm -rf "${worktree}" \
+      || left+="release-dry-run: the exit cleanup could not remove the folder ${worktree}"$'\n'
+  fi
+  if [ -n "${left}" ]; then
+    # These names are written as fail writes its message (see fail).
+    (printf '%s' "${left}" >&2) || true
+    [ "${status}" -ne 0 ] || exit 1
   fi
 }
 trap cleanup EXIT
@@ -385,7 +465,16 @@ trap cleanup EXIT
 # in a shell variable, since a command substitution drops every NUL byte and
 # every newline at the end of what it captures. On a failure the file is
 # shown through cat -v, which shows a NUL byte as ^@ and a carriage return as
-# ^M. Before it goes on or fails, the run clears the name of the temporary file
+# ^M. The file is read so on every run, and a cat that cannot read it fails
+# the run, after the checks for exit 0 of git and for a cmp that cannot
+# compare, so a failed read is never taken for an empty file. Each printf of
+# the check is checked on its own, after the check for a cmp that cannot
+# compare and before that of cat: the printf that writes git's message to
+# cmp, so a failed write is never taken for a mismatch or named as a failure
+# of cmp, and the printf of the mark that follows what cat read, which keeps
+# the newlines at its end and carries the status of cat, so a failed write is
+# never named as a failure of cat. Before it goes
+# on or fails, the run clears the name of the temporary file
 # of the check of GIT_ATTR_SOURCE, so that the exit cleanup cannot remove a
 # file that another process makes later under that name, and then tries to
 # remove the file itself, and fails if that removal fails; a signal that ends
@@ -399,21 +488,40 @@ attr_source_log="$(mktemp)" \
 attr_source_rc=0
 GIT_ATTR_SOURCE=.. LC_ALL=C git "${git_off[@]}" check-attr filter -- tools/release-dry-run.sh \
   2>"${attr_source_log}" >/dev/null || attr_source_rc=$?
-attr_source_cmp=0
-printf 'fatal: bad --attr-source or GIT_ATTR_SOURCE\n' | cmp -s - "${attr_source_log}" || attr_source_cmp=$?
-attr_source_err="$(cat -v "${attr_source_log}" && printf '.')" || attr_source_err="."
+attr_source_pipe=(0 0)
+printf 'fatal: bad --attr-source or GIT_ATTR_SOURCE\n' | cmp -s - "${attr_source_log}" \
+  || attr_source_pipe=("${PIPESTATUS[@]}")
+attr_source_said="${attr_source_pipe[0]}"
+attr_source_cmp="${attr_source_pipe[1]}"
+attr_source_mark=0
+attr_source_err="$(attr_source_read=0
+  cat -v "${attr_source_log}" || attr_source_read=$?
+  printf '.%s' "${attr_source_read}")" || attr_source_mark=$?
 attr_source_file="${attr_source_log}"
 attr_source_log=""
 rm -f "${attr_source_file}" || fail "could not remove the temporary file ${attr_source_file}"
-attr_source_err="${attr_source_err%.}"
+attr_source_read=""
+if [ "${attr_source_mark}" -eq 0 ]; then
+  attr_source_read="${attr_source_err##*.}"
+  attr_source_err="${attr_source_err%.*}"
+fi
 if [ "${attr_source_rc}" -eq 0 ]; then
   fail "git ignores GIT_ATTR_SOURCE, so the dry run cannot keep the attribute files of its worktree out of reach"
 fi
 if [ "${attr_source_cmp}" -gt 1 ]; then
   fail "could not compare the standard error of the check of GIT_ATTR_SOURCE with git's message (cmp exit ${attr_source_cmp})"
 fi
+if [ "${attr_source_said}" -ne 0 ]; then
+  fail "could not write git's message for cmp to compare with the standard error of the check of GIT_ATTR_SOURCE (printf exit ${attr_source_said})"
+fi
+if [ "${attr_source_mark}" -ne 0 ]; then
+  fail "could not write the mark that ends what cat read of the standard error of the check of GIT_ATTR_SOURCE (printf exit ${attr_source_mark})"
+fi
+if [ "${attr_source_read}" -ne 0 ]; then
+  fail "could not read the standard error of the check of GIT_ATTR_SOURCE to show it (cat exit ${attr_source_read})"
+fi
 if [ "${attr_source_rc}" -ne 128 ] || [ "${attr_source_cmp}" -ne 0 ]; then
-  [ -z "${attr_source_err}" ] || printf '%s\n' "${attr_source_err%$'\n'}" >&2
+  [ -z "${attr_source_err}" ] || (printf '%s\n' "${attr_source_err%$'\n'}" >&2) || true
   fail "git did not refuse a GIT_ATTR_SOURCE that names no tree as it refuses such a source, so the dry run cannot show that git reads that variable (git check-attr exit ${attr_source_rc})"
 fi
 
@@ -440,6 +548,7 @@ worktree="$(mktemp -d)"
 # program or pager runs inside it, and no filter other than a driver that the
 # info/attributes file comes to name during the run.
 git "${git_off[@]}" worktree add --detach "${worktree}" HEAD >/dev/null
+worktree_added=yes
 cd "${worktree}"
 
 # Stand in for the human version-bump commit that precedes a real release.
@@ -479,7 +588,7 @@ probe="$(python3 -I tools/skill-release-date-client.py baseline 2>&1)" || probe_
 case "${probe_rc}" in
   0) [[ "${probe}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "tools/skill-release-date.py is unavailable or broken (probe exit 0)" ;;
   *)
-    [ -z "${probe}" ] || printf '%s\n' "${probe}" >&2
+    [ -z "${probe}" ] || (printf '%s\n' "${probe}" >&2) || true
     fail "tools/skill-release-date.py is unavailable or broken (probe exit ${probe_rc})"
     ;;
 esac
@@ -658,6 +767,20 @@ python3 -I tools/check-instructions-page.py
 assert_contains() {
   grep -q "$2" "$1" || fail "expected $1 to contain: $2"
 }
+# assert_lacks FILE MESSAGE GREP_ARG...: fail with MESSAGE when grep, given
+# GREP_ARG... and then FILE, finds a match in FILE, and fail on any other exit
+# status of grep than 0 or 1, as grep exits 2 when it cannot read FILE, so an
+# error of grep is never read as no match.
+assert_lacks() {
+  local file="$1" message="$2" rc=0
+  shift 2
+  grep -q "$@" "${file}" || rc=$?
+  case "${rc}" in
+    0) fail "${message}" ;;
+    1) ;;
+    *) fail "could not search ${file} for a text that must be absent from it (grep exit ${rc})" ;;
+  esac
+}
 assert_contains site/_redirects "releases/download/${dry_tag}/cleanlanguage-${dry_version}.zip"
 assert_contains site/install/index.html "cleanlanguage-${dry_version}.zip"
 assert_contains site/verify/index.html "cleanlanguage-${dry_version}.zip.sha256"
@@ -666,9 +789,8 @@ assert_contains site/verify/index.html "published checksum for version ${dry_ver
 # No page may still name the release it replaced, in a URL or written out bare
 # (the install page's example download name, the verify page's hash commands).
 for page in site/install/index.html site/verify/index.html; do
-  if grep -qF "cleanlanguage-${version}.zip" "${page}"; then
-    fail "${page} still names cleanlanguage-${version}.zip after the rewrite"
-  fi
+  assert_lacks "${page}" "${page} still names cleanlanguage-${version}.zip after the rewrite" \
+    -F "cleanlanguage-${version}.zip"
 done
 # The generated pages name the new version everywhere: the download block, the
 # version labels, the checksum, the hash commands, and the install page's example
@@ -681,18 +803,17 @@ assert_contains site/install/index.html "for example <code>cleanlanguage-${dry_v
 assert_contains site/verify/index.html "<code class=\"sum\" id=\"published-checksum\">${checksum}</code>"
 assert_contains site/verify/index.html "sha256sum cleanlanguage-${dry_version}.zip"
 for page in site/install/index.html site/verify/index.html; do
-  grep -q "version ${version}\b" "${page}" \
-    && fail "${page} still names version ${version} after the flip"
+  assert_lacks "${page}" "${page} still names version ${version} after the flip" "version ${version}\b"
 done
 for page in site/install/index.html site/verify/index.html; do
   assert_contains "${page}" "article:modified_time\" content=\"${dry_date}\""
   assert_contains "${page}" "\"dateModified\": \"${dry_date}\""
-  grep -q "${seed_date}" "${page}" && fail "the sentinel date survived in ${page}; stamping did not run"
+  assert_lacks "${page}" "the sentinel date survived in ${page}; stamping did not run" "${seed_date}"
 done
 for name in install verify; do
   assert_contains site-src/site.json "\"id\": \"${name}\", .*\"modified\": \"${dry_date}\""
 done
-grep -q "${seed_date}" site-src/site.json && fail "the sentinel date survived in site-src/site.json; stamping did not run"
+assert_lacks site-src/site.json "the sentinel date survived in site-src/site.json; stamping did not run" "${seed_date}"
 # The writer rewrites site/_redirects whole, so the fixed redirects kept since
 # promotion must survive the flip.
 assert_contains site/_redirects "^/privacy https://posluns.ca/privacy/ 301$"
