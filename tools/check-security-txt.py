@@ -9,15 +9,15 @@ What it verifies
 ----------------
 
 1. The file reads as UTF-8 with no byte order mark, and its lines break only
-   at a line feed; one carriage return before a line feed is ignored, and a
+   at a line feed; 1 carriage return before a line feed is ignored, and a
    carriage return at the end of the file, with no line feed after it, counts
    as a lone carriage return. A line that holds any other control character (a
    tab or a lone carriage return included), a Unicode line or paragraph
    separator, a byte order mark, or any whitespace other than the ASCII space
    (U+0020) fails closed (exit 3), naming the line. Every line is empty, a
-   ``#`` comment, or a ``Field: value`` line with at most one space after the
+   ``#`` comment, or a ``Field: value`` line with at most 1 space after the
    colon, as RFC 9116 shows it. A line that starts or ends with a space, a
-   line with more than one space after the colon, and any other line fail
+   line with more than 1 space after the colon, and any other line fail
    closed (exit 3).
 2. Each of these fields appears exactly once, with exactly this value:
 
@@ -45,7 +45,7 @@ the Encryption or Policy URLs. Those stay a manual check after deploy.
 
 Exit codes:
   0  every check passes
-  1  one or more checks fail; each problem is listed
+  1  1 or more checks fail; each problem is listed
   3  the file could not be read or holds a malformed line
 """
 
@@ -80,7 +80,7 @@ def die(message: str) -> None:
 def split_lines(text: str) -> list[tuple[int, str]]:
     """Split at line feeds only and return (line number, line) pairs.
 
-    One carriage return before a line feed is removed. A carriage return at the
+    Before a line feed, 1 carriage return is removed. A carriage return at the
     end of the text, with no line feed after it, stays and fails closed. Any
     other control character, a Unicode line or paragraph separator, a byte order
     mark, or any whitespace other than the ASCII space fails closed, naming the
@@ -95,8 +95,8 @@ def split_lines(text: str) -> list[tuple[int, str]]:
             code = f"U+{ord(char):04X}"
             if unicodedata.category(char) == "Cc":
                 die(f"site/.well-known/security.txt line {number}: holds the control character "
-                    f"{code}; a line may end only in a line feed, with at most one carriage "
-                    "return before it")
+                    f"{code}; no control character may appear other than 1 carriage return "
+                    "right before a line feed")
             if char in ("\u2028", "\u2029"):
                 die(f"site/.well-known/security.txt line {number}: holds the Unicode line or "
                     f"paragraph separator {code}; lines break only at a line feed")
@@ -127,8 +127,8 @@ def parse(text: str) -> list[tuple[int, str, str]]:
         if not match:
             die(f"site/.well-known/security.txt line {number}: not a 'Field: value' line: {line!r}")
         if match.group(2).startswith(" "):
-            die(f"site/.well-known/security.txt line {number}: more than one space after the "
-                "colon; RFC 9116 shows at most one")
+            die(f"site/.well-known/security.txt line {number}: more than 1 space after the "
+                "colon; RFC 9116 shows at most 1")
         fields.append((number, match.group(1), match.group(2)))
     return fields
 
