@@ -1303,6 +1303,12 @@ class ConditionalPassTest(unittest.TestCase):
                               f"  - release v{AHEAD} is not published yet and its tag does not exist, so no checksum for "
                               f"{AHEAD} is published\n", out)
                 self.assertIn(f"tools/set-release-links.py for {AHEAD} with the zero placeholder checksum", out)
+                # The flip advice names every step of the flip: the published --checksum and, when a plugin zip is
+                # hosted, --plugin-checksum with the published plugin zip committed and the previous zip removed.
+                self.assertIn(f"once release v{AHEAD} is published, flip the site with tools/set-release-links.py "
+                              "using the published release checksum (--checksum) and, when a plugin zip is hosted, "
+                              "--plugin-checksum with the published plugin zip committed and the previous version's "
+                              "zip removed, in 1 pass", out)
                 self.assertNotIn("Nothing to reconcile", out)
                 if released is None:
                     self.assertIn(f"names {AHEAD}, above the undated baseline {CURRENT}, but has no Released: line", out)
@@ -2643,7 +2649,9 @@ class ConditionalPassTest(unittest.TestCase):
                     "\n"
                     "A site legitimately ahead of its release names the current skill version. This looks like a "
                     "typo or a stale bump; align the verify page with SKILL.md, or publish release "
-                    f"v{version}.\n"
+                    f"v{version} and then flip the site with tools/set-release-links.py using the published release "
+                    "checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the published "
+                    "plugin zip committed and the previous version's zip removed, in 1 pass.\n"
                 ), ""))
                 self.assertEqual(probed, [f"v{version}"])
 
@@ -3612,8 +3620,10 @@ class ConditionalPassTest(unittest.TestCase):
                  f"  - the published cleanlanguage-{AHEAD}.zip is {ZIP_SUM}",
                  "",
                  f"The release v{AHEAD} is published but the site was not flipped to its checksum. Run the "
-                 f"orchestrator's post-release site flip (tools/set-release-links.py with checksum {ZIP_SUM}); "
-                 f"see the release runbook.",
+                 f"orchestrator's post-release site flip, tools/set-release-links.py with the published release "
+                 f"checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the published "
+                 f"plugin zip committed and the previous version's zip removed, in 1 pass, where the published "
+                 f"release checksum is {ZIP_SUM}; see the release runbook.",
              ], [PROBE_FAILED])),
             ("a baseline other than today's: the missing line names it", other_baseline, ZIP_SUM, later, None,
              "2026-11-15T09:30:00Z",
@@ -4603,6 +4613,32 @@ class ConditionalPassTest(unittest.TestCase):
                           f"version {AHEAD} and the plugin zip of version {long}; both lines must name the hosted "
                           f"version\n", out)
 
+    def pre_tag_hosting(self):
+        """The pre-tag window, the plugin side of CURRENT hosted, with no gh call."""
+        self.fixtures(AHEAD, OTHER_SUM, AHEAD, "Released: 2026-11-15")
+        gate.VERIFY_PAGE.write_text(PENDING.format(version=AHEAD), encoding="utf-8")
+        self.published(None, statuses={f"v{AHEAD}": 404})
+        gate.gh = unexpected_call
+        self.host_plugin(CURRENT)
+
+    def test_a_broken_symbolic_link_at_site_downloads_exits_3_and_is_not_the_unhosted_state(self):
+        self.pre_tag_hosting()
+        shutil.rmtree(gate.DOWNLOADS)
+        gate.DOWNLOADS.symlink_to("missing-folder")
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 3, (out, err))
+        self.assertIn("check-release-checksum-live: site/downloads is a symbolic link, not a folder\n", err)
+
+    def test_a_symbolic_link_at_site_downloads_to_a_consistent_outside_folder_exits_3(self):
+        self.pre_tag_hosting()
+        outside = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, outside)
+        shutil.move(str(gate.DOWNLOADS), str(outside / "downloads"))
+        gate.DOWNLOADS.symlink_to(outside / "downloads")
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 3, (out, err))
+        self.assertIn("check-release-checksum-live: site/downloads is a symbolic link, not a folder\n", err)
+
     def test_a_required_file_that_is_a_symbolic_link_exits_3(self):
         # The verify page, site/_redirects, SKILL.md and the hosted plugin zip are each read only as a regular file:
         # a symbolic link to a regular file of the same bytes is refused, naming the path.
@@ -4625,6 +4661,20 @@ class ConditionalPassTest(unittest.TestCase):
                 shown = (f"site/downloads/{path.name}" if label == "hosted plugin zip"
                          else str(path.relative_to(gate.REPO_ROOT)))
                 self.assertIn(f"check-release-checksum-live: {shown} is not a regular file\n", err)
+
+    def test_a_required_file_under_a_folder_that_is_a_symbolic_link_exits_3(self):
+        # The verify page at site/verify/index.html, where site/verify is a symbolic link to a real folder holding the
+        # page: each folder on the path of a required file is read with lstat before the file, so the gate refuses the
+        # link, naming it, and never reads the page through it.
+        (gate.REPO_ROOT / "site").mkdir()
+        (gate.REPO_ROOT / "verify-target").mkdir()
+        (gate.REPO_ROOT / "site/verify").symlink_to("../verify-target")
+        gate.VERIFY_PAGE = gate.REPO_ROOT / "site/verify/index.html"
+        self.published_state_page()
+        self.assertTrue((gate.REPO_ROOT / "verify-target/index.html").is_file())
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 3, (out, err))
+        self.assertIn("check-release-checksum-live: site/verify is a symbolic link, not a folder\n", err)
 
 
 class ModuleLoadTest(unittest.TestCase):

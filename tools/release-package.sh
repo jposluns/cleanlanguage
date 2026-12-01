@@ -11,6 +11,11 @@
 # bytes and checksum; different zip builds can differ, so a digest is
 # comparable only between builds made with the same zip binary.
 #
+# Each step resolves HEAD anew when it reads it, so a HEAD that moves during a
+# build (a commit or checkout in the same repository while it runs) can give
+# the skill zip and the plugin zip 2 commits; the cross-archive check catches
+# only a shared file that differs. Do not move HEAD while a build runs.
+#
 # What it does, in order:
 #
 #   1. Reads the version from the first Version: line in cleanlanguage/skills/cleanlanguage/SKILL.md

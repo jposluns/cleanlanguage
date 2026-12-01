@@ -920,8 +920,26 @@ class Unreadable(Exception):
 
 # Reading inputs -------------------------------------------------------------
 
+def require_input_folders(root: Path, relative: Path | str) -> None:
+    """Read each folder of relative below root with lstat and raise Unreadable (exit 3), naming it, for a symbolic
+    link (also a broken one) or any other entry that is not a folder, so no input is read through a linked folder
+    such as a site/downloads that is a link. An absent folder is left to the read of the file, which reports it."""
+    folder = root
+    for part in Path(relative).parts[:-1]:
+        folder = folder / part
+        try:
+            mode = os.lstat(folder).st_mode
+        except (FileNotFoundError, NotADirectoryError):
+            return
+        except OSError as error:
+            raise Unreadable(f"{folder.relative_to(root)} could not be read: {error}") from error
+        if not stat.S_ISDIR(mode):
+            raise Unreadable(f"{folder.relative_to(root)} is not a folder; a symbolic link or other entry is refused")
+
+
 def read_text(root: Path, relative: Path | str) -> str:
     path = root / relative
+    require_input_folders(root, relative)
     try:
         info = os.lstat(path)
     except OSError as error:
@@ -972,7 +990,7 @@ def load_release(root: Path, override: dict | None = None, any_version: bool = F
         raise BuildError(
             f"{source} {checksum} is not the zero placeholder but has {checksum.count('0')} of "
             "its 64 digits 0, such as a mistyped placeholder; run tools/set-release-links.py with the zero placeholder "
-            "until the release is published, and with the published release checksum after that"
+            f"until the release is published, and after that, with {flip_steps()}"
         )
     expected = version if any_version else skill_version(root)
     if version != expected:
@@ -987,6 +1005,17 @@ def near_placeholder(checksum: str) -> bool:
     """Whether ``checksum`` is not the zero placeholder but has NEAR_PLACEHOLDER_ZEROS or more of its digits 0, such as
     a mistyped placeholder, which load_release() refuses."""
     return checksum != PLACEHOLDER_CHECKSUM and checksum.count("0") >= NEAR_PLACEHOLDER_ZEROS
+
+
+def flip_steps() -> str:
+    """The steps of the post-release flip, which every piece of flip, publish or pin advice names by calling this:
+    the published release checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the
+    published plugin zip committed and the previous version's zip removed, in 1 pass. tools/set-release-links.py,
+    tools/check-release-links.py, tools/check-release-checksum-live.py and tools/build-site.py each carry it with
+    the same name and output, for the reason the FLIP_ADVICE_TOOLS comment of tools/test-release-links.py gives;
+    that file pins its output in each and holds every advice site of the 4 to a call of it."""
+    return ("the published release checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the "
+            "published plugin zip committed and the previous version's zip removed, in 1 pass")
 
 
 def release_tokens(version: str, tag: str, checksum: str) -> dict:
@@ -2792,6 +2821,7 @@ def static_files(config: dict) -> list[str]:
 
 def file_kb(root: Path, name: str) -> str:
     path = root / DOWNLOADS / name
+    require_input_folders(root, DOWNLOADS / name)
     try:
         size = os.stat(path).st_size
     except OSError as error:
@@ -2804,6 +2834,7 @@ def file_chars(root: Path, name: str) -> str:
     with no newline translation, every line end and the final newline
     included, as wc -m counts them in a UTF-8 locale."""
     path = root / DOWNLOADS / name
+    require_input_folders(root, DOWNLOADS / name)
     try:
         info = os.lstat(path)
     except OSError as error:
@@ -2943,6 +2974,7 @@ def resolve_links(root: Path, out: Path, base: str, config: dict, outputs: dict,
             target, _, fragment = value.partition("#")
             target = target.split("?", 1)[0]
             if target in config["root_allowlist"]:
+                require_input_folders(root, Path("site") / target.lstrip("/"))
                 if not (root / "site" / target.lstrip("/")).is_file():
                     problems.append(f"{path or 'index'}: allowlisted root file {target} does not exist")
                 continue

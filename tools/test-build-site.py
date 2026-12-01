@@ -3049,8 +3049,14 @@ def check_release_near_placeholder(failures: list[str]) -> int:
         try:
             tokens = generator.load_release(REPO_ROOT, release, any_version=True)
         except generator.BuildError as error:
-            # The checksum is the override's, so the report does not name release.json.
-            if not refused or not str(error).startswith(f"the checksum {checksum} is not the zero placeholder but has"):
+            # The checksum is the override's, so the report does not name release.json. The whole message, the
+            # steps of the flip included, is the one a user sees.
+            whole = (f"the checksum {checksum} is not the zero placeholder but has {checksum.count('0')} of its 64 "
+                     "digits 0, such as a mistyped placeholder; run tools/set-release-links.py with the zero "
+                     "placeholder until the release is published, and after that, with the published release checksum "
+                     "(--checksum) and, when a plugin zip is hosted, --plugin-checksum with the published plugin zip "
+                     "committed and the previous version's zip removed, in 1 pass")
+            if not refused or str(error) != whole:
                 failures.append(f"release near placeholder: {checksum} refused: {error}")
             continue
         if refused or tokens["release.checksum"] != checksum:
@@ -3615,6 +3621,30 @@ def check_output_links(failures: list[str]) -> int:
                         or page.read_bytes() != b"stale\n":
                     failures.append(f"output link '{name}': a build exit {result.returncode}, expected 3 naming "
                                     f"{shown} with the link target unwritten; stderr {result.stderr!r}")
+    return ran
+
+
+def check_downloads_links(failures: list[str]) -> int:
+    """A site/downloads that is a broken symbolic link, or a link to a consistent copy of it outside the tree, is
+    refused (exit 3) naming site/downloads by a build and by --check, and no input is read through it."""
+    ran = 0
+    for kind in ("broken", "outside"):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = make_root(Path(scratch))
+            if run(root).returncode != 0 or run(root, "--check").returncode != 0:
+                failures.append(f"downloads link '{kind}': the clean tree did not build and check")
+                continue
+            downloads = root / "site/downloads"
+            copy = Path(scratch) / "outside" / "downloads"
+            shutil.copytree(downloads, copy)
+            shutil.rmtree(downloads)
+            downloads.symlink_to(copy if kind == "outside" else Path(scratch) / "missing", target_is_directory=True)
+            for args in ((), ("--check",)):
+                result = run(root, *args)
+                ran += 1
+                if result.returncode != 3 or "site/downloads is not a folder" not in result.stderr:
+                    failures.append(f"downloads link '{kind}' {' '.join(args) or 'build'}: exit {result.returncode}, "
+                                    f"expected 3 naming site/downloads; stderr {result.stderr!r}")
     return ran
 
 
@@ -4298,6 +4328,7 @@ def main() -> int:
     ran += check_committed_render(failures)
     ran += check_check_mode(failures)
     ran += check_output_links(failures)
+    ran += check_downloads_links(failures)
     ran += check_hosted_static_missing(failures)
     ran += check_promotion_build(failures)
     if failures:

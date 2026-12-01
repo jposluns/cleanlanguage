@@ -197,8 +197,18 @@ Behaviour:
     committed hosted zip to hash to it, and the committed ``SHA256SUMS`` to be
     byte-equal to the published one.
     A published asset the gate cannot download or read, or that is malformed,
-    stops only this comparison. Like the verify page, these are files of the
-    checked-out commit; the gate fetches no page of the site.
+    stops only this comparison. In the published state the release assets are
+    downloaded before the local checks of the committed file, so a stop of the
+    download leaves a local problem, such as a version mismatch, unreported.
+    Like the verify page, these are files of the
+    checked-out commit; the gate fetches no page of the site. Each folder on
+    the path of a file read under ``site/`` (``site/`` and ``site/downloads/``)
+    is read with lstat first: a symbolic link there, also a broken one, or an
+    entry that is not a folder exits 3, so a link at ``site/downloads`` is never
+    read as the unhosted state; only an absent ``site/downloads/`` is.
+    Scope against check 9: a 2nd plugin zip under ``site/downloads/`` and the
+    plugin latest line of ``site/_redirects`` are held by check 9
+    (``tools/check-release-links.py``), not by this gate.
 
 Requires the ``gh`` CLI and, in CI, ``GH_TOKEN`` with ``contents: read``.
 
@@ -241,7 +251,9 @@ Exit codes:
   3  a required file is missing, is not a regular file or could not be read,
      among them, outside the unhosted state, ``site/downloads/SHA256SUMS`` and
      the hosted plugin zip it names, and in any state a ``site/downloads/``
-     that exists but cannot be listed; the verify page, when it does not carry the
+     that exists but cannot be listed, or a ``site/`` or ``site/downloads/``
+     (or any other folder on the path of a required file) that is a symbolic
+     link, also a broken one, or is not a folder; the verify page, when it does not carry the
      not-yet-published note, has no checksum element, shows a checksum that is
      not a 64 character lower-case SHA-256 or that is the zero placeholder, or
      does not state which version its checksum belongs to; the verify page is
@@ -816,19 +828,65 @@ def die(message: str) -> None:
     raise SystemExit(3)
 
 
+def flip_steps() -> str:
+    """The steps of the post-release flip, which every piece of flip, publish or pin advice names by calling this:
+    the published release checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the
+    published plugin zip committed and the previous version's zip removed, in 1 pass. tools/set-release-links.py,
+    tools/check-release-links.py, tools/check-release-checksum-live.py and tools/build-site.py each carry it with
+    the same name and output, for the reason the FLIP_ADVICE_TOOLS comment of tools/test-release-links.py gives;
+    that file pins its output in each and holds every advice site of the 4 to a call of it."""
+    return ("the published release checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the "
+            "published plugin zip committed and the previous version's zip removed, in 1 pass")
+
+
 def cannot_verify(message: str) -> None:
     report_plugin_problems()
     print(f"check-release-checksum-live: could not verify: {message}", file=sys.stderr)
     raise SystemExit(2)
 
 
+def require_real_folders(path: Path, missing_ok: bool = False, shown_path: str | None = None) -> bool:
+    """Exit 3 unless each folder on ``path`` below the tree root, ``path`` itself
+    included, is a real folder: each is read with lstat, so a symbolic link
+    (also a broken one) or any other entry that is not a folder is refused,
+    naming that folder (``path`` itself as ``shown_path`` when given), and never
+    followed. An absent folder exits 3 as missing, or, with ``missing_ok``,
+    returns False. Returns True when every folder is present."""
+    try:
+        parts = path.relative_to(REPO_ROOT).parts
+        folders = [REPO_ROOT.joinpath(*parts[:end]) for end in range(1, len(parts) + 1)]
+    except ValueError:
+        # A path outside the tree, as a test may set: path itself is still read with lstat.
+        folders = [path]
+    for current in folders:
+        shown = shown_path if shown_path and current == path else (
+            current.relative_to(REPO_ROOT).as_posix() if current.is_relative_to(REPO_ROOT) else str(current))
+        try:
+            mode = os.lstat(current).st_mode
+        except (FileNotFoundError, NotADirectoryError):
+            if missing_ok:
+                return False
+            die(f"{shown} does not exist")
+        except OSError as error:
+            die(f"{shown} could not be read: {type(error).__name__}: {error}")
+        if stat.S_ISLNK(mode):
+            die(f"{shown} is a symbolic link, not a folder")
+        if not stat.S_ISDIR(mode):
+            die(f"{shown} is not a folder")
+    return True
+
+
 def require_regular_file(path: Path, shown: str) -> None:
     """Exit 3 unless the required file ``path`` (named ``shown``) is a regular
-    file, naming the real reason. An absent path reads as missing; a stat that
+    file, naming the real reason. Each folder on its path below the tree root
+    is first read with lstat (require_real_folders), so a folder on the way
+    that is a symbolic link exits 3 and is never followed. An absent path
+    reads as missing; a stat that
     fails for another reason, such as a directory that cannot be searched, is
     reported as that error, never as a missing file, since ``Path.is_file``
     reads any such error as False. The path itself is read with lstat, so a
     symbolic link is not a regular file, even when it resolves to one."""
+    require_real_folders(path.parent)
     try:
         mode = os.lstat(path).st_mode
     except (FileNotFoundError, NotADirectoryError):
@@ -1196,9 +1254,18 @@ def check_plugin_side(version: str, redirects: str, pending: bool) -> int:
     not-yet-published note) with no gh call, and the published state against the plugin ``.sha256`` and
     ``SHA256SUMS`` of release ``v<version>``, which the caller has found published. Returns 0, or 1 after reporting
     each problem; exits 2 or 3 as die and cannot_verify do, after reporting each problem found before the stop
-    (UNREPORTED_PLUGIN_PROBLEMS), as plugin_side_code does before it returns 2 for an uncaught read error."""
+    (UNREPORTED_PLUGIN_PROBLEMS), as plugin_side_code does before it returns 2 for an uncaught read error. In the
+    published state the release assets are downloaded before the local checks of the committed file, so a stop of
+    the download leaves a local problem, such as a version mismatch, unreported. A 2nd plugin zip and the plugin
+    latest line are held by check 9 (tools/check-release-links.py), not here."""
+    # site/ and site/downloads/ are read with lstat first: a symbolic link there, also a broken one, exits 3 and is
+    # never read as the unhosted state; only a site/downloads/ that does not exist is.
     try:
-        names = sorted(entry.name for entry in os.scandir(DOWNLOADS) if entry.name.startswith("cleanlanguage-plugin"))
+        if require_real_folders(DOWNLOADS, missing_ok=True, shown_path="site/downloads"):
+            names = sorted(entry.name for entry in os.scandir(DOWNLOADS)
+                           if entry.name.startswith("cleanlanguage-plugin"))
+        else:
+            names = []
     except FileNotFoundError:
         names = []
     except OSError as error:
@@ -1636,7 +1703,8 @@ def check_site_checksum(load_code: int = 0) -> int:
             print(
                 f"\nA site legitimately ahead of its release names the current skill "
                 f"version. This looks like a typo or a stale bump; align the verify "
-                f"page with SKILL.md, or publish release {tag}."
+                f"page with SKILL.md, or publish release {tag} and then flip the site with "
+                f"tools/set-release-links.py using {flip_steps()}."
             )
             # The release SKILL.md names is still checked on its own terms, so
             # this inconsistency cannot hide a wrong date on a published release.
@@ -1682,8 +1750,9 @@ def check_site_checksum(load_code: int = 0) -> int:
             print(f"  - {situation}, so no checksum for {version} is published")
             print(
                 f"\nBefore the tag, the verify page can only say that the checksum is not yet published. Run "
-                f"tools/set-release-links.py for {version} with the zero placeholder checksum, and flip the site "
-                f"to the published checksum once release {tag} is published; see the release runbook."
+                f"tools/set-release-links.py for {version} with the zero placeholder checksum; once release {tag} is "
+                f"published, flip the site with tools/set-release-links.py using {flip_steps()}; see the release "
+                f"runbook."
             )
             return max(1, offline_release_line_code(situation))
         print(
@@ -1751,8 +1820,8 @@ def check_site_checksum(load_code: int = 0) -> int:
         print(f"  - the published {zip_name} is {claimed}")
         print(
             f"\nThe release {tag} is published but the site was not flipped to its "
-            f"checksum. Run the orchestrator's post-release site flip "
-            f"(tools/set-release-links.py with checksum {claimed}); see the release runbook."
+            f"checksum. Run the orchestrator's post-release site flip, tools/set-release-links.py with "
+            f"{flip_steps()}, where the published release checksum is {claimed}; see the release runbook."
         )
         checksum_code = 1
     else:

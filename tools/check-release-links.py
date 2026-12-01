@@ -168,8 +168,14 @@ When a check fails, the closing advice fits the state of ``release.json``: while
 holds the zero placeholder or a checksum close to it (check 7), rerun
 ``tools/set-release-links.py`` with the placeholder until the release is
 published, and flip the site after that; otherwise flip the
-site with ``tools/set-release-links.py`` using the published release checksum,
-then run ``tools/build-site.py``. Neither advice offers an edit by hand: the
+site with ``tools/set-release-links.py`` using the published release checksum
+(``--checksum``), and, when a plugin zip is hosted, ``--plugin-checksum`` with
+the published plugin zip committed and the previous version's zip removed, in
+1 pass, then run ``tools/build-site.py``.
+The writer refuses a published ``--checksum`` without ``--plugin-checksum``
+when the committed ``SHA256SUMS`` would then fail check 9, and refuses any run
+while ``site/downloads`` holds a plugin entry other than the zip the run
+leaves hosted. Neither advice offers an edit by hand: the
 whole-page equality refuses any page that is not the generator's render.
 While a draft is staged, ``tools/build-site.py`` writes only the draft, and
 ``tools/set-release-links.py`` writes ``site/_redirects``,
@@ -274,6 +280,17 @@ SHA256 = re.compile(r"^[0-9a-f]{64}$")
 def die(message: str) -> NoReturn:
     print(f"check-release-links: {message}", file=sys.stderr)
     raise SystemExit(3)
+
+
+def flip_steps() -> str:
+    """The steps of the post-release flip, which every piece of flip, publish or pin advice names by calling this:
+    the published release checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the
+    published plugin zip committed and the previous version's zip removed, in 1 pass. tools/set-release-links.py,
+    tools/check-release-links.py, tools/check-release-checksum-live.py and tools/build-site.py each carry it with
+    the same name and output, for the reason the FLIP_ADVICE_TOOLS comment of tools/test-release-links.py gives;
+    that file pins its output in each and holds every advice site of the 4 to a call of it."""
+    return ("the published release checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the "
+            "published plugin zip committed and the previous version's zip removed, in 1 pass")
 
 
 def require_regular(path: Path) -> None:
@@ -472,13 +489,13 @@ def main() -> int:
                 f"\nsite-src/release.json holds {held}. Until release v{expected} "
                 f"is published, run tools/set-release-links.py for version {expected} with {which} (see "
                 f"the release runbook), so the site matches SKILL.md; once it is published, flip the site with "
-                f"tools/set-release-links.py using the published release checksum."
+                f"tools/set-release-links.py using {flip_steps()}."
             )
         else:
             print(
-                f"\nFlip the site with tools/set-release-links.py using the published "
-                f"release checksum (see the release runbook), then run tools/build-site.py, "
-                f"so the site matches SKILL.md ({expected})."
+                f"\nFlip the site with tools/set-release-links.py using {flip_steps()} "
+                f"(see the release runbook), "
+                f"then run tools/build-site.py, so the site matches SKILL.md ({expected})."
             )
         if staged is not None:
             # While a draft is staged, neither tool above writes the live verify page.
@@ -530,7 +547,7 @@ def check_release_source(expected: str, redirects: str) -> tuple[list[str], bool
         problems.append(
             f"site-src/release.json holds {checksum}, which is not the zero placeholder but has {checksum.count('0')} "
             f"of its 64 digits 0, such as a mistyped placeholder; until release v{expected} is published, run "
-            f"tools/set-release-links.py with the zero placeholder"
+            f"tools/set-release-links.py with the zero placeholder, and once it is published, with {flip_steps()}"
         )
     for page in (INSTALL_PAGE, VERIFY_PAGE):
         relative = page.relative_to(REPO_ROOT).as_posix()

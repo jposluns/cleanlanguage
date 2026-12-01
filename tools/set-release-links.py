@@ -46,8 +46,22 @@ What it updates
   plugin zip line. Without it they keep the version that the committed
   ``site/downloads/SHA256SUMS`` names, and ``SHA256SUMS`` is left as it is;
   while that file is absent nothing is hosted, and the writer writes none
-  of them. The writer neither adds nor removes a zip under
-  ``site/downloads/``.
+  of them. With a published ``--checksum`` (not the zero placeholder) and
+  no ``--plugin-checksum``, a committed ``SHA256SUMS`` whose skill line does
+  not name ``--version`` with the digest ``--checksum`` is refused (exit 2)
+  before any write, naming ``--plugin-checksum``: the release-link check
+  (check 9 of ``tools/check-release-links.py``) holds that line to the
+  SKILL.md version and the published checksum in the published state, so
+  such a run would leave a tree that check fails. The writer neither adds nor removes a zip under
+  ``site/downloads/``: a run is refused (exit 2) before any write, in
+  ``--check`` mode as in a write, while ``site/downloads`` holds any entry
+  whose name starts with ``cleanlanguage-plugin`` other than the zip of the
+  version the run leaves hosted (with ``--plugin-checksum``, the zip of
+  ``--version``; without it, the zip the committed ``SHA256SUMS`` names, or
+  none while that file is absent), since check 9 fails each such entry. The
+  message names each entry and says to remove it in the same pull request,
+  so the post-release flip commits the published plugin zip and removes the
+  previous version's zip in 1 pass.
 
 The stable ``cleanlanguage.zip`` is deliberately not linked from the site. It
 exists as an always-latest URL to share by hand; the site serves version-named
@@ -61,7 +75,9 @@ Usage
 ``--tag`` defaults to ``v<version>``. ``--check`` reports what would change and
 exits non-zero if anything would, without writing. ``--checksum`` is the zero
 placeholder until the release is published, and the published checksum after
-that; a checksum other than the placeholder with 56 or more of its 64 digits 0,
+that, with, when a plugin zip is hosted, ``--plugin-checksum``, the published
+plugin zip committed and the previous version's zip removed, in 1 pass (the
+post-release flip); a checksum other than the placeholder with 56 or more of its 64 digits 0,
 such as a mistyped placeholder, is refused (exit 2). ``--plugin-checksum``,
 the SHA-256 of ``cleanlanguage-plugin-<version>.zip``, is validated as
 ``--checksum`` is; it is refused (exit 2) while ``--checksum`` is the zero
@@ -78,8 +94,13 @@ first: one that is a symbolic link, a folder or any other entry that is not
 a regular file, or that is reached through a folder below the tree root that
 is a symbolic link or not a folder, is refused (exit 2) with a message that
 names it, in ``--check`` mode as in a write. Every planned output is read
-before any is written, so a refused run writes nothing, and each is written
-without following a symbolic link. A
+before any is written, and in a write each output is then opened for
+writing without following a link and without truncating it (or, for a new
+file, its nearest existing folder is checked to take a new file) before the
+first write, so a run refused by any of these checks writes nothing, and
+each is written without following a symbolic link. An I/O failure during a
+write itself, such as a full disk, is refused (exit 2) but can still leave
+the outputs written before it in place. A
 ``tools/build-site.py``
 that is not a regular file, that cannot be read, compiled or run, or that
 defines no ``build()``, ``BuildError`` or ``Unreadable`` is refused with the
@@ -158,6 +179,17 @@ DROPPED_LOGOS = {
 def die(message: str) -> None:
     print(f"set-release-links: {message}", file=sys.stderr)
     raise SystemExit(2)
+
+
+def flip_steps() -> str:
+    """The steps of the post-release flip, which every piece of flip, publish or pin advice names by calling this:
+    the published release checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the
+    published plugin zip committed and the previous version's zip removed, in 1 pass. tools/set-release-links.py,
+    tools/check-release-links.py, tools/check-release-checksum-live.py and tools/build-site.py each carry it with
+    the same name and output, for the reason the FLIP_ADVICE_TOOLS comment of tools/test-release-links.py gives;
+    that file pins its output in each and holds every advice site of the 4 to a call of it."""
+    return ("the published release checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the "
+            "published plugin zip committed and the previous version's zip removed, in 1 pass")
 
 
 def redirects_body(zip_url: str, sum_url: str, hosted: str | None = None) -> str:
@@ -255,9 +287,37 @@ def write_regular(path: Path, data: bytes) -> None:
         die(f"{name} could not be written: {error}")
 
 
+def writable_or_die(path: Path) -> None:
+    """Refuse (exit 2) unless the planned output at path can take a write: an existing file is opened for writing
+    without following a link and without truncating it, then closed unchanged; for a new file, its nearest existing
+    folder must allow a new entry. Nothing is written."""
+    name = path.relative_to(REPO_ROOT).as_posix()
+    try:
+        os.close(os.open(path, os.O_WRONLY | os.O_NOFOLLOW))
+        return
+    except FileNotFoundError:
+        pass
+    except OSError as error:
+        die(f"{name} could not be written: {error}")
+    folder = path.parent
+    while not os.path.lexists(folder) and folder != REPO_ROOT:
+        folder = folder.parent
+    if not os.access(folder, os.W_OK | os.X_OK):
+        die(f"{name} could not be written: its folder {folder.relative_to(REPO_ROOT).as_posix() or '.'} cannot take "
+            f"a new file")
+
+
 def hosted_version() -> str | None:
     """The plugin version that the committed site/downloads/SHA256SUMS names, or None while that file is absent and
     nothing is hosted. A SHA256SUMS that is not 2 well-formed lines naming 1 version (SUMS_LINES) is refused."""
+    match = hosted_sums()
+    return None if match is None else match.group(4)
+
+
+def hosted_sums() -> re.Match | None:
+    """The SUMS_LINES match of the committed site/downloads/SHA256SUMS (group 1 the skill digest, 2 the skill
+    version, 3 the plugin digest, 4 the plugin version), or None while that file is absent. A SHA256SUMS that is not
+    2 well-formed lines naming 1 version is refused."""
     data = regular_bytes(SITE / "downloads" / "SHA256SUMS")
     if data is None:
         return None
@@ -268,7 +328,7 @@ def hosted_version() -> str | None:
     if match is None or match.group(2) != match.group(4):
         die("site/downloads/SHA256SUMS is not 2 lines in sha256sum form, the skill zip line and then the plugin zip "
             "line, naming 1 version")
-    return match.group(4)
+    return match
 
 
 def check_hosted_plugin(version: str, plugin_checksum: str) -> None:
@@ -277,10 +337,54 @@ def check_hosted_plugin(version: str, plugin_checksum: str) -> None:
     name = f"site/downloads/cleanlanguage-plugin-{version}.zip"
     data = regular_bytes(REPO_ROOT / name)
     if data is None:
-        die(f"{name} does not exist; commit the published plugin zip before passing --plugin-checksum")
+        die(f"{name} does not exist; commit the published plugin zip before passing --plugin-checksum, and pass "
+            f"{flip_steps()}")
     digest = hashlib.sha256(data).hexdigest()
     if digest != plugin_checksum:
         die(f"{name} hashes to {digest}, not to the --plugin-checksum {plugin_checksum}")
+
+
+def plugin_entries() -> list[str]:
+    """The names, sorted, of every entry of site/downloads whose name starts with cleanlanguage-plugin, whatever its
+    type: the entries check 9 of tools/check-release-links.py (its plugin_entries and check_hosted) holds to the 1
+    zip that SHA256SUMS names, or to none while SHA256SUMS is absent. Empty while site/downloads is absent; a
+    site/downloads, or a folder of it, that is not a folder, or a listing that fails, is refused (exit 2)."""
+    downloads = SITE / "downloads"
+    if not folders_present(downloads / "SHA256SUMS"):
+        return []
+    try:
+        info = os.lstat(downloads)
+    except FileNotFoundError:
+        return []
+    except OSError as error:
+        die(f"site/downloads could not be read: {error}")
+    if not stat.S_ISDIR(info.st_mode):
+        die("site/downloads is not a folder")
+    try:
+        with os.scandir(downloads) as entries:
+            return sorted(entry.name for entry in entries if entry.name.startswith("cleanlanguage-plugin"))
+    except OSError as error:
+        die(f"site/downloads could not be read: {error}")
+
+
+def refuse_other_plugin_entries(version: str, tag: str, hosted: str | None) -> None:
+    """Refuse (exit 2) while site/downloads holds a plugin entry (plugin_entries) other than the zip of hosted, the
+    version the run leaves SHA256SUMS naming, or any plugin entry while hosted is None: check 9 fails each such entry,
+    so the run would leave a tree that check fails. The message names each entry and says to remove it in the same
+    pull request."""
+    keep = None if hosted is None else f"cleanlanguage-plugin-{hosted}.zip"
+    others = [f"site/downloads/{name}" for name in plugin_entries() if name != keep]
+    if not others:
+        return
+    leaves = (f"site/downloads/SHA256SUMS naming {keep}" if keep is not None else
+              "no plugin zip hosted, since site/downloads/SHA256SUMS is absent")
+    message = (f"{', '.join(others)} {'is' if len(others) == 1 else 'are'} hosted, but this run leaves {leaves}, "
+               f"so check 9 of tools/check-release-links.py would fail; remove {'it' if len(others) == 1 else 'each'} "
+               f"in the same pull request")
+    if f"site/downloads/cleanlanguage-plugin-{version}.zip" in others:
+        message += (f", or, once {tag} is published, pass {flip_steps()}, with the plugin zip of {tag} as the "
+                    f"published one and every other plugin zip removed as well")
+    die(message)
 
 
 def owned_header_rules(version: str) -> list[str]:
@@ -300,10 +404,39 @@ def owned_header_rules(version: str) -> list[str]:
     ]
 
 
+def without_owned_rules(block: str) -> str:
+    """The block with each rule the writer owns removed, with the comment lines that belong to it (see
+    owned_headers); an empty string when nothing is left."""
+    rules: list[tuple[list[str], str | None]] = []
+    comments: list[str] = []
+    for line in block.split("\n"):
+        if line.strip().startswith("#") or not line.strip():
+            comments.append(line)
+        elif not line.startswith((" ", "\t")):
+            rules.append((comments + [line], line))
+            comments = []
+        elif rules:
+            rules[-1][0].extend(comments + [line])
+            comments = []
+        else:
+            rules.append((comments + [line], None))
+            comments = []
+    if comments:
+        if rules:
+            rules[-1][0].extend(comments)
+        else:
+            rules.append((comments, None))
+    return "\n".join(line for lines, path in rules
+                     if path is None or not OWNED_RULE_PATH.fullmatch(path) for line in lines)
+
+
 def owned_headers(hosted: str | None) -> str | None:
     """The text of site/_headers with every rule the writer owns (OWNED_RULE_PATH) removed and, when hosted names a
     plugin version, its 2 rules appended, or None when that is the committed text. A file not in blocks separated by
-    1 blank line, ending with 1 LF, is refused."""
+    1 blank line, ending with 1 LF, is refused. Rules are parsed as check 7 of tools/check-headers.py parses them: a
+    rule starts at any first-column line that is not a comment, wherever it sits in its block. A run of comment lines
+    belongs to the rule whose first line follows it (a run at the end of a block, to the rule before it) and is
+    removed with an owned rule; a block left empty is removed."""
     data = regular_bytes(SITE / "_headers")
     if data is None:
         die("site/_headers does not exist")
@@ -314,7 +447,7 @@ def owned_headers(hosted: str | None) -> str | None:
     blocks = text[:-1].split("\n\n") if text.endswith("\n") else []
     if not blocks or any(not block or block.startswith("\n") or block.endswith("\n") for block in blocks):
         die("site/_headers is not in blocks separated by 1 blank line and ending with 1 LF")
-    kept = [block for block in blocks if not OWNED_RULE_PATH.fullmatch(block.split("\n", 1)[0])]
+    kept = [rest for rest in (without_owned_rules(block) for block in blocks) if rest]
     if hosted is not None:
         kept += owned_header_rules(hosted)
     rewritten = "\n\n".join(kept) + "\n"
@@ -352,12 +485,21 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
     # With plugin_checksum the hosted plugin side names this release; without it, the version the committed
     # site/downloads/SHA256SUMS names, or nothing while that file is absent. The committed file is read and
     # validated on both paths, so a SHA256SUMS that hosted_version refuses is refused with plugin_checksum too.
-    committed = hosted_version()
+    sums = hosted_sums()
+    committed = None if sums is None else sums.group(4)
     if plugin_checksum is not None:
         check_hosted_plugin(version, plugin_checksum)
         hosted = version
     else:
         hosted = committed
+        # check 9 of tools/check-release-links.py holds the skill line of a committed SHA256SUMS, once release.json
+        # holds a published checksum, to the SKILL.md version (this run's version) and that checksum. Without
+        # --plugin-checksum the file is kept as it is, so a run whose kept skill line breaks that rule is refused.
+        if sums is not None and checksum != PLACEHOLDER and (sums.group(2) != version or sums.group(1) != checksum):
+            die(f"site/downloads/SHA256SUMS names the skill zip of version {sums.group(2)} with the digest "
+                f"{sums.group(1)}, but this run publishes version {version} with the checksum {checksum}; pass "
+                f"{flip_steps()}, with the plugin zip of {tag} under site/downloads/ as the published one, so "
+                f"SHA256SUMS names this release")
     planned: dict[Path, str | bytes] = {SITE / "_redirects": redirects_body(zip_url, sum_url, hosted)}
     release = {"version": version, "tag": tag, "checksum": checksum}
     planned[REPO_ROOT / "site-src" / "release.json"] = json.dumps(release, indent=2) + "\n"
@@ -450,8 +592,8 @@ def valid_checksum(raw: str, option: str) -> str:
     if checksum != PLACEHOLDER and checksum.count("0") >= NEAR_PLACEHOLDER_ZEROS:
         die(
             f"{option}{checksum} is not the zero placeholder but has {checksum.count('0')} of its 64 digits 0, such "
-            "as a mistyped placeholder; pass the zero placeholder until the release is published, and the "
-            "published release checksum after that"
+            "as a mistyped placeholder; pass the zero placeholder until the release is published, and after that, "
+            f"{flip_steps()}"
         )
     return checksum
 
@@ -497,7 +639,9 @@ def main() -> int:
 
     # Every planned path is read (regular_bytes) before any is written, so a path that is a link, a folder or any
     # other entry that is not a regular file, or that is reached through such a folder, refuses the whole run (exit
-    # 2), in --check mode as in a write, and a refused run writes nothing.
+    # 2), in --check mode as in a write. In a write, each changed output is then checked to take the write
+    # (writable_or_die) before the first write, so a run refused by any of these checks writes nothing. An I/O
+    # failure during a write itself, such as a full disk, is refused (exit 2) but can leave earlier outputs written.
     changed = []
     writes = []
     for path, new_text in planned.items():
@@ -506,7 +650,12 @@ def main() -> int:
         if current != new_bytes:
             changed.append(path.relative_to(REPO_ROOT).as_posix())
             writes.append((path, new_bytes))
+    # Every plugin entry under site/downloads other than the zip of the version the run leaves hosted fails check 9,
+    # so it refuses the run here, after the planned paths are read and before any write, in --check mode as in a write.
+    refuse_other_plugin_entries(args.version, tag, args.version if plugin_checksum is not None else hosted_version())
     if not args.check:
+        for path, _ in writes:
+            writable_or_die(path)
         for path, new_bytes in writes:
             write_regular(path, new_bytes)
 

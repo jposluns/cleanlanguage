@@ -688,6 +688,50 @@ class OwnedRulesTest(unittest.TestCase):
         (gate.HEADERS.parent / "downloads").symlink_to(elsewhere, target_is_directory=True)
         self.expect_fail(GOOD_LINES, "check-headers: site/downloads could not be listed: it is not a folder", code=3)
 
+    def test_a_broken_link_at_site_downloads_fails_closed(self):
+        # A site/downloads that is a symbolic link to nothing is refused (exit 3), never read as the unhosted state.
+        (gate.HEADERS.parent / "downloads").symlink_to(Path(self._tmp.name) / "missing", target_is_directory=True)
+        self.expect_fail(GOOD_LINES, "check-headers: site/downloads could not be listed: it is not a folder", code=3)
+
+    def test_a_link_at_site_downloads_to_a_consistent_outside_folder_fails_closed(self):
+        # A site/downloads that is a symbolic link to a folder outside the tree holding both hosted files, with both
+        # owned rules present, is refused (exit 3), never listed through the link.
+        elsewhere = Path(self._tmp.name) / "elsewhere"
+        elsewhere.mkdir()
+        for name in (PLUGIN, "SHA256SUMS"):
+            (elsewhere / name).write_bytes(b"hosted\n")
+        (gate.HEADERS.parent / "downloads").symlink_to(elsewhere, target_is_directory=True)
+        self.expect_fail(GOOD_LINES + PLUGIN_LINES + SUMS_LINES,
+                         "check-headers: site/downloads could not be listed: it is not a folder", code=3)
+
+    def test_a_link_at_site_itself_fails_closed(self):
+        # site/ made a symbolic link, to a consistent folder outside the tree (a passing _headers with both owned rules
+        # and both hosted files) and to a missing target: each is refused (exit 3), naming site, and nothing under it
+        # is read through the link.
+        elsewhere = Path(self._tmp.name) / "elsewhere"
+        (elsewhere / "downloads").mkdir(parents=True)
+        for name in (PLUGIN, "SHA256SUMS"):
+            (elsewhere / "downloads" / name).write_bytes(b"hosted\n")
+        (elsewhere / "_headers").write_bytes(("\n".join(GOOD_LINES + PLUGIN_LINES + SUMS_LINES) + "\n").encode("utf-8"))
+        site = Path(self._tmp.name) / "site"
+        gate.HEADERS = elsewhere / "_headers"
+        self.assertEqual(self.run_bytes(gate.HEADERS.read_bytes())[0], 0)
+        for target in ("elsewhere", "missing"):
+            with self.subTest(target=target):
+                site.symlink_to(Path(self._tmp.name) / target, target_is_directory=True)
+                gate.HEADERS = site / "_headers"
+                out, err = io.StringIO(), io.StringIO()
+                try:
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                        try:
+                            code = gate.main()
+                        except SystemExit as stop:
+                            code = stop.code
+                finally:
+                    site.unlink()
+                self.assertEqual(code, 3, out.getvalue() + err.getvalue())
+                self.assertIn("check-headers: site could not be read: it is not a folder", err.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

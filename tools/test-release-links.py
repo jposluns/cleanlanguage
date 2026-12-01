@@ -27,7 +27,8 @@ which writes no plugin output while nothing is hosted, keeps the hosted
 version in the pre-tag window and, without ``--plugin-checksum``, after
 publication, flips it with ``--plugin-checksum``, refuses a missing or
 different hosted zip, a ``--plugin-checksum`` beside the zero placeholder and
-a malformed SHA256SUMS, and removes an unversioned plugin rule and
+a malformed SHA256SUMS, and any plugin zip other than the one the run leaves
+hosted, and removes an unversioned plugin rule and
 ``static_files`` entry, its owned-path patterns held to the names that
 tools/check-headers.py owns (OwnedPathPatternTest). They run
 offline with the standard library: the fixtures patch each module's file paths,
@@ -36,6 +37,7 @@ and the writer tests run it on a copy of the generator's inputs under $TMPDIR.
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import hashlib
 import importlib.util
@@ -198,9 +200,13 @@ class ReleaseSourceTest(unittest.TestCase):
                 self.assertEqual(code, expected, output)
                 report = f"site-src/release.json holds {checksum}, which is not the zero placeholder but has "
                 if expected:
-                    self.assertIn(report + f"{checksum.count('0')} of its 64 digits 0, such as a mistyped placeholder; "
-                                  "until release v1.0.14 is published, run tools/set-release-links.py with the zero "
-                                  "placeholder", output)
+                    # The whole message, the steps of the flip included, as a user sees it.
+                    self.assertIn("  - " + report + f"{checksum.count('0')} of its 64 digits 0, such as a mistyped "
+                                  "placeholder; until release v1.0.14 is published, run tools/set-release-links.py "
+                                  "with the zero placeholder, and once it is published, with the published release "
+                                  "checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the "
+                                  "published plugin zip committed and the previous version's zip removed, in 1 pass\n",
+                                  output)
                     # The closing advice is the placeholder's, as the report says.
                     self.assertIn("site-src/release.json holds a checksum close to the zero placeholder. Until release "
                                   "v1.0.14 is published, run tools/set-release-links.py for version 1.0.14 with the "
@@ -1013,8 +1019,12 @@ class WriterTest(unittest.TestCase):
                 before = release.read_bytes()
                 code, err = self.write_links(checksum)
                 self.assertEqual(code, 2, err)
+                # The whole message, the steps of the flip included, as a user sees it.
                 self.assertIn(f"set-release-links: {checksum} is not the zero placeholder but has "
-                              f"{checksum.count('0')} of its 64 digits 0, such as a mistyped placeholder", err)
+                              f"{checksum.count('0')} of its 64 digits 0, such as a mistyped placeholder; pass the "
+                              "zero placeholder until the release is published, and after that, the published release "
+                              "checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the "
+                              "published plugin zip committed and the previous version's zip removed, in 1 pass\n", err)
                 self.assertEqual(release.read_bytes(), before)
         for checksum in self.placeholder_passes():
             with self.subTest(checksum):
@@ -1240,7 +1250,9 @@ class WriterTest(unittest.TestCase):
         name = f"site/downloads/cleanlanguage-plugin-{self.next}.zip"
         return (
                 ("missing zip", lambda: None, "a" * 64, plugin,
-                 f"{name} does not exist; commit the published plugin zip before passing --plugin-checksum"),
+                 f"{name} does not exist; commit the published plugin zip before passing --plugin-checksum, and pass "
+                 "the published release checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with "
+                 "the published plugin zip committed and the previous version's zip removed, in 1 pass\n"),
                 ("other bytes", lambda: self.host_zip(self.next, b"other bytes\n"), "a" * 64, plugin,
                  f"{name} hashes to {hashlib.sha256(b'other bytes' + bytes([10])).hexdigest()}, not to the "
                  f"--plugin-checksum {plugin}"),
@@ -1435,30 +1447,261 @@ class WriterTest(unittest.TestCase):
                 self.assertEqual(self.tree_bytes(), before)
                 self.assertEqual(outside.read_text(encoding="utf-8"), good)
 
-    def test_an_omitted_plugin_checksum_keeps_the_hosted_version_once_published(self):
+    def test_an_omitted_plugin_checksum_once_published_is_refused_while_the_sums_names_an_older_release(self):
         # At the next version with a published --checksum and no --plugin-checksum, while the committed SHA256SUMS
-        # names the current version, the plugin latest line, the 2 static_files entries and the 2 owned _headers rules
-        # keep the current version, and SHA256SUMS is left as it is.
+        # names the current version, the run would leave a skill line that the release-link gate fails in the
+        # published state, so it is refused (exit 2), naming --plugin-checksum, and writes nothing.
         plugin = self.host_zip(self.current)
         name = f"cleanlanguage-plugin-{self.current}.zip"
         sums = f"{'b' * 64}  cleanlanguage-{self.current}.zip\n{plugin}  {name}\n"
         (self.root / "site/downloads/SHA256SUMS").write_text(sums, encoding="utf-8")
-        self.assertEqual(self.write_links("a" * 64), (0, ""))
-        self.assertEqual(json.loads((self.root / "site-src/release.json").read_text(encoding="utf-8")),
-                         {"version": self.next, "tag": "v" + self.next, "checksum": "a" * 64})
-        self.assertEqual((self.root / "site/downloads/SHA256SUMS").read_text(encoding="utf-8"), sums)
-        redirects = (self.root / "site/_redirects").read_text(encoding="utf-8")
-        self.assertEqual([line for line in redirects.splitlines() if "cleanlanguage-plugin" in line],
-                         [f"/downloads/cleanlanguage-plugin-latest.zip /downloads/{name} 302"])
-        self.assertEqual(self.hosted_statics(), [f"downloads/{name}", "downloads/SHA256SUMS"])
-        headers = (self.root / "site/_headers").read_text(encoding="utf-8")
-        self.assertTrue(headers.endswith(
-            f"\n\n/downloads/{name}\n  Content-Type: application/zip\n"
-            f'  Content-Disposition: attachment; filename="{name}"\n  X-Robots-Tag: noindex\n'
-            "  Cache-Control: public, max-age=31536000, immutable\n\n"
-            "/downloads/SHA256SUMS\n  Content-Type: text/plain; charset=utf-8\n  X-Robots-Tag: noindex\n"
-            "  Cache-Control: public, max-age=300\n"), headers)
-        self.assertNotIn(f"cleanlanguage-plugin-{self.next}", headers)
+        before = self.tree_bytes()
+        code, err = self.write_links("a" * 64)
+        self.assertEqual(code, 2, err)
+        self.assertIn("set-release-links: site/downloads/SHA256SUMS names the skill zip of version "
+                      f"{self.current}", err)
+        # The whole message, the steps of the flip included, as a user sees it.
+        self.assertIn(f"set-release-links: site/downloads/SHA256SUMS names the skill zip of version {self.current} "
+                      f"with the digest {'b' * 64}, but this run publishes version {self.next} with the checksum "
+                      f"{'a' * 64}; pass the published release checksum (--checksum) and, when a plugin zip is hosted, "
+                      f"--plugin-checksum with the published plugin zip committed and the previous version's zip "
+                      f"removed, in 1 pass, with the plugin zip of v{self.next} under site/downloads/ as the published "
+                      f"one, so SHA256SUMS names this release\n", err)
+        self.assertEqual(self.tree_bytes(), before)
+
+    def gate_exit(self) -> int:
+        """Run check-release-links.py against the copy, returning its exit code, a refusal (exit 3) included."""
+        try:
+            return self.gate_code()
+        except SystemExit as stop:
+            return stop.code
+
+    def test_each_writer_run_in_each_hosted_state_passes_both_gates_or_is_refused(self):
+        # In the pre-tag and published states, with and without --plugin-checksum, a writer run either exits 0 and
+        # leaves a tree that the release-link gate and the header gate both pass, or is refused (exit 2) and writes
+        # nothing.
+        for state, checksum in (("pre-tag", ZEROS), ("published", "a" * 64)):
+            for flag in (False, True):
+                with self.subTest(state=state, flag=flag):
+                    self.tearDown()
+                    self.setUp()
+                    plugin = self.host_zip(self.current)
+                    sums = (f"{'b' * 64}  cleanlanguage-{self.current}.zip\n"
+                            f"{plugin}  cleanlanguage-plugin-{self.current}.zip\n")
+                    (self.root / "site/downloads/SHA256SUMS").write_text(sums, encoding="utf-8")
+                    self.apply_plugin(ZEROS, None)
+                    self.assertEqual((self.gate_exit(), self.headers_gate_run()[0]), (0, 0))
+                    if flag:
+                        # The post-release pass commits the published zip and removes the previous one.
+                        given = self.host_zip(self.next)
+                        (self.root / f"site/downloads/cleanlanguage-plugin-{self.current}.zip").unlink()
+                    before = self.tree_bytes()
+                    code, err = (self.write_plugin_links(checksum, given) if flag else
+                                 self.write_links(checksum))
+                    if code == 0:
+                        self.assertEqual((self.gate_exit(), self.headers_gate_run()[0]), (0, 0), err)
+                    else:
+                        self.assertEqual(code, 2, err)
+                        self.assertEqual(self.tree_bytes(), before)
+
+    def other_plugin_zip_rows(self) -> tuple:
+        """The rows of test_a_plugin_zip_other_than_the_hosted_one_refuses_the_run: label, whether the current plugin
+        zip is hosted with its SHA256SUMS, the other plugin zip left under site/downloads/, --checksum, and whether
+        --plugin-checksum is passed for the zip of the next release."""
+        return (
+            ("pre-tag, an older zip kept", True, "cleanlanguage-plugin-0.0.1.zip", ZEROS, False),
+            ("published, the previous zip kept", True, f"cleanlanguage-plugin-{self.current}.zip", "a" * 64, True),
+            ("unhosted, a zip without SHA256SUMS", False, f"cleanlanguage-plugin-{self.current}.zip", ZEROS, False),
+        )
+
+    def test_a_plugin_zip_other_than_the_hosted_one_refuses_the_run(self):
+        # A plugin zip under site/downloads/ other than the one the run leaves hosted fails check 9 of the release-link
+        # gate, so the writer refuses the run (exit 2), writes nothing and names the zip to remove; once it is removed,
+        # the same run exits 0 and both the release-link gate and the header gate pass on its result.
+        for label, hosted, other, checksum, flag in self.other_plugin_zip_rows():
+            with self.subTest(label):
+                self.tearDown()
+                self.setUp()
+                if hosted:
+                    plugin = self.host_zip(self.current)
+                    sums = (f"{'b' * 64}  cleanlanguage-{self.current}.zip\n"
+                            f"{plugin}  cleanlanguage-plugin-{self.current}.zip\n")
+                    (self.root / "site/downloads/SHA256SUMS").write_text(sums, encoding="utf-8")
+                    self.apply_plugin(ZEROS, None)
+                given = self.host_zip(self.next) if flag else None
+                (self.root / "site/downloads" / other).write_bytes(b"plugin zip bytes\n")
+                before = self.tree_bytes()
+                code, err = self.write_plugin_links(checksum, given) if flag else self.write_links(checksum)
+                self.assertEqual(code, 2, err)
+                self.assertIn(f"set-release-links: site/downloads/{other} is hosted, but this run leaves ", err)
+                self.assertIn("would fail; remove it in the same pull request", err)
+                self.assertEqual(self.tree_bytes(), before)
+                (self.root / "site/downloads" / other).unlink()
+                code, err = self.write_plugin_links(checksum, given) if flag else self.write_links(checksum)
+                self.assertEqual(code, 0, err)
+                self.assertEqual((self.gate_exit(), self.headers_gate_run()[0]), (0, 0))
+
+    def test_a_read_only_output_refuses_the_run_before_any_write(self):
+        # site-src/release.json readable but not writable: the run is refused (exit 2), naming it, and no output
+        # changes, site/_redirects included.
+        if os.geteuid() == 0:
+            self.skipTest("a read-only file does not stop a write by root")
+        release = self.root / "site-src/release.json"
+        release.chmod(0o444)
+        try:
+            before = self.tree_bytes()
+            code, err = self.write_links("a" * 64)
+        finally:
+            release.chmod(0o644)
+        self.assertEqual(code, 2, err)
+        self.assertIn("set-release-links: site-src/release.json could not be written: [Errno 13] Permission denied",
+                      err)
+        self.assertEqual(self.tree_bytes(), before)
+
+    def test_a_new_output_in_a_read_only_folder_refuses_the_run_before_any_write(self):
+        # With --plugin-checksum and nothing hosted yet, site/downloads/SHA256SUMS is a new file; while site/downloads
+        # can be read but cannot take a new entry, the run is refused (exit 2), naming the file and its folder, and no
+        # output changes, site/_redirects and site-src/release.json included.
+        if os.geteuid() == 0:
+            self.skipTest("a read-only folder does not stop a write by root")
+        plugin = self.host_zip(self.next)
+        self.assertFalse((self.root / "site/downloads/SHA256SUMS").exists())
+        downloads = self.root / "site/downloads"
+        downloads.chmod(0o555)
+        try:
+            before = self.tree_bytes()
+            code, err = self.write_plugin_links("a" * 64, plugin)
+            after = self.tree_bytes()
+        finally:
+            downloads.chmod(0o755)
+        self.assertEqual(code, 2, err)
+        self.assertIn("set-release-links: site/downloads/SHA256SUMS could not be written: its folder site/downloads "
+                      "cannot take a new file", err)
+        self.assertEqual(after, before)
+
+    def test_a_plugin_zip_other_than_the_hosted_one_refuses_a_check_mode_run(self):
+        # In --check mode as in a write, a plugin zip under site/downloads/ other than the one the run leaves hosted
+        # refuses the run (exit 2), naming the zip, and nothing is written.
+        for label, hosted, other, checksum, flag in self.other_plugin_zip_rows():
+            with self.subTest(label):
+                self.tearDown()
+                self.setUp()
+                if hosted:
+                    plugin = self.host_zip(self.current)
+                    sums = (f"{'b' * 64}  cleanlanguage-{self.current}.zip\n"
+                            f"{plugin}  cleanlanguage-plugin-{self.current}.zip\n")
+                    (self.root / "site/downloads/SHA256SUMS").write_text(sums, encoding="utf-8")
+                    self.apply_plugin(ZEROS, None)
+                argv = ["set-release-links.py", "--version", self.next, "--checksum", checksum, "--date",
+                        "2026-11-04", "--check"]
+                if flag:
+                    argv += ["--plugin-checksum", self.host_zip(self.next)]
+                (self.root / "site/downloads" / other).write_bytes(b"plugin zip bytes\n")
+                before = self.tree_bytes()
+                err = io.StringIO()
+                with unittest.mock.patch("sys.argv", argv), contextlib.redirect_stdout(io.StringIO()), \
+                        contextlib.redirect_stderr(err):
+                    try:
+                        code = writer.main()
+                    except SystemExit as stop:
+                        code = stop.code
+                self.assertEqual(code, 2, err.getvalue())
+                self.assertIn(f"set-release-links: site/downloads/{other} is hosted, but this run leaves ",
+                              err.getvalue())
+                self.assertEqual(self.tree_bytes(), before)
+
+    def test_a_plugin_zip_other_than_the_hosted_one_for_the_run_version_names_the_published_flip(self):
+        # In the pre-tag window, with the current plugin zip hosted, a committed zip of the run's own version is not
+        # the one the run leaves hosted: the run is refused (exit 2) with nothing written, and the message also says
+        # how to host that zip once its release is published, every step of the flip named.
+        plugin = self.host_zip(self.current)
+        sums = f"{'b' * 64}  cleanlanguage-{self.current}.zip\n{plugin}  cleanlanguage-plugin-{self.current}.zip\n"
+        (self.root / "site/downloads/SHA256SUMS").write_text(sums, encoding="utf-8")
+        self.apply_plugin(ZEROS, None)
+        self.host_zip(self.next)
+        before = self.tree_bytes()
+        code, err = self.write_links(ZEROS)
+        self.assertEqual(code, 2, err)
+        self.assertIn(f"set-release-links: site/downloads/cleanlanguage-plugin-{self.next}.zip is hosted, but this run "
+                      f"leaves site/downloads/SHA256SUMS naming cleanlanguage-plugin-{self.current}.zip", err)
+        self.assertIn(f", or, once v{self.next} is published, pass the published release checksum (--checksum) and, "
+                      f"when a plugin zip is hosted, --plugin-checksum with the published plugin zip committed and the "
+                      f"previous version's zip removed, in 1 pass, with the plugin zip of v{self.next} as the "
+                      f"published one and every other plugin zip removed as well\n", err)
+        self.assertEqual(self.tree_bytes(), before)
+
+    def test_an_owned_rule_after_a_comment_line_is_replaced_once(self):
+        # In the published state, a comment line put before the /downloads/SHA256SUMS rule leaves the header gate
+        # passing; a writer rerun removes that rule with its comment and writes it once, so each owned rule has 1
+        # path line and the header gate still passes.
+        plugin = self.host_zip(self.next)
+        self.apply_plugin("a" * 64, plugin)
+        headers = self.root / "site/_headers"
+        text = headers.read_text(encoding="utf-8")
+        self.assertEqual(text.count("\n/downloads/SHA256SUMS\n"), 1)
+        headers.write_text(text.replace("\n/downloads/SHA256SUMS\n", "\n# the record of the hosted zips\n"
+                                        "/downloads/SHA256SUMS\n"), encoding="utf-8")
+        self.assertEqual(self.headers_gate_run()[0], 0)
+        self.assertEqual(self.write_plugin_links("a" * 64, plugin)[0], 0)
+        lines = headers.read_text(encoding="utf-8").split("\n")
+        self.assertEqual(lines.count("/downloads/SHA256SUMS"), 1)
+        self.assertEqual(lines.count(f"/downloads/cleanlanguage-plugin-{self.next}.zip"), 1)
+        self.assertEqual(self.headers_gate_run()[0], 0)
+
+    def downloads_link_rows(self) -> tuple:
+        """The 2 links put at site/downloads: a broken one, and one to a consistent folder outside the tree."""
+        return ("broken", "outside")
+
+    def link_downloads(self, kind: str) -> None:
+        """Make site/downloads of the copy, in the pre-tag state with the current plugin zip hosted, a broken link or a
+        link to a consistent folder outside the tree holding the same files."""
+        plugin = self.host_zip(self.current)
+        sums = f"{'b' * 64}  cleanlanguage-{self.current}.zip\n{plugin}  cleanlanguage-plugin-{self.current}.zip\n"
+        (self.root / "site/downloads/SHA256SUMS").write_text(sums, encoding="utf-8")
+        self.apply_plugin(ZEROS, None)
+        downloads = self.root / "site/downloads"
+        outside_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(outside_dir.cleanup)
+        shutil.copytree(downloads, Path(outside_dir.name) / "downloads")
+        shutil.rmtree(downloads)
+        downloads.symlink_to(Path(outside_dir.name) / ("downloads" if kind == "outside" else "missing"))
+
+    def test_a_link_at_site_downloads_is_refused_by_the_writer(self):
+        for kind in self.downloads_link_rows():
+            with self.subTest(kind):
+                self.tearDown()
+                self.setUp()
+                self.link_downloads(kind)
+                before = self.tree_bytes()
+                code, err = self.write_links(ZEROS)
+                self.assertEqual(code, 2, err)
+                self.assertIn("set-release-links: site/downloads is not a folder", err)
+                self.assertEqual(self.tree_bytes(), before)
+
+    def test_a_link_at_site_downloads_is_refused_by_the_release_link_gate(self):
+        for kind in self.downloads_link_rows():
+            with self.subTest(kind):
+                self.tearDown()
+                self.setUp()
+                self.link_downloads(kind)
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as stop:
+                    saved = {name: getattr(gate, name) for name in ReleaseSourceTest.NAMES}
+                    gate.REPO_ROOT, gate.SITE_ROOT = self.root, self.root / "site"
+                    gate.SKILL = self.root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
+                    gate.REDIRECTS = self.root / "site/_redirects"
+                    gate.INSTALL_PAGE = self.root / "site/install/index.html"
+                    gate.VERIFY_PAGE = self.root / "site/verify/index.html"
+                    gate.RELEASE_JSON = self.root / "site-src/release.json"
+                    try:
+                        with contextlib.redirect_stdout(io.StringIO()):
+                            gate.main()
+                    finally:
+                        for name, value in saved.items():
+                            setattr(gate, name, value)
+                self.assertEqual(stop.exception.code, 3)
+                self.assertIn("check-release-links: site/downloads is a symbolic link; no entry under site/ may be one",
+                              err.getvalue())
 
     def headers_gate_run(self) -> tuple[int, str]:
         """Run check-headers.py's main against site/_headers and site/downloads/ of the copy, returning its exit code
@@ -2939,6 +3182,136 @@ class SiteEntryTypeTest(unittest.TestCase):
                 with unittest.mock.patch.object(gate.os, "lstat", replace_then_lstat):
                     self.assert_refused("site/extra.html", "is not a regular file")
                 self.assertEqual(swapped, [page])
+
+
+# The 4 tools that give flip, publish or pin advice. Each carries its own copy of flip_steps(), with the same name
+# and output, so the advice each tool gives itself does not depend on loading tools/build-site.py, which the writer
+# and the 2 gates load only to render pages. On 1 path a tool passes on another tool's flip advice: when
+# tools/check-release-checksum-live.py renders the verify page for a checksum close to the zero placeholder, it
+# reports the generator's own refusal, whose steps come from the generator's copy. The pin case,
+# test_flip_steps_returns_the_pinned_steps_in_each_tool, catches any drift between the copies, and FlipAdviceTest
+# holds each advice site of the 4 to a call of it.
+FLIP_ADVICE_TOOLS = ("tools/set-release-links.py", "tools/check-release-links.py",
+                     "tools/check-release-checksum-live.py", "tools/build-site.py")
+
+
+class FlipAdviceTest(unittest.TestCase):
+    """The steps of the post-release flip are written in 1 place in each tool that gives flip, publish or pin
+    advice, flip_steps(), and every advice site of those tools names them by calling it."""
+
+    ROOT = Path(__file__).resolve().parent.parent
+    # A site is advice when its text matches this: a field that calls flip_steps(), flip, flips or flipped, the
+    # imperative publish, --checksum or --plugin-checksum, pin with checksum later in the same clause, or commit or
+    # committed with zip in the same clause, either way round.
+    ADVICE = re.compile(r"\{flip_steps\(\)\}|\bflip(?:s|ped)?\b|\bpublish\b|--checksum|--plugin-checksum|"
+                        r"\bpin\b[^.;]*\bchecksum|\bcommit(?:ted)?\b[^.;]*\bzip\b|\bzip\b[^.;]*\bcommit(?:ted)?\b",
+                        re.IGNORECASE)
+    # The closed list of sites the rule finds that are not advice: the file, the first words of the text, and the
+    # reason. Each entry must still match a site.
+    NOT_ADVICE = (
+        ("tools/set-release-links.py", "Point the site at a release:",
+         "the module docstring, which describes the writer and gives no step to a user"),
+        ("tools/set-release-links.py", "{name} hashes to {digest}, not to the --plugin-checksum",
+         "a refusal reason: the committed zip has other bytes; it gives no flip, publish or pin step"),
+        ("tools/set-release-links.py", "SHA-256 of the version-named plugin zip, once it is committed",
+         "the help text of --plugin-checksum, which describes its value and gives no step"),
+        ("tools/set-release-links.py", "--plugin-checksum is refused while --checksum is the zero placeholder",
+         "a refusal reason: the plugin side waits for the release; it gives no flip, publish or pin step"),
+        ("tools/check-release-links.py", "Check that every release link on the site",
+         "the module docstring, which describes the gate and gives no step to a user"),
+        ("tools/check-release-checksum-live.py", "Fail if the site's published checksum",
+         "the module docstring, which describes the gate and gives no step to a user"),
+        ("tools/check-release-checksum-live.py", "tag {tag} exists but release {tag}, the version SKILL.md names,",
+         "a could-not-verify report whose remedy is a rerun once a release run completes, not a flip"),
+        ("tools/check-release-checksum-live.py", "check-release-checksum-live: could not verify: tag {tag} exists",
+         "a could-not-verify report whose remedy is a rerun once a release run completes, not a flip"),
+    )
+
+    def test_flip_steps_returns_the_pinned_steps_in_each_tool(self):
+        """flip_steps() takes no argument, so the call with none is its only set of arguments; in each of the 4 tools
+        it returns the text written here."""
+        pinned = ("the published release checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum "
+                  "with the published plugin zip committed and the previous version's zip removed, in 1 pass")
+        for relative in FLIP_ADVICE_TOOLS:
+            with self.subTest(relative):
+                path = self.ROOT / relative
+                spec = importlib.util.spec_from_file_location("flip_steps_of_" + path.stem.replace("-", "_"), path)
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                self.assertEqual(list(inspect.signature(module.flip_steps).parameters), [])
+                self.assertEqual(module.flip_steps(), pinned)
+
+    @staticmethod
+    def site_text(node: ast.AST) -> str:
+        """The text of a str constant, or of an f-string with each field shown as {expression}."""
+        if isinstance(node, ast.Constant):
+            return node.value
+        return "".join(part.value if isinstance(part, ast.Constant) else "{" + ast.unparse(part.value) + "}"
+                       for part in node.values)
+
+    def advice_sites(self, relative: str) -> list[tuple[int, str, bool]]:
+        """Each site of the tool at relative that the rule finds: its first line, its text and whether its
+        statement calls flip_steps()."""
+        tree = ast.parse((self.ROOT / relative).read_text(encoding="utf-8"))
+        parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+        inner = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.JoinedStr):
+                for part in node.values:
+                    inner.add(part)
+                    if isinstance(part, ast.FormattedValue) and part.format_spec is not None:
+                        inner.add(part.format_spec)
+        sites = []
+        for node in ast.walk(tree):
+            if node in inner or not (isinstance(node, ast.JoinedStr) or
+                                     (isinstance(node, ast.Constant) and isinstance(node.value, str))):
+                continue
+            text = self.site_text(node)
+            if not self.ADVICE.search(text) or re.fullmatch(r"--[a-z-]+ ?", text):
+                continue
+            up, own = node, False
+            while up in parents:
+                up = parents[up]
+                own = own or (isinstance(up, ast.FunctionDef) and up.name == "flip_steps")
+            if own:
+                continue
+            statement = node
+            while not isinstance(statement, ast.stmt):
+                statement = parents[statement]
+            calls = any(isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "flip_steps"
+                        for call in ast.walk(statement))
+            sites.append((node.lineno, text, calls))
+        return sites
+
+    def test_every_flip_publish_or_pin_advice_site_calls_flip_steps(self):
+        """Every flip, publish or pin advice site of the 4 tools calls flip_steps() in its own statement.
+
+        Detection rule: a site is every str constant and every f-string of the tool's source, as ast reads it (so
+        adjacent literals are joined as the parser joins them, and the parts of an f-string are read only as that
+        f-string), with each f-string field shown as {expression}, whose text matches ADVICE, except a text that is
+        only an option name (such as "--checksum", as argparse or a refusal prefix takes it) and the source of
+        flip_steps() itself. A site passes when the smallest statement holding it calls flip_steps(). A site that
+        fails is a failure unless an entry of NOT_ADVICE, the closed list, names its file and the first words of its
+        text; an entry that matches no site is a failure too. Each tool must hold at least 1 site that calls
+        flip_steps(), so the rule cannot pass on a tool it no longer reads."""
+        problems = []
+        matched = set()
+        for relative in FLIP_ADVICE_TOOLS:
+            sites = self.advice_sites(relative)
+            if not any(calls for _, _, calls in sites):
+                problems.append(f"{relative}: no advice site calls flip_steps()")
+            for line, text, calls in sites:
+                if calls:
+                    continue
+                entries = [entry for entry in self.NOT_ADVICE if entry[0] == relative and text.startswith(entry[1])]
+                matched.update(entries)
+                if not entries:
+                    problems.append(f"{relative}:{line}: advice that does not call flip_steps(): "
+                                    f"{' '.join(text.split())[:160]}")
+        for entry in self.NOT_ADVICE:
+            if entry not in matched:
+                problems.append(f"{entry[0]}: the entry {entry[1]!r} of NOT_ADVICE matches no site")
+        self.assertEqual(problems, [])
 
 
 if __name__ == "__main__":

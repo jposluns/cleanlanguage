@@ -84,7 +84,11 @@ What it verifies
    so while nothing is hosted neither rule may be present. The paths are
    exact and the values compare exactly, so no ``*``, ``:splat`` or other
    placeholder can stand in either, and neither rule may name any of the 4
-   headers of check 2.
+   headers of check 2. Residual: check 7 holds only the 2 owned rules, so a
+   broader rule such as ``/downloads/*`` that sets ``Cache-Control`` on a
+   hosted file passes check 7. Before it reads a hosted file, check 7 reads
+   ``site/`` and ``site/downloads/`` with lstat, so a symbolic link there,
+   also a broken one, or an entry that is not a folder exits 3.
 
 Header names compare without regard to case, as HTTP defines them. A value
 compares exactly, after the ASCII spaces between the colon and the value are
@@ -399,6 +403,15 @@ def check(entries: list[tuple[int, str, str, str, str | None]], hosted: set[str]
 
 
 def main() -> int:
+    # site/ itself is read with os.lstat first, so a site that is a symbolic link, or any other entry that is not a
+    # folder, is refused (exit 3) and nothing under it is read through the link; hosted_files does the same for
+    # site/downloads.
+    try:
+        site_mode = os.lstat(HEADERS.parent).st_mode
+    except OSError as error:
+        die(f"site could not be read: {error}")
+    if not stat.S_ISDIR(site_mode):
+        die("site could not be read: it is not a folder")
     # os.lstat first, so a site/_headers that is a symbolic link, or any other entry that is not a regular file, is
     # refused (exit 3), never read through the link.
     try:

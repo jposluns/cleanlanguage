@@ -19,14 +19,27 @@ The site writer gains --plugin-checksum: it requires the hosted plugin
 zip to hash to the value, then writes site/downloads/SHA256SUMS, the
 plugin latest line, the 2 static_files entries and the 2 _headers rules
 it owns. Without it, the plugin side keeps the version that the
-committed SHA256SUMS names. check-release-links holds the hosted plugin
+committed SHA256SUMS names, and a published --checksum is refused when
+the kept skill line would fail check-release-links. With or without
+the flag, a run is refused, before any write, while site/downloads
+holds a plugin zip other than the one the run leaves hosted, naming
+each to remove. The writer checks that each output can take its write
+before the first write, and removes an owned _headers rule wherever it
+sits after comment lines. check-release-links holds the hosted plugin
 side to its state: nothing hosted, the pre-tag window, or published.
-check-headers requires each owned rule exactly while its file is
-hosted. When the verify page shows a published checksum, the live
-checksum check holds a hosted plugin zip and SHA256SUMS to the plugin
-.sha256 and SHA256SUMS of the published release. It requires the 2
-lines of a hosted SHA256SUMS to name 1 version, and makes no
-plugin-side call while nothing is hosted.
+Its flip advice, and that of the live check, names both flags, the
+published plugin zip committed and the previous zip removed, in 1
+pass. check-headers requires each owned rule exactly while its
+file is hosted. When the verify page shows a published checksum, the
+live checksum check holds a hosted plugin zip and SHA256SUMS to the
+plugin .sha256 and SHA256SUMS of the published release. It requires
+the 2 lines of a hosted SHA256SUMS to name 1 version, and makes no
+plugin-side call while nothing is hosted. The writer, the 3 gates and
+build-site.py read each folder of a site/ path with lstat, so a linked
+site/downloads, also a broken one, is refused. build-site.py --check
+refuses an entry under site/, outside site/assets/baseline/, which its
+walk skips, that is neither a regular file nor a folder, and a build
+refuses to write through a symbolic link.
 
 The release dry run checks the 7 outputs and the plugin zip's
 reproducibility, then hosts the dry-built plugin zip in its worktree,
@@ -34,6 +47,12 @@ runs the writer with --plugin-checksum, and checks the plugin latest
 line, SHA256SUMS and the site and header gates. New mutation cases pin
 the 4 older skill zip refusals that earlier checks shadow.
 site/README.md describes the hosted files.
+
+The tests cover the packager's outputs and refusals, the release
+workflow's calls, the writer's plugin path and refusals, the 3 gates
+in each hosted state, the writer and gates run together, linked and
+broken site/downloads folders, a linked site/ in check-headers, a
+plugin zip the writer refuses, and the build-site.py link refusals.
 
 The post-release pull request that commits a published plugin zip and
 SHA256SUMS to the site is a later unit.
