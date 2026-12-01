@@ -1,0 +1,29 @@
+Compare release dry-run test files and output as bytes (#301)
+
+TODO 341: 2 checks in tools/test-release-dry-run-refs.py, in the locale
+case and the second signal case, read the file made later under the
+name of the file of the check of GIT_ATTR_SOURCE as text with its
+default newline handling, which reads a CRLF or a lone CR as an LF. A
+file whose line ending differed so passed as later and an LF. Each
+check now compares the bytes of that file through a new helper,
+holds_exactly, and the check mode of the set-release-links stand-in
+compares the bytes of each page.
+
+The same class is fixed across the file. run_bounded captures the bytes
+of both streams and decodes them as UTF-8, which translates no newline.
+The logs and records that the wrappers, recorders, hooks and git write
+are read through lines_of, which fails the test on a CR or a missing
+final LF, and each 1-line record through single_line. last_line fails
+the test on a message not ended by exactly 1 LF. Each check that a
+failing run did not print the success message uses printed_success,
+which finds that message whatever ends its line.
+
+6 new cases: the line-ending case runs the locale case and the second
+signal case with a writer that ends the line with a CRLF and with a
+lone CR, and requires each run to fail on its last check; the
+byte-capture, success-text, last-line, page-check and log-reader cases
+pin each helper. The module docstring describes each new case.
+
+Check, from the repository root: python3 -I
+tools/test-release-dry-run-refs.py runs 80 tests and passes, with 2
+skipped.
