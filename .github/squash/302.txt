@@ -1,0 +1,29 @@
+Write quantities as numerals in the security.txt gate (#302)
+
+TODO 344: tools/check-security-txt.py wrote quantities in words,
+against the numerals rule of the Clean Language standard. Its
+docstring and 2 of its messages now write each quantity as a numeral:
+1 carriage return before a line feed, at most 1 space after the colon,
+more than 1 space after the colon, and 1 or more checks fail.
+
+The gate messages state the line-ending and spacing rules in
+numerals. A line that holds a control character now gets the rule
+that the gate holds: no control character may appear other than 1
+carriage return right before a line feed. A line with a second space
+after the colon gets: more than 1 space after the colon; RFC 9116
+shows at most 1. No check changes; only the text of the docstring and
+of these 2 messages changes.
+
+tools/test-security-txt.py pins the new control character message
+whole and the new spacing text in the needle of its spacing case, and
+1 new case, test_second_space_message_is_pinned_whole, pins the
+spacing message whole.
+
+The change takes the plan default for each open wording choice:
+exactly once and the single space stay as written, the docstring of
+split_lines opens with the words Before a line feed rather than with
+a digit, and the test method name that holds the word one is kept.
+
+Check, from the repository root: python3 -I
+tools/test-security-txt.py runs 25 tests and passes, and python3 -I
+tools/check-security-txt.py exits 0.

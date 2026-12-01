@@ -197,8 +197,8 @@ class SecurityTxtGateTest(unittest.TestCase):
                 self.assertEqual(
                     text,
                     f"check-security-txt: site/.well-known/security.txt line {number}: holds the "
-                    "control character U+000D; a line may end only in a line feed, with at most "
-                    "one carriage return before it\n")
+                    "control character U+000D; no control character may appear other than 1 "
+                    "carriage return right before a line feed\n")
 
     def test_no_final_line_feed_passes(self):
         code, text = self.run_bytes("\n".join(GOOD_LINES).encode("utf-8"))
@@ -229,7 +229,7 @@ class SecurityTxtGateTest(unittest.TestCase):
             ("   Contact: mailto:jeff@posluns.ca", "line 2: starts with a space"),
             (" # comment", "line 2: starts with a space"),
             ("Contact: mailto:jeff@posluns.ca ", "line 2: ends in a space"),
-            ("Contact:  mailto:jeff@posluns.ca", "line 2: more than one space after the colon"),
+            ("Contact:  mailto:jeff@posluns.ca", "line 2: more than 1 space after the colon"),
             ("Contact : mailto:jeff@posluns.ca", "line 2: not a 'Field: value' line"),
             ("Con_tact: mailto:jeff@posluns.ca", "line 2: not a 'Field: value' line"),
             ("Con.tact: mailto:jeff@posluns.ca", "line 2: not a 'Field: value' line"),
@@ -238,6 +238,16 @@ class SecurityTxtGateTest(unittest.TestCase):
             with self.subTest(line=line):
                 lines = [line if old.startswith("Contact:") else old for old in GOOD_LINES]
                 self.expect_fail(lines, needle, code=3)
+
+    def test_second_space_message_is_pinned_whole(self):
+        lines = [old.replace(": ", ":  ", 1) if old.startswith("Contact:") else old
+                 for old in GOOD_LINES]
+        code, text = self.run_gate(lines)
+        self.assertEqual(code, 3, text)
+        self.assertEqual(
+            text,
+            "check-security-txt: site/.well-known/security.txt line 2: more than 1 space "
+            "after the colon; RFC 9116 shows at most 1\n")
 
     def test_no_space_after_colon_passes(self):
         lines = [line.replace(": ", ":", 1) if not line.startswith("#") else line
