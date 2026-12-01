@@ -68,147 +68,134 @@ The test holds the code of the gate by 2 layers.
    main(), or code at its top level that rewrites this test's own values.
 2. The reader pin, reader_pin_problems(). From GATE_BYTES, by the gate's
    syntax tree and the symbol table that Python's compiler builds for it,
-   reader_names() derives READER_NAMES, which are redirect_problems() and
-   each function that a def at the top level of the gate binds and that it
-   reads by name, and each that those read in turn, and READER_GLOBALS,
-   which are the other names of the gate that those functions read and that
-   a statement of the gate binds: its constants and imports.
-   reader_pin_problems() runs the code of those bytes through load_gate()
-   and fails unless the derived names are exactly those written; unless
-   each is bound exactly once in the whole gate, by a statement at its top
-   level, so that a later binding of it, a local one, a parameter, a global
-   statement or a star import fails; unless the gate as loaded binds each
-   function to the function that its def makes, with that def's own code
-   object, the gate's globals and no closure; and unless,
-   for each name, the sha256 of its statement, as the
-   syntax tree gives it with any docstring left out, and of its value as
-   the loaded gate holds it, in the text that pin_value() writes for it,
-   equals READER_SHA256, and it names each name that differs. Where
-   reading the bytes or loading the gate raises an exception or
-   SystemExit, it gives in place of all of these 1 problem that names
-   the error, so that a gate that does not load fails. That text
-   gives plain data by repr(), a pattern by its text and flags, and a
-   module, a class or a path by its name, so another module, class or path
-   of the same name gives the same digest. Plain data is a str, bytes,
-   int, float, bool or None, or a tuple, a list or a dict that holds only
-   plain data. Each kind, plain data included, is matched as the exact
-   type of the value, compared by identity with a type that this test
-   captured when it was imported (PLAIN_TYPES, PLAIN_CONTAINERS,
-   PIN_KINDS). capture_problems() holds the capture: with re.Pattern,
-   types.ModuleType, this test's REPO_ROOT, str, bytes, int, float, bool,
-   tuple, list or dict rebound to a stand-in, pin_value() still writes a
-   real value of that kind as before and refuses an instance of the
-   stand-in. The exact type of a value, and type(None), are read with the
-   builtin type(), which a rebinding of a builtin can change, a class that
-   the reader pin does not see (residual 2). For a value of no such type,
-   pin_value() raises UnpinnableValue, and the reader pin fails, naming
-   the name, the reviewed gate included; so does reader_pin_text() for a
-   value with __wrapped__ that a def does not bind.
-   pin_value_problems() holds these refusals for each kind of PLAIN_TYPES,
-   PLAIN_CONTAINERS and PIN_KINDS, for an instance of a subclass, for each
-   kind but those of FINAL_KINDS, which Python lets no class subclass, and
-   an object whose class gives the kind as its __class__, so that each kind
-   test of pin_value() and plain_data() must match the exact type, and for
-   a class with its own metaclass, an object whose type compares equal to
-   every type and the other values that its docstring names. It also holds
-   that the reader pin fails on a gate whose REQUESTED_FILES is a subclass
-   of tuple, on the committed gate and on 2 gates built from it by the
-   syntax tree: 1 gate in which that statement shares its line with
-   LOADED_SEGMENTS and REDIRECT_TARGETS and a comment, and 1 gate in which
-   it spans 3 lines with a comment after it, each comment kept, and each
+   reader_names() derives READER_NAMES, which are redirect_problems() and each
+   function that a def at the top level of the gate binds and that it reads by
+   name, and each that those read in turn, and READER_GLOBALS, which are the
+   other names of the gate that those functions read and that a statement of
+   the gate binds: its constants and imports. reader_pin_problems() runs the
+   code of those bytes through load_gate() and fails unless the derived names
+   are exactly those written; unless each is bound exactly once in the whole
+   gate, by a statement at its top level, so that a later binding of it, a
+   local one, a parameter, a global statement or a star import fails; unless
+   the gate as loaded binds each function to the function that its def makes,
+   with that def's own code object, the gate's globals and no closure; and
+   unless, for each name, the sha256 of its statement, as the syntax tree gives
+   it with any docstring left out, and of its value as the loaded gate holds
+   it, in the text that pin_value() writes for it, equals READER_SHA256, and it
+   names each name that differs. Where reading the bytes or loading the gate
+   raises an exception or SystemExit, it gives in place of all of these 1
+   problem that names the error, so that a gate that does not load fails. That
+   text gives plain data by repr(), a pattern by its text and flags, and a
+   module, a class or a path by its name, so another module, class or path of
+   the same name gives the same digest. Plain data is a str, bytes, int, float,
+   bool or None, or a tuple, a list or a dict that holds only plain data. Each
+   kind, plain data included, is matched as the exact type of the value,
+   compared by identity with a type that this test captured when it was
+   imported (PLAIN_TYPES, PLAIN_CONTAINERS, PIN_KINDS). capture_problems()
+   holds the capture: with re.Pattern, types.ModuleType, this test's REPO_ROOT,
+   str, bytes, int, float, bool, tuple, list or dict rebound to a stand-in,
+   pin_value() still writes a real value of that kind as before and refuses an
+   instance of the stand-in. The exact type of a value, and type(None), are
+   read with the builtin type(), which a rebinding of a builtin can change, a
+   class that the reader pin does not see (residual 2). For a value of no such
+   type, pin_value() raises UnpinnableValue, and the reader pin fails, naming
+   the name, the reviewed gate included; so does reader_pin_text() for a value
+   with __wrapped__ that a def does not bind. pin_value_problems() holds these
+   refusals for each kind of PLAIN_TYPES, PLAIN_CONTAINERS and PIN_KINDS, for
+   an instance of a subclass, for each kind but those of FINAL_KINDS, which
+   Python lets no class subclass, and an object whose class gives the kind as
+   its __class__, so that each kind test of pin_value() and plain_data() must
+   match the exact type, and for a class with its own metaclass, an object
+   whose type compares equal to every type and the other values that its
+   docstring names. It also holds that the reader pin fails on a gate whose
+   REQUESTED_FILES is a subclass of tuple, on the committed gate and on 2 gates
+   built from it by the syntax tree: 1 gate in which that statement shares its
+   line with LOADED_SEGMENTS and REDIRECT_TARGETS and a comment, and 1 gate in
+   which it spans 3 lines with a comment after it, each comment kept, and each
    built gate in that layout, each part of it checked apart; that
-   binding_sites() finds a 2nd binding by each source of SECOND_BINDINGS,
-   a name inside each kind of unpacking target included, and finds each
-   binding of each source of LINE_BINDINGS at its line, for each
-   kind of node that binds or declares a name a source that
-   binds it 2 or 3 times on 1 line included; and that, on the committed
-   gate, the reader pin fails by its binding check for each source of
-   GATE_BINDINGS, a 2nd binding of REQUESTED_FILES on the line of its
-   statement or by a later statement that leaves 1 statement at the top
-   level that binds it and its value as they were.
-   binding_form_problems() fails unless, on the committed gate with each
-   name of READER_NAMES and READER_GLOBALS bound by each form of
-   BINDING_FORMS at each depth of BINDING_DEPTHS at which Python compiles
-   it, the reader pin gives exactly 1 problem, which names exactly the
-   line of the name's statement and the line of each such binding, so that
-   a binding check that skips any 1 form at any 1 depth for any 1 name
-   fails. binding_forms() makes the 98 forms of BINDING_FORMS as the
-   product of each binding node and each parent node that holds it, sync
-   and async, with the global and the nonlocal statement; binding_depths()
-   makes the 13 depths of BINDING_DEPTHS: the top level, the body of a def,
-   of an async def and of a class, and each nesting of 2 of those 3 kinds
-   of scope; 1170 placements in all, and 1217 bindings of each name. It
-   fails, too, unless the binding nodes that ast.walk finds across the
-   placements, each as its parent node class, field, node class and async
-   flag, are exactly the 74 that remain of the 80 that binding_inventory()
-   reads from the ast node classes and their fields apart from
-   BINDING_FORMS, once the 6 that Python compiles nowhere
-   (INVENTORY_REFUSED) are taken away; unless each
-   placement that BINDING_NEEDS leaves out fails to compile, for the reason
-   that it gives; and unless binding_form_gate() places exactly the pairs
-   of form and depth of binding_pairs(), read from the tables apart from
-   binding_placements(). It fails, too, unless binding_pin_problems()
-   finds that the generator makes exactly the forms of BINDING_PIN_FORMS,
-   each with the text that BINDING_PIN_TEXTS pins beside its words, and
-   the depths of BINDING_PIN_DEPTHS, in their order, and gives
-   BINDING_PIN_PLACEMENTS placements and BINDING_PIN_BINDINGS bindings of
-   each name, that binding_inventory() less INVENTORY_REFUSED holds
-   BINDING_PIN_INVENTORY members and INVENTORY_REFUSED holds
-   BINDING_PIN_REFUSED, literals written apart from the generator, and
-   that the counts of forms, depths, placements, bindings, inventory
-   members and refused members above, and that of the docstring of
-   binding_depths(), are those that the literals give.
-   control_problems() fails unless each rule of
-   capture_problems(), pin_value_problems(),
-   scope_sentence_problems(), reader_pin_problems(),
-   binding_form_problems() and name_site_problems() that its docstring
-   lists makes its check fail on a stand-in that
-   breaks that rule; the rules of the span and of
-   the restore are held by those checks as they run.
+   binding_sites() finds a 2nd binding by each source of SECOND_BINDINGS, a
+   name inside each kind of unpacking target included, and finds each binding
+   of each source of LINE_BINDINGS at its line, for each kind of node that
+   binds or declares a name a source that binds it 2 or 3 times on 1 line
+   included; and that, on the committed gate, the reader pin fails by its
+   binding check for each source of GATE_BINDINGS, a 2nd binding of
+   REQUESTED_FILES on the line of its statement or by a later statement that
+   leaves 1 statement at the top level that binds it and its value as they
+   were. binding_form_problems() fails unless, on the committed gate with each
+   name of READER_NAMES and READER_GLOBALS bound by each form of BINDING_FORMS
+   at each depth of BINDING_DEPTHS at which Python compiles it, the reader pin
+   gives exactly 1 problem, which names exactly the line of the name's
+   statement and the line of each such binding, so that a binding check that
+   skips any 1 form at any 1 depth for any 1 name fails. binding_forms() makes
+   the 98 forms of BINDING_FORMS as the product of each binding node and each
+   parent node that holds it, sync and async, with the global and the nonlocal
+   statement; binding_depths() makes the 13 depths of BINDING_DEPTHS: the top
+   level, the body of a def, of an async def and of a class, and each nesting
+   of 2 of those 3 kinds of scope; 1170 placements in all, and 1217 bindings of
+   each name. It fails, too, unless the binding nodes that ast.walk finds
+   across the placements, each as its parent node class, field, node class and
+   async flag, are exactly the 74 that remain of the 80 that
+   binding_inventory() reads from the ast node classes and their fields apart
+   from BINDING_FORMS, once the 6 that Python compiles nowhere
+   (INVENTORY_REFUSED) are taken away; unless each placement that BINDING_NEEDS
+   leaves out fails to compile, for the reason that it gives; and unless
+   binding_form_gate() places exactly the pairs of form and depth of
+   binding_pairs(), read from the tables apart from binding_placements(). It
+   fails, too, unless binding_pin_problems() finds that the generator makes
+   exactly the forms of BINDING_PIN_FORMS, each with the text that
+   BINDING_PIN_TEXTS pins beside its words, and the depths of
+   BINDING_PIN_DEPTHS, in their order, and gives BINDING_PIN_PLACEMENTS
+   placements and BINDING_PIN_BINDINGS bindings of each name, that
+   binding_inventory() less INVENTORY_REFUSED holds BINDING_PIN_INVENTORY
+   members and INVENTORY_REFUSED holds BINDING_PIN_REFUSED, literals written
+   apart from the generator, and that the counts of forms, depths, placements,
+   bindings, inventory members and refused members above, and that of the
+   docstring of binding_depths(), are those that the literals give.
+   control_problems() fails unless each rule of capture_problems(),
+   pin_value_problems(), scope_sentence_problems(), reader_pin_problems(),
+   binding_form_problems() and name_site_problems() that its docstring lists
+   makes its check fail on a stand-in that breaks that rule; the rules of the
+   span and of the restore are held by those checks as they run.
    each_name_control_problems() fails unless each rule that
    reader_pin_problems() states for each name, those of the binding of a
-   function included, makes it fail on a stand-in that breaks the rule
-   for 1 name, each name of READER_NAMES and READER_GLOBALS in turn;
-   unless layout() fails with 0 and with 2 statements of each name that
-   it reads; unless the reader pin gives exactly 1 problem, the problem
-   that names the error, for a source that does not parse and for a gate
-   that raises an exception or SystemExit when it loads, and the problem
-   of a star import for 1 inside a true conditional; and unless
-   binding_sites() finds each name of READER_NAMES and READER_GLOBALS in
-   each source of SECOND_BINDINGS and LINE_BINDINGS as
+   function included, makes it fail on a stand-in that breaks the rule for 1
+   name, each name of READER_NAMES and READER_GLOBALS in turn; unless layout()
+   fails with 0 and with 2 statements of each name that it reads; unless the
+   reader pin gives exactly 1 problem, the problem that names the error, for a
+   source that does not parse and for a gate that raises an exception or
+   SystemExit when it loads, and the problem of a star import for 1 inside a
+   true conditional; and unless binding_sites() finds each name of READER_NAMES
+   and READER_GLOBALS in each source of SECOND_BINDINGS and LINE_BINDINGS as
    pin_value_problems() requires it to find REQUESTED_FILES
    (name_site_problems()). So a check narrowed to the names that
-   control_problems() uses fails. The pin holds the values
-   that a reviewed gate defines in ordinary code. A value
-   built to pose as another kind in a way that pin_value() does not
-   refuse, and code at the gate's top level that changes this test's
-   functions or values, are held only by the reviewer who reads the gate's
-   diff, since the gate's code runs in this process before the pin reads
-   any value. The 1st layer is the control that makes every such gate
-   need that review. What this layer adds to the 1st: a change to the
-   gate whose new GATE_SHA256 is recorded still fails, naming the function
-   or value, where it changes a statement that this layer holds, until its
-   own digest is renewed too, so that a change to check 7 does not pass
-   unnamed inside a change elsewhere in the gate. It follows only names
-   read directly: a helper that a pinned function reaches in any other way
-   than by reading the name that a def at the gate's top level binds is
-   not derived, and its code is in no digest here. Examples of that class,
-   not a complete list, are a helper reached through a class or getattr(),
-   or through an attribute of a module or a path that a pinned name holds.
-   A helper reached through the value of a pinned name for which
-   pin_value() raises UnpinnableValue, such as an alias of a function, a
-   lambda assigned at the top level, functools.partial, a dict or a list
-   of functions or of classes, a subclass of dict or tuple, or a set of
-   functions, is in that class too, but there the test fails closed: the
-   reader pin fails on such a gate, the reviewed one included. Its
-   binding check does not see a rebinding made while the gate loads that
-   leaves each pinned statement and the text of each pinned value as they
-   were. Examples of that class, not a complete list, are a rebinding
-   through globals(), setattr or exec of a builtin, of a module by another
-   module of the same name, of a function by a wrapper around it, of
-   __file__, of a pinned value by another module, class or path of the
-   same name, or of a function of a sibling tool, rebound and restored
-   around a call.
+   control_problems() uses fails. The pin holds the values that a reviewed gate
+   defines in ordinary code. A value built to pose as another kind in a way
+   that pin_value() does not refuse, and code at the gate's top level that
+   changes this test's functions or values, are held only by the reviewer who
+   reads the gate's diff, since the gate's code runs in this process before the
+   pin reads any value. The 1st layer is the control that makes every such gate
+   need that review. What this layer adds to the 1st: a change to the gate
+   whose new GATE_SHA256 is recorded still fails, naming the function or value,
+   where it changes a statement that this layer holds, until its own digest is
+   renewed too, so that a change to check 7 does not pass unnamed inside a
+   change elsewhere in the gate. It follows only names read directly: a helper
+   that a pinned function reaches in any other way than by reading the name
+   that a def at the gate's top level binds is not derived, and its code is in
+   no digest here. Examples of that class, not a complete list, are a helper
+   reached through a class or getattr(), or through an attribute of a module or
+   a path that a pinned name holds. A helper reached through the value of a
+   pinned name for which pin_value() raises UnpinnableValue, such as an alias
+   of a function, a lambda assigned at the top level, functools.partial, a dict
+   or a list of functions or of classes, a subclass of dict or tuple, or a set
+   of functions, is in that class too, but there the test fails closed: the
+   reader pin fails on such a gate, the reviewed one included. Its binding
+   check does not see a rebinding made while the gate loads that leaves each
+   pinned statement and the text of each pinned value as they were. Examples of
+   that class, not a complete list, are a rebinding through globals(), setattr
+   or exec of a builtin, of a module by another module of the same name, of a
+   function by a wrapper around it, of __file__, of a pinned value by another
+   module, class or path of the same name, or of a function of a sibling tool,
+   rebound and restored around a call.
 
 A reviewer records a new digest of either layer only after reading the
 change. The residuals, stated once:
@@ -244,47 +231,49 @@ change. The residuals, stated once:
    though both loads run only after gate_bytes() has checked the gate; and
    Python's own modules, such as re, held only by the version guard.
 4. An edit to tools/test-install-page.py itself is held only by review. An
-   edit that also changes GATE_SHA256, gate_bytes(), CHECKED_LOAD or the
-   reader pin passes, as does an edit that makes main() run the cases, or
-   read those it left unrun, with another loop or look, in main() or before
+   edit that also changes GATE_SHA256, gate_bytes(), CHECKED_LOAD or the reader
+   pin passes, as does an edit that makes main() run the cases, or read those
+   it left unrun, with another loop or look, in main() or before
    main_call_problems() runs, and an edit that removes a rule from 1 of the
    checks that control_problems() or each_name_control_problems() holds and
-   from that control function too. So does an edit that removes or
-   weakens a control of a check in control_problems() or
-   each_name_control_problems(), other than a rule of their control
-   helpers. The grids of wanted_grid_problems(), place_grid_problems() and
-   exact_grid_problems(), and the grid of zero_controls(), hold the rules
-   of the control helpers: the n times rule and the raise path of both
-   expect() and of rebound_problems(), the place rule of exactly(), the
-   rule of exact_problems() of exactly 1 problem, the guard of
-   zero_controls() of exactly 1 statement, and what the 2 wrappers of
-   each_name_control_problems() pass on; each grid holds its count of
-   cells to a literal written apart from its variables, so that a grid
-   narrowed or widened alone fails. An edit that changes a helper
-   together with its grid, its oracle and the literal of its count of
-   cells still rests on review. So does an edit that makes the binding
-   check of the reader pin skip a binding by a trait of it that
-   binding_form_problems() does not vary, such as its line, its text, its
-   place among the targets or names of its statement, the statement that
+   from that control function too. So does an edit that removes or weakens a
+   control of a check in control_problems() or each_name_control_problems(),
+   other than a rule of their control helpers. The grids of
+   wanted_grid_problems(), place_grid_problems() and exact_grid_problems(), and
+   the grid of zero_controls(), hold the rules of the control helpers: the n
+   times rule and the raise path of both expect() and of rebound_problems(),
+   the place rule of exactly(), the rule of exact_problems() of exactly 1
+   problem, the guard of zero_controls() of exactly 1 statement, and what the 2
+   wrappers of each_name_control_problems() pass on; each grid holds its count
+   of cells to a literal written apart from its variables, so that a grid
+   narrowed or widened alone fails. Controls in control_problems() run each
+   grid with a stand-in that is called 0 times, and again with one that is
+   called 2 times, for each call that the grid expects, and fail unless each
+   run gives the grid's own problem of its counts, so that they hold the calls
+   half of each grid's check of its counts; its cells half rests on review,
+   since no run from outside a grid can change the count of the cells that the
+   grid runs. An edit that changes a helper together with its grid, its oracle
+   and the literal of its count of cells still rests on review. So does an edit
+   that makes the binding check of the reader pin skip a binding by a trait of
+   it that binding_form_problems() does not vary, such as its line, its text,
+   its place among the targets or names of its statement, the statement that
    holds it other than a scope, or a nesting of 3 scopes or more, which
-   BINDING_DEPTHS does not hold, since it nests only 2; so does a binding
-   node in a parent that the ast module of the Python that runs the test
-   does not give, or a name node in a target field that TARGET_FIELDS,
-   listed from the language reference since the ast module gives no
-   context for a field, does not name; so does a change to the literals
-   of binding_pin_problems() made together with the same change to the
-   generator; so does a call of a check of main() made through another
-   name, or whose result main() does not add to its failures, which
-   check_call_problems() does not read, and a change to MAIN_CALL_PIN
-   made together with the same change to main() and MAIN_CHECKS, such as
-   a check removed from all 3 and its words from the pass line; and an
-   edit that makes the reader pin give more than
-   1 problem for an error other than those that
-   each_name_control_problems() raises: no finite set of gates holds every
-   such trait or error. An edit that changes a pinned literal, such as
-   MAIN_CALL_PIN, BINDING_PIN_TEXTS or BINDING_PIN_INVENTORY, together with
-   the code that it pins passes; that is a visible change, held by review.
-   The test cannot hold itself against its own edits.
+   BINDING_DEPTHS does not hold, since it nests only 2; so does a binding node
+   in a parent that the ast module of the Python that runs the test does not
+   give, or a name node in a target field that TARGET_FIELDS, listed from the
+   language reference since the ast module gives no context for a field, does
+   not name; so does a change to the literals of binding_pin_problems() made
+   together with the same change to the generator; so does a call of a check of
+   main() made through another name, or whose result main() does not add to its
+   failures, which check_call_problems() does not read, and a change to
+   MAIN_CALL_PIN made together with the same change to main() and MAIN_CHECKS,
+   such as a check removed from all 3 and its words from the pass line; and an
+   edit that makes the reader pin give more than 1 problem for an error other
+   than those that each_name_control_problems() raises: no finite set of gates
+   holds every such trait or error. An edit that changes a pinned literal, such
+   as MAIN_CALL_PIN, BINDING_PIN_TEXTS or BINDING_PIN_INVENTORY, together with
+   the code that it pins passes; that is a visible change, held by review. The
+   test cannot hold itself against its own edits.
 5. The residuals of the gate's own guarantee, which its module docstring
    accepts, are unchanged, including how Pages really matches `:name` and a
    splat across `/`, which has not been observed (an inference, made with
@@ -4109,12 +4098,11 @@ def pin_value_problems() -> list[str]:
     # those of FINAL_KINDS, and an object whose class gives the kind as its __class__. A kind added to PLAIN_TYPES gets
     # both cases from this loop, but the check fails for it until FINAL_KINDS names it, if Python lets no class subclass
     # it (memoryview, for example), or until made_from gives the arguments that an instance of its bare subclass needs
-    # (functools.partial, for example); a kind added to PLAIN_CONTAINERS, which plain_data() unpacks by position, or
-    # to PIN_KINDS, which pin_value() and this check unpack by position, stops this check with ValueError until that
-    # code is edited too. A subclass that cannot be made, as a class or as an
-    # instance from the arguments here, fails, never a skip, and so does a
-    # kind of FINAL_KINDS that Python lets a class subclass, or that is in none of the 3 tuples, such as slice, which
-    # Python lets no class subclass either.
+    # (functools.partial, for example); a kind added to PLAIN_CONTAINERS, which plain_data() unpacks by position, or to
+    # PIN_KINDS, which pin_value() and this check unpack by position, stops this check with ValueError until that code
+    # is edited too. A subclass that cannot be made, as a class or as an instance from the arguments here, fails, never
+    # a skip, and so does a kind of FINAL_KINDS that Python lets a class subclass, or that is in none of the 3 tuples,
+    # such as slice, which Python lets no class subclass either.
     made_from = {types.ModuleType: ("qz",), kind_of_class: ("QzClass", (), {})}
     common = {"pattern": "x", "flags": 32, "__name__": "re", "__getattr__": lambda self, name: "Path",
               "is_relative_to": lambda self, other: False, "__str__": lambda self: "/qz",
@@ -4644,110 +4632,103 @@ def control_problems() -> list[str]:
     reader_pin_problems() makes that check fail on a stand-in that breaks the rule, so that an edit that removes 1 of
     these rules from its check, and from nothing else, fails here. Each stand-in is a name of this module rebound for 1
     call and restored after it, or a source given to scope_sentence_problems() or to reader_pin_problems(). A problem
-    unless capture_problems() gives:
-    with pin_value() rebound to a stand-in that reads each of the 11 kinds by its name when it is called, a problem for
-    an instance of each name's stand-in (re.Pattern, types.ModuleType, REPO_ROOT, str, bytes, int, float, bool, tuple,
-    list and dict); with 1 stand-in that writes a real value otherwise while any of those names is rebound, a problem
-    for each name that it does not write it as before; and with 1 stand-in that, while dict is rebound, rebinds each of
-    the other 10 names, a problem for each of them that it was not restored, after which each name is
-    restored. A problem unless pin_value_problems() gives: with pin_value() rebound to a stand-in
-    that writes every value, a problem for each of the 10 plain values that it does not write by its repr(),
-    for each of the 19 committed refused values, for each derived object whose class gives a kind of the 3 tuples as
-    its __class__, for each derived instance of a bare subclass of a kind that FINAL_KINDS does not name, and for the
-    value with __wrapped__; with FINAL_KINDS rebound to (int, slice) and map added to PLAIN_TYPES, a problem for each
-    kind of the 3 tuples that the committed FINAL_KINDS names, whose bare subclass cannot be made, for int, whose
-    subclass can, for slice, which is in none of the 3 tuples, and for map, whose bare subclass cannot be made with no
-    arguments; with binding_sites() rebound to a stand-in that finds no binding, to 1 that finds each binding 2
-    times and to 1 that finds the 1st binding of each name 1 more time, a problem for each of the 32 sources of
-    SECOND_BINDINGS and for each of the 17 sources of LINE_BINDINGS; with binding_sites() rebound to a stand-in that
-    finds only the 1st binding of each name, a problem for each source of SECOND_BINDINGS and for each of the
-    15 sources of LINE_BINDINGS that give more than 1 line; with binding_sites() rebound to a stand-in that
-    finds each binding 1 line lower, a problem for each source of LINE_BINDINGS; with binding_sites()
-    rebound to a stand-in that reads no name inside a tuple, a list or a starred target, a problem for each of the 6
-    sources of SECOND_BINDINGS that bind PIN_NAME inside such a target, each written here; with
-    reader_pin_problems() rebound to a stand-in that finds no problem, to 1 that gives each problem 2 times and to 1
-    that names line 0 before the lines and another digest in each problem, a problem for each of the 6 sources of
-    GATE_BINDINGS, with the 1st and the 2nd of them a problem for each of the 2 replacements on each of the 3 base
-    gates, and with the 3rd a problem for PIN_PLAIN on each base gate; with reader_pin_problems() rebound
-    to a stand-in that names the 2nd of the lines 1 line lower, a problem for each source of GATE_BINDINGS,
-    and to 1 that puts 0 before the digest that READER_SHA256 records, a problem for PIN_PLAIN on each base
-    gate; with both builders rebound to stand-ins that return their source unchanged,
-    a problem for each built base gate, which lacks the layout of its builder; with 1
-    builder at a time rebound to a stand-in that changes the result of the builder
-    so that it breaks exactly 1 of the 2 parts of its layout, 5 stand-ins for the
-    shared-line layout, which move each of its 3 statements out of its place or drop its comment, and 4 stand-ins for
-    the reflowed layout, which put its statement on 2 lines or on 4 lines, drop its comment or put a statement that
-    holds # in a string in place of the comment, a problem for its built base gate that names that part; with
-    pin_shared_gate() rebound to a stand-in that puts such a statement in place of its comment, which breaks both
-    parts, since the 3 statements then no longer end their line, a problem that names each part; with both builders
-    rebound to a stand-in that raises ValueError on every source, a problem for each built base gate, which could not
-    be built; with GATE_BYTES rebound to the gate with a 2nd statement of PIN_NAME after it, a problem that
-    the committed gate binds PIN_NAME by 2 statements; with both builders rebound to stand-ins that add a
-    binding of LOADED_SEGMENTS after the result of the builder, a problem that each built base gate is no faithful
-    stand-in; with both builders rebound to stand-ins that add a 2nd statement of PIN_NAME after the result of the
-    builder, and reader_pin_problems() to 1 that finds no problem, a problem for each built base gate that it does not
-    bind each name that its layout reads by exactly 1 statement; and with PIN_SUBCLASS rebound to PIN_PLAIN and
-    PIN_PLAIN to PIN_PLAIN with a comment after it, a problem on each base gate that
-    it does not give the 1 problem that starts as written, and 1 problem that it does
-    not keep the comments. A problem unless scope_sentence_problems() fails a source whose docstring holds no
-    SCOPE_SENTENCE, 1 source whose module docstring holds it without SCOPE_RESIDUAL, and 1 source each whose class,
-    def or async def docstring does so, and gives 2 problems for 1 source whose class and def docstrings both do so.
-    A problem unless reader_pin_problems() gives: with READER_NAMES written with 1 name more and READER_GLOBALS with 1
-    name fewer, and with READER_NAMES written with 1 name fewer and READER_GLOBALS with 1 name more, a problem for
-    each of the 2 that the derived names are not as written; with READER_SHA256 holding 1 name more, and with it
-    holding 1 name fewer, a problem that it does not hold exactly those names; given the committed gate with a star
-    import added that binds no name that the pin holds, a problem for the star import; and with load_gate() rebound
-    to a stand-in that rebinds READER_ROOT in the loaded gate to a function with another code object, and to 1 that
-    rebinds it to a function with the code object of its def and other globals, a problem that the loaded gate does
-    not bind READER_ROOT to the function that its def makes.
-    A problem unless name_site_problems() gives, with binding_sites() rebound to a stand-in that finds only the 1st
+    unless capture_problems() gives: with pin_value() rebound to a stand-in that reads each of the 11 kinds by its name
+    when it is called, a problem for an instance of each name's stand-in (re.Pattern, types.ModuleType, REPO_ROOT, str,
+    bytes, int, float, bool, tuple, list and dict); with 1 stand-in that writes a real value otherwise while any of
+    those names is rebound, a problem for each name that it does not write it as before; and with 1 stand-in that, while
+    dict is rebound, rebinds each of the other 10 names, a problem for each of them that it was not restored, after
+    which each name is restored. A problem unless pin_value_problems() gives: with pin_value() rebound to a stand-in
+    that writes every value, a problem for each of the 10 plain values that it does not write by its repr(), for each of
+    the 19 committed refused values, for each derived object whose class gives a kind of the 3 tuples as its __class__,
+    for each derived instance of a bare subclass of a kind that FINAL_KINDS does not name, and for the value with
+    __wrapped__; with FINAL_KINDS rebound to (int, slice) and map added to PLAIN_TYPES, a problem for each kind of the 3
+    tuples that the committed FINAL_KINDS names, whose bare subclass cannot be made, for int, whose subclass can, for
+    slice, which is in none of the 3 tuples, and for map, whose bare subclass cannot be made with no arguments; with
+    binding_sites() rebound to a stand-in that finds no binding, to 1 that finds each binding 2 times and to 1 that
+    finds the 1st binding of each name 1 more time, a problem for each of the 32 sources of SECOND_BINDINGS and for each
+    of the 17 sources of LINE_BINDINGS; with binding_sites() rebound to a stand-in that finds only the 1st binding of
+    each name, a problem for each source of SECOND_BINDINGS and for each of the 15 sources of LINE_BINDINGS that give
+    more than 1 line; with binding_sites() rebound to a stand-in that finds each binding 1 line lower, a problem for
+    each source of LINE_BINDINGS; with binding_sites() rebound to a stand-in that reads no name inside a tuple, a list
+    or a starred target, a problem for each of the 6 sources of SECOND_BINDINGS that bind PIN_NAME inside such a target,
+    each written here; with reader_pin_problems() rebound to a stand-in that finds no problem, to 1 that gives each
+    problem 2 times and to 1 that names line 0 before the lines and another digest in each problem, a problem for each
+    of the 6 sources of GATE_BINDINGS, with the 1st and the 2nd of them a problem for each of the 2 replacements on each
+    of the 3 base gates, and with the 3rd a problem for PIN_PLAIN on each base gate; with reader_pin_problems() rebound
+    to a stand-in that names the 2nd of the lines 1 line lower, a problem for each source of GATE_BINDINGS, and to 1
+    that puts 0 before the digest that READER_SHA256 records, a problem for PIN_PLAIN on each base gate; with both
+    builders rebound to stand-ins that return their source unchanged, a problem for each built base gate, which lacks
+    the layout of its builder; with 1 builder at a time rebound to a stand-in that changes the result of the builder so
+    that it breaks exactly 1 of the 2 parts of its layout, 5 stand-ins for the shared-line layout, which move each of
+    its 3 statements out of its place or drop its comment, and 4 stand-ins for the reflowed layout, which put its
+    statement on 2 lines or on 4 lines, drop its comment or put a statement that holds # in a string in place of the
+    comment, a problem for its built base gate that names that part; with pin_shared_gate() rebound to a stand-in that
+    puts such a statement in place of its comment, which breaks both parts, since the 3 statements then no longer end
+    their line, a problem that names each part; with both builders rebound to a stand-in that raises ValueError on every
+    source, a problem for each built base gate, which could not be built; with GATE_BYTES rebound to the gate with a 2nd
+    statement of PIN_NAME after it, a problem that the committed gate binds PIN_NAME by 2 statements; with both builders
+    rebound to stand-ins that add a binding of LOADED_SEGMENTS after the result of the builder, a problem that each
+    built base gate is no faithful stand-in; with both builders rebound to stand-ins that add a 2nd statement of
+    PIN_NAME after the result of the builder, and reader_pin_problems() to 1 that finds no problem, a problem for each
+    built base gate that it does not bind each name that its layout reads by exactly 1 statement; and with PIN_SUBCLASS
+    rebound to PIN_PLAIN and PIN_PLAIN to PIN_PLAIN with a comment after it, a problem on each base gate that it does
+    not give the 1 problem that starts as written, and 1 problem that it does not keep the comments. A problem unless
+    scope_sentence_problems() fails a source whose docstring holds no SCOPE_SENTENCE, 1 source whose module docstring
+    holds it without SCOPE_RESIDUAL, and 1 source each whose class, def or async def docstring does so, and gives 2
+    problems for 1 source whose class and def docstrings both do so. A problem unless reader_pin_problems() gives: with
+    READER_NAMES written with 1 name more and READER_GLOBALS with 1 name fewer, and with READER_NAMES written with 1
+    name fewer and READER_GLOBALS with 1 name more, a problem for each of the 2 that the derived names are not as
+    written; with READER_SHA256 holding 1 name more, and with it holding 1 name fewer, a problem that it does not hold
+    exactly those names; given the committed gate with a star import added that binds no name that the pin holds, a
+    problem for the star import; and with load_gate() rebound to a stand-in that rebinds READER_ROOT in the loaded gate
+    to a function with another code object, and to 1 that rebinds it to a function with the code object of its def and
+    other globals, a problem that the loaded gate does not bind READER_ROOT to the function that its def makes. A
+    problem unless name_site_problems() gives, with binding_sites() rebound to a stand-in that finds only the 1st
     binding of each name and to 1 that finds the 1st binding of each name 1 more time, a problem for each name of
     READER_NAMES and READER_GLOBALS and each source of SECOND_BINDINGS, so that its rule of exactly 2 times is held in
     both directions. A problem unless binding_form_problems() gives, with reader_pin_problems() rebound to a stand-in
     that finds no problem, to 1 that gives each problem 2 times, to 1 that leaves out the 1st line that each problem
     names, to 1 that leaves out the last, to 1 that names line 0 too and to 1 that names the last line 2 times, a
-    problem for each name. A problem unless pin_value_problems() and binding_form_problems(), with GATE_BYTES rebound
-    to the gate with the statement of PIN_NAME renamed, so that it binds PIN_NAME by 0 statements, each give a problem
-    that names that count. A problem unless rebound_problems() and expect() of this function each give exactly 1
-    problem, which names it, for a call that raises SystemExit. A problem unless exactly() of this function gives,
-    for 2 starts, exactly 1 problem, which names what it gives, for a stand-in call that gives 1 problem and for 1 that
-    gives 3, and no problem for 1 that gives 2 problems, each starting with the start in its place. A problem unless
-    expect() of this function and rebound_problems() each hold the grid of wanted_grid_problems(), exactly() of this
-    function the grid of place_grid_problems(), which holds its rule of exactly as many problems as starts, each
-    starting with the start in its place, and exact_problems() the grid of exact_grid_problems(); and unless
-    zero_controls() runs its 2 controls once each for a committed gate that binds PIN_NAME by 1 statement, and none,
-    giving exactly 1 problem that names the count or the SyntaxError, for 0, 2 and 3 statements and for a gate that
-    does not parse.
-    A problem unless name_site_problems(), with binding_sites() rebound to a stand-in that finds each binding 1 line
-    lower, gives a problem for each name of READER_NAMES and READER_GLOBALS and each source of LINE_BINDINGS. A problem
-    unless, with GATE_BYTES rebound to the gate with a 2nd statement of PIN_NAME after it, pin_value_problems() gives
-    exactly 2 problems that start with what reader_pin_problems() gives, those of the 2 built base gates, so that no
-    source of GATE_BINDINGS is placed, and binding_form_gate() raises ValueError that names the count. A problem
-    unless, with GATE_BYTES rebound to the gate with a line added that does not parse, binding_form_gate() raises
-    ValueError that names the SyntaxError, pin_value_problems() gives a problem that names it, and
-    each_name_control_problems() gives exactly 1 problem, which names it. A problem unless
-    each_name_control_problems(), given the last name of READER_NAMES, with GATE_BYTES rebound to the gate with a 2nd
-    statement of that name after it, and to the gate with its def renamed, gives the problem of each of its 2 guards
-    that names the count, and raises nothing. A problem unless exact_problems(), with reader_pin_problems() rebound to
-    a stand-in that finds no problem, to 1 that gives its problem 2 times, to 1 that gives 1 problem that names another
-    error and to 1 that raises SystemExit, gives exactly 1 problem, which names it, and unless binding_form_problems()
-    of PIN_NAME, with reader_pin_problems() rebound to 1 that raises SystemExit, gives exactly 1 problem that starts
-    with reader_pin_problems(), which names it. A problem unless the controls of a gate that binds PIN_NAME by 0
-    statements, with GATE_BYTES rebound to the gate with its statement of PIN_NAME renamed and to the gate with a 2nd
-    statement of it after it, give exactly the problem of their guard of exactly 1 statement that names the count, and
-    raise nothing. A problem unless check_call_problems(), given this file, gives no problem, and given this file with
-    2 main() at its top level and with 0, with 2 pass lines and with 0, with the case loop named 2 times in the pass
-    line and 0 times, with the statement that adds the problems of copied to failures made 2 times and 0 times, and
-    with head_pin_problems() called 2 times and 0 times, gives exactly 1 problem of that rule, which names the count,
-    so that each of its 5 rules of exactly 1 time is held in both directions; and given this file with its single
-    pass line made not to end with PASS_END, the problem of the pass line rule with the count 1.
-    The rules of the span, which the committed and the 2 built base gates hold, and of capture_problems()'s restore in
-    its finally clause are held by those checks as they run. These controls hold each rule for the names and the
-    sources written above; each_name_control_problems() holds the rules that reader_pin_problems() and layout() state
-    for each name for every such name. The grids above hold the rules of the control helpers. An edit that removes a
-    rule from its check and from this function too, an edit that removes or weakens a control of a check here, other
-    than a rule of a control helper, and an edit that changes a helper together with its grid and its oracle rest on
-    review (residual 4 of the module docstring)."""
+    problem for each name. A problem unless pin_value_problems() and binding_form_problems(), with GATE_BYTES rebound to
+    the gate with the statement of PIN_NAME renamed, so that it binds PIN_NAME by 0 statements, each give a problem that
+    names that count. A problem unless rebound_problems() and expect() of this function each give exactly 1 problem,
+    which names it, for a call that raises SystemExit. A problem unless exactly() of this function gives, for 2 starts,
+    exactly 1 problem, which names what it gives, for a stand-in call that gives 1 problem and for 1 that gives 3, and
+    no problem for 1 that gives 2 problems, each starting with the start in its place. A problem unless expect() of this
+    function and rebound_problems() each hold the grid of wanted_grid_problems(), exactly() of this function the grid of
+    place_grid_problems(), which holds its rule of exactly as many problems as starts, each starting with the start in
+    its place, and exact_problems() the grid of exact_grid_problems(); and unless zero_controls() runs its 2 controls
+    once each for a committed gate that binds PIN_NAME by 1 statement, and none, giving exactly 1 problem that names the
+    count or the SyntaxError, for 0, 2 and 3 statements and for a gate that does not parse. A problem unless
+    name_site_problems(), with binding_sites() rebound to a stand-in that finds each binding 1 line lower, gives a
+    problem for each name of READER_NAMES and READER_GLOBALS and each source of LINE_BINDINGS. A problem unless, with
+    GATE_BYTES rebound to the gate with a 2nd statement of PIN_NAME after it, pin_value_problems() gives exactly 2
+    problems that start with what reader_pin_problems() gives, those of the 2 built base gates, so that no source of
+    GATE_BINDINGS is placed, and binding_form_gate() raises ValueError that names the count. A problem unless, with
+    GATE_BYTES rebound to the gate with a line added that does not parse, binding_form_gate() raises ValueError that
+    names the SyntaxError, pin_value_problems() gives a problem that names it, and each_name_control_problems() gives
+    exactly 1 problem, which names it. A problem unless each_name_control_problems(), given the last name of
+    READER_NAMES, with GATE_BYTES rebound to the gate with a 2nd statement of that name after it, and to the gate with
+    its def renamed, gives the problem of each of its 2 guards that names the count, and raises nothing. A problem
+    unless exact_problems(), with reader_pin_problems() rebound to a stand-in that finds no problem, to 1 that gives its
+    problem 2 times, to 1 that gives 1 problem that names another error and to 1 that raises SystemExit, gives exactly 1
+    problem, which names it, and unless binding_form_problems() of PIN_NAME, with reader_pin_problems() rebound to 1
+    that raises SystemExit, gives exactly 1 problem that starts with reader_pin_problems(), which names it. A problem
+    unless the controls of a gate that binds PIN_NAME by 0 statements, with GATE_BYTES rebound to the gate with its
+    statement of PIN_NAME renamed and to the gate with a 2nd statement of it after it, give exactly the problem of their
+    guard of exactly 1 statement that names the count, and raise nothing. A problem unless check_call_problems(), given
+    this file, gives no problem, and given this file with 2 main() at its top level and with 0, with 2 pass lines and
+    with 0, with the case loop named 2 times in the pass line and 0 times, with the statement that adds the problems of
+    copied to failures made 2 times and 0 times, and with head_pin_problems() called 2 times and 0 times, gives exactly
+    1 problem of that rule, which names the count, so that each of its 5 rules of exactly 1 time is held in both
+    directions; and given this file with its single pass line made not to end with PASS_END, the problem of the pass
+    line rule with the count 1. The rules of the span, which the committed and the 2 built base gates hold, and of
+    capture_problems()'s restore in its finally clause are held by those checks as they run. These controls hold each
+    rule for the names and the sources written above; each_name_control_problems() holds the rules that
+    reader_pin_problems() and layout() state for each name for every such name. The grids above hold the rules of the
+    control helpers. An edit that removes a rule from its check and from this function too, an edit that removes or
+    weakens a control of a check here, other than a rule of a control helper, and an edit that changes a helper together
+    with its grid and its oracle rest on review (residual 4 of the module docstring)."""
     space = globals()
     real_pin, real_shared, real_reflowed = pin_value, pin_shared_gate, pin_reflowed_gate
     original_dict = dict
@@ -5236,47 +5217,37 @@ def control_problems() -> list[str]:
     problems.extend(wanted_grid_problems("rebound_problems()", rebound_problems))
     problems.extend(place_grid_problems("exactly() of control_problems()", taking(exactly)))
     problems.extend(exact_grid_problems("exact_problems()", exact_problems))
-    # The grid of zero_controls(): GATE_BYTES binding PIN_NAME by 0 to 3 statements, and not parsing. With 1 statement
-    # each of its 2 controls must run once; otherwise none may run, and it must give exactly 1 problem, which names
-    # the count or the SyntaxError.
-    controls = {"pin_value_problems": 0, "binding_form_problems": 0}
-    real_controls = {name: space[name] for name in controls}
+    zero_grid(problems, zero_controls)
+    # The calls half of each grid's check of its counts, held from outside: each grid runs again with a stand-in run
+    # that calls the stand-in calls of each cell 0 times, and again with one that calls them 2 times, for each call that
+    # the grid expects, and each of these runs must give the grid's own problem of its counts. The cells half of that
+    # check rests on review (residual 4 of the module docstring), since no run from outside a grid can change the
+    # count of the cells that the grid runs.
+    def repeating(run, times: int):
+        """A stand-in for run that runs it times times, giving the problems of its last run, or none."""
+        def again(*args, **values) -> list[str]:
+            got: list[str] = []
+            for _ in range(times):
+                got = run(*args, **values)
+            return got
+        return again
 
-    def counting(name: str):
-        def call() -> list[str]:
-            controls[name] += 1
-            return []
-        return call
-
-    zero_sources = [(count, (f"{PIN_NAME} = ()\n" * count).encode("utf-8")) for count in range(4)]
-    zero_cells = 0
-    for count, source in [*zero_sources, (None, b")\n")]:
-        zero_cells += 1
-        before = dict(controls)
+    def zero_grid_taken(what: str, run) -> list[str]:
+        """The problems that zero_grid() gives with run in place of zero_controls(), taken out of problems."""
         held = len(problems)
-        saved = space["GATE_BYTES"]
-        space.update({name: counting(name) for name in controls}, GATE_BYTES=source)
         try:
-            zero_controls()
-            caught = problems[held:]
-        except (Exception, SystemExit) as error:
-            caught = [f"it let through {error!r}"]
+            zero_grid(problems, run)
+            return problems[held:]
         finally:
-            space.update(real_controls, GATE_BYTES=saved)
             del problems[held:]
-        ran = sum(controls.values()) - sum(before.values())
-        if count == 1:
-            right = ran == len(controls) and all(controls[name] - before[name] == 1 for name in controls)
-        else:
-            named = "SyntaxError(" if count is None else f"binds {PIN_NAME} by {count} statements at its top level"
-            right = ran == 0 and len(caught) == 1 and named in caught[0]
-        if not right:
-            problems.append(f"zero_controls() gives {caught!r} and runs {ran} control(s) for a committed gate that "
-                            f"binds {PIN_NAME} by {count} statements, so its rule that the controls run only for "
-                            "exactly 1 statement, with 1 problem that names the count otherwise, is not held")
-    if zero_cells != 5 or sum(controls.values()) != 2:
-        problems.append(f"the grid of zero_controls() runs {zero_cells} cells and calls its stand-in calls "
-                        f"{sum(controls.values())} times, not 5 cells and 2 calls, the counts of its stated domain")
+
+    for times in (0, 2):
+        for grid, run in ((wanted_grid_problems, rebound_problems), (place_grid_problems, taking(exactly)),
+                          (exact_grid_problems, exact_problems), (zero_grid_taken, zero_controls)):
+            found = grid(f"a run that calls its stand-in calls {times} times", repeating(run, times))
+            if not any(problem.startswith("the grid of ") for problem in found):
+                problems.append(f"{grid.__name__}() gives {found!r} for a run that calls its stand-in calls {times} "
+                                "times for each call that the grid expects, not the problem of its count of calls")
 
     def built() -> list[str]:
         """The text of the ValueError that binding_form_gate() of PIN_NAME raises, or no text."""
@@ -5427,6 +5398,55 @@ def chains_of(kinds: tuple, length: int) -> list[list]:
     for _ in range(length):
         chains = [[*chain, kind] for chain in chains for kind in kinds]
     return chains
+
+
+def zero_grid(problems: list[str], zero_controls) -> None:
+    """The grid of zero_controls() of control_problems(), which runs the zero_controls() that it is given and adds its
+    problems to problems, the list that zero_controls() adds its own problems to. control_problems() runs it with its
+    zero_controls(), and with stand-ins that call it 0 times and 2 times for each cell, to hold the calls half of its
+    check of its counts."""
+    space = globals()
+    # The grid of zero_controls(): GATE_BYTES binding PIN_NAME by 0 to 3 statements, and not parsing. With 1 statement
+    # each of its 2 controls must run once; otherwise none may run, and it must give exactly 1 problem, which names
+    # the count or the SyntaxError.
+    controls = {"pin_value_problems": 0, "binding_form_problems": 0}
+    real_controls = {name: space[name] for name in controls}
+
+    def counting(name: str):
+        def call() -> list[str]:
+            controls[name] += 1
+            return []
+        return call
+
+    zero_sources = [(count, (f"{PIN_NAME} = ()\n" * count).encode("utf-8")) for count in range(4)]
+    zero_cells = 0
+    for count, source in [*zero_sources, (None, b")\n")]:
+        zero_cells += 1
+        before = dict(controls)
+        held = len(problems)
+        saved = space["GATE_BYTES"]
+        space.update({name: counting(name) for name in controls}, GATE_BYTES=source)
+        try:
+            zero_controls()
+            caught = problems[held:]
+        except (Exception, SystemExit) as error:
+            caught = [f"it let through {error!r}"]
+        finally:
+            space.update(real_controls, GATE_BYTES=saved)
+            del problems[held:]
+        ran = sum(controls.values()) - sum(before.values())
+        if count == 1:
+            right = ran == len(controls) and all(controls[name] - before[name] == 1 for name in controls)
+        else:
+            named = "SyntaxError(" if count is None else f"binds {PIN_NAME} by {count} statements at its top level"
+            right = ran == 0 and len(caught) == 1 and named in caught[0]
+        if not right:
+            problems.append(f"zero_controls() gives {caught!r} and runs {ran} control(s) for a committed gate that "
+                            f"binds {PIN_NAME} by {count} statements, so its rule that the controls run only for "
+                            "exactly 1 statement, with 1 problem that names the count otherwise, is not held")
+    if zero_cells != 5 or sum(controls.values()) != 2:
+        problems.append(f"the grid of zero_controls() runs {zero_cells} cells and calls its stand-in calls "
+                        f"{sum(controls.values())} times, not 5 cells and 2 calls, the counts of its stated domain")
 
 
 def wanted_grid_problems(what: str, run) -> list[str]:
@@ -5680,54 +5700,50 @@ def each_name_control_problems(names: tuple[str, ...] | None = None) -> list[str
     layout() in pin_value_problems() of exactly 1 statement for each name that it reads, makes that check fail on a
     stand-in that breaks the rule for 1 name, for every such name in turn, so that a check narrowed to the names that
     control_problems() uses, or to any other subset of the names, fails here. Each stand-in is a name of this module
-    rebound for 1 call and restored after it, or a source given to reader_pin_problems().
-    For each name of READER_NAMES and READER_GLOBALS, a problem unless reader_pin_problems() gives: with the name
-    moved from its list to the other list, a problem for each of the 2 lists that names it, as lacking in its own list
-    and as 1 more in the other; with the name left out of its list, a problem that names it as lacking there, and a
-    problem that READER_SHA256 holds it more; with READER_SHA256 holding no digest for the name, a problem that
-    READER_SHA256 lacks it, and a problem that its sha256 differs from its pin; with READER_SHA256 holding for the name
-    its digest with every hex digit changed, the whole problem that its sha256 differs from its pin, with both
-    digests; with load_gate() rebound to a stand-in that binds the name in the loaded gate to object(), whose value
-    pin_value() refuses, a problem that it cannot be pinned; given the committed gate with a 2nd binding of the name on
-    the line of its statement (before a simple statement, or in the return annotation of a def, since a def cannot
-    follow a semicolon), with 1 inside a false conditional after the gate's last line, and with a 2nd statement at the
-    top level after that line that binds the name to itself, a problem that names the name and the lines at which the
-    gate binds it; and given the committed gate with the statement of the name, its decorators included, put inside a
-    true conditional, so that no statement at the top level binds it, a problem that names the name and its line, or,
-    for READER_ROOT, from which reader_names() starts, the problem that the redirect reader could not be read, naming
-    the KeyError.
-    For each name of READER_NAMES, a problem unless reader_pin_problems() gives, with load_gate() rebound to a stand-in
-    that sets the __wrapped__ attribute of the innermost wrapper that a decorator put around the function that the
-    name holds in the loaded gate, the link that the reader pin follows to the function, or, with no wrapper, binds
-    the name, to a function with another code object, a function with the code object of its def and other
-    globals, a function with that code object, the gate's globals and an empty closure, or an object that is not
-    a function but holds that code object, the gate's globals and no closure as attributes, a problem that the loaded
-    gate does not bind it to the function that its def makes.
-    The problems of name_site_problems(). A problem unless reader_pin_problems() gives the problem of a star import for
-    the committed gate with a star import added inside a true conditional, so that a check that reads only the
-    statements at the gate's top level fails.
-    A problem unless reader_pin_problems() gives exactly 1 problem, the problem that the redirect reader could not be
-    read, naming the error, given the committed gate with a line added that does not parse, with a line added that
-    raises ValueError when the gate loads, with a line added that raises SystemExit, and with the statement of
-    READER_ROOT inside a true conditional, which gives the KeyError (exact_problems()). A problem, in place of the
-    controls of a name that need its statement, for each name that the committed gate binds by other than exactly 1
-    statement at its top level, so that such a gate fails with a problem that names the count, not with an exception;
-    and 1 problem, which names the error, in place of every other control and of the problems of the 2 wrapper grids
-    below, if the committed gate does not parse. control_problems() holds these 3 guards. The 2 wrapper grids run
-    first, before the gate is parsed, for every gate and also given names. Given names, only those 2 grids and then
-    the controls above for each name run, for those names.
-    For each of LOADED_SEGMENTS, PIN_NAME and REDIRECT_TARGETS, the names that layout() reads, a problem unless
-    pin_value_problems(), with reader_pin_problems() rebound to a stand-in that finds no problem and each builder
-    whose layout reads the name rebound to a stand-in that adds a 2nd statement of the name after the result of the
-    real builder, and then to a stand-in that renames the statement of the name in that result so that no statement
-    binds it, gives a problem for each built base gate of those builders that it does not bind each name that its
-    layout reads by exactly 1 statement.
-    A problem unless expect() of this function holds the grid of wanted_grid_problems() and exact() of this function
-    the grid of exact_grid_problems(), so that a wrapper that drops what it passes on, or passes it on 2 times, fails.
-    Each grid holds its count of cells to a literal written apart from its variables, so that a grid narrowed or
-    widened alone fails. An edit that removes or weakens a rule in its check and in this function too, and an edit
-    that changes a helper together with its grid, its oracle and the literal of its count of cells, rest on review
-    (residual 4 of the module docstring)."""
+    rebound for 1 call and restored after it, or a source given to reader_pin_problems(). For each name of READER_NAMES
+    and READER_GLOBALS, a problem unless reader_pin_problems() gives: with the name moved from its list to the other
+    list, a problem for each of the 2 lists that names it, as lacking in its own list and as 1 more in the other; with
+    the name left out of its list, a problem that names it as lacking there, and a problem that READER_SHA256 holds it
+    more; with READER_SHA256 holding no digest for the name, a problem that READER_SHA256 lacks it, and a problem that
+    its sha256 differs from its pin; with READER_SHA256 holding for the name its digest with every hex digit changed,
+    the whole problem that its sha256 differs from its pin, with both digests; with load_gate() rebound to a stand-in
+    that binds the name in the loaded gate to object(), whose value pin_value() refuses, a problem that it cannot be
+    pinned; given the committed gate with a 2nd binding of the name on the line of its statement (before a simple
+    statement, or in the return annotation of a def, since a def cannot follow a semicolon), with 1 inside a false
+    conditional after the gate's last line, and with a 2nd statement at the top level after that line that binds the
+    name to itself, a problem that names the name and the lines at which the gate binds it; and given the committed gate
+    with the statement of the name, its decorators included, put inside a true conditional, so that no statement at the
+    top level binds it, a problem that names the name and its line, or, for READER_ROOT, from which reader_names()
+    starts, the problem that the redirect reader could not be read, naming the KeyError. For each name of READER_NAMES,
+    a problem unless reader_pin_problems() gives, with load_gate() rebound to a stand-in that sets the __wrapped__
+    attribute of the innermost wrapper that a decorator put around the function that the name holds in the loaded gate,
+    the link that the reader pin follows to the function, or, with no wrapper, binds the name, to a function with
+    another code object, a function with the code object of its def and other globals, a function with that code object,
+    the gate's globals and an empty closure, or an object that is not a function but holds that code object, the gate's
+    globals and no closure as attributes, a problem that the loaded gate does not bind it to the function that its def
+    makes. The problems of name_site_problems(). A problem unless reader_pin_problems() gives the problem of a star
+    import for the committed gate with a star import added inside a true conditional, so that a check that reads only
+    the statements at the gate's top level fails. A problem unless reader_pin_problems() gives exactly 1 problem, the
+    problem that the redirect reader could not be read, naming the error, given the committed gate with a line added
+    that does not parse, with a line added that raises ValueError when the gate loads, with a line added that raises
+    SystemExit, and with the statement of READER_ROOT inside a true conditional, which gives the KeyError
+    (exact_problems()). A problem, in place of the controls of a name that need its statement, for each name that the
+    committed gate binds by other than exactly 1 statement at its top level, so that such a gate fails with a problem
+    that names the count, not with an exception; and 1 problem, which names the error, in place of every other control
+    and of the problems of the 2 wrapper grids below, if the committed gate does not parse. control_problems() holds
+    these 3 guards. The 2 wrapper grids run first, before the gate is parsed, for every gate and also given names. Given
+    names, only those 2 grids and then the controls above for each name run, for those names. For each of
+    LOADED_SEGMENTS, PIN_NAME and REDIRECT_TARGETS, the names that layout() reads, a problem unless
+    pin_value_problems(), with reader_pin_problems() rebound to a stand-in that finds no problem and each builder whose
+    layout reads the name rebound to a stand-in that adds a 2nd statement of the name after the result of the real
+    builder, and then to a stand-in that renames the statement of the name in that result so that no statement binds it,
+    gives a problem for each built base gate of those builders that it does not bind each name that its layout reads by
+    exactly 1 statement. A problem unless expect() of this function holds the grid of wanted_grid_problems() and exact()
+    of this function the grid of exact_grid_problems(), so that a wrapper that drops what it passes on, or passes it on
+    2 times, fails. Each grid holds its count of cells to a literal written apart from its variables, so that a grid
+    narrowed or widened alone fails. An edit that removes or weakens a rule in its check and in this function too, and
+    an edit that changes a helper together with its grid, its oracle and the literal of its count of cells, rest on
+    review (residual 4 of the module docstring)."""
     problems: list[str] = []
 
     def expect(what: str, call, wanted: list[tuple[str, str]], **values) -> None:

@@ -52,19 +52,17 @@ message lists none of them.
   an alias holds as a name that it binds, but a name that is read, a
   type comment and the fields of UNBOUND_FIELDS, and of an import only
   the name that each alias binds, so it fails closed and finds a type
-  parameter. Hold it with SECOND_BINDINGS, 32 sources that each bind
-  or declare REQUESTED_FILES 1 more time, a nonlocal statement, a
-  dotted import, a from import, an augmented and an annotated
-  assignment, an async for, an async with, a type alias and a name
-  inside each kind of unpacking target among them, in each of which
-  it must find the name exactly 2 times,
-  and with LINE_BINDINGS, 17 sources,
-  each with the lines at which it must find the name: 14 sources with
-  a 2nd or 3rd binding on the line of a binding, by each kind of node
-  that binds or declares a name on 1 line, a lambda parameter
-  included, 1 source with a 2nd binding on the next line, and a from
-  import of a module of that name and an import of it as qz, which
-  bind another name.
+  parameter. Hold it with SECOND_BINDINGS, 32 sources that each bind or
+  declare REQUESTED_FILES 1 more time, a nonlocal statement, a dotted
+  import, a from import, an augmented and an annotated assignment, an
+  async for, an async with, a type alias and a name inside each kind of
+  unpacking target among them, in each of which it must find the name
+  exactly 2 times, and with LINE_BINDINGS, 17 sources, each with the
+  lines at which it must find the name: 14 sources with a 2nd or 3rd
+  binding on the line of a binding, by each kind of node that binds or
+  declares a name on 1 line, a lambda parameter included, 1 source with
+  a 2nd binding on the next line, and a from import of a module of that
+  name and an import of it as qz, which bind another name.
 - Hold the binding check of the reader pin itself with GATE_BINDINGS,
   6 sources that each add a 2nd binding of REQUESTED_FILES to the
   committed gate and leave 1 statement at its top level that binds it
@@ -79,72 +77,74 @@ message lists none of them.
   each base gate: that REQUESTED_FILES differs from its pin, with the
   sha256 of reader_pin_text() of the statement and value of PIN_PLAIN
   and the digest that READER_SHA256 records.
-- Add control_problems(): with a name of the test rebound to a
-  stand-in for 1 call, each rule of capture_problems(),
-  pin_value_problems(), scope_sentence_problems() and
-  reader_pin_problems() that its docstring lists must make that check
-  fail, each part of the shared-line layout
-  and of the reflowed layout included, each
-  broken alone by its own stand-ins, and both parts of the shared-line
-  layout broken together, so an edit that removes such a rule from its
-  check alone fails. binding_sites() stand-ins that find each binding
-  2 times, the 1st binding of each name 1 more time, only the 1st
-  binding of each name or each binding 1 line lower tell the exact
-  rules of SECOND_BINDINGS and LINE_BINDINGS from another count, from
-  a bound and from a count of lines, and 1 that reads no name inside
-  an unpacking target holds each of the 6 sources that bind the name
-  inside one. Reader pin stand-ins that find no problem, give each
-  problem 2 times, name another line and another digest, name another
-  2nd line or name another recorded digest hold the rules of exactly 1
-  problem of GATE_BINDINGS and of the replacements, with each of its
-  lines and both of its digests. Built gates given a 2nd statement of
-  REQUESTED_FILES, with a reader pin that finds no problem, hold the
-  layout check's rule of exactly 1 statement for each name.
-  READER_NAMES, READER_GLOBALS and READER_SHA256 written with 1 name
-  more or 1 fewer, the gate with a star import added, and a loaded
-  gate whose redirect_problems() is a function with another code
+- Add control_problems(): with a name of the test rebound to a stand-in
+  for 1 call, each rule of capture_problems(), pin_value_problems(),
+  scope_sentence_problems() and reader_pin_problems() that its docstring
+  lists must make that check fail, each part of the shared-line layout
+  and of the reflowed layout included, each broken alone by its own
+  stand-ins, and both parts of the shared-line layout broken together,
+  so an edit that removes such a rule from its check alone fails.
+  binding_sites() stand-ins that find each binding 2 times, the 1st
+  binding of each name 1 more time, only the 1st binding of each name or
+  each binding 1 line lower tell the exact rules of SECOND_BINDINGS and
+  LINE_BINDINGS from another count, from a bound and from a count of
+  lines, and 1 that reads no name inside an unpacking target holds each
+  of the 6 sources that bind the name inside one. Reader pin stand-ins
+  that find no problem, give each problem 2 times, name another line and
+  another digest, name another 2nd line or name another recorded digest
+  hold the rules of exactly 1 problem of GATE_BINDINGS and of the
+  replacements, with each of its lines and both of its digests. Built
+  gates given a 2nd statement of REQUESTED_FILES, with a reader pin that
+  finds no problem, hold the layout check's rule of exactly 1 statement
+  for each name. READER_NAMES, READER_GLOBALS and READER_SHA256 written
+  with 1 name more or 1 fewer, the gate with a star import added, and a
+  loaded gate whose redirect_problems() is a function with another code
   object or other globals hold the reader pin's checks of the derived
   names, of the names of READER_SHA256, of a star import and of the
-  binding of redirect_problems().
-  The rules of the span and of the restore are held by those checks as
-  they run. Grids judged by oracles written apart from the helpers, with
-  a count of the cells run and of the calls of each stand-in held to a
-  literal written apart from the grid's variables, hold the rules of the
-  control helpers: the n times rule and the raise path of expect() and
-  of rebound_problems(), the place rule of exactly(), the rule of
-  exact_problems() of exactly 1 problem, the guard of zero_controls()
-  and what the 2 wrappers of each_name_control_problems() pass on, so
-  that a grid narrowed or widened alone fails. An edit of a check and of
-  its control together, an edit that removes or weakens a control of a
-  check other than a rule of a control helper, and an edit that changes
-  a helper together with its grid, its oracle and the literal of its
-  count of cells rest on review (residual 4).
+  binding of redirect_problems(). The rules of the span and of the
+  restore are held by those checks as they run. Grids judged by oracles
+  written apart from the helpers, with a count of the cells run and of
+  the calls of each stand-in held to a literal written apart from the
+  grid's variables, hold the rules of the control helpers: the n times
+  rule and the raise path of expect() and of rebound_problems(), the
+  place rule of exactly(), the rule of exact_problems() of exactly 1
+  problem, the guard of zero_controls() and what the 2 wrappers of
+  each_name_control_problems() pass on, so that a grid narrowed or
+  widened alone fails. Controls in control_problems() run each grid with
+  a stand-in that is called 0 times, and again with one that is called 2
+  times, for each call that the grid expects, and fail unless each run
+  gives the grid's own problem of its counts, so that they hold the
+  calls half of each grid's check of its counts; its cells half rests on
+  review, since no run from outside a grid can change the count of the
+  cells that the grid runs. An edit of a check and of its control
+  together, an edit that removes or weakens a control of a check other
+  than a rule of a control helper, and an edit that changes a helper
+  together with its grid, its oracle and the literal of its count of
+  cells rest on review (residual 4).
 - Add each_name_control_problems(), which holds each rule that the
   reader pin states for each name for every name in turn, so that a
-  check narrowed to the 1 name that a control above uses fails. For
-  each name: the name moved to the other list or left out of its
-  list, READER_SHA256 with no digest or another digest for it, the
-  whole problem required, a value that pin_value() refuses, a 2nd
-  binding on the line of its statement, inside a false conditional or
-  by a 2nd statement at the top level, and no statement at the top
-  level. For each of the 13 functions: the __wrapped__ attribute of the
-  innermost wrapper, the link that the reader pin follows, or the name
-  where no wrapper holds the function, set to 1 with another code
-  object, other globals or an empty closure, or to an object that is
-  not a function. Exactly 1 problem, the one that names
-  the error, for a gate with a line that does not
-  parse, for a gate that raises ValueError or SystemExit when it
-  loads, and for a gate with no statement of redirect_problems() at
-  its top level. For each name that layout() reads, 0 and 2
-  statements of it in each built gate whose layout reads it.
-  binding_sites() must find each name of READER_NAMES and
-  READER_GLOBALS in each source of SECOND_BINDINGS
-  and LINE_BINDINGS as it must find REQUESTED_FILES
-  (name_site_problems(), whose rule of exactly 2 times
-  control_problems() holds in both directions), and the reader pin
-  must fail on a star import inside a true conditional. A name that
-  the committed gate binds by other than 1 statement gives a problem
-  that names the count in place of the controls that need it.
+  check narrowed to the 1 name that a control above uses fails. For each
+  name: the name moved to the other list or left out of its list,
+  READER_SHA256 with no digest or another digest for it, the whole
+  problem required, a value that pin_value() refuses, a 2nd binding on
+  the line of its statement, inside a false conditional or by a 2nd
+  statement at the top level, and no statement at the top level. For
+  each of the 13 functions: the __wrapped__ attribute of the innermost
+  wrapper, the link that the reader pin follows, or the name where no
+  wrapper holds the function, set to 1 with another code object, other
+  globals or an empty closure, or to an object that is not a function.
+  Exactly 1 problem, the one that names the error, for a gate with a
+  line that does not parse, for a gate that raises ValueError or
+  SystemExit when it loads, and for a gate with no statement of
+  redirect_problems() at its top level. For each name that layout()
+  reads, 0 and 2 statements of it in each built gate whose layout reads
+  it. binding_sites() must find each name of READER_NAMES and
+  READER_GLOBALS in each source of SECOND_BINDINGS and LINE_BINDINGS as
+  it must find REQUESTED_FILES (name_site_problems(), whose rule of
+  exactly 2 times control_problems() holds in both directions), and the
+  reader pin must fail on a star import inside a true conditional. A
+  name that the committed gate binds by other than 1 statement gives a
+  problem that names the count in place of the controls that need it.
 - Add binding_form_problems(): for each name, the committed gate with
   that name bound by each of the 98 forms of BINDING_FORMS at each of
   the 13 depths of BINDING_DEPTHS at which Python compiles it, 1170
