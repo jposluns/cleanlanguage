@@ -1,46 +1,69 @@
 #!/usr/bin/env python3
 """Tests for tools/check-licence-names.py, the licence-name gate.
 
-Each case outside RepeatedText, TextRules and Startup, below, builds a throwaway git repository in
-a temporary folder (git init and git add; no commit and no identity are needed, since the gate
-reads the index and the work tree). The repository
+Each case outside RepeatedText, TextRules and Startup, below, builds a throwaway git repository
+(git init and git add; no commit and no identity are needed, since the gate reads the index and the
+work tree) in the folder that the sentence below on GIT_CEILING_DIRECTORIES states. The repository
 holds the gate's 3 files: a copy of the gate and of this test from this test's own folder, and an
 allowlist with 1 row, README.md, 1, keep, CC BY-SA 4.0, for README.md, whose 1 matching line holds
-that marker. Wherever a case runs the gate, it runs as a separate process, python3 -I, with
---root, but in 1 case, which runs it without --root; in 1 case it runs through a python3 -I
-launcher that first removes os.O_NOFOLLOW, and in 4 through another python3 -I launcher (below).
-The gate, git and the
-probe process below each run in the temporary folder and get an environment built from fixed
-values alone, so no variable of the caller's environment, such as XDG_CONFIG_HOME, HOME or a
-variable whose name starts with GIT_, is passed on to them: PATH, the folder of the git found on
-the caller's PATH, made an absolute path; HOME, an empty folder in the temporary folder; the git
+that marker. Wherever a case runs the gate, it runs as a separate process, python3 -I, directly and
+with --root, but in the case of the list of controls of their own, below, that runs it without --root,
+and in the launcher cases that follow the stand-in cases, below. The gate, git and the probe process of
+the 10 cases below that call the gate's file reader each run in the working folder that the sentence
+below on GIT_CEILING_DIRECTORIES states and get an environment built from fixed values alone, so no
+variable of the caller's environment, such as XDG_CONFIG_HOME, HOME or a
+variable whose name starts with GIT_, is passed on to them: PATH, as the rule of PATH below says;
+HOME, an empty folder in the temporary folder; the git
 configuration of the machine and of the user left out (GIT_CONFIG_NOSYSTEM=1 and
 GIT_CONFIG_GLOBAL set to the null device); git's messages in the C locale (LC_ALL=C); and the
-search for a repository stopped at the temporary folder (GIT_CEILING_DIRECTORIES). git init
+search for a repository stopped at the folder that the sentence below on GIT_CEILING_DIRECTORIES states. git init
 takes no template (--template=), so no hook, exclude file or description of a template reaches
 the repository. The caller's environment is read for 3 things only. The tests build settings
-from 2 of them: where git is, whose folder is the PATH of each process but the 3 named below, and
-where Python's tempfile makes the temporary folder, which holds HOME and the repository. The third
+from 2 of them: where git is, whose folder the rule of PATH below uses, and where Python's tempfile makes
+the temporary folder; the list of fixed values above gives the folder of HOME. The third
 is the locale (LANG, LANGUAGE and each variable whose name starts with LC_), which python3 -I does
 not ignore. The suite, run as a script, replaces it: unless it already runs so, it starts itself
-again as python3 -I -X utf8, in Python's UTF-8 mode, with LC_ALL=C in place of each of those
-variables. So this process runs in the C locale and writes every file name of a case in UTF-8,
-whatever the caller's locale. The folder in which a
+again as python3 -I with an -X option for the mode and with each variable in the list of the locale above replaced,
+in the locale and the mode that the third case of TextRules, below, requires of the suite once it has started
+itself again. So this process writes every file name of a case in the encoding that the first case of
+Startup, below, requires, whatever the caller's locale. The folder in which a
 case builds a repository, the temporary
 folder or, in 2 cases, a folder named case inside it, is the value of GIT_CEILING_DIRECTORIES and
 the working folder of each process that the case starts with an environment built from the one
 of that repository; the git that the gate starts works in the root folder that the gate opened.
-3 other processes get no such environment. The one that the case for a git found through a
+43 other processes get no environment built from Repo.env. The one that the case for a git found through a
 relative PATH entry starts works in a folder named relative inside the temporary folder and gets
-PATH alone, the relative folder bin there, which holds a link to the git found. The 2 that the
-case for the locale starts each run the suite to run only the 2 cases that require this process
-to write file names in UTF-8 and to run in the C locale, each in a temporary folder of its own:
+PATH alone, set as the case below that loads the test file in a python3 -I process says. The 2 that the
+case for the locale starts each run the suite to run only the first 2 cases of Startup, below,
+each in a temporary folder of its own:
 1, run as python3 -I -X utf8=0, gets LC_ALL=C alone, under which, on Linux, Python writes file
 names in ASCII; the other gets LANG=C.UTF-8 alone, a UTF-8 locale that is not the C locale. The
-case requires each to exit 0, which each does only when the suite starts itself again. Each
-stand-in git below and
-each probe process records the environment that it gets, and the case requires it to equal those
-values exactly.
+case requires each to exit 0, which each does only when the suite starts itself again. The 40 that
+the third case of TextRules starts each run the suite as a script, in the folder and under the locale
+that the description of the third case of TextRules, below, names, and get an environment of 1
+variable alone, the locale. Run as a script, the
+suite exits 5 with 1 last line of its own on standard error when it runs no test, as the third case of
+TextRules requires of 1 of its 40 runs, with the status and the line written out in the case. Each
+stand-in git of each case below that gives the gate a stand-in git, and each probe process, records the
+environment that it gets, and the case requires it to equal the values of the list of fixed values above
+exactly.
+
+The rule of PATH, for each process that the suite starts and for the process that the suite
+becomes when it starts itself again: the environment that Repo builds, Repo.env, holds PATH, the
+folder of the git found on the caller's PATH, made an absolute path, and each dict made from
+Repo.env with no PATH key keeps it, so the git that a case runs, the probe process and the gate,
+run directly or through a launcher, get it unless a case gives the gate another; the git that the
+gate starts gets the gate's PATH. Each dict made from Repo.env with a PATH key puts another folder
+in its place: the stand-in folder, fake-git in the temporary folder, for the gate and the stand-in git
+of each stand-in case, below; and the folder no-commands in the temporary folder, an empty folder, for
+the gate of the 2 cases in which git cannot run. The description of the stand-in cases, below, says
+what the stand-in folder holds. The process of the case for a git found through a relative PATH
+entry gets the PATH that the case below that loads the test file in a python3 -I process states.
+Each run of the suite that the case for the locale or the third case of TextRules starts gets an
+environment with no PATH key, and so no PATH; the 2 runs of the case for the locale, above, and the
+description of the third case of TextRules, below, give its variables. The suite's own restart,
+os.execve with FIXED_ENVIRONMENT, keeps the PATH of the process that starts itself again, if it
+has one.
 
 Every refusal case that runs the gate, but the case that pins the rule of the helper below, first
 runs it on the unchanged repository, a control that must exit 0 and print exactly the summary
@@ -88,9 +111,9 @@ description, which only a template gives, even when GIT_TEMPLATE_DIR names a tem
 git init without --template= copies. 1 case loads the test file in a python3 -I process whose
 PATH is a relative folder that holds git, and requires the git that it finds to be an absolute
 path. 3 cases, in Startup, run no gate: 1 requires this process to write file names in UTF-8; 1
-requires it to run in the C locale, with LC_ALL=C as its only variable of the locale, in UTF-8
-mode; and 1 runs those 2 cases in the suite started under each locale above and requires them to
-pass.
+requires it to run in the locale and the mode that the third case of TextRules, below, requires
+of the suite once it has started itself again; and 1, the case for the locale above, runs the first
+2 cases of Startup in the suite started under each of its 2 locales and requires them to pass.
 
 10 cases call the gate's file reader in a separate python3 -I process that loads the gate by file
 path: 1 reads a regular file as a control; 6 replace os.lstat or os.fdopen in that process alone
@@ -136,30 +159,130 @@ above a folder at depth 2 and a file out of the work tree, each just after the g
 again while the gate reads the file; 1 removes os.O_DIRECTORY, with a file and then a FIFO as the
 root; and 1 makes the change into the root folder fail before git starts, as on a root folder of
 mode 0600 that the gate can open and git cannot enter.
-A case for a file whose mode the runner can still read after chmod 000, as root can, is
+A case for a file that the runner can still read after chmod 000, as root can, is
 skipped and says so.
 
-3 cases, in RepeatedText, build no repository and run no gate; they read texts from the work
-tree. Each row of BLOCKS names a block by its opening and closing words, and each row of
-PARAGRAPHS names a whole paragraph by the words that start it; those opening words must occur
-once in each text that states the row. 1 case requires each block and paragraph to be word for
-word the same in the tracked texts that its row names: the gate's docstring, the test docstring
-and .github/squash/287.txt. 1 requires PR-BODY.md, from its third line, and SQUASH-MSG, which
-state every row, to match those texts. 1 requires SQUASH-MSG to equal .github/squash/287.txt
-byte for byte. Each run of whitespace counts as 1 space, and the backticks of PR-BODY.md are
-dropped. A case that reads PR-BODY.md or SQUASH-MSG skips it when it is not there, as in CI, and
-names it; a case that reads a tracked text that is not there ends in an error. 1 case, in
-TextRules, builds no repository and runs no gate either. It requires a row of PARAGRAPHS to name
-this paragraph, and it runs those 3 cases on texts and rows of its own, with other line breaks in
-each text, backticks in PR-BODY.md and opening words in its first line. Each must pass on those
-texts as written; a case that compares a text must fail when a word of a block, a word inside a
-paragraph or the last word of a paragraph differs in it, when a text for review lacks a block,
-when opening words occur twice or do not start their paragraph and, for the tracked texts, when 2
-rows have the same name; the byte comparison must fail when SQUASH-MSG gains 1 byte; and each
-case must skip and name each text for review that is not there, and end in an error when a
-tracked text that it reads is not there, also when no text for review is there.
+3 cases, in RepeatedText, build no repository and run no gate; they read texts from the work tree
+and the texts for review that the caller names. Each row of BLOCKS names a block by its opening and
+closing words, and each row of PARAGRAPHS names a whole paragraph by the words that start it; those
+opening words must occur once in each text that states the row. 1 case requires each block and
+paragraph to be word for word the same in the tracked texts that its row names: the gate's
+docstring, the test docstring and .github/squash/299.txt. 1 requires the description, from its third
+line, and the squash message, which state every row, to match those texts. 1 requires the squash
+message to equal .github/squash/299.txt byte for byte, and its failure names the length of each and
+the first byte that differs. Each run of whitespace counts as 1 space, and the backticks of the
+description are dropped. The texts for review are the files that the caller names at the start of
+the command line that runs the suite, both or neither: --description PATH, such as PR-BODY.md, and
+--squash PATH, such as SQUASH-MSG, each also as --description=PATH or --squash=PATH. Each option is
+matched whole and exactly, so a longer name, a prefix, another letter case or a single hyphen is not
+it. The first argument that is neither option nor the path after one ends the options, and it and
+every argument after it go to unittest unchanged and in order: an option after --, after a test name
+or a unittest option, or in the place of the value of a unittest option, as after -k, is not taken,
+and --, when it comes first, is passed on. A path is kept and shown as given, never normalized, and
+a relative one is read from the folder in which the suite was started; the suite passes every
+argument on, in order, and keeps its working folder when it starts itself again. 1 option alone, an
+option with no path after it, an option given twice, in either form or in both, an empty path, and a
+path that starts with a hyphen given after the option rather than as --option=PATH each exit 2
+before any case runs, with 1 line that names the option and the usage. When the caller names
+neither, each of the 2 cases that read a text for review skips it, saying that the caller named no
+text for review and naming the option, and reads no file to decide so: nothing in the tree says
+whose texts a file at the root is, since whoever writes the tree can also write any squash file,
+symbolic link or index entry that a test could read. So a run in CI, which holds no text for review,
+and a run in a review export of another change, whose reviewer names no text of this change, skip
+them. When the caller names both, both are compared, whatever their first line says, with no skip of
+any kind. A named path fails, naming the option, the path and what was found, when it is absent, as
+a dangling symbolic link is, when it is not a regular file once opened, such as a folder, a FIFO,
+which is opened without waiting, or a character device, and when it cannot be read, with the type of
+the error; in the case that compares words, a named text also fails when it is not UTF-8. A case
+that reads a tracked text that is not there ends in an error. 3 cases, in TextRules, run no gate and
+no git. Each run of the first writes its texts in a temporary folder that is no repository and names
+PR-BODY.md and SQUASH-MSG there as the texts for review, unless its row says otherwise. It requires
+a row of PARAGRAPHS to name this paragraph, and it runs those 3 cases on texts and rows of its own,
+with other line breaks in each text, backticks in PR-BODY.md and opening words in its first line.
+Each must pass on those texts as written, also with 2 form feeds in the first line of PR-BODY.md,
+since a line of the description ends only at a line feed, with the block's opening words in a
+second line of PR-BODY.md that is not empty, since the description starts at its third line, and
+with them in a third line of PR-BODY.md after a second line that is not empty, since the
+description starts there whether or not an empty line comes before it. With the block as the
+only row, each must also keep the rule on a grid of 103 texts of PR-BODY.md: the 64 shapes of its
+first 3 lines, each line empty, a title with the block's opening words, the block on 1 line or
+other words with a form feed, each followed by the block in a fourth line; texts of 0, 1, 2 and 3
+line feeds in all, with the block in each line in turn and every other line empty or of other
+words; and 20 texts, 2 for each of the 10 line ends that str.splitlines has besides the line feed,
+found by testing it, with other words that hold that line end in the first line, followed by the
+block, an empty line and the block, or in the second line, before the block's opening words and
+followed by the block. The test requires those 10 to be the carriage return, the carriage return
+then line feed, the vertical tab, the form feed, U+001C to U+001E, U+0085, U+2028 and U+2029. The
+outcome of each is worked out from the rule alone, by counting line feeds: the
+description is all after the second line feed, also when the first line is empty, and empty when
+there are fewer than 2, and the case that compares a text passes exactly when the description
+holds the block whole and its opening words once. No 2 texts of the grid are the same, and the case
+requires it. A case
+that compares a text must fail when a word of a block, a word inside a paragraph or the last word of
+a paragraph differs in it, when a text for
+review lacks a block, also when, with the block as the only row, PR-BODY.md has the block in its
+second line and 1 line feed or in its only line and no line feed, since then the description is
+empty, when opening words occur twice or do not start their paragraph, when the texts
+of another change are named and, for the tracked texts, when 2 rows have the same name; and each
+case must end in an error when a tracked text that it reads is not there. With no text named, each
+case that reads a text for review must skip it and say why with no text at the root, with the texts
+as written there, and with damaged texts there, also when the first line of SQUASH-MSG ends with
+(#288) beside a .github/squash/288.txt equal to it, beside a symbolic link of that name to it or
+below a symbolic link at .github/squash to a folder that holds such a file, or ends with a number of
+301 digits, and also when no tracked squash message is there. With this change's texts named and the
+squash message filed as .github/squash/299.txt, the byte comparison alone must fail, naming the
+first byte that differs, when the first line of SQUASH-MSG ends with (#2990), with (#29), or with
+(#298) beside a .github/squash/298.txt equal to it, when SQUASH-MSG ends its lines with CRLF and
+when its first line is empty; both comparisons must fail when a word of a block or of a paragraph
+differs in SQUASH-MSG. The byte comparison must fail, naming the first byte that differs, when
+SQUASH-MSG has the length of the squash message and its first, second, a middle or its last byte
+differs, when it lacks the last byte or has 1 byte more, and when the 2 differ only in bytes that
+are not UTF-8. A named path must fail, with its message and shown as given, when it is absent, when
+both are, when it is a folder, a symbolic link to a character device, a dangling symbolic link or
+below a file, when the paths hold ./, a doubled slash and a slash after a file, and when the
+description is not UTF-8, and a named symbolic link to SQUASH-MSG must be read through it. The
+second calls the parser of the options directly and requires the exact texts and unittest arguments
+that it returns, or its exact line: both options in each form and in the 2 forms mixed; the options
+after --, after a test name, after -v and in the place of the value of -k, each left to unittest; an
+unknown option close to 1 of the 2, first: a longer name, also in the --option=PATH form, a prefix,
+another letter case and a single hyphen, each alone and followed by both options, and each left to
+unittest with no text named; paths that start with a hyphen in the --option=PATH form; paths with
+./, a doubled slash and a trailing slash, kept as given; unittest arguments with values, in order;
+and each refusal above, also of an option followed by the other and of each option given twice in
+each ordered pair of its 2 forms. The third runs the suite as a script, under LANG=C.UTF-8, in a
+temporary folder that holds 3 copies of the tracked squash message and a FIFO. Each refusal above,
+also of each option given twice in each ordered pair of its 2 forms, must exit 2 with its 1 line.
+With both options and then -v, -b, -f, --locals, -k twice with a value, -- and a method of TextRules
+that is no test, which a run loads only when it is named and which writes 1 line of JSON, the suite,
+once it has started itself again, must give unittest exactly those arguments, in order, name the
+texts as given, keep the working folder and run under LC_ALL=C alone in UTF-8 mode. The options
+after -- must reach unittest with no text named; after a test name, after -v and in the place of the
+value of -k, they must reach unittest, which exits 2 with its own usage, as must each of those
+unknown options first, alone and followed by both options. Both options, naming those copies by
+relative paths, also with a path that starts with a hyphen in the --option=PATH form, must exit 0
+with OK and no skip. A slash after the named squash message and a named FIFO must each exit 1 with 2
+failures that name it as given, the FIFO within 60 seconds. With 1 byte added to the copy that
+--squash names, the run must exit 1 with 1 failure that names it. Each row that this change adds or
+changes fails on the code of main before this change but for these controls, which pass there by
+design: the texts as written, also with the block's opening words in a second line of PR-BODY.md
+that is not empty or in a third line after a second line that is not empty, 78 of the 103 texts of
+the grid, all but the 7 of the 83 texts of line shapes and line feeds whose outcome changes because
+the form feed in their first line makes the code of main start the description at their second line
+and the 18 of the 20 texts of line ends other than the 2 of the carriage return then line feed, the
+test of the 10 line ends, the test that no 2 texts of the grid are the same, and as
+this change's
+texts with the squash message filed as
+.github/squash/299.txt, a word of a block or of a paragraph changed in that SQUASH-MSG, the texts of
+another change named, PR-BODY.md with the block in its second line and 1 line feed or in its only
+line and no line feed, a named symbolic link to SQUASH-MSG, and each run of the script in which the
+options after a test name, after -v or in the place of the value of -k, or an unknown option close
+to 1 of the 2, reach unittest, which main gives every argument. The code of main has no parser of
+the options and no TextRules.report_arguments, so there each row of the second case ends in a
+NameError, and the run of the script with the options after -- writes no line of JSON.
 
-Exit 0 when every case passes; 1 otherwise.
+Run as a script, the suite exits 0 when every case passes or skips, 1 when a case fails or ends in
+an error, 5 when it runs no test, after unittest's report, with 1 last line of its own on standard
+error, and 2 when it or unittest refuses an argument before any case runs.
 """
 
 from __future__ import annotations
@@ -171,6 +294,7 @@ import locale
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -182,7 +306,8 @@ HERE = Path(__file__).resolve().parent
 # Where git is, found once on the caller's PATH: with the temporary folder that tempfile picks, the
 # only value from which the tests build a setting; the locale, the only other value of the caller's
 # environment that is read, the suite run as a script replaces with LC_ALL=C in UTF-8 mode (see the end
-# of this file). Its folder is the PATH of each process.
+# of this file). Which process gets its folder as its PATH, and which gets another PATH or none, the
+# rule of PATH in the docstring above says.
 FOUND_GIT = shutil.which("git")
 # Made absolute, since a relative entry of the caller's PATH would be read again from the working folder
 # of each process, which is the temporary folder.
@@ -1673,16 +1798,21 @@ class Refusals(GateCase):
 
 # The squash message of the change that last edited a block below; a later change that edits a block
 # names its own squash message here, so the record of an earlier change stays as it was merged.
-SQUASH_TEXT = HERE.parent / ".github" / "squash" / "287.txt"
-DESCRIPTION = HERE.parent / "PR-BODY.md"
-SQUASH_COPY = HERE.parent / "SQUASH-MSG"
+SQUASH_TEXT = HERE.parent / ".github" / "squash" / "299.txt"
+# The texts for review, a description and a squash message, are the files that the caller names with these
+# options, both or neither, at the start of the command line that runs the suite: {option: path}, or None when
+# the caller names neither. Nothing in the tree says whose texts a file is, so no file at the root or under
+# .github/squash is read in their place.
+REVIEW_OPTIONS = ("--description", "--squash")
+NAMED_TEXTS = None
+REVIEW_USAGE = ("usage: python3 -I tools/test-check-licence-names.py [--description PATH --squash PATH] "
+                "[unittest arguments], each option also as --option=PATH and both before any unittest argument")
 # The blocks that RepeatedText holds the same in each text that states them: for each, its name, its
 # opening words, its closing words and the tracked texts that must state it: gate, the gate's docstring;
-# tests, this file's docstring; and squash, SQUASH_TEXT. Each text for review, PR-BODY.md and SQUASH-MSG,
-# must state every block.
+# tests, this file's docstring; and squash, SQUASH_TEXT. Each text for review, the description and the squash
+# message that the caller names, such as PR-BODY.md and SQUASH-MSG, must state every block.
 BLOCKS = (
-    ("the first sentence of the change", "lists the tracked files with", "in any ASCII letter case",
-     ("squash",)),
+    ("the first sentence of the change", "Make the text cases of", "and skip them otherwise.", ("squash",)),
     ("the git settings", "Git gets the gate's environment without", "than the one it finds at the root.",
      ("gate", "squash")),
     ("the failure rules", "The gate fails on a matching line", "whether or not that earlier row is well formed.",
@@ -1749,9 +1879,49 @@ def docstring(path: Path) -> str:
     return ast.get_docstring(ast.parse(path.read_text(encoding="utf-8")), clean=False) or ""
 
 
+def review_arguments(argv: list) -> tuple:
+    """(named, rest) from argv, the arguments of the suite. named is {option: path} for the texts for review
+    that the caller names with --description and --squash, or None when the caller names neither; rest is
+    every other argument, for unittest. The 2 options are taken only before the first argument meant for
+    unittest, each as --option PATH or as --option=PATH: the first argument that is neither option nor the path
+    after one ends the parse, and it and every argument after it are rest, unchanged and in order. So an option
+    after --, after a test name or a unittest option, or in the place of the value of a unittest option, as
+    after -k, is never taken, and --, when it comes first, ends the parse and is passed on as given. A path is
+    the str given, never normalized, so a relative one is read from the folder in which the suite was started,
+    and each message shows it as given. Each option is matched whole and exactly, so a longer name, a prefix,
+    another letter case or a single hyphen is an argument for unittest and ends the parse. ValueError names the
+    option when 1 of the 2 is given without the other, when one is given twice, in either form or in both, when
+    one has no path after it, when its path is empty, and when the argument after it starts with a hyphen,
+    since only the --option=PATH form can give such a path."""
+    named, args = {}, list(argv)
+    while args:
+        option, equals, path = args[0].partition("=")
+        if option not in REVIEW_OPTIONS:
+            break
+        args.pop(0)
+        if option in named:
+            raise ValueError(f"{option} is given twice")
+        if not equals:
+            if not args:
+                raise ValueError(f"{option} has no path after it")
+            path = args.pop(0)
+            if path.startswith("-"):
+                raise ValueError(f"{option} is followed by an argument that starts with a hyphen; a path that starts "
+                                 f"with a hyphen must be given as {option}=PATH")
+        if not path:
+            raise ValueError(f"the path of {option} is empty")
+        named[option] = path
+    if len(named) == 1:
+        (given,) = named
+        missing = next(option for option in REVIEW_OPTIONS if option != given)
+        raise ValueError(f"{given} is given without {missing}")
+    return named or None, args
+
+
 class RepeatedText(unittest.TestCase):
     """Each block and paragraph that a row of BLOCKS or PARAGRAPHS names is the same, word for word, in
-    every text that states it, and SQUASH-MSG equals SQUASH_TEXT byte for byte."""
+    every text that states it, and the squash message that the caller names equals SQUASH_TEXT byte for
+    byte."""
 
     def paragraph(self, name: str, source: str, raw: str, start: str, markdown: bool = False) -> str:
         """The whole paragraph of raw that starts with start, which must occur once in raw, made plain."""
@@ -1813,26 +1983,70 @@ class RepeatedText(unittest.TestCase):
             with self.subTest(block=name):
                 self.same(name, copies)
 
+    def named_text(self, option: str) -> tuple:
+        """(path, bytes) of the text for review that the caller named with option. The case skips when the
+        caller named no text, and this decision reads no file; once named, the text is read, and the case
+        fails, naming the option, the path and what it found, when the path is absent, is not a regular file
+        once opened, or cannot be read."""
+        if NAMED_TEXTS is None:
+            self.skipTest(f"{option} is not compared, since the caller named no text for review; to compare both, "
+                          "run the suite with --description PATH --squash PATH")
+        path = NAMED_TEXTS[option]
+        found, data = None, b""
+        try:
+            # A symbolic link is followed, so a dangling one is absent; O_NONBLOCK opens a FIFO without
+            # waiting, so that the check below refuses it.
+            descriptor = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        except FileNotFoundError:
+            found = "is absent"
+        except OSError as error:
+            found = f"cannot be read: {type(error).__name__}"
+        else:
+            try:
+                if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                    found = "is not a regular file"
+                else:
+                    with open(descriptor, "rb", closefd=False) as handle:
+                        data = handle.read()
+            except OSError as error:
+                found = f"cannot be read: {type(error).__name__}"
+            finally:
+                os.close(descriptor)
+        if found is not None:
+            self.fail(f"{option} {path} {found}")
+        return path, data
+
     def test_each_block_is_the_same_in_the_texts_for_review(self):
-        for path, markdown in ((DESCRIPTION, True), (SQUASH_COPY, False)):
-            with self.subTest(text=path.name):
-                if not path.exists():
-                    self.skipTest(f"{path.name} is not at the repository root")
+        for option, markdown in (("--description", True), ("--squash", False)):
+            with self.subTest(text=option):
+                path, data = self.named_text(option)
+                source = f"{option} {path}"
+                try:
+                    text = data.decode("utf-8")
+                except UnicodeDecodeError as error:
+                    text, start = None, error.start
+                if text is None:
+                    self.fail(f"{source} is not UTF-8 at byte {start + 1}")
                 found = self.tracked_blocks()
-                text = path.read_text(encoding="utf-8")
                 if markdown:
-                    # The description is the body of the pull request, from the third line of PR-BODY.md.
-                    text = "".join(text.splitlines(keepends=True)[2:])
-                for name, piece in self.pieces(path.name, text, markdown).items():
+                    # The description is the body of the pull request, from the third line of its file: all
+                    # after its second line feed, since a line ends only at a line feed, never at a form feed
+                    # or another end of a line for str.splitlines.
+                    text = "".join(text.split("\n", 2)[2:])
+                for name, piece in self.pieces(source, text, markdown).items():
                     copies = dict(found[name])
-                    copies[path.name] = piece
+                    copies[source] = piece
                     self.same(name, copies)
 
     def test_squash_message_equals_its_committed_copy(self):
-        if not SQUASH_COPY.exists():
-            self.skipTest(f"{SQUASH_COPY.name} is not at the repository root")
-        self.assertEqual(SQUASH_COPY.read_bytes(), SQUASH_TEXT.read_bytes(),
-                         f"{SQUASH_COPY.name} differs from {SQUASH_TEXT.relative_to(HERE.parent)}")
+        path, data = self.named_text("--squash")
+        committed = SQUASH_TEXT.read_bytes()
+        # Compared as bytes, never decoded.
+        if data != committed:
+            at = next((i for i, pair in enumerate(zip(data, committed)) if pair[0] != pair[1]),
+                      min(len(data), len(committed)))
+            self.fail(f"--squash {path} differs from {SQUASH_TEXT.relative_to(HERE.parent)}: {len(data)} bytes "
+                      f"against {len(committed)}, the first difference at byte {at + 1}")
 
 
 # The texts and rows on which TextRules runs the cases of RepeatedText, by path from the root of a
@@ -1842,11 +2056,11 @@ class RepeatedText(unittest.TestCase):
 RULE_TEXTS = {
     "tools/gate.py": '"""Lead of the gate.\n\nOpen words of the block run\nto its close words.\n"""\n',
     "tools/tests.py": '"""Lead of the tests.\n\nPara words start this paragraph\nand end it here.\n"""\n',
-    ".github/squash/287.txt": ("Title of the squash (#1)\n\nOpen words of the block run to its close words.\n\n"
+    ".github/squash/287.txt": ("Title of the squash (#287)\n\nOpen words of the block run to its close words.\n\n"
                                "Para words start this paragraph and end\nit here.\n"),
     "PR-BODY.md": ("Open words in a title\n\nOpen words of the `block` run to\nits close words.\n\n"
                    "Para words start `this` paragraph\nand end it here.\n"),
-    "SQUASH-MSG": ("Title of the squash (#1)\n\nOpen words of the block run to its close words.\n\n"
+    "SQUASH-MSG": ("Title of the squash (#287)\n\nOpen words of the block run to its close words.\n\n"
                    "Para words start this paragraph and end\nit here.\n"),
 }
 RULE_BLOCKS = (("the block", "Open words", "close words.", ("gate", "squash")),)
@@ -1855,50 +2069,175 @@ TEXT_CASES = ("test_each_block_is_the_same_in_the_tracked_texts",
               "test_each_block_is_the_same_in_the_texts_for_review",
               "test_squash_message_equals_its_committed_copy")
 PASSES, FAILS, ERRS = ("pass", ()), ("fail", ()), ("error", ())
-DESCRIPTION_SKIP = "PR-BODY.md is not at the repository root"
-SQUASH_COPY_SKIP = "SQUASH-MSG is not at the repository root"
+# The texts for review that a run of TextRules names, as the caller would with --description and --squash,
+# unless its row says otherwise: by path from the root of the temporary folder.
+ROOT_TEXTS = ("PR-BODY.md", "SQUASH-MSG")
+# The outcomes when the caller names no text for review: the 2 cases that read one skip each text and say why.
+NOT_NAMED = ("{} is not compared, since the caller named no text for review; to compare both, run the suite with "
+             "--description PATH --squash PATH")
+UNNAMED_SKIPS = [PASSES, ("pass", (NOT_NAMED.format("--description"), NOT_NAMED.format("--squash"))),
+                 ("pass", (NOT_NAMED.format("--squash"),))]
+# Unknown options close to 1 of the 2: a longer name, also in the --option=PATH form, a prefix, another letter
+# case and a single hyphen. Each ends the parse, as any other argument for unittest does.
+CLOSE_OPTIONS = ("--squash-x", "--descriptionx", "--squash-x=s.txt", "--squ", "--desc", "--Squash", "-squash")
+# The kinds of line of the 64 shapes of the grid of PR-BODY.md texts, each with no line feed: an empty line, a
+# title that holds the block's opening words, the block on 1 line, and other words with a form feed, where
+# str.splitlines would end a line but the description does not. The rows of each other line end are built
+# from line_ends.
+GRID_LINES = {"empty": "", "title": "Open words in a title",
+              "block": "Open words of the `block` run to its close words.", "other": "Other words\x0cof a line"}
+
+
+def line_ends() -> list:
+    """Each line end of str.splitlines but the line feed, found by testing it and not listed by hand: every
+    character at which str.splitlines ends a line, and every pair of those characters or the line feed that
+    it ends as 1 line, in the order of their code points."""
+    ends = [chr(point) for point in range(0x110000)
+            if chr(point) != "\n" and len(f"a{chr(point)}b".splitlines()) == 2]
+    return ends + [first + second for first in ends + ["\n"] for second in ends + ["\n"]
+                   if len(f"a{first}{second}b".splitlines()) == 2]
+
+
+def code_points(text: str) -> str:
+    """The code points of text, such as U+000D U+000A."""
+    return " ".join(f"U+{ord(char):04X}" for char in text)
+
+
+def description_by_hand(text: str) -> str:
+    """The description of a PR-BODY.md text by the rule alone, counted here character by character and
+    independent of the code that the suite runs: all after the second line feed, and empty when there are
+    fewer than 2."""
+    feeds = 0
+    for at, char in enumerate(text):
+        if char == "\n":
+            feeds += 1
+            if feeds == 2:
+                return text[at + 1:]
+    return ""
+
+
+def description_grid() -> dict:
+    """{name: (PR-BODY.md text, outcomes)} for the grid, run with the block as the only row: every shape of
+    the first 3 lines, each a kind of GRID_LINES and each ended by a line feed, followed by the block on a
+    fourth line; texts of 0, 1, 2 and 3 line feeds in all, with the block in each line in turn and every
+    other line empty or of other words; and for each line end of line_ends, 2 texts with other words that hold
+    it: in the first line, followed by the block, an empty line and the block, and in the second line, after a
+    title and before the block's opening words, followed by the block. In each of the 2, a reader that also
+    ended a line at that line end would start the description at another place, where it holds the block's
+    opening words twice, but for the carriage return then line feed, which ends with a line feed, so that a
+    reader that ends a line at that pair starts the description where the rule does. With the block as the
+    only row and these kinds of line, the case that compares a text passes exactly when the description holds
+    the block's opening words once and the block whole; the other 2 cases read no PR-BODY.md and pass."""
+    rows = {}
+    for first, second, third in ((a, b, c) for a in GRID_LINES for b in GRID_LINES for c in GRID_LINES):
+        rows[f"lines 1 to 3 {first}, {second} and {third}, then the block"] = "".join(
+            GRID_LINES[kind] + "\n" for kind in (first, second, third, "block"))
+    for feeds in range(4):
+        for at in range(feeds + 1):
+            for filler in ("empty", "other"):
+                kinds = [filler] * (feeds + 1)
+                kinds[at] = "block"
+                rows.setdefault(f"{feeds} line feed{'s' * (feeds > 1)}, the block in line {at + 1} of {feeds + 1}, "
+                                f"other lines {filler}" if feeds else "no line feed, the block in the only line",
+                                "\n".join(GRID_LINES[kind] for kind in kinds))
+    block = GRID_LINES["block"]
+    # The first line of a line-end row starts with words that no kind of GRID_LINES starts with, so the row
+    # for the form feed is no shape row with other words in its first line.
+    for end in line_ends():
+        rows[f"the line end {code_points(end)} in line 1, then the block, an empty line and the block"] = (
+            f"More words{end}of a line\n{block}\n\n{block}\n")
+        rows[f"the line end {code_points(end)} in line 2, after a title, then the block"] = (
+            f"A title\nOther words{end}Open words in a line\n{block}\n")
+    grid = {}
+    for name, text in rows.items():
+        description = description_by_hand(text)
+        kept = description.count("Open words") == 1 and GRID_LINES["block"] in description
+        grid[name] = (text, [PASSES, PASSES if kept else FAILS, PASSES])
+    return grid
+
+
+def repeats(paths: dict) -> list:
+    """(change, option, arguments) for each option given twice, in each ordered pair of its 2 forms, with the
+    other option between the 2 copies; paths is {option: path}."""
+    forms = {"spaced": lambda option: (option, paths[option]), "=": lambda option: (f"{option}={paths[option]}",)}
+    found = []
+    for option in REVIEW_OPTIONS:
+        (other,) = (name for name in REVIEW_OPTIONS if name != option)
+        for first, second in (("spaced", "spaced"), ("spaced", "="), ("=", "spaced"), ("=", "=")):
+            found.append((f"{option} given twice, {first} then {second}", option,
+                          (*forms[first](option), other, paths[other], *forms[second](option))))
+    return found
+
+
+class Link:
+    """A symbolic link to target, in place of a text that TextRules writes."""
+
+    def __init__(self, target: str):
+        self.target = target
 
 
 class TextRules(unittest.TestCase):
     """The cases of RepeatedText, run on texts and rows of their own, keep the rules that the module
     docstring names for TextRules."""
 
-    def outcomes(self, texts: dict, blocks: tuple = RULE_BLOCKS, paragraphs: tuple = RULE_PARAGRAPHS) -> list:
+    def outcomes(self, texts: dict, blocks: tuple = RULE_BLOCKS, paragraphs: tuple = RULE_PARAGRAPHS,
+                 squash: str = ".github/squash/287.txt", messages: bool = False,
+                 named: tuple | None = ROOT_TEXTS) -> list:
         """(outcome, skip reasons) of each case of RepeatedText, run in this process on texts, where None
-        leaves a text out, and on blocks and paragraphs."""
+        leaves a text out, bytes are written as they are and a Link is a symbolic link, on blocks and
+        paragraphs, with SQUASH_TEXT bound to squash, and with the 2 paths of named, each written after the
+        temporary folder and a separator as given, as the texts that the caller names with --description and
+        --squash, or with no text named when named is None. When messages, each also has the message of each of
+        its failures, in order, with the temporary folder left out of each path. No git runs, and the folder is
+        no repository."""
+
+        def write(path: Path, text) -> None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if isinstance(text, Link):
+                path.symlink_to(text.target)
+            elif isinstance(text, bytes):
+                path.write_bytes(text)
+            else:
+                path.write_text(text, encoding="utf-8")
+
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder)
             (base / "tools").mkdir()
             for rel, text in texts.items():
                 if text is not None:
-                    (base / rel).parent.mkdir(parents=True, exist_ok=True)
-                    (base / rel).write_text(text, encoding="utf-8")
+                    write(base / rel, text)
+            # Joined as text, not as a Path, so that ./, a doubled slash and a trailing slash in rel reach the case.
+            chosen = (None if named is None
+                      else {option: f"{base}{os.sep}{rel}" for option, rel in zip(REVIEW_OPTIONS, named)})
             found = []
             with mock.patch.multiple(sys.modules[__name__], HERE=base / "tools", GATE=base / "tools" / "gate.py",
-                                     SELF=base / "tools" / "tests.py",
-                                     SQUASH_TEXT=base / ".github" / "squash" / "287.txt",
-                                     DESCRIPTION=base / "PR-BODY.md", SQUASH_COPY=base / "SQUASH-MSG",
-                                     BLOCKS=blocks, PARAGRAPHS=paragraphs):
+                                     SELF=base / "tools" / "tests.py", SQUASH_TEXT=base / squash,
+                                     NAMED_TEXTS=chosen, BLOCKS=blocks, PARAGRAPHS=paragraphs):
                 for name in TEXT_CASES:
                     result = unittest.TestResult()
                     RepeatedText(name).run(result)
                     outcome = "error" if result.errors else "fail" if result.failures else "pass"
                     found.append((outcome, tuple(sorted(reason for _, reason in result.skipped))))
+                    if messages:
+                        found[-1] += (tuple(trace.rstrip("\n").rsplit("\n", 1)[-1].removeprefix("AssertionError: ")
+                                            .replace(f"{base}{os.sep}", "") for _, trace in result.failures),)
         return found
 
     def test_the_text_cases_keep_their_rules(self):
         self.assertIn(("the text cases", "3 cases, in RepeatedText,", ("tests", "squash")), PARAGRAPHS,
                       "no row of PARAGRAPHS names the paragraph that states the text cases")
-        # The control: every case passes on the texts as written.
-        self.assertEqual(self.outcomes(RULE_TEXTS), [PASSES, PASSES, PASSES])
+        # The control: every case passes on the texts as written, named as the caller names them.
+        with self.subTest(change="the texts as written"):
+            self.assertEqual(self.outcomes(RULE_TEXTS), [PASSES, PASSES, PASSES])
 
-        def changed(rel: str, old: str, new: str, *more: str) -> dict:
-            texts = dict(RULE_TEXTS)
+        def changed(rel: str, old: str, new: str, *more: str, texts: dict = RULE_TEXTS) -> dict:
+            texts = dict(texts)
             for name in (rel, *more):
                 self.assertEqual(texts[name].count(old), 1, (name, old))
                 texts[name] = texts[name].replace(old, new)
             return texts
 
+        damaged = changed("SQUASH-MSG", "of the block", "of a block", texts=changed("PR-BODY.md", "it here.", "it there."))
         changes = {
             "a word of a block differs": (changed("tools/gate.py", "of the block", "of a block"),
                                           [FAILS, FAILS, PASSES]),
@@ -1928,6 +2267,22 @@ class TextRules(unittest.TestCase):
             "a text for review lacks a block": (
                 changed("PR-BODY.md", "Open words of the `block` run to\nits close words.\n\n", ""),
                 [PASSES, FAILS, PASSES]),
+            # 2 form feeds in the first line of PR-BODY.md, where str.splitlines would end 2 more lines, so a
+            # reader that counted lines so would take the block's opening words there into the body.
+            "2 form feeds in the first line of a text for review": (
+                changed("PR-BODY.md", "Open words in a title", "A\x0ctitle\x0cOpen words in a title"),
+                [PASSES, PASSES, PASSES]),
+            # The block's opening words in the second line of PR-BODY.md, which is not empty, so a reader
+            # that took the body from the second line, not the third, would read them twice.
+            "the block's opening words in the second line of a text for review": (
+                changed("PR-BODY.md", "Open words in a title\n\n", "Open words in a title\nOpen words in a line\n\n"),
+                [PASSES, PASSES, PASSES]),
+            # The block's opening words in the third line of PR-BODY.md, after a second line that is not empty
+            # and holds none of them, so a reader that took the body from after the first empty line, not from
+            # the third line, would lack the block.
+            "the block's opening words in the third line of a text for review, after a second line": (
+                changed("PR-BODY.md", "Open words in a title\n\n", "Open words in a title\nA second line\n"),
+                [PASSES, PASSES, PASSES]),
             "opening words occur twice": (changed("tools/gate.py", '\n"""\n', '\n\nOpen words again.\n"""\n'),
                                           [FAILS, FAILS, PASSES]),
             # The opening words of a paragraph again, in a paragraph that they do not start, so the paragraph
@@ -1940,16 +2295,15 @@ class TextRules(unittest.TestCase):
                 changed("tools/tests.py", "Para words", "So Para words", ".github/squash/287.txt", "PR-BODY.md",
                         "SQUASH-MSG"), [FAILS, FAILS, PASSES]),
             "SQUASH-MSG gains 1 byte": (changed("SQUASH-MSG", "it here.\n", "it here. \n"), [PASSES, PASSES, FAILS]),
-            "the texts for review are not there": (dict(RULE_TEXTS, **{"PR-BODY.md": None, "SQUASH-MSG": None}),
-                                                   [PASSES, ("pass", (DESCRIPTION_SKIP, SQUASH_COPY_SKIP)),
-                                                    ("pass", (SQUASH_COPY_SKIP,))]),
             "the gate's docstring is not there": (dict(RULE_TEXTS, **{"tools/gate.py": None}), [ERRS, ERRS, PASSES]),
             "the test docstring is not there": (dict(RULE_TEXTS, **{"tools/tests.py": None}), [ERRS, ERRS, PASSES]),
             "the squash message is not there": (dict(RULE_TEXTS, **{".github/squash/287.txt": None}),
                                                 [ERRS, ERRS, ERRS]),
-            "the squash message and the texts for review are not there": (
-                dict(RULE_TEXTS, **{".github/squash/287.txt": None, "PR-BODY.md": None, "SQUASH-MSG": None}),
-                [ERRS, ("pass", (DESCRIPTION_SKIP, SQUASH_COPY_SKIP)), ("pass", (SQUASH_COPY_SKIP,))]),
+            # The texts of another change, named: no block or paragraph of these rows is in them.
+            "the texts of another change are named": (
+                dict(RULE_TEXTS, **{"PR-BODY.md": "Another title\n\nOther words of another change.\n",
+                                    "SQUASH-MSG": "Another title (#288)\n\nOther words of another change.\n"}),
+                [PASSES, FAILS, FAILS]),
         }
         for change, (texts, wanted) in changes.items():
             with self.subTest(change=change):
@@ -1959,6 +2313,372 @@ class TextRules(unittest.TestCase):
         with self.subTest(change="2 rows of PARAGRAPHS have the same name"):
             self.assertEqual(self.outcomes(RULE_TEXTS, paragraphs=RULE_PARAGRAPHS + RULE_PARAGRAPHS),
                              [FAILS, PASSES, PASSES])
+        # PR-BODY.md with 1 line feed, the block in its second line, and with none, the block in its only line,
+        # each with the block as the only row: the description, from the third line, is empty and lacks the
+        # block, so a reader that took the last line as the body would pass, and one that took the third line
+        # by its index would end in an error.
+        with self.subTest(change="a text for review has 1 line feed, the block in its second line"):
+            self.assertEqual(self.outcomes(dict(RULE_TEXTS, **{
+                "PR-BODY.md": "Open words in a title\nOpen words of the `block` run to its close words."}),
+                paragraphs=()), [PASSES, FAILS, PASSES])
+        with self.subTest(change="a text for review has no line feed, the block in its only line"):
+            self.assertEqual(self.outcomes(dict(RULE_TEXTS, **{
+                "PR-BODY.md": "Open words of the `block` run to its close words."}), paragraphs=()),
+                [PASSES, FAILS, PASSES])
+        # The line ends of the grid are those of str.splitlines but the line feed: the carriage return, the
+        # carriage return then line feed, the vertical tab, the form feed, U+001C to U+001E, U+0085, U+2028 and
+        # U+2029, all 10, so a later Python whose str.splitlines ends a line at another fails here.
+        with self.subTest(change="the line ends of the grid"):
+            ends = line_ends()
+            self.assertEqual([code_points(end) for end in ends],
+                             ["U+000B", "U+000C", "U+000D", "U+001C", "U+001D", "U+001E", "U+0085", "U+2028",
+                              "U+2029", "U+000D U+000A"])
+            for end in ends:
+                self.assertEqual(f"a{end}b".splitlines(), ["a", "b"], code_points(end))
+        # The grid of PR-BODY.md texts, with the block as the only row: each outcome is worked out by
+        # description_by_hand from the rule alone, so a reader that started the description at another line
+        # feed, counted lines after leading empty lines or also ended a line at any line end of str.splitlines
+        # but the line feed, the carriage return then line feed aside, fails some text of it. Each row has a
+        # text of its own, so a count of the grid's rows is also a count of its texts.
+        grid = description_grid()
+        with self.subTest(change="grid: each row has a text of its own"):
+            self.assertEqual(len({text for text, _ in grid.values()}), len(grid))
+        for change, (text, wanted) in grid.items():
+            with self.subTest(change=f"grid: {change}"):
+                self.assertEqual(self.outcomes(dict(RULE_TEXTS, **{"PR-BODY.md": text}), paragraphs=()), wanted)
+
+        # No text named: each case that reads a text for review skips it and says why, whatever the root and
+        # .github/squash hold, as in CI, which holds no text for review, and in a review export of another
+        # change. Each row but the first 2 holds damaged texts at the root, a word of a block changed in
+        # SQUASH-MSG and the last word of a paragraph in PR-BODY.md, so a case that read them would fail.
+        number = "1" * 301
+        unnamed = {
+            "no text for review is at the root": dict(RULE_TEXTS, **{"PR-BODY.md": None, "SQUASH-MSG": None}),
+            "the texts as written are at the root": RULE_TEXTS,
+            "damaged texts are at the root": damaged,
+            "damaged texts with (#288) beside a .github/squash/288.txt equal to SQUASH-MSG": dict(
+                changed("SQUASH-MSG", "(#287)", "(#288)", texts=damaged),
+                **{".github/squash/288.txt": changed("SQUASH-MSG", "(#287)", "(#288)", texts=damaged)["SQUASH-MSG"]}),
+            "damaged texts with (#288) beside a symbolic link at .github/squash/288.txt to SQUASH-MSG": dict(
+                changed("SQUASH-MSG", "(#287)", "(#288)", texts=damaged),
+                **{".github/squash/288.txt": Link("../../SQUASH-MSG")}),
+            "damaged texts with (#288) beside a symbolic link at .github/squash to a folder that holds 288.txt": dict(
+                {rel: text for rel, text in changed("SQUASH-MSG", "(#287)", "(#288)", texts=damaged).items()
+                 if rel != ".github/squash/287.txt"},
+                **{"squash/287.txt": RULE_TEXTS[".github/squash/287.txt"],
+                   "squash/288.txt": changed("SQUASH-MSG", "(#287)", "(#288)", texts=damaged)["SQUASH-MSG"],
+                   ".github/squash": Link("../squash")}),
+            "damaged texts with a number of 301 digits": changed("SQUASH-MSG", "(#287)", f"(#{number})",
+                                                                 texts=damaged),
+        }
+        for change, texts in unnamed.items():
+            with self.subTest(change=change, named=None):
+                self.assertEqual(self.outcomes(texts, named=None), UNNAMED_SKIPS)
+        with self.subTest(change="the squash message and the texts for review are not there", named=None):
+            # The skip comes before any tracked text is read.
+            self.assertEqual(self.outcomes(dict(RULE_TEXTS, **{".github/squash/287.txt": None, "PR-BODY.md": None,
+                                                               "SQUASH-MSG": None}), named=None),
+                             [ERRS, *UNNAMED_SKIPS[1:]])
+
+        def difference(ours, theirs, squash: str = ".github/squash/287.txt") -> str:
+            """The message of the byte comparison when the named SQUASH-MSG holds ours and squash holds theirs."""
+            ours, theirs = (text.encode("utf-8") if isinstance(text, str) else text for text in (ours, theirs))
+            return (f"--squash SQUASH-MSG differs from {squash}: {len(ours)} bytes against {len(theirs)}, the first "
+                    f"difference at byte {len(os.path.commonprefix([ours, theirs])) + 1}")
+
+        # Named: this change's texts, bound to .github/squash/299.txt, each with SQUASH-MSG changed in a way
+        # that no word comparison sees, so the byte comparison alone must fail, naming the first byte that
+        # differs; and with a damaged block or paragraph, which the word comparison fails as well. A first
+        # line that names another change gets no skip, also beside a squash message of that number equal to
+        # SQUASH-MSG.
+        own = {rel: text.replace("(#287)", "(#299)") for rel, text in RULE_TEXTS.items()}
+        own[".github/squash/299.txt"] = own.pop(".github/squash/287.txt")
+        own_squash = own["SQUASH-MSG"]
+        own_rest = own_squash.split("\n", 1)[1]
+        subjects = {
+            "SQUASH-MSG ends its first line with (#2990)": dict(own, **{"SQUASH-MSG": own_squash.replace("(#299)",
+                                                                                                         "(#2990)")}),
+            "SQUASH-MSG ends its first line with (#29)": dict(own, **{"SQUASH-MSG": own_squash.replace("(#299)",
+                                                                                                       "(#29)")}),
+            "SQUASH-MSG ends its first line with (#298) beside a .github/squash/298.txt equal to it": dict(
+                own, **{"SQUASH-MSG": own_squash.replace("(#299)", "(#298)"),
+                        ".github/squash/298.txt": own_squash.replace("(#299)", "(#298)")}),
+            "SQUASH-MSG ends its lines with CRLF": dict(own, **{"SQUASH-MSG": own_squash.replace("\n", "\r\n")}),
+            "the first line of SQUASH-MSG is empty": dict(own, **{"SQUASH-MSG": "\n" + own_rest}),
+        }
+        with self.subTest(change="this change's texts", squash=".github/squash/299.txt"):
+            self.assertEqual(self.outcomes(own, squash=".github/squash/299.txt", messages=True),
+                             [("pass", (), ())] * 3)
+        for change, texts in subjects.items():
+            with self.subTest(change=change, squash=".github/squash/299.txt"):
+                self.assertEqual(self.outcomes(texts, squash=".github/squash/299.txt", messages=True),
+                                 [("pass", (), ()), ("pass", (), ()),
+                                  ("fail", (), (difference(texts["SQUASH-MSG"], own_squash,
+                                                           ".github/squash/299.txt"),))])
+        for change, texts in {"a word of a block differs in SQUASH-MSG": changed("SQUASH-MSG", "of the block",
+                                                                                 "of a block", texts=own),
+                              "a word of a paragraph differs in SQUASH-MSG": changed("SQUASH-MSG", "this paragraph",
+                                                                                     "that paragraph", texts=own)}.items():
+            with self.subTest(change=change, squash=".github/squash/299.txt"):
+                self.assertEqual(self.outcomes(texts, squash=".github/squash/299.txt"), [PASSES, FAILS, FAILS])
+
+        # The byte comparison, on SQUASH-MSG and .github/squash/287.txt: the same length with the first, the
+        # second, a middle or the last byte changed; SQUASH-MSG without the last byte or with 1 more; and 2
+        # texts that differ only in bytes that are not UTF-8, which decoding with replacement would make equal.
+        text = RULE_TEXTS["SQUASH-MSG"]
+        middle = len(text) // 2
+        pairs = {
+            "the first byte differs": ("X" + text[1:], text),
+            "the second byte alone differs": (text[0] + "X" + text[2:], text),
+            "a middle byte differs": (text[:middle] + ("X" if text[middle] != "X" else "Y") + text[middle + 1:], text),
+            "the last byte differs": (text[:-1] + "X", text),
+            "SQUASH-MSG lacks the last byte": (text[:-1], text),
+            "SQUASH-MSG has 1 byte more at its end": (text + "\n", text),
+            "the 2 differ only in bytes that are not UTF-8": (text.encode() + b"\xfe\n", text.encode() + b"\xff\n"),
+        }
+        for change, (ours, theirs) in pairs.items():
+            with self.subTest(change=change):
+                self.assertEqual(self.outcomes(dict(RULE_TEXTS, **{"SQUASH-MSG": ours, ".github/squash/287.txt": theirs}),
+                                               messages=True)[2], ("fail", (), (difference(ours, theirs),)))
+
+        # A named path that cannot give a text fails, naming the option, the path as given and what was found;
+        # it is never skipped. A symbolic link to a text is read through it. A FIFO, which a run that waited on
+        # it would never end, is named in a run of the suite as a script, in the case below.
+        held = dict(RULE_TEXTS, **{"held/notes.txt": "held\n", "dangling": Link("missing"), "linked": Link("SQUASH-MSG"),
+                                   "device": Link(os.devnull)})
+        passed = ("pass", (), ())
+        paths = {
+            "the named description is absent": (dict(held, **{"PR-BODY.md": None}), ROOT_TEXTS,
+                                                [passed, ("fail", (), ("--description PR-BODY.md is absent",)), passed]),
+            "both named texts are absent": (dict(held, **{"PR-BODY.md": None, "SQUASH-MSG": None}), ROOT_TEXTS,
+                                            [passed, ("fail", (), ("--description PR-BODY.md is absent",
+                                                                   "--squash SQUASH-MSG is absent")),
+                                             ("fail", (), ("--squash SQUASH-MSG is absent",))]),
+            "the named squash message is a folder": (held, ("PR-BODY.md", "held"),
+                                                     [passed, ("fail", (), ("--squash held is not a regular file",)),
+                                                      ("fail", (), ("--squash held is not a regular file",))]),
+            "the named squash message is a symbolic link to a character device": (
+                held, ("PR-BODY.md", "device"), [passed, ("fail", (), ("--squash device is not a regular file",)),
+                                                 ("fail", (), ("--squash device is not a regular file",))]),
+            "the named paths hold ./, a doubled slash and a slash after a file": (
+                dict(held, **{"PR-BODY.md": None}), ("./PR-BODY.md", ".//SQUASH-MSG/"),
+                [passed, ("fail", (), ("--description ./PR-BODY.md is absent",
+                                       "--squash .//SQUASH-MSG/ cannot be read: NotADirectoryError")),
+                 ("fail", (), ("--squash .//SQUASH-MSG/ cannot be read: NotADirectoryError",))]),
+            "the named squash message is a dangling symbolic link": (
+                held, ("PR-BODY.md", "dangling"), [passed, ("fail", (), ("--squash dangling is absent",)),
+                                                   ("fail", (), ("--squash dangling is absent",))]),
+            "the named description is below a file": (
+                held, ("PR-BODY.md/below", "SQUASH-MSG"),
+                [passed, ("fail", (), ("--description PR-BODY.md/below cannot be read: NotADirectoryError",)), passed]),
+            "the named description is not UTF-8": (
+                dict(held, **{"PR-BODY.md": b"\xff" + RULE_TEXTS["PR-BODY.md"].encode()}), ROOT_TEXTS,
+                [passed, ("fail", (), ("--description PR-BODY.md is not UTF-8 at byte 1",)), passed]),
+            "the named squash message is a symbolic link to SQUASH-MSG": (held, ("PR-BODY.md", "linked"),
+                                                                          [passed] * 3),
+            "the squash message and the texts for review are not there": (
+                dict(held, **{".github/squash/287.txt": None, "PR-BODY.md": None, "SQUASH-MSG": None}), ROOT_TEXTS,
+                [("error", (), ()), ("fail", (), ("--description PR-BODY.md is absent", "--squash SQUASH-MSG is absent")),
+                 ("fail", (), ("--squash SQUASH-MSG is absent",))]),
+        }
+        for change, (texts, named, wanted) in paths.items():
+            with self.subTest(change=change, named=named):
+                self.assertEqual(self.outcomes(texts, messages=True, named=named), wanted)
+
+    def test_the_options_are_taken_only_at_the_start(self):
+        # review_arguments called directly: the exact named and rest that it returns, or the 1 line of its
+        # refusal, written out here apart from the code, so a change to either fails.
+        def hyphen(option: str) -> str:
+            return (f"{option} is followed by an argument that starts with a hyphen; a path that starts with a "
+                    f"hyphen must be given as {option}=PATH")
+
+        both = {"--description": "d.md", "--squash": "s.txt"}
+        options = ("--description", "d.md", "--squash", "s.txt")
+        given = {
+            "no option": (("RepeatedText", "-v"), (None, ["RepeatedText", "-v"])),
+            "both options, each followed by its path": ((*options, "-v", "RepeatedText"),
+                                                        (both, ["-v", "RepeatedText"])),
+            "both options in the --option=PATH form": (("--squash=s.txt", "--description=d.md"), (both, [])),
+            "the 2 forms mixed, then --": (("--description=d.md", "--squash", "s.txt", "--"), (both, ["--"])),
+            "the options after --": (("--", *options), (None, ["--", *options])),
+            "the options after a test name": (("RepeatedText", *options), (None, ["RepeatedText", *options])),
+            "the options after -v": (("-v", *options), (None, ["-v", *options])),
+            "the options in the place of the value of -k": (("-k", *options, "RepeatedText"),
+                                                            (None, ["-k", *options, "RepeatedText"])),
+            "the options again after -- that follows them": ((*options, "--", *options), (both, ["--", *options])),
+            "paths that start with a hyphen, in the --option=PATH form": (
+                ("--description=-d.md", "--squash=--s.txt"), ({"--description": "-d.md", "--squash": "--s.txt"}, [])),
+            "paths with ./, a doubled slash and a trailing slash": (
+                ("--description", "./d.md", "--squash=.//s.txt/"), ({"--description": "./d.md", "--squash": ".//s.txt/"},
+                                                                     [])),
+            "unittest arguments with values, in order": (
+                (*options, "-k", "b", "-v", "-b", "-f", "--locals", "-k", "a", "--", "RepeatedText"),
+                (both, ["-k", "b", "-v", "-b", "-f", "--locals", "-k", "a", "--", "RepeatedText"])),
+        }
+        # An unknown option close to 1 of the 2, first, alone and followed by both options: it ends the parse,
+        # so no text is named and every argument goes to unittest unchanged and in order.
+        for unknown in CLOSE_OPTIONS:
+            for after in ((), options):
+                given[f"{unknown} first" + (", then both options" if after else "")] = (
+                    (unknown, *after), (None, [unknown, *after]))
+        refused = {
+            "--squash alone": (("--squash", "s.txt", "RepeatedText"), "--squash is given without --description"),
+            "--description alone, in the --option=PATH form": (("--description=d.md",),
+                                                               "--description is given without --squash"),
+            "an option without its path": (("--description", "d.md", "--squash"), "--squash has no path after it"),
+            "a path that starts with a hyphen after the option": (("--description", "d.md", "--squash", "-s.txt"),
+                                                                  hyphen("--squash")),
+            "an option followed by the other": (("--squash", "--description", "d.md"), hyphen("--squash")),
+            "an empty path after the option": (("--description", "", "--squash", "s.txt"),
+                                               "the path of --description is empty"),
+            "an empty path in the --option=PATH form": (("--description", "d.md", "--squash="),
+                                                        "the path of --squash is empty"),
+        }
+        refused.update({change: (args, f"{option} is given twice") for change, option, args in repeats(both)})
+        for change, (args, wanted) in given.items():
+            with self.subTest(change=change):
+                self.assertEqual(review_arguments(list(args)), wanted)
+        for change, (args, problem) in refused.items():
+            with self.subTest(change=change):
+                with self.assertRaises(ValueError) as caught:
+                    review_arguments(list(args))
+                self.assertEqual(str(caught.exception), problem)
+
+    def report_arguments(self):
+        """Not a test, so a run loads it only when the caller names it, as TextRules.report_arguments. It writes
+        to standard output, past any buffer of unittest, 1 line of JSON: the arguments that this process, run as
+        a script, gives unittest, the texts for review that it names, its working folder, its environment and
+        its UTF-8 mode, so that a case can read what the suite gives unittest once it has started itself again.
+        A value that is not JSON, such as a Path, is written as its repr."""
+        os.write(1, (json.dumps({"arguments": globals().get("ARGUMENTS"), "named": NAMED_TEXTS, "folder": os.getcwd(),
+                                 "environment": dict(os.environ), "utf8_mode": sys.flags.utf8_mode}, default=repr)
+                     + "\n").encode("utf-8"))
+
+    def test_the_command_line_names_the_texts(self):
+        # The suite run as a script, as a caller runs it, in a temporary folder that holds 3 copies of
+        # SQUASH_TEXT, which are this change's texts for review, and a FIFO, under LANG=C.UTF-8, so the suite
+        # starts itself again before any case runs. A run that does not end within its bound fails.
+        def suite(folder: str, *args: str, bound: int = 120) -> tuple:
+            try:
+                done = subprocess.run([sys.executable, "-I", str(SELF), *args], capture_output=True,
+                                      env={"LANG": "C.UTF-8"}, cwd=folder, stdin=subprocess.DEVNULL, timeout=bound)
+            except subprocess.TimeoutExpired:
+                self.fail(f"the suite run with {args} did not end within {bound} seconds")
+            return done.returncode, done.stdout.decode("utf-8", "replace"), done.stderr.decode("utf-8", "replace")
+
+        def hyphen(option: str) -> str:
+            return (f"{option} is followed by an argument that starts with a hyphen; a path that starts with a "
+                    f"hyphen must be given as {option}=PATH")
+
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("named-description.md", "named-squash.txt", "-named-squash.txt"):
+                (Path(folder) / name).write_bytes(SQUASH_TEXT.read_bytes())
+            os.mkfifo(Path(folder) / "named-fifo")
+            named = ("--description", "named-description.md", "--squash", "named-squash.txt")
+            # Each is refused before any case runs: exit 2, nothing on standard output, and 1 line that names
+            # the option and the usage. The options come first, since an option after a test name is not taken,
+            # and the case selector follows, but where an option must end the command line.
+            refused = {
+                "--squash alone": (("--squash", "named-squash.txt", "RepeatedText"),
+                                   "--squash is given without --description"),
+                "--description alone": (("--description", "named-description.md", "RepeatedText"),
+                                        "--description is given without --squash"),
+                "--squash alone, in the --option=PATH form": (("--squash=named-squash.txt", "RepeatedText"),
+                                                             "--squash is given without --description"),
+                "an option without its path": (("--description", "named-description.md", "--squash"),
+                                               "--squash has no path after it"),
+                "a path that starts with a hyphen after the option": (
+                    ("--description", "named-description.md", "--squash", "-named-squash.txt", "RepeatedText"),
+                    hyphen("--squash")),
+                "an empty path after the option": (("--description", "named-description.md", "--squash", "",
+                                                    "RepeatedText"), "the path of --squash is empty"),
+                "an empty path in the --option=PATH form": (("--description=", "--squash", "named-squash.txt",
+                                                             "RepeatedText"), "the path of --description is empty"),
+            }
+            refused.update({change: ((*args, "RepeatedText"), f"{option} is given twice") for change, option, args
+                            in repeats({"--description": "named-description.md", "--squash": "named-squash.txt"})})
+            # Written out here apart from REVIEW_USAGE, which the end of this file prints, so a change to the
+            # usage that a refusal gives fails.
+            usage = ("usage: python3 -I tools/test-check-licence-names.py [--description PATH --squash PATH] "
+                     "[unittest arguments], each option also as --option=PATH and both before any unittest argument")
+            for change, (args, problem) in refused.items():
+                with self.subTest(change=change):
+                    self.assertEqual(suite(folder, *args),
+                                     (2, "", f"test-check-licence-names: {problem}; {usage}\n"))
+            # What unittest gets in the process that the suite starts again: every argument after the options,
+            # unchanged and in order, the texts that the options name, as given, and the same working folder.
+            with self.subTest(change="both options, then unittest arguments with values"):
+                code, out, err = suite(folder, "--description", "./named-description.md", "--squash=.//named-squash.txt",
+                                       "-v", "-b", "-f", "--locals", "-k", "report", "-k", "arguments", "--",
+                                       "TextRules.report_arguments")
+                self.assertEqual(code, 0, err)
+                self.assertEqual(json.loads(out), {
+                    "arguments": ["-v", "-b", "-f", "--locals", "-k", "report", "-k", "arguments", "--",
+                                  "TextRules.report_arguments"],
+                    "named": {"--description": "./named-description.md", "--squash": ".//named-squash.txt"},
+                    "folder": str(Path(folder).resolve()), "environment": {"LC_ALL": "C"}, "utf8_mode": 1})
+            with self.subTest(change="the options after --"):
+                code, out, err = suite(folder, "--", "TextRules.report_arguments", *named)
+                # unittest reads each argument after -- as a test name, and the 4 that name no test fail to load.
+                self.assertEqual(code, 1, err)
+                self.assertEqual(json.loads(out)["arguments"], ["--", "TextRules.report_arguments", *named])
+                self.assertIsNone(json.loads(out)["named"])
+            # An option after a test name or a unittest option, or in the place of the value of -k, reaches
+            # unittest, which refuses it with its own usage, so no case runs; so does an unknown option close to 1
+            # of the 2, first, alone or followed by both options, which the suite does not take.
+            reaching = {"the options after a test name": ("TextRules.report_arguments", *named),
+                        "the options after -v": ("-v", *named, "TextRules.report_arguments"),
+                        "the options in the place of the value of -k": ("-k", *named, "TextRules.report_arguments")}
+            for unknown in CLOSE_OPTIONS:
+                reaching[f"{unknown} first"] = (unknown, "TextRules.report_arguments")
+                reaching[f"{unknown} first, then both options"] = (unknown, *named, "TextRules.report_arguments")
+            for change, args in reaching.items():
+                with self.subTest(change=change):
+                    code, out, err = suite(folder, *args)
+                    self.assertEqual((code, out), (2, ""), err)
+                    self.assertTrue(err.startswith("usage: "), err)
+                    self.assertIn("error: ", err)
+                    self.assertNotIn("test-check-licence-names: ", err)
+            # Named by paths relative to the folder in which the suite starts, which it keeps when it starts
+            # itself again: both texts are compared, and no case skips.
+            with self.subTest(change="both texts named"):
+                code, out, err = suite(folder, *named, "RepeatedText")
+                self.assertEqual(code, 0, err)
+                self.assertIn("Ran 3 tests", err)
+                self.assertTrue(err.endswith("\nOK\n"), err)
+            # A selection that matches no test runs none, so the run fails with its own status and 1 line,
+            # written out here apart from NO_TEST_STATUS and NO_TEST_LINE, which the end of this file uses, so
+            # a change to either fails.
+            with self.subTest(change="a selection that matches no test"):
+                code, out, err = suite(folder, "-k", "zzzznomatch")
+                self.assertEqual(code, 5, err)
+                self.assertIn("Ran 0 tests", err)
+                self.assertTrue(err.endswith("\ntest-check-licence-names: no test ran\n"), err)
+            with self.subTest(change="a path that starts with a hyphen, in the --option=PATH form"):
+                code, out, err = suite(folder, "--description", "named-description.md", "--squash=-named-squash.txt",
+                                       "RepeatedText")
+                self.assertEqual(code, 0, err)
+                self.assertIn("Ran 3 tests", err)
+                self.assertTrue(err.endswith("\nOK\n"), err)
+            # A named path that is not a regular file fails, shown as given: a slash after a file, which names
+            # no file, and a FIFO, which the suite must refuse without waiting on it, within a bound.
+            for change, (path, found, bound) in {
+                    "a slash after the named squash message": ("named-squash.txt/", "cannot be read: NotADirectoryError",
+                                                               120),
+                    "the named squash message is a FIFO": ("named-fifo", "is not a regular file", 60)}.items():
+                with self.subTest(change=change):
+                    code, out, err = suite(folder, "--description", "named-description.md", "--squash", path,
+                                           "RepeatedText", bound=bound)
+                    self.assertEqual(code, 1, err)
+                    self.assertEqual(err.count(f"AssertionError: --squash {path} {found}\n"), 2, err)
+                    self.assertTrue(err.endswith("\nFAILED (failures=2)\n"), err)
+            with self.subTest(change="the named squash message has 1 byte more"):
+                with open(Path(folder) / "named-squash.txt", "ab") as handle:
+                    handle.write(b"\n")
+                code, out, err = suite(folder, *named, "RepeatedText")
+                self.assertEqual(code, 1, err)
+                self.assertIn(f"--squash named-squash.txt differs from {SQUASH_TEXT.relative_to(HERE.parent)}", err)
+                self.assertTrue(err.endswith("\nFAILED (failures=1)\n"), err)
 
 
 class Startup(unittest.TestCase):
@@ -1997,14 +2717,29 @@ class Startup(unittest.TestCase):
 UNLOCALIZED = {name: value for name, value in os.environ.items()
                if not name.startswith("LC_") and name not in ("LANG", "LANGUAGE")}
 FIXED_ENVIRONMENT = dict(UNLOCALIZED, LC_ALL="C")
+# The status and the line on standard error of a run of the suite as a script that runs no test.
+NO_TEST_STATUS = 5
+NO_TEST_LINE = "test-check-licence-names: no test ran"
 
 
 if __name__ == "__main__":
+    try:
+        NAMED_TEXTS, ARGUMENTS = review_arguments(sys.argv[1:])
+    except ValueError as problem:
+        print(f"test-check-licence-names: {problem}; {REVIEW_USAGE}", file=sys.stderr)
+        sys.exit(2)
     if not sys.flags.utf8_mode or dict(os.environ) != FIXED_ENVIRONMENT:
         # The caller's locale would set the encoding in which this process writes the file names of the
         # cases, which need not hold every name a case uses; the C locale in UTF-8 mode fixes the locale
-        # and makes those names UTF-8. Started so, the suite does not start itself again.
+        # and makes those names UTF-8. Started so, the suite does not start itself again. Every argument is
+        # passed on, the texts for review that it names included, and the working folder stays the same, so
+        # a relative path names the same file.
         os.execve(sys.executable, [sys.executable, "-I", "-X", "utf8", str(SELF), *sys.argv[1:]],
                   FIXED_ENVIRONMENT)
-    result = unittest.main(exit=False, verbosity=1).result
+    result = unittest.main(argv=[sys.argv[0], *ARGUMENTS], exit=False, verbosity=1).result
+    if not result.testsRun:
+        # A run that selects no test checks nothing, so it must not pass; 5 is the status that
+        # unittest.main itself gives such a run from Python 3.12.
+        print(NO_TEST_LINE, file=sys.stderr)
+        sys.exit(NO_TEST_STATUS)
     sys.exit(0 if result.wasSuccessful() else 1)

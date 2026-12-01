@@ -1,0 +1,494 @@
+Read the licence-name texts for review only when they are named (#299)
+
+Make the text cases of tools/test-check-licence-names.py compare the
+texts for review, a pull request description and its squash message,
+only when the caller names both on the command line that runs the suite,
+with --description PATH and --squash PATH, and skip them otherwise.
+
+On main before this change, the 2 cases that read the texts for review
+read PR-BODY.md and SQUASH-MSG at the repository root whenever they were
+there, skipped each one that was absent, and compared SQUASH-MSG with
+.github/squash/287.txt. So a review export of another change, which
+holds that change's texts at the root, failed both cases on texts that
+were never this change's. The caller knows whose texts they are, so the
+caller names them.
+
+This change adds .github/squash/299.txt, this message, moves SQUASH_TEXT
+to it from .github/squash/287.txt, and replaces the first row of BLOCKS
+with a row for the first sentence of this message. On main that row,
+named "the first sentence of the change", held words that start in the
+second sentence of the message of pull request 287, not in its first. It
+drops the 2 root paths, DESCRIPTION and SQUASH_COPY, for the 2 options,
+which review_arguments reads, and adds TextRules cases for that parser
+and for the suite run as a script. The paragraph on the text cases below
+states the options and the rules that the cases and TextRules hold.
+
+The cost: a run through tools/run_all_checks.sh no longer compares the
+texts at the root; a reviewer who wants them compared names both.
+
+The gate does not change. As the rows of BLOCKS require, this message
+restates its blocks from .github/squash/287.txt. Git gets the gate's
+environment without GIT_DIR, GIT_INDEX_FILE and GIT_COMMON_DIR, the 3
+settings that would point it at another repository or index than the one
+it finds at the root. The gate fails on a matching line that no row of
+its path claims (unclaimed); on a matching line that holds the markers
+of 2 or more well-formed rows of its path (ambiguous), which none of
+those rows claims, so a broad marker cannot quietly take lines of
+another kind; on a well-formed row whose claimed lines differ in number
+from its count (stale), fewer or more, which includes a row whose lines
+are gone, though a row of a path that cannot be read is not reported
+stale, since its lines are unknown; and on a malformed row, which claims
+nothing and whose marker makes no line ambiguous: a row with a number of
+fields other than 4, a carriage return, a count that is not canonical
+ASCII decimal, an owner other than unit-2, unit-3 or keep, an empty
+marker, a path that is not tracked, a path of a named exception, or the
+path and marker of an earlier row that has 4 fields and no carriage
+return, whether or not that earlier row is well formed. It compares a
+count as text, so a wrong count of any length gives a named problem. The
+gate fails closed, exiting 1 and naming the cause, and turns no error
+into an empty or clean result: when the system has no O_NOFOLLOW or the
+root cannot be opened as a folder, and then it runs no git and reads no
+file; when git ls-files cannot run, fails or lists nothing; when it
+gives an entry that cannot be read (one with no tab, or without exactly
+3 fields before its tab); when an entry is unmerged (a stage other than
+0); when a tracked path has a mode other than 100644 or 100755, such as
+a symbolic link (120000) or a submodule (160000); when a tracked path is
+not a regular file in the work tree (which includes a path that is
+absolute, a path with a part that is empty, 1 dot or 2 dots, and a path
+with a parent at any depth that is a symbolic link or anything else but
+a folder) or cannot be opened or read; when a folder or the file that
+the gate opened for a tracked path is no longer in its place after the
+read; and when the allowlist cannot be read or is not UTF-8. When git
+ls-files lists entries and the gate can read none of them, it names each
+entry and no other cause. The work tree is the root folder as the gate
+opens it, once, before git runs. Git starts in that open folder, and
+every read of a tracked file, the allowlist included, starts from its
+descriptor: each tracked path is opened 1 part at a time, each part
+inside the folder opened before it and none through a symbolic link
+(O_NOFOLLOW, which the system applies at each open). So neither a
+symbolic link in the work tree, made before or during the run, nor a
+root replaced after the open can lead a read outside it, and while no
+other process moves a folder or file of the work tree, each read is of
+the entry at its tracked path in the work tree. The gate does not
+prevent a read outside the work tree by a process that moves a folder or
+file that the gate opened out of it during the run: an opened folder or
+file is read wherever it is moved, and a process that can move it can as
+well put any bytes at the tracked paths. After the read the gate checks
+that each folder and the file that it opened is still in its place, the
+entry at its name in the folder before it, and refuses the bytes that it
+read when one is not. The cases that remain are in the list below. On a
+system without O_NOFOLLOW the gate refuses to run, since without it no
+path can be opened without following a symbolic link. The root and each
+folder and file below it are opened without waiting (O_NONBLOCK), so a
+FIFO in the place of any of them is refused, with or without
+O_DIRECTORY, and not waited on. File content is data: no line of a file
+is run, parsed as code or printed whole. It makes git's message and an
+error's text 1 line and cuts them to 300 characters; then, in each field
+that it shows, it writes a backslash and each character outside
+printable ASCII once as a backslash escape. Its own 3 files are its
+named exceptions; each must be tracked and must hold a matching line.
+The allowlist has 1 row per kind of line in a file: path, count, owner
+and a literal marker. The gate refuses an owner other than unit-2,
+unit-3 or keep; whether a row's owner is the right one is reviewed, and
+the gate does not check it.
+
+The gate's docstring states what it does not cover. Not covered:
+another spelling of a licence, such as one in words without the 3
+terms, a term split over 2 lines or a lookalike character outside
+ASCII; untracked and ignored files; the index copy of a file whose
+work-tree copy differs (in CI they are equal); a folder or file of the
+work tree that is a mount point, such as a bind mount over a tracked
+file, and a file that is a hard link, each read where it stands; a
+folder or file that another process moves out of the work tree after
+the gate opens it, whose bytes the gate reads
+wherever it is, and refuses only when that folder or file is not back
+in its place at the check after the read, since that check sees only
+where it is then; the reads of git ls-files, of the repository that
+git finds from the open root folder, its index and its configuration,
+which can lie outside the work tree; whether a line is a true
+statement of a licence; whether the owner of a row is right, which is
+reviewed prose; and the named exceptions' own lines. A row counts
+lines per file, so fixing 1 line and adding another of the same kind
+in the same file passes.
+
+The tests build throwaway git repositories and run the gate with no
+setting of git taken from the caller's environment or configuration.
+Each refusal case that runs the gate, but the case that pins the rule
+of the helper that checks a refusal, first runs it on the unchanged
+repository, which must pass, then makes the change that it tests, to the
+repository, to the gate's PATH or, through a launcher, to the gate's
+process, in 1 or more steps, such as tracking a file and then deleting
+it from the work tree. It then requires exit 1, exactly 1 summary line
+on standard output (for --list, only path:count lines and then a total
+line), and problem lines that match, 1 for 1, the cause and any
+consequence that the case names with its reason, with none left over.
+Where a cause is also the start of the line of another cause, or a line
+must show no text of a file, the problem lines are compared whole. Each
+subtest makes its change to the unchanged repository. The helper that
+checks a refusal fails the case when no run of the gate passed earlier
+in that case on the repository as it was built, the same index and the
+same bytes in each tracked file. No run of the gate may write a
+character outside printable ASCII. 1 case requires the gate to
+escape a tracked path that holds an escape byte, a backslash, DEL and
+characters outside ASCII in the problem lines for a file deleted from
+the work tree, a tracked symbolic link, a parent that is a file, an
+unmerged entry, a line that holds the markers of 2 rows, and a stale
+row. 1 case pins the rule of the helper that checks a refusal: the
+helper must fail when no run of the gate passed before it, when the only
+run that passed was on a changed index, and when the only run that
+passed was on changed bytes of a tracked file, and must check the
+refusal after a run that passed on the repository as it was built. 10
+cases call the gate's file reader in a separate python3 -I process that
+loads the gate by file path: 1 reads a regular file as a control; 6
+replace os.lstat or os.fdopen in that process alone to reach an open
+descriptor that is not a regular file, a symbolic link that appears
+after the lstat check, a symbolic link to a folder outside the work
+tree, a file and a FIFO, each in place of a parent after the lstat
+check, and a read error, once with the system's text and once with a
+text of whitespace, characters outside printable ASCII, a backslash and
+more than 300 characters; 1 replaces os.open to move a folder at depth
+1, a folder at depth 2, the folder at depth 1 that holds it, a file, and
+a folder at depth 1 whose name holds an escape byte, a backslash, DEL
+and characters outside ASCII out of the work tree, each just after the
+gate opens it, and then replaces os.fdopen to make each of those moves
+while the gate reads the file; 1 makes the same moves just after the
+gate opens each entry and then puts in the place of the moved entry a
+new entry of the same kind, and then a symbolic link to the moved entry;
+and 1 removes os.O_NOFOLLOW, once with README.md and once with a path
+that holds those characters. The process opens the root with the gate's
+own opener; in the case that removes os.O_NOFOLLOW that opener refuses,
+and the process then opens the root with os.open, so the reader's own
+refusal is reached too. The replacements of os.lstat, os.fdopen and
+os.open reach what a race or a failing disk could cause. The problem
+line of that last text is compared whole: the text must come out as 1
+line, cut to 300 characters and then escaped. A parent link sits at
+depth 1 and at depth 2, and each parent case runs once with
+os.O_DIRECTORY and once with it removed, as on a system without it, so
+the gate must open each parent without following a link, and must refuse
+a parent that is not a folder when it opens it and, without
+os.O_DIRECTORY, when it checks the folder that it opened. A parent link
+must be refused with the error that opening a link without following it
+gives, NotADirectoryError with os.O_DIRECTORY and ELOOP without it,
+while a real folder at the same depth, read the same way, gives its
+file's bytes. 9 cases give the gate a stand-in git, a Python script
+alone on its PATH: 1 exits 3 with a message like that text; 1 lists the
+repository's 4 files and paths that are not plain relative, 1 of them
+leading out of the work tree, to the gate and to --list; 1 lists the
+repository's 4 files and, before it exits, replaces the root with a
+symbolic link to a copy whose allowlist holds a malformed row and
+records its working folder, to the gate and to --list; 1 lists the
+repository's 4 files and records the folder that it starts in, after a
+launcher has replaced the root in the same way, to the gate and to
+--list; 1 lists the repository's 4 files, an entry whose mode and an
+entry whose stage each hold an escape byte, a backslash and a byte
+outside ASCII, to the gate and to --list; and 4 list 3 entries that
+cannot be read, 1 with no tab, 1 with 2 fields before its tab and 1 with
+4, to the gate and to --list, 2 beside the repository's 4 files and 2
+alone. The problem line of the first, compared whole, must show the
+message the same way. 1 case runs the gate through a python3 -I launcher
+that first removes os.O_NOFOLLOW, to the gate and to --list. 4 cases run
+the gate through another python3 -I launcher that changes the gate's
+process alone, each to the gate and to --list: 1 replaces the root after
+the gate opens it and before git starts, in the stand-in case above; 1
+moves a folder at depth 1, the folder at depth 1 above a folder at depth
+2 and a file out of the work tree, each just after the gate opens it and
+again while the gate reads the file; 1 removes os.O_DIRECTORY, with a
+file and then a FIFO as the root; and 1 makes the change into the root
+folder fail before git starts, as on a root folder of mode 0600 that the
+gate can open and git cannot enter. 1 case loads the test file in a
+python3 -I process whose PATH is a relative folder that holds git, and
+requires the git that it finds to be an absolute path.
+
+3 cases, in RepeatedText, build no repository and run no gate; they read
+texts from the work tree and the texts for review that the caller names.
+Each row of BLOCKS names a block by its opening and closing words, and
+each row of PARAGRAPHS names a whole paragraph by the words that start
+it; those opening words must occur once in each text that states the
+row. 1 case requires each block and paragraph to be word for word the
+same in the tracked texts that its row names: the gate's docstring, the
+test docstring and .github/squash/299.txt. 1 requires the description,
+from its third line, and the squash message, which state every row, to
+match those texts. 1 requires the squash message to equal
+.github/squash/299.txt byte for byte, and its failure names the length
+of each and the first byte that differs. Each run of whitespace counts
+as 1 space, and the backticks of the description are dropped. The texts
+for review are the files that the caller names at the start of the
+command line that runs the suite, both or neither: --description PATH,
+such as PR-BODY.md, and --squash PATH, such as SQUASH-MSG, each also as
+--description=PATH or --squash=PATH. Each option is matched whole and
+exactly, so a longer name, a prefix, another letter case or a single
+hyphen is not it. The first argument that is neither option nor the path
+after one ends the options, and it and every argument after it go to
+unittest unchanged and in order: an option after --, after a test name
+or a unittest option, or in the place of the value of a unittest option,
+as after -k, is not taken, and --, when it comes first, is passed on. A
+path is kept and shown as given, never normalized, and a relative one is
+read from the folder in which the suite was started; the suite passes
+every argument on, in order, and keeps its working folder when it starts
+itself again. 1 option alone, an option with no path after it, an option
+given twice, in either form or in both, an empty path, and a path that
+starts with a hyphen given after the option rather than as --option=PATH
+each exit 2 before any case runs, with 1 line that names the option and
+the usage. When the caller names neither, each of the 2 cases that read
+a text for review skips it, saying that the caller named no text for
+review and naming the option, and reads no file to decide so: nothing in
+the tree says whose texts a file at the root is, since whoever writes
+the tree can also write any squash file, symbolic link or index entry
+that a test could read. So a run in CI, which holds no text for review,
+and a run in a review export of another change, whose reviewer names no
+text of this change, skip them. When the caller names both, both are
+compared, whatever their first line says, with no skip of any kind. A
+named path fails, naming the option, the path and what was found, when
+it is absent, as a dangling symbolic link is, when it is not a regular
+file once opened, such as a folder, a FIFO, which is opened without
+waiting, or a character device, and when it cannot be read, with the
+type of the error; in the case that compares words, a named text also
+fails when it is not UTF-8. A case that reads a tracked text that is not
+there ends in an error. 3 cases, in TextRules, run no gate and no git.
+Each run of the first writes its texts in a temporary folder that is no
+repository and names PR-BODY.md and SQUASH-MSG there as the texts for
+review, unless its row says otherwise. It requires a row of PARAGRAPHS
+to name this paragraph, and it runs those 3 cases on texts and rows of
+its own, with other line breaks in each text, backticks in PR-BODY.md
+and opening words in its first line. Each must pass on those texts as
+written, also with 2 form feeds in the first line of PR-BODY.md, since a
+line of the description ends only at a line feed, with the block's
+opening words in a second line of PR-BODY.md that is not empty, since
+the description starts at its third line, and with them in a third line
+of PR-BODY.md after a second line that is not empty, since the
+description starts there whether or not an empty line comes before it.
+With the block as the only row, each must also keep the rule on a grid
+of 103 texts of PR-BODY.md: the 64 shapes of its first 3 lines, each
+line empty, a title with the block's opening words, the block on 1 line
+or other words with a form feed, each followed by the block in a fourth
+line; texts of 0, 1, 2 and 3 line feeds in all, with the block in each
+line in turn and every other line empty or of other words; and 20
+texts, 2 for each of the 10 line ends that str.splitlines has besides
+the line feed, found by testing it, with other words that hold that line
+end in the first line, followed by the block, an empty line and the
+block, or in the second line, before the block's opening words and
+followed by the block. The test requires those 10 to be the carriage
+return, the carriage return then line feed, the vertical tab, the form
+feed, U+001C to U+001E, U+0085, U+2028 and U+2029. The
+outcome of each is worked out from the rule alone, by counting line
+feeds: the description is all after the second line feed, also when the
+first line is empty, and empty when there are fewer than 2, and the case
+that compares a text passes exactly when the description holds the block
+whole and its opening words once. No 2 texts of the grid are the same,
+and the case requires it. A case that compares a text must fail
+when a word of a block, a word
+inside a paragraph or the last word of a paragraph differs in it, when a
+text for review lacks a block, also when, with the block as the only
+row, PR-BODY.md has the block in its second line and 1 line feed or in
+its only line and no line feed, since then the description is empty,
+when opening words occur twice or do not start their paragraph, when the
+texts of another change are named and, for the tracked texts, when 2
+rows have the same name; and each case must end in an error when a
+tracked text that it reads is not there. With no text named, each case
+that reads a text for review must skip it and say why with no text at
+the root, with the texts as written there, and with damaged texts there,
+also when the first line of
+SQUASH-MSG ends with (#288) beside a .github/squash/288.txt equal to it,
+beside a symbolic link of that name to it or below a symbolic link at
+.github/squash to a folder that holds such a file, or ends with a number
+of 301 digits, and also when no tracked squash message is there. With
+this change's texts named and the squash message filed as
+.github/squash/299.txt, the byte comparison alone must fail, naming the
+first byte that differs, when the first line of SQUASH-MSG ends with
+(#2990), with (#29), or with (#298) beside a .github/squash/298.txt
+equal to it, when SQUASH-MSG ends its lines with CRLF and when its first
+line is empty; both comparisons must fail when a word of a block or of a
+paragraph differs in SQUASH-MSG. The byte comparison must fail, naming
+the first byte that differs, when SQUASH-MSG has the length of the
+squash message and its first, second, a middle or its last byte differs,
+when it lacks the last byte or has 1 byte more, and when the 2 differ
+only in bytes that are not UTF-8. A named path must fail, with its
+message and shown as given, when it is absent, when both are, when it is
+a folder, a symbolic link to a character device, a dangling symbolic
+link or below a file, when the paths hold ./, a doubled slash and a
+slash after a file, and when the description is not UTF-8, and a named
+symbolic link to SQUASH-MSG must be read through it. The second calls
+the parser of the options directly and requires the exact texts and
+unittest arguments that it returns, or its exact line: both options in
+each form and in the 2 forms mixed; the options after --, after a test
+name, after -v and in the place of the value of -k, each left to
+unittest; an unknown option close to 1 of the 2, first: a longer name,
+also in the --option=PATH form, a prefix, another letter case and a
+single hyphen, each alone and followed by both options, and each left to
+unittest with no text named; paths that start with a hyphen in the
+--option=PATH form; paths with ./, a doubled slash and a trailing slash,
+kept as given; unittest arguments with values, in order; and each
+refusal above, also of an option followed by the other and of each
+option given twice in each ordered pair of its 2 forms. The third runs
+the suite as a script, under LANG=C.UTF-8, in a temporary folder that
+holds 3 copies of the tracked squash message and a FIFO. Each refusal
+above, also of each option given twice in each ordered pair of its 2
+forms, must exit 2 with its 1 line. With both options and then -v, -b,
+-f, --locals, -k twice with a value, -- and a method of TextRules that
+is no test, which a run loads only when it is named and which writes 1
+line of JSON, the suite, once it has started itself again, must give
+unittest exactly those arguments, in order, name the texts as given,
+keep the working folder and run under LC_ALL=C alone in UTF-8 mode. The
+options after -- must reach unittest with no text named; after a test
+name, after -v and in the place of the value of -k, they must reach
+unittest, which exits 2 with its own usage, as must each of those
+unknown options first, alone and followed by both options. Both options,
+naming those copies by relative paths, also with a path that starts with
+a hyphen in the --option=PATH form, must exit 0 with OK and no skip. A
+slash after the named squash message and a named FIFO must each exit 1
+with 2 failures that name it as given, the FIFO within 60 seconds. With
+1 byte added to the copy that --squash names, the run must exit 1 with 1
+failure that names it. Each row that this change adds or changes fails
+on the code of main before this change but for these controls, which
+pass there by design: the texts as written, also with the block's
+opening words in a second line of PR-BODY.md that is not empty or in a
+third line after a second line that is not empty, 78 of the 103 texts
+of the grid, all but the 7 of the 83 texts of line shapes and line
+feeds whose outcome changes because the form feed in their first line
+makes the code of main start the description at their second line and
+the 18 of the 20 texts of line ends other than the 2 of the carriage
+return then line feed, the test of the 10 line ends, the test that no 2
+texts of the grid are the same, and as this change's texts with
+the squash message filed
+as .github/squash/299.txt, a word of a block or of a paragraph changed
+in that SQUASH-MSG, the texts of another change named, PR-BODY.md with
+the block in its second line and 1 line feed or in its only line and no
+line feed, a named symbolic link to SQUASH-MSG, and each run of the
+script in which the options after a test name, after -v or in the place
+of the value of -k, or an unknown option close to 1 of the 2, reach
+unittest, which main gives every argument. The code of main has no
+parser of the options and no TextRules.report_arguments, so there each
+row of the second case ends in a NameError, and the run of the script
+with the options after -- writes no line of JSON.
+
+Pull request 287 also made the Agent Plugins manifest workflow and
+tools/run_all_checks.sh run the tests and the gate, and
+tools/test-run-all-checks.py records the new digest of that script.
+This change edits neither the workflow nor that script, so the digest
+keeps its value.
+
+Nor does it change tools/licence-names-allowlist.tsv,
+.github/squash/287.txt, the Pull request text workflow, which reads the
+description from the event payload and never from a file at the root, or
+tools/test-release-dry-run-refs.py, which also reads the texts at the
+root and which pull request 297 changes.
+
+The same class, a test that reads a PR-BODY.md or SQUASH-MSG at the
+root, or a squash message file, to decide whose texts they are, was
+searched for in every tools/test-*.py file:
+
+    grep -c -E 'PR-BODY\.md|SQUASH-MSG|\.github/squash' tools/test-*.py
+
+On main before this change it searched 43 files and found 63 matching
+lines in 3 files and none in the other 40: 38 in
+tools/test-check-licence-names.py, which this change fixes; 18 in
+tools/test-release-dry-run-refs.py, which pull request 297 changes; and
+7 in tools/test-check-pr-text.py, paths in a tree that the test writes
+itself, which reads no root text. With this change the first file has
+138 such lines, and in it no file at the root decides whether a case
+compares: a root text is read only when the caller names it.
+
+Checks a reviewer can rerun from the repository root, with their
+expected outcomes:
+
+    python3 -I tools/test-check-licence-names.py
+
+exits 0 with git on PATH, with or without texts at the root, and its
+last line is "OK (skipped=3)" for a user that cannot read a file of
+mode 000; for a user that can read it, as root can, 1 more case skips
+and says so, and the last line is "OK (skipped=4)".
+
+    python3 -I tools/test-check-licence-names.py \
+      --description PR-BODY.md --squash SQUASH-MSG
+
+exits 0 with git on PATH and this change's texts at the root, and its
+last line is "OK" for a user that cannot read a file of mode 000; for
+a user that can read it, as root can, 1 more case skips and says so,
+and the last line is "OK (skipped=1)".
+
+    python3 -I tools/test-check-licence-names.py TextRules
+
+exits 0, and its last line is "OK".
+
+    python3 -I tools/check-licence-names.py
+
+exits 0 with git on PATH, and its last line is
+"check-licence-names: checked: 59 lines in 35 files; 0 problem(s)".
+
+    python3 -I tools/check-pr-text.py --squash .github/squash/299.txt
+
+exits 0, and its last line is "pr-text: 0 defect(s)".
+
+In copies of the tree with this change, this command was run with the
+options below in the place of OPTIONS, and with the texts below:
+
+    python3 -I tools/test-check-licence-names.py OPTIONS -v RepeatedText
+
+- with --description PR-BODY.md --squash SQUASH-MSG and this change's
+  texts with SQUASH-MSG changed, in turn, to end its first line with
+  (#2990), with (#29), with (#298) beside a .github/squash/298.txt equal
+  to it, or with a number of 301 digits, to end its lines with CRLF, or
+  to start with an empty line: exit 1 and "FAILED (failures=1)" for
+  each, the byte comparison;
+- with the same options, a word of a block changed in both texts and the
+  first line of SQUASH-MSG ending with (#298), beside a
+  .github/squash/298.txt equal to SQUASH-MSG: exit 1 and
+  "FAILED (failures=3)"; with no option, exit 0 and "OK (skipped=3)";
+- with --description .github/squash/287.txt --squash
+  .github/squash/287.txt, the squash message of pull request 287 as both
+  texts: exit 1 and "FAILED (failures=3)";
+- with --description PR-BODY.md and then --squash naming a path that is
+  absent, a folder, a FIFO, /dev/null, or SQUASH-MSG/, with a slash
+  after it: exit 1 and "FAILED (failures=2)" for each;
+- with --description PR-BODY.md --squash=-SQUASH-MSG, beside a copy of
+  SQUASH-MSG of that name, and with --description ./PR-BODY.md --squash
+  .//SQUASH-MSG: exit 0 and "OK";
+- with --squash SQUASH-MSG alone, with --description PR-BODY.md and
+  then --squash SQUASH-MSG twice, with --description PR-BODY.md --squash
+  -SQUASH-MSG, with --description PR-BODY.md --squash "" and with
+  --description PR-BODY.md --squash=: exit 2, and no case runs;
+- with no option and this change's texts, also with a word of a block
+  changed in both and the first line of SQUASH-MSG ending with a number
+  of 301 digits: exit 0 and "OK (skipped=3)".
+
+With nothing after --squash, so that no path follows it, this command
+exits 2, and no case runs:
+
+    python3 -I tools/test-check-licence-names.py \
+      --description PR-BODY.md --squash
+
+With a selection that matches no test, this command runs none, exits
+5, and its last line on standard error is
+"test-check-licence-names: no test ran":
+
+    python3 -I tools/test-check-licence-names.py -k zzzznomatch
+
+Each of these changes to the code fails at least 1 row of TextRules: a
+path that starts with a hyphen accepted after the option; an empty path
+accepted; each path made a Path object; the --option=PATH form dropped;
+an option taken after a unittest argument, or after --; an unknown
+option taken as 1 of the 2 when its name starts with it, when it is a
+prefix of it, in any letter case or with its leading hyphens stripped;
+an unknown argument skipped, with the parse going on after it; the
+unittest arguments reversed; --locals, or the 2 options, dropped when
+the suite starts itself again; the working folder changed then; 1 option
+accepted alone; an option given twice accepted, or accepted when its
+second copy is in the --option=PATH form, when its first copy is, or
+when it is --description; a named path refused only when it is a folder,
+or never; a FIFO opened with waiting, which the bound of 60 seconds
+ends; a named path that is absent skipped; a text at the root read when
+no option names one; the description read from its second line, or from
+its fourth, not its third, with its lines ended where str.splitlines
+ends them or also at any 1 other line end of str.splitlines but the
+carriage return then line feed, such as a carriage return alone, from
+after its first empty line, or from its third line counted after its
+leading empty lines; the description taken as its last
+line, as its third line by index, or as the whole text, when it has
+fewer than 3 lines; a skip for a first line that ends with
+another number beside an equal squash message of that number; a byte
+comparison that omits the second byte, accepts a prefix in either
+direction, compares only the first 64 bytes or only the lengths, or
+decodes with replacement; the no-test status set to 0 or to 1; the
+no-test line changed; and the usage text changed. Each change in that
+list to where the description starts, or to what it is when there are
+fewer than 3 lines, also fails at least 1 text of the grid.
