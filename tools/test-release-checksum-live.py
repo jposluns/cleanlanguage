@@ -40,7 +40,7 @@ not hash to it, or a published SHA256SUMS that differs from the committed one,
 and a published asset that cannot be read or is malformed is a named refusal
 (exit 2). The gate runs the extractor as a separate python3 -I
 child for each call, reads only a bounded part of what the child prints, and
-accepts only one JSON reply that matches the contract. The network reads of that record are replaced
+accepts only 1 JSON reply that matches the contract. The network reads of that record are replaced
 by injected fixtures. These tests pin all of that offline: the
 fixtures
 patch the module's file paths and network readers, so no gh CLI and no
@@ -804,7 +804,7 @@ class ConditionalPassTest(unittest.TestCase):
 
     def test_unpublished_newer_release_whose_tag_cannot_be_checked_is_unverifiable(self):
         # Claim 6: the gate output is fully determined, so the exact stdout and
-        # stderr lines are asserted; each status is reported in exactly one
+        # stderr lines are asserted; each status is reported in exactly 1
         # line, on stderr, and any further line on either stream, in any
         # wording, fails.
         self.fixtures(CURRENT, ZIP_SUM, AHEAD)
@@ -834,7 +834,7 @@ class ConditionalPassTest(unittest.TestCase):
         # unverifiable state.
         self.assertNotIn("has no Released: line", out)
         # Claim 6: the gate output is fully determined, so the exact stdout and
-        # stderr lines are asserted; each status is reported in exactly one
+        # stderr lines are asserted; each status is reported in exactly 1
         # line, on stderr, and any further line on either stream, in any
         # wording, fails.
         self.assertEqual(
@@ -897,7 +897,7 @@ class ConditionalPassTest(unittest.TestCase):
                         reader("v1.0.15")
                     self.assertEqual(caught.exception.code, 2)
                     # Claim 6: the gate output is fully determined, so the exact stdout and
-                    # stderr lines are asserted; each status is reported in exactly one
+                    # stderr lines are asserted; each status is reported in exactly 1
                     # line, on stderr, and any further line on either stream, in any
                     # wording, fails.
                     self.assertEqual(
@@ -941,7 +941,7 @@ class ConditionalPassTest(unittest.TestCase):
                             os.environ["PATH"] = saved_path
                     self.assertEqual(caught.exception.code, 2)
                     # Claim 6: the gate output is fully determined, so the exact stdout and
-                    # stderr lines are asserted; each status is reported in exactly one
+                    # stderr lines are asserted; each status is reported in exactly 1
                     # line, on stderr, and any further line on either stream, in any
                     # wording, fails.
                     self.assertEqual(
@@ -1077,7 +1077,7 @@ class ConditionalPassTest(unittest.TestCase):
              "Release date inconsistency found", "could not download"),
             ("malformed manifest, malformed Released line", two_line_manifest, "Released: soon", 3,
              "Released line in cleanlanguage/skills/cleanlanguage/SKILL.md is malformed",
-             "is not exactly one line"),
+             "is not exactly 1 line"),
         ):
             with self.subTest(label):
                 self.fixtures(AHEAD, OTHER_SUM, AHEAD, released)
@@ -1160,7 +1160,7 @@ class ConditionalPassTest(unittest.TestCase):
         code, out, err = self.main_reports()
         self.assertEqual(code, 3, (out, err))
         # Claim 6: the gate output is fully determined, so the exact stdout and
-        # stderr lines are asserted; each status is reported in exactly one
+        # stderr lines are asserted; each status is reported in exactly 1
         # line, on stderr, and any further line on either stream, in any
         # wording, fails.
         self.assertEqual(err.splitlines(), [
@@ -1206,7 +1206,7 @@ class ConditionalPassTest(unittest.TestCase):
                 code, out, err = self.main_reports()
                 self.assertEqual(code, expected, (out, err))
                 # Claim 6: the gate output is fully determined, so the exact stdout and
-                # stderr lines are asserted; each status is reported in exactly one
+                # stderr lines are asserted; each status is reported in exactly 1
                 # line, on stderr, and any further line on either stream, in any
                 # wording, fails.
                 self.assertEqual(err.splitlines(), err_lines, err)
@@ -1659,7 +1659,7 @@ class ConditionalPassTest(unittest.TestCase):
         code, out, err = self.main_reports()
         self.assertEqual(code, 2, (out, err))
         # Claim 6: the gate output is fully determined, so the exact stdout and
-        # stderr lines are asserted; each status is reported in exactly one
+        # stderr lines are asserted; each status is reported in exactly 1
         # line, on stderr, and any further line on either stream, in any
         # wording, fails.
         self.assertEqual(err.splitlines(), [f"{self.CV}unexpected HTTP 503 reading release v{CURRENT}"], err)
@@ -1676,7 +1676,7 @@ class ConditionalPassTest(unittest.TestCase):
 
     def test_unparseable_status_is_unverifiable_not_404(self):
         # api_status is the real status parser (release_status and tag_status
-        # both delegate to it); setUp stubs those two, so exercise the parser
+        # both delegate to it); setUp stubs those 2, so exercise the parser
         # directly with a gh call that yields no HTTP status line.
         gate.gh = lambda *args, check=True: subprocess.CompletedProcess(
             args, 1, "", "network hiccup"
@@ -1690,7 +1690,7 @@ class ConditionalPassTest(unittest.TestCase):
                 )
         self.assertEqual(caught.exception.code, 2)
         # Claim 6: the gate output is fully determined, so the exact stdout and
-        # stderr lines are asserted; each status is reported in exactly one
+        # stderr lines are asserted; each status is reported in exactly 1
         # line, on stderr, and any further line on either stream, in any
         # wording, fails.
         self.assertEqual(
@@ -1724,7 +1724,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertEqual(caught.exception.code, 3)
 
     def test_malformed_dotted_version_is_rejected(self):
-        # The version must be three numeric parts (the release tooling's
+        # The version must be 3 numeric parts (the release tooling's
         # format); a trailing-dot or empty-segment version is rejected, not
         # read as legitimately ahead.
         self.fixtures(AHEAD, OTHER_SUM, "1.0.")
@@ -1821,7 +1821,7 @@ class ConditionalPassTest(unittest.TestCase):
         """Run the gate with the site and SKILL.md naming ``version``, its
         release returning 404 and its tag ``tag_state`` (an HTTP status, or
         "unreadable" for a tag status that cannot be read), asserting nothing
-        but the two probes is read over the network; returns (exit code,
+        but the 2 probes is read over the network; returns (exit code,
         stdout, stderr)."""
         self.fixtures(version, OTHER_SUM, version, released)
         self.published(None, statuses={f"v{version}": 404}, tags={f"v{version}": tag_state})
@@ -1869,7 +1869,7 @@ class ConditionalPassTest(unittest.TestCase):
                     code, out, err = self.offline_reports(version, released, tag_state)
                     self.assertEqual(code, expected, (out, err))
                     # Claim 6: the gate output is fully determined, so the exact stdout and
-                    # stderr lines are asserted; each status is reported in exactly one
+                    # stderr lines are asserted; each status is reported in exactly 1
                     # line, on stderr, and any further line on either stream, in any
                     # wording, fails.
                     self.assertEqual(err.splitlines(), err_lines, err)
@@ -1906,7 +1906,7 @@ class ConditionalPassTest(unittest.TestCase):
                 code, out, err = self.main_reports()
                 self.assertEqual(code, expected, (out, err))
                 # Claim 6: the gate output is fully determined, so the exact stdout and
-                # stderr lines are asserted; each status is reported in exactly one
+                # stderr lines are asserted; each status is reported in exactly 1
                 # line, on stderr, and any further line on either stream, in any
                 # wording, fails.
                 self.assertEqual(
@@ -1958,7 +1958,7 @@ class ConditionalPassTest(unittest.TestCase):
                 code, out, err = self.main_reports()
                 self.assertEqual(code, expected, (out, err))
                 # Claim 6: the gate output is fully determined, so the exact stdout and
-                # stderr lines are asserted; each status is reported in exactly one
+                # stderr lines are asserted; each status is reported in exactly 1
                 # line, on stderr, and any further line on either stream, in any
                 # wording, fails.
                 self.assertEqual(
@@ -1989,7 +1989,7 @@ class ConditionalPassTest(unittest.TestCase):
                 code, out, err = self.main_reports()
                 self.assertEqual(code, 2, (out, err))
                 # Claim 6: the gate output is fully determined, so the exact stdout and
-                # stderr lines are asserted; each status is reported in exactly one
+                # stderr lines are asserted; each status is reported in exactly 1
                 # line, on stderr, and any further line on either stream, in any
                 # wording, fails.
                 self.assertEqual(err.splitlines(), [self.CV + report], err)
@@ -2000,7 +2000,7 @@ class ConditionalPassTest(unittest.TestCase):
     def test_unexpected_status_of_the_same_release_reports_once_and_keeps_the_date_check(self):
         # Row 62, same-version case: the site and SKILL.md name the same
         # release and it returns 503. A malformed Released line still exits 3,
-        # and the status is reported in one could-not-verify line, not two.
+        # and the status is reported in 1 could-not-verify line, not 2.
         status = f"check-release-checksum-live: could not verify: unexpected HTTP 503 reading release v{AHEAD}"
         skill = "cleanlanguage/skills/cleanlanguage/SKILL.md"
         soon = "Released: soon"
@@ -2024,7 +2024,7 @@ class ConditionalPassTest(unittest.TestCase):
                 self.assertEqual(code, expected, (out, err))
                 # The gate output is fully determined here, so the exact stdout
                 # and stderr lines are asserted: the status is reported in exactly
-                # one line, on stderr, and any further line on either stream, in
+                # 1 line, on stderr, and any further line on either stream, in
                 # any wording, fails.
                 self.assertEqual(err.splitlines(), err_lines, err)
                 self.assertEqual(out.splitlines(), out_lines, out)
@@ -2324,9 +2324,9 @@ class ConditionalPassTest(unittest.TestCase):
              day_form),
             ("a day with trailing text", "extract", {"op": "extract", "outcome": "value", "value": day + "\n"},
              day_form),
-            ("a day with a three-digit year", "extract", {"op": "extract", "outcome": "value", "value": day[1:]},
+            ("a day with a 3-digit year", "extract", {"op": "extract", "outcome": "value", "value": day[1:]},
              day_form),
-            ("a day with a five-digit year", "extract", {"op": "extract", "outcome": "value", "value": "2" + day},
+            ("a day with a 5-digit year", "extract", {"op": "extract", "outcome": "value", "value": "2" + day},
              day_form),
             # Each part of the day form is its exact number of ASCII digits,
             # joined by hyphens.
@@ -2374,8 +2374,8 @@ class ConditionalPassTest(unittest.TestCase):
 
     def test_a_reply_larger_than_the_limit_exits_3(self):
         # Row 80: for a call with no argument, at most RESULT_LIMIT bytes of
-        # stdout are accepted (one byte more is read, to detect it); a reply
-        # of exactly that size is accepted and one byte more is refused.
+        # stdout are accepted (1 byte more is read, to detect it); a reply
+        # of exactly that size is accepted and 1 byte more is refused.
         # Row 100: a reply that reaches the output cap, 65538 bytes here,
         # stops there and is refused naming the cap; what the child then
         # prints about its refused write is relayed after it.
@@ -2384,7 +2384,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertEqual(gate.RESULT_LIMIT, 65536)
         for label, output, expected in (
             ("70000 bytes of spaces before a valid reply", b" " * 70000 + valid, "capped"),
-            ("a valid reply one byte over the limit", padded + b" ", None),
+            ("a valid reply 1 byte over the limit", padded + b" ", None),
             ("a valid reply of exactly the limit", padded, ("value", CURRENT)),
         ):
             with self.subTest(label):
@@ -2565,7 +2565,7 @@ class ConditionalPassTest(unittest.TestCase):
         sha = "is not a 64 character lower-case SHA-256"
         for label, version, checksum, report in (
             ("an empty checksum block", CURRENT, "", f"the displayed checksum '' {sha}"),
-            ("a checksum one digit short", CURRENT, short, f"the displayed checksum {short!r} {sha}"),
+            ("a checksum 1 digit short", CURRENT, short, f"the displayed checksum {short!r} {sha}"),
             ("a version that starts with a dot", "." + CURRENT, ZIP_SUM,
              "the verify page does not state which version its checksum belongs to"),
         ):
@@ -2601,7 +2601,7 @@ class ConditionalPassTest(unittest.TestCase):
              f"the displayed checksum {ZIP_SUM.upper()!r} {sha}"),
             ("a checksum with a digit of another script", stated + block.format(other_script),
              f"the displayed checksum {other_script!r} {sha}"),
-            ("a checksum one digit too long", stated + block.format(ZIP_SUM + "0"),
+            ("a checksum 1 digit too long", stated + block.format(ZIP_SUM + "0"),
              f"the displayed checksum {ZIP_SUM + '0'!r} {sha}"),
         ]
         for sentence in (
@@ -2634,7 +2634,7 @@ class ConditionalPassTest(unittest.TestCase):
                     with self.assertRaises(Probed) as caught:
                         gate.main()
                 self.assertEqual((str(caught.exception), out.getvalue(), err.getvalue()), (f"v{version}", "", ""))
-        # A version of one, two or four parts, or with an empty part, is in
+        # A version of 1, 2 or 4 parts, or with an empty part, is in
         # the shipped form, so the gate reads its release status and reports
         # it, with no release, as a version that is not the current one.
         for version in ("7", "0.9.1", "1.0", "1.0.14.1", "1..14", "1.0.", "1234.0.100"):
@@ -2701,9 +2701,9 @@ class ConditionalPassTest(unittest.TestCase):
                 self.assertEqual((digest, err.getvalue()), (ZIP_SUM, ""))
 
     def test_a_manifest_ending_in_a_blank_line_is_not_one_line(self):
-        # The final newline ends the one line, but a second newline starts a
+        # The final newline ends the 1 line, but a second newline starts a
         # second, empty one, so a manifest ending in a blank line is not
-        # exactly one line and is unverifiable, before its form is read.
+        # exactly 1 line and is unverifiable, before its form is read.
         def manifest(*args, check=True):
             self.fake_download(*args, check=check)
             target = Path(args[args.index("--dir") + 1])
@@ -2717,7 +2717,7 @@ class ConditionalPassTest(unittest.TestCase):
         with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as stop:
             gate.published_digest(f"v{AHEAD}", f"cleanlanguage-{AHEAD}.zip", f"cleanlanguage-{AHEAD}.zip.sha256")
         self.assertEqual(stop.exception.code, 2)
-        self.assertEqual(err.getvalue(), self.CV + f"cleanlanguage-{AHEAD}.zip.sha256 is not exactly one line\n")
+        self.assertEqual(err.getvalue(), self.CV + f"cleanlanguage-{AHEAD}.zip.sha256 is not exactly 1 line\n")
 
     def test_a_manifest_digest_one_digit_short_is_unverifiable(self):
         # The digest of the manifest has exactly 64 hex digits; 1 digit short
@@ -3388,7 +3388,7 @@ class ConditionalPassTest(unittest.TestCase):
         padded = valid + b" " * (limit - len(valid))
         for label, output, expected in (
             ("a reply of exactly the bound", padded, (("value", None), "")),
-            ("a reply one byte over the bound", padded + b" ", None),
+            ("a reply 1 byte over the bound", padded + b" ", None),
         ):
             with self.subTest(label):
                 self.fake_extractor(forging({"extract": output}))
@@ -3937,7 +3937,7 @@ class ConditionalPassTest(unittest.TestCase):
         real_temporary_file = tempfile.TemporaryFile
         for label, output, expected in (
             ("a reply of exactly the bound", padded, (("value", None), "")),
-            ("a reply one byte over the bound", padded + b" ",
+            ("a reply 1 byte over the bound", padded + b" ",
              (("exit", 3), self.unavailable(f"printed more than {limit} bytes", "extract") + "\n")),
         ):
             with self.subTest(label):
@@ -3991,7 +3991,7 @@ class ConditionalPassTest(unittest.TestCase):
     def recorded_sizes(self):
         """Within the block, each temporary file the gate makes records its
         size in bytes as it closes, keyed by the order the gate made it in
-        (0 stdin, 1 stdout, 2 stderr for one child)."""
+        (0 stdin, 1 stdout, 2 stderr for 1 child)."""
         real_temporary_file = tempfile.TemporaryFile
         sizes = {}
         made = []
@@ -4043,7 +4043,7 @@ class ConditionalPassTest(unittest.TestCase):
 
     def test_each_file_the_child_writes_ends_at_the_cap_under_ordinary_writes(self):
         # Row 100: while the child runs, an ordinary write cannot grow a file
-        # it writes past the cap, one byte past the larger read bound, so
+        # it writes past the cap, 1 byte past the larger read bound, so
         # each file this child writes 1 MiB to ends at the cap. A stdout or
         # stderr whose final size reached the cap exits 3 naming the cap,
         # before the exit code and the reply are read. Stdin is bounded by
@@ -4205,8 +4205,8 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertEqual(result, (("value", None), ""))
 
     def test_the_cap_is_one_byte_past_the_larger_read_bound_or_a_lower_inherited_limit(self):
-        # Row 100: the cap is one byte past the larger of limit + 1 and
-        # STDERR_LIMIT, so a reply one byte over the bound is still refused
+        # Row 100: the cap is 1 byte past the larger of limit + 1 and
+        # STDERR_LIMIT, so a reply 1 byte over the bound is still refused
         # as too long (see test_the_output_bounds_follow_the_limits_of_the_gate),
         # and a finite inherited file size limit below it, soft or hard, is
         # the cap instead: a lower soft limit the caller set is kept rather
@@ -4407,6 +4407,27 @@ class ConditionalPassTest(unittest.TestCase):
             code, out, err = self.main_reports()
             self.assertEqual(code, 2, (out, err))
             self.assertIn(f"{self.CV}could not download {manifest} / SHA256SUMS from v{CURRENT}: HTTP 404\n", err)
+
+    def test_published_state_a_hosted_version_mismatch_is_reported_before_a_failed_download(self):
+        # The committed SHA256SUMS names a version other than the release the verify page names, and the download of
+        # the published plugin assets fails: the mismatch, a local check, is still reported before the stop (exit 2).
+        manifest = f"cleanlanguage-plugin-{CURRENT}.zip.sha256"
+        self.published_state_page()
+        self.host_plugin(AHEAD)
+
+        def failing(*args, check=True):
+            if "SHA256SUMS" in args:
+                raise subprocess.CalledProcessError(1, ["gh", *args], "", "HTTP 404\n")
+            return self.fake_download(*args, check=check)
+
+        gate.gh = failing
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 2, (out, err))
+        self.assertIn("Hosted plugin inconsistency found:\n", out)
+        self.assertEqual(out.split("Hosted plugin inconsistency found:\n", 1)[1],
+                         f"  - site/downloads/SHA256SUMS names the plugin zip of version {AHEAD}, but the verify page "
+                         f"names release v{CURRENT}\n")
+        self.assertIn(f"{self.CV}could not download {manifest} / SHA256SUMS from v{CURRENT}: HTTP 404\n", err)
 
     def test_unhosted_state_makes_no_plugin_side_call(self):
         self.published_state_page()
@@ -4638,6 +4659,55 @@ class ConditionalPassTest(unittest.TestCase):
         code, out, err = self.main_reports()
         self.assertEqual(code, 3, (out, err))
         self.assertIn("check-release-checksum-live: site/downloads is a symbolic link, not a folder\n", err)
+
+    def test_a_regular_file_at_site_downloads_or_site_exits_3_as_not_a_folder(self):
+        # A regular file where site/downloads or site/ belongs is neither a folder nor a symbolic link: the gate
+        # refuses it (exit 3), naming the entry, and never reads it as the unhosted state.
+        with self.subTest("site/downloads"):
+            self.pre_tag_hosting()
+            shutil.rmtree(gate.DOWNLOADS)
+            gate.DOWNLOADS.write_bytes(b"not a folder\n")
+            code, out, err = self.main_reports()
+            self.assertEqual(code, 3, (out, err))
+            self.assertIn("check-release-checksum-live: site/downloads is not a folder\n", err)
+        with self.subTest("site"):
+            gate.DOWNLOADS.unlink(missing_ok=True)
+            self.pre_tag_hosting()
+            shutil.rmtree(gate.DOWNLOADS)
+            (gate.REPO_ROOT / "site").write_bytes(b"not a folder\n")
+            gate.DOWNLOADS = gate.REPO_ROOT / "site/downloads"
+            code, out, err = self.main_reports()
+            self.assertEqual(code, 3, (out, err))
+            self.assertIn("check-release-checksum-live: site is not a folder\n", err)
+
+    def test_a_site_downloads_whose_lstat_fails_exits_3_naming_the_error(self):
+        # site/ cannot be searched, so the lstat of site/downloads fails with a permission error: the gate refuses it
+        # (exit 3), naming site/downloads and the error, and never reads it as the unhosted state.
+        self.pre_tag_hosting()
+        site = gate.REPO_ROOT / "site"
+        site.mkdir()
+        shutil.move(str(gate.DOWNLOADS), str(site / "downloads"))
+        gate.DOWNLOADS = site / "downloads"
+        site.chmod(0o000)
+        try:
+            code, out, err = self.main_reports()
+        finally:
+            site.chmod(0o755)
+        self.assertEqual(code, 3, (out, err))
+        self.assertIn("check-release-checksum-live: site/downloads could not be read: PermissionError: ", err)
+
+    def test_a_downloads_folder_outside_the_tree_is_read_through_its_own_lstat(self):
+        # A site/downloads path outside the tree, as a test may set: only that folder itself is read with lstat, and
+        # a real folder there passes, so the gate reads the hosted plugin side and reaches the same result.
+        self.pre_tag_hosting()
+        outside = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, outside)
+        code, out, err = self.main_reports()
+        shutil.move(str(gate.DOWNLOADS), str(outside / "downloads"))
+        gate.DOWNLOADS = outside / "downloads"
+        moved = self.main_reports()
+        self.assertEqual(code, 0, (out, err))
+        self.assertEqual(moved, (code, out, err))
 
     def test_a_required_file_that_is_a_symbolic_link_exits_3(self):
         # The verify page, site/_redirects, SKILL.md and the hosted plugin zip are each read only as a regular file:
@@ -4998,7 +5068,7 @@ class ModuleLoadTest(unittest.TestCase):
         for label, output, reason in (
             ("a bare day", b"2026-11-15\n", no_result),
             ("an object then text", valid + b"\njunk\n", no_result),
-            ("two objects", valid + b"\n" + valid + b"\n", no_result),
+            ("2 objects", valid + b"\n" + valid + b"\n", no_result),
             ("a byte that is not ASCII", valid[:-1] + b', "x": "\xc3\xa9"}\n', no_result),
             ("nothing at all", b"", no_result),
             ("nesting too deep to parse", b"[" * 60000, no_result),
@@ -5094,7 +5164,7 @@ class ModuleLoadTest(unittest.TestCase):
         # gate waits ends the gate by SIGINT, with no report and none of its
         # exit codes, after the gate has killed the child. The probe sleeps
         # first, so the gate is already waiting. The probe signals its parent
-        # only when one argument of that parent resolves to the gate copy that
+        # only when 1 argument of that parent resolves to the gate copy that
         # run_with_extractor started, and otherwise loads as the real
         # extractor, so on a gate that runs extractor code in its own process,
         # whose parent is this test runner, the test fails instead of
@@ -5177,7 +5247,7 @@ class ModuleLoadTest(unittest.TestCase):
         # With gh absent the release status cannot be read (2); the
         # Released line is then checked offline.
         self.assertEqual(code, 2, err)
-        # The probe and the offline extract each make three temporary files.
+        # The probe and the offline extract each make 3 temporary files.
         self.assertGreaterEqual(len(made), 6, made)
         self.assertEqual(stray, [], f"temporary files made outside the test directory: {stray}")
 
@@ -5383,7 +5453,7 @@ class CorrectiveRemedyTest(unittest.TestCase):
 
 
 class SharedPlaceholderRuleTest(unittest.TestCase):
-    """The rule of the verify page is one rule in 2 copies: this gate and check-release-links.py carry
+    """The rule of the verify page is 1 rule in 2 copies: this gate and check-release-links.py carry
     download_block_problems and what it reads verbatim, so the 2 gates cannot accept different pages."""
 
     def test_the_two_gates_carry_the_same_rule(self):
@@ -5592,7 +5662,7 @@ class WholePageTest(unittest.TestCase):
             self.page.write_text(page, encoding="utf-8")
 
     def test_a_staged_draft_names_promotion_as_the_remedy(self):
-        # With a draft staged under /draft/ and one nav label changed, tools/build-site.py
+        # With a draft staged under /draft/ and 1 nav label changed, tools/build-site.py
         # writes only site/draft/, so the correct live page is not the render; the gate exits 3, says so and names
         # promotion, and still refuses a wrong live page. Without a draft, it still says to run tools/build-site.py.
         rendered = (f"is not the page tools/build-site.py renders for version {self.version} and that checksum from "

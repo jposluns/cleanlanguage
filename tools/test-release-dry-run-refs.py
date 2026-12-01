@@ -348,7 +348,7 @@ hook folder given as GIT_CONFIG_COUNT entries (the environment form of git -c), 
 committer dates, and DRY_DATE fixed; a ref case's run also has REF_CASE_HOOKS, the folder of its
 writes. Every git and bash process that the test starts itself is bounded by a timeout, runs in a
 session of its own, and is killed with its process group when it ends or times out. A process that
-one of those starts, such as a git call of the script or the bash of a case's writes, has no
+1 of those starts, such as a git call of the script or the bash of a case's writes, has no
 session or timeout of its own: it runs in that process group, unless it leaves it, and is killed
 with it.
 
@@ -1310,7 +1310,7 @@ class FailClosedCases(unittest.TestCase):
     def assert_ends_at(self, folder: Path, failing, partners: tuple = ()) -> None:
         """The run did no work after the event that failed it, the first event that the wrappers in
         folder recorded for which failing is true: every later event is a git call that holds the text
-        of one of partners, the calls that run in the same pipeline as the failing one, or of the exit
+        of 1 of partners, the calls that run in the same pipeline as the failing one, or of the exit
         cleanup's git worktree remove, so no later step, no tool and no other python3 run."""
         recorded = events(folder)
         index = next((number for number, event in enumerate(recorded) if failing(event)), None)
@@ -2154,7 +2154,7 @@ class ConfiguredProgramCases(unittest.TestCase):
             # it, after the options of git_off, with the GIT_ATTR_SOURCE that it runs with: the first 3,
             # before the attribute and filter settings exist, and the check that git refuses a
             # GIT_ATTR_SOURCE that names no tree. Each is exempt from the other settings only in that form
-            # and only once, so a later run in that form, or a repeat of one of them, must run with them.
+            # and only once, so a later run in that form, or a repeat of 1 of them, must run with them.
             git_off = ["--no-pager", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
             exempt = {("config", "--name-only", "--get-regexp", "^filter\\."): None,
                       ("rev-parse", "--git-path", "info/attributes"): None,

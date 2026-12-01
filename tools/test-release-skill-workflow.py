@@ -40,7 +40,7 @@ workflow itself: the variables the runner sets, the job ``env:`` keys, the
 step ``env:`` keys (their expressions resolved from the test inputs), and the
 values earlier steps wrote to ``GITHUB_ENV``. The test supplies no step
 variable of its own, and it asserts that every variable a step script reads is
-declared by one of those sources, so deleting a declaration goes red. 1
+declared by 1 of those sources, so deleting a declaration goes red. 1
 chained test runs the determine, package and publish steps in sequence,
 carrying ``GITHUB_ENV`` forward.
 
@@ -51,7 +51,7 @@ the ``env:`` key set of the job and of every modelled step; no step or job
 result depends on the precedence the runner gives the 2, which these tests
 do not model); no step other than the validate and determine steps naming
 ``GITHUB_ENV`` in any form, and every mention in those 2 being a write in
-the one form the harness reads; no step naming ``GITHUB_PATH``; no duplicate
+the 1 form the harness reads; no step naming ``GITHUB_PATH``; no duplicate
 mapping key anywhere in the file (``safe_load`` would otherwise keep the last
 silently); and no read of the repository immutable-releases setting, which the
 workflow token cannot read, so the publication readback is the only
@@ -70,7 +70,7 @@ published. The
 ImmutableReleaseTest cases pin that behaviour and the wording of every
 published-release refusal, and a structural check names any return of an
 asset upload, of a clobbering call other than the verification download, of
-the old step name or the old republish wording, and any change to the one
+the old step name or the old republish wording, and any change to the 1
 readback per success path. Residual: the wording check is a list of known
 strings, so a new wording that offers a republish in other words is not
 caught; the behavioural cases are the guard that does not depend on wording.
@@ -221,7 +221,7 @@ GITHUB_ENV_WRITES = {
     PUBLISH: {"VERSION", "RELEASE_DATED", "RELEASE_DATE"},
 }
 
-# The only steps that may write GITHUB_ENV, and the one form of write the
+# The only steps that may write GITHUB_ENV, and the 1 form of write the
 # harness reads. Every mention of GITHUB_ENV in those steps must be such a
 # write; any mention in any other step fails, whatever its form.
 GITHUB_ENV_WRITERS = (VALIDATE, DETERMINE)
@@ -1128,7 +1128,7 @@ def immutability_claims(text: str) -> list[str]:
 
 
 def ignore_lookup_failure(script: str) -> str:
-    """The mutant that appends || true to the one tag lookup in a step."""
+    """The mutant that appends || true to the 1 tag lookup in a step."""
     lookup = [l for l in script.splitlines() if l.strip().startswith("remote_tag_sha=\"$(" + VCS + " ls-remote ")]
     assert len(lookup) == 1, lookup
     return script.replace(lookup[0], lookup[0] + " || true", 1)
@@ -1386,7 +1386,7 @@ OLDER_TAG_ECHO = "echo \"${OLDER_TAG_ADVICE}\" >" + chr(38) + "2"
 TAG_GONE_ADVICE = ("The tag <tag> is no longer on origin, so no dispatch can select it as the run ref to"
                    " verify the published release; cut a corrective new version.")
 TAG_GONE_ECHO = "echo \"${TAG_GONE_ADVICE//<tag>/${RELEASE_TAG}}\" >" + chr(38) + "2"
-# Row 88: the one note every corrective-version remedy a run can reach for
+# Row 88: the 1 note every corrective-version remedy a run can reach for
 # an older release prints after it. Declared once in the job env, printed by
 # both steps only through SUPERSEDED_ECHO, and repeated verbatim at the end
 # of the force input description, as OLDER_TAG_ADVICE is. It is conditional
@@ -2896,8 +2896,8 @@ class ImmutableReleaseTest(WorkflowStepTest):
                     "SKILL.md", "release-skill.yml", "a/b", "--json"):
             with self.subTest(probe=bad):
                 self.assertIsNotNone(ADVICE_NAMES_A_PROCEDURE.search(bad))
-        # Each stated condition, in the one source and in the
-        # verbatim repeat; the 2 steps print the one source (above).
+        # Each stated condition, in the 1 source and in the
+        # verbatim repeat; the 2 steps print the 1 source (above).
         description = WF.data.get("on", WF.data.get(True))["workflow_dispatch"]["inputs"]["force"]["description"]
         for condition in ADVICE_CONDITIONS:
             with self.subTest(condition=condition):
@@ -3602,9 +3602,9 @@ class MutationTest(unittest.TestCase):
         self.assertNamed(wf, "declares env keys", "not the pinned note")
 
 
-# Row 59: the one API path every probe and readback names.
+# Row 59: the 1 API path every probe and readback names.
 RELEASE_PATH = "repos/jposluns/cleanlanguage/releases/tags/v1.0.15"
-# The one tag every gh release subcommand names, and the shape of any tag.
+# The 1 tag every gh release subcommand names, and the shape of any tag.
 PINNED_TAG = "v1.0.15"
 TAG_LIKE = re.compile(r"v[0-9]+[.][0-9]+[.][0-9]+")
 

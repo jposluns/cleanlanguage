@@ -20,7 +20,7 @@ Sources
   generated ones at ``site/`` (``static_files``), the family footer order, and
   the pages allowed to link the Disclosure and Licence pages.
 - ``.baseline/pin.toml``: the baseline version (for the ``?v=`` asset tokens)
-  and the pinned file list, the one source of both (``tools/copy-baseline.py``
+  and the pinned file list, the 1 source of both (``tools/copy-baseline.py``
   writes it, ``tools/check-baseline-pin.py`` checks the copied files). Only the
   keys under ``assets/baseline/`` are served; the pinned build tool
   ``.baseline/check_palette.py`` is not, so no link may resolve to it.
@@ -168,7 +168,7 @@ case-sensitive, in the text the parser reads, which it reads in upper case,
 as a browser shows it, where the stylesheets show text so: in an element that
 a selector of ``UPPERCASE_SELECTORS`` matches (the rules that set
 ``text-transform: uppercase`` in the stylesheets the pages load, such as
-``.lbl`` and ``th``) unless one of ``RESET_SELECTORS`` (the rules that set it
+``.lbl`` and ``th``) unless 1 of ``RESET_SELECTORS`` (the rules that set it
 back to ``none``, such as ``.lbl.file``) of higher specificity does, and in
 the elements inside it that neither matches; there the label counts in any
 letter case. The text is joined across elements, with
@@ -295,7 +295,7 @@ header, nor precede it in the body other than the skip link, and a change to
 covers neither the head nor anything after ``header.mast``, which only the
 parsed reading checks (and, on the landing page, the About block pin), and it
 is only as right as ``MAST_BLOCK``, ``SKIP_LINK`` and ``SCHEME_SWITCH``: a
-change to one of them made together with the same change to the generator
+change to 1 of them made together with the same change to the generator
 passes. The About block pin is only as right as ``ABOUT_BLOCK`` and
 ``about_line()``, from which the generator both writes and checks the block,
 so a change to either alone passes it; ``tools/test-build-site.py`` reads the
@@ -313,7 +313,7 @@ Python's parser reads it, and that parser and a browser tokenize some markup
 differently (comment openers such as ``<!-->``, a CDATA section, a noscript
 element's text with scripting on, a script's escape states). So each page
 source, as ``with_about()`` reads it with its tokens and
-rail written in, is held to a small grammar on which the two agree
+rail written in, is held to a small grammar on which the 2 agree
 (``SOURCE_TOKEN``), and anything outside it is refused, wherever it sits:
 
 - text holds no ``<`` (it writes ``&lt;``), so a ``<`` begins only a start
@@ -327,7 +327,7 @@ rail written in, is held to a small grammar on which the two agree
 - a start tag names an element of ``SOURCE_ELEMENTS`` (in any letter case),
   the elements the committed sources use as ``with_about()`` reads them, and
   no ``noscript`` starts inside a ``noscript``;
-- each attribute name is one of ``SOURCE_ATTRIBUTES`` (in any letter case),
+- each attribute name is 1 of ``SOURCE_ATTRIBUTES`` (in any letter case),
   the names the committed sources use as ``with_about()`` reads them;
 - an end tag names an element of ``SOURCE_ELEMENTS`` (in any letter case), so
   no source carries ``</br>``;
@@ -337,7 +337,7 @@ rail written in, is held to a small grammar on which the two agree
   section, no processing instruction and no DOCTYPE (each of these elements is
   also outside ``SOURCE_ELEMENTS``, and is refused with its own message).
 
-Why the two then agree: outside raw text, foreign content and the constructs
+Why the 2 then agree: outside raw text, foreign content and the constructs
 refused above, a browser's tokenizer stays in its data state, where it ends
 text only at ``<``, reads ``<`` and a letter as a tag, ``</`` and a letter as
 an end tag and ``<!--`` as a comment; a tag then ends at the first ``>``
@@ -547,7 +547,7 @@ the browser keeps where written; so each start tag inserts its element as a
 child of the same current element, and each end tag, which the parser
 requires to close its current element, closes the same one in a browser. No
 element is then closed early, so no formatting element is left to be
-reopened with its attributes elsewhere. The two read the same tree, and so
+reopened with its attributes elsewhere. The 2 read the same tree, and so
 the same ancestors, hiding attributes and first summary for every element.
 The tree rules read the source alone, which the generator writes inside
 ``main`` and a ``div`` with no ``p``, ``li``, heading, ``a``, ``button`` or
@@ -555,7 +555,7 @@ table part open around it, on a page with a DOCTYPE, so no quirks-mode rule
 applies. ``noscript`` is the exception the grammar names: a browser with
 scripting on reads its content as text, which the rules read as not
 rendered (with scripting off, a browser reads it as elements, as the parser
-does, and the label rule reads it so too). One difference remains that
+does, and the label rule reads it so too). 1 difference remains that
 places no element elsewhere: a browser drops a line feed that is the next
 token after a ``pre`` start tag. The placement pins read it as a browser
 does (``PageScan`` leaves it out of what they read, so a ``button.copy``
@@ -1060,7 +1060,7 @@ def sum_tokens(version: str, checksum: str, sum_url: str) -> dict:
             "<p>Compare the value your computer prints with the published checksum shown in step 1. Letter case does "
             "not matter: PowerShell prints the hash in upper case, while the published value is lower case, so compare "
             "the letters and digits and ignore the case. A match means your copy matches the published release.</p>\n"
-            "<p>If the two differ, delete the file, download it again, and check once more. If the values still differ "
+            "<p>If the 2 differ, delete the file, download it again, and check once more. If the values still differ "
             "after a fresh download, do not install the file and "
             f"{external('https://github.com/jposluns/cleanlanguage/issues', 'report it on GitHub')}.</p>\n"
         ),
@@ -1294,7 +1294,7 @@ def render_examples(root: Path, commentary: dict) -> tuple[str, int]:
 
 
 def load_pin(root: Path) -> tuple[str, set[str]]:
-    """The baseline version and the pinned paths from .baseline/pin.toml, the one source of both."""
+    """The baseline version and the pinned paths from .baseline/pin.toml, the 1 source of both."""
     try:
         pin = tomllib.loads(read_text(root, Path(".baseline/pin.toml")))
     except tomllib.TOMLDecodeError as error:
@@ -2703,7 +2703,7 @@ def validate(page_html: str, page: dict, config: dict, base: str) -> PageScan:
     # the block each have exactly the ancestors ABOUT_ANCESTORS as the parser reads the page, so no element wraps
     # either. The block's ancestors are then the region's, the value paragraph's outermost 4: none is an element of
     # INERT_TAGS, and none hides the block, since none hides the value paragraph. The block holds no element of
-    # INERT_TAGS, and the only elements in it that hide are its dot spans (aria-hidden="true") and the two notices
+    # INERT_TAGS, and the only elements in it that hide are its dot spans (aria-hidden="true") and the 2 notices
     # NEW_TAB writes in its row (span.vh, "(opens in a new tab)"). The block's row is then the only parsed element
     # whose classes include about. On any other page, no such element appears, inside an element of INERT_TAGS or
     # not. The page's text, and its text that shows in both readings (PageScan.labels()), with scripting on and off

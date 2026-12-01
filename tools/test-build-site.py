@@ -1306,7 +1306,7 @@ SOURCE_REFUSALS = [
     ("the value paragraph holding only U+2800", value_content("&#x2800;"), VALUE_PIN_RULE),
     ("the value paragraph with U+2800 before a hidden span around its whole content",
         wrap_value_content("&#x2800;<span hidden>", "</span>"), VALUE_PIN_RULE),
-    ("one word of the value paragraph outside a hidden span", wrap_value_content("Rules <span hidden>", "</span>"),
+    ("1 word of the value paragraph outside a hidden span", wrap_value_content("Rules <span hidden>", "</span>"),
         VALUE_PIN_RULE),
     ("a class attribute on the value paragraph's link", lambda root: edit(
         root, HOME, '<a href="{{base}}license/">free', '<a href="{{base}}license/" class="x">free'), VALUE_PIN_RULE),
@@ -2116,7 +2116,7 @@ def check_about_block(failures: list[str]) -> int:
             block_rule),
         ("a second exact row after the block", [(block, block + '<p class="about">x</p>')], block_rule),
         # A decoy p.value region authorized the boundary while any value paragraph's region could; now only the
-        # page's one p.value may.
+        # page's 1 p.value may.
         ("the block moved after a decoy p.value region in the hero", [(block, ""), (hero, hero + decoy + block)],
             block_rule),
         ("a decoy p.value region directly before the block", [(block, decoy + block)], block_rule),
@@ -2184,7 +2184,7 @@ def check_about_block(failures: list[str]) -> int:
             [(VALUE, VALUE + "<details><summary>"), (end, end_in("</summary></details>"))], value_rule),
         ("the value paragraph holding only invisible characters", [(VALUE + content, VALUE + INVISIBLE)], value_rule),
         ("the value paragraph holding only U+2800", [(VALUE + content, VALUE + "&#x2800;")], value_rule),
-        ("one word of the value paragraph outside a hidden span",
+        ("1 word of the value paragraph outside a hidden span",
             [(VALUE, VALUE + "Rules <span hidden>"), (end, end_in("</span>"))], value_rule),
         ("a value paragraph of 1 word", [(VALUE + content, VALUE + "Rules")], None),
         # Whitespace a browser shows as a space, currency and math symbols and an em with no attribute
@@ -3065,6 +3065,26 @@ def check_release_near_placeholder(failures: list[str]) -> int:
     return len(cases)
 
 
+def check_release_version_mismatch(failures: list[str]) -> int:
+    """load_release() refuses a release whose version is not the SKILL.md version, with the whole message a user
+    sees: the version of each file and the tool that sets them together."""
+    generator = load_module(GENERATOR)
+    expected = generator.skill_version(REPO_ROOT)
+    version = "9.8.7" if expected != "9.8.7" else "9.8.8"
+    release = {"version": version, "tag": f"v{version}", "checksum": "1234abcd" * 8}
+    whole = (f"site-src/release.json names version {version}, but SKILL.md says {expected}; run "
+             "tools/set-release-links.py for the release, never edit one without the other")
+    try:
+        generator.load_release(REPO_ROOT, release)
+    except generator.BuildError as error:
+        if str(error) != whole:
+            failures.append(f"release version mismatch: refused with {str(error)!r}, expected {whole!r}")
+        return 1
+    failures.append(f"release version mismatch: version {version} against SKILL.md {expected} accepted, expected the "
+                    "refusal")
+    return 1
+
+
 # The pattern of the text <!--> or <!--->, the same as RAW_SHORT_COMMENT, which check 9 of tools/check-inline-code.py
 # uses. TODO 255 records that the earlier <!--> case of check_disclosure_states() pins Python 3.14.4's HTMLParser
 # reading of <!--> and fails under Python 3.14.7. That earlier case had the test page of the <!--> case below and
@@ -3127,8 +3147,8 @@ def disclosure_d4_section(text: str) -> str | None:
 def check_disclosure_states(failures: list[str]) -> int:
     """Each of the generator's CHECKSUM_PENDING_NOTE and CHECKSUM_PUBLISHED_PHRASE appears in its own state's rendering
     of sum_tokens() and in D-4's own text in site-src/pages/disclosure.html, as disclosure_d4_section() reads it. Both
-    tests are containment of the text, so each passes wherever the phrase is written in one run, whatever the sentence
-    around it says; in D-4, a phrase that the page source does not write character for character in one run fails, even
+    tests are containment of the text, so each passes wherever the phrase is written in 1 run, whatever the sentence
+    around it says; in D-4, a phrase that the page source does not write character for character in 1 run fails, even
     where the rendered sentence reads the same: for example, with a line break, a tab or 2 spaces in place of a space,
     with a tag or a comment inside it, or with a character written as a character reference. The test needs each phrase
     in D-4 only once, so it binds no sentence that restates a phrase in other words, and no quotation of a phrase while
@@ -3286,7 +3306,7 @@ PIN_CHECKSUM = "0123456789abcdef" * 4
 PIN_DATE = "2000-01-02"
 VERIFY_PAGE_PIN = {
     "placeholder": "8d07b3e5fabc9efedff2fa449322b604a3cce274110fbf383ac2d3eabf8887c6",
-    "published": "5a1197e156cb8d5f8fee89521d350099442f3e778908320d5926116f59e72a29",
+    "published": "9b6511bab3849cfe7ac61930a60efc91ddb9a85d4054c2951c61a79f59919365",
 }
 SITE_CSS_PIN = None
 PIN_PROCEDURE = ("if the change is intended, follow the update procedure at VERIFY_PAGE_PIN in tools/test-build-site.py: "
@@ -3456,7 +3476,7 @@ def check_verify_page_pin(failures: list[str]) -> int:
 # rendering of the same state with the stand-in values replaced. The pin and this comparison render the verify page
 # for 4 sets of release values and date: the stand-in release in each state at PIN_DATE, the committed state at the
 # committed dates, and, in check_committed_render(), the committed version with the checksum "a" * 64 and the verify
-# page's modified date 2099-12-31. A generator change that renders differently for one of these sets fails here; one
+# page's modified date 2099-12-31. A generator change that renders differently for 1 of these sets fails here; one
 # that renders differently only for other sets passes the pin and this comparison, until the committed release.json
 # and the verify page's modified date become a set it renders differently for.
 def committed_render_problems(module, root: Path) -> list[str]:
@@ -3646,6 +3666,63 @@ def check_downloads_links(failures: list[str]) -> int:
                     failures.append(f"downloads link '{kind}' {' '.join(args) or 'build'}: exit {result.returncode}, "
                                     f"expected 3 naming site/downloads; stderr {result.stderr!r}")
     return ran
+
+
+def check_absent_input_folders(failures: list[str]) -> int:
+    """An input whose folder is absent (.baseline removed), or whose folder lies under a --root that is a regular
+    file, is left by the folder check to the read of the file: --check exits 3 with the file read's own report,
+    naming the file and its error, not a report that names the folder."""
+    ran = 0
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        shutil.rmtree(root / ".baseline")
+        result = run(root, "--check")
+        ran += 1
+        path = root.resolve() / ".baseline" / "pin.toml"
+        expected = f"build-site: .baseline/pin.toml could not be read: [Errno 2] No such file or directory: '{path}'\n"
+        if result.returncode != 3 or result.stderr != expected:
+            failures.append(f"absent input folder: --check exit {result.returncode}, expected 3 with {expected!r}; "
+                            f"stderr {result.stderr!r}")
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch) / "root"
+        root.write_text("not a folder\n", encoding="utf-8")
+        result = run(root, "--check")
+        ran += 1
+        path = root.resolve() / "site-src" / "site.json"
+        expected = f"build-site: site-src/site.json could not be read: [Errno 20] Not a directory: '{path}'\n"
+        if result.returncode != 3 or result.stderr != expected:
+            failures.append(f"root that is a file: --check exit {result.returncode}, expected 3 with {expected!r}; "
+                            f"stderr {result.stderr!r}")
+    return ran
+
+
+def check_unsearchable_input_folder(failures: list[str]) -> int:
+    """A folder of an input whose lstat fails other than as absent (cleanlanguage/skills, in a cleanlanguage folder
+    that cannot be searched) stops --check with exit 3 and a report naming that folder and its error, not a
+    traceback. A folder that this test cannot make unsearchable, as when it runs as root, fails the case rather than
+    skipping it."""
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        parent = root / "cleanlanguage"
+        parent.chmod(0)
+        try:
+            try:
+                os.lstat(parent / "skills")
+            except PermissionError:
+                pass
+            else:
+                failures.append("unsearchable input folder: cleanlanguage/skills is still readable after chmod 0 "
+                                "(running as root?)")
+                return 1
+            result = run(root, "--check")
+        finally:
+            parent.chmod(0o755)
+        path = root.resolve() / "cleanlanguage" / "skills"
+        expected = f"build-site: cleanlanguage/skills could not be read: [Errno 13] Permission denied: '{path}'\n"
+        if result.returncode != 3 or result.stderr != expected:
+            failures.append(f"unsearchable input folder: --check exit {result.returncode}, expected 3 with "
+                            f"{expected!r}; stderr {result.stderr!r}")
+    return 1
 
 
 def check_hosted_static_missing(failures: list[str]) -> int:
@@ -4323,12 +4400,15 @@ def main() -> int:
     ran += check_release_flip(failures)
     ran += check_release_placeholder(failures)
     ran += check_release_near_placeholder(failures)
+    ran += check_release_version_mismatch(failures)
     ran += check_disclosure_states(failures)
     ran += check_verify_page_pin(failures)
     ran += check_committed_render(failures)
     ran += check_check_mode(failures)
     ran += check_output_links(failures)
     ran += check_downloads_links(failures)
+    ran += check_absent_input_folders(failures)
+    ran += check_unsearchable_input_folder(failures)
     ran += check_hosted_static_missing(failures)
     ran += check_promotion_build(failures)
     if failures:

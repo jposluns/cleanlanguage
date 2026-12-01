@@ -124,7 +124,7 @@ jobs:
           # release (HTTP 200: a re-run) keeps its first publication day, so
           # the expected date is the UTC day of its published_at, interpreted
           # only by the release_day_from_published_at op of the release-date
-          # extractor, the one place that states the assumption about that
+          # extractor, the 1 place that states the assumption about that
           # field. Any other status fails closed. The packager compares this
           # date with the Released line at HEAD. This probe duplicates the one
           # in the publish step on purpose (1 purpose each), and the publish
@@ -293,7 +293,9 @@ jobs:
           }
           refuse_publish_window() {
             echo "Refusing to publish ${RELEASE_TAG}: its Released line (${RELEASE_DATE}) would not name the UTC day the release is published (see the reason above). No release was created." >&2
-            echo "The tag ${RELEASE_TAG} may already be on origin at ${built_commit}: a tag push started this run, or a dispatch pushed it before this check. To recover, first land a commit on main that re-stamps the Released line (and the renderings) for the UTC day you will publish on, then do one of these:" >&2
+            echo "The tag ${RELEASE_TAG} may already be on origin at ${built_commit}: a tag push started this run," \
+              "or a dispatch pushed it before this check. To recover, first land a commit on main that re-stamps" \
+              "the Released line (and the renderings) for the UTC day you will publish on, then do 1 of these:" >&2
             echo "  - delete the remote tag (git push origin --delete refs/tags/${RELEASE_TAG}) and release again, either by pushing ${RELEASE_TAG} at the new commit or by dispatching this workflow from main with tag ${RELEASE_TAG};" >&2
             echo "  - or dispatch this workflow from main with tag ${RELEASE_TAG} and the force input; with no published release, force only moves the unpublished tag to the new commit." >&2
             exit 1

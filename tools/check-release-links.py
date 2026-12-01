@@ -34,7 +34,7 @@ What it verifies
    2 well-formed lines naming 1 version (the pre-tag window), since check 9
    holds that line to the version the file names; in every other state, and
    for every other file, the scan is as above.
-7. ``site-src/release.json``, the one source of every version string the
+7. ``site-src/release.json``, the 1 source of every version string the
    generated pages show, names the same version, the tag ``v<version>``, and a
    well-formed checksum that is the zero placeholder or not close to it: a
    checksum other than the placeholder with 56 or more of its 64 digits 0
@@ -907,7 +907,7 @@ def download_block(version: str, checksum: str) -> str:
 
 
 def download_block_problems(text: str, block: str, redirects: str) -> list[str]:
-    """The rule of the verify page in either state, one problem for each part ``text`` breaks: it carries
+    """The rule of the verify page in either state, 1 problem for each part ``text`` breaks: it carries
     ``block``, the download block tools/build-site.py renders for that state (download_block), exactly once and
     byte for byte, as a start tag that the parsed page opens inside exactly the elements that build() writes
     around it (BLOCK_ANCESTORS), in a page with 1 html and 1 body start tag; and no other part of the page,

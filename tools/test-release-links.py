@@ -1469,6 +1469,45 @@ class WriterTest(unittest.TestCase):
                       f"one, so SHA256SUMS names this release\n", err)
         self.assertEqual(self.tree_bytes(), before)
 
+    def test_an_omitted_plugin_checksum_once_published_is_refused_while_the_sums_gives_another_skill_digest(self):
+        # The committed SHA256SUMS names this run's version, but its skill line gives a digest other than the run's
+        # published --checksum: with no --plugin-checksum the kept skill line would still fail the release-link gate,
+        # so the run is refused (exit 2) on the digest alone, naming --plugin-checksum, and writes nothing.
+        plugin = self.host_zip(self.next)
+        name = f"cleanlanguage-plugin-{self.next}.zip"
+        sums = f"{'b' * 64}  cleanlanguage-{self.next}.zip\n{plugin}  {name}\n"
+        (self.root / "site/downloads/SHA256SUMS").write_text(sums, encoding="utf-8")
+        before = self.tree_bytes()
+        code, err = self.write_links("a" * 64)
+        self.assertEqual(code, 2, err)
+        self.assertEqual(err,
+                         f"set-release-links: site/downloads/SHA256SUMS names the skill zip of version {self.next} "
+                         f"with the digest {'b' * 64}, but this run publishes version {self.next} with the checksum "
+                         f"{'a' * 64}; pass the published release checksum (--checksum) and, when a plugin zip is "
+                         f"hosted, --plugin-checksum with the published plugin zip committed and the previous "
+                         f"version's zip removed, in 1 pass, with the plugin zip of v{self.next} under "
+                         f"site/downloads/ as the published one, so SHA256SUMS names this release\n")
+        self.assertEqual(self.tree_bytes(), before)
+
+    def test_an_omitted_plugin_checksum_once_published_is_refused_while_the_sums_names_an_older_version_only(self):
+        # The skill line of the committed SHA256SUMS gives the run's published --checksum but names the older
+        # version: with no --plugin-checksum the run is refused (exit 2) on the version alone, and writes nothing.
+        plugin = self.host_zip(self.current)
+        name = f"cleanlanguage-plugin-{self.current}.zip"
+        sums = f"{'a' * 64}  cleanlanguage-{self.current}.zip\n{plugin}  {name}\n"
+        (self.root / "site/downloads/SHA256SUMS").write_text(sums, encoding="utf-8")
+        before = self.tree_bytes()
+        code, err = self.write_links("a" * 64)
+        self.assertEqual(code, 2, err)
+        self.assertEqual(err,
+                         f"set-release-links: site/downloads/SHA256SUMS names the skill zip of version {self.current} "
+                         f"with the digest {'a' * 64}, but this run publishes version {self.next} with the checksum "
+                         f"{'a' * 64}; pass the published release checksum (--checksum) and, when a plugin zip is "
+                         f"hosted, --plugin-checksum with the published plugin zip committed and the previous "
+                         f"version's zip removed, in 1 pass, with the plugin zip of v{self.next} under "
+                         f"site/downloads/ as the published one, so SHA256SUMS names this release\n")
+        self.assertEqual(self.tree_bytes(), before)
+
     def gate_exit(self) -> int:
         """Run check-release-links.py against the copy, returning its exit code, a refusal (exit 3) included."""
         try:
@@ -1578,6 +1617,41 @@ class WriterTest(unittest.TestCase):
         self.assertIn("set-release-links: site/downloads/SHA256SUMS could not be written: its folder site/downloads "
                       "cannot take a new file", err)
         self.assertEqual(after, before)
+
+    def test_an_existing_output_in_a_folder_that_cannot_take_a_new_entry_is_written(self):
+        # site-src cannot take a new entry, but its outputs already exist and can be written: the check before any
+        # write passes them, so the run exits 0 and writes every planned output, site-src/release.json included.
+        if os.geteuid() == 0:
+            self.skipTest("a read-only folder does not stop a write by root")
+        planned = writer.rewrite(self.next, "v" + self.next, "a" * 64, "2026-11-04")
+        folder = self.root / "site-src"
+        folder.chmod(0o555)
+        try:
+            code, err = self.write_links("a" * 64)
+        finally:
+            folder.chmod(0o755)
+        self.assertEqual((code, err), (0, ""))
+        for path, data in planned.items():
+            self.assertEqual(path.read_bytes(), data if isinstance(data, bytes) else data.encode("utf-8"), path)
+        self.assertEqual(json.loads((self.root / "site-src/release.json").read_text(encoding="utf-8")),
+                         {"version": self.next, "tag": "v" + self.next, "checksum": "a" * 64})
+
+    def test_a_downloads_folder_whose_listing_fails_refuses_the_run(self):
+        # site/downloads can be searched but not listed: the run is refused (exit 2) where it lists the plugin
+        # entries, naming site/downloads and the error, and no file of the tree changes.
+        if os.geteuid() == 0:
+            self.skipTest("a folder without read permission can still be listed by root")
+        downloads = self.root / "site/downloads"
+        before = self.tree_bytes()
+        downloads.chmod(0o311)
+        try:
+            code, err = self.write_links("a" * 64)
+        finally:
+            downloads.chmod(0o755)
+        self.assertEqual(code, 2, err)
+        self.assertEqual(err, f"set-release-links: site/downloads could not be read: [Errno 13] Permission denied: "
+                              f"'{downloads}'\n")
+        self.assertEqual(self.tree_bytes(), before)
 
     def test_a_plugin_zip_other_than_the_hosted_one_refuses_a_check_mode_run(self):
         # In --check mode as in a write, a plugin zip under site/downloads/ other than the one the run leaves hosted

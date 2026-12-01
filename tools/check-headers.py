@@ -13,7 +13,7 @@ What it verifies
 ----------------
 
 1. The file reads as UTF-8 with no byte order mark, and its lines break only
-   at a line feed; one carriage return before a line feed is ignored, and a
+   at a line feed; 1 carriage return before a line feed is ignored, and a
    carriage return at the end of the file, with no line feed after it, counts
    as a lone carriage return. A line that holds any other control character (a
    tab or a lone carriage return included), a Unicode line or paragraph
@@ -21,7 +21,7 @@ What it verifies
    (U+0020) fails closed (exit 3), naming the line. A line that starts in the
    first column is a ``#`` comment or a URL pattern, and a URL pattern is a
    path that starts with ``/`` or an absolute URL that starts with
-   ``https://``, with no space in it. A header line is indented by one or more
+   ``https://``, with no space in it. A header line is indented by 1 or more
    ASCII spaces, sits under a URL pattern and has the form ``Name: value`` or
    ``! Name``, where the name is an HTTP token (RFC 9110 ``tchar`` characters
    only) and only ASCII spaces may follow the colon. A header name never starts
@@ -114,7 +114,7 @@ only fail closed.
 
 Exit codes:
   0  every check passes
-  1  one or more checks fail; each problem is listed
+  1  1 or more checks fail; each problem is listed
   3  site/_headers could not be read, is not a regular file (a symbolic link
      included) or holds a malformed line, or site/downloads/ is there but is
      not a folder (a symbolic link included), could not be listed or holds
@@ -198,7 +198,7 @@ def die(message: str) -> None:
 def split_lines(text: str) -> list[tuple[int, str]]:
     """Split at line feeds only and return (line number, line) pairs.
 
-    One carriage return before a line feed is removed. A carriage return at the
+    1 carriage return before a line feed is removed. A carriage return at the
     end of the text, with no line feed after it, stays and fails closed. Any
     other control character, a Unicode line or paragraph separator, a byte order
     mark, or any whitespace other than the ASCII space fails closed, naming the
@@ -213,7 +213,7 @@ def split_lines(text: str) -> list[tuple[int, str]]:
             code = f"U+{ord(char):04X}"
             if unicodedata.category(char) == "Cc":
                 die(f"site/_headers line {number}: holds the control character {code}; "
-                    "a line may end only in a line feed, with at most one carriage return before it")
+                    "no control character may appear but 1 carriage return right before a line feed")
             if char in ("\u2028", "\u2029"):
                 die(f"site/_headers line {number}: holds the Unicode line or paragraph separator "
                     f"{code}; lines break only at a line feed")
@@ -397,7 +397,7 @@ def check(entries: list[tuple[int, str, str, str, str | None]], hosted: set[str]
                 continue  # the exact /draft/* rule of check 5
             problems.append(
                 f"line {number}: {pattern} {'sets' if kind == 'set' else 'detaches'} {found}; "
-                f"only one set line in the {ALL_PATHS} rule may name it."
+                f"only 1 set line in the {ALL_PATHS} rule may name it."
             )
     return problems
 

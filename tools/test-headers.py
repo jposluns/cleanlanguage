@@ -173,20 +173,20 @@ class HeadersGateTest(unittest.TestCase):
         for name in ONCE:
             with self.subTest(name=name):
                 lines = GOOD_LINES + [f"  {name}: SAMEORIGIN"]
-                self.expect_fail(lines, f"/sitemap.xml sets {name}; only one set line")
+                self.expect_fail(lines, f"/sitemap.xml sets {name}; only 1 set line")
 
     def test_each_once_header_detached_in_another_rule_fails(self):
         for name in ONCE:
             with self.subTest(name=name):
                 lines = GOOD_LINES + [f"  ! {name}"]
-                self.expect_fail(lines, f"/sitemap.xml detaches {name}; only one set line")
+                self.expect_fail(lines, f"/sitemap.xml detaches {name}; only 1 set line")
 
     def test_each_once_header_detached_in_all_paths_rule_fails(self):
         for name in ONCE:
             with self.subTest(name=name):
                 lines = list(GOOD_LINES)
                 lines.insert(5, f"  ! {name}")
-                self.expect_fail(lines, f"line 6: /* detaches {name}; only one set line")
+                self.expect_fail(lines, f"line 6: /* detaches {name}; only 1 set line")
                 _, text = self.run_gate(lines)
                 self.assertNotIn(f"sets {name} 2 times", text)
 
@@ -405,8 +405,8 @@ class HeadersGateTest(unittest.TestCase):
                 self.assertEqual(
                     text,
                     f"check-headers: site/_headers line {number}: holds the control character "
-                    "U+000D; a line may end only in a line feed, with at most one carriage "
-                    "return before it\n")
+                    "U+000D; no control character may appear but 1 carriage return right "
+                    "before a line feed\n")
 
     def test_no_final_line_feed_passes(self):
         code, text = self.run_bytes("\n".join(GOOD_LINES).encode("utf-8"))
@@ -526,7 +526,7 @@ class DraftRuleTest(unittest.TestCase):
             with self.subTest(pattern=pattern):
                 lines = list(DRAFT_LINES)
                 lines[1] = pattern
-                self.expect_fail(self.with_draft(lines), f"{pattern} detaches Content-Security-Policy; only one set line")
+                self.expect_fail(self.with_draft(lines), f"{pattern} detaches Content-Security-Policy; only 1 set line")
 
     def test_noindex_detached_under_draft_fails(self):
         # The review's mutant M9.
@@ -658,8 +658,8 @@ class OwnedRulesTest(unittest.TestCase):
 
     def test_a_rule_with_an_extra_or_missing_line_or_order_fails(self):
         self.host(PLUGIN, "SHA256SUMS")
-        # The extra line sets X-Download-Options, a header no check but check 7 refuses: not one of the 4 headers of
-        # check 2, not one of the 3 of check 4 and not X-Robots-Tag, so check 7's message is the only problem.
+        # The extra line sets X-Download-Options, a header no check but check 7 refuses: not 1 of the 4 headers of
+        # check 2, not 1 of the 3 of check 4 and not X-Robots-Tag, so check 7's message is the only problem.
         with self.subTest(extra="X-Download-Options"):
             code, text = self.run_gate(GOOD_LINES + PLUGIN_LINES + ["  X-Download-Options: noopen"] + SUMS_LINES)
             first = len(GOOD_LINES) + 3
@@ -731,6 +731,19 @@ class OwnedRulesTest(unittest.TestCase):
                     site.unlink()
                 self.assertEqual(code, 3, out.getvalue() + err.getvalue())
                 self.assertIn("check-headers: site could not be read: it is not a folder", err.getvalue())
+
+    def test_a_missing_site_fails_closed_as_unreadable(self):
+        # With no site/ at all, the lstat of site/ fails: the gate refuses (exit 3), naming site and the error, and
+        # never ends in a traceback.
+        gate.HEADERS = Path(self._tmp.name) / "no-site" / "_headers"
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = gate.main()
+            except SystemExit as stop:
+                code = stop.code
+        self.assertEqual(code, 3, out.getvalue() + err.getvalue())
+        self.assertIn("check-headers: site could not be read: [Errno 2] No such file or directory", err.getvalue())
 
 
 if __name__ == "__main__":

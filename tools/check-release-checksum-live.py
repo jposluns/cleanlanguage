@@ -95,7 +95,7 @@ Behaviour:
     it should write. A change to ``site-src/pages/verify.html``, to the
     generator code that renders the page, or to what its head loads, made in
     the sources and regenerated, is refused above, before any release is
-    read, only when it fails one of the checks above, such as the check that
+    read, only when it fails 1 of the checks above, such as the check that
     the page carries the not-yet-published note or a checksum element and the
     sentence that names its version (which deleting ``{{release.sum_block}}``
     from ``site-src/pages/verify.html`` fails) or the rule above
@@ -125,7 +125,7 @@ Behaviour:
     ``tools/check-release-links.py`` names the
     stylesheet and script files the page loads and the gate that pins each.
   - If the release ``vX`` for that version is not published yet, the pass is
-    conditional. The site is ahead of the release in the one state this gate
+    conditional. The site is ahead of the release in the 1 state this gate
     passes only when it names the current skill version (``Version:`` in
     ``cleanlanguage/skills/cleanlanguage/SKILL.md``), the page carries the
     not-yet-published note, and the tag ``vX`` does not exist yet, which is the
@@ -148,7 +148,7 @@ Behaviour:
     more severe code wins. When the release status of the version the site
     names cannot be read, or is neither 200 nor 404, and SKILL.md names a
     different version, the release-date check below probes the release SKILL.md
-    names instead. One broken state stays invisible to this check: a bump that
+    names instead. 1 broken state stays invisible to this check: a bump that
     updated both the verify page and SKILL.md but whose tag was never pushed is
     indistinguishable from the pre-tag window by repository state alone.
   - If the release exists, downloads the version-named zip and its ``.sha256``,
@@ -197,18 +197,21 @@ Behaviour:
     committed hosted zip to hash to it, and the committed ``SHA256SUMS`` to be
     byte-equal to the published one.
     A published asset the gate cannot download or read, or that is malformed,
-    stops only this comparison. In the published state the release assets are
-    downloaded before the local checks of the committed file, so a stop of the
-    download leaves a local problem, such as a version mismatch, unreported.
+    stops only this comparison. Every local check of the committed
+    ``SHA256SUMS`` and hosted zip runs before the download, so a problem it
+    finds is reported before any stop of the download.
     Like the verify page, these are files of the
     checked-out commit; the gate fetches no page of the site. Each folder on
     the path of a file read under ``site/`` (``site/`` and ``site/downloads/``)
     is read with lstat first: a symbolic link there, also a broken one, or an
     entry that is not a folder exits 3, so a link at ``site/downloads`` is never
     read as the unhosted state; only an absent ``site/downloads/`` is.
-    Scope against check 9: a 2nd plugin zip under ``site/downloads/`` and the
-    plugin latest line of ``site/_redirects`` are held by check 9
-    (``tools/check-release-links.py``), not by this gate.
+    Scope against check 9: in the pre-tag and published states, a 2nd plugin
+    zip under ``site/downloads/`` and the plugin latest line of
+    ``site/_redirects`` are held by check 9 (``tools/check-release-links.py``),
+    not by this gate; in the unhosted state this gate fails any committed
+    ``cleanlanguage-plugin*`` file under ``site/downloads/`` and any line of
+    ``site/_redirects`` naming ``cleanlanguage-plugin``.
 
 Requires the ``gh`` CLI and, in CI, ``GH_TOKEN`` with ``contents: read``.
 
@@ -302,10 +305,10 @@ for up to CHILD_TIMEOUT_SECONDS and then, after a kill, for up to
 REAP_GRACE_SECONDS more before it reaps the child, so these waits can hold
 the gate for up to their sum on each call (the residual below is outside
 these bounds). The gate takes a result from a child only when the child
-exits 0 and prints exactly one JSON object that matches the contract, and
+exits 0 and prints exactly 1 JSON object that matches the contract, and
 it reads only a bounded part of what the child prints (see RESULT_LIMIT).
-While the child runs, an ordinary write cannot grow any one file it writes
-past its cap: output_cap(limit) bytes, one byte past the larger read bound,
+While the child runs, an ordinary write cannot grow any 1 file it writes
+past its cap: output_cap(limit) bytes, 1 byte past the larger read bound,
 or a lower file size limit the caller set, soft or hard (applied_cap). The
 cap is RLIMIT_FSIZE, set in the child before exec as both its soft and its
 hard limit, so a child without CAP_SYS_RESOURCE, and any process it starts
@@ -339,7 +342,7 @@ group, by any means, can outlive the gate.
 Separation is not a sandbox. The child runs with the uid, filesystem, and
 network of the gate, so extractor code can do whatever that uid can do,
 including writing files, reaching the network, and signalling the gate.
-While the child runs, its ordinary writes cannot grow any one file past its
+While the child runs, its ordinary writes cannot grow any 1 file past its
 cap, except as the residuals above state, but the child can still reserve
 disk blocks past the end of a file, create any number of files and write
 to each up to the cap, and use CPU and memory. A signal
@@ -422,13 +425,13 @@ SHA256 = re.compile(r"^[0-9a-f]{64}$")
 SKILL_VERSION = re.compile(r"^Version:[ \t]*([0-9]+\.[0-9]+\.[0-9]+)[ \t]*$", re.M)
 VERSION_LINE = re.compile(r"^Version:[^\n]*", re.M)
 
-# The one shared strict Released-line extractor (item 26), run as a separate
+# The 1 shared strict Released-line extractor (item 26), run as a separate
 # python3 -I child with a JSON request and reply (see run_release_date_child)
 # so this gate applies the same grammar, the same baseline, and the same single
 # published_at interpretation as every other caller.
 RELEASE_DATE_TOOL = Path(__file__).resolve().parent / "skill-release-date.py"
 
-# Row 80: the bounds on one extractor child. CHILD_TIMEOUT_SECONDS applies to
+# Row 80: the bounds on 1 extractor child. CHILD_TIMEOUT_SECONDS applies to
 # each child separately (see the module docstring); on a timeout the gate
 # kills the process group of the child where it can, and exits 3. After a
 # kill, the gate waits at most REAP_GRACE_SECONDS to see the child end before
@@ -438,7 +441,7 @@ RELEASE_DATE_TOOL = Path(__file__).resolve().parent / "skill-release-date.py"
 # RESULT_LIMIT bytes plus ECHO_BYTES_PER_CHARACTER bytes for each character of
 # the request argument, so a longer stdout is refused and the memory a reply
 # takes stays bounded by the request the gate already holds.
-# ECHO_BYTES_PER_CHARACTER is the most bytes one character can take through
+# ECHO_BYTES_PER_CHARACTER is the most bytes 1 character can take through
 # repr and then ASCII JSON (a printable character outside the basic plane
 # becomes a surrogate pair of 2 \uXXXX escapes, 12 bytes); the allowance is
 # there so that a malformed message that echoes the argument keeps its verdict
@@ -503,12 +506,12 @@ class ReleaseDateMalformed(Exception):
 
 
 class _RepeatedKey(Exception):
-    """A JSON object in a reply names one key more than once."""
+    """A JSON object in a reply names 1 key more than once."""
 
 
 def _object_without_repeated_keys(pairs: list) -> dict:
     """Build a JSON object from its ``pairs``, refusing a repeated key, so
-    a reply is never read with the last of two values winning."""
+    a reply is never read with the last of 2 values winning."""
     keys = [key for key, _ in pairs]
     if len(set(keys)) != len(keys):
         raise _RepeatedKey()
@@ -575,9 +578,9 @@ def _kill_group(proc: subprocess.Popen, ended: bool) -> str | None:
 
 def output_cap(limit: int) -> int:
     """The size limit, in bytes, on each file the child writes, under
-    ordinary writes: one byte past the larger of the two read bounds
+    ordinary writes: 1 byte past the larger of the 2 read bounds
     (``limit + 1`` bytes of stdout and STDERR_LIMIT bytes of stderr), so a
-    reply one byte too long is still read and refused as too long. An
+    reply 1 byte too long is still read and refused as too long. An
     ordinary write cannot extend a file past the cap. For what the cap
     does not bound, see the residuals in the module docstring."""
     return max(limit + 1, STDERR_LIMIT) + 1
@@ -630,7 +633,7 @@ def run_release_date_child(op: str, arg: str | None = None) -> dict:
     exits 3.
 
     This function returns only a reply from a child that exits 0 and whose
-    stdout, within the bound (see RESULT_LIMIT), is exactly one ASCII JSON
+    stdout, within the bound (see RESULT_LIMIT), is exactly 1 ASCII JSON
     object, with no key repeated, that matches the contract. When it does
     not return, it exits 3 as unavailable, naming the reason and relaying at
     most STDERR_LIMIT bytes of the child stderr, or an exception passes
@@ -913,9 +916,9 @@ def api_status(path: str, what: str) -> int:
         cannot_verify("the gh CLI is not available")
     except (OSError, UnicodeError) as error:
         cannot_verify(f"could not read {what}: {error!r}")
-    # A status is three ASCII digits that end the line or are followed by a
+    # A status is 3 ASCII digits that end the line or are followed by a
     # space ("HTTP/2.0 404 Not Found"), so int never reads a digit of another
-    # script and a longer number is never cut to its first three digits.
+    # script and a longer number is never cut to its first 3 digits.
     codes = re.findall(r"^HTTP/[0-9.]+ ([0-9]{3})(?: |$)", proc.stdout + "\n" + proc.stderr, re.M)
     if not codes:
         cannot_verify(f"could not read {what} (gh exit {proc.returncode})")
@@ -1187,14 +1190,14 @@ def published_digest(tag: str, zip_name: str, manifest_name: str) -> str:
             if not present:
                 cannot_verify(f"release {tag} is missing {zip_name} or {manifest_name}")
 
-        # The manifest must be exactly one line: a 64-hex digest, two spaces, and
+        # The manifest must be exactly 1 line: a 64-hex digest, 2 spaces, and
         # the expected basename. A crafted path inside it cannot redirect the check.
         try:
             lines = manifest_path.read_text(encoding="utf-8").splitlines()
         except (OSError, UnicodeError) as error:
             cannot_verify(f"could not read {manifest_name} from {tag}: {error!r}")
         if len(lines) != 1:
-            cannot_verify(f"{manifest_name} is not exactly one line")
+            cannot_verify(f"{manifest_name} is not exactly 1 line")
         claimed = lines[0].split("  ")[0]
         if not SHA256.match(claimed) or lines[0] != f"{claimed}  {zip_name}":
             cannot_verify(f"{manifest_name} is not '<digest>  {zip_name}'")
@@ -1254,10 +1257,11 @@ def check_plugin_side(version: str, redirects: str, pending: bool) -> int:
     not-yet-published note) with no gh call, and the published state against the plugin ``.sha256`` and
     ``SHA256SUMS`` of release ``v<version>``, which the caller has found published. Returns 0, or 1 after reporting
     each problem; exits 2 or 3 as die and cannot_verify do, after reporting each problem found before the stop
-    (UNREPORTED_PLUGIN_PROBLEMS), as plugin_side_code does before it returns 2 for an uncaught read error. In the
-    published state the release assets are downloaded before the local checks of the committed file, so a stop of
-    the download leaves a local problem, such as a version mismatch, unreported. A 2nd plugin zip and the plugin
-    latest line are held by check 9 (tools/check-release-links.py), not here."""
+    (UNREPORTED_PLUGIN_PROBLEMS), as plugin_side_code does before it returns 2 for an uncaught read error. Every
+    local check of SHA256SUMS and the hosted zip in site/downloads runs before the download, so a problem it finds is
+    reported before any stop of the download. In the pre-tag and published states, a 2nd plugin zip and the plugin
+    latest line are held by check 9 (tools/check-release-links.py), not here; in the unhosted state this gate fails
+    any committed plugin file or plugin line."""
     # site/ and site/downloads/ are read with lstat first: a symbolic link there, also a broken one, exits 3 and is
     # never read as the unhosted state; only a site/downloads/ that does not exist is.
     try:
@@ -1322,11 +1326,11 @@ def check_plugin_side(version: str, redirects: str, pending: bool) -> int:
             else:
                 # The published state: the committed plugin side is held to the release the site names.
                 tag = f"v{version}"
-                published, published_sums = published_plugin_assets(tag, version)
-                manifest_name = f"cleanlanguage-plugin-{version}.zip.sha256"
                 if hosted != version:
                     problems.append(f"site/downloads/SHA256SUMS names the plugin zip of version {hosted}, but the "
                                     f"verify page names release {tag}")
+                published, published_sums = published_plugin_assets(tag, version)
+                manifest_name = f"cleanlanguage-plugin-{version}.zip.sha256"
                 if plugin_sum != published:
                     problems.append(f"the plugin line of site/downloads/SHA256SUMS gives {plugin_sum}, but the "
                                     f"published {manifest_name} gives {published}")
@@ -1497,7 +1501,7 @@ def download_block(version: str, checksum: str) -> str:
 
 
 def download_block_problems(text: str, block: str, redirects: str) -> list[str]:
-    """The rule of the verify page in either state, one problem for each part ``text`` breaks: it carries
+    """The rule of the verify page in either state, 1 problem for each part ``text`` breaks: it carries
     ``block``, the download block tools/build-site.py renders for that state (download_block), exactly once and
     byte for byte, as a start tag that the parsed page opens inside exactly the elements that build() writes
     around it (BLOCK_ANCESTORS), in a page with 1 html and 1 body start tag; and no other part of the page,
