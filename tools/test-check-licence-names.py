@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Tests for tools/check-licence-names.py, the licence-name gate.
 
-Each case outside RepeatedText, TextRules and Startup, below, builds a throwaway git repository in
-a temporary folder (git init and git add; no commit and no identity are needed, since the gate
-reads the index and the work tree). The repository
+Each case outside RepeatedText, TextRules and Startup, below, builds a throwaway git repository
+(git init and git add; no commit and no identity are needed, since the gate reads the index and the
+work tree) in the folder that the sentence below on GIT_CEILING_DIRECTORIES states. The repository
 holds the gate's 3 files: a copy of the gate and of this test from this test's own folder, and an
 allowlist with 1 row, README.md, 1, keep, CC BY-SA 4.0, for README.md, whose 1 matching line holds
-that marker. Wherever a case runs the gate, it runs as a separate process, python3 -I, with
---root, but in 1 case, which runs it without --root; in 1 case it runs through a python3 -I
-launcher that first removes os.O_NOFOLLOW, and in 4, the 4 cases below that change the gate's process
-alone, through another python3 -I launcher. The gate, git and the probe process of the 10 cases below
-that call the gate's file reader each run in the temporary folder and get an environment built from fixed
-values alone, so no variable of the caller's environment, such as XDG_CONFIG_HOME, HOME or a
+that marker. Wherever a case runs the gate, it runs as a separate process, python3 -I, directly and
+with --root, but in the case of the list of controls of their own, below, that runs it without --root,
+and in the launcher cases that follow the stand-in cases, below. The gate, git and the probe process of
+the 10 cases below that call the gate's file reader each run in the working folder that the sentence
+below on GIT_CEILING_DIRECTORIES states and get an environment built from fixed values alone, so no
+variable of the caller's environment, such as XDG_CONFIG_HOME, HOME or a
 variable whose name starts with GIT_, is passed on to them: PATH, as the rule of PATH below says;
 HOME, an empty folder in the temporary folder; the git
 configuration of the machine and of the user left out (GIT_CONFIG_NOSYSTEM=1 and
@@ -20,7 +20,7 @@ search for a repository stopped at the folder that the sentence below on GIT_CEI
 takes no template (--template=), so no hook, exclude file or description of a template reaches
 the repository. The caller's environment is read for 3 things only. The tests build settings
 from 2 of them: where git is, whose folder the rule of PATH below uses, and where Python's tempfile makes
-the temporary folder, which holds the repository; the list of fixed values above gives the folder of HOME. The third
+the temporary folder; the list of fixed values above gives the folder of HOME. The third
 is the locale (LANG, LANGUAGE and each variable whose name starts with LC_), which python3 -I does
 not ignore. The suite, run as a script, replaces it: unless it already runs so, it starts itself
 again as python3 -I with an -X option for the mode and with each variable in the list of the locale above replaced,
@@ -39,9 +39,9 @@ each in a temporary folder of its own:
 1, run as python3 -I -X utf8=0, gets LC_ALL=C alone, under which, on Linux, Python writes file
 names in ASCII; the other gets LANG=C.UTF-8 alone, a UTF-8 locale that is not the C locale. The
 case requires each to exit 0, which each does only when the suite starts itself again. The 40 that
-the third case of TextRules starts each run the suite as a script, in 1 temporary folder that holds
-3 copies of the tracked squash message and a FIFO, and get an environment of 1 variable alone, the
-locale that the description of the third case of TextRules, below, names. Run as a script, the
+the third case of TextRules starts each run the suite as a script, in the folder and under the locale
+that the description of the third case of TextRules, below, names, and get an environment of 1
+variable alone, the locale. Run as a script, the
 suite exits 5 with 1 last line of its own on standard error when it runs no test, as the third case of
 TextRules requires of 1 of its 40 runs, with the status and the line written out in the case. Each
 stand-in git of each case below that gives the gate a stand-in git, and each probe process, records the
@@ -54,10 +54,10 @@ folder of the git found on the caller's PATH, made an absolute path, and each di
 Repo.env with no PATH key keeps it, so the git that a case runs, the probe process and the gate,
 run directly or through a launcher, get it unless a case gives the gate another; the git that the
 gate starts gets the gate's PATH. Each dict made from Repo.env with a PATH key puts another folder
-in its place: the stand-in folder, fake-git in the temporary folder, for the gate of each case
-below that gives the gate a stand-in git, which says what that folder holds, and for that stand-in
-git; and the folder no-commands in the temporary folder, an empty folder, for the gate of the 2
-cases in which git cannot run. The process of the case for a git found through a relative PATH
+in its place: the stand-in folder, fake-git in the temporary folder, for the gate and the stand-in git
+of each stand-in case, below; and the folder no-commands in the temporary folder, an empty folder, for
+the gate of the 2 cases in which git cannot run. The description of the stand-in cases, below, says
+what the stand-in folder holds. The process of the case for a git found through a relative PATH
 entry gets the PATH that the case below that loads the test file in a python3 -I process states.
 Each run of the suite that the case for the locale or the third case of TextRules starts gets an
 environment with no PATH key, and so no PATH; the 2 runs of the case for the locale, above, and the
@@ -159,7 +159,7 @@ above a folder at depth 2 and a file out of the work tree, each just after the g
 again while the gate reads the file; 1 removes os.O_DIRECTORY, with a file and then a FIFO as the
 root; and 1 makes the change into the root folder fail before git starts, as on a root folder of
 mode 0600 that the gate can open and git cannot enter.
-A case for a file whose mode the runner can still read after chmod 000, as root can, is
+A case for a file that the runner can still read after chmod 000, as root can, is
 skipped and says so.
 
 3 cases, in RepeatedText, build no repository and run no gate; they read texts from the work tree
