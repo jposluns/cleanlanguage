@@ -11,8 +11,11 @@ mark or whitespace other than the ASCII space; a carriage return at the end of
 the file with no line feed after it; a trailing space; an indented URL or path;
 a first-column line that is not a URL pattern, such as a header written without
 its indent; a header name that is not an HTTP token; invalid UTF-8; and an
-unreadable file. The last test runs the gate on the repository's own
-``site/_headers``. The tests run offline with the standard library.
+unreadable file. The test of HeadersGateTest that runs the gate on the
+repository's own ``site/_headers`` comes last in that class. OwnedRulesTest
+pins check 7 in both directions, each owned rule required while its file is
+hosted under ``site/downloads/`` and refused while it is not, and the state
+with nothing hosted. The tests run offline with the standard library.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -170,20 +174,20 @@ class HeadersGateTest(unittest.TestCase):
         for name in ONCE:
             with self.subTest(name=name):
                 lines = GOOD_LINES + [f"  {name}: SAMEORIGIN"]
-                self.expect_fail(lines, f"/sitemap.xml sets {name}; only one set line")
+                self.expect_fail(lines, f"/sitemap.xml sets {name}; only 1 set line")
 
     def test_each_once_header_detached_in_another_rule_fails(self):
         for name in ONCE:
             with self.subTest(name=name):
                 lines = GOOD_LINES + [f"  ! {name}"]
-                self.expect_fail(lines, f"/sitemap.xml detaches {name}; only one set line")
+                self.expect_fail(lines, f"/sitemap.xml detaches {name}; only 1 set line")
 
     def test_each_once_header_detached_in_all_paths_rule_fails(self):
         for name in ONCE:
             with self.subTest(name=name):
                 lines = list(GOOD_LINES)
                 lines.insert(5, f"  ! {name}")
-                self.expect_fail(lines, f"line 6: /* detaches {name}; only one set line")
+                self.expect_fail(lines, f"line 6: /* detaches {name}; only 1 set line")
                 _, text = self.run_gate(lines)
                 self.assertNotIn(f"sets {name} 2 times", text)
 
@@ -228,6 +232,19 @@ class HeadersGateTest(unittest.TestCase):
                 gate.main()
         self.assertEqual(stop.exception.code, 3)
         self.assertIn("could not be read", err.getvalue())
+
+    def test_a_linked_headers_file_fails_closed(self):
+        # A site/_headers that is a symbolic link to a valid file elsewhere is refused (exit 3), never read through.
+        target = Path(self._tmp.name) / "elsewhere" / "_headers"
+        target.parent.mkdir()
+        target.write_bytes(("\n".join(GOOD_LINES) + "\n").encode("utf-8"))
+        gate.HEADERS.symlink_to(target)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as stop:
+                gate.main()
+        self.assertEqual(stop.exception.code, 3, out.getvalue() + err.getvalue())
+        self.assertIn("check-headers: site/_headers could not be read: it is not a regular file", err.getvalue())
 
     def test_line_breaks_only_at_line_feed(self):
         for sep in ("\f", "\v", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"):
@@ -389,8 +406,8 @@ class HeadersGateTest(unittest.TestCase):
                 self.assertEqual(
                     text,
                     f"check-headers: site/_headers line {number}: holds the control character "
-                    "U+000D; a line may end only in a line feed, with at most one carriage "
-                    "return before it\n")
+                    "U+000D; no control character may appear but 1 carriage return right "
+                    "before a line feed\n")
 
     def test_no_final_line_feed_passes(self):
         code, text = self.run_bytes("\n".join(GOOD_LINES).encode("utf-8"))
@@ -510,7 +527,7 @@ class DraftRuleTest(unittest.TestCase):
             with self.subTest(pattern=pattern):
                 lines = list(DRAFT_LINES)
                 lines[1] = pattern
-                self.expect_fail(self.with_draft(lines), f"{pattern} detaches Content-Security-Policy; only one set line")
+                self.expect_fail(self.with_draft(lines), f"{pattern} detaches Content-Security-Policy; only 1 set line")
 
     def test_noindex_detached_under_draft_fails(self):
         # The review's mutant M9.
@@ -553,6 +570,204 @@ class DraftRuleTest(unittest.TestCase):
         csp = next(line for line in GOOD_LINES if "Content-Security-Policy" in line)
         lines = [line for line in GOOD_LINES if line != csp] + DRAFT_LINES
         self.expect_fail(lines, "the /* rule sets Content-Security-Policy 0 times")
+
+
+PLUGIN = "cleanlanguage-plugin-1.0.15.zip"
+PLUGIN_LINES = [
+    "",
+    f"/downloads/{PLUGIN}",
+    "  Content-Type: application/zip",
+    f'  Content-Disposition: attachment; filename="{PLUGIN}"',
+    "  X-Robots-Tag: noindex",
+    "  Cache-Control: public, max-age=31536000, immutable",
+]
+SUMS_LINES = [
+    "",
+    "/downloads/SHA256SUMS",
+    "  Content-Type: text/plain; charset=utf-8",
+    "  X-Robots-Tag: noindex",
+    "  Cache-Control: public, max-age=300",
+]
+
+
+class OwnedRulesTest(unittest.TestCase):
+    """Check 7: each rule that tools/set-release-links.py owns is present, exactly, when its file is hosted under
+    site/downloads/, and absent when it is not; while nothing is hosted (the unhosted state) neither is present."""
+
+    setUp = HeadersGateTest.setUp
+    tearDown = HeadersGateTest.tearDown
+    run_gate = HeadersGateTest.run_gate
+    run_bytes = HeadersGateTest.run_bytes
+    expect_fail = HeadersGateTest.expect_fail
+
+    def host(self, *names):
+        downloads = gate.HEADERS.parent / "downloads"
+        downloads.mkdir(exist_ok=True)
+        for name in names:
+            (downloads / name).write_bytes(b"hosted\n")
+
+    def test_unhosted_state_with_no_owned_rule_passes(self):
+        self.assertFalse((gate.HEADERS.parent / "downloads").exists())
+        code, text = self.run_gate(GOOD_LINES)
+        self.assertEqual(code, 0, text)
+
+    def test_both_rules_for_both_hosted_files_pass(self):
+        self.host(PLUGIN, "SHA256SUMS")
+        code, text = self.run_gate(GOOD_LINES + PLUGIN_LINES + SUMS_LINES)
+        self.assertEqual(code, 0, text)
+
+    def test_a_hosted_file_without_its_rule_fails(self):
+        self.host(PLUGIN, "SHA256SUMS")
+        self.expect_fail(GOOD_LINES + SUMS_LINES,
+                         f"site/downloads/{PLUGIN} is hosted, but site/_headers has no /downloads/{PLUGIN} rule.")
+        self.expect_fail(GOOD_LINES + PLUGIN_LINES,
+                         "site/downloads/SHA256SUMS is hosted, but site/_headers has no /downloads/SHA256SUMS rule.")
+
+    def test_a_rule_without_its_hosted_file_fails(self):
+        # The unhosted state and the converse direction: either owned rule with nothing hosted fails, naming its
+        # pattern.
+        for lines, pattern in ((PLUGIN_LINES, f"/downloads/{PLUGIN}"), (SUMS_LINES, "/downloads/SHA256SUMS")):
+            with self.subTest(pattern=pattern):
+                self.expect_fail(GOOD_LINES + lines,
+                                 f"site/_headers has a {pattern} rule, but no such file is hosted under site/downloads/.")
+
+    def test_a_rule_for_another_version_or_a_placeholder_fails(self):
+        self.host(PLUGIN, "SHA256SUMS")
+        for pattern in ("/downloads/cleanlanguage-plugin-1.0.14.zip", "/downloads/cleanlanguage-plugin-*",
+                        "/downloads/cleanlanguage-plugin-:version.zip"):
+            with self.subTest(pattern=pattern):
+                lines = [pattern if line == f"/downloads/{PLUGIN}" else line for line in PLUGIN_LINES]
+                self.expect_fail(GOOD_LINES + lines + SUMS_LINES,
+                                 f"site/_headers has a {pattern} rule, but no such file is hosted")
+
+    def test_a_rule_with_another_line_fails(self):
+        self.host(PLUGIN, "SHA256SUMS")
+        cases = [
+            (PLUGIN_LINES, 2, "  Content-Type: application/octet-stream"),
+            (PLUGIN_LINES, 3, '  Content-Disposition: attachment; filename=":splat"'),
+            (PLUGIN_LINES, 4, "  X-Robots-Tag: all"),
+            (PLUGIN_LINES, 5, "  Cache-Control: public, max-age=300"),
+            (SUMS_LINES, 2, "  Content-Type: text/plain"),
+            (SUMS_LINES, 4, "  Cache-Control: public, max-age=31536000, immutable"),
+        ]
+        for rule, index, line in cases:
+            with self.subTest(line=line):
+                changed = list(rule)
+                changed[index] = line
+                lines = GOOD_LINES + (changed + SUMS_LINES if rule is PLUGIN_LINES else PLUGIN_LINES + changed)
+                self.expect_fail(lines, f"the {rule[1]} rule (lines ")
+
+    def test_a_rule_with_an_extra_or_missing_line_or_order_fails(self):
+        self.host(PLUGIN, "SHA256SUMS")
+        # The extra line sets X-Download-Options, a header no check but check 7 refuses: not 1 of the 4 headers of
+        # check 2, not 1 of the 3 of check 4 and not X-Robots-Tag, so check 7's message is the only problem.
+        with self.subTest(extra="X-Download-Options"):
+            code, text = self.run_gate(GOOD_LINES + PLUGIN_LINES + ["  X-Download-Options: noopen"] + SUMS_LINES)
+            first = len(GOOD_LINES) + 3
+            self.assertEqual(code, 1, text)
+            self.assertEqual(text, (
+                "site/_headers problems found:\n"
+                f"  - the /downloads/{PLUGIN} rule (lines {', '.join(str(n) for n in range(first, first + 5))}) must "
+                f"be exactly 'content-type: application/zip', 'content-disposition: attachment; filename=\"{PLUGIN}\"', "
+                "'x-robots-tag: noindex', 'cache-control: public, max-age=31536000, immutable', in that order (header "
+                "names in any case), and nothing else.\n"))
+        swapped = list(SUMS_LINES)
+        swapped[2], swapped[3] = swapped[3], swapped[2]
+        for lines in (PLUGIN_LINES[:-1] + SUMS_LINES, PLUGIN_LINES + swapped, PLUGIN_LINES + SUMS_LINES + SUMS_LINES):
+            with self.subTest(lines=lines):
+                self.expect_fail(GOOD_LINES + lines, "rule (lines ")
+
+    def test_a_hosted_name_that_is_not_a_regular_file_fails_closed(self):
+        (gate.HEADERS.parent / "downloads" / "SHA256SUMS").mkdir(parents=True)
+        self.expect_fail(GOOD_LINES, "check-headers: site/downloads/SHA256SUMS is not a regular file", code=3)
+
+    def test_a_hosted_name_held_by_a_link_or_a_fifo_fails_closed(self):
+        # Each hosted name, alone in an otherwise consistent hosted tree, made a symbolic link to a regular file of
+        # the right bytes inside the tree or a fifo: check 7 refuses it (exit 3), naming it, never following the link.
+        for name in ("SHA256SUMS", PLUGIN):
+            for kind in ("link", "fifo"):
+                with self.subTest(name=name, kind=kind):
+                    self.tearDown()
+                    self.setUp()
+                    self.host(PLUGIN, "SHA256SUMS")
+                    entry = gate.HEADERS.parent / "downloads" / name
+                    entry.unlink()
+                    if kind == "link":
+                        target = gate.HEADERS.parent / "elsewhere" / name
+                        target.parent.mkdir()
+                        target.write_bytes(b"hosted\n")
+                        entry.symlink_to(target)
+                    else:
+                        if not hasattr(os, "mkfifo"):
+                            self.skipTest("this host cannot make a fifo")
+                        os.mkfifo(entry)
+                    self.expect_fail(GOOD_LINES + PLUGIN_LINES + SUMS_LINES,
+                                     f"check-headers: site/downloads/{name} is not a regular file\n", code=3)
+
+    def test_a_linked_downloads_folder_fails_closed(self):
+        # A site/downloads that is a symbolic link to an empty folder elsewhere is refused (exit 3), never listed
+        # through the link, where a listing through it found nothing hosted and passed.
+        elsewhere = Path(self._tmp.name) / "elsewhere"
+        elsewhere.mkdir()
+        (gate.HEADERS.parent / "downloads").symlink_to(elsewhere, target_is_directory=True)
+        self.expect_fail(GOOD_LINES, "check-headers: site/downloads could not be listed: it is not a folder", code=3)
+
+    def test_a_broken_link_at_site_downloads_fails_closed(self):
+        # A site/downloads that is a symbolic link to nothing is refused (exit 3), never read as the unhosted state.
+        (gate.HEADERS.parent / "downloads").symlink_to(Path(self._tmp.name) / "missing", target_is_directory=True)
+        self.expect_fail(GOOD_LINES, "check-headers: site/downloads could not be listed: it is not a folder", code=3)
+
+    def test_a_link_at_site_downloads_to_a_consistent_outside_folder_fails_closed(self):
+        # A site/downloads that is a symbolic link to a folder outside the tree holding both hosted files, with both
+        # owned rules present, is refused (exit 3), never listed through the link.
+        elsewhere = Path(self._tmp.name) / "elsewhere"
+        elsewhere.mkdir()
+        for name in (PLUGIN, "SHA256SUMS"):
+            (elsewhere / name).write_bytes(b"hosted\n")
+        (gate.HEADERS.parent / "downloads").symlink_to(elsewhere, target_is_directory=True)
+        self.expect_fail(GOOD_LINES + PLUGIN_LINES + SUMS_LINES,
+                         "check-headers: site/downloads could not be listed: it is not a folder", code=3)
+
+    def test_a_link_at_site_itself_fails_closed(self):
+        # site/ made a symbolic link, to a consistent folder outside the tree (a passing _headers with both owned rules
+        # and both hosted files) and to a missing target: each is refused (exit 3), naming site, and nothing under it
+        # is read through the link.
+        elsewhere = Path(self._tmp.name) / "elsewhere"
+        (elsewhere / "downloads").mkdir(parents=True)
+        for name in (PLUGIN, "SHA256SUMS"):
+            (elsewhere / "downloads" / name).write_bytes(b"hosted\n")
+        (elsewhere / "_headers").write_bytes(("\n".join(GOOD_LINES + PLUGIN_LINES + SUMS_LINES) + "\n").encode("utf-8"))
+        site = Path(self._tmp.name) / "site"
+        gate.HEADERS = elsewhere / "_headers"
+        self.assertEqual(self.run_bytes(gate.HEADERS.read_bytes())[0], 0)
+        for target in ("elsewhere", "missing"):
+            with self.subTest(target=target):
+                site.symlink_to(Path(self._tmp.name) / target, target_is_directory=True)
+                gate.HEADERS = site / "_headers"
+                out, err = io.StringIO(), io.StringIO()
+                try:
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                        try:
+                            code = gate.main()
+                        except SystemExit as stop:
+                            code = stop.code
+                finally:
+                    site.unlink()
+                self.assertEqual(code, 3, out.getvalue() + err.getvalue())
+                self.assertIn("check-headers: site could not be read: it is not a folder", err.getvalue())
+
+    def test_a_missing_site_fails_closed_as_unreadable(self):
+        # With no site/ at all, the lstat of site/ fails: the gate refuses (exit 3), naming site and the error, and
+        # never ends in a traceback.
+        gate.HEADERS = Path(self._tmp.name) / "no-site" / "_headers"
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = gate.main()
+            except SystemExit as stop:
+                code = stop.code
+        self.assertEqual(code, 3, out.getvalue() + err.getvalue())
+        self.assertIn("check-headers: site could not be read: [Errno 2] No such file or directory", err.getvalue())
 
 
 if __name__ == "__main__":
