@@ -1,0 +1,303 @@
+test-release-package-dist: pin trace-reader TODOs 269 to 273 (#286)
+
+Case 27 of tools/test-release-package-dist.py now holds the 5 gaps
+that TODOs 269 to 273 record for the trace reader, each with a case
+that fails without it. Its docstrings state a rule for what the
+reader refuses, with examples, and point to the reader functions as
+the code that makes its refusals. The packager and the reader are
+unchanged.
+
+- fork() = 101 is read as the call, and its child starts in the
+  folder of its maker. A child of fork() = 101 or vfork() = 101 keeps
+  that folder when its maker enters another by chdir after the call,
+  also when strace left the call unfinished and resumed it with the
+  id of the child at the next line, and when a line of the child
+  interrupted the call and it is resumed with the id of the child.
+- For each of clone, clone3, fork and vfork, in each of the 9 forms
+  in which strace cuts a call short and when it ends with the result
+  ? and the note <unavailable>, 1 later process with no maker is
+  read by its absolute paths, and a second ends the case, as does a
+  relative path in that process. The second ends it for each of
+  these first calls of the first: a chdir or an fchdir whose result
+  is 0, an unread call, a clone, clone3, fork or vfork that made a
+  process, and an unlink, a chdir or a fork that failed. After 2, 3
+  or 4 such calls of the same name in the same form, as many such
+  processes are read and 1 more ends the case; after a fork and a
+  vfork that each ended with the result ?, 2 are read and a third
+  ends it.
+- A new test checks that rule on generated traces: each order of at
+  most 4 calls cut short, C, and 1 to 5 processes with no maker, N,
+  in which only the last N may find no C left for it, with each of
+  180 call attributes and 1 first call, and with each of 177 first
+  calls and 1 call attribute; and 1 call and 2 processes with each
+  pair of them. A call attribute is clone, clone3, fork or vfork, or
+  clone or clone3 with CLONE_FS, in each of the 10 forms above, by a
+  process whose folder is known, by 1 whose shared folder is not
+  known or by a process with no maker. A first call is an unread
+  call in each of the 9 forms, or a call of each name that the test
+  asks strace for, or clone or clone3 with CLONE_FS, done, failed or
+  in each of the 10 forms. All the C of a trace take 1 call
+  attribute, and all its N 1 first call. A trace also holds such
+  calls and processes that are not C or N: before each C by a
+  process with no maker, a clone that strace detached from and the
+  process with no maker that it lets start, which makes the C; and
+  each N whose first call is such a call. So a trace holds up to 9
+  such calls and up to 9 such processes, but in none of these traces
+  does the rule leave more than 4 such calls untaken at the same
+  time, and in none does a process make a call after its own call
+  cut short. A reader that breaks the rule only in a trace that the
+  test does not generate passes it, such as 1 that breaks it only
+  while more than 4 such calls are untaken.
+- A process with no maker ends the case after a clone, clone3, fork
+  or vfork whose result is 0, and after an unread call of ??? or of
+  each name that the test asks strace for but fork and vfork, clone(
+  and clone3( among them, in each of the 9 forms.
+- An unlink read with its arguments that ends as "= ? <unavailable>"
+  counts as a removal, in its line and in its resumption. After a
+  chdir that ends that way in a shared folder, an absolute path is
+  read and a relative path ends the case with the error that names
+  it. That strace writes this form for a call whose arguments it
+  read is not verified, and the comment and the module docstring say
+  so.
+- fchdir into a descriptor with no path, or with a relative path,
+  ends the case.
+- renameat2 gives both of its paths, each read against its own
+  descriptor, in a case where the 2 descriptors and the folder of
+  the process name 3 different folders.
+- New subtests hold refusals that no case on main held, among them
+  those of a trace with no call, a resumption with no call open or
+  under another name, a path not in hex escapes, a line with no
+  process id, an unread call cut short while a call is open, a line
+  with no space or with a tab after the process id, with a space or
+  a tab before it, or whose process id has a sign, a call with no
+  space before or after its = or with 2 spaces after it, a result in
+  hexadecimal or with a plus sign, a result of ? with text right
+  after it, with no space between them, a path in a string that
+  strace cut short, or in a string with an octal escape, a letter
+  escape or a hex escape of 1 digit, a descriptor whose path strace
+  cut short, or 1 in hexadecimal, with a plus sign or written as
+  at_fdcwd in small letters, a resumption with 2 spaces or with no
+  space after <... or before resumed, a call, a call that strace
+  detached from or a resumption whose name holds a capital letter,
+  and a relative path in a thread that a clone or clone3 with
+  CLONE_FS made while the folder of its maker was not known.
+- The error of each raise statement of the reader functions is
+  checked whole by 1 or more subtests, as is the error for a line of
+  a process after each kind of call at which the reader finds that
+  the process ended. Some refusals share the text of their error, so
+  such a check does not show which of them ended the case: a
+  resumption with no call open and 1 under another name; a call cut
+  short and 1 that strace detached from while another call of its
+  process is open; 3 refusals in trace_call of a call that the test
+  cannot read; a line of a process after a call that strace
+  detached from, 1 after an unread call left unfinished and 1 after
+  an unread call that ended with the result ?; a relative path in a
+  process with no maker, 1 in a folder that a chdir or fchdir that
+  strace cut short left not known, 1 in a child that a process whose
+  folder was not known made without CLONE_FS and 1 in a thread that
+  such a process made with CLONE_FS, which shares that folder; and a
+  process that no traced call made when no call cut short came
+  before it and 1 when each such call has let 1 start. The
+  docstrings say so. Each of these refusals is checked whole by 1 or
+  more subtests, among them a relative path after a chdir or an
+  fchdir that strace detached from or that ended with the result ?
+  in a shared folder, 1 in a child that a clone, clone3, fork or
+  vfork made without CLONE_FS in a process with no maker or after
+  such a chdir or fchdir, and 1 in a thread that clone or clone3
+  with CLONE_FS made in each of those 3 kinds of process.
+- Among the examples of refusals in the module docstring are 2 for
+  relative paths, not a list of all that end the case: 1 of a
+  process with no maker, with no descriptor or with AT_FDCWD, in a
+  removal whose result is 0, ? or not given, or in a chdir whose
+  result is 0, before a chdir or fchdir whose result is 0 gives that
+  process a folder; and 1 of any process, in such a removal, against
+  a descriptor whose path strace -y does not give, gives as relative
+  or gives as that of a removed folder. Subtests hold both at each
+  path of each removal, both paths of rename, renameat and renameat2
+  among them, with the result 0 and in each of the 10 forms: the
+  first at each path with no descriptor or against AT_FDCWD, and the
+  second at each path of unlinkat, renameat and renameat2 in the
+  first process, in a process that a call made and in a process
+  with no maker; and they hold the chdir. Another ends the case at a
+  rename with 1 argument with an IndexError, the error that the
+  module docstring gives as an example of another error. The module
+  docstring states the rule of the new test and points to its
+  docstring, which states the traces that it checks. The module
+  docstring and the docstring of the folder test state that a
+  relative path is read against the folder that its descriptor
+  names, but against the folder of its process for AT_FDCWD, and
+  subtests of the folder test hold this at each path of each
+  removal.
+- The test derives each path of each removal, and the descriptor
+  that it is read against, from the arguments of the call as its
+  manual page names them, not from the reader's table of removals,
+  which a mutant of the reader may change. A subtest of the refusal
+  test and 1 of the folder test fail if a name of that table, a path
+  that it gives, the positions of the arguments that give that path
+  and its descriptor, or a descriptor form of that path has no
+  subtest.
+  Each takes the forms and the kinds of process that it wants from
+  lists of its own, not from the tables that write the subtests, so
+  that an entry dropped from such a table fails it; the refusal test
+  takes the results from a list that names each form, not from the
+  tables of forms that write its subtests.
+- Each subtest whose trace resumes a call with the result ? says
+  "resumed with ?" in its label.
+- A new test compares whole, with its value at this head, each
+  pattern, text, set and table at module level that decides what
+  the reader reads, each pattern by its source and its flags and
+  each member of a table in order where it has an order and each
+  value with its type, and also the calls that the test asks strace
+  for and the text of an unread call that some tests write, which
+  no reader function loads; the constants that the code of a reader
+  function loads, each with its type, in the order of the places of
+  the source that load 1, by the line and then the column where the
+  place starts, among them the call names and the results that
+  traced_removals tests a call for, written as a tuple or as a set,
+  so that an edit that makes 1 place load a constant that another
+  place of the same function loads fails it too; and the defaults
+  of each reader function. It checks that each name that the code of
+  a reader function loads from its globals is 1 that it pins, a
+  reader function or os, or, where the module does not bind it, 1 of
+  a list of builtins, each the builtin of that name by its type, its
+  module and its name, so that a name planted in builtins fails it; a
+  builtin replaced by another of the same type, module and name
+  passes it. It reads the bytes of the module and accepts them
+  only as plain UTF-8: they decode as strict UTF-8 with no byte
+  order mark, neither line 1 nor line 2 holds a coding declaration
+  other than 1 that names utf-8, and no CR stands outside CRLF, or
+  it fails with the line and the reason. For each module of its
+  reading rows that it accepts, it compares the parse of that
+  UTF-8 text with CPython's own parse of the bytes. It checks
+  each statement at module level by the syntax tree of that text
+  against a short, closed list of allowed shapes, and any other
+  statement fails it with its line and why: the
+  docstring; import NAME and from NAME import NAME, with no alias and
+  no star, each in a list of imports; an assignment of a value to
+  exactly 1 name, which must be pinned with its value or listed in
+  NON_READER_VALUES, the values that decide nothing, each with a
+  reason; a def with no decorator, whose name a list holds, whose
+  defaults are constants or names and whose annotations and type
+  parameters hold no call, lambda, comprehension or :=; a class
+  NAME(unittest.TestCase) whose name a list holds and whose body
+  holds only its docstring, such defs, which staticmethod or
+  classmethod may decorate, and such assignments, each under a name
+  that the list holds for that class; and the main guard. Each value
+  holds no := and no lambda, calls only the functions of
+  ALLOWED_CALLS, which must be exactly those that the values call
+  here, and neither calls nor subscripts a class of the module. No
+  reader function may load a name of NON_READER_VALUES. So
+  EXEC_CALLS = {"execve"}, an assignment to an attribute or a
+  subscript, such as globals()["X"] = [], a for, an import alias, a
+  call of exec, a def, class, import or class member that the lists
+  do not name, and DistTests[0], which can run a __class_getitem__ at
+  import, each fail the test, and subtests hold that the check gives
+  its problems for a near miss of each shape and a statement of each
+  other kind, among them a def at module level with staticmethod or
+  classmethod, a class with a second base and a call of sorted, set,
+  globals or globals().setdefault. Putting the members of another
+  class, or of all classes, in place of those of a class fails the
+  test too. Subtests also hold that the check gives its problems for
+  each of the 1940 rows that a new method, shape_grid, writes from a
+  grid: a call, a lambda, a :=, a list, set or dict comprehension and
+  a generator expression in the annotation of the first, second and
+  last of 3 positional-only, positional and keyword-only parameters
+  and of a var and a var-keyword parameter, in a return annotation,
+  and in the bound or default of the first, second and last of 3 type
+  parameters, at depths 0 to 3; a call, an attribute, a list, a
+  lambda and a := as the default of the first, second and last of 3
+  parameters of each of those 3 kinds, at depths 0 to 3; each such
+  def at module level and in a class body; a :=, a lambda, a call
+  that ALLOWED_CALLS does not list and a call and a subscript of a
+  class in a value at module level and in a class body, alone or as
+  the first, second or last of 3 elements of lists 1 to 3 deep; and a
+  name that MODULE_IMPORTS does not list and an alias as the first,
+  second or last of 3 names of an import and of a from import, and a
+  star; as the first, second or last of 3 members of a class body, a
+  def and an assignment of a name that CLASS_MEMBERS does not list, a
+  def with a default that is not a constant or a name, a value that
+  calls a function that ALLOWED_CALLS does not list or subscripts a
+  class, a pass, an annotated, chained or attribute assignment, an
+  async def and a number, and a text as the second or last; as the
+  first, second or last of 3 statements at module level, a number, an
+  import that MODULE_IMPORTS does not list, an import alias, a star, a
+  chained assignment, an assignment of a name that the value lists do
+  not hold, a value that calls a function that ALLOWED_CALLS does not
+  list, a def that MODULE_DEFS does not list, a def with a default
+  that is not a constant or a name, a class that is not
+  NAME(unittest.TestCase), a class that CLASS_MEMBERS does not list,
+  an if other than the main guard, a pass, an annotated assignment, an
+  async def and a for, and a text as the second or last; and execve,
+  staticmethod, classmethod and a call of unittest.skip as the first,
+  second or last of 3 decorators on a def at module level and on a
+  member of a class; and in each class of the grid, a member def with
+  staticmethod or classmethod twice or called with an argument, and a
+  class nested in the class body as the first, second or last of 3
+  members. Each row that puts a := in an annotation or a
+  type parameter parses with ast.parse, which the check uses, but
+  CPython 3.14.4 refuses to compile it, so it pins only that the check
+  refuses a := there. Narrowing a membership list, a loop over a
+  collection or a walk of a tree in the check to its first element or
+  its top fails the test where it changes the problems of a row of
+  those subtests or of the grid, or of the module itself; no broader
+  narrowing is claimed.
+  The names in the globals of the module, less those that Python
+  sets, must also be those that its statements bind, which holds a
+  name that a statement makes there as a side effect at import, but
+  not 1 made elsewhere, such as in
+  builtins; and the names that start with TRACE_ must be those that
+  it pins. The bodies of the functions are not checked this way, nor
+  is what a call of ALLOWED_CALLS or an imported module does when it
+  runs. The pin of the order of the constants
+  rests on CPython 3.14.4, the version that .python-version names and
+  the only version that was run: on which values its compiler makes
+  constants, and on the place, the line and column where it starts
+  and ends, that it gives each instruction that loads 1, which the
+  pin uses only to order the constants, so that an edit that moves
+  a constant to another place and keeps that order is held only as
+  far as the traces hold it, not by the pin; under -X
+  no_debug_ranges, which drops the columns, the pin fails, and on
+  another version READER_CONSTANTS may need to change. A list of
+  traces holds only the forms that it names: 19 edits to those
+  patterns and to FORKING_CALLS, each of which makes the reader read
+  a form that it refuses here, are expected to fail this test and,
+  but for the edit to FORKING_CALLS, to pass the other tests of case
+  27, and 10 edits that each bind a new name outside those shapes,
+  at module level or in a class body, and make traced_removals skip
+  a call of execve are expected to fail this test and the next. An
+  edit to other code of the reader functions is held only as far as
+  the traces of the other tests and the calls of the next test hold
+  it.
+- A new test feeds the reader a call of each of 373 names of system
+  calls of Linux on x86_64 that are not names of TRACED_CALLS, the
+  calls that the test asks strace for, which it takes from the
+  module, and checks that each ends the case with the error that
+  names that call. It feeds each such call alone and after each of
+  a list of histories of 1 or 2 lines, each a record or a state
+  that traced_removals or trace_records tracks: an unread call, a
+  call left open, each forking call with a child, clone and clone3
+  also with CLONE_FS, with ? or no result and with -1, then the call
+  made by the maker and by the child, and chdir, fchdir and each
+  removing call with 0, ?, no result and -1; each time both last and
+  before 1 record of each kind of those histories, but for a call of
+  process 100 left open after a history that leaves 1 of its calls
+  open, which trace_records refuses first. A reader that skips such a
+  call alone or after 1 of these histories, last or before 1 of these
+  records, fails it. A reader that skips a call only in a context
+  that the fed traces do not hold, before or after it, passes this
+  test. A reader that skips only a call whose name is not in that list
+  passes it too. The names come from a list in the test that gives the
+  385 names of the lines #define __NR_ of the header asm/unistd_64.h of
+  linux-libc-dev 7.0.0-44.44 in its order; another new test compares the
+  list with that header when it is there and is skipped, with its path,
+  when it is not.
+
+Checks: python3 -I tools/test-release-package-dist.py TraceReaderTests
+is expected to give 8 tests, OK, here and 3 tests, OK, on main. Each
+of the 91 reader mutants that the pull request description lists is
+expected to pass case 27 on main, and each to fail it here; cap-4 and
+allowance-from-fifth, which break the rule only while more than 4
+such calls are untaken, fail here only the pin of the values of the
+reader, for the name or constant that each adds. In a git checkout
+with strace, the full run is expected to leave cases 1 to 26 as they
+are on main.

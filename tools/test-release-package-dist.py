@@ -333,19 +333,143 @@ reference digest. The cases, all in that clone:
     or ended with the result ?, before or after the end of its process
     (+++). In each form such an unread call removes nothing, fork and vfork
     with no argument are read as the call, a removal before it or next to
-    it is still reported, and a removal cut short counts. A relative path
-    is read against the folder of its process, which a child made without
-    CLONE_FS takes from its maker when it is made and 1 made with CLONE_FS
-    shares, or against the folder that its descriptor names. The reader
-    ends the case when the process of an unread call shows any later line
-    but its end and that resumption, when such a call is resumed or ends
-    with another result, when a call cut short has a result other than ?
-    alone, when a record differs from those forms in any character, when a
-    descriptor has no path, a relative path or that of a removed folder,
-    when a process that no call made shows a line, beyond 1 for each call
-    that makes a process and that strace cut short, and when a relative
-    path follows a chdir that strace cut short in the folder that the path
-    is read against, or comes from a process that such a call made.
+    it is still reported, and a removal cut short counts, as does 1 that
+    ends with the result ? and the note <unavailable>, in its line or in
+    its resumption, a form that strace is not shown here to write for a
+    call whose arguments it read; and renameat2 removes or replaces both
+    of its paths. A relative path is read against the folder of its
+    process, which a child made without CLONE_FS takes from its maker
+    when it is made and 1 made with CLONE_FS shares, or against the
+    folder that its descriptor names, but against the folder of its
+    process for AT_FDCWD. The reader is written to end the case rather
+    than guess. Its refusals are the raise statements of
+    trace_string, trace_folder, trace_call, trace_records, traced_path
+    and traced_removals; that code, not this docstring, is the full
+    list, and a trace that fits none of the forms these functions take
+    can also end the case with another error, such as an IndexError.
+    For example, it ends the case when the trace holds no call, when a
+    process shows a call after the call at which strace detached from
+    it, when a process resumes a call that it did not start, when a
+    process that the trace shows with no maker, other than its first
+    process, gives a relative path, with no descriptor or with
+    AT_FDCWD, in a removal whose result is 0 or ? or not given, or in a
+    chdir whose result is 0, before a chdir or fchdir whose result is 0
+    gives it a folder, and when any process gives a relative path, in
+    such a removal, against a descriptor whose path strace -y does not
+    give, gives as relative or gives as that of a removed folder. Each
+    call of clone, clone3, fork or vfork whose result is ? or not given
+    lets 1 later process that no call made start, in a folder that is
+    not known, and a further such process ends the case; the docstring
+    of test_trace_admits_1_process_with_no_maker_for_each_call_cut_short
+    states which traces check this. Some refusals share the text of
+    their error, so that the error alone does not show which of them
+    ended the case: a resumption with no call open and 1 under another
+    name; a call cut short and 1 that strace detached from while
+    another call of its process is open; 3 refusals in trace_call of a
+    call that the test cannot read; a line of a process after a call
+    that strace detached from, 1 after an unread call left unfinished
+    and 1 after an unread call that ended with the result ?; a
+    relative path in a process with no maker, 1 in a folder that a
+    chdir or fchdir that strace cut short left not known, 1 in a
+    child that a process whose folder was not known made without
+    CLONE_FS and 1 in a thread that such a process made with
+    CLONE_FS, which shares that folder; and a process that no traced
+    call made when no call cut short came before it and 1 when each
+    such call has let 1 start.
+    The subtests of test_trace_refuses_what_it_cannot_read name
+    further examples in their labels. The case feeds the reader of this
+    file, as it runs, a call of each name of LINUX_CALLS, a list in the
+    test of the names of the system calls of Linux on x86_64, that is
+    not a name of TRACED_CALLS, the calls that the test asks strace for,
+    which it takes from the module and not from a copy; each such call
+    must end the case with the error that names it, fed alone and after
+    each of a list of histories of 1 or 2 lines, each a record
+    or a state that the reader tracks, each time both last and
+    before 1 record of each kind of those histories, which the
+    docstring of test_trace_refuses_each_call_not_asked_for names,
+    but for a call of process 100 left unfinished after a history
+    that leaves a call of process 100 open, which trace_records
+    refuses first. A reader that skips a call only in a context that
+    the fed traces do not hold, before or after it, passes this.
+    LINUX_CALLS gives the names of the lines #define __NR_ of the header
+    /usr/include/x86_64-linux-gnu/asm/unistd_64.h of linux-libc-dev
+    7.0.0-44.44, in its order, and a test compares it with that header
+    when the header is there and is skipped, with its path, when it is
+    not; a reader that skips only a call whose name is not in it, such
+    as 1 that a later kernel or another architecture has, passes this.
+    Each pattern, text, set and table at module level that decides
+    what the reader reads, the constant that the code of a reader
+    function loads, in the order of the places that load 1, and the
+    defaults of each reader function, are compared whole with their
+    values at this head, each table member in order where it has an
+    order and each value with its type, so that any edit to 1 of them
+    fails the case, not only 1 that a trace of the case shows; the
+    docstring of test_trace_reader_values_are_pinned names them. Each
+    name that the code of a reader function loads from its globals must
+    be 1 of those values, a reader function or os, or, where the module
+    does not bind it, 1 of the names of READER_BUILTINS, which must be
+    the builtin of that name by its type, its module and its name, so
+    that a name planted in builtins fails the case; a builtin replaced
+    by another of the same type, module and name is not found this way.
+    The case reads the bytes of the module and accepts them only as
+    plain UTF-8: they decode as strict UTF-8 with no byte order mark,
+    neither line 1 nor line 2 holds a coding declaration other than 1
+    that names utf-8, and no CR stands outside CRLF, or the case fails
+    with the line and the reason. Its checks parse that UTF-8 text, and
+    for each module of its reading rows that the rule accepts, the case
+    compares that parse with CPython's own parse of the bytes. It checks
+    each statement at module level by the syntax tree
+    of that text: each must have 1 of a short, closed list of shapes,
+    and any other fails the case, with its line and why. The
+    shapes are the docstring, as the first statement; import NAME and
+    from NAME import NAME, with no alias and no star, each as
+    MODULE_IMPORTS spells it; an assignment of a value to exactly 1
+    name, which must be in READER_VALUES, with its value, or in
+    NON_READER_VALUES, the values that decide nothing, each with a
+    reason; a def with no decorator, whose name MODULE_DEFS lists, whose
+    defaults are constants or names and whose annotations and type
+    parameters hold no call, lambda, comprehension or :=; a class
+    NAME(unittest.TestCase) with no decorator, keyword or type
+    parameter, whose name CLASS_MEMBERS lists and whose body holds only
+    its docstring, such defs, which staticmethod or classmethod may
+    decorate, and such assignments to 1 name, each under a name that
+    CLASS_MEMBERS lists for that class; and if __name__ == "__main__":
+    unittest.main(). Each value of an assignment, at module level or in
+    a class body, holds no := and no lambda, calls only the functions of
+    ALLOWED_CALLS, which must be exactly those that such values call at
+    this head, and neither calls nor subscripts a class of the module.
+    So an assignment to an attribute or a subscript, such as
+    globals()["X"] = [], an annotated, augmented or chained assignment,
+    a := statement, a for, while, with, try or match statement, an
+    import alias, a statement that calls exec, a def, class, import or
+    class member whose name those lists do not hold, and a subscript of
+    a class, which can run its __class_getitem__ at import, each fail
+    the case, and no reader function loads a name of NON_READER_VALUES.
+    The names in the globals of the module, less those that start and
+    end with 2 underscores, which Python sets, must also be those that
+    its statements bind, so that a name that a statement makes there as
+    a side effect at import fails the case; a name made elsewhere, such
+    as in builtins, which the check of READER_BUILTINS holds only for
+    the names that a reader function loads, is not found this way. The
+    names at module level that start with TRACE_ must be those of
+    READER_VALUES. The bodies of the functions are not checked by these
+    shapes, nor is what a call of ALLOWED_CALLS or an imported module
+    does when it runs, so what they do to the reader is held only as far
+    as the calls that the case feeds it and its traces hold it. The pin
+    of the order of those constants rests on CPython 3.14.4, the version
+    that .python-version names and the only version that was run: on which
+    values its compiler makes constants, and on the place, the line and
+    column where it starts and ends, that it gives each instruction that
+    loads 1, which the pin uses only to order the constants, so that an
+    edit that moves a constant to another place and keeps that order is
+    held only as far as the traces of the case hold it, not by the pin;
+    under -X no_debug_ranges, which drops the columns, the pin fails, and
+    on another version READER_CONSTANTS may need to change. The code of
+    the reader functions is not pinned beyond those constants, those
+    defaults and the names that it loads from its globals, so an edit to
+    that code, such as 1 that applies a pattern with match in place of
+    fullmatch, is held only as far as the traces of the case and the
+    calls that it feeds the reader hold it.
 
 Each case starts with no dist/ in the clone.
 
@@ -495,7 +619,7 @@ NOT_TRAPPED = {signal.SIGKILL, signal.SIGSTOP, signal.SIGTSTP, signal.SIGTTIN, s
                signal.SIGCHLD, signal.SIGCONT, signal.SIGURG, signal.SIGWINCH}
 TRAPPED_SIGNALS = tuple(n for n in range(1, signal.SIGRTMAX + 1)
                         if n not in NOT_TRAPPED and not signal.SIGSYS < n < signal.SIGRTMIN)
-# The signals of TRAPPED_SIGNALS that cases of their own name, and the others.
+# The signals of TRAPPED_SIGNALS that have cases named after them, and the others.
 NAMED_SIGNALS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
 OTHER_SIGNALS = tuple(n for n in TRAPPED_SIGNALS if n not in NAMED_SIGNALS)
 # The signal names that the packager asks the kill -l of its shell for: the
@@ -552,7 +676,13 @@ CLONE_FS = re.compile(r"\bCLONE_FS\b")
 # asked for, so the name may be any. Such a call ends in any form above
 # with no result or with the result ? alone, and its process shows no
 # later line but that result and the end of the process. fork and vfork
-# take no argument, so their name and ( alone are read as the call.
+# take no argument, so their name and ( alone are read as the call. The
+# reader also reads name(args) = ? <unavailable>, a call with its arguments,
+# the result ? and that note, as a call cut short with the result ?, and so
+# its resumed spelling, <... name resumed>) = ? <unavailable>. That strace
+# writes this form for a call whose arguments it read is not verified here;
+# the reader takes it so that such a removal, if strace writes one, counts
+# (case 27).
 TRACE_LINE = re.compile(r"([0-9]+) +(.*)", re.S)
 TRACE_UNFINISHED = " <unfinished ...>"
 TRACE_DETACHED = " <detached ...>"
@@ -2261,11 +2391,251 @@ class TraceReaderTests(unittest.TestCase):
     FORK = CLONE + ", child_tidptr=0x7f0a) = 101"
     SHARED = ("100   clone(child_stack=0x7f0b, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD"
               "|CLONE_SYSVSEM, parent_tid=[101], tls=0x7f0c, child_tidptr=0x7f0d) = 101")
+    # The start of a call by process 100 of each name of FORKING_CALLS, to
+    # which a trace adds the end of the call.
+    MAKERS = {"clone": CLONE,
+              "clone3": "100   clone3({flags=CLONE_VM|CLONE_VFORK, exit_signal=SIGCHLD, stack=0x7f0e,"
+                        " stack_size=0x9000}, 88",
+              "fork": "100   fork(", "vfork": "100   vfork("}
+
+    def made(self, form: str, name: str, *children: str, pid: int = 100) -> list:
+        """The lines of the call of MAKERS with the name name, made by
+        process pid, in the form form of MADE: the lines of that form of
+        CUT_SHORT, or for "ended as unavailable" the call with
+        ) = ? <unavailable>, with children, the lines of other processes,
+        in place of OTHER, or last where the form does not place it."""
+        return self.written(form, name, self.MAKERS[name][len("100   "):], *children, pid=pid)
+
+    def written(self, form: str, name: str, call: str, *children: str, pid: int) -> list:
+        """The lines of call, the start of a call with the name name, made
+        by process pid, in the form form of MADE, as made writes them."""
+        lines = (["{call}) = ? <unavailable>"] if form == "ended as unavailable"
+                 else list(self.CUT_SHORT[form]))
+        if self.OTHER not in lines:
+            lines.append(self.OTHER)
+        found = []
+        for line in lines:
+            found += children if line is self.OTHER else ["%d   %s" % (pid, line.format(call=call, name=name))]
+        return found
+
+    def chained(self, form: str, name: str, count: int, *children: str) -> list:
+        """The lines of count calls of MAKERS with the name name, in the
+        form form of MADE, by processes 100 to 99 plus count, after lines
+        in which process 100 makes each of the others by clone; each call
+        is written as made writes it, with the lines of the call of the
+        next process in place of children, and the last with children."""
+        lines = list(children)
+        for pid in range(99 + count, 99, -1):
+            lines = self.made(form, name, *lines, pid=pid)
+        return ["%s, child_tidptr=0x7f0a) = %d" % (self.CLONE, pid) for pid in range(101, 100 + count)] + lines
+
+    # The start of a call that makes a process, by any process, for each
+    # name of MAKERS, and for clone and clone3 also with CLONE_FS.
+    CUTTERS = {**{name: start[len("100   "):] for name, start in MAKERS.items()},
+               "clone with CLONE_FS": ("clone(child_stack=0x7f0b, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND"
+                                       "|CLONE_THREAD|CLONE_SYSVSEM, parent_tid=[0], tls=0x7f0c, child_tidptr=0x7f0d"),
+               "clone3 with CLONE_FS": ("clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD"
+                                        "|CLONE_SYSVSEM, exit_signal=0, stack=0x7f0e, stack_size=0x9000}, 88")}
+    # The processes that make a call of CUTTERS that strace cut short in a
+    # trace of allowance_trace.
+    OWNERS = ("a process whose folder is known", "a process whose folder is not known", "a process with no maker")
+    # The kinds of the first call of a process with no maker in a trace of
+    # allowance_trace: an unread call, and each name of TRACED_CALLS, with
+    # clone and clone3 also with CLONE_FS.
+    FIRST_KINDS = ("an unread call", *(name for name in TRACED_CALLS if name not in FORKING_CALLS), *CUTTERS)
+
+    @staticmethod
+    def orders(calls: int, processes: int) -> list:
+        """Every order, as a string of C for a call that strace cut short
+        and N for a process with no maker, with at most calls C, at most
+        processes N and at least 1 N, in which each N but the last finds a
+        C before it that no earlier N used."""
+        found = []
+        for length in range(1, calls + processes + 1):
+            for bits in range(2 ** length):
+                order = "".join("CN"[bits >> index & 1] for index in range(length))
+                if order.count("C") > calls or not 0 < order.count("N") <= processes:
+                    continue
+                left = 0
+                for index, step in enumerate(order):
+                    left += 1 if step == "C" else -1
+                    if left < 0 and index < length - 1:
+                        break
+                else:
+                    found.append(order)
+        return found
+
+    def first_call(self, kind: str, pid: int) -> tuple:
+        """(start, name, paths) for the first call of the kind kind of
+        FIRST_KINDS by process pid: the start of the call, to which a trace
+        adds its end, its name, and the absolute paths that it removes or
+        replaces when it is not refused."""
+        path, other = "/clone/%d" % pid, "/clone/%d.new" % pid
+        if kind in self.CUTTERS:
+            return self.CUTTERS[kind], kind.split()[0], []
+        starts = {"an unread call": (TRACE_UNREAD, []),
+                  "unlink": ("unlink(%s" % self.hexed(path), [path]),
+                  "unlinkat": ("unlinkat(AT_FDCWD</clone>, %s, 0" % self.hexed(path), [path]),
+                  "rmdir": ("rmdir(%s" % self.hexed(path), [path]),
+                  "rename": ("rename(%s, %s" % (self.hexed(other), self.hexed(path)), [other, path]),
+                  "renameat": ("renameat(AT_FDCWD</clone>, %s, AT_FDCWD</clone>, %s"
+                               % (self.hexed(other), self.hexed(path)), [other, path]),
+                  "renameat2": ("renameat2(AT_FDCWD</clone>, %s, AT_FDCWD</clone>, %s, RENAME_NOREPLACE"
+                                % (self.hexed(other), self.hexed(path)), [other, path]),
+                  "chdir": ("chdir(%s" % self.hexed("/clone/sub"), []),
+                  "fchdir": ("fchdir(3</clone/sub>", [])}
+        start, paths = starts[kind]
+        return start, "???" if kind == "an unread call" else kind, paths
+
+    def allowance_trace(self, order: str, cut: tuple, first: tuple) -> tuple:
+        """(lines, error, paths) for order, a string of orders: the lines
+        of a trace, and what the rule of 1 process with no maker for each
+        call of a maker that strace cut short gives for it: the error that
+        names the first process that the rule refuses, or None and the
+        absolute paths that the trace removes or replaces, in order.
+        Process 100 enters /clone by chdir and then makes by clone each
+        process that makes a C or the clone before it, and the thread
+        below. Each C is a call of the name of CUTTERS that cut, (name,
+        form, owner), gives, in the form form of MADE, by a process of the
+        kind owner of OWNERS: 1 that process 100 made; 1 that process 100
+        made with CLONE_FS, after which a thread that it made with
+        CLONE_FS starts a chdir that strace detached from, so that their
+        shared folder is not known; or 1 with no maker, after a clone by a
+        process that process 100 made that strace detached from, whose
+        first call removes an absolute path.
+        Each N is a process with no maker whose first call is of the kind
+        of FIRST_KINDS that first, (kind, result), gives, with the result
+        result: done, failed, or a form of MADE. Each call is written with
+        the lines that follow it in place of OTHER."""
+        name, form, owner = cut
+        kind, result = first
+        lines, steps, pid = ["100   chdir(%s) = 0" % self.hexed("/clone")], [], 101
+        for step in order:
+            if step == "N":
+                steps.append((step, pid, None))
+                pid += 1
+            elif owner == self.OWNERS[2]:
+                lines.append("100   %s) = %d" % (self.CUTTERS["clone"], pid))
+                steps.append((step, pid + 1, pid))
+                pid += 2
+            else:
+                lines.append("100   %s) = %d" % (self.CUTTERS["clone" if owner == self.OWNERS[0]
+                                                                else "clone with CLONE_FS"], pid))
+                steps.append((step, pid, None))
+                pid += 1
+        if owner == self.OWNERS[1] and "C" in order:
+            lines += ["100   %s) = %d" % (self.CUTTERS["clone with CLONE_FS"], pid),
+                      "%d   chdir(%s <detached ...>" % (pid, self.hexed("sub"))]
+        left, error, paths = 0, None, []
+        for step, pid, before in steps:
+            left += before is not None
+            if (step == "N" or before is not None) and not left:
+                error = "the trace shows process %d, which no traced call made" % pid
+                break
+            left -= step == "N" or before is not None
+            if step == "C":
+                left += 1
+                paths += [] if before is None else ["/clone/%d" % pid]
+            else:
+                paths += [] if result == "failed" else self.first_call(kind, pid)[2]
+                left += kind in self.CUTTERS and result in self.MADE
+        ends = {"done": ") = 0", "failed": ") = -1 ENOENT (No such file or directory)"}
+        if kind in self.CUTTERS:
+            ends = {"done": ") = %d", "failed": ") = -1 EAGAIN (Resource temporarily unavailable)"}
+        elif kind == "fchdir":
+            ends["failed"] = ") = -1 EBADF (Bad file descriptor)"
+        rest = []
+        for step, pid, before in reversed(steps):
+            if step == "C":
+                rest = self.written(form, name.split()[0], self.CUTTERS[name], *rest, pid=pid)
+                if before is not None:
+                    rest = self.written("detached", "clone", self.CUTTERS["clone"],
+                                        "%d   unlink(%s) = 0" % (pid, self.hexed("/clone/%d" % pid)), *rest, pid=before)
+            else:
+                start, call, _ = self.first_call(kind, pid)
+                if result in ends:
+                    rest = ["%d   %s%s" % (pid, start, ends[result].replace("%d", str(900 + pid)))] + rest
+                else:
+                    rest = self.written(result, call, start, *rest, pid=pid)
+        return lines + rest, error, paths
 
     @staticmethod
     def hexed(path: str) -> str:
         """path as strace -xx gives a string: each byte as a hex escape."""
         return '"%s"' % "".join("\\x%02x" % b for b in os.fsencode(path))
+
+    # The arguments of a call of each name of REMOVING_CALLS, by their names
+    # in the manual pages of the calls, and the value that the test gives
+    # each argument that is neither a path nor a descriptor. The test
+    # derives from these, and not from REMOVING_CALLS, which a mutant of the
+    # reader may change, each path of each call and the descriptor that it
+    # is read against, by the descriptor rule: a path is an argument whose
+    # name holds "path", and it is read against the argument just before
+    # it when that argument's name ends in "dirfd", and otherwise against
+    # the folder of its process.
+    SIGNATURES = {"unlink": ("pathname",), "rmdir": ("pathname",), "unlinkat": ("dirfd", "pathname", "flags"),
+                  "rename": ("oldpath", "newpath"), "renameat": ("olddirfd", "oldpath", "newdirfd", "newpath"),
+                  "renameat2": ("olddirfd", "oldpath", "newdirfd", "newpath", "flags")}
+    FLAGS = {"unlinkat": "0", "renameat2": "RENAME_NOREPLACE"}
+    # The ordinal of each path of a call, by its place among the paths.
+    PATH_ORDINALS = ("first", "second")
+    # The kinds of process, and the descriptors with no path that the test
+    # can use, at which the coverage subtests of the folder test and the
+    # refusal test want a trace for each path of each name of
+    # REMOVING_CALLS. They are given here, apart from the tables that write
+    # the traces, so that a kind or a descriptor dropped from such a table
+    # is still wanted.
+    PROCESS_KINDS = ("the first process", "a process that a call made", "a process with no maker")
+    UNUSABLE_DESCRIPTORS = ("no path", "a relative path", "the path of a removed folder")
+    # The results at which the coverage subtest of the refusal test wants
+    # a pin for each path of each name of REMOVING_CALLS: the result 0,
+    # each form of CUT_SHORT and the form "ended as unavailable", by name.
+    # They are given here, and not from CUT_SHORT or MADE, which write the
+    # pins, so that a form dropped from those is still wanted.
+    PIN_RESULTS = ("the result 0", "detached", "unfinished, never resumed", "unfinished, then killed",
+                   "unfinished, killed after another line", "unfinished, exited after another line",
+                   "resumed with ?", "resumed with ? after <unfinished ...>", "ended with ?",
+                   "ended unfinished with ?", "ended as unavailable")
+
+    @classmethod
+    def removing_paths(cls, name: str) -> list:
+        """(descriptor, position) for each path of a call of name, in
+        order, as SIGNATURES and the descriptor rule give them; descriptor
+        is None for a path that is read against the folder of its
+        process."""
+        arguments = cls.SIGNATURES[name]
+        return [(index - 1 if index and arguments[index - 1].endswith("dirfd") else None, index)
+                for index, argument in enumerate(arguments) if "path" in argument]
+
+    def removing_call(self, name: str, given: list) -> str:
+        """The start of a call of name, to which a trace adds its end, in
+        which the paths of removing_paths take, in order, the (token, path)
+        pairs of given: token is the text of the descriptor argument, or
+        None for a path with no descriptor, and path is the path, which the
+        call gives in hex escapes. Each other argument takes its value in
+        FLAGS."""
+        arguments = {}
+        for (descriptor, position), (token, path) in zip(self.removing_paths(name), given, strict=True):
+            arguments[position] = self.hexed(path)
+            if descriptor is not None:
+                arguments[descriptor] = token
+        return "%s(%s" % (name, ", ".join(arguments.get(index, self.FLAGS.get(name))
+                                           for index in range(len(self.SIGNATURES[name]))))
+
+    @staticmethod
+    def removal_coordinates(forms) -> set:
+        """Each (name, index, descriptor, position, key) for the path at
+        index of each name of REMOVING_CALLS, which REMOVING_CALLS reads
+        from the argument at position against the argument at descriptor,
+        or with no descriptor where descriptor is None, and each key that
+        forms, given whether REMOVING_CALLS reads that path against a
+        descriptor, gives for it. The coverage subtests compare these with
+        the coordinates of the traces that they hold, which take the
+        descriptor and the position from removing_paths, so that a name, a
+        path, an argument position or a descriptor form of REMOVING_CALLS
+        with no trace fails them."""
+        return {(name, index, descriptor, position, key) for name, paths in REMOVING_CALLS.items()
+                for index, (descriptor, position) in enumerate(paths) for key in forms(descriptor is not None)}
 
     def removals(self, *lines: str) -> tuple:
         """traced_removals of a trace that holds lines, whose first process
@@ -2276,10 +2646,12 @@ class TraceReaderTests(unittest.TestCase):
         log.write_bytes("".join(line + "\n" for line in lines).encode("latin-1"))
         return traced_removals(log, "/clone")
 
-    # The forms in which strace cuts a call short, as the lines of process
-    # 101 after the start of the call, given as {call}, which the test puts
-    # in place of the call's name and arguments: OTHER stands for a line of
-    # another process, which comes last where a form does not place it.
+    # The forms in which strace cuts a call short, as the lines of the
+    # process of the call after the start of the call, given as {call},
+    # which the test puts in place of the call's name and arguments;
+    # cut_short writes them as lines of process 101, and made as lines of
+    # process pid. OTHER stands for a line of another process, which comes
+    # last where a form does not place it.
     OTHER = None
     CUT_SHORT = {
         "detached": ("{call} <detached ...>",),
@@ -2289,10 +2661,15 @@ class TraceReaderTests(unittest.TestCase):
         "unfinished, exited after another line": ("{call} <unfinished ...>", OTHER, "+++ exited with 0 +++"),
         "resumed with ?": ("{call} <unfinished ...>", OTHER, "<... {name} resumed>) = ?",
                            "+++ killed by SIGKILL +++"),
-        "resumed unfinished with ?": ("{call} <unfinished ...>", OTHER, "<... {name} resumed> <unfinished ...>) = ?"),
+        "resumed with ? after <unfinished ...>": ("{call} <unfinished ...>", OTHER,
+                                                  "<... {name} resumed> <unfinished ...>) = ?"),
         "ended with ?": ("{call}) = ?", "+++ killed by SIGKILL +++"),
         "ended unfinished with ?": ("{call} <unfinished ...>) = ?",),
     }
+    # The forms in which made writes a call of MAKERS: each form of
+    # CUT_SHORT, and "ended as unavailable", the form ") = ? <unavailable>",
+    # which the reader reads as a call cut short with the result ?.
+    MADE = (*CUT_SHORT, "ended as unavailable")
 
     def cut_short(self, form: str, name: str, call: str) -> list:
         """The lines of process 101 for the form of CUT_SHORT, with OTHER as
@@ -2309,7 +2686,9 @@ class TraceReaderTests(unittest.TestCase):
         and no argument, whatever the name, removes nothing, and the
         removals before it in its process and next to it in another are
         still reported; fork and vfork with no argument are read as the
-        call; and a removal that strace cut short counts."""
+        call; and a removal that strace cut short counts, as does 1 read
+        with its arguments that ends with the result ? and the note
+        <unavailable>, in its line or in its resumption."""
         before = (101, "rmdir", "/clone/work")
         other = (100, "unlinkat", "/clone/dist/old.zip")
         calls = [(call[:-1], call, [before, other])
@@ -2328,17 +2707,63 @@ class TraceReaderTests(unittest.TestCase):
                 "100   rename(%s, %s) = ?" % (self.hexed("b"), self.hexed("/c")))
             self.assertEqual(removed, [(101, "unlinkat", "/clone/a"), (100, "rename", "/clone/b"),
                                        (100, "rename", "/c")])
+        with self.subTest("ended with ? and <unavailable>"):
+            removed, _ = self.removals(self.FORK, "101   unlink(%s) = ? <unavailable>" % self.hexed("y"))
+            self.assertEqual(removed, [(101, "unlink", "/clone/y")])
+        with self.subTest("resumed with ? and <unavailable>"):
+            removed, _ = self.removals(self.FORK, "101   unlink(%s <unfinished ...>" % self.hexed("y"),
+                                       "100   rmdir(%s) = 0" % self.hexed("z"),
+                                       "101   <... unlink resumed>) = ? <unavailable>")
+            self.assertEqual(removed, [(101, "unlink", "/clone/y"), (100, "rmdir", "/clone/z")])
+
+    def test_trace_reads_both_paths_of_renameat2(self):
+        """renameat2 removes or replaces both of its paths, each read
+        against the folder that its own descriptor names."""
+        removed, _ = self.removals("100   renameat2(4</clone/source>, %s, 3</clone/dist>, %s, RENAME_NOREPLACE) = 0"
+                                   % (self.hexed("a"), self.hexed("b")))
+        self.assertEqual(removed, [(100, "renameat2", "/clone/source/a"), (100, "renameat2", "/clone/dist/b")])
 
     def test_trace_follows_the_folder_of_each_process(self):
         """A relative path is read against the folder of its process: a
-        child that clone or vfork makes without CLONE_FS starts in the
-        current folder of its maker and does not follow a later change of
-        it, and a thread made with CLONE_FS shares it; a descriptor gives
-        the folder that strace -y names for it, and fchdir enters that
-        folder; a chdir that strace could not read at entry changes no
-        folder; and a process that a clone that strace cut short made,
-        which the result of that call does not name, is read by its
-        absolute paths."""
+        child that clone, fork or vfork makes without CLONE_FS starts in
+        the current folder of its maker and does not follow a later change
+        of it, and a thread made with CLONE_FS shares it; a descriptor
+        other than AT_FDCWD gives the folder that strace -y names for it,
+        and fchdir enters that folder; a chdir that strace could not read
+        at entry changes no folder; an absolute path after a chdir that
+        ends with the result ? and the note <unavailable> in a shared
+        folder is read; a process that a clone, clone3, fork or vfork made
+        is read by its absolute paths when strace cut that call short in
+        any form of CUT_SHORT, or ended it with the result ? and the note
+        <unavailable>, so that the call does not name the process; and so
+        is 1 such process for each of 2, 3 or 4 such calls of the same
+        name in the same form, and for each of a fork and a vfork that
+        ended with the result ?. A fork or vfork that a line of its child
+        interrupted and that is resumed with the id of that child is read
+        as the call, so its maker goes on, and the child reads a relative
+        path, before the resumption and after a chdir of its maker,
+        against the folder that its maker had at the call. A process with
+        no maker reads a relative path after it enters a folder by a chdir
+        or fchdir whose result is 0, and against a descriptor, other than
+        AT_FDCWD, whose path strace -y gives as absolute and not as that
+        of a removed folder. At each path of a call of each name of
+        REMOVING_CALLS, a relative path is read against the folder that
+        its own descriptor names, against the folder of its process for
+        AT_FDCWD, and against that folder where the path takes no
+        descriptor, while each other path of the call is read by the same
+        rule, in the first process after a chdir and in a process that it
+        then made, and, against its own descriptor, in a process with no
+        maker. The test derives each path, and the descriptor that it is
+        read against, from SIGNATURES by the descriptor rule, not from
+        REMOVING_CALLS, and a subtest fails if a name, a path, the
+        positions of the arguments that give that path and its descriptor,
+        or a descriptor form that REMOVING_CALLS gives has no such trace,
+        in a kind of process above; it takes the descriptor forms and the
+        kinds of process that it wants from a list of its own, not from the
+        tables that write the traces. A fork or vfork that strace left
+        unfinished and resumed with the id of its child at the next line
+        is read as the call, so that the child does not follow a later
+        chdir of its maker."""
         unlink = "%d   unlink(" + self.hexed("x") + ") = 0"
         chdir = "100   chdir(%s) = 0" % self.hexed("sub")
         traces = {
@@ -2352,73 +2777,222 @@ class TraceReaderTests(unittest.TestCase):
             "an fchdir": (("100   fchdir(3</clone/sub>) = 0", unlink % 100), "/clone/sub/x"),
             "a chdir that strace could not read, in a shared folder":
                 ((self.SHARED, "101   chdir( <detached ...>", unlink % 100), "/clone/x"),
-            "an absolute path in a child of a clone that strace cut short":
+            "an absolute path in a child of a clone resumed with ? after its last argument":
                 ((self.CLONE + " <unfinished ...>", "101   unlink(%s) = 0" % self.hexed("/clone/y"),
                   "100   <... clone resumed>, child_tidptr=0x7f0a) = ?"), "/clone/y"),
+            "a child of fork, which takes no argument": ((chdir, "100   fork() = 101", unlink % 101), "/clone/sub/x"),
+            "a child of fork made before a chdir of its maker": (("100   fork() = 101", chdir, unlink % 101), "/clone/x"),
+            "a child of vfork made before a chdir of its maker":
+                (("100   vfork() = 101", chdir, unlink % 101), "/clone/x"),
+            "an absolute path after a chdir ended as unavailable in a shared folder":
+                ((self.SHARED, "101   chdir(%s) = ? <unavailable>" % self.hexed("sub"),
+                  "100   unlink(%s) = 0" % self.hexed("/clone/y")), "/clone/y"),
+            "a relative path in a process with no maker after it enters a folder by chdir":
+                (("100   fork() = ?", "101   chdir(%s) = 0" % self.hexed("/clone/sub"), unlink % 101), "/clone/sub/x"),
+            "a relative path in a process with no maker after it enters a folder by fchdir":
+                (("100   fork() = ?", "101   fchdir(3</clone/sub>) = 0", unlink % 101), "/clone/sub/x"),
+            "a relative path against a descriptor in a process with no maker":
+                (("100   fork() = ?", "101   unlinkat(3</clone/sub>, %s, 0) = 0" % self.hexed("x")), "/clone/sub/x"),
         }
+        # A fork and a vfork that strace writes as unfinished and then, with
+        # no line between, resumes with the id of the child.
+        for name in ("fork", "vfork"):
+            traces["a child of %s resumed with 101, made before a chdir of its maker" % name] = (
+                ("100   %s( <unfinished ...>" % name, "100   <... %s resumed>) = 101" % name, chdir, unlink % 101),
+                "/clone/x")
+        for name in self.MAKERS:
+            for form in self.MADE:
+                traces["an absolute path in a child of a %s in the form %s" % (name, form)] = (
+                    self.made(form, name, "101   unlink(%s) = 0" % self.hexed("/clone/y")), "/clone/y")
         for label, (lines, path) in traces.items():
             with self.subTest(label):
                 removed, _ = self.removals(*lines)
                 self.assertEqual([removal[2] for removal in removed], [path])
+        # A fork and a vfork that a line of their child interrupts, so that
+        # the trace records that line between the start of the call and its
+        # resumption with the id of the child; the child's relative paths,
+        # before the resumption and after a chdir of its maker, are both
+        # read against the folder that its maker had at the call.
+        for name in ("fork", "vfork"):
+            with self.subTest("a child of %s that a line of the child interrupted, resumed with 101, made before a "
+                              "chdir of its maker" % name):
+                removed, _ = self.removals("100   %s( <unfinished ...>" % name,
+                                           "101   unlink(%s) = 0" % self.hexed("before"),
+                                           "100   <... %s resumed>) = 101" % name, chdir, unlink % 101)
+                self.assertEqual(removed, [(101, "unlink", "/clone/before"), (101, "unlink", "/clone/x")])
+        for name in self.MAKERS:
+            for form in self.MADE:
+                with self.subTest("an absolute path in each child of 2 calls of %s in the form %s" % (name, form)):
+                    removed, _ = self.removals(self.FORK, *self.made(form, name, *self.made(
+                        form, name, "102   unlink(%s) = 0" % self.hexed("/clone/y"),
+                        "103   unlink(%s) = 0" % self.hexed("/clone/z"), pid=101)))
+                    self.assertEqual([removal[2] for removal in removed], ["/clone/y", "/clone/z"])
+                for count in (3, 4):
+                    paths = ["/clone/%d" % number for number in range(count)]
+                    with self.subTest("an absolute path in each child of %d calls of %s in the form %s"
+                                      % (count, name, form)):
+                        removed, _ = self.removals(*self.chained(form, name, count, *(
+                            "%d   unlink(%s) = 0" % (100 + count + number, self.hexed(path))
+                            for number, path in enumerate(paths))))
+                        self.assertEqual([removal[2] for removal in removed], paths)
+        with self.subTest("an absolute path in each child of a fork and a vfork that ended with ?"):
+            removed, _ = self.removals(self.FORK, "100   fork() = ?", "101   vfork() = ?",
+                                       "102   unlink(%s) = 0" % self.hexed("/clone/y"),
+                                       "103   unlink(%s) = 0" % self.hexed("/clone/z"))
+            self.assertEqual([removal[2] for removal in removed], ["/clone/y", "/clone/z"])
+        # At each path of a call of each name of REMOVING_CALLS, as
+        # removing_paths gives it, a relative path against its own
+        # descriptor, against AT_FDCWD or, where the path takes no
+        # descriptor, with none, while each other path of the call is a
+        # relative path against its own descriptor, or with none where it
+        # takes none; in process 100 after it enters /clone/sub by chdir and
+        # in a child that it then makes, and, against its own descriptor, in
+        # a process with no maker, where no other path of the call needs the
+        # folder of its process. Each descriptor names a folder of its own,
+        # and AT_FDCWD is given as AT_FDCWD</clone>, not the folder of its
+        # process, so that a path read against any folder but the one that
+        # the rule gives gives another result.
+        processes = {"the first process": ([chdir], 100), "a process that a call made": ([chdir, self.FORK], 101),
+                     "a process with no maker": (["100   fork() = ?"], 101)}
+        held = set()
+        for name in self.SIGNATURES:
+            paths = self.removing_paths(name)
+            for index, (descriptor, own_position) in enumerate(paths):
+                for form in (("against its own descriptor", "against AT_FDCWD") if descriptor is not None
+                             else ("with no descriptor",)):
+                    for process, (before, pid) in processes.items():
+                        given, expected = [], []
+                        for other, (other_descriptor, position) in enumerate(paths):
+                            path = "p%d" % position
+                            if other_descriptor is not None and (other != index
+                                                                 or form == "against its own descriptor"):
+                                folder = "/clone/fd%d" % (3 + other_descriptor)
+                                given.append(("%d<%s>" % (3 + other_descriptor, folder), path))
+                            else:
+                                folder = None if process == "a process with no maker" else "/clone/sub"
+                                given.append((None if other_descriptor is None else "AT_FDCWD</clone>", path))
+                            expected.append(None if folder is None else (pid, name, folder + "/" + path))
+                        if None in expected:
+                            continue
+                        held.add((name, index, descriptor, own_position, (form, process)))
+                        with self.subTest("a relative path %s as the %s path of %s, in %s"
+                                          % (form, self.PATH_ORDINALS[index], name, process)):
+                            removed, _ = self.removals(*before, "%d   %s) = 0" % (pid, self.removing_call(name, given)))
+                            self.assertEqual(removed, expected)
+        # wanted takes its forms and kinds of process from lists of its own,
+        # not from processes or the forms of the loop above, so that a form
+        # or a kind dropped from those is still wanted.
+        wanted = self.removal_coordinates(lambda has_descriptor: [
+            (form, process)
+            for form in (("against its own descriptor", "against AT_FDCWD") if has_descriptor
+                         else ("with no descriptor",))
+            for process in self.PROCESS_KINDS
+            if process != "a process with no maker" or form == "against its own descriptor"])
+        # wanted - held is empty when held has a trace for each coordinate
+        # of REMOVING_CALLS; held may hold more.
+        with self.subTest("a trace for each name of REMOVING_CALLS, each of its paths and each form of its descriptor"):
+            self.assertEqual(sorted(wanted - held), [])
 
     def test_trace_refuses_what_it_cannot_read(self):
-        """The reader ends the case, rather than let a removal or a change of
-        folder pass unseen, when a process shows any line but the end of
-        the process after a call that strace detached during or could not
-        read at entry, and any line but its resumption with the result ?
-        alone after such an unread call that another line interrupted; when
-        such a call is resumed or ends with any other result, or starts
-        while another call of its process is open; when a call that strace
-        cut short has a result other than ? alone; when a record differs
-        from TRACE_UNREAD and its ending in any character; when a
-        descriptor has no path, a relative path or the path of a removed
-        folder; when a process that no call made shows a line, beyond 1
-        for each call that makes a process and that strace cut short; and
-        when a relative path follows a chdir that strace cut short in the
-        folder that the path is read against, or comes from a process that
-        such a call made."""
+        """Each trace below ends the case. The labels name the condition of
+        each; the reader functions are the full list of refusals. Each
+        trace of pinned ends it with the error, whole, that pinned gives
+        for it, and each check below that names an error checks it whole,
+        so that no error with another text passes it; pinned holds the
+        error of each raise statement of the reader functions. Where
+        refusals share the text of their error, as the module docstring
+        names, such a check does not show which of them ended the case. A
+        call by process 100 after a call that strace detached from ends
+        the case, for an unread call, a removal, a chdir, an fchdir and
+        each name of MAKERS, and so does a resumption of a call of each of
+        these under another name, a shorter 1 among them. A line of
+        process 101 after a call that strace detached from, read or
+        unread, after an unread call left unfinished, resumed with ? among
+        them, and after an unread call that ended with the result ?, a
+        signal and a second resumption among them, ends the case with the
+        error that names that line, so that each way in which the reader
+        finds that a process ended is checked with its error whole. After
+        a chdir that ends with the result ? and the note <unavailable> in
+        a shared folder, after a chdir or an fchdir there that strace
+        detached from or that ended with the result ?, and after an
+        fchdir there that ended with the result ? and the note
+        <unavailable>, the case ends at the relative path that follows
+        it, with the error that names that path; and so it does at a
+        relative path of a child that a call of each name of MAKERS made
+        without CLONE_FS in a process with no maker, or after such a
+        chdir or fchdir that ended with the result ?, since the child
+        takes the folder of its maker, which is not known; and at a
+        relative path of a thread that a clone or clone3 with CLONE_FS
+        made in such a process, since the thread shares that folder,
+        which is not known. Each of these ends the case with the error
+        that names it: a line with no space or with a tab after the
+        process id, with a space or a tab before it, or whose process
+        id has a sign; a call with no space before or after its = or
+        with 2 spaces after it; a result in hexadecimal or with a plus
+        sign, and a result of ? with text right after it, with no space
+        between them; a path in a string that strace cut short, with ...
+        after its closing quote, or in a string with an octal escape, a
+        letter escape or a hex escape of 1 digit; a descriptor whose
+        path strace cut short the same way, or 1 in hexadecimal, with a
+        plus sign or written as at_fdcwd in small letters; a resumption
+        with 2 spaces or with no space after <... or before resumed; and
+        a call, a call that strace detached from or a resumption whose
+        name holds a capital letter.
+        For a call of each name of MAKERS in each form of MADE, the case
+        ends at a relative path of the process that the call made; at a
+        second process after 1 such call whose process first enters a
+        folder by chdir or fchdir, makes an unread call, makes a process
+        by clone, clone3, fork or vfork, or makes an unlink, a chdir or a
+        fork that fails; and at a third, fourth or fifth process after 2,
+        3 or 4 such calls; each with the error that names that path or
+        process. The docstring of
+        test_trace_admits_1_process_with_no_maker_for_each_call_cut_short
+        states the further traces that check that rule. A relative path
+        against AT_FDCWD in a process with no maker ends the case, with
+        the error that names that path, and 1 against a descriptor with
+        no path, with a relative path or with that of a removed folder
+        ends it, with the error that names that descriptor. So does such
+        a path at each path of a call of each name of REMOVING_CALLS, with
+        the result 0 or in each form of MADE, each other path of the call
+        absolute: with no descriptor or against AT_FDCWD in a process with
+        no maker, and, where the path takes a descriptor, against each
+        such descriptor in the first process, in a process that a call
+        made and in a process with no maker. The test derives each path,
+        and the descriptor that it is read against, from SIGNATURES by the
+        descriptor rule, not from REMOVING_CALLS, and a subtest fails if a
+        name, a path, the positions of the arguments that give that path
+        and its descriptor, or a descriptor form that REMOVING_CALLS gives
+        has no such pin, in a kind of process and with a result above; it
+        takes the descriptors, the kinds of process and the results that it
+        wants from lists of its own, not from the tables that write the
+        pins, and the results from PIN_RESULTS, which names each form,
+        not from CUT_SHORT or MADE. A relative chdir whose result is 0 in a
+        process with no maker ends the case with the error that names
+        that path. A process with no maker ends the case, with the error
+        that names it, after a call of each name of CUTTERS whose result
+        is 0, and after an unread call of each name of TRACED_CALLS but
+        fork and vfork, and of ???, in each form of CUT_SHORT. A rename
+        with 1 argument, which fits no form that the reader takes, ends
+        the case with an IndexError."""
         unlink = "100   unlink(%s) = 0" % self.hexed("x")
         later = "101   rmdir(%s) = 0" % self.hexed("z")
         cut = "101   unlink(%s <unfinished ...>) = " % self.hexed("y")
+        opened = "101   unlink(%s <unfinished ...>" % self.hexed("y")
         traces = {
-            "a call after a detached unread call":
-                (self.FORK, "101   ???( <detached ...>", "101   unlink(%s) = 0" % self.hexed("x")),
-            "a call after an unfinished unread call":
-                (self.FORK, "101   ???( <unfinished ...>", "101   unlink(%s) = 0" % self.hexed("x")),
-            "a signal after a detached unread call":
-                (self.FORK, "101   ???( <detached ...>", "101   --- SIGCHLD {si_signo=SIGCHLD} ---"),
             "an unread call resumed":
                 (self.FORK, "101   ???( <unfinished ...>", "101   <... ??? resumed>) = 0"),
-            "a call after a detached call":
-                (self.FORK, "101   unlink(%s <detached ...>" % self.hexed("y"), "101   rmdir(%s) = 0" % self.hexed("z")),
-            "an unread call while a call is open":
-                (self.FORK, "101   unlink(%s <unfinished ...>" % self.hexed("y"), "101   ???( <detached ...>"),
-            "an unread call with an argument": (self.FORK, "101   ???(0 <detached ...>"),
             "an unread call with 2 spaces": (self.FORK, "101   ???(  <detached ...>"),
-            "an unread call with a space after it": (self.FORK, "101   ???( <detached ...> "),
-            "an unread call with no parenthesis": (self.FORK, "101   ??? <detached ...>"),
             "an unread call with 4 question marks": (self.FORK, "101   ????( <detached ...>"),
-            "a chdir detached in a shared folder":
-                (self.SHARED, "101   chdir(%s <detached ...>" % self.hexed("sub"), unlink),
-            "a chdir ended in a shared folder": (self.SHARED, "101   chdir(%s) = ?" % self.hexed("sub"), unlink),
-            "an unread call resumed as unavailable":
+            "an unread call resumed with ? and <unavailable>":
                 (self.FORK, "101   ???( <unfinished ...>", unlink, "101   <... ??? resumed>) = ? <unavailable>"),
-            "an unread call resumed twice":
-                (self.FORK, "101   ???( <unfinished ...>", unlink, "101   <... ??? resumed>) = ?",
-                 "101   <... ??? resumed>) = ?"),
-            "a call after an unread call resumed":
-                (self.FORK, "101   ???( <unfinished ...>", unlink, "101   <... ??? resumed>) = ?", later),
-            "a call after an unread call that ended": (self.FORK, "101   ???() = ?", later),
-            "a signal after an unfinished unread call":
-                (self.FORK, "101   ???( <unfinished ...>", "101   --- SIGCHLD {si_signo=SIGCHLD} ---"),
             "a named unread call resumed":
                 (self.FORK, "101   unlinkat( <unfinished ...>", unlink, "101   <... unlinkat resumed>) = 0"),
-            "a named unread call with a result": (self.FORK, "101   unlinkat() = 0"),
             "a named unread call ended as unavailable": (self.FORK, "101   unlinkat() = ? <unavailable>"),
-            "a call after a named unread call": (self.FORK, "101   unlinkat( <unfinished ...>", later),
-            "a call after a named unread call that ended": (self.FORK, "101   getpid() = ?", later),
-            "a call cut short with a result": (self.FORK, cut + "0"),
             "a call cut short with a note": (self.FORK, cut + "? <unavailable>"),
+            "a call resumed after <unfinished ...> with a result":
+                (self.FORK, opened, unlink, "101   <... unlink resumed> <unfinished ...>) = 0"),
+            "a call resumed with ? and a note after <unfinished ...>":
+                (self.FORK, opened, unlink, "101   <... unlink resumed> <unfinished ...>) = ? <unavailable>"),
             "an unread call with an argument and a result": (self.FORK, "101   ???(0) = ?"),
             "a descriptor of a removed folder":
                 ("100   unlinkat(3</clone/gone (deleted)>, %s, 0) = 0" % self.hexed("x"),),
@@ -2426,17 +3000,2045 @@ class TraceReaderTests(unittest.TestCase):
             "a descriptor with no path": ("100   unlinkat(3, %s, 0) = 0" % self.hexed("x"),),
             "a descriptor with a relative path": ("100   unlinkat(3<gone>, %s, 0) = 0" % self.hexed("x"),),
             "a process that no call made": (unlink, "101   unlink(%s) = 0" % self.hexed("/clone/y")),
-            "a relative path in a child of a clone that strace cut short":
+            "a relative path in a child of a clone resumed with ? after its last argument":
                 (self.CLONE + " <unfinished ...>", "101   unlink(%s) = 0" % self.hexed("x"),
                  "100   <... clone resumed>, child_tidptr=0x7f0a) = ?"),
             "2 processes after 1 clone that strace cut short":
                 (self.CLONE + ", child_tidptr=0x7f0a) = ?", "101   unlink(%s) = 0" % self.hexed("/clone/y"),
                  "102   unlink(%s) = 0" % self.hexed("/clone/z")),
+            "3 processes after a fork and a vfork that ended with ?":
+                (self.FORK, "100   fork() = ?", "101   vfork() = ?", "102   unlink(%s) = 0" % self.hexed("/clone/y"),
+                 "103   unlink(%s) = 0" % self.hexed("/clone/z"), "104   unlink(%s) = 0" % self.hexed("/clone/w")),
         }
+        for name in self.MAKERS:
+            for form in self.MADE:
+                traces["2 processes after 1 %s in the form %s" % (name, form)] = self.made(
+                    form, name, "101   unlink(%s) = 0" % self.hexed("/clone/y"),
+                    "102   unlink(%s) = 0" % self.hexed("/clone/z"))
         for label, lines in traces.items():
             with self.subTest(label):
                 with self.assertRaises(AssertionError):
                     self.removals(*lines)
+        resumed = "101   <... unlink resumed>, 0) = 0"
+        pinned = {
+            "a path not in hex escapes":
+                (('100   unlink("x") = 0',),
+                 "the trace gives the path '\"x\"', which is not 1 whole string in hex escapes"),
+            "a path in a string that strace cut short":
+                (("100   unlink(%s...) = 0" % self.hexed("abc"),),
+                 "the trace gives the path %r, which is not 1 whole string in hex escapes"
+                 % (self.hexed("abc") + "...")),
+            "a path in octal escapes":
+                (('100   unlink("\\170") = 0',),
+                 "the trace gives the path %r, which is not 1 whole string in hex escapes" % '"\\170"'),
+            "a path with a letter escape":
+                (('100   unlink("\\n") = 0',),
+                 "the trace gives the path %r, which is not 1 whole string in hex escapes" % '"\\n"'),
+            "a path with a hex escape of 1 digit":
+                (('100   unlink("\\x7") = 0',),
+                 "the trace gives the path %r, which is not 1 whole string in hex escapes" % '"\\x7"'),
+            "a descriptor that the test cannot read":
+                (("100   unlinkat(foo, %s, 0) = 0" % self.hexed("x"),),
+                 "the trace gives the descriptor 'foo', which the test cannot read"),
+            "a descriptor whose path strace cut short":
+                (("100   unlinkat(3</clone/su>..., %s, 0) = 0" % self.hexed("x"),),
+                 "the trace gives the descriptor %r, which the test cannot read" % "3</clone/su>..."),
+            "a descriptor in hexadecimal":
+                (("100   unlinkat(0x3</clone/sub>, %s, 0) = 0" % self.hexed("x"),),
+                 "the trace gives the descriptor '0x3</clone/sub>', which the test cannot read"),
+            "a descriptor with a plus sign":
+                (("100   unlinkat(+3</clone/sub>, %s, 0) = 0" % self.hexed("x"),),
+                 "the trace gives the descriptor '+3</clone/sub>', which the test cannot read"),
+            "a descriptor at_fdcwd in small letters":
+                (("100   unlinkat(at_fdcwd</clone>, %s, 0) = 0" % self.hexed("x"),),
+                 "the trace gives the descriptor 'at_fdcwd</clone>', which the test cannot read"),
+            "a line with no process id":
+                ((unlink, "unlink(%s) = 0" % self.hexed("y")),
+                 "the trace holds a line that the test cannot read: %r" % ("unlink(%s) = 0" % self.hexed("y"))),
+            "a line with no space after the process id":
+                (("100unlink(%s) = 0" % self.hexed("x"),),
+                 "the trace holds a line that the test cannot read: %r" % ("100unlink(%s) = 0" % self.hexed("x"))),
+            "a line with a tab after the process id":
+                (("100\tunlink(%s) = 0" % self.hexed("x"),),
+                 "the trace holds a line that the test cannot read: %r" % ("100\tunlink(%s) = 0" % self.hexed("x"))),
+            "a line with a space before the process id":
+                ((" 100   unlink(%s) = 0" % self.hexed("x"),),
+                 "the trace holds a line that the test cannot read: %r" % (" 100   unlink(%s) = 0" % self.hexed("x"))),
+            "a line with a tab before the process id":
+                (("\t100   unlink(%s) = 0" % self.hexed("x"),),
+                 "the trace holds a line that the test cannot read: %r" % ("\t100   unlink(%s) = 0" % self.hexed("x"))),
+            "a line whose process id has a sign":
+                (("-100   unlink(%s) = 0" % self.hexed("x"),),
+                 "the trace holds a line that the test cannot read: %r" % ("-100   unlink(%s) = 0" % self.hexed("x"))),
+            "a call resumed under a shorter name":
+                ((self.FORK, "101   unlinkat(AT_FDCWD</clone>, %s <unfinished ...>" % self.hexed("y"), unlink, resumed),
+                 "the trace resumes a call that it did not start: %r" % resumed),
+            "a call resumed under another name":
+                ((self.FORK, opened, unlink, "101   <... rmdir resumed>) = 0"),
+                 "the trace resumes a call that it did not start: %r" % "101   <... rmdir resumed>) = 0"),
+            "an unread call resumed with ? under a name":
+                ((self.FORK, "101   ???( <unfinished ...>", unlink, "101   <... unlink resumed>) = ?"),
+                 "the trace resumes a call that it did not start: %r" % "101   <... unlink resumed>) = ?"),
+            "a resumption with no call open":
+                ((self.FORK, resumed), "the trace resumes a call that it did not start: %r" % resumed),
+            "an unread call cut short while a call is open":
+                ((self.FORK, opened, "101   ???( <unfinished ...>"),
+                 "the trace starts a call of process 101 before it resumes the last"),
+            "a call cut short while a call is open":
+                ((self.FORK, opened, "101   rmdir(%s <unfinished ...>" % self.hexed("z")),
+                 "the trace starts a call of process 101 before it resumes the last"),
+            "an unread call while a call is open":
+                ((self.FORK, opened, "101   ???( <detached ...>"),
+                 "the trace starts a call of process 101 before it resumes the last"),
+            "a call detached while a call is open":
+                ((self.FORK, opened, "101   rmdir(%s <detached ...>" % self.hexed("z")),
+                 "the trace starts a call of process 101 before it resumes the last"),
+            "a trace with no call": (("100   +++ exited with 0 +++",), "the trace records no call"),
+            "a call that the test did not ask strace for":
+                (("100   openat(AT_FDCWD</clone>, %s, O_RDONLY) = 3" % self.hexed("x"),),
+                 "the trace holds the call openat, which the test did not ask strace for"),
+            "an unread call with a space after it":
+                ((self.FORK, "101   ???( <detached ...> "),
+                 "the trace holds a call that the test cannot read: %r" % "???( <detached ...> "),
+            "an unread call with no parenthesis":
+                ((self.FORK, "101   ??? <detached ...>"), "the trace holds a call that the test cannot read: '???'"),
+            "an unread call with an argument":
+                ((self.FORK, "101   ???(0 <detached ...>"), "the trace holds a call that the test cannot read: '???(0'"),
+            "a call cut short with a result":
+                ((self.FORK, cut + "0"),
+                 "the trace gives a result for a call that it cut short: %r" % (cut[len("101   "):] + "0")),
+            "a named unread call with a result":
+                ((self.FORK, "101   unlinkat() = 0"),
+                 "the trace gives a result for a call whose arguments strace could not read: 'unlinkat() = 0'"),
+            "a result in hexadecimal":
+                (("100   unlink(%s) = 0x3" % self.hexed("x"),),
+                 "the trace holds a call that the test cannot read: %r" % ("unlink(%s) = 0x3" % self.hexed("x"))),
+            "a result of ? with text right after it, with no space between them":
+                (("100   unlink(%s) = ?x" % self.hexed("x"),),
+                 "the trace holds a call that the test cannot read: %r" % ("unlink(%s) = ?x" % self.hexed("x"))),
+            "a result with a plus sign":
+                (("100   unlink(%s) = +0" % self.hexed("x"),),
+                 "the trace holds a call that the test cannot read: %r" % ("unlink(%s) = +0" % self.hexed("x"))),
+            "a call with no space before its =":
+                (("100   unlink(%s)= 0" % self.hexed("x"),),
+                 "the trace holds a call that the test cannot read: %r" % ("unlink(%s)= 0" % self.hexed("x"))),
+            "a call with no space after its =":
+                (("100   unlink(%s) =0" % self.hexed("x"),),
+                 "the trace holds a call that the test cannot read: %r" % ("unlink(%s) =0" % self.hexed("x"))),
+            "a call with 2 spaces after its =":
+                (("100   unlink(%s) =  0" % self.hexed("x"),),
+                 "the trace holds a call that the test cannot read: %r" % ("unlink(%s) =  0" % self.hexed("x"))),
+            "a resumption with 2 spaces after <...":
+                (("100   unlink(%s <unfinished ...>" % self.hexed("x"), "100   <...  unlink resumed>) = 0"),
+                 "the trace holds a call that the test cannot read: '<...  unlink resumed>) = 0'"),
+            "a resumption with no space after <...":
+                (("100   unlink(%s <unfinished ...>" % self.hexed("x"), "100   <...unlink resumed>) = 0"),
+                 "the trace holds a call that the test cannot read: '<...unlink resumed>) = 0'"),
+            "a resumption with 2 spaces before resumed":
+                (("100   unlink(%s <unfinished ...>" % self.hexed("x"), "100   <... unlink  resumed>) = 0"),
+                 "the trace holds a call that the test cannot read: '<... unlink  resumed>) = 0'"),
+            "a resumption with no space before resumed":
+                (("100   unlink(%s <unfinished ...>" % self.hexed("x"), "100   <... unlinkresumed>) = 0"),
+                 "the trace holds a call that the test cannot read: '<... unlinkresumed>) = 0'"),
+            "a resumption whose name holds a capital letter":
+                (("100   unlink(%s <unfinished ...>" % self.hexed("x"), "100   <... Unlink resumed>) = 0"),
+                 "the trace holds a call that the test cannot read: '<... Unlink resumed>) = 0'"),
+            "a call whose name holds a capital letter":
+                (("100   Unlink(%s) = 0" % self.hexed("x"),),
+                 "the trace holds a call that the test cannot read: %r" % ("Unlink(%s) = 0" % self.hexed("x"))),
+            "a call that strace detached from whose name holds a capital letter":
+                ((self.FORK, "101   Unlink( <detached ...>"),
+                 "the trace holds a call that the test cannot read: 'Unlink('"),
+            "an fchdir into a descriptor with no path":
+                (("100   fchdir(3) = 0",), "the trace gives the descriptor '3', with no path that the test can use"),
+            "an fchdir into a descriptor with a relative path":
+                (("100   fchdir(3<gone>) = 0",),
+                 "the trace gives the descriptor '3<gone>', with no path that the test can use"),
+        }
+        # The lines of process 101, after the fork that makes it, that end
+        # with a line after the call at which it ended: a call that strace
+        # detached from, read or unread, an unread call left unfinished,
+        # resumed with ? among them, and an unread call that ended with the
+        # result ?. Each ends the case with the error that names its last
+        # line.
+        signal_line = "101   --- SIGCHLD {si_signo=SIGCHLD} ---"
+        ended = {
+            "a call after a detached unread call":
+                ("101   ???( <detached ...>", "101   unlink(%s) = 0" % self.hexed("x")),
+            "a call after an unfinished unread call":
+                ("101   ???( <unfinished ...>", "101   unlink(%s) = 0" % self.hexed("x")),
+            "a signal after a detached unread call": ("101   ???( <detached ...>", signal_line),
+            "a call after a detached call": ("101   unlink(%s <detached ...>" % self.hexed("y"), later),
+            "an unread call resumed with ? 2 times":
+                ("101   ???( <unfinished ...>", unlink, "101   <... ??? resumed>) = ?", "101   <... ??? resumed>) = ?"),
+            "a call after an unread call resumed with ?":
+                ("101   ???( <unfinished ...>", unlink, "101   <... ??? resumed>) = ?", later),
+            "a call after an unread call that ended": ("101   ???() = ?", later),
+            "a signal after an unfinished unread call": ("101   ???( <unfinished ...>", signal_line),
+            "a call after a named unread call": ("101   unlinkat( <unfinished ...>", later),
+            "a call after a named unread call that ended": ("101   getpid() = ?", later),
+        }
+        for label, lines in ended.items():
+            pinned[label] = ((self.FORK, *lines),
+                             "the trace shows process 101 after the call at which it ended: %r" % lines[-1])
+        # The start of a call by process 100 of an unread call, a removal, a
+        # chdir, an fchdir and each name of MAKERS, each with another name
+        # under which a resumption of it ends the case.
+        calls = {"an unread call": ("???(", "unlink"), "a named unread call": ("unlinkat(", "unlink"),
+                 "a renameat2": ("renameat2(4</clone/source>, %s, 3</clone/dist>, %s, RENAME_NOREPLACE"
+                                 % (self.hexed("a"), self.hexed("b")), "renameat"),
+                 "a chdir": ("chdir(%s" % self.hexed("sub"), "fchdir"), "an fchdir": ("fchdir(3</clone/sub>", "chdir")}
+        others = {"clone": "clone3", "clone3": "clone", "fork": "vfork", "vfork": "fork"}
+        for name, start in self.MAKERS.items():
+            calls["a " + name] = (start[len("100   "):], others[name])
+        after = "100   rmdir(%s) = 0" % self.hexed("z")
+        for label, (start, other) in calls.items():
+            pinned["a call after %s that strace detached from" % label] = (
+                ("100   %s <detached ...>" % start, after),
+                "the trace shows process 100 after the call at which it ended: %r" % after)
+            pinned["%s resumed under the name %s" % (label, other)] = (
+                ("100   %s <unfinished ...>" % start, "100   <... %s resumed>) = 0" % other),
+                "the trace resumes a call that it did not start: %r" % ("100   <... %s resumed>) = 0" % other))
+        relative = ("the trace gives the relative path 'x' in a current folder that it does not show, after a change "
+                    "of folder or a making of a process that strace cut short")
+        pinned["a chdir ended as unavailable in a shared folder"] = (
+            (self.SHARED, "101   chdir(%s) = ? <unavailable>" % self.hexed("sub"), unlink), relative)
+        # A chdir and an fchdir that strace cut short in a shared folder,
+        # each detached and ended with ?, and the fchdir also ended as
+        # unavailable: the relative path of the other process that shares
+        # the folder ends the case with the error that names that path.
+        changes = {"a chdir": "chdir(%s" % self.hexed("sub"), "an fchdir": "fchdir(3</clone/sub>"}
+        for label, start in changes.items():
+            for form, end in (("detached", " <detached ...>"), ("ended", ") = ?")):
+                pinned["%s %s in a shared folder" % (label, form)] = ((self.SHARED, "101   " + start + end, unlink),
+                                                                      relative)
+        pinned["an fchdir ended as unavailable in a shared folder"] = (
+            (self.SHARED, "101   fchdir(3</clone/sub>) = ? <unavailable>", unlink), relative)
+        # A child that a call of each name of MAKERS, without CLONE_FS, made
+        # while the folder of its maker was not known: a process with no
+        # maker, or 1 whose shared folder a chdir or an fchdir that strace
+        # cut short left not known. The child takes that folder, not known,
+        # so its relative path ends the case with the error that names it.
+        # A thread that a clone or clone3 with CLONE_FS made in such a
+        # process shares that folder, so its relative path ends the case
+        # the same way; the loop below the next adds those pins.
+        owners = {"a process with no maker": ("100   fork() = ?",),
+                  "a process after a chdir that strace cut short in its shared folder":
+                      (self.SHARED, "101   chdir(%s) = ?" % self.hexed("sub")),
+                  "a process after an fchdir that strace cut short in its shared folder":
+                      (self.SHARED, "101   fchdir(3</clone/sub>) = ?")}
+        for owner, before in owners.items():
+            for name, start in self.MAKERS.items():
+                pinned["a relative path in a child of a %s by %s" % (name, owner)] = (
+                    (*before, "101   %s%s = 102" % (start[len("100   "):], ", child_tidptr=0x7f0a)" if name == "clone"
+                                                   else ")"),
+                     "102   unlink(%s) = 0" % self.hexed("x")), relative)
+        for owner, before in owners.items():
+            for name in ("clone with CLONE_FS", "clone3 with CLONE_FS"):
+                pinned["a relative path in a thread of a %s by %s" % (name, owner)] = (
+                    (*before, "101   %s) = 102" % self.CUTTERS[name],
+                     "102   unlink(%s) = 0" % self.hexed("x")), relative)
+        pinned["a relative path against AT_FDCWD in a process with no maker"] = (
+            ("100   fork() = ?", "101   unlinkat(AT_FDCWD</clone/sub>, %s, 0) = 0" % self.hexed("x")), relative)
+        for label, token in (("no path", "3"), ("a relative path", "3<gone>"),
+                             ("the path of a removed folder", "3</clone/gone (deleted)>")):
+            pinned["a relative path against a descriptor with %s in a process with no maker" % label] = (
+                ("100   fork() = ?", "101   unlinkat(%s, %s, 0) = 0" % (token, self.hexed("x"))),
+                "the trace gives the descriptor %r, with no path that the test can use" % token)
+        # For each path of a call of each name of REMOVING_CALLS, as
+        # removing_paths gives it, the relative path x at that path, with no
+        # descriptor or against AT_FDCWD in a process with no maker, and,
+        # where the path takes a descriptor, against each descriptor whose
+        # path strace -y does not give, gives as relative or gives as that
+        # of a removed folder, in each kind of process; each other path of
+        # the call is the absolute path /clone/y, against AT_FDCWD</clone>
+        # where it takes a descriptor. The label of a pin at the first path
+        # names no path. held records the coordinates of the pins, which a
+        # subtest below compares with those of REMOVING_CALLS.
+        y = self.hexed("/clone/y")
+        processes = {"the first process": ([], 100), "a process that a call made": ([self.FORK], 101),
+                     "a process with no maker": (["100   fork() = ?"], 101)}
+        descriptors = {"no path": "3", "a relative path": "3<gone>",
+                       "the path of a removed folder": "3</clone/gone (deleted)>"}
+        results = ("the result 0", *self.MADE)
+        held = set()
+        for name in self.SIGNATURES:
+            paths = self.removing_paths(name)
+            for index, (descriptor, own_position) in enumerate(paths):
+                cases = [("with no descriptor" if descriptor is None else "against AT_FDCWD", "AT_FDCWD</clone/sub>",
+                          "a process with no maker", relative)]
+                if descriptor is not None:
+                    cases += [("against a descriptor with %s" % label, token, process,
+                               "the trace gives the descriptor %r, with no path that the test can use" % token)
+                              for label, token in descriptors.items() for process in processes]
+                for where, token, process, error in cases:
+                    before, pid = processes[process]
+                    call = self.removing_call(name, [
+                        (token if descriptor is not None else None, "x") if other == index
+                        else (None if other_descriptor is None else "AT_FDCWD</clone>", "/clone/y")
+                        for other, (other_descriptor, _) in enumerate(paths)])
+                    place = "in %s" % name if index == 0 else "as the %s path of %s" % (self.PATH_ORDINALS[index], name)
+                    for result in results:
+                        lines = (["%d   %s) = 0" % (pid, call)] if result == "the result 0"
+                                 else self.written(result, name, call, pid=pid))
+                        pinned["a relative path %s %s %s, in %s" % (
+                            where, place, "with the result 0" if result == "the result 0" else "in the form " + result,
+                            process)] = ([*before, *lines], error)
+                        held.add((name, index, descriptor, own_position, (where, process, result)))
+        # wanted takes its descriptors, kinds of process and results from
+        # lists of its own, not from descriptors, processes, results,
+        # CUT_SHORT or MADE, so that an entry dropped from those is still
+        # wanted.
+        wanted = self.removal_coordinates(lambda has_descriptor: [
+            (where, process, result)
+            for where, process in [("against AT_FDCWD" if has_descriptor else "with no descriptor",
+                                    "a process with no maker"),
+                                   *(("against a descriptor with %s" % label, process)
+                                     for label in (self.UNUSABLE_DESCRIPTORS if has_descriptor else ())
+                                     for process in self.PROCESS_KINDS)]
+            for result in self.PIN_RESULTS])
+        pinned["a relative chdir with the result 0 in a process with no maker"] = (
+            ("100   fork() = ?", "101   chdir(%s) = 0" % self.hexed("sub")), relative.replace("'x'", "'sub'"))
+        for name, start in self.CUTTERS.items():
+            pinned["a process with no maker after a %s whose result is 0" % name] = (
+                ("100   %s) = 0" % start, "101   unlink(%s) = 0" % y),
+                "the trace shows process 101, which no traced call made")
+        for name in ("???", *(name for name in TRACED_CALLS if name not in ("fork", "vfork"))):
+            for form in self.CUT_SHORT:
+                pinned["a process with no maker after an unread call %s( in the form %s" % (name, form)] = (
+                    self.written(form, name, name + "(", "101   unlink(%s) = 0" % y, pid=100),
+                    "the trace shows process 101, which no traced call made")
+        # The first call of the process that a call of MAKERS cut short
+        # leaves with no maker, each with the label that names it.
+        firsts = [("a chdir", "chdir(%s) = 0" % self.hexed("/clone/a")), ("an fchdir", "fchdir(3</clone/sub>) = 0"),
+                  ("an unread call", "???() = ?")]
+        for name, start in self.MAKERS.items():
+            firsts.append(("a %s that made a process" % name, start[len("100   "):] + (
+                ", child_tidptr=0x7f0a) = 103" if name == "clone" else ") = 103")))
+        failed = " = -1 ENOENT (No such file or directory)"
+        firsts += [("an unlink that failed", "unlink(%s)%s" % (self.hexed("/clone/a"), failed)),
+                   ("a chdir that failed", "chdir(%s)%s" % (self.hexed("/clone/a"), failed)),
+                   ("a fork that failed", "fork() = -1 EAGAIN (Resource temporarily unavailable)")]
+        for name in self.MAKERS:
+            for form in self.MADE:
+                pinned["a relative path in a child of a %s in the form %s" % (name, form)] = (
+                    self.made(form, name, "101   unlink(%s) = 0" % self.hexed("x")), relative)
+                pinned["3 processes after 2 calls of %s in the form %s" % (name, form)] = (
+                    [self.FORK, *self.made(form, name, *self.made(
+                        form, name, "102   unlink(%s) = 0" % self.hexed("/clone/y"),
+                        "103   unlink(%s) = 0" % self.hexed("/clone/z"),
+                        "104   unlink(%s) = 0" % self.hexed("/clone/w"), pid=101))],
+                    "the trace shows process 104, which no traced call made")
+                for count in (3, 4):
+                    pinned["%d processes after %d calls of %s in the form %s" % (count + 1, count, name, form)] = (
+                        self.chained(form, name, count, *("%d   unlink(%s) = 0" % (pid, self.hexed("/clone/%d" % pid))
+                                                          for pid in range(100 + count, 101 + 2 * count))),
+                        "the trace shows process %d, which no traced call made" % (100 + 2 * count))
+                for first, call in firsts:
+                    pinned["2 processes after 1 %s in the form %s, the first with %s" % (name, form, first)] = (
+                        self.made(form, name, "101   " + call, "102   unlink(%s) = 0" % self.hexed("/clone/z")),
+                        "the trace shows process 102, which no traced call made")
+        for label, (lines, error) in pinned.items():
+            with self.subTest(label):
+                with self.assertRaisesRegex(AssertionError, r"\A%s\Z" % re.escape(error)):
+                    self.removals(*lines)
+        with self.subTest("a rename with 1 argument, which fits no form that the reader takes"):
+            with self.assertRaises(IndexError):
+                self.removals("100   rename(%s) = 0" % self.hexed("x"))
+        with self.subTest("a pin for each name of REMOVING_CALLS, each of its paths and each form of its descriptor"):
+            self.assertEqual(sorted(wanted - held), [])
+
+    def test_trace_admits_1_process_with_no_maker_for_each_call_cut_short(self):
+        """Each call of clone, clone3, fork or vfork whose result is ? or
+        not given lets 1 later process that no call made start, and a
+        further such process ends the case with the error that names it;
+        this is checked on the traces of allowance_trace. orders(4, 5)
+        gives the 82 orders of at most 4 such calls, C, and 1 to 5 such
+        processes, N, in which only the last N may find no C before it
+        that an earlier N did not use. A call attribute is a name of
+        CUTTERS, a form of MADE and an owner of OWNERS, 180 in all; a first
+        call is a kind of FIRST_KINDS with the result done, failed or a
+        form of MADE, or for an unread call a form of CUT_SHORT, 177 in
+        all. All the C of a trace take 1 call attribute, and all its N
+        take 1 first call. The traces are every order with each call
+        attribute and the first call unlink done; every order with each
+        first call and the call attribute clone detached by a process
+        whose folder is known; and the order CNN with each call attribute
+        and each first call. Each trace is checked for its error, whole,
+        or, where the rule admits each process, for the absolute paths
+        that it removes or replaces, in order. An order holds at most 4 C
+        and 5 N, but a trace also holds such calls and processes that are
+        not C or N: before each C by a process with no maker, a process
+        that process 100 made makes a clone that strace detached from,
+        and the process with no maker that this clone lets start removes
+        an absolute path by unlink and then makes the C; and each N whose
+        first call is a call of CUTTERS in a form of MADE is itself such a
+        call. So a trace holds up to 9 such calls and up to 9 such
+        processes, but on none of these traces does the rule leave more
+        than 4 such calls untaken at the same time, and in none does a
+        process make a call after its own call cut short. A reader that
+        breaks the rule only in a trace that none of these products gives
+        passes this test, such as 1 that breaks it only while more than 4
+        such calls are untaken, or only for a call after a call cut short
+        of the same process. That such a process starts in a folder that
+        is not known is checked not here but, for the calls of MAKERS by
+        process 100, by the relative paths of
+        test_trace_refuses_what_it_cannot_read."""
+        cuts = [(name, form, owner) for name in self.CUTTERS for form in self.MADE for owner in self.OWNERS]
+        firsts = [(kind, result) for kind in self.FIRST_KINDS
+                  for result in (self.CUT_SHORT if kind == "an unread call" else ("done", "failed", *self.MADE))]
+        orders = self.orders(4, 5)
+        self.assertEqual((len(orders), len(cuts), len(firsts)), (82, 180, 177))
+        groups = {}
+        for cut in cuts:
+            groups["each order, each call %s in the form %s by %s, each first call unlink done" % cut] = [
+                (order, cut, ("unlink", "done")) for order in orders]
+        for first in firsts:
+            groups["each order, each call clone detached by %s, each first call %s %s" % (self.OWNERS[0], *first)] = [
+                (order, ("clone", "detached", self.OWNERS[0]), first) for order in orders]
+        for cut in cuts:
+            groups["the order CNN, the call %s in the form %s by %s, each first call, those resumed with ? among them"
+                   % cut] = [
+                ("CNN", cut, first) for first in firsts]
+        folder = tempfile.TemporaryDirectory(prefix=TEMP_PREFIX)
+        self.addCleanup(folder.cleanup)
+        log = Path(folder.name) / "calls.trace"
+        for label, traces in groups.items():
+            with self.subTest(label):
+                wrong = []
+                for order, cut, first in traces:
+                    lines, error, paths = self.allowance_trace(order, cut, first)
+                    log.write_bytes("".join(line + "\n" for line in lines).encode("latin-1"))
+                    try:
+                        found = [removal[2] for removal in traced_removals(log, "/clone")[0]]
+                    except Exception as caught:
+                        found = "%s: %s" % (type(caught).__name__, caught)
+                    expected = paths if error is None else "AssertionError: " + error
+                    if found != expected:
+                        wrong.append((order, first, expected, found))
+                if wrong:
+                    self.fail("%d of %d traces give another result, first %r" % (len(wrong), len(traces), wrong[0]))
+
+    # The names of the system calls of Linux on x86_64, 385 names up to
+    # rseq_slice_yield, in the order of the lines #define __NR_ of the
+    # header /usr/include/x86_64-linux-gnu/asm/unistd_64.h of the package
+    # linux-libc-dev 7.0.0-44.44, which is their source;
+    # test_linux_calls_match_the_header compares them with that header
+    # when it is there. Each name of TRACED_CALLS is a name of this list,
+    # and the test feeds the reader a call of each other name of it.
+    LINUX_CALLS = (
+        "read", "write", "open", "close", "stat", "fstat", "lstat", "poll", "lseek", "mmap", "mprotect", "munmap",
+        "brk", "rt_sigaction", "rt_sigprocmask", "rt_sigreturn", "ioctl", "pread64", "pwrite64", "readv", "writev",
+        "access", "pipe", "select", "sched_yield", "mremap", "msync", "mincore", "madvise", "shmget", "shmat",
+        "shmctl", "dup", "dup2", "pause", "nanosleep", "getitimer", "alarm", "setitimer", "getpid", "sendfile",
+        "socket", "connect", "accept", "sendto", "recvfrom", "sendmsg", "recvmsg", "shutdown", "bind", "listen",
+        "getsockname", "getpeername", "socketpair", "setsockopt", "getsockopt", "clone", "fork", "vfork", "execve",
+        "exit", "wait4", "kill", "uname", "semget", "semop", "semctl", "shmdt", "msgget", "msgsnd", "msgrcv",
+        "msgctl", "fcntl", "flock", "fsync", "fdatasync", "truncate", "ftruncate", "getdents", "getcwd", "chdir",
+        "fchdir", "rename", "mkdir", "rmdir", "creat", "link", "unlink", "symlink", "readlink", "chmod", "fchmod",
+        "chown", "fchown", "lchown", "umask", "gettimeofday", "getrlimit", "getrusage", "sysinfo", "times",
+        "ptrace", "getuid", "syslog", "getgid", "setuid", "setgid", "geteuid", "getegid", "setpgid", "getppid",
+        "getpgrp", "setsid", "setreuid", "setregid", "getgroups", "setgroups", "setresuid", "getresuid",
+        "setresgid", "getresgid", "getpgid", "setfsuid", "setfsgid", "getsid", "capget", "capset",
+        "rt_sigpending", "rt_sigtimedwait", "rt_sigqueueinfo", "rt_sigsuspend", "sigaltstack", "utime", "mknod",
+        "uselib", "personality", "ustat", "statfs", "fstatfs", "sysfs", "getpriority", "setpriority",
+        "sched_setparam", "sched_getparam", "sched_setscheduler", "sched_getscheduler", "sched_get_priority_max",
+        "sched_get_priority_min", "sched_rr_get_interval", "mlock", "munlock", "mlockall", "munlockall",
+        "vhangup", "modify_ldt", "pivot_root", "_sysctl", "prctl", "arch_prctl", "adjtimex", "setrlimit",
+        "chroot", "sync", "acct", "settimeofday", "mount", "umount2", "swapon", "swapoff", "reboot",
+        "sethostname", "setdomainname", "iopl", "ioperm", "create_module", "init_module", "delete_module",
+        "get_kernel_syms", "query_module", "quotactl", "nfsservctl", "getpmsg", "putpmsg", "afs_syscall",
+        "tuxcall", "security", "gettid", "readahead", "setxattr", "lsetxattr", "fsetxattr", "getxattr",
+        "lgetxattr", "fgetxattr", "listxattr", "llistxattr", "flistxattr", "removexattr", "lremovexattr",
+        "fremovexattr", "tkill", "time", "futex", "sched_setaffinity", "sched_getaffinity", "set_thread_area",
+        "io_setup", "io_destroy", "io_getevents", "io_submit", "io_cancel", "get_thread_area", "lookup_dcookie",
+        "epoll_create", "epoll_ctl_old", "epoll_wait_old", "remap_file_pages", "getdents64", "set_tid_address",
+        "restart_syscall", "semtimedop", "fadvise64", "timer_create", "timer_settime", "timer_gettime",
+        "timer_getoverrun", "timer_delete", "clock_settime", "clock_gettime", "clock_getres", "clock_nanosleep",
+        "exit_group", "epoll_wait", "epoll_ctl", "tgkill", "utimes", "vserver", "mbind", "set_mempolicy",
+        "get_mempolicy", "mq_open", "mq_unlink", "mq_timedsend", "mq_timedreceive", "mq_notify", "mq_getsetattr",
+        "kexec_load", "waitid", "add_key", "request_key", "keyctl", "ioprio_set", "ioprio_get", "inotify_init",
+        "inotify_add_watch", "inotify_rm_watch", "migrate_pages", "openat", "mkdirat", "mknodat", "fchownat",
+        "futimesat", "newfstatat", "unlinkat", "renameat", "linkat", "symlinkat", "readlinkat", "fchmodat",
+        "faccessat", "pselect6", "ppoll", "unshare", "set_robust_list", "get_robust_list", "splice", "tee",
+        "sync_file_range", "vmsplice", "move_pages", "utimensat", "epoll_pwait", "signalfd", "timerfd_create",
+        "eventfd", "fallocate", "timerfd_settime", "timerfd_gettime", "accept4", "signalfd4", "eventfd2",
+        "epoll_create1", "dup3", "pipe2", "inotify_init1", "preadv", "pwritev", "rt_tgsigqueueinfo",
+        "perf_event_open", "recvmmsg", "fanotify_init", "fanotify_mark", "prlimit64", "name_to_handle_at",
+        "open_by_handle_at", "clock_adjtime", "syncfs", "sendmmsg", "setns", "getcpu", "process_vm_readv",
+        "process_vm_writev", "kcmp", "finit_module", "sched_setattr", "sched_getattr", "renameat2", "seccomp",
+        "getrandom", "memfd_create", "kexec_file_load", "bpf", "execveat", "userfaultfd", "membarrier", "mlock2",
+        "copy_file_range", "preadv2", "pwritev2", "pkey_mprotect", "pkey_alloc", "pkey_free", "statx",
+        "io_pgetevents", "rseq", "uretprobe", "uprobe", "pidfd_send_signal", "io_uring_setup", "io_uring_enter",
+        "io_uring_register", "open_tree", "move_mount", "fsopen", "fsconfig", "fsmount", "fspick", "pidfd_open",
+        "clone3", "close_range", "openat2", "pidfd_getfd", "faccessat2", "process_madvise", "epoll_pwait2",
+        "mount_setattr", "quotactl_fd", "landlock_create_ruleset", "landlock_add_rule", "landlock_restrict_self",
+        "memfd_secret", "process_mrelease", "futex_waitv", "set_mempolicy_home_node", "cachestat", "fchmodat2",
+        "map_shadow_stack", "futex_wake", "futex_wait", "futex_requeue", "statmount", "listmount",
+        "lsm_get_self_attr", "lsm_set_self_attr", "lsm_list_modules", "mseal", "setxattrat", "getxattrat",
+        "listxattrat", "removexattrat", "open_tree_attr", "file_getattr", "file_setattr", "listns",
+        "rseq_slice_yield",
+    )
+
+    def test_trace_refuses_each_call_not_asked_for(self):
+        """The reader of this file, as it runs, refuses a call of each name
+        of LINUX_CALLS that is not a name of TRACED_CALLS, the calls that
+        the test asks strace for, with the error that names that call. The
+        test takes the calls that it asks for from TRACED_CALLS of the
+        module itself, not from a copy, and the other names from
+        LINUX_CALLS, a list of its own. The call not asked for is in each
+        trace the line that the subtest of the refusal test for openat
+        writes, a call with a descriptor, a path and a flag and the result
+        3, under the name of the call. It is fed alone, as the 1 line
+        of the trace, and after each history below, each a record
+        or a state that traced_removals or trace_records tracks,
+        read from their code: an unread call of another process, which
+        trace_records gives with no name; a call of another process left
+        unfinished and never resumed, which trace_records holds open; a
+        call of each name of FORKING_CALLS with the process id 101 as
+        result, for clone and clone3 each with and without CLONE_FS, the
+        call not asked for then made by the maker and by the child; a call
+        of each such name whose result is ? or that is left unfinished and
+        so has no result, which leaves 1 process with no maker, the call
+        then made by the maker and by process 101, which has no maker; a
+        call of each such name with the result -1, which names no process;
+        a chdir and an fchdir with the result 0, which fill the folders
+        that the reader gives as entered, with the result ?, unfinished
+        with no result and with the result -1; and a call of each name of
+        SIGNATURES, the names of REMOVING_CALLS as the test gives them,
+        with the result 0, ?, unfinished with no result and -1. A subtest
+        checks that each history alone is read with no error. Alone and
+        after each history, the call not asked for is fed both last and
+        before 1 record of each kind of these histories, each written as
+        in its history: the unread call and the unfinished call of process
+        102, which no history shows, and each call of process 100 above.
+        After a history that leaves a call of process 100 open, no call of
+        process 100 left unfinished follows it, since trace_records refuses
+        a call of a process started before it resumes the last, before the
+        reader reads any record. Each such trace must end the case with
+        the error of the call not asked for, and that error alone. So a
+        reader that skips or reads a call of a name of LINUX_CALLS but
+        those of TRACED_CALLS, alone or after any 1 of these histories,
+        last or before any 1 of these records, fails this test. A reader
+        that skips a call only in a context that the fed traces do not
+        hold, before or after it, passes this test. This test holds only
+        the names of LINUX_CALLS, which the header test of this case
+        compares with the header of the host when it is there, so a reader
+        that skips a call of another name, such as 1 that a later kernel
+        adds, 1 of another architecture or a name syscall_ that strace
+        writes for a number that it does not know, passes it."""
+        asked = globals()["TRACED_CALLS"]
+        with self.subTest("each name of TRACED_CALLS is a name of LINUX_CALLS"):
+            self.assertEqual([name for name in asked if name not in self.LINUX_CALLS], [])
+        others = [name for name in self.LINUX_CALLS if name not in asked]
+        sub = self.hexed("/clone/sub")
+        # Each history: its label, its lines and the processes by which the
+        # call not asked for is fed after it.
+        histories = [("no earlier record", (), (100,)),
+                     ("an unread call of another process", (self.FORK, "101   ???() = ?"), (100,)),
+                     ("a call of another process left unfinished",
+                      (self.FORK, "101   unlink(%s <unfinished ...>" % self.hexed("/clone/y")), (100,))]
+        # Each record that is fed after the call not asked for: its label and
+        # its line, 1 of each kind of record of the histories. The calls of
+        # another process are those of process 102, which no history shows.
+        followers = [("an unread call of another process", "102   ???() = ?"),
+                     ("a call of another process left unfinished",
+                      "102   unlink(%s <unfinished ...>" % self.hexed("/clone/y"))]
+        # fork and vfork take no flags, so only clone and clone3 are fed
+        # with and without CLONE_FS.
+        shared = {"clone": self.SHARED[:-len(") = 101")],
+                  "clone3": self.MAKERS["clone3"].replace("{flags=", "{flags=CLONE_FS|")}
+        for maker, start in self.MAKERS.items():
+            kinds = [("%s with the result 101" % maker, start + ") = 101", (100, 101))]
+            if maker in shared:
+                kinds.append(("%s with CLONE_FS and the result 101" % maker, shared[maker] + ") = 101", (100, 101)))
+            kinds.append(("%s with the result ?" % maker, start + ") = ?", (100, 101)))
+            kinds.append(("%s unfinished with no result" % maker, start + " <unfinished ...>", (100, 101)))
+            kinds.append(("%s with the result -1" % maker, start + ") = -1 EAGAIN (Resource temporarily unavailable)",
+                          (100,)))
+            histories.extend((label, (line,), pids) for label, line, pids in kinds)
+            followers.extend((label, line) for label, line, _ in kinds)
+        for name, argument in (("chdir", sub), ("fchdir", "3</clone/sub>")):
+            call = "100   %s(%s" % (name, argument)
+            for label, end in (("0", ") = 0"), ("?", ") = ?"), ("no result", " <unfinished ...>"),
+                               ("-1", ") = -1 ENOENT (No such file or directory)")):
+                histories.append(("%s with %s" % (name, label), (call + end,), (100,)))
+                followers.append(("%s with %s" % (name, label), call + end))
+        for name in self.SIGNATURES:
+            given = [("AT_FDCWD</clone>", "/clone/x%d" % index) for index in range(len(self.removing_paths(name)))]
+            call = "100   " + self.removing_call(name, given)
+            for label, end in (("0", ") = 0"), ("?", ") = ?"), ("no result", " <unfinished ...>"),
+                               ("-1", ") = -1 ENOENT (No such file or directory)")):
+                histories.append(("%s with %s" % (name, label), (call + end,), (100,)))
+                followers.append(("%s with %s" % (name, label), call + end))
+        with self.subTest("each history is read as it stands"):
+            unread = []
+            for label, lines, _ in histories:
+                if lines:
+                    try:
+                        self.removals(*lines)
+                    except Exception as caught:
+                        unread.append((label, "%s: %s" % (type(caught).__name__, caught)))
+            self.assertEqual(unread, [])
+        folder = tempfile.TemporaryDirectory(prefix=TEMP_PREFIX)
+        self.addCleanup(folder.cleanup)
+        log = Path(folder.name) / "calls.trace"
+        wrong, count = [], 0
+        for label, lines, pids in histories:
+            # trace_records refuses a call of process 100 left unfinished
+            # while an earlier call of that process is left open, before the
+            # reader reads any record, so after a history that leaves a call
+            # of process 100 open no such call follows the call not asked for.
+            open_call = any(each.startswith("100   ") and each.endswith(" <unfinished ...>") for each in lines)
+            after = [("nothing", ())] + [
+                (follower, (line,)) for follower, line in followers
+                if not (open_call and line.startswith("100   ") and line.endswith(" <unfinished ...>"))]
+            for pid in pids:
+                for name in others:
+                    line = "%d   %s(AT_FDCWD</clone>, %s, O_RDONLY) = 3" % (pid, name, self.hexed("x"))
+                    expected = ("AssertionError: the trace holds the call %s, which the test did not ask strace for"
+                                % name)
+                    for follower, rest in after:
+                        log.write_bytes("".join(each + "\n" for each in lines + (line,) + rest).encode("latin-1"))
+                        count += 1
+                        try:
+                            found = traced_removals(log, "/clone")
+                        except Exception as caught:
+                            found = "%s: %s" % (type(caught).__name__, caught)
+                        if found != expected:
+                            wrong.append((label, pid, name, follower, found))
+        self.assertEqual(wrong[:3], [], "%d of %d traces give another result" % (len(wrong), count))
+
+    # The header of the host that LINUX_CALLS was checked against, from the
+    # package linux-libc-dev 7.0.0-44.44, and the form of each of its lines
+    # that gives a system call.
+    LINUX_HEADER = Path("/usr/include/x86_64-linux-gnu/asm/unistd_64.h")
+    LINUX_DEFINE = re.compile(r"#define __NR_([a-z0-9_]+) [0-9]+")
+
+    def test_linux_calls_match_the_header(self):
+        """LINUX_CALLS gives the names of each line #define __NR_ of
+        LINUX_HEADER, the header of the host, in the order of the header,
+        and no other name. The test is skipped, with the path of the
+        header, when that header is not there, as on a host without
+        linux-libc-dev for x86_64."""
+        if not self.LINUX_HEADER.is_file():
+            self.skipTest("the header %s is not there" % self.LINUX_HEADER)
+        names = []
+        for line in self.LINUX_HEADER.read_text(encoding="latin-1").splitlines():
+            if line.startswith("#define __NR_"):
+                match = self.LINUX_DEFINE.fullmatch(line)
+                self.assertIsNotNone(match, "a line of %s that the test cannot read: %r" % (self.LINUX_HEADER, line))
+                names.append(match.group(1))
+        self.assertEqual(list(self.LINUX_CALLS), names)
+
+    # The value at this head of each name at module level that decides what
+    # the reader reads: each pattern with its flags, each text that ends a
+    # call cut short, and each table of calls and of escapes; and of 2 names
+    # that no reader function loads: TRACED_CALLS, the calls that the test
+    # asks strace for, and TRACE_UNREAD, the text of an unread call that
+    # some tests write. A trace shows only the forms that it holds, so these
+    # are compared whole, not by traces.
+    READER_VALUES = {
+        "TRACED_CALLS": ("unlink", "unlinkat", "rmdir", "rename", "renameat", "renameat2",
+                         "chdir", "fchdir", "clone", "clone3", "fork", "vfork"),
+        "REMOVING_CALLS": {"unlink": ((None, 0),), "rmdir": ((None, 0),), "unlinkat": ((0, 1),),
+                           "rename": ((None, 0), (None, 1)), "renameat": ((0, 1), (2, 3)),
+                           "renameat2": ((0, 1), (2, 3))},
+        "FORKING_CALLS": ("clone", "clone3", "fork", "vfork"),
+        "NO_ARGUMENT_CALLS": ("fork", "vfork"),
+        "CLONE_FS": re.compile(r"\bCLONE_FS\b"),
+        "TRACE_LINE": re.compile(r"([0-9]+) +(.*)", re.S),
+        "TRACE_UNFINISHED": " <unfinished ...>",
+        "TRACE_DETACHED": " <detached ...>",
+        "TRACE_UNREAD": "???(",
+        "TRACE_NAME": re.compile(r"[a-z0-9_]+|\?\?\?"),
+        "TRACE_RESUMED": re.compile(r"<\.\.\. ([a-z0-9_]+|\?\?\?) resumed>(.*)", re.S),
+        "TRACE_CALL": re.compile(r"([a-z0-9_]+|\?\?\?)\((.*)\) += (-?[0-9]+|\?)( .*)?", re.S),
+        "TRACE_STRING": re.compile(r'"((?:\\x[0-9A-Fa-f]{2})*)"'),
+        "TRACE_DESCRIPTOR": re.compile(r"(AT_FDCWD|-?[0-9]+)(?:<(.*)>)?", re.S),
+        "TRACE_ESCAPE": re.compile(r"\\(?:x([0-9A-Fa-f]{2})|([0-7]{1,3})|(.))", re.S),
+        "TRACE_ESCAPES": {"a": b"\a", "b": b"\b", "f": b"\f", "n": b"\n", "r": b"\r", "t": b"\t", "v": b"\v"},
+    }
+    # Each other name that an assignment at module level binds, a value
+    # that decides nothing that the reader reads, with the reason; no
+    # reader function loads any of them.
+    NON_READER_VALUES = {
+        "REPO": "the root of the checkout, which the set-up clones",
+        "TOOLS": "the tools that the set-up copies into the clone",
+        "REFERENCE_COMMIT": "the commit whose packager the set-up reads for the reference build",
+        "REFERENCE_EDITS": "the edits that adapt the reference packager to the licence copies",
+        "KEEP": "the name of a planted file that a build must keep",
+        "KEEP_TEXT": "the text of that planted file",
+        "ALPHABET": "the characters that the near misses insert or put in place of another",
+        "SAMPLE_VERSION": "a second version for the near misses",
+        "OTHER_PLANTS": "the entries of dist/ that a build must keep",
+        "STALE_VERSIONS": "the versions of the earlier outputs that plant_stale writes",
+        "WORK_LINK": "the symbolic link with a work-folder name that a build must keep",
+        "WORK_LINK_FILE": "the file in the folder outside dist/ that that link points to",
+        "LEFTOVER_WORK": "the leftover work folders that a build must keep",
+        "LEFTOVER_FILE": "the file at an output name in each leftover work folder",
+        "LEFTOVER_TEXT": "the text of that file",
+        "WIDE_LOCALES": "the locales that the locale case tries",
+        "NON_ASCII_FILES": "the names outside ASCII that the locale case plants",
+        "REFUSED_NAME": "the end of the error of the packager for an entry at an output name that it refuses",
+        "REMOVAL_FAILED": "the error of the packager when it could not remove an earlier output",
+        "LINKED_DIST": "the error of the packager when dist is a symbolic link",
+        "OUTPUT_NAME": "the output names of the packager, which the dist cases match",
+        "WORK_NAME": "the work-folder names of the packager, which the dist cases match",
+        "GLOBIGNORE_VALUE": "the GLOBIGNORE of the 2 cases that set it",
+        "SHELL_VARIABLES": "the variables of the environment that no build inherits",
+        "BUILD_TIMEOUT": "the longest that the test waits for a build or a git command",
+        "REAP_TIMEOUT": "the longest that the test waits for an ended build's bash to end, and then for its output",
+        "MOVE_EXIT": "the exit code of the stand-in mv that refuses a move",
+        "TEMP_PREFIX": "the start of the name of the test's temporary folder",
+        "NOT_TRAPPED": "the signals that TRAPPED_SIGNALS leaves out",
+        "TRAPPED_SIGNALS": "the signals that the signal cases send to a build",
+        "NAMED_SIGNALS": "the signals of TRAPPED_SIGNALS that have cases named after them",
+        "OTHER_SIGNALS": "the signals of TRAPPED_SIGNALS that no case names",
+        "SIGNAL_NAMES": "the signal names that the packager asks kill -l for",
+        "NON_LINUX_NAMES": "the signal names that a platform other than Linux may lack",
+        "SHELL_OPTIONS_OFF": "the shell options that the packager turns off",
+        "PLANT_PATHS": "the paths that the self-check of the trace expects removed outside the clone",
+        "KEPT_PATHS": "the paths that the self-check of the trace expects removed in dist/",
+        "ORACLE_FORMS": "the removals that the self-check of the trace adds to the packager",
+    }
+    # The only functions that a value of an assignment at module level, or
+    # in a class body there, may call, each as its source spells it: those
+    # that such values call at this head, and no other, which a subtest
+    # holds, so that a name added here that no value calls fails it.
+    ALLOWED_CALLS = ("MAKERS.items", "Path", "Path(__file__).resolve", "chr", "len", "range", "re.compile", "tuple")
+    # Fragments of a module that each hold a statement outside the allowed
+    # shapes of module_shape_problems, a near miss of an allowed shape or a
+    # statement of another kind, each with the problems, 1 or more, that
+    # module_shape_problems must give for it. These rows, the 1940 rows of
+    # shape_grid, the rows of the tables below and the check of the module
+    # itself hold each rule of module_shape_problems: dropping it or, for a
+    # comparison or a set operation, inverting it fails the pin, and so
+    # does putting the members of another class, or of all classes, in
+    # place of those of a class. The grid puts a call, a lambda, a :=, a
+    # list, set or dict comprehension and a generator expression in the
+    # annotation of the first, second and last of 3 positional-only,
+    # positional and keyword-only parameters and of a var and a
+    # var-keyword parameter, in a return annotation, and in the bound or
+    # default of the first, second and last of 3 type parameters, at
+    # depths 0 to 3; a call, an attribute, a list, a lambda and a := as the
+    # default of the first, second and last of 3 parameters of each of
+    # those 3 kinds, at depths 0 to 3; each such def at module level and
+    # in a class body; a :=, a lambda, a call that ALLOWED_CALLS does not
+    # list and a call and a subscript of a class in a value at module level
+    # and in a class body, alone or as the first, second or last of 3
+    # elements of lists 1 to 3 deep; and a name that MODULE_IMPORTS does
+    # not list and an alias as the first, second or last of 3 names of an
+    # import and of a from import, and a star; as the first, second or last
+    # of 3 members of a class body, a def and an assignment of a name that
+    # CLASS_MEMBERS does not list, a def with a default that is not a
+    # constant or a name, a value that calls a function that ALLOWED_CALLS
+    # does not list or subscripts a class, a pass, an annotated, chained or
+    # attribute assignment, an async def and a number, and a text as the
+    # second or last; as the first, second or last of 3 statements at
+    # module level, a number, an import that MODULE_IMPORTS does not list,
+    # an import alias, a star, a chained assignment, an assignment of a
+    # name that the value lists do not hold, a value that calls a function
+    # that ALLOWED_CALLS does not list, a def that MODULE_DEFS does not
+    # list, a def with a default that is not a constant or a name, a class
+    # that is not NAME(unittest.TestCase), a class that CLASS_MEMBERS does
+    # not list, an if other than the main guard, a pass, an annotated
+    # assignment, an async def and a for, and a text as the second or last;
+    # and execve, staticmethod, classmethod and a call of unittest.skip as
+    # the first, second or last of 3 decorators on a def at module level
+    # and on a member of a class; and in each class of the grid,
+    # DistTests and TraceReaderTests, a member def with staticmethod or
+    # classmethod twice or called with an argument, and a class nested in
+    # the class body as the first, second or last of 3 members. Each row
+    # that puts a := in an annotation
+    # or a type parameter parses with ast.parse, which the check uses, but
+    # CPython 3.14.4 refuses to compile it, so it pins only that the check
+    # refuses a := there. Narrowing a membership list,
+    # a loop over a collection or a walk of a tree in it to its first
+    # element or its top fails the pin where it changes the problems of a
+    # row of these tables or of the grid, or of the module itself; no
+    # broader narrowing is claimed.
+    # Among the rows of this table are the forms that bind a name at module level outside
+    # the allowed shapes, such as globals()["EXEC_CALLS"] = {"execve"}, a
+    # def, class, import or class member whose name the lists do not hold,
+    # a subscript of a class, and a def at module level with staticmethod
+    # or classmethod, a class with a base besides unittest.TestCase and a
+    # call of sorted, set, globals or globals().setdefault.
+    SHAPE_MUTANTS = (
+        ('"""A docstring."""\n"""A second docstring."""',
+         ["line 2: an expression statement that is not the docstring of the module"]),
+        ('b"""Bytes, not a docstring."""', ["line 1: an expression statement that is not the docstring of the module"]),
+        ('(EXEC_CALLS := {"execve"})', ["line 1: an expression statement that is not the docstring of the module"]),
+        ('exec("EXEC_CALLS = {\'execve\'}")',
+         ["line 1: an expression statement that is not the docstring of the module"]),
+        ('import re as regex', ["line 1: an import with an alias or a star"]),
+        ('from re import *', ["line 1: an import with an alias or a star"]),
+        ('globals()["EXEC_CALLS"] = {"execve"}', ["line 1: an assignment that does not bind exactly 1 name"]),
+        ('os.SEEK_SET = 1', ["line 1: an assignment that does not bind exactly 1 name"]),
+        ('EXEC_CALLS = KEEP = {"execve"}', ["line 1: an assignment that does not bind exactly 1 name"]),
+        ('EXEC_CALLS, KEEP = {"execve"}, "keep.txt"', ["line 1: an assignment that does not bind exactly 1 name"]),
+        ('EXEC_CALLS = {"execve"}', ["line 1: EXEC_CALLS, which neither READER_VALUES nor NON_READER_VALUES lists"]),
+        ('EXEC_CALLS = os.SEEK_SET', ["line 1: EXEC_CALLS, which neither READER_VALUES nor NON_READER_VALUES lists"]),
+        ('EXEC_CALLS = KEEP + ALPHABET',
+         ["line 1: EXEC_CALLS, which neither READER_VALUES nor NON_READER_VALUES lists"]),
+        ('EXEC_CALLS = range(3)', ["line 1: EXEC_CALLS, which neither READER_VALUES nor NON_READER_VALUES lists"]),
+        ('EXEC_CALLS = "execve".split()',
+         ["line 1: EXEC_CALLS, which neither READER_VALUES nor NON_READER_VALUES lists",
+          "line 1: a call of 'execve'.split, which ALLOWED_CALLS does not list"]),
+        ('EXEC_CALLS = dict.fromkeys(TOOLS)',
+         ["line 1: EXEC_CALLS, which neither READER_VALUES nor NON_READER_VALUES lists",
+          "line 1: a call of dict.fromkeys, which ALLOWED_CALLS does not list"]),
+        ('EXEC_CALLS = str.maketrans("a", "b")',
+         ["line 1: EXEC_CALLS, which neither READER_VALUES nor NON_READER_VALUES lists",
+          "line 1: a call of str.maketrans, which ALLOWED_CALLS does not list"]),
+        ('EXEC_CALLS = builtins.frozenset(("execve",))',
+         ["line 1: EXEC_CALLS, which neither READER_VALUES nor NON_READER_VALUES lists",
+          "line 1: a call of builtins.frozenset, which ALLOWED_CALLS does not list"]),
+        ('KEEP = frozenset(("execve",))', ["line 1: a call of frozenset, which ALLOWED_CALLS does not list"]),
+        ('KEEP = exec("EXEC_CALLS = 1") or "keep.txt"', ["line 1: a call of exec, which ALLOWED_CALLS does not list"]),
+        ('KEEP = (EXEC_CALLS := "keep.txt")', ["line 1: a value that holds := or lambda"]),
+        ('KEEP = lambda: "keep.txt"', ["line 1: a value that holds := or lambda"]),
+        ('EXEC_CALLS: tuple = ("execve",)', ["line 1: a statement of kind AnnAssign, which no allowed shape takes"]),
+        ('TOOLS += ("execve",)', ["line 1: a statement of kind AugAssign, which no allowed shape takes"]),
+        ('@(EXEC_CALLS := staticmethod)\ndef git():\n    pass',
+         ["line 2: a def with a decorator that it may not have"]),
+        ('def git(calls=(EXEC_CALLS := {"execve"})):\n    return calls',
+         ["line 1: a default that is not a constant or a name"]),
+        ('def git(calls=["execve"]):\n    return calls', ["line 1: a default that is not a constant or a name"]),
+        ('def git(*, calls=frozenset()):\n    return calls', ["line 1: a default that is not a constant or a name"]),
+        ('def git(calls: exec("EXEC_CALLS = 1")):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
+        ('def git() -> [EXEC_CALLS for EXEC_CALLS in "x"]:\n    pass',
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
+        ('def git[T: exec("EXEC_CALLS = 1")]():\n    pass',
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
+        ('class DistTests((EXEC_CALLS := unittest.TestCase)):\n    """A docstring."""',
+         ["line 1: a class that is not class NAME(unittest.TestCase) with no decorator, keyword or type parameter"]),
+        ('@unittest.skip("unused")\nclass DistTests(unittest.TestCase):\n    """A docstring."""',
+         ["line 2: a class that is not class NAME(unittest.TestCase) with no decorator, keyword or type parameter"]),
+        ('class DistTests(unittest.TestCase, metaclass=type):\n    """A docstring."""',
+         ["line 1: a class that is not class NAME(unittest.TestCase) with no decorator, keyword or type parameter"]),
+        ('class DistTests[T](unittest.TestCase):\n    """A docstring."""',
+         ["line 1: a class that is not class NAME(unittest.TestCase) with no decorator, keyword or type parameter"]),
+        ('class DistTests(unittest.TestCase):\n    globals()["EXEC_CALLS"] = {"execve"}',
+         ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
+        ('class DistTests(unittest.TestCase):\n    """A docstring."""\n    """A second docstring."""',
+         ["line 3: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
+        ('class DistTests(unittest.TestCase):\n    @property\n    def setUp(self):\n        pass',
+         ["line 3: a def with a decorator that it may not have"]),
+        ('class DistTests(unittest.TestCase):\n    def setUp(self, calls=frozenset()):\n        return calls',
+         ["line 2: a default that is not a constant or a name"]),
+        ('class TraceReaderTests(unittest.TestCase):\n    CLONE = frozenset(("execve",))',
+         ["line 2: a call of frozenset, which ALLOWED_CALLS does not list"]),
+        ('@staticmethod\ndef git():\n    pass', ["line 2: a def with a decorator that it may not have"]),
+        ('@classmethod\ndef git():\n    pass', ["line 2: a def with a decorator that it may not have"]),
+        ('class DistTests(unittest.TestCase, dict):\n    """A docstring."""',
+         ["line 1: a class that is not class NAME(unittest.TestCase) with no decorator, keyword or type parameter"]),
+        ('class DistTests(dict, unittest.TestCase):\n    """A docstring."""',
+         ["line 1: a class that is not class NAME(unittest.TestCase) with no decorator, keyword or type parameter"]),
+        ('KEEP = sorted("keep.txt")', ["line 1: a call of sorted, which ALLOWED_CALLS does not list"]),
+        ('KEEP = set("keep.txt")', ["line 1: a call of set, which ALLOWED_CALLS does not list"]),
+        ('KEEP = globals()', ["line 1: a call of globals, which ALLOWED_CALLS does not list"]),
+        ('KEEP = globals().setdefault("EXEC_CALLS", "keep.txt")',
+         ["line 1: a call of globals().setdefault, which ALLOWED_CALLS does not list",
+          "line 1: a call of globals, which ALLOWED_CALLS does not list"]),
+        ('def execve():\n    pass', ["line 1: a def execve, which MODULE_DEFS does not list"]),
+        ('def exec_calls(calls="execve"):\n    return calls',
+         ["line 1: a def exec_calls, which MODULE_DEFS does not list"]),
+        ('class Unused(unittest.TestCase):\n    """A docstring."""',
+         ["line 1: a class Unused, which CLASS_MEMBERS does not list"]),
+        ('class TraceReaderTests(unittest.TestCase):\n    EXEC_CALLS = ("execve",)',
+         ["line 2: a member EXEC_CALLS of the class TraceReaderTests, which CLASS_MEMBERS does not list"]),
+        ('class DistTests(unittest.TestCase):\n    def __class_getitem__(cls, item):\n        pass',
+         ["line 2: a member __class_getitem__ of the class DistTests, which CLASS_MEMBERS does not list"]),
+        ('class TraceReaderTests(unittest.TestCase):\n    CLONE = DistTests[0]',
+         ["line 2: a call or a subscript of the class DistTests"]),
+        ('KEEP = TraceReaderTests.MAKERS and DistTests()',
+         ["line 1: a call of DistTests, which ALLOWED_CALLS does not list",
+          "line 1: a call or a subscript of the class DistTests"]),
+        ('import builtins', ["line 1: import builtins, which MODULE_IMPORTS does not list"]),
+        ('from os import execve', ["line 1: from os import execve, which MODULE_IMPORTS does not list"]),
+        ('if True:\n    EXEC_CALLS = {"execve"}', ["line 1: an if statement other than the main guard"]),
+        ('if __name__ == "__main__":\n    unittest.main()\nelse:\n    EXEC_CALLS = {"execve"}',
+         ["line 1: an if statement other than the main guard"]),
+        ('if __name__ == "__main__":\n    globals()["EXEC_CALLS"] = {"execve"}',
+         ["line 1: an if statement other than the main guard"]),
+        ('async def unused():\n    pass',
+         ["line 1: a statement of kind AsyncFunctionDef, which no allowed shape takes"]),
+        ('return', ["line 1: a statement of kind Return, which no allowed shape takes"]),
+        ('del TOOLS', ["line 1: a statement of kind Delete, which no allowed shape takes"]),
+        ('type EXEC_CALLS = {"execve"}', ["line 1: a statement of kind TypeAlias, which no allowed shape takes"]),
+        ('for EXEC_CALLS in [{"execve"}]:\n    pass',
+         ["line 1: a statement of kind For, which no allowed shape takes"]),
+        ('async for EXEC_CALLS in TOOLS:\n    pass',
+         ["line 1: a statement of kind AsyncFor, which no allowed shape takes"]),
+        ('while not globals().setdefault("EXEC_CALLS", {"execve"}):\n    pass',
+         ["line 1: a statement of kind While, which no allowed shape takes"]),
+        ('with open(__file__) as EXEC_CALLS:\n    pass',
+         ["line 1: a statement of kind With, which no allowed shape takes"]),
+        ('async with open(__file__) as EXEC_CALLS:\n    pass',
+         ["line 1: a statement of kind AsyncWith, which no allowed shape takes"]),
+        ('match {"execve"}:\n    case EXEC_CALLS:\n        pass',
+         ["line 1: a statement of kind Match, which no allowed shape takes"]),
+        ('raise SystemExit', ["line 1: a statement of kind Raise, which no allowed shape takes"]),
+        ('try:\n    EXEC_CALLS = {"execve"}\nexcept Exception:\n    pass',
+         ["line 1: a statement of kind Try, which no allowed shape takes"]),
+        ('try:\n    EXEC_CALLS = {"execve"}\nexcept* Exception:\n    pass',
+         ["line 1: a statement of kind TryStar, which no allowed shape takes"]),
+        ('assert globals().setdefault("EXEC_CALLS", {"execve"})',
+         ["line 1: a statement of kind Assert, which no allowed shape takes"]),
+        ('global EXEC_CALLS', ["line 1: a statement of kind Global, which no allowed shape takes"]),
+        ('nonlocal EXEC_CALLS', ["line 1: a statement of kind Nonlocal, which no allowed shape takes"]),
+        ('pass', ["line 1: a statement of kind Pass, which no allowed shape takes"]),
+        ('break', ["line 1: a statement of kind Break, which no allowed shape takes"]),
+        ('continue', ["line 1: a statement of kind Continue, which no allowed shape takes"]),
+        ('def git(calls: lambda: 1):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
+        ('def git(calls: (EXEC_CALLS := 1)):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
+        ('def git(calls: {calls for calls in "x"}):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
+        ('def git(calls: {calls: 1 for calls in "x"}):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
+        ('def git(calls: (calls for calls in "x")):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
+        ('def git(calls: len(), /):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
+        ('def git(*, calls: len()):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
+        ('def git(*calls: len()):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
+        ('def git(**calls: len()):\n    return calls',
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
+        ('class DistTests(unittest.TestCase):\n    setUp = KEEP = None',
+         ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
+        ('class DistTests(unittest.TestCase):\n    os.SEEK_SET = None',
+         ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
+        ('class DistTests(unittest.TestCase):\n    setUp = KEEP = "A docstring."',
+         ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
+        ('from .pathlib import Path', ["line 1: from .pathlib import Path, which MODULE_IMPORTS does not list"]),
+        ('import builtins as re', ["line 1: an import with an alias or a star"]),
+        ('def execve(calls=TOOLS):\n    return calls', ["line 1: a def execve, which MODULE_DEFS does not list"]),
+        ('class Unused(unittest.TestCase):\n    """A docstring."""\nKEEP = Unused[0]',
+         ["line 1: a class Unused, which CLASS_MEMBERS does not list",
+          "line 3: a call or a subscript of the class Unused"]),
+        ('KEEP = TraceReaderTests[0]', ["line 1: a call or a subscript of the class TraceReaderTests"]),
+        ('KEEP = None\nclass Unused(unittest.TestCase):\n    """A docstring."""\nKEEP = Unused[0]',
+         ["line 2: a class Unused, which CLASS_MEMBERS does not list",
+          "line 4: a call or a subscript of the class Unused"]),
+        ('KEEP = (None, lambda: 1)', ["line 1: a value that holds := or lambda"]),
+        ('class DistTests(unittest.TestCase):\n    @staticmethod\n    @property\n    def setUp():\n        pass',
+         ["line 4: a def with a decorator that it may not have"]),
+        ('def git(*, keep=None, calls=frozenset()):\n    return calls',
+         ["line 1: a default that is not a constant or a name"]),
+        ('def git(keep=None, calls=frozenset()):\n    return calls',
+         ["line 1: a default that is not a constant or a name"]),
+        ('def git[T, U: exec("EXEC_CALLS = 1")]():\n    pass',
+         ["line 1: an annotation or type parameter that holds a call, lambda, comprehension or :="]),
+        ('import os, re as regex', ["line 1: an import with an alias or a star"]),
+        ('import os, execve', ["line 1: import execve, which MODULE_IMPORTS does not list"]),
+        ('git = None', ["line 1: git, which neither READER_VALUES nor NON_READER_VALUES lists"]),
+        ('def DistTests():\n    pass', ["line 1: a def DistTests, which MODULE_DEFS does not list"]),
+        ('class git(unittest.TestCase):\n    """A docstring."""',
+         ["line 1: a class git, which CLASS_MEMBERS does not list"]),
+        ('class DistTests(unittest.TestCase):\n    def test_trace_reader_values_are_pinned(self):\n        pass',
+         ["line 2: a member test_trace_reader_values_are_pinned of the class DistTests, which CLASS_MEMBERS does not "
+          "list"]),
+        ('class DistTests(unittest.TestCase):\n    async def setUp(self):\n        pass',
+         ["line 2: a statement in a class body that is not its docstring, a def or an assignment to 1 name"]),
+    )
+    # Fragments of a module that each make a name as a side effect when
+    # they run, each with the names that module_names_unbound must give for
+    # it once it has run.
+    SIDE_EFFECT_NAMES = (
+        ('KEEP = globals().setdefault("EXEC_CALLS", {"execve"}) or "keep.txt"', ["EXEC_CALLS"]),
+        ('KEEP = exec("EXEC_CALLS = {\'execve\'}") or "keep.txt"', ["EXEC_CALLS"]),
+    )
+    # Namespaces and fragments, each with the names that module_names_unbound
+    # must give for them: a name that a namespace holds and no statement of
+    # the fragment binds, a name that a statement binds and the namespace
+    # lacks, and names that only start or only end with 2 underscores.
+    UNBOUND_NAMES = (
+        ({"__name__": "x", "TOOLS": ()}, 'TOOLS = ()', []),
+        ({"__name__": "x"}, 'TOOLS = ()', ["TOOLS"]),
+        ({"__name__": "x", "TOOLS": ()}, '', ["TOOLS"]),
+        ({"__x": 1, "x__": 1, "__": 1}, '', ["__x", "x__"]),
+    )
+    # Fragments, each with the functions that module_value_calls must give
+    # for it: only the values of assignments to exactly 1 name, at module
+    # level or in a class body, and not in the body of a def.
+    VALUE_CALLS = (
+        ('KEEP = len(str(TOOLS))\nDIST = TOOLS[0]\nCLONE = len', ["len", "str"]),
+        ('KEEP = re.compile(TOOLS)', ["re.compile"]),
+        ('KEEP = DIST = len(TOOLS)', []),
+        ('os.SEEK_SET = len(TOOLS)', []),
+        ('KEEP: int = len(TOOLS)', []),
+        ('class DistTests(unittest.TestCase):\n    KEEP = len(TOOLS)\n    DIST = KEEP = str(TOOLS)', ["len"]),
+        ('class DistTests(unittest.TestCase):\n    os.SEEK_SET = str(TOOLS)', []),
+        ('def git(calls=len):\n    KEEP = str(calls)\n    return KEEP', []),
+    )
+    # Fragments, each with the names that module_names must give for it.
+    BOUND_NAMES = (
+        ('import os.path, re\nfrom pathlib import Path', ["Path", "os", "re"]),
+        ('KEEP = 1', ["KEEP"]),
+        ('KEEP = DIST = 1', []),
+        ('os.SEEK_SET = 1', []),
+        ('TOOLS: tuple = ()', []),
+        ('def git():\n    KEEP = 1\nclass DistTests(unittest.TestCase):\n    DIST = 1', ["DistTests", "git"]),
+        ('async def git():\n    pass', []),
+        ('for KEEP in TOOLS:\n    pass', []),
+        ('del TOOLS', []),
+    )
+    # Whole modules as bytes, each with the problems that module_reading and
+    # then module_shape_problems, on the text that module_reading gives,
+    # must give. module_reading accepts a module only as plain UTF-8: it
+    # decodes as strict UTF-8 with no byte order mark, neither line 1 nor
+    # line 2 holds a coding declaration other than 1 that names utf-8, and
+    # no CR stands outside CRLF; else it gives the empty text and, for each
+    # rule broken, a problem with the line, 1 plus the LF bytes before it,
+    # and the reason. The rows that it refuses hide a statement behind a
+    # declaration of utf-7 or raw_unicode_escape, after LF, CRLF or CR line
+    # ends, a blank or a blank-looking line 1, or a form feed, or start with
+    # a byte order mark, or hold latin-1, a declaration with no name, bytes
+    # that are not UTF-8 or an encoded surrogate, a CR at the end or a CR
+    # alone after CRLF; the 2 rows that it accepts, each with a declaration
+    # of utf-8, 1 with CRLF and 1 with LF line ends, give only the problems
+    # of their statements.
+    READING_MUTANTS = (
+        (b'#!/usr/bin/env python3\r# coding: raw_unicode_escape\r# \\u000aprint("HIDDEN")\rprint("ok")\r',
+         ["line 1: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8",
+          "line 1: a CR that LF does not follow"]),
+        (b'# coding: raw_unicode_escape\r# \\u000aprint("HIDDEN")\rprint("ok")\r',
+         ["line 1: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8",
+          "line 1: a CR that LF does not follow"]),
+        (b'#!/usr/bin/env python3\r# coding: utf-7\r# +AAo-print("HIDDEN")\rprint("ok")\r',
+         ["line 1: a coding declaration of 'utf-7', which codecs.lookup does not take to utf-8",
+          "line 1: a CR that LF does not follow"]),
+        (b'#!/usr/bin/env python3\r\n# coding: raw_unicode_escape\r\n# \\u000aprint("HIDDEN")\r\nprint("ok")\r\n',
+         ["line 2: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8"]),
+        (b'#!/usr/bin/env python3\n# coding: raw_unicode_escape\n# \\u000aprint("HIDDEN")\nprint("ok")\n',
+         ["line 2: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8"]),
+        (b'#!/usr/bin/env python3\n\x0c# coding: raw_unicode_escape\n# \\u000aprint("HIDDEN")\nprint("ok")\n',
+         ["line 2: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8"]),
+        (b'\r# coding: raw_unicode_escape\r# \\u000aprint("HIDDEN")\rprint("ok")\r',
+         ["line 1: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8",
+          "line 1: a CR that LF does not follow"]),
+        (b'  \r# coding: raw_unicode_escape\r# \\u000aprint("HIDDEN")\rprint("ok")\r',
+         ["line 1: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8",
+          "line 1: a CR that LF does not follow"]),
+        (b'# coding: raw_unicode_escape \\u000aprint("HIDDEN")\nprint("ok")\n',
+         ["line 1: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8"]),
+        (b'#!/usr/bin/env python3\n# coding: utf-7\n# +AAo-os.EXEC_CALLS = {"execve"}\n',
+         ["line 2: a coding declaration of 'utf-7', which codecs.lookup does not take to utf-8"]),
+        (b'#!/usr/bin/env python3\n# coding: raw_unicode_escape\n# \\u000aos.EXEC_CALLS = {"execve"}\n',
+         ["line 2: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8"]),
+        (b'# coding: raw_unicode_escape\nKEEP = "keep.txt"\n# \\u000a\\u000aos.EXEC_CALLS = {"execve"}',
+         ["line 1: a coding declaration of 'raw_unicode_escape', which codecs.lookup does not take to utf-8"]),
+        (b'\xef\xbb\xbfKEEP = "keep.txt"\n', ["line 1: a UTF-8 byte order mark"]),
+        (b'\xef\xbb\xbf', ["line 1: a UTF-8 byte order mark"]),
+        (b'# coding: latin-1\nKEEP = "\xe9"\n',
+         ["line 2: a byte that is not strict UTF-8",
+          "line 1: a coding declaration of 'latin-1', which codecs.lookup does not take to utf-8"]),
+        (b'KEEP = 1\nKEEP = b"\xff"\n', ["line 2: a byte that is not strict UTF-8"]),
+        (b'KEEP = 1\n\nKEEP = "\xed\xa0\x80"\n', ["line 3: a byte that is not strict UTF-8"]),
+        (b'KEEP = "keep.txt"\nKEEP = 2\r', ["line 2: a CR that LF does not follow"]),
+        (b'KEEP = 1\r\nKEEP = 2\r\nKEEP = 3\rKEEP = 4\n', ["line 3: a CR that LF does not follow"]),
+        (b'# coding:\nKEEP = 1\n', ["line 1: a coding declaration of '', which codecs.lookup does not take to utf-8"]),
+        (b'#!/usr/bin/env python3\r\n# -*- coding: utf-8 -*-\r\nKEEP = "keep.txt"\r\n', []),
+        (b'# coding: utf-8\nEXEC_CALLS = {"execve"}\n',
+         ["line 2: EXEC_CALLS, which neither READER_VALUES nor NON_READER_VALUES lists"]),
+    )
+    # The constant at each place where the code of each reader function
+    # loads 1, in the order that code_constants gives: the texts, numbers
+    # and sets of call names and of results that it reads with or tests a
+    # call for, the defaults and keyword names that it passes, and the texts
+    # of its errors. A constant that 2 places load is listed for each.
+    READER_CONSTANTS = {
+        "trace_bytes": [
+            0, "latin-1", 16, 8, 255, "latin-1", None, "latin-1"
+        ],
+        "trace_string": [
+            "the trace gives the path %r, which is not 1 whole string in hex escapes", 1
+        ],
+        "trace_folder": [
+            "the trace gives the descriptor %r, which the test cannot read", 1, "AT_FDCWD", None, 2, 2, " (deleted)",
+            "the trace gives the descriptor %r, with no path that the test can use"
+        ],
+        "trace_arguments": [
+            0, 0, "", 0, "\\", 1, "", '"<', '"', '"', ">", "{[(", 1, "}])", 1, ",", 0, 1, 1, None
+        ],
+        "trace_unread": [
+            "(", ""
+        ],
+        "trace_call": [
+            "the trace holds a call that the test cannot read: %r", "?",
+            "the trace gives a result for a call that it cut short: %r", None, "(", None, None,
+            "the trace holds a call that the test cannot read: %r", "(", "?",
+            "the trace gives a result for a call whose arguments strace could not read: %r", None, None, "???",
+            "the trace holds a call that the test cannot read: %r"
+        ],
+        "trace_records": [
+            "latin-1", "the trace holds a line that the test cannot read: %r", 1, 2, "+++",
+            "the trace shows process %d after the call at which it ended: %r", "---", (None, ""), 1, "(",
+            "the trace resumes a call that it did not start: %r", 2,
+            "the trace starts a call of process %d before it resumes the last", None, None, 1,
+            "the trace starts a call of process %d before it resumes the last", ("result_given",), None, False, -1, 1,
+            ("result_given",), False
+        ],
+        "traced_path": [
+            "the trace gives the relative path %r in a current folder that it does not show, after a change of "
+            "folder or a making of a process that strace cut short"
+        ],
+        "traced_removals": [
+            "the trace records no call", 0, 0, 0, "the trace shows process %d, which no traced call made", 1, None, 0,
+            ", ", 0, (None, "?"), 1, ("chdir", "fchdir"), "0", 0, 0, None, 0, "chdir", 0, 0, 0, (None, "?"), 0, None,
+            (None, "?", "0"), 0, "the trace holds the call %s, which the test did not ask strace for"
+        ],
+    }
+    # The defaults of each reader function that has any, positional and
+    # keyword-only; each other reader function has none.
+    READER_DEFAULTS = {"trace_call": ((True,), None)}
+    # The names that the code of the reader functions loads and that the
+    # module does not bind, each of which must be the builtin of that name;
+    # and the modules among the names that it loads and that the module
+    # binds, the others of which must be those of READER_VALUES or of the
+    # reader functions.
+    READER_BUILTINS = ("AssertionError", "bool", "bytearray", "bytes", "int", "len", "set")
+    READER_MODULES = ("os",)
+    # The name of each def at module level, each import at module level as
+    # its source spells it with 1 name, and the name of each class at
+    # module level with the name of each def and each assignment to 1 name
+    # in its body, in the order of the source; module_shape_problems gives a
+    # problem for each other.
+    MODULE_DEFS = ("git", "sha256", "reference_packager", "edits", "near_misses", "outputs", "snapshot",
+                   "default_signals", "signal_label", "trapped_without", "end_group", "sh_word", "lstat_tree",
+                   "trace_bytes", "trace_string", "trace_folder", "trace_arguments", "trace_unread", "trace_call",
+                   "trace_records", "traced_path", "traced_removals")
+    MODULE_IMPORTS = ("import hashlib", "import os", "import re", "import resource", "import shlex", "import shutil",
+                      "import signal", "import stat", "import subprocess", "import tempfile", "import time",
+                      "import unittest", "import zipfile", "from pathlib import Path")
+    CLASS_MEMBERS = {
+        "DistTests": ("setUpClass", "tearDownClass", "setUp", "plants", "packager_env", "run_packager", "build",
+                      "outside", "bin_dir", "write_script", "recorder", "records", "real", "plant",
+                      "assert_plants_kept", "good_build", "plant_stale", "assert_refused_leaves_nothing", "stand_in",
+                      "calls", "test_good_build_keeps_other_files", "test_good_build_without_dist",
+                      "test_good_build_matches_reference", "test_refused_tag_leaves_nothing",
+                      "test_refused_release_date_leaves_nothing", "test_refused_unknown_argument_leaves_nothing",
+                      "test_autocrlf_build_leaves_nothing", "refusing_mv", "test_failed_move_leaves_nothing",
+                      "refusing_rm", "test_failed_removal_of_output_refused",
+                      "test_moves_staged_zips_before_checksums", "test_no_output_in_dist_during_checks",
+                      "test_zip_runs_in_layout_folder", "test_symlinked_dist_refused",
+                      "test_dangling_symlinked_dist_refused", "test_file_dist_refused", "test_fifo_dist_refused",
+                      "assert_no_work_folder", "test_output_name_folder_kept", "plant_object",
+                      "assert_object_unchanged", "move_then_fail", "assert_object_refused",
+                      "test_link_at_zip_name_refused", "test_link_at_zip_name_refused_with_failed_move",
+                      "test_link_at_zip_checksum_name_refused", "test_link_at_checksum_name_refused",
+                      "test_link_at_checksum_name_refused_with_failed_move", "test_fifo_at_output_name_refused",
+                      "test_fifo_at_output_name_refused_with_failed_move", "held_signal", "popen_build", "holding_rm",
+                      "assert_signal_ends_build", "test_other_signals_during_move_leave_nothing",
+                      "test_sigterm_during_move_leaves_nothing", "test_sighup_during_move_leaves_nothing",
+                      "test_sigint_during_move_leaves_nothing", "assert_signal_during_first_removal",
+                      "test_sigterm_during_first_removal_leaves_nothing",
+                      "test_sighup_during_first_removal_leaves_nothing",
+                      "test_sigint_during_first_removal_leaves_nothing",
+                      "test_other_signals_during_first_removal_leave_nothing", "wide_locale",
+                      "test_name_tests_ignore_locale", "assert_inherited_option", "test_inherited_failglob",
+                      "test_inherited_dotglob", "test_inherited_nocasematch", "test_inherited_noglob",
+                      "test_inherited_globignore", "test_globignore_from_bash_env", "trap_stand_ins", "work_folder",
+                      "test_good_build_removes_work_folder", "assert_trap",
+                      "test_failed_build_keeps_exit_code_and_removes_work_folder",
+                      "test_trap_continues_after_failed_output_removal",
+                      "test_failed_build_keeps_exit_code_after_failed_work_folder_removal",
+                      "test_good_build_exits_0_after_failed_work_folder_removal", "assert_signal_during_trap",
+                      "test_sigterm_during_exit_trap_ignored", "test_sighup_during_exit_trap_ignored",
+                      "test_sigint_during_exit_trap_ignored", "test_other_signals_during_exit_trap_ignored",
+                      "test_name_test_edges", "real_path", "stated_removal", "traced_build",
+                      "test_removals_only_as_stated", "test_trace_reports_each_form",
+                      "test_leftover_work_folders_kept", "test_dist_link_after_mkdir_refused", "last_cmp",
+                      "test_folder_at_output_name_after_refusal_fails_move",
+                      "test_work_folder_moved_before_moves_fails", "test_relative_invocation_ignores_cdpath",
+                      "builtin_stand_in", "kill_not_knowing", "recording_trap", "shopt_not_knowing", "assert_traps",
+                      "test_unknown_signal_names_skipped", "test_unknown_shell_options_skipped", "end_left_group",
+                      "test_build_past_its_limit_ends_within_bound"),
+        "TraceReaderTests": ("CLONE", "FORK", "SHARED", "MAKERS", "made", "written", "chained", "CUTTERS", "OWNERS",
+                             "FIRST_KINDS", "orders", "first_call", "allowance_trace", "hexed", "SIGNATURES", "FLAGS",
+                             "PATH_ORDINALS", "PROCESS_KINDS", "UNUSABLE_DESCRIPTORS", "PIN_RESULTS", "removing_paths",
+                             "removing_call", "removal_coordinates", "removals", "OTHER", "CUT_SHORT", "MADE",
+                             "cut_short", "test_trace_reads_calls_cut_short_by_an_ended_process",
+                             "test_trace_reads_both_paths_of_renameat2",
+                             "test_trace_follows_the_folder_of_each_process", "test_trace_refuses_what_it_cannot_read",
+                             "test_trace_admits_1_process_with_no_maker_for_each_call_cut_short", "LINUX_CALLS",
+                             "test_trace_refuses_each_call_not_asked_for", "LINUX_HEADER", "LINUX_DEFINE",
+                             "test_linux_calls_match_the_header", "READER_VALUES", "NON_READER_VALUES",
+                             "ALLOWED_CALLS", "SHAPE_MUTANTS", "SIDE_EFFECT_NAMES", "UNBOUND_NAMES", "VALUE_CALLS",
+                             "BOUND_NAMES", "READING_MUTANTS", "READER_CONSTANTS",
+                             "READER_DEFAULTS", "READER_BUILTINS", "READER_MODULES", "MODULE_DEFS", "MODULE_IMPORTS",
+                             "CLASS_MEMBERS", "typed", "code_constants", "module_shape_problems", "module_value_calls",
+                             "module_names", "module_reading", "module_names_unbound", "shape_grid",
+                             "reading_grid",
+                             "test_trace_reader_values_are_pinned"),
+    }
+
+    @staticmethod
+    def typed(value):
+        """value with the type of each value in it, the items of a dict in
+        their order, the members of a set in no order and a pattern by its
+        source and its flags, so that == on 2 such values compares each of
+        these, which == on the values themselves does not."""
+        typed = TraceReaderTests.typed
+        if isinstance(value, dict):
+            return type(value), tuple((typed(key), typed(member)) for key, member in value.items())
+        if isinstance(value, (tuple, list)):
+            return type(value), tuple(typed(member) for member in value)
+        if isinstance(value, (set, frozenset)):
+            return type(value), frozenset(typed(member) for member in value)
+        if isinstance(value, re.Pattern):
+            return type(value), typed(value.pattern), value.flags
+        return type(value), value
+
+    @staticmethod
+    def code_constants(code) -> list:
+        """The constant that code, or code nested in it, loads at each place
+        of the source, in the order of the source: by the line and then the
+        column where the place starts, and then by the line and the column
+        where it ends; constants that the same place loads stand in the
+        order of their instructions. A tuple of the keyword names that a
+        call passes stands at the place of that call, which starts before
+        its arguments. The compiler keeps 1 constant for constants that are
+        equal, so the constants of code alone do not show at how many
+        places a constant stands. The list keeps only the order of the
+        constants, not their places, so the pin is a pin of that order: an
+        edit that moves a constant to another place and keeps that order
+        passes the pin and is held only as far as the traces hold it. The
+        pin of that order rests on CPython 3.14.4, the version that
+        .python-version names and the only version that was run: on which
+        values its compiler makes constants, and on the place, the line and
+        column where it starts and ends, that it gives each instruction
+        that loads 1; under -X no_debug_ranges, which drops the columns, the
+        pin fails, and on another version READER_CONSTANTS may need to
+        change."""
+        import dis
+        places, codes = [], [code]
+        while codes:
+            current = codes.pop()
+            for instruction in dis.get_instructions(current):
+                if instruction.opcode in dis.hasconst or instruction.opname == "LOAD_SMALL_INT":
+                    if None in instruction.positions:
+                        raise AssertionError("the compiler gives no place for the constant %r"
+                                             % (instruction.argval,))
+                    line, end_line, column, end_column = instruction.positions
+                    places.append(((line, column, end_line, end_column), instruction.argval))
+            codes.extend(constant for constant in current.co_consts if hasattr(constant, "co_consts"))
+        return [constant for _, constant in sorted(places, key=lambda place: place[0])]
+
+    @classmethod
+    def module_shape_problems(cls, source: str) -> list:
+        """The statements at module level of source that have none of the
+        allowed shapes, or that bind a name that the lists below do not
+        hold, found by the syntax tree of source, each as line N: and why,
+        in the order of the source. The allowed shapes are: the docstring
+        of the module, a text, as its first statement; import NAME and from
+        NAME import NAME, with no alias and no star, each spelt with 1 name
+        as MODULE_IMPORTS lists it; an assignment of a value to exactly 1
+        name, which READER_VALUES or NON_READER_VALUES lists; a def with no
+        decorator, whose name MODULE_DEFS lists; a class
+        NAME(unittest.TestCase) with no decorator, keyword or type
+        parameter, whose name CLASS_MEMBERS lists, and whose body holds
+        only its docstring, as its first statement, defs that staticmethod
+        or classmethod may decorate, and assignments of a value to exactly
+        1 name, each def and assignment under a name that CLASS_MEMBERS
+        lists for that class; and if __name__ == "__main__":
+        unittest.main(), with no else. Each default of a def is a constant
+        or a name, and its annotations and type parameters hold no call,
+        lambda, comprehension or :=, though CPython refuses to compile a :=
+        there, which ast.parse takes; each value of an
+        assignment holds no := and no lambda, calls only the functions of
+        ALLOWED_CALLS, and neither calls nor subscripts a name of a class
+        of the module or of CLASS_MEMBERS, so that no value runs a def of a
+        class, such as __class_getitem__, through the name of the class at
+        import. Any other
+        statement at module level, or in such a class body, is a problem.
+        The bodies of the defs are not checked, and neither is what a call
+        of ALLOWED_CALLS, an imported module or a value that holds neither
+        a call nor a subscript of a class does when it runs."""
+        import ast
+        problems = []
+        guard = ast.dump(ast.parse('if __name__ == "__main__":\n    unittest.main()').body[0])
+        hidden = (ast.Call, ast.Lambda, ast.NamedExpr, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+        tree = ast.parse(source)
+        classes = set(cls.CLASS_MEMBERS) | {node.name for node in tree.body if isinstance(node, ast.ClassDef)}
+
+        def problem(node, why):
+            problems.append("line %d: %s" % (node.lineno, why))
+
+        def docstring(place, node) -> bool:
+            return (place == 0 and isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+                    and isinstance(node.value.value, str))
+
+        def check_value(node):
+            if any(isinstance(part, (ast.NamedExpr, ast.Lambda)) for part in ast.walk(node.value)):
+                problem(node, "a value that holds := or lambda")
+            for part in ast.walk(node.value):
+                if isinstance(part, ast.Call) and ast.unparse(part.func) not in cls.ALLOWED_CALLS:
+                    problem(node, "a call of %s, which ALLOWED_CALLS does not list" % ast.unparse(part.func))
+                target = (part.func if isinstance(part, ast.Call)
+                          else part.value if isinstance(part, ast.Subscript) else None)
+                if isinstance(target, ast.Name) and target.id in classes:
+                    problem(node, "a call or a subscript of the class %s" % target.id)
+
+        def check_def(node, decorators):
+            if [ast.unparse(decorator) for decorator in node.decorator_list] not in decorators:
+                problem(node, "a def with a decorator that it may not have")
+            arguments = node.args
+            defaults = arguments.defaults + [default for default in arguments.kw_defaults if default is not None]
+            if not all(isinstance(default, (ast.Constant, ast.Name)) for default in defaults):
+                problem(node, "a default that is not a constant or a name")
+            named = arguments.posonlyargs + arguments.args + arguments.kwonlyargs + [arguments.vararg, arguments.kwarg]
+            header = [argument.annotation for argument in named if argument is not None]
+            header += [node.returns, *node.type_params]
+            if any(isinstance(part, hidden) for top in header if top is not None for part in ast.walk(top)):
+                problem(node, "an annotation or type parameter that holds a call, lambda, comprehension or :=")
+
+        for place, node in enumerate(tree.body):
+            if isinstance(node, ast.Expr):
+                if not docstring(place, node):
+                    problem(node, "an expression statement that is not the docstring of the module")
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                if any(alias.asname is not None or alias.name == "*" for alias in node.names):
+                    problem(node, "an import with an alias or a star")
+                for alias in node.names:
+                    spelt = ("import %s" % alias.name if isinstance(node, ast.Import)
+                             else "from %s%s import %s" % ("." * node.level, node.module or "", alias.name))
+                    if alias.asname is None and alias.name != "*" and spelt not in cls.MODULE_IMPORTS:
+                        problem(node, "%s, which MODULE_IMPORTS does not list" % spelt)
+            elif isinstance(node, ast.Assign):
+                if len(node.targets) != 1 or not isinstance(node.targets[0], ast.Name):
+                    problem(node, "an assignment that does not bind exactly 1 name")
+                elif node.targets[0].id not in cls.READER_VALUES and node.targets[0].id not in cls.NON_READER_VALUES:
+                    problem(node, "%s, which neither READER_VALUES nor NON_READER_VALUES lists" % node.targets[0].id)
+                check_value(node)
+            elif isinstance(node, ast.FunctionDef):
+                check_def(node, [[]])
+                if node.name not in cls.MODULE_DEFS:
+                    problem(node, "a def %s, which MODULE_DEFS does not list" % node.name)
+            elif isinstance(node, ast.ClassDef):
+                if (node.decorator_list or node.keywords or node.type_params
+                        or [ast.unparse(base) for base in node.bases] != ["unittest.TestCase"]):
+                    problem(node, "a class that is not class NAME(unittest.TestCase) with no decorator, keyword or "
+                                  "type parameter")
+                if node.name not in cls.CLASS_MEMBERS:
+                    problem(node, "a class %s, which CLASS_MEMBERS does not list" % node.name)
+                members = cls.CLASS_MEMBERS.get(node.name, ())
+                for member_place, member in enumerate(node.body):
+                    if isinstance(member, ast.FunctionDef):
+                        check_def(member, [[], ["staticmethod"], ["classmethod"]])
+                        if member.name not in members:
+                            problem(member, "a member %s of the class %s, which CLASS_MEMBERS does not list"
+                                    % (member.name, node.name))
+                    elif (isinstance(member, ast.Assign) and len(member.targets) == 1
+                          and isinstance(member.targets[0], ast.Name)):
+                        check_value(member)
+                        if member.targets[0].id not in members:
+                            problem(member, "a member %s of the class %s, which CLASS_MEMBERS does not list"
+                                    % (member.targets[0].id, node.name))
+                    elif not docstring(member_place, member):
+                        problem(member, "a statement in a class body that is not its docstring, a def or an "
+                                        "assignment to 1 name")
+            elif isinstance(node, ast.If):
+                if ast.dump(node) != guard:
+                    problem(node, "an if statement other than the main guard")
+            else:
+                problem(node, "a statement of kind %s, which no allowed shape takes" % type(node).__name__)
+        return problems
+
+    @staticmethod
+    def module_value_calls(source: str) -> list:
+        """The functions, sorted and each once, that the values of the
+        assignments to 1 name at module level of source, and in the bodies
+        of its classes, call, each as its source spells it, as
+        module_shape_problems compares them with ALLOWED_CALLS."""
+        import ast
+        calls = set()
+        for node in ast.parse(source).body:
+            for statement in [node, *(node.body if isinstance(node, ast.ClassDef) else [])]:
+                if (isinstance(statement, ast.Assign) and len(statement.targets) == 1
+                        and isinstance(statement.targets[0], ast.Name)):
+                    calls.update(ast.unparse(part.func) for part in ast.walk(statement.value)
+                                 if isinstance(part, ast.Call))
+        return sorted(calls)
+
+    @staticmethod
+    def module_names(source: str) -> list:
+        """The names, sorted, that the statements at module level of source
+        bind in the allowed shapes of module_shape_problems: each name that
+        an import binds, each name that an assignment to exactly 1 name
+        binds, and the name of each def and class. The names that a class
+        body binds are not names of the module, and this does not give
+        them; module_shape_problems compares them with CLASS_MEMBERS."""
+        import ast
+        names = set()
+        for node in ast.parse(source).body:
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                names.update(alias.name.split(".")[0] for alias in node.names)
+            elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+                names.add(node.targets[0].id)
+            elif isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+                names.add(node.name)
+        return sorted(names)
+
+    @staticmethod
+    def module_reading(data: bytes) -> tuple:
+        """The text of data, the bytes of a module, that the checks parse,
+        and the problems of data. data is accepted only as plain UTF-8: it
+        decodes as strict UTF-8 and does not start with the UTF-8 byte
+        order mark; neither line 1 nor line 2 holds a coding declaration,
+        the text coding followed by : or =, whatever stands before it,
+        whose name, the run of ASCII characters that are letters, digits,
+        _, - or . after any spaces or tabs, codecs.lookup does not take to
+        utf-8, an empty name or 1 that codecs.lookup refuses among them;
+        and no CR is followed by anything but LF, a CR at the end of data
+        among them. The line of a byte is 1 plus the number of LF bytes
+        before it, which, with no CR outside CRLF, is the line that
+        CPython's tokenizer gives. Accepted, data gives its strict UTF-8
+        text and no problems; refused, the empty text and 1 problem, line
+        N: and the reason, for each rule that it breaks, in this order: the
+        byte order mark or else the first byte that is not strict UTF-8;
+        the first declaration that does not name utf-8, line 1 before line
+        2; the first CR that LF does not follow."""
+        import codecs
+        import re
+        problems, text = [], ""
+        if data.startswith(codecs.BOM_UTF8):
+            problems.append("line 1: a UTF-8 byte order mark")
+        else:
+            try:
+                text = data.decode("utf-8")
+            except UnicodeDecodeError as error:
+                problems.append("line %d: a byte that is not strict UTF-8" % (1 + data.count(b"\n", 0, error.start)))
+        refused = []
+        for number, line in enumerate(data.split(b"\n")[:2], 1):
+            for match in re.finditer(rb"coding[:=][ \t]*([A-Za-z0-9_.-]*)", line):
+                name = match.group(1).decode("ascii")
+                try:
+                    utf8 = codecs.lookup(name).name == "utf-8"
+                except LookupError:
+                    utf8 = False
+                if not utf8:
+                    refused.append("line %d: a coding declaration of %r, which codecs.lookup does not take to utf-8"
+                                   % (number, name))
+        problems += refused[:1]
+        cr = re.search(rb"\r(?!\n)", data)
+        if cr is not None:
+            problems.append("line %d: a CR that LF does not follow" % (1 + data.count(b"\n", 0, cr.start())))
+        return ("", problems) if problems else (text, [])
+
+    @classmethod
+    def module_names_unbound(cls, namespace: dict, source: str) -> list:
+        """The names, sorted, that are in namespace, less those that start
+        and end with 2 underscores, which Python sets, and not in the names
+        that module_names gives for source, or that are in those names and
+        not in namespace."""
+        made = {name for name in namespace if not (name.startswith("__") and name.endswith("__"))}
+        return sorted(made ^ set(cls.module_names(source)))
+
+    @staticmethod
+    def shape_grid() -> list:
+        """Fragments of a module, each with the problems that
+        module_shape_problems must give for it, made from a grid that
+        crosses each form that a rule of module_shape_problems refuses at a
+        place that can vary with each such place where ast.parse, which
+        module_shape_problems uses, lets it stand. A def stands at module
+        level, on line 1, and as a member of a class, on line 2, and has 3
+        positional-only, 3 positional, 1 var, 3 keyword-only and 1
+        var-keyword parameter. A call, a lambda, a :=, a list, set or dict
+        comprehension and a generator expression stand in the annotation
+        of the first, second and last parameter of each kind of 3 and of
+        each var parameter, in the return annotation, and in the bound of a
+        type parameter or the default of a type parameter, a type parameter
+        tuple or a parameter specification, as the first, second and last
+        of 3 type parameters, each at depths 0 to 3, the number of
+        subscripts that hold it. Each such row that puts a := there parses
+        with ast.parse, but CPython 3.14.4 refuses to compile it, so it
+        pins only that module_shape_problems refuses a := in an annotation
+        or a type parameter. A call, an attribute,
+        a list, a lambda and a := stand as the default of the first, second
+        and last parameter of each kind of 3, which the grammar lets have a
+        default, each at depths 0 to 3, the number of tuples that hold it.
+        A :=, a lambda, a call of a function that ALLOWED_CALLS does not
+        list, a call of a class and a subscript of a class stand in the
+        value of an assignment at module level, on line 1, and in a class
+        body, on line 2, alone, at depth 0, or as the first, second and
+        last of 3 elements of each of the lists, 1 to 3 deep, that hold it.
+        An import of a name that MODULE_IMPORTS does not list, and an alias,
+        stand as the first, second and last of 3 names of an import and of
+        a from import, and a star stands alone in a from import, which is
+        the only place where the grammar lets it stand. In a class body of
+        3 members, the other 2 each a def that CLASS_MEMBERS lists for the
+        class, 12 forms stand as the first, second and last member: a def
+        and an assignment of a name that CLASS_MEMBERS does not list, a def
+        with a default that is not a constant or a name, an assignment of a
+        listed name whose value calls a function that ALLOWED_CALLS does
+        not list or subscripts a class, a pass, an annotated assignment, an
+        async def, a chained assignment, an assignment to an attribute, a
+        number and a text, which stands only as the second and last, since
+        as the first it is the docstring. At module level, of 3 statements,
+        the other 2 an allowed import and an allowed def, 17 forms stand as
+        the first, second and last statement: a number, an import of a name
+        that MODULE_IMPORTS does not list, an import alias, a star, a
+        chained assignment, an assignment of a name that neither
+        READER_VALUES nor NON_READER_VALUES lists, a value that calls a
+        function that ALLOWED_CALLS does not list, a def whose name
+        MODULE_DEFS does not list, a def with a default that is not a
+        constant or a name, a class that is not NAME(unittest.TestCase), a
+        class whose name CLASS_MEMBERS does not list, an if other than the
+        main guard, a pass, an annotated assignment, an async def, a for
+        and a text, which stands only as the second and last. A decorator
+        execve, staticmethod, classmethod or a call of unittest.skip stands
+        as the first, second and last of 3 decorators, the other 2 each
+        staticmethod or classmethod, on a def at module level, on line 4,
+        and on a member of a class, on line 5, the line of the def. In a
+        class body of DistTests and of TraceReaderTests, a def under a
+        name that CLASS_MEMBERS lists for the class stands with
+        staticmethod twice, with classmethod twice, and with
+        staticmethod(execve) or classmethod(execve), a call of 1 of them,
+        and a class nested in the class body stands as the first, second
+        and last of 3 members, the other 2 each a def that CLASS_MEMBERS
+        lists for the class. The
+        problems of each row are written here from the rules that the
+        docstring of module_shape_problems states, by the line of the row
+        and the reason that the rule gives, not taken from
+        module_shape_problems."""
+        holds_hidden = "an annotation or type parameter that holds a call, lambda, comprehension or :="
+        not_constant = "a default that is not a constant or a name"
+        holds_named = "a value that holds := or lambda"
+        alias_or_star = "an import with an alias or a star"
+        hidden = ('len()', '(lambda: 1)', '(EXEC_CALLS := 1)', '[x for x in "x"]', '{x for x in "x"}',
+                  '{x: 1 for x in "x"}', '(x for x in "x")')
+        refused_defaults = ('frozenset()', 'os.sep', '[]', '(lambda: 1)', '(EXEC_CALLS := 1)')
+        kinds = (("positional-only", ("p0", "p1", "p2")), ("positional", ("a0", "a1", "a2")), ("var", ("*v",)),
+                 ("keyword-only", ("k0", "k1", "k2")), ("var-keyword", ("**w",)))
+        type_kinds = (("T%d: %s", "T%d"), ("T%d = %s", "T%d = int"), ("*T%d = %s", "T%d = int"),
+                      ("**T%d = %s", "T%d = int"))
+        heads = (("def git", 1, "\n    pass"),
+                 ("class DistTests(unittest.TestCase):\n    def setUp", 2, "\n        pass"))
+        depths = range(4)
+        rows = []
+
+        def parameters(kind, place, annotation, default):
+            parts = []
+            for each_kind, names in kinds:
+                for number, name in enumerate(names):
+                    chosen = each_kind == kind and number == place
+                    part = name + (": " + annotation if chosen and annotation else "")
+                    if default and not name.startswith("*"):
+                        part += " = " + (default if chosen else "None")
+                    parts.append(part)
+                if each_kind == "positional-only":
+                    parts.append("/")
+            return ", ".join(parts)
+
+        for head, line, body in heads:
+            for form in hidden:
+                for depth in depths:
+                    held = "list[" * depth + form + "]" * depth
+                    expected = ["line %d: %s" % (line, holds_hidden)]
+                    for kind, names in kinds:
+                        for place in range(len(names)):
+                            rows.append(("%s(%s):%s" % (head, parameters(kind, place, held, ""), body), expected))
+                    rows.append(("%s() -> %s:%s" % (head, held, body), expected))
+                    for chosen_form, other_form in type_kinds:
+                        for place in range(3):
+                            listed = [chosen_form % (number, held) if number == place else other_form % number
+                                      for number in range(3)]
+                            rows.append(("%s[%s]():%s" % (head, ", ".join(listed), body), expected))
+            for form in refused_defaults:
+                for depth in depths:
+                    held = "(" * depth + form + ",)" * depth
+                    for kind, names in kinds:
+                        for place in range(len(names) if not names[0].startswith("*") else 0):
+                            rows.append(("%s(%s):%s" % (head, parameters(kind, place, "", held), body),
+                                         ["line %d: %s" % (line, not_constant)]))
+        values = (('(EXEC_CALLS := 1)', [holds_named]), ('(lambda: 1)', [holds_named]),
+                  ('frozenset()', ["a call of frozenset, which ALLOWED_CALLS does not list"]),
+                  ('DistTests()', ["a call of DistTests, which ALLOWED_CALLS does not list",
+                                   "a call or a subscript of the class DistTests"]),
+                  ('DistTests[0]', ["a call or a subscript of the class DistTests"]))
+        for head, line in (("KEEP = ", 1), ("class TraceReaderTests(unittest.TestCase):\n    CLONE = ", 2)):
+            for form, reasons in values:
+                expected = ["line %d: %s" % (line, reason) for reason in reasons]
+                rows.append((head + form, expected))
+                for depth in depths[1:]:
+                    for place in range(3):
+                        held = form
+                        for _ in range(depth):
+                            held = "[%s]" % ", ".join(held if number == place else "None" for number in range(3))
+                        rows.append((head + held, expected))
+        imports = (("import %s", ("os", "re", "hashlib"), "import %s, which MODULE_IMPORTS does not list"),
+                   ("from pathlib import %s", ("Path", "Path", "Path"),
+                    "from pathlib import %s, which MODULE_IMPORTS does not list"))
+        for statement, names, unlisted in imports:
+            for place in range(3):
+                for name, why in (("execve", unlisted % "execve"), (names[place] + " as alias", alias_or_star)):
+                    listed = [name if number == place else names[number] for number in range(3)]
+                    rows.append((statement % ", ".join(listed), ["line 1: " + why]))
+        rows.append(("from pathlib import *", ["line 1: " + alias_or_star]))
+        unlisted_member = "a member execve of the class DistTests, which CLASS_MEMBERS does not list"
+        other_member = "a statement in a class body that is not its docstring, a def or an assignment to 1 name"
+        unlisted_call = "a call of frozenset, which ALLOWED_CALLS does not list"
+        members = (("def execve(self): pass", unlisted_member, 0),
+                   ("def outside(self, calls=[]): pass", not_constant, 0), ("execve = None", unlisted_member, 0),
+                   ("outside = frozenset()", unlisted_call, 0),
+                   ("outside = DistTests[0]", "a call or a subscript of the class DistTests", 0),
+                   ("pass", other_member, 0), ("KEEP: int = 1", other_member, 0),
+                   ("async def setUp(self): pass", other_member, 0), ("setUp = KEEP = None", other_member, 0),
+                   ("os.SEEK_SET = None", other_member, 0), ("0", other_member, 0),
+                   ('"""A second docstring."""', other_member, 1))
+        for form, why, first in members:
+            for place in range(first, 3):
+                listed = ["def setUp(self): pass", "def plants(self): pass"]
+                listed.insert(place, form)
+                rows.append(("class DistTests(unittest.TestCase):\n" + "\n".join("    " + each for each in listed),
+                             ["line %d: %s" % (2 + place, why)]))
+        other_kind = "a statement of kind %s, which no allowed shape takes"
+        not_docstring = "an expression statement that is not the docstring of the module"
+        statements = (("0", not_docstring, 0), ('"""A second docstring."""', not_docstring, 1),
+                      ("import execve", "import execve, which MODULE_IMPORTS does not list", 0),
+                      ("import os as alias", alias_or_star, 0), ("from pathlib import *", alias_or_star, 0),
+                      ("KEEP = DIST = None", "an assignment that does not bind exactly 1 name", 0),
+                      ("execve = None", "execve, which neither READER_VALUES nor NON_READER_VALUES lists", 0),
+                      ("KEEP = frozenset()", unlisted_call, 0),
+                      ("def execve(): pass", "a def execve, which MODULE_DEFS does not list", 0),
+                      ("def git(calls=[]): pass", not_constant, 0),
+                      ('class DistTests(dict): """A docstring."""', "a class that is not class "
+                       "NAME(unittest.TestCase) with no decorator, keyword or type parameter", 0),
+                      ('class Execve(unittest.TestCase): """A docstring."""',
+                       "a class Execve, which CLASS_MEMBERS does not list", 0),
+                      ("if KEEP: pass", "an if statement other than the main guard", 0),
+                      ("pass", other_kind % "Pass", 0), ("KEEP: int = 1", other_kind % "AnnAssign", 0),
+                      ("async def git(): pass", other_kind % "AsyncFunctionDef", 0),
+                      ('for x in "x": pass', other_kind % "For", 0))
+        for form, why, first in statements:
+            for place in range(first, 3):
+                listed = ["import os", "def git(): pass"]
+                listed.insert(place, form)
+                rows.append(("\n".join(listed), ["line %d: %s" % (1 + place, why)]))
+        for head, indent, name, line in (("", "", "git", 4),
+                                         ("class DistTests(unittest.TestCase):\n", "    ", "setUp", 5)):
+            for form, others in (("execve", ["staticmethod", "classmethod"]), ("staticmethod", ["classmethod"] * 2),
+                                 ("classmethod", ["staticmethod"] * 2),
+                                 ('unittest.skip("unused")', ["staticmethod", "classmethod"])):
+                for place in range(3):
+                    listed = list(others)
+                    listed.insert(place, form)
+                    rows.append((head + "".join("%s@%s\n" % (indent, each) for each in listed)
+                                 + "%sdef %s(): pass" % (indent, name),
+                                 ["line %d: a def with a decorator that it may not have" % line]))
+        for name, listed in (("DistTests", ["setUp", "plants"]), ("TraceReaderTests", ["module_reading", "shape_grid"])):
+            head = "class %s(unittest.TestCase):\n" % name
+            for allowed in ("staticmethod", "classmethod"):
+                for decorators in ([allowed, allowed], [allowed + "(execve)"]):
+                    rows.append((head + "".join("    @%s\n" % each for each in decorators)
+                                 + "    def %s(): pass" % listed[0],
+                                 ["line %d: a def with a decorator that it may not have" % (2 + len(decorators))]))
+            for place in range(3):
+                members = ["def %s(self): pass" % each for each in listed]
+                members.insert(place, "class Inner:\n        EXEC_CALLS = frozenset()")
+                rows.append((head + "\n".join("    " + each for each in members),
+                             ["line %d: %s" % (2 + place, other_member)]))
+        return rows
+
+    @staticmethod
+    def reading_grid() -> list:
+        """Modules as bytes, each with the problems that module_reading must
+        give for it, made from a grid that crosses each line-end form, LF,
+        CRLF, CR, LF and CRLF in turn, and LF and CR in turn, with each
+        form of line 1, a comment, a blank line, a line of spaces, a line
+        of 1 form feed and a shebang, and with each declaration on line 2:
+        none; each spelling that codecs.lookup takes to utf-8, from the keys
+        and values of encodings.aliases.aliases and utf-8, each also with -
+        in place of _, in upper case, and with both changes; 1 spelling of
+        each other codec, of those names and of the modules of the encodings
+        package, that codecs.lookup takes and io.TextIOWrapper takes as a
+        text encoding, such as raw_unicode_escape, unicode_escape, utf-7 and
+        utf-8-sig; a name that codecs.lookup refuses; and a declaration
+        with no name. Further rows put each such declaration on line 1, and
+        each declaration of another codec after a shebang and a comment,
+        with each line-end form. Lines are counted by LF bytes, so that
+        declaration stands on line 3 with LF, CRLF, and LF and CRLF in
+        turn, where the rule does not count it and the row has no
+        problem; on line 1 with CR, since the whole module is then line
+        1, and on line 2 with LF and CR in turn, where the rule counts it,
+        so each such row has a coding declaration problem as well as the
+        CR problem. Rows put
+        a form feed, \\x1c, \\x1d, \\x1e, \\x85, U+2028 or
+        U+2029 on lines 1 and 2 before a declaration on line 2, a CR on
+        line 3 that LF does not follow, or a byte on line 3 that is not
+        UTF-8. A further grid crosses the spelling of a declaration, with
+        each line-end form: the marker coding: or coding=; a space, a tab,
+        a form feed or nothing after the marker; the name utf-8,
+        raw_unicode_escape, a name that codecs.lookup refuses, utf-8.x or
+        no name; the declaration in a comment, # coding: NAME, # -*-
+        coding: NAME -*- or # vim: set fileencoding=NAME :, or in a text
+        that is not a comment, KEEP = 'coding: NAME', each with the marker
+        and the separator of the row; 1 declaration on line 1, 2 or
+        3, or 2 on 1 line, utf-8 first and the other name second or the
+        reverse, on line 1, 2 or 3; and 1 declaration on each of lines 1
+        and 2, utf-8 first or second. Each line-end form other than LF,
+        CRLF, and LF and CRLF in turn moves line 3 as above. After its
+        first lines, each row holds a statement, a
+        triple-quoted string that spans a line end and a comment that
+        would hide a statement under raw_unicode_escape. The problems of
+        each row are given by oracle, written here from the rule that the
+        docstring of module_reading states, by a scan of the surrogate
+        escapes of the bytes, of the text coding and of each CR byte, not
+        taken from module_reading."""
+        import codecs
+        import encodings
+        import encodings.aliases
+        import io
+        import pkgutil
+        aliases = encodings.aliases.aliases
+        modules = sorted(module.name for module in pkgutil.iter_modules(encodings.__path__))
+        names = modules + sorted(set(aliases) | set(aliases.values()))
+        spellings = set()
+        for name in names + ["utf-8"]:
+            spellings.update((name, name.replace("_", "-"), name.upper(), name.replace("_", "-").upper()))
+
+        def codec(name):
+            try:
+                io.TextIOWrapper(io.BytesIO(), encoding=name)
+                return codecs.lookup(name).name
+            except LookupError:
+                return None
+
+        utf8_names = sorted(name for name in spellings if codec(name) == "utf-8")
+        others = {}
+        for name in names:
+            if codec(name) not in (None, "utf-8"):
+                others.setdefault(codec(name), name)
+        other_names = sorted(others.values())
+        unknown = "no-such-codec"
+        if codec(unknown) is not None:
+            raise AssertionError("%s is a codec" % unknown)
+
+        def oracle(data):
+            problems = []
+            escaped = data.decode("utf-8", "surrogateescape")
+            if escaped[:1] == "\ufeff":
+                problems.append("line 1: a UTF-8 byte order mark")
+            else:
+                for place, char in enumerate(escaped):
+                    if 0xdc80 <= ord(char) <= 0xdcff:
+                        problems.append("line %d: a byte that is not strict UTF-8"
+                                        % (1 + escaped[:place].count("\n")))
+                        break
+            first_lines, start = [], 0
+            while len(first_lines) < 2 and start <= len(escaped):
+                end = escaped.find("\n", start)
+                end = len(escaped) if end < 0 else end
+                first_lines.append(escaped[start:end])
+                start = end + 1
+            declared = []
+            for number, line in enumerate(first_lines, 1):
+                at = line.find("coding")
+                while at >= 0:
+                    if line[at + 6:at + 7] in (":", "="):
+                        name = ""
+                        for char in line[at + 7:].lstrip(" \t"):
+                            if not (char.isascii() and (char.isalnum() or char in "_-.")):
+                                break
+                            name += char
+                        if name not in utf8_names:
+                            declared.append("line %d: a coding declaration of %r, which codecs.lookup does not take "
+                                            "to utf-8" % (number, name))
+                    at = line.find("coding", at + 1)
+            if declared:
+                problems.append(declared[0])
+            for place, byte in enumerate(data):
+                if byte == 13 and data[place + 1:place + 2] != b"\n":
+                    problems.append("line %d: a CR that LF does not follow" % (1 + sum(1 for each in data[:place]
+                                                                                        if each == 10)))
+                    break
+            return problems
+
+        ends = (("\n",), ("\r\n",), ("\r",), ("\n", "\r\n"), ("\n", "\r"))
+        firsts = ("# a comment", "", "    ", "\x0c", "#!/usr/bin/env python3")
+        body = ["KEEP = 1", 'TEXT = """a', 'b"""', '# \\u000aEXEC_CALLS = {"execve"}']
+        declarations = ["# coding: " + name for name in utf8_names + other_names + [unknown, ""]]
+        rows = []
+
+        def row(lines, end):
+            data = "".join(line + end[number % len(end)] for number, line in enumerate(lines)).encode("utf-8")
+            rows.append((data, oracle(data)))
+
+        for end in ends:
+            for first in firsts:
+                for declaration in ["# a comment"] + declarations:
+                    row([first, declaration] + body, end)
+            for declaration in declarations:
+                row([declaration, "# a comment"] + body, end)
+            for name in other_names:
+                row(["#!/usr/bin/env python3", "# a comment", "# coding: " + name] + body, end)
+        for separator in ("\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"):
+            lines = ["# a%sb" % separator, "KEEP = 1  # c%sd" % separator]
+            row(["# a%sb" % separator, "# c%sd coding: raw_unicode_escape" % separator] + body, ("\n",))
+            row(lines + ["KEEP = 2\rKEEP = 3"] + body, ("\n",))
+            data = ("\n".join(lines) + "\nKEEP = b'").encode("utf-8") + b"\xff'\n" + "\n".join(body).encode("utf-8")
+            rows.append((data, oracle(data)))
+        markers = ("coding:", "coding=")
+        separators = (" ", "\t", "\x0c", "")
+        spelt = ("utf-8", "raw_unicode_escape", unknown, "utf-8.x", "")
+        holders = (("# ", "", ""), ("# -*- ", "", " -*-"), ("# vim: set ", "fileen", " :"), ("KEEP = '", "", "'"))
+        places = (([], ["# a comment"]), (["# a comment"], []), (["#!/usr/bin/env python3", "# a comment"], []))
+
+        def holding(holder, spelling, held):
+            head, prefix, tail = holder
+            return head + " ".join(prefix + spelling + each for each in held) + tail
+
+        for end in ends:
+            for holder in holders:
+                for marker in markers:
+                    for separator in separators:
+                        spelling = marker + separator
+                        for name in spelt:
+                            counts = [[name]] + ([["utf-8", name], [name, "utf-8"]] if name != "utf-8" else [])
+                            for held in counts:
+                                for before, after in places:
+                                    row(before + [holding(holder, spelling, held)] + after + body, end)
+                            if name != "utf-8":
+                                row([holding(holder, spelling, ["utf-8"]), holding(holder, spelling, [name])] + body, end)
+                                row([holding(holder, spelling, [name]), holding(holder, spelling, ["utf-8"])] + body, end)
+        return rows
+
+    def test_trace_reader_values_are_pinned(self):
+        """Each pattern, text, set and table at module level that decides
+        what the reader reads has its value of READER_VALUES, whole: a
+        pattern its source and its flags, and a set or table each member,
+        in order where it has an order, and each value its type. So any
+        edit to 1 of them fails this test, among them each edit that makes
+        the reader read a form that it now refuses, which no list of
+        traces can hold in full, since such an edit may admit only a form
+        that no trace holds. READER_VALUES also holds 2 names that no
+        reader function loads: TRACED_CALLS, the calls that the test asks
+        strace for, and TRACE_UNREAD, the text of an unread call that some
+        tests write. Each name that the code of a reader function loads
+        from its globals is a name of READER_VALUES, a reader function or
+        a module of READER_MODULES, or, where the module does not bind it,
+        a name of READER_BUILTINS, each of which is the builtin of that
+        name by its type, its module and its name, and the reader
+        functions read the builtins of Python; so a name planted in
+        builtins that a reader function loads fails this test, while a
+        builtin replaced by another of the same type, module and name
+        passes it. These checks read the bytes of the module, which
+        module_reading accepts only as plain UTF-8: they decode as strict
+        UTF-8 with no byte order mark, neither line 1 nor line 2 holds a
+        coding declaration other than 1 that names utf-8, and no CR stands
+        outside CRLF, or this test fails with the line and the reason; the
+        checks parse that UTF-8 text. Each statement at module level has 1 of the allowed
+        shapes of module_shape_problems, by the syntax tree of that
+        text, and any other statement fails this test with its line and
+        why: so each name that an assignment at module level binds is in
+        READER_VALUES, with its value, or in NON_READER_VALUES, each with
+        the reason that it decides nothing, and no reader function loads a
+        name of NON_READER_VALUES; each def, class and import at module
+        level, and each def and assignment in a class body, has a name
+        that MODULE_DEFS, CLASS_MEMBERS or MODULE_IMPORTS lists; no value
+        calls or subscripts a class of the module; ALLOWED_CALLS holds
+        exactly the functions that the values call; and an assignment to
+        an attribute or a subscript, such as globals()["X"] = [], or a
+        statement of another kind, such as a for, an import alias or a
+        call of exec, fails this test. The names in the globals of the
+        module, less those that start and end with 2 underscores, which
+        Python sets, are those that its statements bind, so that a name
+        that a statement makes there as a side effect at import fails this
+        test; a name made elsewhere, such as in builtins, is held only as
+        the names of READER_BUILTINS are. The names at module level that
+        start with TRACE_ are those of READER_VALUES. Subtests hold that
+        module_shape_problems gives its problems for each fragment of
+        SHAPE_MUTANTS, a near miss of each allowed shape and a statement
+        of each other kind, among them globals()["EXEC_CALLS"] =
+        {"execve"}, and its problems for each module of READING_MUTANTS,
+        whole, as bytes, a statement hidden behind a coding declaration of
+        utf-7 or raw_unicode_escape among them, given the text of
+        module_reading; that module_reading gives its problems for each
+        row of reading_grid; that, for each module of READING_MUTANTS and
+        of reading_grid that module_reading accepts, ast.parse of its text
+        gives the syntax tree that compile gives for the bytes, which
+        CPython's own tokenizer reads; that module_names_unbound gives EXEC_CALLS for each
+        fragment of SIDE_EFFECT_NAMES once it has run, and its names for
+        each row of UNBOUND_NAMES; and that module_value_calls and
+        module_names give theirs for each row of VALUE_CALLS and
+        BOUND_NAMES, and that module_shape_problems gives its problems for
+        each of the 1940 rows of shape_grid. These rows and the checks of
+        the module itself hold each rule of module_shape_problems,
+        module_reading, module_value_calls, module_names and
+        module_names_unbound: dropping it or, for a comparison or a set
+        operation, inverting it fails this test, and so does putting the
+        members of another class, or of all classes, in place of those of a
+        class. The grid of shape_grid puts a call, a lambda, a :=, a list,
+        set or dict comprehension and a generator expression in the
+        annotation of the first, second and last of 3 positional-only,
+        positional and keyword-only parameters and of a var and a
+        var-keyword parameter, in a return annotation, and in the bound or
+        default of the first, second and last of 3 type parameters, at
+        depths 0 to 3; a call, an attribute, a list, a lambda and a := as
+        the default of the first, second and last of 3 parameters of each
+        of those 3 kinds, at depths 0 to 3; each such def at module level
+        and in a class body; a :=, a lambda, a call that ALLOWED_CALLS does
+        not list and a call and a subscript of a class in a value at module
+        level and in a class body, alone or as the first, second or last of
+        3 elements of lists 1 to 3 deep; and a name that MODULE_IMPORTS does
+        not list and an alias as the first, second or last of 3 names of an
+        import and of a from import, and a star; as the first, second or
+        last of 3 members of a class body, a def and an assignment of a
+        name that CLASS_MEMBERS does not list, a def with a default that is
+        not a constant or a name, a value that calls a function that
+        ALLOWED_CALLS does not list or subscripts a class, a pass, an
+        annotated, chained or attribute assignment, an async def and a
+        number, and a text as the second or last; as the first, second or
+        last of 3 statements at module level, a number, an import that
+        MODULE_IMPORTS does not list, an import alias, a star, a chained
+        assignment, an assignment of a name that the value lists do not
+        hold, a value that calls a function that ALLOWED_CALLS does not
+        list, a def that MODULE_DEFS does not list, a def with a default
+        that is not a constant or a name, a class that is not
+        NAME(unittest.TestCase), a class that CLASS_MEMBERS does not list,
+        an if other than the main guard, a pass, an annotated assignment,
+        an async def and a for, and a text as the second or last; and
+        execve, staticmethod, classmethod and a call of unittest.skip as
+        the first, second or last of 3 decorators on a def at module level
+        and on a member of a class; and in each class of the grid, a member
+        def with staticmethod or classmethod twice or called with an
+        argument, and a class nested in the class body as the first, second
+        or last of 3 members. Each row that puts a := in an
+        annotation or a type parameter parses with ast.parse, which
+        module_shape_problems uses, but CPython 3.14.4 refuses to compile
+        it, so it pins only that module_shape_problems refuses a := there.
+        Narrowing a membership
+        list, a loop over a collection or a walk of a tree in them to its
+        first element or its top fails this test where it changes what they
+        give for a row of these tables or of the grid, or for the module
+        itself; no broader narrowing is claimed.
+        A name added to ALLOWED_CALLS fails this test unless a value of
+        the module also calls it; such a name added with such a call
+        passes the subtests of ALLOWED_CALLS. The bodies of the functions
+        are not checked this way, nor is what a call of ALLOWED_CALLS or an
+        imported module does when it runs, so what they do to the reader
+        is held only by test_trace_refuses_each_call_not_asked_for and the
+        traces of the other tests. The code of each reader function loads
+        the constants of READER_CONSTANTS and no other, in the order of the
+        places of its source that load 1, which code_constants gives, each
+        with its type: a text, a number, None, True or False, or a tuple or
+        frozenset, which the compiler makes of a set of call names or of
+        results written in that code, each pinned as those tables are, also
+        where another place of the same function loads an equal constant.
+        Each reader function has the defaults of READER_DEFAULTS and no
+        other. The pin of the order of those constants rests on CPython
+        3.14.4, the version that .python-version names and the only version
+        that was run: on which values its compiler makes constants, and on
+        the place, the line and column where it starts and ends, that it
+        gives each instruction that loads 1, which the pin uses only to
+        order the constants, so that an edit that moves a constant to
+        another place and keeps that order is held only by the traces of
+        the other tests, not by the pin; under -X no_debug_ranges, which
+        drops the columns, the pin fails, and on another version
+        READER_CONSTANTS may need to change. An edit that is meant changes
+        these tables with it. The code of the reader
+        functions is not pinned beyond these constants, these defaults and
+        the names that it loads from its globals, so an edit to that code,
+        such as 1 that applies a pattern with match in place of fullmatch,
+        is held only by the traces of the other tests and the calls of
+        test_trace_refuses_each_call_not_asked_for."""
+        module = globals()
+        with self.subTest("the names at module level that start with TRACE_"):
+            self.assertEqual(sorted(name for name in module if name.startswith("TRACE_")),
+                             sorted(name for name in self.READER_VALUES if name.startswith("TRACE_")))
+        source, reading = self.module_reading(Path(__file__).read_bytes())
+        with self.subTest("the bytes of the module are plain UTF-8, with no other coding and no CR outside CRLF"):
+            self.assertEqual(reading, [])
+        with self.subTest("the shape of each statement at module level"):
+            self.assertEqual(self.module_shape_problems(source), [])
+        with self.subTest("the names at module level, less those that Python sets, are those that its statements bind"):
+            self.assertEqual(self.module_names_unbound(module, source), [])
+        with self.subTest("the names of NON_READER_VALUES that a reader function loads"):
+            loaded, codes = set(), [module[name].__code__ for name in self.READER_CONSTANTS]
+            while codes:
+                current = codes.pop()
+                loaded.update(current.co_names)
+                codes.extend(constant for constant in current.co_consts if hasattr(constant, "co_consts"))
+            self.assertEqual(sorted(loaded & set(self.NON_READER_VALUES)), [])
+        with self.subTest("the functions that the values at module level and in the class bodies call"):
+            self.assertEqual(self.module_value_calls(source), sorted(self.ALLOWED_CALLS))
+        with self.subTest("the names that the code of the reader functions loads from its globals"):
+            import builtins
+            import dis
+            import types
+            globals_loaded, codes = set(), [module[name].__code__ for name in self.READER_CONSTANTS]
+            while codes:
+                current = codes.pop()
+                globals_loaded.update(instruction.argval for instruction in dis.get_instructions(current)
+                                      if instruction.opname in ("LOAD_GLOBAL", "LOAD_NAME", "STORE_GLOBAL",
+                                                                "DELETE_GLOBAL", "LOAD_FROM_DICT_OR_GLOBALS"))
+                codes.extend(constant for constant in current.co_consts if hasattr(constant, "co_consts"))
+            bound = sorted(name for name in globals_loaded if name in module)
+            self.assertEqual([name for name in bound if name not in self.READER_VALUES
+                              and name not in self.READER_CONSTANTS and name not in self.READER_MODULES], [])
+            self.assertEqual(sorted(globals_loaded - set(module)), sorted(self.READER_BUILTINS))
+            self.assertEqual([name for name in self.READER_CONSTANTS
+                              if module[name].__builtins__ is not vars(builtins)], [])
+            for name in self.READER_BUILTINS:
+                value = vars(builtins).get(name)
+                self.assertTrue(isinstance(value, (type, types.BuiltinFunctionType))
+                                and value.__module__ == "builtins" and value.__qualname__ == name,
+                                "%s is not the builtin of that name: %r" % (name, value))
+            self.assertEqual([name for name in self.READER_MODULES
+                              if not isinstance(module[name], types.ModuleType) or module[name].__name__ != name],
+                             [])
+        for fragment, problems in self.SHAPE_MUTANTS:
+            with self.subTest("a statement outside the allowed shapes", fragment=fragment):
+                self.assertEqual(self.module_shape_problems(fragment), problems)
+        for fragment, problems in self.shape_grid():
+            with self.subTest("a form refused at a place of the grid of shape_grid", fragment=fragment):
+                self.assertEqual(self.module_shape_problems(fragment), problems)
+        import ast
+        for data, problems in self.READING_MUTANTS:
+            with self.subTest("a statement hidden behind a coding declaration", data=data):
+                text, reading = self.module_reading(data)
+                self.assertEqual(reading + self.module_shape_problems(text), problems)
+                if not reading:
+                    self.assertEqual(ast.dump(ast.parse(text)),
+                                     ast.dump(compile(data, "<row>", "exec", ast.PyCF_ONLY_AST)))
+        for data, problems in self.reading_grid():
+            with self.subTest("a module of the grid of reading_grid", data=data):
+                text, reading = self.module_reading(data)
+                self.assertEqual(reading, problems)
+                if not reading:
+                    self.assertEqual(ast.dump(ast.parse(text)),
+                                     ast.dump(compile(data, "<row>", "exec", ast.PyCF_ONLY_AST)))
+        for fragment, names in self.SIDE_EFFECT_NAMES:
+            with self.subTest("a name made at module level as a side effect", fragment=fragment):
+                namespace = {}
+                exec(compile(fragment, "<fragment>", "exec"), namespace)
+                self.assertEqual(self.module_names_unbound(namespace, fragment), names)
+        for namespace, fragment, names in self.UNBOUND_NAMES:
+            with self.subTest("the names that a namespace and a fragment differ in", fragment=fragment):
+                self.assertEqual(self.module_names_unbound(namespace, fragment), names)
+        for fragment, calls in self.VALUE_CALLS:
+            with self.subTest("the functions that the values of a fragment call", fragment=fragment):
+                self.assertEqual(self.module_value_calls(fragment), calls)
+        for fragment, names in self.BOUND_NAMES:
+            with self.subTest("the names that the statements of a fragment bind", fragment=fragment):
+                self.assertEqual(self.module_names(fragment), names)
+        for name, value in self.READER_VALUES.items():
+            with self.subTest(name):
+                self.assertEqual(self.typed(module.get(name)), self.typed(value))
+        for name, constants in self.READER_CONSTANTS.items():
+            with self.subTest("the constants of the code of %s" % name):
+                self.assertEqual(self.typed(self.code_constants(module[name].__code__)), self.typed(constants))
+        with self.subTest("the defaults of the reader functions"):
+            defaults = {name: (module[name].__defaults__, module[name].__kwdefaults__) for name in self.READER_CONSTANTS}
+            self.assertEqual(self.typed({name: value for name, value in defaults.items() if value != (None, None)}),
+                             self.typed(self.READER_DEFAULTS))
 
 
 if __name__ == "__main__":
