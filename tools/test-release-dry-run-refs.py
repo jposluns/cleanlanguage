@@ -228,6 +228,49 @@ each exit 1 if their signal does not end them, and a run that the signal does no
 case. No case sends a signal
 while mktemp runs, or makes a removal of the exit cleanup fail.
 
+1 more case, the line-ending case, runs the locale case and the second signal case again, each
+once with a writer of the file made later that ends the line later with a CRLF and once with one
+that ends it with a lone CR, and requires each such run to fail on the last assertion of its case,
+the one that requires that file to hold later and an LF, with the message of that assertion; both
+cases themselves run with the LF and pass. It also requires the helper of that assertion, which
+compares the bytes of the file, to tell a file of later with a CRLF or a lone CR from later and an
+LF, and to find later and an LF alike. A text read with its default newline handling reads a CRLF
+or a CR as LF, so such a read finds all 3 files alike.
+
+1 more case, the byte-capture case, gives run_bounded a shell that writes a CRLF and a lone CR on
+standard output and a CRLF on standard error, and requires that helper to return both streams with
+those bytes. The test reads the output of every process it starts through that helper, other than
+the runs and probes of the case of a pager among the 7 more cases, whose 2 streams run_on_terminal
+captures. That helper returns the text as written, and each check of the script's output that it
+returns, whole or by its last line, sees each CR in the text it compares and each final LF, as does
+each check that compares the output of 1 of the test's own git calls as it is; a check that looks
+for a part of the text does not, nor does a check that strips the output of such a git call, or
+splits it into lines or into fields such as object names, ref names, paths or counts. The
+held-commit case's comparison of its 2 snapshots of the refs sees a CR inside their tag and note
+listing, but not a CR or LF that the strips of their HEAD ref and HEAD commit remove, nor an LF at
+their end.
+
+1 more case, the success-text case, gives the helper that finds the success message in a run's
+output that message ended by a CRLF, by a lone CR and by no line end, and requires it to find each,
+and to find nothing in a text without it, so a failing run that prints that message with another
+line end than an LF still fails the checks that it did not print it.
+
+1 more case, the last-line case, gives last_line a failure message ended by a CRLF, by a lone CR,
+by no LF and by 2 LFs, and requires each to fail the test with a message that names how the text
+ends, and a message ended by 1 LF to give its last line. Each check of the last line of a run that
+fails, other than the held-commit case's comparison of the end of the text as written, and each ref
+case expected to fail, reads it through last_line, so a message whose writer did not end it with
+exactly 1 LF fails the case.
+
+1 more case, the page-check case, runs the stand-in's set-release-links with --write in a folder of
+its own and then with --check, which must pass, then turns 1 page that the write made to CRLF and
+requires the check to exit 1 with the stand-in's message that names that page as out of date.
+
+1 more case, the log-reader case, gives the reader of the logs and records that wrappers, recorders,
+hooks and git write a file with a CRLF ending, a file with a lone CR and a file whose last line has
+no LF, and requires the reader to fail the test, with a message that names the file, on each, and
+to return the lines of an LF-only file and no line for an empty one.
+
 1 more case, the skipped-ref case, writes a ref whose name git rejects, as a file of the ref store,
 before the run: a tag, which the tag and note listing of the before snapshot skips with a warning,
 and, in turn, a branch, which only the leak check lists. The run must fail with exit 1 at that
@@ -489,7 +532,7 @@ elif NAME == "set-release-links":
     found = options(sys.argv[1:])
     for path, text in pages(found).items():
         if "--check" in found:
-            if Path(path).read_text(encoding="utf-8") != text:
+            if Path(path).read_bytes() != text.encode("utf-8"):
                 sys.exit(f"set-release-links: {path} is out of date")
         else:
             Path(path).write_text(text, encoding="utf-8")
@@ -579,9 +622,10 @@ def run_bounded(args: list, env: dict, cwd: Path, timeout: float = TIMEOUT):
     """Run args in a new session with standard input from /dev/null and return (exit code, stdout,
     stderr). A run that outlives timeout fails the test. However the wait ends, the process group
     is killed and the process is reaped, so nothing it started keeps running unless it left that
-    process group."""
+    process group. It captures the bytes of both streams and decodes them as UTF-8, which translates
+    no newline, so a CR or a CRLF that the process wrote is returned as it was written."""
     proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            text=True, env=env, cwd=cwd, start_new_session=True)
+                            env=env, cwd=cwd, start_new_session=True)
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -596,7 +640,7 @@ def run_bounded(args: list, env: dict, cwd: Path, timeout: float = TIMEOUT):
             for stream in (proc.stdout, proc.stderr):
                 if stream is not None:
                     stream.close()
-    return proc.returncode, stdout, stderr
+    return proc.returncode, stdout.decode("utf-8"), stderr.decode("utf-8")
 
 
 def kill_group(pgid: int) -> None:
@@ -660,9 +704,37 @@ def temporary_files(folder: Path) -> list:
     return sorted(entry.name for entry in folder.iterdir() if entry.name.startswith("tmp."))
 
 
+def holds_exactly(path: Path, data: bytes) -> bool:
+    """Whether the file at path holds data and nothing else, byte for byte. It compares the bytes of
+    the file, since a text read with its default newline handling reads a CRLF or a CR as LF."""
+    return path.read_bytes() == data
+
+
+def lines_of(path: Path) -> list:
+    """The lines of the file at path, a log or record that a wrapper, a recorder, a hook or git wrote,
+    split on LF alone. It decodes the bytes of the file as UTF-8 with no newline translation, and fails
+    the test, naming the file, when the text holds a CR or is not empty and does not end with an LF."""
+    text = path.read_bytes().decode("utf-8")
+    if "\r" in text:
+        raise AssertionError(f"{path} holds a CR, which no writer of it gives a line")
+    if text and not text.endswith("\n"):
+        raise AssertionError(f"{path} does not end with an LF")
+    return text.split("\n")[:-1]
+
+
+def single_line(path: Path) -> str:
+    """The 1 line of the file at path, a record that the git stand-in of a ref case, or a case's
+    writes that it runs, wrote, read as lines_of reads it; the test fails when the file holds another
+    number of lines."""
+    lines = lines_of(path)
+    if len(lines) != 1:
+        raise AssertionError(f"{path} holds {len(lines)} lines, not 1")
+    return lines[0]
+
+
 def events(folder: Path) -> list:
     """The git calls and python3 runs that the wrappers in folder recorded, in order."""
-    return (folder / "events").read_text(encoding="utf-8").splitlines()
+    return lines_of(folder / "events")
 
 
 def nth_call(word: str, number: int):
@@ -755,12 +827,17 @@ def ignoring_git(folder: Path, env: dict) -> Path:
     return folder
 
 
-def locale_recording_git(folder: Path, env: dict, log: Path, entries: Path) -> Path:
+def printf_ending(ending: str) -> str:
+    """ending, a line ending of LF, CRLF or a lone CR, in the escapes of a printf format."""
+    return ending.replace("\r", "\\r").replace("\n", "\\n")
+
+
+def locale_recording_git(folder: Path, env: dict, log: Path, entries: Path, ending: str = "\n") -> Path:
     """A folder holding a git wrapper that, on each git check-attr call not given --source, appends the
     value of LC_ALL in its environment, or "unset", as a line of log, and the name of each entry of
     TMPDIR that starts with tmp. as a line of folder/names; on each git show call, appends the word
-    show and then the name of each such entry, each as a line of entries, and then writes the line
-    later to a file of TMPDIR under each name that folder/names holds, as another process that mktemp
+    show and then the name of each such entry, each as a line of entries, and then writes later and
+    ending to a file of TMPDIR under each name that folder/names holds, as another process that mktemp
     gives that name would; and runs git for every call."""
     folder.mkdir()
     names = shlex.quote(str(folder / "names"))
@@ -786,7 +863,8 @@ def locale_recording_git(folder: Path, env: dict, log: Path, entries: Path) -> P
         f"    if [ -e \"${{entry}}\" ]; then printf '%s\\n' \"${{entry##*/}}\" >> {shlex.quote(str(entries))}; fi\n"
         "  done\n"
         f"  if [ -e {names} ]; then\n"
-        "    while IFS= read -r entry; do printf 'later\\n' > \"${TMPDIR}/${entry}\"; done < " + names + "\n"
+        f"    while IFS= read -r entry; do printf 'later{printf_ending(ending)}' > \"${{TMPDIR}}/${{entry}}\"; done < "
+        + names + "\n"
         "  fi\n"
         "fi\n"
         f"exec {shlex.quote(real_git(env))} \"$@\"\n", encoding="utf-8")
@@ -820,10 +898,10 @@ def signalling_git(folder: Path, env: dict, name: str, entries: Path) -> Path:
     return folder
 
 
-def signalling_rm(folder: Path, env: dict, name: str) -> Path:
+def signalling_rm(folder: Path, env: dict, name: str, ending: str = "\n") -> Path:
     """A folder holding an rm stand-in that, the first time it is given a regular file of TMPDIR whose
     name starts with tmp., as the script's removal of the file of its check of GIT_ATTR_SOURCE is,
-    removes that file with rm, writes the line later to a new file under its name, as another process
+    removes that file with rm, writes later and ending to a new file under its name, as another process
     that mktemp gives that name would, then sends the signal name to its process group, which is that
     of the run, and exits 1 if that signal does not end it; it runs rm for every other call."""
     real = shutil.which("rm", path=env["PATH"])
@@ -840,7 +918,7 @@ def signalling_rm(folder: Path, env: dict, name: str) -> Path:
         "        if [ -f \"${arg}\" ]; then\n"
         f"          : > {mark}\n"
         f"          {shlex.quote(real)} -f \"${{arg}}\" || exit 1\n"
-        "          printf 'later\\n' > \"${arg}\"\n"
+        f"          printf 'later{printf_ending(ending)}' > \"${{arg}}\"\n"
         f"          kill -{name} 0\n"
         "          exit 1\n"
         "        fi ;;\n"
@@ -854,14 +932,14 @@ def signalling_rm(folder: Path, env: dict, name: str) -> Path:
 
 def git_log(folder: Path) -> list:
     """The calls that the wrapper in folder recorded, in order."""
-    return (folder / "log").read_text(encoding="utf-8").splitlines()
+    return lines_of(folder / "log")
 
 
 def git_starts(log: Path) -> list:
     """The arguments of each run of git that git's trace2 log at log records, in order, without the
     program name: every run of git writes a start line there, whatever path it is started by."""
     starts = []
-    for line in log.read_text(encoding="utf-8").splitlines():
+    for line in lines_of(log):
         fields = line.split(None, 3)
         if len(fields) == 4 and fields[2] == "start":
             starts.append(fields[3].split(" ", 1)[1] if " " in fields[3] else "")
@@ -869,9 +947,23 @@ def git_starts(log: Path) -> list:
 
 
 def last_line(err: str) -> str:
-    """The last line of err, the message of the failure that ended the run."""
-    lines = err.rstrip("\n").split("\n")
-    return lines[-1]
+    """The last line of err, the message of the failure that ended the run. The script's fail() and
+    the stand-in end each message with 1 LF and no CR, so the test fails, saying how err ends, when
+    err does not end with exactly 1 LF or its last line holds a CR."""
+    if not err.endswith("\n"):
+        raise AssertionError(f"the run's standard error does not end with an LF: {err!r}")
+    if err.endswith("\n\n"):
+        raise AssertionError(f"the run's standard error ends with more than 1 LF: {err!r}")
+    line = err[:-1].split("\n")[-1]
+    if "\r" in line:
+        raise AssertionError(f"the last line of the run's standard error holds a CR: {line!r}")
+    return line
+
+
+def printed_success(out: str) -> bool:
+    """Whether out holds the success message, whatever ends its line, since a run that prints it with
+    a CRLF, a lone CR or no line end has still printed it."""
+    return SUCCESS.rstrip("\n") in out
 
 
 def run_script(script: Path, env: dict, first_on_path: Path | None = None):
@@ -1153,7 +1245,7 @@ class RefComparisonCases(unittest.TestCase):
             self.assertFalse((fixture.hooks / "own.done").exists() or (fixture.hooks / "late.done").exists(),
                              f"case {number}: the run moved the HEAD of its worktree to the dry-run commit, or "
                              f"went on past that move\n{out}{err}")
-        dry = (fixture.hooks / "dry").read_text(encoding="utf-8").strip()
+        dry = single_line(fixture.hooks / "dry")
         return fixture, code, out, err, dry, before, fixture.snapshot(), listing_before, fixture.git("for-each-ref")
 
     def assert_dry_commit(self, name: str, fixture: Fixture, dry: str) -> None:
@@ -1161,8 +1253,8 @@ class RefComparisonCases(unittest.TestCase):
         the HEAD of the dry run's worktree resolved to once the case's writes at that point had run,
         with the dry run's identity, dates and message, and its tree is that of checked, the commit
         the worktree was added at, with only the version bump and the Released line changed."""
-        checked = (fixture.hooks / "checked").read_text(encoding="utf-8").strip()
-        base = (fixture.hooks / "base").read_text(encoding="utf-8").strip()
+        checked = single_line(fixture.hooks / "checked")
+        base = single_line(fixture.hooks / "base")
         tree = fixture.git("rev-parse", "--verify", f"{dry}^{{tree}}").strip()
         stamp = f"{DRY_EPOCH} +0000"
         self.assertEqual(fixture.git("cat-file", "commit", dry),
@@ -1210,7 +1302,8 @@ class RefComparisonCases(unittest.TestCase):
         else:
             self.assertEqual(code, 1, f"case {name}: expected the dry run to fail with exit 1, got exit {code}\n"
                              f"{out}{err}")
-            self.assertNotIn(SUCCESS, out, f"case {name}: the dry run printed its success message")
+            self.assertFalse(printed_success(out), f"case {name}: the dry run printed its success message")
+            last_line(err)
             if outcome == "fail":
                 message = SNAPSHOT_MESSAGE if BEFORE in texts else LEAK_MESSAGE
                 self.assertIn(message, err, f"case {name}: the failure does not say {message!r}\n{err}")
@@ -1219,11 +1312,11 @@ class RefComparisonCases(unittest.TestCase):
                     self.assertIsNotNone(after_snapshot, f"case {name}: the after snapshot could not be read")
                 if "{child}" in text:
                     self.assertTrue((fixture.hooks / "child").exists(), f"case {name}: the case recorded no child")
-                    child = (fixture.hooks / "child").read_text(encoding="utf-8").strip()
+                    child = single_line(fixture.hooks / "child")
                     self.assertEqual(fixture.git("rev-parse", "--verify", f"{child}^").strip(), dry,
                                      f"case {name}: the HEAD it moved is not at a child of the dry run's commit")
                     text = text.replace("{child}", child)
-                base = (fixture.hooks / "base").read_text(encoding="utf-8").strip()
+                base = single_line(fixture.hooks / "base")
                 wanted = text.format(dry=dry, base=base, before=snapshot, after=after_snapshot)
                 self.assertIn(wanted, err, f"case {name}: the failure does not name {wanted!r}\n{err}")
         if name.startswith("20 "):
@@ -1239,7 +1332,8 @@ class RefComparisonCases(unittest.TestCase):
             self.assertEqual(fixture.git("rev-parse", "--verify", "HEAD", cwd=fixture.other).strip(), dry,
                              "case 29: the other worktree's HEAD is not at the dry run's commit")
             code, _, _ = run_bounded(["git", "symbolic-ref", "-q", "HEAD"], fixture.env, fixture.other)
-            self.assertEqual(code, 1, "case 29: the other worktree's HEAD is not detached")
+            self.assertEqual(code, 1, f"case 29: git symbolic-ref -q HEAD in the other worktree exited {code}, not 1, "
+                             "so its HEAD is not shown detached")
         if name.startswith("30 "):
             self.assertEqual(fixture.git("rev-parse", "--verify", "ORIG_HEAD").strip(), dry,
                              "case 30: ORIG_HEAD of the main worktree is not at the dry run's commit")
@@ -1281,7 +1375,7 @@ class FailClosedCases(unittest.TestCase):
     def assert_stops(self, code, out, err, message, reached_version):
         """The run failed with exit 1, its last message starts with message, and it printed the version
         line exactly when reached_version is true."""
-        self.assertEqual((code, SUCCESS in out), (1, False), f"exit {code}\n{out}{err}")
+        self.assertEqual((code, printed_success(out)), (1, False), f"exit {code}\n{out}{err}")
         self.assertTrue(last_line(err).startswith(message),
                         f"the run did not end with {message!r}\n{err}")
         self.assertEqual(VERSION_LINE in out, reached_version,
@@ -1467,28 +1561,32 @@ class FailClosedCases(unittest.TestCase):
         # run must pass. Once the script has removed the file of its check, the wrapper makes a file
         # under that name, as another process that mktemp gives the name would, and the run must leave
         # that file in place, so the script must clear the name of the file it has removed.
+        self.run_in_the_c_locale("\n")
+
+    def run_in_the_c_locale(self, ending: str) -> None:
+        """The locale case, with a wrapper that ends the line of each file it makes later with ending."""
         with tempfile.TemporaryDirectory() as name:
             fixture = Fixture(Path(name))
             env = {key: value for key, value in fixture.env.items() if key != "LC_ALL"}
             env.update(LANG="C.UTF-8", LANGUAGE="fr")
             log = fixture.tmp / "locales"
             entries = fixture.tmp / "entries"
-            wrapper = locale_recording_git(fixture.tmp / "wrapper", env, log, entries)
+            wrapper = locale_recording_git(fixture.tmp / "wrapper", env, log, entries, ending)
             code, out, err = run_script(fixture.script, env, wrapper)
             self.assertEqual((code, SUCCESS in out), (0, True), f"exit {code}\n{out}{err}")
-            self.assertEqual(log.read_text(encoding="utf-8").splitlines() if log.exists() else [], ["C"],
+            self.assertEqual(lines_of(log) if log.exists() else [], ["C"],
                              "the check of GIT_ATTR_SOURCE did not run once with LC_ALL set to C")
-            self.assertEqual(entries.read_text(encoding="utf-8").splitlines() if entries.exists() else [], ["show"],
+            self.assertEqual(lines_of(entries) if entries.exists() else [], ["show"],
                              "the file of the check of GIT_ATTR_SOURCE was still in TMPDIR when the script read the "
                              "version, or the script did not read it once")
-            names = (wrapper / "names").read_text(encoding="utf-8").splitlines() if (wrapper / "names").exists() else []
+            names = lines_of(wrapper / "names") if (wrapper / "names").exists() else []
             self.assertEqual(len(names), 1, f"TMPDIR did not hold 1 entry that mktemp names, the file of the check, "
                              f"while the check ran: {names}")
             self.assertEqual(temporary_files(fixture.tmp), names,
                              "the run removed the file made later under the name of the file of its check of "
                              "GIT_ATTR_SOURCE, or left that file or its worktree in TMPDIR")
-            self.assertEqual((fixture.tmp / names[0]).read_text(encoding="utf-8"), "later\n",
-                             "the file made later under the name of the file of the check was changed")
+            self.assertTrue(holds_exactly(fixture.tmp / names[0], b"later\n"),
+                            "the file made later under the name of the file of the check was changed")
 
     def test_an_info_attributes_file_that_cannot_be_read_fails(self):
         with tempfile.TemporaryDirectory() as name:
@@ -1559,12 +1657,12 @@ class SignalCases(unittest.TestCase):
                 entries = fixture.tmp / "entries"
                 wrapper = signalling_git(fixture.tmp / "wrapper", fixture.env, name_of_signal, entries)
                 code, out, err = run_script(fixture.script, fixture.env, wrapper)
-                during = entries.read_text(encoding="utf-8").splitlines() if entries.exists() else []
+                during = lines_of(entries) if entries.exists() else []
                 self.assertEqual(len(during), 1, f"TMPDIR did not hold 1 entry that mktemp names, the file of the "
                                  f"check, while the check ran: {during}")
                 self.assertEqual(code, -signal.Signals[f"SIG{name_of_signal}"],
                                  f"the run did not end by {name_of_signal}\n{out}{err}")
-                self.assertNotIn(SUCCESS, out)
+                self.assertFalse(printed_success(out))
                 self.assertNotIn(VERSION_LINE, out, f"the run went on past the check\n{out}{err}")
                 self.assertEqual(temporary_files(fixture.tmp), [],
                                  f"the run left the file of its check of GIT_ATTR_SOURCE in TMPDIR after "
@@ -1577,18 +1675,120 @@ class SignalCases(unittest.TestCase):
         # must show, since the stand-in exits 1 if TERM does not end it, which the script reads as a failed
         # removal. The exit cleanup must not remove that new file, so the script must clear the name before
         # it removes the file.
+        self.end_the_removal_with_term("\n")
+
+    def end_the_removal_with_term(self, ending: str) -> None:
+        """The second signal case, with an rm stand-in that ends the line of the file it makes with ending."""
         with tempfile.TemporaryDirectory() as name:
             fixture = Fixture(Path(name))
-            stand_in = signalling_rm(fixture.tmp / "stand-in", fixture.env, "TERM")
+            stand_in = signalling_rm(fixture.tmp / "stand-in", fixture.env, "TERM", ending)
             code, out, err = run_script(fixture.script, fixture.env, stand_in)
             self.assertTrue((stand_in / "signalled").exists(), f"the rm stand-in was not run\n{out}{err}")
             self.assertEqual(code, -signal.SIGTERM, f"the run did not end by TERM\n{out}{err}")
-            self.assertNotIn(SUCCESS, out)
+            self.assertFalse(printed_success(out))
             self.assertNotIn(VERSION_LINE, out, f"the run went on past the check\n{out}{err}")
             left = temporary_files(fixture.tmp)
             self.assertEqual(len(left), 1, f"the run did not leave in TMPDIR only the file made later: {left}")
-            self.assertEqual((fixture.tmp / left[0]).read_text(encoding="utf-8"), "later\n",
-                             "the file left in TMPDIR is not the file made later under that name")
+            self.assertTrue(holds_exactly(fixture.tmp / left[0], b"later\n"),
+                            "the file left in TMPDIR is not the file made later under that name")
+
+
+class ExactFileCases(unittest.TestCase):
+    def test_a_file_whose_line_ending_differs_is_not_the_file_made_later(self):
+        # Each run below gives the writer of the file made later a CRLF or a lone CR in place of its LF.
+        # The run must then fail at its last check, whose message is given beside it, and at no earlier one.
+        runs = ((FailClosedCases.run_in_the_c_locale,
+                 "the file made later under the name of the file of the check was changed"),
+                (SignalCases.end_the_removal_with_term,
+                 "the file left in TMPDIR is not the file made later under that name"))
+        for run, message in runs:
+            for ending in ("\r\n", "\r"):
+                with self.subTest(run=run.__name__, ending=ending):
+                    with self.assertRaises(AssertionError) as caught:
+                        run(self, ending)
+                    self.assertTrue(str(caught.exception).endswith(message),
+                                    f"the run did not fail on its check of the file made later: {caught.exception}")
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / "later"
+            for data in (b"later\r\n", b"later\r"):
+                path.write_bytes(data)
+                self.assertFalse(holds_exactly(path, b"later\n"), f"a file of {data!r} was taken for the file made later")
+            path.write_bytes(b"later\n")
+            self.assertTrue(holds_exactly(path, b"later\n"), "the file made later was not found to hold later")
+
+
+class ByteCaptureCases(unittest.TestCase):
+    def test_a_crlf_or_a_lone_cr_that_a_process_prints_is_kept(self):
+        with tempfile.TemporaryDirectory() as name:
+            code, out, err = run_bounded(["sh", "-c", "printf 'a\\r\\nb\\r'; printf 'c\\r\\n' >&2"],
+                                         environment(Path(name)), Path(name))
+            self.assertEqual((code, out, err), (0, "a\r\nb\r", "c\r\n"),
+                             "the helper that runs each process did not give exit 0 and the bytes that the process printed")
+
+
+class PageCheckCases(unittest.TestCase):
+    def test_the_check_of_the_pages_refuses_a_page_turned_to_crlf(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            tool = folder / "tools" / "set-release-links.py"
+            tool.parent.mkdir()
+            tool.write_text(STUB, encoding="utf-8")
+            for page in ("site/install", "site/verify", "site-src"):
+                (folder / page).mkdir(parents=True)
+            env = environment(folder)
+            values = ["--version", "1.0.1", "--tag", "v1.0.1", "--checksum", "0" * 64, "--date", DRY_DATE]
+            for mode in ("--write", "--check"):
+                code, out, err = run_bounded(["python3", "-I", str(tool), *values, mode], env, folder)
+                self.assertEqual(code, 0, f"the stand-in's set-release-links {mode} exited {code}\n{out}{err}")
+            page = folder / "site" / "install" / "index.html"
+            page.write_bytes(page.read_bytes().replace(b"\n", b"\r\n"))
+            code, out, err = run_bounded(["python3", "-I", str(tool), *values, "--check"], env, folder)
+            self.assertEqual(code, 1, f"the stand-in's check exited {code}, not 1, on a page turned to CRLF\n{out}{err}")
+            self.assertEqual(last_line(err), "set-release-links: site/install/index.html is out of date",
+                             "the last line of the standard error of the stand-in's check is not the message that "
+                             f"names the page turned to CRLF as out of date\n{out}{err}")
+
+
+class SuccessTextCases(unittest.TestCase):
+    def test_the_success_message_is_found_whatever_ends_its_line(self):
+        text = SUCCESS.rstrip("\n")
+        for ending in ("\r\n", "\r", ""):
+            with self.subTest(ending=ending):
+                self.assertTrue(printed_success(f"release-dry-run: version 1.0.0 at HEAD\n{text}{ending}"),
+                                f"the success message ended by {ending!r} was not found")
+        self.assertFalse(printed_success("release-dry-run: version 1.0.0 at HEAD\n"),
+                         "the success message was found in a text without it")
+
+
+class LastLineCases(unittest.TestCase):
+    def test_the_last_line_refuses_a_message_not_ended_by_exactly_1_lf(self):
+        for err, wanted in (("warning\nfailed\r\n", "holds a CR"), ("warning\nfailed\r", "does not end with an LF"),
+                            ("warning\nfailed", "does not end with an LF"),
+                            ("warning\nfailed\n\n", "ends with more than 1 LF")):
+            with self.subTest(err=err):
+                with self.assertRaises(AssertionError) as caught:
+                    last_line(err)
+                self.assertIn(wanted, str(caught.exception))
+        self.assertEqual(last_line("warning\nfailed\n"), "failed", "last_line did not return the last line")
+
+
+class LogReaderCases(unittest.TestCase):
+    def test_the_reader_of_the_logs_refuses_a_cr_and_a_missing_final_lf(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / "log"
+            for data, wanted in ((b"a\r\nb\r\n", "holds a CR"), (b"a\rb\n", "holds a CR"),
+                                 (b"a\nb", "does not end with an LF")):
+                with self.subTest(data=data):
+                    path.write_bytes(data)
+                    with self.assertRaises(AssertionError) as caught:
+                        lines_of(path)
+                    self.assertEqual(str(caught.exception).startswith(str(path)), True,
+                                     f"the reader's message does not name the file: {caught.exception}")
+                    self.assertIn(wanted, str(caught.exception))
+            path.write_bytes(b"a\nb\n")
+            self.assertEqual(lines_of(path), ["a", "b"], "the reader did not read an LF-only text")
+            path.write_bytes(b"")
+            self.assertEqual(lines_of(path), [], "the reader read a line from an empty file")
 
 
 class SkippedRefCases(unittest.TestCase):
@@ -1608,7 +1808,7 @@ class SkippedRefCases(unittest.TestCase):
                 head = fixture.git("rev-parse", "HEAD").strip()
                 (fixture.main / ".git" / ref).write_text(head + "\n", encoding="ascii")
                 code, out, err = run_script(fixture.script, fixture.env)
-                self.assertEqual((code, SUCCESS in out), (1, False), f"exit {code}\n{out}{err}")
+                self.assertEqual((code, printed_success(out)), (1, False), f"exit {code}\n{out}{err}")
                 self.assertTrue(last_line(err).startswith(message), f"the run did not end with {message!r}\n{err}")
                 self.assertIn(ref, err.rstrip("\n").split("\n")[-2], f"git's warning does not name {ref}\n{err}")
                 self.assertEqual(VERSION_LINE in out, reached_version, f"{out}{err}")
@@ -1645,8 +1845,8 @@ class HeldCommitCases(unittest.TestCase):
             self.assertEqual(fixture.snapshot(), before, "the 2 snapshots differ, so the case does not reach the "
                                                          "leak check with its refs unchanged")
             self.assertEqual(fixture.git("for-each-ref"), listing, "the whole-repository listing changed")
-            self.assertEqual((code, SUCCESS in out), (1, False), f"exit {code}\n{out}{err}")
-            self.assertNotIn("before:\n", err, "the run failed on the snapshot comparison")
+            self.assertEqual((code, printed_success(out)), (1, False), f"exit {code}\n{out}{err}")
+            self.assertIsNone(re.search("before:[\r\n]", err), "the run failed on the snapshot comparison")
             self.assertNotIn(SNAPSHOT_MESSAGE, err, "the run failed on the snapshot comparison")
             self.assertTrue(err.endswith(f"{LEAK_MESSAGE}; these refs contain its commit {dry}:\nrefs/notes/held\n"
                                          "refs/notes/held-child\nrefs/tags/held-annotated\nrefs/tags/held-child\n"
@@ -1726,7 +1926,7 @@ class HookCases(unittest.TestCase):
                          ["git", "worktree", "add", "-q", "--detach", str(fixture.tmp / "probe-worktree")]):
                 code, _, err = run_bounded(args, env, probe)
                 self.assertEqual(code, 0, f"the probe's {' '.join(args)} exited {code}: {err}")
-            ran = set(log.read_text(encoding="utf-8").split())
+            ran = {word for line in lines_of(log) for word in line.split()}
             self.assertEqual(sorted(set(PROBED_HOOKS) - ran), [],
                              "the configuration does not make git run each of these hooks")
             log.unlink()
@@ -1740,7 +1940,7 @@ class HookCases(unittest.TestCase):
                              f"a hook changed the whole-repository listing while the run passed; refs/keep/hooked "
                              f"holds {kept!r}")
             self.assertFalse(log.exists(), "these hooks ran during the dry run: "
-                             + (log.read_text(encoding="utf-8").replace("\n", " ") if log.exists() else ""))
+                             + (" ".join(lines_of(log)) if log.exists() else ""))
 
 
 def configured(env: dict, settings: dict) -> dict:
@@ -1822,7 +2022,7 @@ class ConfiguredProgramCases(unittest.TestCase):
     them, and requires the dry run to run none of them."""
 
     def ran(self, log: Path) -> str:
-        return log.read_text(encoding="utf-8").replace("\n", " ") if log.exists() else ""
+        return " ".join(lines_of(log)) if log.exists() else ""
 
     def assert_none_ran(self, fixture: Fixture, env: dict, log: Path, on_terminal: bool = False) -> None:
         listing = fixture.git("for-each-ref")
@@ -1830,7 +2030,8 @@ class ConfiguredProgramCases(unittest.TestCase):
             code, out, err = run_on_terminal(["bash", "--noprofile", "--norc", str(fixture.script)], env, fixture.main)
         else:
             code, out, err = run_script(fixture.script, env)
-        self.assertEqual((code, SUCCESS in out.replace("\r\n", "\n")), (0, True), f"exit {code}\n{out}{err}")
+        self.assertEqual((code, SUCCESS in (out.replace("\r\n", "\n") if on_terminal else out)), (0, True),
+                         f"exit {code}\n{out}{err}")
         self.assertEqual(RefComparisonCases.differing(listing, fixture.git("for-each-ref")), (),
                          "the whole-repository listing changed while the run passed")
         self.assertFalse(log.exists(), "these programs ran during the dry run: " + self.ran(log))
@@ -1851,7 +2052,7 @@ class ConfiguredProgramCases(unittest.TestCase):
             else:
                 code, _, err = run_bounded(args, env, probe)
             self.assertEqual(code, 0, f"the probe's {' '.join(args)} exited {code}: {err}")
-        ran = set(log.read_text(encoding="utf-8").split()) if log.exists() else set()
+        ran = {word for line in lines_of(log) for word in line.split()} if log.exists() else set()
         self.assertEqual(sorted(wanted - ran), [], "the configuration does not make git run each of these programs")
         log.unlink()
 
@@ -1996,7 +2197,7 @@ class ConfiguredProgramCases(unittest.TestCase):
             log.unlink()
             script = place_script(clone)
             code, out, err = run_script(script, fixture.env)
-            self.assertEqual((code, SUCCESS in out), (1, False), f"exit {code}\n{out}{err}")
+            self.assertEqual((code, printed_success(out)), (1, False), f"exit {code}\n{out}{err}")
             self.assertTrue(last_line(err).startswith("release-dry-run: could not read a valid bare X.Y.Z Version: "
                                                       "line"), f"the run did not end at its read of the version\n{err}")
             self.assertFalse(log.exists(), "these programs ran during the dry run: " + self.ran(log))
@@ -2082,7 +2283,7 @@ class ConfiguredProgramCases(unittest.TestCase):
                 if where == "linked":
                     worktree_only(fixture, fixture.main, settings)
                 code, out, err = run_script(fixture.script, env)
-                self.assertEqual((code, SUCCESS in out), (1, False), f"exit {code}\n{out}{err}")
+                self.assertEqual((code, printed_success(out)), (1, False), f"exit {code}\n{out}{err}")
                 self.assertEqual(last_line(err), "release-dry-run: could not turn off the filter driver a=b, whose "
                                                  "name holds an equals sign", err)
                 self.assertNotIn(VERSION_LINE, out)
@@ -2114,7 +2315,7 @@ class ConfiguredProgramCases(unittest.TestCase):
             code, out, err = run_script(fixture.script, env)
             self.assertEqual((code, SUCCESS in out), (0, True), f"exit {code}\n{out}{err}")
             runs = {}
-            for line in trace.read_text(encoding="utf-8").splitlines():
+            for line in lines_of(trace):
                 event = json.loads(line)
                 run = runs.setdefault(event["sid"], {"argv": None, "params": {}, "children": []})
                 if event["event"] == "start":
