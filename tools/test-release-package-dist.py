@@ -4393,18 +4393,18 @@ class TraceReaderTests(unittest.TestCase):
         decodes as strict UTF-8 and does not start with the UTF-8 byte
         order mark; neither line 1 nor line 2 holds a coding declaration,
         the text coding followed by : or =, whatever stands before it,
-        whose name, the run of letters, digits, _, - and . after any spaces
-        or tabs, codecs.lookup does not take to utf-8, an empty name or 1
-        that codecs.lookup refuses among them; and no CR is followed by
-        anything but LF, a CR at the end of data among them. The line of a
-        byte is 1 plus the number of LF bytes before it, which, with no CR
-        outside CRLF, is the line that CPython's tokenizer gives. Accepted,
-        data gives its strict UTF-8 text and no problems; refused, the
-        empty text and 1 problem, line N: and the reason, for each rule
-        that it breaks, in this order: the byte order mark or else the
-        first byte that is not strict UTF-8; the first declaration that
-        does not name utf-8, line 1 before line 2; the first CR that LF
-        does not follow."""
+        whose name, the run of ASCII characters that are letters, digits,
+        _, - or . after any spaces or tabs, codecs.lookup does not take to
+        utf-8, an empty name or 1 that codecs.lookup refuses among them;
+        and no CR is followed by anything but LF, a CR at the end of data
+        among them. The line of a byte is 1 plus the number of LF bytes
+        before it, which, with no CR outside CRLF, is the line that
+        CPython's tokenizer gives. Accepted, data gives its strict UTF-8
+        text and no problems; refused, the empty text and 1 problem, line
+        N: and the reason, for each rule that it breaks, in this order: the
+        byte order mark or else the first byte that is not strict UTF-8;
+        the first declaration that does not name utf-8, line 1 before line
+        2; the first CR that LF does not follow."""
         import codecs
         import re
         problems, text = [], ""
@@ -4656,10 +4656,10 @@ class TraceReaderTests(unittest.TestCase):
         of 1 form feed and a shebang, and with each declaration on line 2:
         none; each spelling that codecs.lookup takes to utf-8, from the keys
         and values of encodings.aliases.aliases and utf-8, each also with -
-        in place of _ and in upper case; 1 spelling of each other codec, of
-        those names and of the modules of the encodings package, that
-        codecs.lookup takes and io.TextIOWrapper takes as a text
-        encoding, such as raw_unicode_escape, unicode_escape, utf-7 and
+        in place of _, in upper case, and with both changes; 1 spelling of
+        each other codec, of those names and of the modules of the encodings
+        package, that codecs.lookup takes and io.TextIOWrapper takes as a
+        text encoding, such as raw_unicode_escape, unicode_escape, utf-7 and
         utf-8-sig; a name that codecs.lookup refuses; and a declaration
         with no name. Further rows put each such declaration on line 1, and
         each declaration of another codec after a shebang and a comment,
