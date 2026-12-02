@@ -3584,12 +3584,12 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     """The footer signature and the licence page of baseline 1.16.0, built from the fixture root by a copy of the
     generator, into a scratch output. The home page's signature tile carries the lower-case visible text of the
     reference markup, with its spans and aria-label; license/index.html holds the owner's callout sentence and the
-    clause that excepts the shared site template, and holds none of LICENCE_ABSENT. Each of 5 flips, made in a fresh
+    clause that excepts the shared site template, and holds none of LICENCE_ABSENT. Each of 6 flips, made in a fresh
     scratch root and rebuilt before the assertions, must fail with this case's own message and never with a build
     error: 1 capital restored in the copied generator's signature; main's template item restored whole in the page
     source, which must fail naming both of the LICENCE_ABSENT terms it holds, the first and the third; the first term
-    of LICENCE_ABSENT added to the page source; the 17 callout bytes restored; and the template clause removed. It
-    counts as 1 case."""
+    of LICENCE_ABSENT added to the page source; the second term added there, outside the callout; the 17 callout
+    bytes restored; and the template clause removed. It counts as 1 case."""
     clause = ("; the shared site template is not: its licence and its attribution notices travel with its files, "
               'served at <a href="{{base}}assets/baseline/LICENSE">assets/baseline/LICENSE</a> and '
               '<a href="{{base}}assets/baseline/NOTICE.md">assets/baseline/NOTICE.md</a>.')
@@ -3612,6 +3612,8 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
          "the licence page holds " "CC" "0, The shared site template files"),
         ("the first term of LICENCE_ABSENT added", "site-src/pages/license.html", ": Apache License 2.0 (",
          ": Apache License 2.0 or " "CC" "0 1.0 (", "the licence page holds " "CC" "0"),
+        ("the second term of LICENCE_ABSENT added", "site-src/pages/license.html", ": Apache License 2.0 (",
+         ": Apache License 2.0 or " "public " "domain (", "the licence page holds " "public " "domain"),
         ("the 17 callout bytes restored", "site-src/pages/license.html", "for software, and ",
          "for software, and " + "public " "domain or ", "the owner's callout sentence"),
         ("the template clause removed", "site-src/pages/license.html", clause, ".", "excepts the shared site template"),
