@@ -4,13 +4,13 @@
 # promotion), and each build tool's key under .baseline/ is relative to the repository root, outside site/.
 # Source: https://posluns.ca/baseline/baseline-1.13.0.tar.gz, archive sha256 ef8389feb2b44eda32abb571b5210285fc25142b2a86c350978621eb0f18370e;
 # SHA256SUMS sha256 6a2be17fcf571d3a1c4baec490872c6f8d83877286ce975e5583c0db468e0837, copied to .baseline/SHA256SUMS.
-# Never edit a copied file; a new version arrives as a new copy and a new pin.
+# Never edit a copied file; a new version arrives as a new copy and a new pin. One-time exception (maintainer ruling, 2026-12-02): line 8 of the copied baseline.css is locally patched until PR A to stop naming a private repository; the baseline.css digest here and in .baseline/SHA256SUMS is the digest of the patched copy, and the archive and SHA256SUMS digests recorded above describe the published set. PR A restores the verbatim 1.16.0 set.
 version = "1.13.0"
 
 [files]
 "assets/baseline/LICENSE" = "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
 "assets/baseline/NOTICE.md" = "e96ece3d82f1e1e09fcf55877bde2590ceb06fa29ef9ddedad42c1922e0cad17"
-"assets/baseline/baseline.css" = "f87515d6b70e4252b15a58069e3354e111b58978c474ea3da74aa640f6b69eca"
+"assets/baseline/baseline.css" = "875998c21681d82a21197822a97ed81eb2451f28d8ffb623d4921115167d2e42"
 "assets/baseline/copy.js" = "9bf99b50471889b768c795af5a4f84f526cecf7622a1f1265ca3d088b31339a4"
 "assets/baseline/fonts.css" = "b9573d444f52dc81cae6e2620aedfe819976858bd7224bfa721ec00b8880dfad"
 "assets/baseline/fonts/dancing-script-LICENSE.txt" = "c02c0002d3bbd41a16933c162888c400469c7029f1362ca9d60d5ed20ea7d157"
