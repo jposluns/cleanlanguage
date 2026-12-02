@@ -3584,19 +3584,34 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     """The footer signature and the licence page of baseline 1.16.0, built from the fixture root by a copy of the
     generator, into a scratch output. The home page's signature tile carries the lower-case visible text of the
     reference markup, with its spans and aria-label; license/index.html holds the owner's callout sentence and the
-    clause that excepts the shared site template, and holds none of LICENCE_ABSENT. Each of 4 flips, made in a fresh
+    clause that excepts the shared site template, and holds none of LICENCE_ABSENT. Each of 5 flips, made in a fresh
     scratch root and rebuilt before the assertions, must fail with this case's own message and never with a build
-    error: 1 capital restored in the copied generator's signature, the template item restored in the page source, the
-    17 callout bytes restored, and the template clause removed. It counts as 1 case."""
+    error: 1 capital restored in the copied generator's signature; main's template item restored whole in the page
+    source, which must fail naming both of the LICENCE_ABSENT terms it holds, the first and the third; the first term
+    of LICENCE_ABSENT added to the page source; the 17 callout bytes restored; and the template clause removed. It
+    counts as 1 case."""
     clause = ("; the shared site template is not: its licence and its attribution notices travel with its files, "
               'served at <a href="{{base}}assets/baseline/LICENSE">assets/baseline/LICENSE</a> and '
               '<a href="{{base}}assets/baseline/NOTICE.md">assets/baseline/NOTICE.md</a>.')
+    # The second item of the Parts list on main's site-src/pages/license.html line 9, whole, as the change removed it,
+    # with the first term of LICENCE_ABSENT split as that constant splits it.
+    item = ('<li>The shared site template files under <code>assets/baseline/</code>: ' 'CC' '0 1.0 Universal (<a '
+            'href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">'
+            'licence text<span class="vh"> (opens in a new tab)</span></a>), except the 4 fonts, which are under the '
+            'SIL Open Font License 1.1 (licence files: <a href="{{base}}assets/baseline/fonts/newsreader-LICENSE.txt">'
+            'Newsreader</a>, <a href="{{base}}assets/baseline/fonts/public-sans-LICENSE.txt">Public Sans</a>, <a '
+            'href="{{base}}assets/baseline/fonts/jetbrains-mono-LICENSE.txt">JetBrains Mono</a>, and <a '
+            'href="{{base}}assets/baseline/fonts/dancing-script-LICENSE.txt">Dancing Script</a>); the GitHub, '
+            'LinkedIn, and ORCID marks, which are their owners&rsquo; trademarks, used under their owners&rsquo; '
+            'terms; and the project names that the logos carry and the projects&rsquo; domain names, the '
+            'projects&rsquo; own names and marks, which ' 'CC' '0 1.0 does not license.</li>')
     flips = [
         ("1 capital restored in the signature", "tools/build-site.py", "'jeff<span", "'Jeff<span",
          "the footer signature"),
-        ("the template item restored", "site-src/pages/license.html", "</li></ul>",
-         "</li><li>The shared site template files under <code>assets/baseline/</code>.</li></ul>",
-         "the licence page holds"),
+        ("main's template item restored whole", "site-src/pages/license.html", "</li></ul>", "</li>" + item + "</ul>",
+         "the licence page holds " "CC" "0, The shared site template files"),
+        ("the first term of LICENCE_ABSENT added", "site-src/pages/license.html", ": Apache License 2.0 (",
+         ": Apache License 2.0 or " "CC" "0 1.0 (", "the licence page holds " "CC" "0"),
         ("the 17 callout bytes restored", "site-src/pages/license.html", "for software, and ",
          "for software, and " + "public " "domain or ", "the owner's callout sentence"),
         ("the template clause removed", "site-src/pages/license.html", clause, ".", "excepts the shared site template"),
