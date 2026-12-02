@@ -1,0 +1,15 @@
+Stop naming a private repository in the served stylesheet (#306)
+
+The served stylesheet's header comment named a private repository.
+Line 8 of site/assets/baseline/baseline.css now cites
+SPECIFICATION.md, published in the baseline package. The baseline.css
+digest in .baseline/pin.toml and .baseline/SHA256SUMS records the
+patched copy, and the pin comment records the one-time interim
+exception that the maintainer granted on 2026-12-02; its reason is to
+end the served exposure at once rather than wait for the full baseline
+refresh. There are no gate code changes. PR A restores the verbatim
+1.16.0 set and ends the exception.
+
+Check, from the repository root: python3 -I
+tools/check-baseline-pin.py exits 0, and python3 -I
+tools/test-baseline-pin.py passes all 175 cases.

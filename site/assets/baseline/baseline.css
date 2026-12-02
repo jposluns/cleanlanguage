@@ -5,7 +5,7 @@
    Colour comes only from the tokens in palettes.css, the family tokens and the component tokens below; the site
    class on <html> is the only per-site switch. From 1.9.1 the family and component tokens are declared inside
    :where(), with no specificity, so that a site's own site-palette.css (loaded before this file) overrides any
-   of them; tools/check_palette.py checks every override. Specification: docs/site-template-spec.md in jposluns/posluns_site. */
+   of them; tools/check_palette.py checks every override. Specification: SPECIFICATION.md in the baseline package. */
 
 /* Family signature tokens (the link-preview cards): gold and silver, checked at 4.5:1 or better on every site background in each mode;
    the 3 ordering colours for aiqt are the text-safe accents of the green, orange and red sites from palettes.css. */
