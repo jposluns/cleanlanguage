@@ -245,9 +245,9 @@ cannot remove the file of the check of GIT_ATTR_SOURCE and requires the
 run to end by TERM with the write of the cleanup's message made,
 refused or made to a pipe with no reader. run_bounded and run_script
 can now leave descriptors open in the run, for that pipe. The
-docstring states each case. It no longer says that cat exits 2 when it
-cannot read a file: a run shows that it exits 1. The cat stand-in
-still exits 2.
+docstring states each case, and that cat itself exits 1 when it
+cannot read a file, where the cat stand-in of the first 2 of the 5 cat
+subtests exits 2.
 
 The test also gains the write case, which runs the dry run with a
 function that bash imports from the environment in place of its printf
@@ -263,13 +263,15 @@ own, and ends in 1 to 3 newlines, and now requires the whole standard
 error of each run to be git's standard error as cat -v shows it, with a
 newline added when it does not end with one, and then the script's
 message; it used to require only that the run's standard error contain
-that text. The test now reads the standard output and standard error
-of each process that it starts as bytes and translates no newline
-itself, and, outside run_on_terminal, decodes each stream that a check
-reads strictly, so that comparison sees a carriage return before a
-newline, which a read in text mode turned into a newline alone. The
-docstring names the exception of run_on_terminal, whose standard output
-passes through a pseudo-terminal.
+that text. The docstring paragraph on the processes that the test
+starts now states, in place of the docstring of run_bounded, how the
+test reads and decodes their standard output and standard error, the 2
+runs of the test itself and the exception of run_on_terminal included,
+and the paragraph of the byte-capture case no longer states which
+helper starts each process or that run_bounded returns the text as
+written. The docstrings of holds_exactly and lines_of and the comment
+of the line-ending case now point to the paragraph of their case
+instead of restating it.
 
 Each comment and helper docstring of the test that points to a
 docstring paragraph, or that restated one without a pointer, now states
@@ -402,18 +404,14 @@ so that status is read from after the first full stop, the case of
 git's own message fails in those 4 subtests, since [ then writes its
 error to standard error, and the case of the tools of that check fails
 in its second cat subtest, since the run exits 0, and no other case
-fails. With the case of git's own message and the case of the tools of
-that check as they were, before the subtests above, each change passes
-both.
+fails.
 
 With ##*. changed to : -1 where that check reads the status of cat from
 the mark, so that status is read from its last digit alone, the case of
 the tools of that check fails in its 3 cat subtests of exit 10, 126 and
-130, and no other case fails; before those 3 subtests, the suite passed
-with that change. With a carriage return written after the text that
-check shows, before its newline, the case of git's own message fails in
-all 16 of its subtests, and no other case fails; before the test read
-standard error as bytes, the suite passed with that change.
+130, and no other case fails. With a carriage return written after the
+text that check shows, before its newline, the case of git's own
+message fails in all 16 of its subtests, and no other case fails.
 
 With 0) fail "${message}" ;; in assert_lacks changed to 0) ;;, so a
 match no longer fails the run, the match case fails in all 7 subtests,

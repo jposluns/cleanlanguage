@@ -264,16 +264,13 @@ or a CR as LF, so such a read finds all 3 files alike.
 
 1 more case, the byte-capture case, gives run_bounded a shell that writes a CRLF and a lone CR on
 standard output and a CRLF on standard error, and requires that helper to return both streams with
-those bytes. The test reads the output of every process it starts through that helper, other than
-the runs and probes of the case of a pager among the 7 more cases, whose 2 streams run_on_terminal
-captures. That helper returns the text as written, and each check of the script's output that it
-returns, whole or by its last line, sees each CR in the text it compares and each final LF, as does
-each check that compares the output of 1 of the test's own git calls as it is; a check that looks
-for a part of the text does not, nor does a check that strips the output of such a git call, or
-splits it into lines or into fields such as object names, ref names, paths or counts. The
-held-commit case's comparison of its 2 snapshots of the refs sees a CR inside their tag and note
-listing, but not a CR or LF that the strips of their HEAD ref and HEAD commit remove, nor an LF at
-their end.
+those bytes. Each check of the script's output that run_bounded returns, whole or by its last line,
+sees each CR in the text it compares and each final LF, as does each check that compares the output
+of 1 of the test's own git calls as it is; a check that looks for a part of the text does not, nor
+does a check that strips the output of such a git call, or splits it into lines or into fields such
+as object names, ref names, paths or counts. The held-commit case's comparison of its 2 snapshots of
+the refs sees a CR inside their tag and note listing, but not a CR or LF that the strips of their
+HEAD ref and HEAD commit remove, nor an LF at their end.
 
 1 more case, the success-text case, gives the helper that finds the success message in a run's
 output that message ended by a CRLF, by a lone CR and by no line end, and requires it to find each,
@@ -924,7 +921,7 @@ dry="$(cat "${{hooks}}/dry")" PATH={path} bash --noprofile --norc -e "${{hooks}}
 
 
 def run_bounded(args: list, env: dict, cwd: Path, timeout: float = TIMEOUT, pass_fds: tuple = ()):
-    """Run args, as the docstring paragraph on the environment of every process says, with standard
+    """Run args, as the docstring paragraph on the processes that the test starts says, with standard
     input from /dev/null, the descriptors pass_fds left open and timeout the bound in seconds, and
     return (exit code, stdout, stderr), each stream read as that paragraph says. A run that outlives
     timeout fails the test, and however the wait ends, the process is reaped."""
@@ -955,7 +952,8 @@ def kill_group(pgid: int) -> None:
 
 
 def environment(home: Path) -> dict:
-    """The fixed environment of every process a case starts."""
+    """The fixed environment that the docstring paragraph on the processes that the test starts
+    describes, with home as HOME and TMPDIR."""
     config = (("user.name", "release-dry-run test"), ("user.email", "release-dry-run-test@invalid"),
               ("commit.gpgSign", "false"), ("tag.gpgSign", "false"), ("core.hooksPath", os.devnull))
     env = {"PATH": os.environ.get("PATH", os.defpath), "HOME": str(home), "TMPDIR": str(home), "LC_ALL": "C",
@@ -1008,15 +1006,15 @@ def temporary_files(folder: Path) -> list:
 
 
 def holds_exactly(path: Path, data: bytes) -> bool:
-    """Whether the file at path holds data and nothing else, byte for byte. It compares the bytes of
-    the file, since a text read with its default newline handling reads a CRLF or a CR as LF."""
+    """The helper that the docstring paragraph on the line-ending case describes. Return whether the
+    file at path holds data and nothing else."""
     return path.read_bytes() == data
 
 
 def lines_of(path: Path) -> list:
-    """The lines of the file at path, a log or record that a wrapper, a recorder, a hook or git wrote,
-    split on LF alone. It decodes the bytes of the file as UTF-8 with no newline translation, and fails
-    the test, naming the file, when the text holds a CR or is not empty and does not end with an LF."""
+    """The reader that the docstring paragraph on the log-reader case describes. Return the text of the
+    file at path, read as strict UTF-8 and split on LF alone, without the empty string after its last
+    LF; a CR at any place in the text fails the test."""
     text = path.read_bytes().decode("utf-8")
     if "\r" in text:
         raise AssertionError(f"{path} holds a CR, which no writer of it gives a line")
@@ -2569,7 +2567,7 @@ class CallCases(unittest.TestCase):
                     self.assertEqual(script_calls(canonical_script(script)), expected)
 
     def test_the_call_reader_starts_each_bash_in_a_session_of_its_own(self):
-        # The docstring describes this case. Each process is recorded with the start_new_session it is
+        # The docstring describes this case. A record of a process holds the start_new_session it is
         # given and the session id that the kernel gives it, read before it is reaped, and each process
         # group that run_bounded kills is recorded too.
         real_popen = subprocess.Popen
@@ -2680,8 +2678,7 @@ class SignalCases(unittest.TestCase):
 
 class ExactFileCases(unittest.TestCase):
     def test_a_file_whose_line_ending_differs_is_not_the_file_made_later(self):
-        # Each run below gives the writer of the file made later a CRLF or a lone CR in place of its LF.
-        # The run must then fail at its last check, whose message is given beside it, and at no earlier one.
+        # The docstring describes this case. (the run of a case, the message of its last check)
         runs = ((FailClosedCases.run_in_the_c_locale,
                  "the file made later under the name of the file of the check was changed"),
                 (SignalCases.end_the_removal_with_term,
@@ -2950,9 +2947,9 @@ def worktree_only(fixture: "Fixture", repository: Path, settings: dict) -> None:
 
 
 def run_on_terminal(args: list, env: dict, cwd: Path, timeout: float = TIMEOUT):
-    """Run args as run_bounded does, but with standard output on a new pseudo-terminal and each stream
-    read as the docstring paragraph on the environment of every process says for this function, and
-    return (exit code, what it wrote there, stderr)."""
+    """Run args as run_bounded does, but with each stream read as the docstring paragraph on the processes
+    that the test starts says for this function, and return (exit code, stdout, stderr). Each call opens
+    a new pseudo-terminal."""
     master, slave = os.openpty()
     proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=slave, stderr=subprocess.PIPE, env=env, cwd=cwd,
                             start_new_session=True)
@@ -3535,7 +3532,7 @@ COMMITTED = ".github/squash/290.txt"
 EXPORTED = {"PR-BODY.md": DESCRIPTION, "SQUASH-MSG": SQUASH_MESSAGE}
 # The end of the subject that the docstring paragraph of the text case names for SQUASH-MSG.
 OWN_SUBJECT_END = "(#290)"
-# The 2 squash messages and the description, which repeat what the other texts state.
+# The 2 squash messages and the description, whose role the docstring paragraph of the text case states.
 HOUSE = (COMMITTED, "PR-BODY.md", "SQUASH-MSG")
 # (name, the text that states the block, first words, last words, the texts that repeat it) of each
 # block of the first check of the text case, which its docstring paragraph states.
