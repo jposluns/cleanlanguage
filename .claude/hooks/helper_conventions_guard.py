@@ -251,15 +251,20 @@ V1_BANNER = (
     "Repository guard: denied a command whose text holds a capture-shaped word together with a "
     "reader word (grep, cat, head, sed, awk, or less); feed the capture from tail -n +2.")
 V2_REASON = (
-    "Helper convention BLOCKED (pristine execution): this command's text names a path under a "
-    "folder named pristine after an interpreter or shell word and its option words, as a lexical "
-    "segment's command word, or right after a quote that follows an option word holding c or S, "
-    "and this project's convention never executes a pristine copy in place. Allowed alternative: "
-    "copy the script out of pristine before you run it.")
+    "Helper convention BLOCKED (pristine execution): this command's text holds a word in which "
+    "pristine/ starts the word past any quote, follows a /, or follows the = that ends an "
+    "option-shaped name (a + or -, then any run of -, _, and characters for which Python's "
+    "str.isalnum() is true), a branch that also matches a word holding no component named "
+    "pristine; that word stands after an interpreter or shell word and any option words and "
+    "their values, first in a lexical segment after any NAME=VALUE-shaped words, or after an "
+    "option word holding c or S, then a quote and any spaces, and this project's convention never "
+    "executes a pristine copy in place. Allowed alternative: copy the script out of pristine "
+    "before you run it.")
 V2_BANNER = (
-    "Repository guard: denied a command whose text holds a pristine/ path after an interpreter or "
-    "shell word, as a command word, or right after a quote; copy the script out of pristine before "
-    "you run it.")
+    "Repository guard: denied a command whose text holds pristine/ at a word's start past any "
+    "quote, after a /, or after an option-shaped name and =, in a word after an interpreter or "
+    "shell word, first in a segment after any assignment words, or after a quote; copy the script "
+    "out of pristine before you run it.")
 V3_REASON = (
     "Helper convention BLOCKED (bundles Bash write): this command's text holds the sequence "
     "edit-scripts/bundles/ in a word after a > character, in a lexical segment beside the word "
@@ -274,18 +279,19 @@ V3_BANNER = (
     "interpreter or awk word and a write token; write the file with the Write tool.")
 V4_REASON = (
     "Helper convention BLOCKED (console diff): this command's text holds the word diff, or a word "
-    "ending in /diff, at a lexical segment's start or right after a quote that follows an option "
-    "word holding c or S, in either place after any assignment words and listed wrapper words "
+    "ending in /diff, at a lexical segment's start or after an option word holding c or S, then a "
+    "quote and any spaces, in either place after any assignment words and listed wrapper words "
     "with their option and number words, and from that diff word to the end of its segment holds "
-    "no stdout redirect (>, >>, >|, 1>, &>, or &>>) except one whose target, past any spaces, "
-    "quotes, or | characters, starts with /dev or /proc, no single-dash option word of letters "
-    "holding q, no word opening with --br, and no --help, --version, or -v, and this project's "
-    "convention sends every diff to a file; the vendored cnsdif guard covers only git producers. "
-    "Allowed alternative: redirect the diff to a file, for example: diff -u FILE_A FILE_B > "
-    "PATH.diff, or use diff -q for a brief status.")
+    "no stdout redirect (>, >>, >|, 1>, &>, or &>>; a > followed by & is not read as one, so >& "
+    "counts as none) except one whose target, past any spaces, quotes, |, or > characters, "
+    "starts with /dev or /proc, no single-dash option word of letters holding q, no word opening "
+    "with --br, and no --help, --version, or -v, and this project's convention sends every diff "
+    "to a file; the vendored cnsdif guard covers only git producers. Allowed alternative: "
+    "redirect the diff to a file, for example: diff -u FILE_A FILE_B > PATH.diff, or use diff -q "
+    "for a brief status.")
 V4_BANNER = (
-    "Repository guard: denied a command whose text holds a diff word at a segment start or right "
-    "after a quote, after any wrapper or assignment words and their option and number words, with "
+    "Repository guard: denied a command whose text holds a diff word at a segment start or after "
+    "a quote, after any wrapper or assignment words and their option and number words, with "
     "no exempting stdout redirect or option word after it in its segment; redirect the diff "
     "output to a file.")
 
