@@ -1,4 +1,4 @@
-Move the site to baseline 1.16.0 and reshape the licence page (#9999)
+Move the site to baseline 1.16.0 and reshape the licence page (#307)
 
 Moves cleanlanguage.ai to baseline 1.16.0: the 5 changed copied files
 (LICENSE, NOTICE.md, marks/NOTICE.md, baseline.css and the card
