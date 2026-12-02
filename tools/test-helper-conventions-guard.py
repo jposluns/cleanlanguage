@@ -288,7 +288,7 @@ COMMAND_CASES = [
     (158, "cp pristine/a.py work/a.py", ALLOW),
     (159, "python3 -I -c \"import shutil; src = 'pristine/a.py'; shutil.copyfile(src, 'work/a.py')\"", ALLOW),
     # The pristine component boundary: pristine/ starts the word, follows a /, or follows the = that
-    # ends an option word's name; any other = is part of the component.
+    # ends an option-shaped name (a + or -, then [-\w]*); any other = is part of the component.
     (160, "python3 not+pristine/run.py", ALLOW),
     (161, "python3 data@pristine/run.py", ALLOW),
     (162, "node --require=pristine/a.js", V2),
@@ -306,7 +306,7 @@ COMMAND_CASES = [
     # Cases 171 to 175 are in TIMED_CASES. The console-diff over-deny: a segment head that the split
     # opens inside a quoted string.
     (176, "grep -n \"x; diff a\" notes.txt", V4),
-    # The pristine component boundary: an = that ends no option word's name is part of the
+    # The pristine component boundary: an = that ends no option-shaped name is part of the
     # component, so no component is named pristine; a later pristine/ after a / still matches.
     (177, "python3 data=pristine/run.py", ALLOW),
     (178, "python3 ./data=pristine/run.py", ALLOW),
