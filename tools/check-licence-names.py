@@ -36,12 +36,17 @@ refused, with or without O_DIRECTORY, and not waited on.
 
 The allowlist, tools/licence-names-allowlist.tsv, is UTF-8 text with LF line ends. A line that is
 empty or starts with # is skipped. Every other line is a row of exactly 4 fields separated by a
-tab: a repository-relative path, a count, an owner (unit-2, unit-3 or keep) and a marker, a
-literal text matched with its letter case. The count is canonical ASCII decimal: it matches
-[1-9][0-9]* in full, so a sign, a space, a leading zero, a digit outside ASCII or any other
+tab: a repository-relative path, a count, an owner (unit-2, unit-3 or keep), and a marker, a
+literal text matched with its letter case, apart from the ^ and $ of a whole-line marker (below).
+The count is canonical ASCII decimal: it matches
+[1-9][0-9]* in full, so a sign, a space, a leading zero, a digit outside ASCII, or any other
 spelling is a bad count. It is compared as text with the decimal number of claimed lines, so a
 count of any length is read. A well-formed row claims each matching line of its path that holds
-its marker and the marker of no other well-formed row of that path.
+its marker and the marker of no other well-formed row of that path. A line holds a marker when the
+marker's text is part of the line, with 1 exception: a marker that starts with ^ and ends with $
+is a whole-line marker, which a line holds only when the line is exactly the text between the ^
+and the $, so a line with any other byte before or after that text, a carriage return included,
+does not hold it. A ^ or $ anywhere else in a marker is literal text.
 
 The gate fails on a matching line that no row of its path claims (unclaimed); on a matching line
 that holds the markers of 2 or more well-formed rows of its path (ambiguous), which none of those
@@ -369,6 +374,14 @@ def read_allowlist(root: int, entries: dict, problems: list) -> list:
     return rows
 
 
+def holds(line: bytes, marker: str) -> bool:
+    """Whether line holds marker: for a whole-line marker, one that starts with ^ and ends with $, when
+    line is exactly the text between them; for any other marker, when its text is part of line."""
+    if marker.startswith("^") and marker.endswith("$"):
+        return line == marker[1:-1].encode("utf-8")
+    return marker.encode("utf-8") in line
+
+
 def compare(found: dict, unreadable: set, rows: list, problems: list) -> None:
     by_path = {}
     for row in rows:
@@ -377,7 +390,7 @@ def compare(found: dict, unreadable: set, rows: list, problems: list) -> None:
     for path, lines in found.items():
         mine = by_path.get(path, [])
         for number, line in lines:
-            holders = [row for row in mine if row[4].encode("utf-8") in line]
+            holders = [row for row in mine if holds(line, row[4])]
             if not holders:
                 problems.append(f"{shown(path)}:{number}: names a licence term and no allowlist row claims it")
             elif len(holders) > 1:

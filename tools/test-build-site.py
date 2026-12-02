@@ -1223,8 +1223,8 @@ SOURCE_REFUSALS = [
     # new a, where the parser reads the block inside the a. The value paragraph's own link is written as text, so no
     # a starts inside the a.
     ("an a around the value region", lambda root: (
-        edit(root, HOME, '<a href="{{base}}license/">free to use under CC BY-SA 4.0</a>',
-             "free to use under CC BY-SA 4.0"),
+        edit(root, HOME, '<a href="{{base}}license/">free to use under the Apache License 2.0</a>',
+             "free to use under the Apache License 2.0"),
         edit(root, HOME, VALUE_REGION, '<a href="{{base}}install/">' + VALUE_REGION),
         edit(root, HOME, VALUE_END, VALUE_END + "</a>")), "the region and the block each with exactly the ancestors"),
     ("a div around the value region", lambda root: (
@@ -2128,7 +2128,7 @@ def check_about_block(failures: list[str]) -> int:
         # A browser's adoption agency moves the block out of an a around the value region and the block, and its
         # label into a new a; no element may wrap either, the a, a details or any other.
         ("an a around the value region and the block", [
-            ('<a href="/license/">free to use under CC BY-SA 4.0</a>', "free to use under CC BY-SA 4.0"),
+            ('<a href="/license/">free to use under the Apache License 2.0</a>', "free to use under the Apache License 2.0"),
             (value, '<a href="/install/">' + value), (block, block + "</a>")], block_rule),
         ("an open details around the value region and the block",
             [(value, "<details open><summary>x</summary>" + value), (block, block + "</details>")], block_rule),
@@ -3279,8 +3279,8 @@ PIN_VERSION = "9.8.7"
 PIN_CHECKSUM = "0123456789abcdef" * 4
 PIN_DATE = "2000-01-02"
 VERIFY_PAGE_PIN = {
-    "placeholder": "be8649475d2b70681e9640c5ac00faab4e03b48e3437af1b7ed2c728b0868808",
-    "published": "d1d2764af5b8b524877203bf59b8fb31cde64c7f17a4d5864eee249ee268c055",
+    "placeholder": "137f79ea77ed5e354941ff3520bcad91defec0df706c9d7749519f868b11e660",
+    "published": "bbe8c573418192853a765369c8347909ff3fe0d8ce8b03499a8b05a3fcdaeb96",
 }
 SITE_CSS_PIN = None
 PIN_PROCEDURE = ("if the change is intended, follow the update procedure at VERIFY_PAGE_PIN in tools/test-build-site.py: "
@@ -3592,7 +3592,7 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     terms it holds, the first and the third; the first term of LICENCE_ABSENT added to the page source; the second term
     added there, outside the callout; the 17 callout bytes restored; and the template clause removed. It counts as 1
     case."""
-    clause = ("; the shared site template is not: its licence and its attribution notices travel with its files, "
+    clause = ("; the shared site template is not covered by this statement: its licence and its attribution notices travel with its files, "
               'served at <a href="{{base}}assets/baseline/LICENSE">assets/baseline/LICENSE</a> and '
               '<a href="{{base}}assets/baseline/NOTICE.md">assets/baseline/NOTICE.md</a>.')
     # The second item of the Parts list on main's site-src/pages/license.html line 9, whole, as the change removed it,
@@ -3612,10 +3612,10 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
          "the footer signature"),
         ("main's template item restored whole", "site-src/pages/license.html", "</li></ul>", "</li>" + item + "</ul>",
          "the licence page holds " "CC" "0, The shared site template files"),
-        ("the first term of LICENCE_ABSENT added", "site-src/pages/license.html", ": Apache License 2.0 (",
-         ": Apache License 2.0 or " "CC" "0 1.0 (", "the licence page holds " "CC" "0"),
-        ("the second term of LICENCE_ABSENT added", "site-src/pages/license.html", ": Apache License 2.0 (",
-         ": Apache License 2.0 or " "public " "domain (", "the licence page holds " "public " "domain"),
+        ("the first term of LICENCE_ABSENT added", "site-src/pages/license.html", " under the same licence.</p>",
+         " under the same licence or " "CC" "0 1.0.</p>", "the licence page holds " "CC" "0"),
+        ("the second term of LICENCE_ABSENT added", "site-src/pages/license.html", " under the same licence.</p>",
+         " under the same licence or " "public " "domain.</p>", "the licence page holds " "public " "domain"),
         ("the 17 callout bytes restored", "site-src/pages/license.html", "for software, and ",
          "for software, and " + "public " "domain or ", "the owner's callout sentence"),
         ("the template clause removed", "site-src/pages/license.html", clause, ".", "excepts the shared site template"),
