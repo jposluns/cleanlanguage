@@ -373,10 +373,16 @@ boundary or *) and a reader word in the same text, outside the exact feed, for e
 piped to grep -c that names dispatch-*, grep -c dispatch-x.out on another file, command -v cat on
 a capture, or a message or here-document body that names both (cases 23, 85, 86, and 127; the feed
 exemption is the exact unquoted text tail -n +2 <W> | <rest>, so a double-quoted feed path also
-denies). The unrun-pristine-word over-deny, a pristine word that is not run, in any of 3
-positions: after an interpreter word and its option words, for example sh -n pristine/run.sh
-(case 87); at the head of a lexical segment that the split opens inside a quoted string or a
-here-document, at a (, ;, newline, or other split token, for example the copy-out python3 -I -c
+denies). The unrun-pristine-word over-deny: the guard is lexical and does not model bash
+execution, so it denies a pristine word in each position its form 2 branches read, whether or not
+bash would run the word there: after an interpreter or shell word anywhere in the text and its
+option words, for example sh -n pristine/run.sh (case 87); at the command head of any lexical
+segment, that is, at the segment start after any words that match \w+=\S*, wherever the split
+opens the segment, for example in an inactive branch of control flow (true || pristine/run.sh,
+case 182), a function body (case 183), an array (a=(pristine/a.py b), case 184), arithmetic (echo
+$((pristine/2)), case 185), a comment (ls # ; pristine/run.sh, case 186), after an
+assignment-shaped prefix that bash does not take as an assignment (1=x pristine/run.sh, case
+187), or a quoted string or here-document that the split cuts, such as the copy-out python3 -I -c
 "import shutil; shutil.copyfile('pristine/a.py', 'work/a.py')", grep -n "x;pristine/a" notes.txt,
 or echo "see (pristine/run.sh)" (cases 154, 155, and 156); and in a quoted string right after an
 option word holding c or S, for example grep -c 'pristine/run.sh' notes (case 157). The split
@@ -393,15 +399,30 @@ dist/edit-scripts/bundles/x.md (case 164); and a segment holding the word sed or
 search operand included, the bundles sequence, and a single-dash option word whose letters reach
 an i (such as -ri or -Mstrict), or --in-place, with no in-place edit, for example perl -Mstrict -ne
 'print if /x/' dist/edit-scripts/bundles/x.md or grep -ri perl dist/edit-scripts/bundles/ (cases
-142 and 143). The console-diff over-deny, diff at a segment start, a segment that the split opens
-inside a quoted string included, whose segment holds no stdout redirect to a file outside /dev and
-/proc and no brief, help, or version option, for example diff -u a b | wc -l, diff a b >
-/dev/null, or grep -n "x; diff a" notes.txt, and a quoted string that begins with the word diff
-and a space, right after an option word holding c or S, for example grep -c "diff a" x (cases 88,
-114, 139, and 176); a stdout redirect spelled >& counts as none, since the scan never reads a >
-followed by & as a redirect, though bash sends both stdout and stderr to the file when the
-target after >& is a file name, for example diff -u a b >& /opt/cleanlanguage/tmp/x.diff (case
-181). Each deny text names the sanctioned spelling of the convention it guards (feed from tail -n
+142 and 143). The console-diff over-deny: the word diff, or a word ending in /diff, after any
+words that match \w+=\S* and any listed wrapper words with their option and number words, in
+either of 2 positions, whether or not bash runs it there: at the start of any lexical segment,
+wherever the split opens it (a quoted string, a here-document, an inactive branch, an array, or a
+comment included), or right after a quote that follows an option word holding c or S; it denies
+when the text from that position to the segment end holds no stdout redirect whose target does
+not start with /dev or /proc and no brief, help, or version option, for example diff -u a b | wc
+-l, diff a b > /dev/null, true || diff a b, grep -n "x; diff a" notes.txt, grep -c "diff a" x,
+or grep -c 'timeout 5 diff a b' notes (cases 88, 114, 139, and 176); a stdout redirect spelled
+>& counts as none, since the scan never reads a > followed by & as a redirect, though bash sends
+both stdout and stderr to the file when the target after >& is a file name, for example diff -u
+a b >& /opt/cleanlanguage/tmp/x.diff (case 181). The textual-path over-deny: the guard compares
+paths as text; it collapses runs of / and /./ but resolves no .. and follows no link, so a word
+with a component named pristine still matches when a later .. leaves that folder (python3
+pristine/../work/a.py, case 188), and a stdout redirect target that starts with /dev or /proc
+counts as a console target even when a .. leads out of it (diff -u a b > /dev/../tmp/x.diff,
+case 189). The option-shaped-word over-deny: PWORD also matches a word made of a + or -, then
+any run of - and of characters that Python's Unicode \w class matches (the characters for which
+str.isalnum() is true, so letters, digits, and other numeric characters such as U+00BC, plus _),
+then =, then pristine/, in every position PWORD is tried, also where the word is not an option
+and bash or the interpreter takes it as a path with no component named pristine, for example
+python3 +x=pristine/run.py (case 190), the command word -x=pristine/run.sh (case 191), or python3
+--U+00BC=pristine/a.py with that character in place of its code (case 192). Each deny text names
+the sanctioned spelling of the convention it guards (feed from tail -n
 +2, copy out of pristine, the Write tool, redirect diff output to a file); for a command that an
 over-deny catches although it runs no guarded action, such as a grep or echo that only names a
 pristine path (cases 155 to 157), that spelling is no rewrite, and the deny text names none.

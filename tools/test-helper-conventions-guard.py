@@ -6,14 +6,14 @@ stdin, and asserts exit 0, empty stderr, and the whole stdout: the exact deny li
 the empty string for a silent allow. The deny texts are written out here in full, apart from the
 guard, so any wording drift fails the comparison. A missing guard fails every behaviour case in
 setUp rather than skipping it, so an absent file cannot read as a green run. Every case is 1 test
-method, so the final count of the run is the number of numbered cases, 181.
+method, so the final count of the run is the number of numbered cases, 192.
 
-Cases 1 to 130 and 138 to 181 are Bash command texts; cases 171 to 175 and 180 also hold the
+Cases 1 to 130 and 138 to 192 are Bash command texts; cases 171 to 175 and 180 also hold the
 guard's whole run, start included, under TIME_BOUND seconds on long adversarial texts. Cases 131 to 136 are
 payload cases with no command text; case 137 reads only .claude/settings.json and checks every
 hook, under every event and matcher, whose definition names helper_conventions_guard: exactly 1
 must, as the Bash entry. Representative examples of each accepted over-deny class and under-deny
-category of the guard's docstring are pinned here by case number, so a change to a pattern that
+category that .aiqt/config.md states are pinned here by case number, so a change to a pattern that
 moves a pinned example fails a named case; the docstring's scope limits are not tested here.
 
 Usage: python3 -I tools/test-helper-conventions-guard.py
@@ -313,6 +313,25 @@ COMMAND_CASES = [
     (179, "python3 x=a/pristine/run.py", V2),
     # Case 180 is in TIMED_CASES. The console-diff over-deny: >& is never read as a stdout redirect.
     (181, "diff -u a b >& /opt/cleanlanguage/tmp/x.diff", V4),
+    # The unrun-pristine-word over-deny, by its mechanism: the guard does not model bash
+    # execution, so a pristine word at the command head of any lexical segment denies whether or
+    # not bash runs it: an inactive branch, a function body, an array, arithmetic, a comment, and
+    # an assignment-shaped prefix that bash does not take as an assignment.
+    (182, "true || pristine/run.sh", V2),
+    (183, "f() {\npristine/run.sh\n}", V2),
+    (184, "a=(pristine/a.py b)", V2),
+    (185, "echo $((pristine/2))", V2),
+    (186, "ls # ; pristine/run.sh", V2),
+    (187, "1=x pristine/run.sh", V2),
+    # The textual-path over-deny: no .. is resolved, so a pristine component denies though a later
+    # .. leaves it, and a redirect target that starts with /dev counts as a console target.
+    (188, "python3 pristine/../work/a.py", V2),
+    (189, "diff -u a b > /dev/../tmp/x.diff", V4),
+    # The option-shaped-word over-deny: PWORD's sign, [-\w]*, = branch applies in every position,
+    # to a word that is not an option, and \w is Python's Unicode class (U+00BC is numeric).
+    (190, "python3 +x=pristine/run.py", V2),
+    (191, "-x=pristine/run.sh", V2),
+    (192, "python3 --" + chr(0xBC) + "=pristine/a.py", V2),
 ]
 
 # (number, Bash command text, expected stdout): long adversarial texts whose whole guard run, start

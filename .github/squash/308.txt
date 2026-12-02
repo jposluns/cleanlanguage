@@ -7,17 +7,28 @@ stated patterns (a dispatch capture read without the tail -n +2 feed, a
 pristine script run in place, a Bash write into
 dist/edit-scripts/bundles/, and a diff that reaches the console) and
 passes every other text silently. A malformed payload or an internal
-error denies, fail closed. Every pattern matches in time linear in the
-command length. The console-diff form covers a gap of the vendored
-cnsdif rule, which covers git producers only; the vendored hook is
-unchanged.
+error denies, fail closed. The console-diff form covers a gap of the
+vendored cnsdif rule, which covers git producers only; the vendored
+hook is unchanged.
+
+Some patterns can match 1 text in more than 1 way, so a plain re.search
+of them slows faster than the text grows: on texts of 2,000, 4,000 and
+8,000 characters, CAP took 0.005, 0.019 and 0.093 seconds, and BUNREDIR
+0.062, 0.193 and 0.825 seconds. The guard never runs them that way; it
+uses 1-pass scans. In the measurements for this change, the time of a
+verdict grew in proportion to the command length: form() took 0.062,
+0.130, 0.257 and 0.524 seconds on 25,000, 50,000, 100,000 and 200,000
+newlines, and the slowest whole guard run on 48 texts of 200,000
+characters took 0.825 seconds.
 
 The guard's docstring and a new paragraph in .aiqt/config.md state the
-4 accepted over-deny classes and the 5 under-deny categories by
+6 accepted over-deny classes and the 5 under-deny categories by
 mechanism, with examples that do not exhaust them, and the scope limits
-that the tests do not reach.
+that the tests do not reach. The guard is lexical and does not model
+bash execution, so it denies a guarded word in each position its
+patterns read, whether or not bash would run it there.
 
-Add tools/test-helper-conventions-guard.py with 181 cases: 180 run the
+Add tools/test-helper-conventions-guard.py with 192 cases: 191 run the
 guard and compare its whole output, 6 of them also within a 1-second
 bound, and case 137 checks the registration in .claude/settings.json.
 Wire the test into tools/run_all_checks.sh and the
