@@ -1,0 +1,451 @@
+Fail release dry run on a grep error and state lazy-fetch failure (#303)
+
+The header of tools/release-dry-run.sh now states that, with lazy
+fetching turned off, a git call of the dry run that needs an object
+missing from a partial clone, such as the git show that reads the
+version at HEAD, fails the run where a fetch would have let it go on
+(TODO 314).
+
+The 7 searches of step 4 for a text that must be absent, 3 in each of
+the 2 pages and 1 in site-src/site.json, now run through 4 calls of a
+new function, assert_lacks, which fails the run on a match and on any
+grep exit status other than 0 or 1. Before, grep exit 2 was read as no
+match and the run went on, against the header's rule that a tool that
+fails ends the run unless the script handles that outcome (TODO 315).
+
+4 older defects in how the script handles a failing command, which a
+review of this pull request found, are fixed too. The folder of the
+script is now read with dirname in an assignment of its own, which
+fails the run with a message, since a dirname that failed inside the
+argument of cd was lost once that cd succeeded. The exit cleanup now
+names each entry that it cannot remove, the registration that a
+failing git worktree remove leaves included, and ends with exit 1 a
+run that would otherwise exit 0, while a run that already fails, or
+that a signal is ending, keeps its status, even when the exit cleanup
+cannot write those names. It
+used to discard a failure to remove the temporary file
+or to unregister the worktree, so a run that otherwise passed still
+passed and left that registration behind; a folder that it could not
+remove already ended the run with a nonzero status, since under set -e
+the failing rm -rf ended the exit cleanup. It now tries to unregister
+the worktree only once git worktree add has succeeded, which a new
+variable, worktree_added, records, so a run whose git worktree add
+fails runs no git worktree remove and reports no registration, since
+none exists; it used to run git worktree remove for that worktree too
+and discard its failure. A cat
+that cannot read the standard error of the check of GIT_ATTR_SOURCE,
+which the run reads to show it on a failure, now fails the run with
+its own message, where that failure used to be read as an empty file.
+The printf of the mark that follows what cat read, which keeps the
+newlines at its end, now carries the status of cat in that mark, so a
+failure of that printf fails the run with a message of its own that
+names it, never as a failure of cat. The printf that writes git's
+message for cmp to compare is now checked on its own too, after the
+check for a cmp that cannot compare, since a refused write of that
+message used to be taken for a mismatch; the comparison itself is
+unchanged. The header's exit codes now say that
+a status other than 0 and 1 is a failure too, since a command that
+fails outside the script's own checks, such as the cut that reads a
+checksum in step 1a, ends the run with its own status. The statuses
+are documented rather than mapped to 1, as that is the smallest change
+that makes the header true, and a run that a signal ends keeps the
+status that shows that signal, which the signal case requires.
+
+An older defect of the same kind, which a later review found, is fixed
+too. turn_off_filters read the names of the filter drivers to turn off
+from a process substitution, whose exit status bash drops even under
+pipefail, so a printf that failed there was read as an empty list: the
+run left every driver on, ran the configured filters and still exited
+0, against the header's statement that no filter runs during a git call
+of the dry run. It now reads them from a variable that a checked
+assignment sets and fails the run with its own message when the printf
+that writes those names fails. That loop was
+the only loop of the script fed by a process substitution or by
+another command whose status the script does not check: each of the
+other loops runs over the lines of its argument (listed_refs) or of a
+variable that a checked assignment sets (the loop over the filter
+settings that git config lists), its own arguments (export_settings)
+or a list of words written out in the script (the 6 for loops of steps
+1b and 4).
+
+Another older defect of that kind, which a later review found, is
+fixed too. Each of the 3 loops of the script that read the lines of a
+list with read, the names of the filter drivers in turn_off_filters,
+the listing in listed_refs and the filter settings that git config
+lists, used to end on any failing status of read, so a failure of read
+was taken for the end of the list: in turn_off_filters the run then
+left on each driver that the rest of the list named and still passed.
+A new function, read_lines, now reads the lines of each of those
+lists, and each loop runs over the lines that it read. It fails the
+run with its own message on a read exit status above 1, and when the
+lines read are not the whole list, since bash's read exits 1 on an
+error in reading, as at the end of its input.
+
+A third older defect of that kind, which a later review found, is
+fixed too. Each write to standard error that comes before an exit of
+the run, the message of fail and the text that git or a tool wrote
+that 5 checks show before they fail, now runs in a subshell of its own
+whose status is left out. A write that failed used to end the run
+under set -e with the status of printf, and a write to a pipe with no
+reader raised SIGPIPE in the shell, which ended the run by that
+signal, so a check that the header says exits 1 could end the run with
+another status. The write before the failure of the tag and note
+listing of a snapshot was the exception: a snapshot runs in a command
+substitution, where bash, outside its POSIX mode, keeps set -e only
+when its option inherit_errexit is on. Without that option, a failed
+write there let the run go on to fail with exit 1, and SIGPIPE ended
+only the command substitution, after which set -e ended the run with
+exit 141; with it, a failed write ended the run with the status of
+printf. The exit cleanup writes the names of the entries that it could
+not remove in the same way.
+
+tools/test-release-dry-run-refs.py gains the grep case, which makes a
+grep stand-in exit 2 on each of those 7 searches in turn and requires
+the run to fail there with the script's message; the docstring states
+it. Its skip message for a missing .github/squash/290.txt now names
+every check it skips, since it named only the comparison of copies
+and not the other checks that the file is left out of (TODO 316), and
+its skip message for a missing PR-BODY.md or SQUASH-MSG names exactly
+the checks skipped for that text. Each skip message of the text case
+says that every text the case does not skip is compared, which stays
+true when another text is skipped in the same run.
+
+It also gains the match case, in which a grep stand-in, on each of
+those 7 searches in turn, plants the text searched for in the file
+searched and then runs grep, which finds it; the run must fail there
+with exactly the message of that search. The docstring states it. No
+other case makes 1 of those searches find its text.
+
+It also gains the missing-text case and the present-text grep case.
+Step 4 makes 22 searches for a text that must be present through
+assert_contains, at its 19 lines that call it. On each of those 22
+searches in turn, a grep stand-in removes every line that the search
+matches before it runs grep, in the first case, or exits 2, in the
+second; the run must fail there with exactly the message of that
+search. The docstring states both. Before, no case made
+assert_contains fail, so with its || fail replaced by || true the
+suite still passed; that gap is older than this pull request.
+
+It also gains the sitemap case, for the 4 other searches of step 4 for
+a text that must be present, which read the entry of each of the 2
+pages in site/sitemap.xml and require it to name the dry run's date as
+its lastmod, without assert_contains. On the read of each page's entry
+in turn, a grep stand-in rewrites the stamped sitemap without that
+entry, or with the seed date as its lastmod, and then runs grep; the
+run must fail at the search that the change defeats with exactly the
+script's message for that page. The docstring states it. Before, no
+case made those searches fail, so with their || fail replaced by
+|| true the suite still passed; that gap is older than this pull
+request too.
+
+It also gains the call case, which reads the calls of assert_contains
+and assert_lacks in the script through bash's own printing of its
+text, with no comment and each continued line joined, and requires
+them to match the 22 searches of the missing-text case and the 7 of
+the grep case, in number and in order, naming each call missing from a
+list and each entry with no call, so that a call added to step 4 or
+removed from it without its entry fails the suite instead of going
+untested. A second case tests that reading, so that a call that the
+case cannot read fails it instead of being missed. The docstring
+states both, with the call case's residual. The 7 searches for a text
+that must be absent are 1 list, ABSENT_SEARCHES, which the grep,
+match and call cases share, so that the 3 cannot drift apart.
+
+The call case's reading starts its 2 bash processes, bash -n and the
+restricted bash that prints the script, through run_bounded, each in a
+session of its own whose process group is killed once it ends, with the
+fixed environment of the other cases but a PATH that names an empty
+folder, so that the docstring's statement that every bash process the
+test starts runs in a session of its own holds for them. The new
+reader-session case records each process that the reading starts and
+fails when either is not started in a new session that it leads or its
+process group is not killed; the docstring states it.
+
+Its text case now compares PR-BODY.md and SQUASH-MSG at the top of the
+repository only when SQUASH-MSG ends its subject with (#290), as they
+are then the texts of PR 290; otherwise it skips each with a message
+that names every check it skips, so a review export of a later pull
+request no longer fails it. The new export case pins this and fails
+without the change. When SQUASH-MSG is missing, the message for
+PR-BODY.md says that it cannot be identified as a text of PR 290, not
+that it is not one, and the docstring says the same. The new
+unidentified-description case runs the text case alone in a folder that
+holds a PR-BODY.md and no SQUASH-MSG and requires exactly that message.
+
+The test also gains the dirname case, the cleanup case, whose 9 runs
+pass, fail with exit 2 or fail with exit 143 before the exit cleanup,
+each with the write of the exit cleanup's message made, refused or made
+to a pipe with no reader, and require exit 1 or the run's own status
+every time, and the exit-status case, and 5 subtests
+with a cat that cannot read the file, the second of which first writes
+a line that holds full stops and the last 3 of which exit 10, 126 and
+130, so that the status of cat must be read whole from the mark,
+in the case of the tools of the check of GIT_ATTR_SOURCE; the
+docstring states each. The docstring no longer says that the text case
+is the only case that reads the script's text: it names the call case,
+the reader-session case and the exit-status case, which read it too.
+
+The test also gains the producer case, which runs the dry run with a
+function that bash imports from the environment in place of its
+printf and that fails the call that writes the names of the filter
+drivers to turn off, the first such call in 1 subtest and the second
+in the other. A driver that info/attributes names and the listed
+configuration defines, and one that only a committed .gitattributes
+names and only the configuration of a linked worktree defines, record
+each run of their commands; the packager's stand-in also runs git
+archive. Each run must fail with exit 1 and exactly the script's
+message, before the version line in the first subtest and after it in
+the second, with no command of either driver run. It also gains the
+worktree-add case, in which a git wrapper refuses the dry run's git
+worktree add once mktemp -d has made the folder of its worktree; the
+run must end with the wrapper's status and its message as the last
+line, without the exit cleanup's message that it could not unregister
+a worktree, with no git worktree remove run, no worktree registered
+other than those of the fixture and no entry that mktemp names left in
+TMPDIR. The docstring states both.
+
+The test also gains the read case, which gives the same 2 drivers the
+same paths and runs the dry run with a function that bash imports
+from the environment in place of its read. The function fails the
+read of 1 line of each of the 6 lists that read_lines can read in a
+run, in turn: the tag and note listing of the before snapshot and that
+of the after snapshot, the filter settings that git config lists, the
+2 lists of filter driver names and the listing of the leak check,
+which read_lines reads only when it is not empty, so the case first
+points a branch at the commit that a first run leaves, and the leak
+check lists that branch. Each line fails with exit 2 in 1 run and with
+exit 1 in another. Each of the 12 runs must fail with exit 1 and
+exactly the script's message for that list, with no command of either
+driver run; the docstring states it.
+
+The test also gains the read-input case, which runs the dry run with a
+filter driver whose name is empty, starts and ends with a space, or
+holds a backslash, each in turn, then with a driver named x beside the
+driver of the empty name, and then with those 2 and a driver named y,
+which info/attributes gives the path site/_redirects, and requires each
+run to pass with no command of a driver run. A git wrapper records the
+GIT_CONFIG_PARAMETERS of each git call of the run, and at the last call
+the filter settings there must be, in order, those that turn off each
+name of the 2 lists of names to turn off, as often as each list holds
+it, under its whole name: the drivers of the run and a driver named
+unspecified, which git check-attr prints for a path that no attribute
+gives a driver. So a line that read_lines changes fails each run, even
+the run of the name that starts and ends with a space, which no path is
+given, and an empty line that it drops, repeats or moves fails a run
+wherever the case puts one: alone in a list, first before a nonempty
+line, last after nonempty lines and between 2 nonempty lines, x and y.
+It also gains the
+message case, which makes 6 checks fail, each in turn, with the write
+to standard error before the end of the run refused, or made to a pipe
+with no reader, refuses the write before the failure of the tag and
+note listing of the before snapshot once more with BASH_ENV naming a
+file that turns on inherit_errexit, and requires exit 1 every time, and
+a third signal case, which ends a run with TERM while the exit cleanup
+cannot remove the file of the check of GIT_ATTR_SOURCE and requires the
+run to end by TERM with the write of the cleanup's message made,
+refused or made to a pipe with no reader. run_bounded and run_script
+can now leave descriptors open in the run, for that pipe. The
+docstring states each case, and that cat itself exits 1 when it
+cannot read a file, where the cat stand-in of the first 2 of the 5 cat
+subtests exits 2.
+
+The test also gains the write case, which runs the dry run with a
+function that bash imports from the environment in place of its printf
+and that refuses, in turn, the printf that writes git's message for cmp
+and the printf of the mark that follows what cat read. Each run must
+fail with exit 1 and exactly the script's message for that write,
+before the version line; the docstring states it.
+
+The case of git's own message in the check of GIT_ATTR_SOURCE gains 4
+outcomes at exit 128 whose standard error holds full stops, inside an
+earlier line, at the end of git's line, 3 in a row and on a line of its
+own, and ends in 1 to 3 newlines, and now requires the whole standard
+error of each run to be git's standard error as cat -v shows it, with a
+newline added when it does not end with one, and then the script's
+message; it used to require only that the run's standard error contain
+that text. The docstring paragraph on the processes that the test
+starts now states, in place of the docstring of run_bounded, how the
+test reads and decodes their standard output and standard error, the 2
+runs of the test itself and the exception of run_on_terminal included,
+and the paragraph of the byte-capture case no longer states which
+helper starts each process or that run_bounded returns the text as
+written. The docstrings of holds_exactly and lines_of and the comment
+of the line-ending case now point to the paragraph of their case
+instead of restating it.
+
+Each comment and helper docstring of the test that points to a
+docstring paragraph, or that restated one without a pointer, now states
+only what no paragraph states, such as its parameters, what it returns
+and the files it writes. The docstring paragraph on the 5 points at
+which a ref case's writes are made no longer names the cases that make
+the writes of a point, which the list of ref cases states; it names a
+case only for what a wrong script does that fails it, or for the points
+that the case requires the run to reach.
+
+The searches for a text that must be present, assert_contains, the
+residual paragraph of the test and the messages the run fails with on a
+match are deliberately unchanged. The 2 cases that make assert_contains
+fail, the missing-text case and the present-text grep case, test it as
+it is, and the sitemap case tests the sitemap searches as they are.
+
+.github/squash/303.txt holds this squash message.
+
+Checks, each run from the repository root:
+
+python3 -I tools/test-release-dry-run-refs.py exits 0 with
+"Ran 100 tests" and "OK (skipped=2)".
+
+bash -n tools/release-dry-run.sh exits 0.
+
+python3 -I tools/test-run-all-checks.py passes.
+
+With the assert_lacks change reverted, the grep case fails in all 7
+subtests, since the run passes with exit 0.
+
+With tools/release-dry-run.sh from main, the dirname case, the cleanup
+case in all 9 of its subtests, the exit-status case, the grep case in
+all 7 of its subtests, the call case, the 5 cat subtests, the write case
+in both of its subtests, the third signal case in all 3 of its
+subtests and the message case in 12 of its 13 subtests each fail. The
+subtest of the message case that passes refuses with exit 3, without
+inherit_errexit, the write that comes before the failure of the tag
+and note listing of the before snapshot, for the reason that the change
+to the writes to standard error above gives.
+
+With tools/release-dry-run.sh from main, the match case, the
+missing-text case, the present-text grep case, the sitemap case, the
+case that tests the reading of the call case, the reader-session case,
+the export case, the unidentified-description case and the read-input
+case each pass, since each tests behaviour that main already has or the
+test itself.
+
+With the printf that writes the exit cleanup's message run outside its
+subshell, || true kept, the cleanup case fails in its 3 subtests that
+make that write to a pipe with no reader, and the third signal case in
+its subtest of that kind, since the run then ends by SIGPIPE; with
+|| true removed too, the cleanup case also fails in its 3 subtests
+that refuse that write, since the run then ends with exit 3, the status
+of that printf.
+
+With a failed write of the exit cleanup's message ending the run with
+exit 1, the cleanup case fails in its 4 subtests that refuse or break
+that write in a run that fails with exit 2 or 143; with that exit 1
+only for a status of 128 or more, it fails in the 2 of those with
+exit 143.
+
+With the printf of fail run outside its subshell, the message case
+fails in both of its subtests of the message of fail, with exit 3 or by
+SIGPIPE; with || true added to it there, it fails in the subtest that
+makes that write to a pipe with no reader. With each of the 5 other
+writes before a failing check run outside its subshell in turn, the
+message case fails in both of that check's subtests, other than for
+the tag and note listing of the before snapshot, where it fails in its
+subtest of the pipe with no reader, with exit 141, and in its subtest
+with inherit_errexit, with exit 3, and passes in the other, for the
+reason that the change to the writes to standard error above gives.
+With only || true removed from the guard of that write, the message
+case fails in its subtest with inherit_errexit alone, with exit 3;
+without that subtest, the message case passes with that change.
+
+With read_lines ending at any failing status of read and without its
+check that the lines read are the whole list, the read case fails in
+all 12 subtests, since the run passes, or, when the line refused is in
+the tag and note listing of a snapshot, fails on the snapshot
+comparison rather than with the message for that list; with only that
+check removed, it fails in the 6 subtests at exit 1; with only a status
+above 1 read as the end of the list, it fails in the 6 subtests at
+exit 2, on the message.
+
+With both of those checks left out for the listing of the leak check
+alone, the read case fails in its 2 subtests that refuse a line of
+that listing, and no other subtest of it fails.
+
+With IFS= removed from the read of read_lines, the read-input case
+fails in its subtest of the name that starts and ends with a space;
+with -r removed, it fails in its subtest of the name that holds a
+backslash, and the read case fails in all 12 subtests; with every
+empty line read but not kept, it fails in its 3 subtests that hold the
+empty name, and with an empty list taken for no lines, in its subtest
+of the empty name alone, since that driver's smudge command then runs.
+With a leading space taken off each line that
+read_lines returns, and its check that the lines read are the whole
+list left as it is, the read-input case fails in its subtest of the
+name that starts and ends with a space, on the filter settings of the
+run; without that check of the settings, the read-input case passes
+with that change.
+
+With an empty line read but not kept once the list read holds a line,
+the read-input case fails in its 2 subtests of x and the empty name,
+since that driver's smudge command then runs; with such an empty line
+kept twice, or moved to the start of the list, it fails in those 2
+subtests, on the filter settings of the run.
+
+With an empty line that has a nonempty line before and after it
+dropped from the lines that read_lines returns, kept twice there, or
+swapped there with the line after it, and its check that the lines read
+are the whole list left as it is, the read-input case fails in its
+subtest of x, the empty name and y alone: with the first change since
+the smudge command of the empty name then runs, and with the other 2 on
+the filter settings of the run. Without that subtest, the read-input
+case passes with each of these 3 changes.
+
+With the check of the printf that writes git's message for cmp
+removed, the write case fails in its subtest of that printf, since the
+run fails on the message that git did not refuse the source; with the
+check of the printf of the mark removed, it fails in its subtest of the
+mark, since the run goes on past the check.
+
+With %.* changed to %%.* where the check of GIT_ATTR_SOURCE takes the
+mark off what cat read, so the text shown ends before its first full
+stop, the case of git's own message fails in its 4 subtests whose
+standard error holds a full stop, and no other case fails. With ##*.
+changed to #*. where that check reads the status of cat from the mark,
+so that status is read from after the first full stop, the case of
+git's own message fails in those 4 subtests, since [ then writes its
+error to standard error, and the case of the tools of that check fails
+in its second cat subtest, since the run exits 0, and no other case
+fails.
+
+With ##*. changed to : -1 where that check reads the status of cat from
+the mark, so that status is read from its last digit alone, the case of
+the tools of that check fails in its 3 cat subtests of exit 10, 126 and
+130, and no other case fails. With a carriage return written after the
+text that check shows, before its newline, the case of git's own
+message fails in all 16 of its subtests, and no other case fails.
+
+With 0) fail "${message}" ;; in assert_lacks changed to 0) ;;, so a
+match no longer fails the run, the match case fails in all 7 subtests,
+since the run does not end at that search with its message.
+
+With || fail in assert_contains changed to || true, the missing-text
+case and the present-text grep case each fail in all 22 subtests, and
+no other case fails.
+
+With || fail in the sitemap loop of step 4 changed to || true, the
+sitemap case fails in all 4 subtests; with its search for the lastmod
+removed, it fails in the 2 subtests that change a lastmod.
+
+With 1 assert_contains line added to the script, the call case fails,
+naming that call as missing from PRESENT_SEARCHES; with 1 assert_lacks
+line added, it fails, naming that call as missing from
+ABSENT_SEARCHES.
+
+With canonical_script starting its 2 bash processes through
+subprocess.run, outside run_bounded, the reader-session case fails in
+both of its subtests, since neither bash is started with
+start_new_session=True.
+
+With the message for PR-BODY.md and a missing SQUASH-MSG changed to
+say that it is not a text of PR 290, the unidentified-description case
+fails.
+
+With tools/release-dry-run.sh from main, the producer case fails in
+both of its subtests, since the run exits 0 with its success message,
+the read case fails in all 12 of its subtests, for the reasons given
+above for read_lines without both of its checks, and the worktree-add
+case fails, for the reason that the change to the exit cleanup above
+gives.
+With only the change to turn_off_filters reverted, the producer case
+fails in both subtests and the worktree-add case passes; with only the
+change to the exit cleanup reverted, the worktree-add case fails and
+the producer case passes.
