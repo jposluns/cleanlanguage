@@ -1,0 +1,44 @@
+Move the site to baseline 1.16.0 and reshape the licence page (#9999)
+
+Moves cleanlanguage.ai to baseline 1.16.0: the 5 changed copied files
+(LICENSE, NOTICE.md, marks/NOTICE.md, baseline.css and the card
+builder) and all 41 pins at 1.16.0, verified before the copy against
+the archive digest and the checksum-list digest from the published
+sources, with every file checked against the version's checksum list.
+The NOTICE site-template entry is taken verbatim from the verified
+package README's adoption step 7. The footer signature's visible text
+moves to the reference markup's plain-address form; its spans and
+aria-label are unchanged. The licence page is brought to the owner's
+direction for all sites: it names only this site's own licences, its
+credits and the owner-note callout, which carries the owner's revised
+sentence; the shared template's terms are not restated there and
+travel with its files under /assets/baseline/. The page departs from
+the template specification's section 7.16 in these points until the
+template's next release changes that section.
+
+The install-page stylesheet rule pin is re-derived with its own
+tool: the 1.16.0 stylesheet drops 1 pinned footer card sizing rule,
+so tools/install-page-rules.txt loses exactly that 1 line.
+
+The verify page render pin in tools/test-build-site.py is re-pinned
+in the same commit, as its update procedure requires: the page's
+script and stylesheet version tokens and its footer signature change
+the rendering, so both pinned digests are replaced with the values
+the test prints, each accepted after reading its printed rendering.
+
+This change also ends the maintainer's interim exception for the
+served template: the stylesheet header edit and its pin entries from
+pull request 306 are overwritten by the verbatim 1.16.0 set, every
+pinned template file replaced whole from the verified folder, with
+no hand-resolved template byte remaining.
+
+Known leftovers, stated plainly. The template's own NOTICE file,
+copied unedited as the template requires, still carries a sentence on
+the licence of its earlier versions; it is replaced, never edited,
+when the template publishes a release without it. The 2 reference
+documents tracked under .baseline/ carry similar sentences until a
+follow-up pull request deletes them. The same 2 documents keep naming
+the template owner's private site repository and 2 further
+repositories the template marks private until that follow-up pull
+request moves their verification to the verified archive and stops
+tracking them.
