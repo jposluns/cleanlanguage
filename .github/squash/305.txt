@@ -1,0 +1,20 @@
+State the trailing-space rule for every line kind (#305)
+
+TODO 349: a comment line of site/.well-known/security.txt that ended
+in a space and reached the trailing-space check got the message for
+a field value, though a comment has no value. The trailing-space
+check runs before the comment test, so a comment, a field, a field
+with an empty value, and a line of neither kind can reach it.
+
+The message now states the rule the gate holds for every line that
+reaches the trailing-space check: ends in a space; no line may carry
+a trailing space. What the gate accepts and refuses, its exit codes,
+and the line each message names do not change.
+
+tools/test-security-txt.py adds 3 cases that pin the message whole:
+a comment ending in a space, a field line ending in a space, and a
+field line whose value is empty. Each fails without the gate change.
+
+Check, from the repository root: python3 -I
+tools/test-security-txt.py runs 28 tests and passes, and python3 -I
+tools/check-security-txt.py exits 0.
