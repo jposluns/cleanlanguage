@@ -12,7 +12,7 @@ vendored cnsdif rule, which covers git producers only; the vendored
 hook is unchanged.
 
 The guard's docstring and the new .aiqt/config.md paragraph state the
-the 4 accepted over-deny classes and the 5 under-deny categories
+4 accepted over-deny classes and the 5 under-deny categories
 that .aiqt/config.md lists
 by mechanism, with examples, each pinned by a test case. The examples
 illustrate each class and do not exhaust it.
