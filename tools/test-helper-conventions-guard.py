@@ -238,28 +238,33 @@ COMMAND_CASES = [
     (130, "bash +$X pristine/run.sh", V2),
     # The normalization: the leading // collapses, so the exact feed holds.
     (138, "tail -n +2 //opt/cleanlanguage/tmp/dispatch-x.out | grep -n X", ALLOW),
-    # O4's quoted-diff member, and UD2's relative path after cd for forms 2 and 3.
+    # The console-diff over-deny's quoted-diff member, and the name-or-position under-deny's
+    # relative path after cd for forms 2 and 3.
     (139, "grep -c \"diff a\" x", V4),
     (140, "cd pristine; python3 run.py", ALLOW),
     (141, "cd dist/edit-scripts; echo x > bundles/y.md", ALLOW),
-    # O3's sed or perl member: a single-dash option word whose letters reach an i, no in-place edit.
+    # The bundles-text over-deny's sed or perl member: a single-dash option word whose letters reach
+    # an i, no in-place edit.
     (142, "perl -Mstrict -ne 'print if /x/' dist/edit-scripts/bundles/x.md", V3),
     (143, "grep -ri perl dist/edit-scripts/bundles/", V3),
-    # UD4, the match scope: a listed wrapper's own -v before the diff word.
+    # The option-spelling under-deny, the match scope: a listed wrapper's own -v before the diff word.
     (144, "timeout -v 5 diff -u a b", ALLOW),
     (145, "env -v diff -u a b", ALLOW),
-    # UD4, a quoted operand: a > inside it.
+    # The option-spelling under-deny, a quoted operand: a > inside it.
     (146, "diff -u 'a>b' c", ALLOW),
-    # UD4, the single-character lookbehind: a file descriptor whose last digit is 0 or 1.
+    # The option-spelling under-deny, the single-character lookbehind: a file descriptor whose last
+    # digit is 0 or 1.
     (147, "diff -u a b 0> /opt/cleanlanguage/tmp/x", ALLOW),
     (148, "diff -u a b 10> /opt/cleanlanguage/tmp/x", ALLOW),
-    # UD4, the lexical split: a process substitution cuts the redirect's target away.
+    # The option-spelling under-deny, the lexical split: a process substitution cuts the redirect's
+    # target away.
     (149, "diff -u a b > >(cat)", ALLOW),
-    # UD4, the single-character lookbehind: <>, a named descriptor, and an escaped >.
+    # The option-spelling under-deny, the single-character lookbehind: <>, a named descriptor, and
+    # an escaped >.
     (150, "diff -u a b <> x", ALLOW),
     (151, "diff -u a b {fd}> x", ALLOW),
     (152, "diff -u --label=x\\>y a b", ALLOW),
-    # UD4, a quoted operand: an exempting option word inside it.
+    # The option-spelling under-deny, a quoted operand: an exempting option word inside it.
     (153, "diff -u \"x -q y\" b", ALLOW),
 ]
 
