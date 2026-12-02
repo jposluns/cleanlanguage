@@ -1,4 +1,4 @@
-Add a lexical Bash guard for 4 helper conventions (#9999)
+Add a lexical Bash guard for 4 helper conventions (#308)
 
 Add .claude/hooks/helper_conventions_guard.py, a PreToolUse hook that
 .claude/settings.json registers for Bash with python3 -I and a timeout
