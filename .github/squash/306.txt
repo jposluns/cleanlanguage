@@ -1,6 +1,6 @@
 Stop naming a private repository in the served stylesheet (#306)
 
-The served stylesheet's closing comment named a private repository.
+The served stylesheet's header comment named a private repository.
 Line 8 of site/assets/baseline/baseline.css now cites
 SPECIFICATION.md, published in the baseline package. The baseline.css
 digest in .baseline/pin.toml and .baseline/SHA256SUMS records the
