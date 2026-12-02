@@ -115,12 +115,13 @@ message lists none of them.
   times, for each call that the grid expects, and fail unless each run
   gives the grid's own problem of its counts, so that they hold the
   calls half of each grid's check of its counts; its cells half rests on
-  review, since no run from outside a grid can change the count of the
-  cells that the grid runs. An edit of a check and of its control
-  together, an edit that removes or weakens a control of a check other
-  than a rule of a control helper, and an edit that changes a helper
-  together with its grid, its oracle and the literal of its count of
-  cells rest on review (residual 4).
+  review, since no control varies the count of the cells that the grid
+  runs. An edit of a check and of its control together, an edit that
+  removes or weakens a control of a check other than a rule of a control
+  helper, an edit that changes a helper together with its grid, its
+  oracle and the literal of its count of cells, and an edit that weakens
+  a comparison of a grid's oracle alone, so that it accepts more than
+  the count that it holds, rest on review (residual 4).
 - Add each_name_control_problems(), which holds each rule that the
   reader pin states for each name for every name in turn, so that a
   check narrowed to the 1 name that a control above uses fails. For each

@@ -59,13 +59,13 @@ The test holds the code of the gate by 2 layers.
    records, and unless CHECKED_LOAD loads a copy of GATE_BYTES. Every
    other case, and version_problems(), runs the copy as a script or
    through runpy, which compile its source, with no digest check, since
-   some of them change the copy on purpose. What this
-   layer adds: until a reviewer records a new GATE_SHA256, any change to
-   the gate, a comment included, stops the test before any case and before
-   any code of the gate runs in its process, whatever route the change
-   takes, such as a helper reached through an alias, functools.partial or a
-   class, a rebinding through globals() while the gate loads, the gate's
-   main(), or code at its top level that rewrites this test's own values.
+   some of them change the copy on purpose. What this layer adds: until a
+   reviewer records a new GATE_SHA256, any change to the gate, a comment
+   included, stops the test before any case and before any code of the gate
+   runs in its process, whatever route the change takes, such as a helper
+   reached through an alias, functools.partial or a class, a rebinding through
+   globals() while the gate loads, the gate's main(), or code at its top level
+   that rewrites this test's own values.
 2. The reader pin, reader_pin_problems(). From GATE_BYTES, by the gate's
    syntax tree and the symbol table that Python's compiler builds for it,
    reader_names() derives READER_NAMES, which are redirect_problems() and each
@@ -149,14 +149,14 @@ The test holds the code of the gate by 2 layers.
    binding_inventory() less INVENTORY_REFUSED holds BINDING_PIN_INVENTORY
    members and INVENTORY_REFUSED holds BINDING_PIN_REFUSED, literals written
    apart from the generator, and that the counts of forms, depths, placements,
-   bindings, inventory members and refused members above, and that of the
-   docstring of binding_depths(), are those that the literals give.
-   control_problems() fails unless each rule of capture_problems(),
-   pin_value_problems(), scope_sentence_problems(), reader_pin_problems(),
-   binding_form_problems() and name_site_problems() that its docstring lists
-   makes its check fail on a stand-in that breaks that rule; the rules of the
-   span and of the restore are held by those checks as they run.
-   each_name_control_problems() fails unless each rule that
+   bindings, inventory members and refused members above are those that the
+   literals give, and that the docstring of binding_depths() points to this
+   docstring for the count of depths. control_problems() fails unless each rule
+   of capture_problems(), pin_value_problems(), scope_sentence_problems(),
+   reader_pin_problems(), binding_form_problems() and name_site_problems() that
+   its docstring lists makes its check fail on a stand-in that breaks that
+   rule; the rules of the span and of the restore are held by those checks as
+   they run. each_name_control_problems() fails unless each rule that
    reader_pin_problems() states for each name, those of the binding of a
    function included, makes it fail on a stand-in that breaks the rule for 1
    name, each name of READER_NAMES and READER_GLOBALS in turn; unless layout()
@@ -246,34 +246,34 @@ change. The residuals, stated once:
    problem, the guard of zero_controls() of exactly 1 statement, and what the 2
    wrappers of each_name_control_problems() pass on; each grid holds its count
    of cells to a literal written apart from its variables, so that a grid
-   narrowed or widened alone fails. Controls in control_problems() run each
-   grid with a stand-in that is called 0 times, and again with one that is
-   called 2 times, for each call that the grid expects, and fail unless each
-   run gives the grid's own problem of its counts, so that they hold the calls
-   half of each grid's check of its counts; its cells half rests on review,
-   since no run from outside a grid can change the count of the cells that the
-   grid runs. An edit that changes a helper together with its grid, its oracle
-   and the literal of its count of cells still rests on review. So does an edit
-   that makes the binding check of the reader pin skip a binding by a trait of
-   it that binding_form_problems() does not vary, such as its line, its text,
-   its place among the targets or names of its statement, the statement that
-   holds it other than a scope, or a nesting of 3 scopes or more, which
-   BINDING_DEPTHS does not hold, since it nests only 2; so does a binding node
-   in a parent that the ast module of the Python that runs the test does not
-   give, or a name node in a target field that TARGET_FIELDS, listed from the
-   language reference since the ast module gives no context for a field, does
-   not name; so does a change to the literals of binding_pin_problems() made
-   together with the same change to the generator; so does a call of a check of
-   main() made through another name, or whose result main() does not add to its
-   failures, which check_call_problems() does not read, and a change to
-   MAIN_CALL_PIN made together with the same change to main() and MAIN_CHECKS,
-   such as a check removed from all 3 and its words from the pass line; and an
-   edit that makes the reader pin give more than 1 problem for an error other
-   than those that each_name_control_problems() raises: no finite set of gates
-   holds every such trait or error. An edit that changes a pinned literal, such
-   as MAIN_CALL_PIN, BINDING_PIN_TEXTS or BINDING_PIN_INVENTORY, together with
-   the code that it pins passes; that is a visible change, held by review. The
-   test cannot hold itself against its own edits.
+   narrowed or widened alone fails. The controls that the docstring of
+   control_problems() states hold the calls half of each grid's check of its
+   counts; its cells half rests on review, since no control varies the count of
+   the cells that the grid runs. An edit that changes a helper together with
+   its grid, its oracle and the literal of its count of cells, and an edit that
+   weakens a comparison of a grid's oracle alone, so that it accepts more than
+   the count that it holds, since the real helpers give exactly that count,
+   still rest on review. So does an edit that makes the binding check of the
+   reader pin skip a binding by a trait of it that binding_form_problems() does
+   not vary, such as its line, its text, its place among the targets or names
+   of its statement, the statement that holds it other than a scope, or a
+   nesting of 3 scopes or more, which BINDING_DEPTHS does not hold, since it
+   nests only 2; so does a binding node in a parent that the ast module of the
+   Python that runs the test does not give, or a name node in a target field
+   that TARGET_FIELDS, listed from the language reference since the ast module
+   gives no context for a field, does not name; so does a change to the
+   literals of binding_pin_problems() made together with the same change to the
+   generator; so does a call of a check of main() made through another name, or
+   whose result main() does not add to its failures, which
+   check_call_problems() does not read, and a change to MAIN_CALL_PIN made
+   together with the same change to main() and MAIN_CHECKS, such as a check
+   removed from all 3 and its words from the pass line; and an edit that makes
+   the reader pin give more than 1 problem for an error other than those that
+   each_name_control_problems() raises: no finite set of gates holds every such
+   trait or error. An edit that changes a pinned literal, such as
+   MAIN_CALL_PIN, BINDING_PIN_TEXTS or BINDING_PIN_INVENTORY, together with the
+   code that it pins passes; that is a visible change, held by review. The test
+   cannot hold itself against its own edits.
 5. The residuals of the gate's own guarantee, which its module docstring
    accepts, are unchanged, including how Pages really matches `:name` and a
    splat across `/`, which has not been observed (an inference, made with
@@ -4722,13 +4722,19 @@ def control_problems() -> list[str]:
     copied to failures made 2 times and 0 times, and with head_pin_problems() called 2 times and 0 times, gives exactly
     1 problem of that rule, which names the count, so that each of its 5 rules of exactly 1 time is held in both
     directions; and given this file with its single pass line made not to end with PASS_END, the problem of the pass
-    line rule with the count 1. The rules of the span, which the committed and the 2 built base gates hold, and of
-    capture_problems()'s restore in its finally clause are held by those checks as they run. These controls hold each
-    rule for the names and the sources written above; each_name_control_problems() holds the rules that
-    reader_pin_problems() and layout() state for each name for every such name. The grids above hold the rules of the
-    control helpers. An edit that removes a rule from its check and from this function too, an edit that removes or
-    weakens a control of a check here, other than a rule of a control helper, and an edit that changes a helper together
-    with its grid and its oracle rest on review (residual 4 of the module docstring)."""
+    line rule with the count 1. A problem unless each of the 4 grids above, wanted_grid_problems() with
+    rebound_problems(), place_grid_problems() with exactly() of this function, exact_grid_problems() with
+    exact_problems() and zero_grid() with zero_controls(), run with a stand-in run that calls its stand-in calls 0
+    times, and again with one that calls them 2 times, for each call that the grid expects, gives the grid's own problem
+    of its counts, so that the calls half of each grid's check of its counts is held in both directions. The rules of
+    the span, which the committed and the 2 built base gates hold, and of capture_problems()'s restore in its finally
+    clause are held by those checks as they run. These controls hold each rule for the names and the sources written
+    above; each_name_control_problems() holds the rules that reader_pin_problems() and layout() state for each name for
+    every such name. The grids above hold the rules of the control helpers. An edit that removes a rule from its check
+    and from this function too, an edit that removes or weakens a control of a check here, other than a rule of a
+    control helper, an edit that changes a helper together with its grid, its oracle and the literal of its count of
+    cells, and an edit that weakens a comparison of a grid's oracle alone, so that it accepts more than the count that
+    it holds, rest on review (residual 4 of the module docstring)."""
     space = globals()
     real_pin, real_shared, real_reflowed = pin_value, pin_shared_gate, pin_reflowed_gate
     original_dict = dict
@@ -5218,11 +5224,7 @@ def control_problems() -> list[str]:
     problems.extend(place_grid_problems("exactly() of control_problems()", taking(exactly)))
     problems.extend(exact_grid_problems("exact_problems()", exact_problems))
     zero_grid(problems, zero_controls)
-    # The calls half of each grid's check of its counts, held from outside: each grid runs again with a stand-in run
-    # that calls the stand-in calls of each cell 0 times, and again with one that calls them 2 times, for each call that
-    # the grid expects, and each of these runs must give the grid's own problem of its counts. The cells half of that
-    # check rests on review (residual 4 of the module docstring), since no run from outside a grid can change the
-    # count of the cells that the grid runs.
+    # The controls of the calls half of each grid's check of its counts, which the docstring above states.
     def repeating(run, times: int):
         """A stand-in for run that runs it times times, giving the problems of its last run, or none."""
         def again(*args, **values) -> list[str]:
@@ -5403,8 +5405,7 @@ def chains_of(kinds: tuple, length: int) -> list[list]:
 def zero_grid(problems: list[str], zero_controls) -> None:
     """The grid of zero_controls() of control_problems(), which runs the zero_controls() that it is given and adds its
     problems to problems, the list that zero_controls() adds its own problems to. control_problems() runs it with its
-    zero_controls(), and with stand-ins that call it 0 times and 2 times for each cell, to hold the calls half of its
-    check of its counts."""
+    zero_controls(), and with the stand-ins of the controls that the docstring of control_problems() states."""
     space = globals()
     # The grid of zero_controls(): GATE_BYTES binding PIN_NAME by 0 to 3 statements, and not parsing. With 1 statement
     # each of its 2 controls must run once; otherwise none may run, and it must give exactly 1 problem, which names
@@ -5532,13 +5533,13 @@ def place_grid_problems(what: str, run) -> list[str]:
     """A problem unless the helper that run(name, call, starts, among) runs, giving the problems that it gives, holds
     its rule in every cell of a grid over its stated domain: starts lists of 0 to 3 entries and stand-in calls that give
     0 to 4 problems, each starting with the start of its place, with the start of another place (2 starts swapped) or
-    with no start, with and without a problem that does not start with among before each, which the helper must
-    ignore; and, for each starts list, a stand-in call that raises ValueError and 1 that raises SystemExit. The oracle,
-    written apart from the helper, keeps the problems that start with among and wants no problem if they number exactly
-    as many as starts and the i-th starts with the i-th start, and exactly 1 problem, which names what the call
-    gives, otherwise; for a call that raises, the problem that names the error, and the problem of the count unless
-    starts is empty. A problem unless the grid runs exactly 976 cells, and the stand-in calls are called exactly 976
-    times, a literal written apart from the grid's variables, so that a grid narrowed or widened alone fails."""
+    with no start, with and without a problem that does not start with among before each, which the helper must ignore;
+    and, for each starts list, a stand-in call that raises ValueError and 1 that raises SystemExit. The oracle, written
+    apart from the helper, keeps the problems that start with among and wants no problem if they number exactly as many
+    as starts and the i-th starts with the i-th start, and exactly 1 problem, which names what the call gives,
+    otherwise; for a call that raises, the problem that names the error, and the problem of the count unless starts is
+    empty. A problem unless the grid runs exactly 976 cells, and the stand-in calls are called exactly 976 times, a
+    literal written apart from the grid's variables, so that a grid narrowed or widened alone fails."""
     places = [f"qz {letter}" for letter in "abcdef"]
     among = "qz "
     counts, lengths = range(4), range(5)
@@ -5741,8 +5742,9 @@ def each_name_control_problems(names: tuple[str, ...] | None = None) -> list[str
     exactly 1 statement. A problem unless expect() of this function holds the grid of wanted_grid_problems() and exact()
     of this function the grid of exact_grid_problems(), so that a wrapper that drops what it passes on, or passes it on
     2 times, fails. Each grid holds its count of cells to a literal written apart from its variables, so that a grid
-    narrowed or widened alone fails. An edit that removes or weakens a rule in its check and in this function too, and
-    an edit that changes a helper together with its grid, its oracle and the literal of its count of cells, rest on
+    narrowed or widened alone fails. An edit that removes or weakens a rule in its check and in this function too, an
+    edit that changes a helper together with its grid, its oracle and the literal of its count of cells, and an edit
+    that weakens a comparison of a grid's oracle alone, so that it accepts more than the count that it holds, rest on
     review (residual 4 of the module docstring)."""
     problems: list[str] = []
 
