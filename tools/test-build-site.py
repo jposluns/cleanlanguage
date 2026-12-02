@@ -3537,7 +3537,9 @@ def check_committed_render(failures: list[str]) -> int:
 
 
 # The licence page and the footer signature of baseline 1.16.0, as check_licence_page_and_signature reads them. The
-# signature is held in parts, as the generator holds it.
+# generator holds the signature as 3 whole literals. LICENCE_SIGNATURE holds the second of them whole, then the
+# third, less its closing </a></div> tags, split into 3 adjacent literals around the at sign; it leaves out the
+# first, which opens the tile and the link.
 LICENCE_SIGNATURE = (
     'aria-label="A Jeff at Posluns dot ca project: posluns.ca (opens in a new tab)"><span class="pre">A </span>'
     'jeff<span class="gold">' '@' '</span>posluns<span class="gold">.ca</span><span class="post"> Project</span>'
