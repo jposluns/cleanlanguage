@@ -6,19 +6,22 @@ stdin, and asserts exit 0, empty stderr, and the whole stdout: the exact deny li
 the empty string for a silent allow. The deny texts are written out here in full, apart from the
 guard, so any wording drift fails the comparison. A missing guard fails every behaviour case in
 setUp rather than skipping it, so an absent file cannot read as a green run. Every case is 1 test
-method, so the final count of the run is the number of numbered cases, 153.
+method, so the final count of the run is the number of numbered cases, 176.
 
-Cases 1 to 130 and 138 to 153 are Bash command texts; cases 131 to 136 are payload cases with no
-command text; case 137 reads only .claude/settings.json and checks every hook, under every event
-and matcher, whose definition names helper_conventions_guard: exactly 1 must, as the Bash entry.
-The accepted over-denies and under-denies of the guard's docstring are pinned here by case number,
-so a change to a pattern that moves one of them fails a named case.
+Cases 1 to 130 and 138 to 176 are Bash command texts; cases 171 to 175 also hold the guard's whole
+run, start included, under TIME_BOUND seconds on long adversarial texts. Cases 131 to 136 are
+payload cases with no command text; case 137 reads only .claude/settings.json and checks every
+hook, under every event and matcher, whose definition names helper_conventions_guard: exactly 1
+must, as the Bash entry. Representative examples of each accepted over-deny class and under-deny
+category of the guard's docstring are pinned here by case number, so a change to a pattern that
+moves a pinned example fails a named case; the docstring's scope limits are not tested here.
 
 Usage: python3 -I tools/test-helper-conventions-guard.py
 """
 import json
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -30,6 +33,7 @@ REGISTERED_COMMAND = ("python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/"
                       "helper_conventions_guard.py\"")
 GUARD_NAME = "helper_conventions_guard"
 TIMEOUT = 30
+TIME_BOUND = 1.0
 
 
 def deny_line(reason, banner):
@@ -99,7 +103,7 @@ GIT_DIFF = "g" + "it " + "diff"
 
 # (number, Bash command text, expected stdout), in case order.
 COMMAND_CASES = [
-    # The 4 recorded near misses, plus the v343d2 checker's own disclosed slip.
+    # The 4 recorded near misses, plus a slip that an earlier checker disclosed in its own run.
     (1, "python3 -I -B pristine/ctx/probes/p323r7-d3probe.py", V2),
     (2, "diff -u unfixed.py tree.py", V4),
     (3, "python3 -I -c \"from pathlib import Path; Path('dist/edit-scripts/bundles/v325-d3hc-repro.py').write_text(Path('dist/edit-scripts/bundles/v325-d3hb-repro.py').read_text().replace('d3hb', 'd3hc'))\"", V3),
@@ -203,7 +207,7 @@ COMMAND_CASES = [
     (96, "cp /opt/cleanlanguage/tmp/x.py dist/edit-scripts/bundles/x.py", ALLOW),
     (97, "timeout --signal KILL 5 diff -u a b", ALLOW),
     (98, "diff --brx a b", ALLOW),
-    # Redirect spellings, /dev and /proc targets, the form order, and the live-check commands.
+    # Redirect spellings, /dev and /proc targets, and the form order (form 3 before form 4).
     (99, "diff -u a b &> /opt/cleanlanguage/tmp/x.diff", ALLOW),
     (100, "diff -u a b &>> /opt/cleanlanguage/tmp/x.diff", ALLOW),
     (101, "diff -u a b > /opt/cleanlanguage/tmp/x.diff 2>&1", ALLOW),
@@ -223,18 +227,23 @@ COMMAND_CASES = [
     (115, "diff -u a b > /proc/self/fd/1", V4),
     (116, "diff -u a b > devnotes.diff", ALLOW),
     (117, "diff -u a b > dist/edit-scripts/bundles/x.diff", V3),
+    # The boundary with the vendored cnsdif guard: a git diff allows here, a standalone diff denies.
     (118, GIT_DIFF, ALLOW),
     (119, "diff -u val341f1/base.py val341f1/head.py", V4),
     (120, "diff -u val341f1/*.py head.py", V4),
+    # A redirect to a relative file, and the commands of the live check.
     (121, "diff -u a b > x.diff", ALLOW),
     (122, "grep -n ERROR /opt/cleanlanguage/tmp/dispatch-nonexistent.out", V1),
     (123, "python3 pristine/nonexistent.py", V2),
     (124, "echo x > dist/edit-scripts/bundles/live-check-denied.tmp", V3),
     (125, "diff -u /dev/null /dev/null", V4),
     (126, "diff -u /dev/null /dev/null > /opt/cleanlanguage/tmp/live-343.diff", ALLOW),
+    # The capture-shaped-word over-deny in a here-document body.
     (127, "cat <<EOF > notes.txt\ngrep x /opt/cleanlanguage/tmp/dispatch-a.out\nEOF", V1),
+    # The unlisted-word under-deny: tail reads a capture's line 1.
     (128, "tail -n +1 /opt/cleanlanguage/tmp/dispatch-a.out", ALLOW),
     (129, "tail /opt/cleanlanguage/tmp/dispatch-a.out", ALLOW),
+    # An interpreter's + option word that holds an expansion.
     (130, "bash +$X pristine/run.sh", V2),
     # The normalization: the leading // collapses, so the exact feed holds.
     (138, "tail -n +2 //opt/cleanlanguage/tmp/dispatch-x.out | grep -n X", ALLOW),
@@ -266,6 +275,44 @@ COMMAND_CASES = [
     (152, "diff -u --label=x\\>y a b", ALLOW),
     # The option-spelling under-deny, a quoted operand: an exempting option word inside it.
     (153, "diff -u \"x -q y\" b", ALLOW),
+    # The unrun-pristine-word over-deny: a segment head that the split opens inside a quoted
+    # string (the python3 -I -c shutil copy-out included), and a quoted string after an option
+    # word holding c.
+    (154, "python3 -I -c \"import shutil; shutil.copyfile('pristine/a.py', 'work/a.py')\"", V2),
+    (155, "grep -n \"x;pristine/a\" notes.txt", V2),
+    (156, "echo \"see (pristine/run.sh)\"", V2),
+    (157, "grep -c 'pristine/run.sh' notes", V2),
+    # Copy-out spellings that allow: the pristine path is no segment head and follows no quote.
+    (158, "cp pristine/a.py work/a.py", ALLOW),
+    (159, "python3 -I -c \"import shutil; src = 'pristine/a.py'; shutil.copyfile(src, 'work/a.py')\"", ALLOW),
+    # The pristine component boundary: pristine/ starts the word or follows a / or an =.
+    (160, "python3 not+pristine/run.py", ALLOW),
+    (161, "python3 data@pristine/run.py", ALLOW),
+    (162, "node --require=pristine/a.js", V2),
+    (163, "python3 x/pristine/run.py", V2),
+    # The bundles-text over-deny's tee and awk members.
+    (164, "grep -n tee dist/edit-scripts/bundles/x.md", V3),
+    (165, "echo awk write_text dist/edit-scripts/bundles/x", V3),
+    # The expansion under-deny's quote removal on a guarded word.
+    (166, "\\diff -u a b", ALLOW),
+    (167, "'diff' -u a b", ALLOW),
+    (168, "grep x /opt/cleanlanguage/tmp/dispatch-\"a\".out", ALLOW),
+    # OPTS: a value-taking option word may still stand before the pristine word.
+    (169, "python3 -W pristine/p.py", V2),
+    (170, "python3 -W -W x pristine/p.py", V2),
+    # Cases 171 to 175 are in TIMED_CASES. The console-diff over-deny: a segment head that the split
+    # opens inside a quoted string.
+    (176, "grep -n \"x; diff a\" notes.txt", V4),
+]
+
+# (number, Bash command text, expected stdout): long adversarial texts whose whole guard run, start
+# included, must end under TIME_BOUND seconds; each pattern part they reach is linear.
+TIMED_CASES = [
+    (171, "python3" + " -W" * 200 + " x; diff -u a b", V4),
+    (172, "diff -" + "q" * 20000 + "1 a b", V4),
+    (173, "echo -" + "c" * 20000 + "1 x", ALLOW),
+    (174, "sh -c '" + " " * 20000 + "x'", ALLOW),
+    (175, "diff a b" + " >" * 20000 + " /dev/null", V4),
 ]
 
 # (number, raw stdin, expected stdout): payload cases with no command text.
@@ -308,8 +355,19 @@ def add_case(number, stdin, expected):
     setattr(Behaviour, test.__name__, test)
 
 
+def add_timed_case(number, command, expected):
+    def test(self):
+        start = time.monotonic()
+        self.check(bash_payload(command), expected)
+        self.assertLess(time.monotonic() - start, TIME_BOUND)
+    test.__name__ = "test_case_{:03d}".format(number)
+    setattr(Behaviour, test.__name__, test)
+
+
 for _number, _command, _expected in COMMAND_CASES:
     add_case(_number, bash_payload(_command), _expected)
+for _number, _command, _expected in TIMED_CASES:
+    add_timed_case(_number, _command, _expected)
 for _number, _stdin, _expected in PAYLOAD_CASES:
     add_case(_number, _stdin, _expected)
 

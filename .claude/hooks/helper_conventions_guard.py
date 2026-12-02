@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""Deny Bash commands whose text matches one of 4 helper-convention patterns.
+r"""Deny Bash commands whose text matches 1 of 4 helper-convention patterns.
 
 Claude Code runs this script as a PreToolUse hook that .claude/settings.json registers for Bash,
 with python3 -I and a 10-second timeout. It reads only the hook payload from stdin, rejects any
@@ -42,7 +42,9 @@ command text is echoed into them.
 
 Normalization and the lexical split: each run of / is collapsed to 1 and each /./ to /, then the
 text is split with SPLIT between ||, &&, ;, newline, (, a backquote, $(, an & that is not part of
-&> or >&, and a | that is not the | of >|. Quotes are not honoured, by design.
+&> or >&, and a | that is not the | of >|. Quotes are not honoured, by design: a split token
+inside a quoted string or a here-document cuts the text there too, and no backslash or quote is
+removed from a word.
 
 The patterns, exactly as the code below holds them:
 
@@ -50,89 +52,120 @@ The patterns, exactly as the code below holds them:
   FEED matches it, its feed word starts with /opt/cleanlanguage/tmp/, the feed word's basename
   fullmatches CAP, and the rest after the | holds no CAP word;
 - form 2: INTERP + OPTS + whitespace + PWORD anywhere in the text; or a segment whose command
-  word, after NAME=VALUE words, matches PWORD; or BODY, an optional ./, then PWORD in a segment;
-- form 3: a > or >> (>| included) followed by a word holding BUN, anywhere in the text; or a
+  word, after NAME=VALUE words, matches PWORD; or BODY, an optional ./, then PWORD in a segment.
+  PWORD is an optional quote, then a word in which pristine/ starts the word or follows a / or
+  an =, so the path holds a component named exactly pristine (not+pristine/ and data@pristine/
+  do not match; cases 160 to 163). OPTS reads each option word in 1 way: a sign and letters
+  ending in W, X, o or O (VOPT) may take the next word as its value unless that word is a sign
+  and more characters; any other word of a sign and more characters is an option word without a
+  value (cases 35, 169, and 170);
+- form 3: a > or >> (>| included) followed by a word holding BUN (BUNREDIR), anywhere in the
+  text; or a
   segment holding the word tee and BUN; or a segment holding the word sed or perl, BUN, and an
   option word matching \s(?:-[A-Za-z]*i\S*|--in-place\S*)(?:\s|$); or a text holding an INTERP
   or awk word, BUN, and a WRITE token;
-- form 4: in a segment, DIFFSTART matches and DIFFEXEMPT does not match from the start of that
-  match (the segment start, or the option word before the quote) to the end of the segment.
+- form 4: in a segment, DIFFSTART matches and exempt() finds no exempting token from the start of
+  that match (the segment start, or the option word before the quote) to the end of the segment:
+  no DIFFOPT option word, and no stdout redirect that redirect_exempts() accepts.
 
-dist/ is untracked (.gitignore ignores it), so dist/edit-scripts/bundles/ exists only in a working
-checkout; the guard matches the path textually whether or not it exists.
+Running time: the guard has no timer of its own. No pattern holds an ambiguous quantifier, nested
+or adjacent, and the 4 searches that a regex engine would restart at many positions run as 1-pass
+scans that give the same answer: has_cap() for CAP, interp_pword() for INTERP + OPTS +
+whitespace + PWORD, bundles_redirect() for BUNREDIR, and redirect_exempts() for the form 4
+redirect exemption. The time of a verdict therefore grows linearly with the length of the command
+text; case 171 holds a command of 200 option words to a 1-second bound, and cases 172 to 175 do
+the same for a long option word, a long run of spaces, and a long run of redirects. What happens
+when the hook passes its timeout is stated in the scope limits below.
 
-Accepted gaps: the guard is a purely lexical check over the Bash command string, in sessions that
-load this checkout's .claude/settings.json; it reads no file, reads no payload member besides
-tool_name and tool_input.command, and runs nothing; it denies a command whose text matches one of
-the stated patterns and passes every other text silently, whatever bash would do with it.
-Over-denies it accepts, stated by class, each class pinned by a test case; the examples in each
-class illustrate it and do not exhaust it: the capture-shaped-word over-deny, a capture-shaped word
-(text holding dispatch-, then characters other than space, quote, /, ;, |, &, <, >, and parentheses,
-then .out at a word boundary or *) and a reader word in one text, outside the exact feed, for
-example a find piped to grep -c that names dispatch-*, grep -c dispatch-x.out on another file,
-command -v cat on a capture, or a message or here-document body that names both (cases 23, 85, 86,
-and 127; the feed exemption is the exact unquoted text tail -n +2 <W> | <rest>, so a double-quoted
-feed path also denies). The unrun-pristine-word over-deny, an interpreter word, its option words,
-then a pristine word that is not run, for example sh -n pristine/run.sh (case 87). The bundles-text
-over-deny, a bundles path after > anywhere in the text, quoted strings included, and a write token
-with an interpreter word anywhere, for example echo 'see > dist/edit-scripts/bundles/x' | wc -c, or
-grep -n write_text on a bundles file beside python3 -V, and a segment holding the word sed or perl
-anywhere, a search operand included, the bundles sequence, and a single-dash option word whose
-letters reach an i (such as -ri or -Mstrict), or --in-place, with no in-place edit, for example perl
--Mstrict -ne 'print if /x/' dist/edit-scripts/bundles/x.md or grep -ri perl
-dist/edit-scripts/bundles/ (cases 90, 91, 142, and 143). The console-diff over-deny, diff at a
-segment start whose segment holds no stdout redirect to a file outside /dev and /proc and no brief,
-help, or version option, for example diff -u a b | wc -l or diff a b > /dev/null, and a quoted
-string that begins with the word diff and a space, right after an option word holding c or S, for
-example grep -c "diff a" x (cases 88, 114, and 139). Each deny text names the sanctioned spelling
-(feed from tail -n +2, copy out of pristine, the Write tool, redirect diff output to a file), so a
-routine caught by any of these 4 over-denies has a 1-step legitimate rewrite. Under-denies it
-accepts, stated by category, each category pinned by a case; the examples in each category
-illustrate it and do not exhaust it: the expansion under-deny, an expansion that supplies the
-guarded literal itself, so that the text never holds it, an alias, shell function, eval, encoding
-such as base64, or a program that composes the path through its own file API included (grep x
-"$CAP", case 92; P=pristine/a.py; python3 $P, a variable set in an earlier segment and used later,
-case 93). The name-or-position under-deny, a name or position outside the patterns: a capture
-renamed without .out (case 94), a relative path after cd (cases 140 and 141), .., a symbolic or hard
-link, or a pristine script fed by a < redirect, which no form 2 branch reads. The unlisted-word
-under-deny, a word outside the word lists: readers other than the 6 (tail -n +1 and bare tail on a
-capture, cases 128 and 129, unless tail is added, the tail-reader parameter), python3 -m (case 95),
-the dot builtin, cp and mv into the bundles folder (case 96, the copy-into-bundles default), the
-write indicators .writelines(, os.replace(, os.rename(, os.symlink(, and os.link(, which the form 3
-write tokens do not match, and a diff behind a brace group or a wrapper word outside form 4's
-wrapper list, which hides the diff from the segment start. The option-spelling under-deny, an option
-spelling the patterns do not list: timeout --signal KILL 5 diff -u a b (case 97), diff --brx a b
-(case 98, the --br prefix exemption), and an exempting token that form 4 lets in through one of 4
-mechanisms, each shown by examples that do not exhaust it: the match scope, since the exemption is
-searched from the match's start, never from the diff word, so a listed wrapper's own -v before the
-diff word exempts (timeout -v 5 diff -u a b, case 144; env -v diff -u a b, case 145); the
-single-character lookbehind, which bars only 2 to 9, & and > before a >, so a > that redirects no
-stdout yet follows another character exempts, for example a > after a file descriptor whose last
-digit is 0 or 1 (diff -u a b 0> /opt/cleanlanguage/tmp/x, case 147; diff -u a b 10>
-/opt/cleanlanguage/tmp/x, case 148; 11> and 21> alike), the read-write <> (diff -u a b <> x, case
-150), a named descriptor {fd}> (diff -u a b {fd}> x, case 151), or a backslash-escaped > (diff -u
---label=x\>y a b, case 152); the lexical split, which can cut a redirect's target away so that the >
-stands at its segment end, where the /dev and /proc lookahead sees no target, for example a process
-substitution (diff -u a b > >(cat), case 149), a $( substitution, or a backquote; and a quoted
-operand, which the lexical scan does not honour, so a > inside it (diff -u 'a>b' c, case 146) or an
-exempting option word inside it (diff -u "x -q y" b, case 153) exempts. The non-Bash-tool
-under-deny, tools that are not Bash (the Read, Grep, and Glob tools can read a capture without a
-Bash command; case 135), a script written now and run later, and an awk -f or other on-disk program
-whose guarded writes are never named in the command text. Scope limits, not pattern gaps: a diff
-redirected to a file and then printed by a second command (diff -u a b > x.diff; cat x.diff) passes
-form 4 and lands the diff in the tool result; dist/ is untracked (.gitignore ignores it), so the
-folder exists only in a working checkout and the guard matches its path textually; the guard covers
-only Bash calls in sessions that load this checkout's .claude/settings.json, not other checkouts,
-other repositories, or non-Claude worker families; whether it covers an in-session helper rests on
-the assumption that the helper's Bash calls run this checkout's PreToolUse hooks, confirmed or
-refuted by the recorded helper observation in the change's verification notes; a session that can
-edit the guard or .claude/settings.json can disarm it, and the edit shows in review only once
-committed; an untracked settings file such as .claude/settings.local.json, which .gitignore ignores,
-or a user settings file outside the checkout, never shows in review, and nothing in this repository
-tests whether such a file can disable or override this hook; and before main() runs, if python3 -I
-cannot open the script it exits 2, which blocks every Bash call, while a start failure or a failure
-while writing the verdict that ends with a status other than 0 or 2 is a non-blocking error that
-lets the command through.
+Accepted gaps of the lexical check, stated by mechanism. Over-denies it accepts, stated by class,
+each class pinned by representative test cases; the examples in each class illustrate it and do
+not exhaust it: the capture-shaped-word over-deny, a capture-shaped word (text holding dispatch-,
+then characters other than space, quote, /, ;, |, &, <, >, and parentheses, then .out at a word
+boundary or *) and a reader word in the same text, outside the exact feed, for example a find
+piped to grep -c that names dispatch-*, grep -c dispatch-x.out on another file, command -v cat on
+a capture, or a message or here-document body that names both (cases 23, 85, 86, and 127; the feed
+exemption is the exact unquoted text tail -n +2 <W> | <rest>, so a double-quoted feed path also
+denies). The unrun-pristine-word over-deny, a pristine word that is not run, in any of 3
+positions: after an interpreter word and its option words, for example sh -n pristine/run.sh
+(case 87); at the head of a lexical segment that the split opens inside a quoted string or a
+here-document, at a (, ;, newline, or other split token, for example the copy-out python3 -I -c
+"import shutil; shutil.copyfile('pristine/a.py', 'work/a.py')", grep -n "x;pristine/a" notes.txt,
+or echo "see (pristine/run.sh)" (cases 154, 155, and 156); and in a quoted string right after an
+option word holding c or S, for example grep -c 'pristine/run.sh' notes (case 157). The split
+over-deny stays because a guard that skipped quoted text would let bash -c "x; pristine/run.sh"
+through; a copy out of pristine allows when its pristine path stands in none of these positions,
+for example cp pristine/a.py work/a.py (case 158) or python3 -I -c "import shutil; src =
+'pristine/a.py'; shutil.copyfile(src, 'work/a.py')" (case 159). The bundles-text over-deny, a
+bundles path after > anywhere in the text, quoted strings included, for example echo 'see >
+dist/edit-scripts/bundles/x' | wc -c (case 91); a write token with an interpreter or awk word
+anywhere in the text, for example grep -n write_text on a bundles file beside python3 -V, or echo
+awk write_text dist/edit-scripts/bundles/x (cases 90 and 165); a segment holding the word tee
+anywhere, a search operand included, and the bundles sequence, for example grep -n tee
+dist/edit-scripts/bundles/x.md (case 164); and a segment holding the word sed or perl anywhere, a
+search operand included, the bundles sequence, and a single-dash option word whose letters reach
+an i (such as -ri or -Mstrict), or --in-place, with no in-place edit, for example perl -Mstrict -ne
+'print if /x/' dist/edit-scripts/bundles/x.md or grep -ri perl dist/edit-scripts/bundles/ (cases
+142 and 143). The console-diff over-deny, diff at a segment start, a segment that the split opens
+inside a quoted string included, whose segment holds no stdout redirect to a file outside /dev and
+/proc and no brief, help, or version option, for example diff -u a b | wc -l, diff a b >
+/dev/null, or grep -n "x; diff a" notes.txt, and a quoted string that begins with the word diff
+and a space, right after an option word holding c or S, for example grep -c "diff a" x (cases 88,
+114, 139, and 176). Each deny text names the sanctioned spelling (feed from tail -n +2, copy out of
+pristine, the Write tool, redirect diff output to a file), so a routine caught by any of these 4
+over-denies has a 1-step legitimate rewrite. Under-denies it accepts, stated by category, each
+category pinned by representative cases; the examples in each category illustrate it and do not
+exhaust it: the expansion under-deny, an expansion that supplies the guarded literal itself, so
+that the text never holds it, an alias, shell function, eval, encoding such as base64, or a
+program that composes the path through its own file API included (grep x "$CAP", case 92;
+P=pristine/a.py; python3 $P, a variable set in an earlier segment and used later, case 93), a
+variable that supplies the part of a path before pristine/, such as python3 ${D}pristine/a.py, and
+quote removal on a guarded word, a backslash or quotes inside or around it that bash removes
+before it runs the word (\diff -u a b, case 166; 'diff' -u a b, case 167; grep x
+/opt/cleanlanguage/tmp/dispatch-"a".out, case 168). The name-or-position under-deny, a name or
+position outside the patterns: a capture renamed without .out (case 94), a relative path after cd
+(cases 140 and 141), .., a symbolic or hard link, or a pristine script fed by a < redirect, which
+no form 2 branch reads. The unlisted-word under-deny, a word outside the word lists: readers other
+than the 6 (tail -n +1 and bare tail on a capture, cases 128 and 129, unless tail is added to the
+reader list), python3 -m (case 95), the dot builtin, cp and mv into the bundles folder (case 96),
+the write indicators .writelines(, os.replace(, os.rename(, os.symlink(, and os.link(, which the
+form 3 write tokens do not match, and a diff behind a brace group or a wrapper word outside form
+4's wrapper list, which hides the diff from the segment start. The option-spelling under-deny, an
+option spelling the patterns do not list: timeout --signal KILL 5 diff -u a b (case 97), diff
+--brx a b (case 98, the --br prefix exemption), and an exempting token that form 4 lets in through
+1 of 4 mechanisms, each shown by examples that do not exhaust it: the match scope, since the
+exemption is searched from the match's start, never from the diff word, so a listed wrapper's own
+-v before the diff word exempts (timeout -v 5 diff -u a b, case 144; env -v diff -u a b, case
+145); the single-character lookbehind, which bars only 2 to 9, & and > before a >, so a > that
+redirects no stdout yet follows another character exempts, for example a > after a file
+descriptor whose last digit is 0 or 1 (diff -u a b 0> /opt/cleanlanguage/tmp/x, case 147; diff -u
+a b 10> /opt/cleanlanguage/tmp/x, case 148; 11> and 21> alike), the read-write <> (diff -u a b <>
+x, case 150), a named descriptor {fd}> (diff -u a b {fd}> x, case 151), or a backslash-escaped >
+(diff -u --label=x\>y a b, case 152); the lexical split, which can cut a redirect's target away so
+that the > stands at its segment end, where the /dev and /proc check sees no target, for example a
+process substitution (diff -u a b > >(cat), case 149), a $( substitution, or a backquote; and a
+quoted operand, which the lexical scan does not honour, so a > inside it (diff -u 'a>b' c, case
+146) or an exempting option word inside it (diff -u "x -q y" b, case 153) exempts. The
+non-Bash-tool under-deny, tools that are not Bash (the Read, Grep, and Glob tools can read a
+capture without a Bash command; case 135), a script written now and run later, and an awk -f or
+other on-disk program whose guarded writes are never named in the command text. Scope limits, not
+pattern gaps, none of them tested by the case table: a diff redirected to a file and then printed
+by a second command (diff -u a b > x.diff; cat x.diff) passes form 4 and lands the diff in the
+tool result; dist/ is untracked (.gitignore ignores it), so the folder exists only in a working
+checkout and the guard matches its path textually; the guard covers only Bash calls in sessions
+that load this checkout's .claude/settings.json, not other checkouts, other repositories, or
+non-Claude worker families; whether it covers an in-session helper rests on the assumption that
+the helper's Bash calls run this checkout's PreToolUse hooks, confirmed or refuted by the recorded
+helper observation in the change's verification notes; a session that can edit the guard or
+.claude/settings.json can disarm it, and the edit shows in review only once committed; an
+untracked settings file such as .claude/settings.local.json, which .gitignore ignores, or a user
+settings file outside the checkout, never shows in review, and nothing in this repository tests
+whether such a file can disable or override this hook; before main() runs, if python3 -I cannot
+open the script it exits 2, which blocks every Bash call, while a start failure or a failure while
+writing the verdict that ends with a status other than 0 or 2 is a non-blocking error that lets
+the command through; and the tests do not show what Claude Code does with the call when the hook
+passes its 10-second timeout: if Claude Code treats a timeout like a non-blocking error, the
+command runs, so a timeout is a possible fail-open path, which the guard's linear running time
+makes unlikely but does not rule out.
 
 Tests: tools/test-helper-conventions-guard.py, run by tools/run_all_checks.sh and the
 orchestration-registry workflow.
@@ -145,18 +178,24 @@ CAP = r"dispatch-[^\s'\"/;|&<>()]*(?:\.out\b|\*)"
 READER = r"(?<![\w.-])(?:grep|cat|head|sed|awk|less)(?![\w.-])"
 FEED = re.compile(r"^\s*tail -n \+2 (\S+) \| (.*)$", re.S)
 INTERP = r"(?<![\w.-])(?:python[0-9.]*|bash|sh|dash|zsh|ksh|perl|ruby|node|source)(?![\w.-])"
-OPTS = r"(?:\s+(?:[-+][A-Za-z]*[WXoO]\s+\S+|[-+]\S+))*"
-PWORD = r"['\"]?[^\s'\"]*(?<![\w.-])pristine/[^\s'\"]*"
-BODY = r"\s-[A-Za-z]*[cS][A-Za-z]*\s+['\"]\s*"
+VOPT = r"[-+][A-Za-z]*[WXoO](?!\S)"
+OPTS = r"(?:\s+(?:" + VOPT + r"(?:\s+(?![-+]\S)\S+)?|(?!" + VOPT + r")[-+]\S+))*"
+PWORD = r"['\"]?(?:[^\s'\"]*[/=])?pristine/[^\s'\"]*"
+BODY = r"\s-(?=[A-Za-z]*[cS])[A-Za-z]*\s+['\"]\s*"
 BUN = r"edit-scripts/bundles/"
 WRITE = r"(?:write_text|write_bytes|(?<![\w.])open\s*\(|\.write\s*\(|shutil\.|copyfile|printf?\s*>)"
 WRAP = r"(?:(?:env|nice|nohup|stdbuf|timeout|command|time|exec|xargs|sudo)(?:\s+(?:-\S+|[0-9][\w.]*|\w+=\S*))*\s+)"
 DIFFSTART = re.compile(
-    r"(?:^|" + BODY + r")\s*(?:\w+=\S*\s+)*" + WRAP + r"*(?:\S*/)?diff(?:\s|$)")
-DIFFEXEMPT = re.compile(
-    r"(?:\s-[A-Za-z]*q[A-Za-z]*(?:\s|$)|\s--br\w*|\s--help|\s--version|\s-v(?:\s|$)"
-    r"|(?:(?<![2-9&>])>{1,2}|&>{1,2})(?!&)"
-    r"(?![\s'\"|>]*/(?:dev|proc)(?:/|['\"\s]|$)))")
+    r"(?:^\s*|" + BODY + r")(?:\w+=\S*\s+)*" + WRAP + r"*(?:\S*/)?diff(?:\s|$)")
+DIFFOPT = re.compile(
+    r"\s-(?=[A-Za-z]*q)[A-Za-z]*(?:\s|$)|\s--br\w*|\s--help|\s--version|\s-v(?:\s|$)")
+BUNREDIR = r">{1,2}\|?\s*['\"]?[^\s'\"]*" + BUN
+CAPRUN = re.compile(r"[^\s'\"/;|&<>()]+")
+CAPTAIL = re.compile(r"\.out\b|\*")
+WORD = re.compile(r"\S+")
+BUNRUN = re.compile(r"[^\s'\"]+")
+RUN = re.compile(r"[\s'\"|>]+")
+DEVPROC = re.compile(r"/(?:dev|proc)(?:/|['\"\s]|$)")
 SPLIT = r"\|\||&&|(?<![>&])&(?![>&])|(?<!>)\||[;\n(`]|\$\("
 
 V1_REASON = (
@@ -245,18 +284,117 @@ def segments(m):
     return re.split(SPLIT, m)
 
 
+def redirect_exempts(t):
+    """True if t holds a stdout redirect whose target does not start with /dev or /proc.
+
+    A redirect is a > or >> that follows no 2 to 9, & or > (or starts t), or an &> or &>>, and is
+    not followed by &; its target is the text after the run of spaces, quotes, | and > characters
+    that follows it. Each redirect is tried with 1 and with 2 > characters. The run ends come from
+    1 pass of RUN, so the scan is linear in the length of t.
+    """
+    end = list(range(len(t) + 1))
+    for r in RUN.finditer(t):
+        for i in range(r.start(), r.end()):
+            end[i] = r.end()
+    for p, c in enumerate(t):
+        if c == ">" and (p == 0 or t[p - 1] not in "23456789&>"):
+            start = p
+        elif c == "&" and t[p + 1:p + 2] == ">":
+            start = p + 1
+        else:
+            continue
+        for width in (1, 2):
+            e = start + width
+            if t[start:e] != ">" * width or t[e:e + 1] == "&":
+                continue
+            if not DEVPROC.match(t, end[e]):
+                return True
+    return False
+
+
+def exempt(t):
+    """True if t holds a form 4 exempting option word or stdout redirect."""
+    return bool(DIFFOPT.search(t)) or redirect_exempts(t)
+
+
+def has_cap(t):
+    """True if t holds a CAP match: the same answer as re.search(CAP, t), in 1 pass.
+
+    Every CAP match lies in 1 run of CAP's word characters, and a later dispatch- in a run can
+    reach only part of what the first can, so only the first dispatch- of each run is tried.
+    """
+    for r in CAPRUN.finditer(t):
+        i = t.find("dispatch-", r.start(), r.end())
+        if i >= 0 and CAPTAIL.search(t, i + len("dispatch-"), r.end()):
+            return True
+    return False
+
+
+def interp_pword(m):
+    """The same answer as re.search(INTERP + OPTS + r"\\s+" + PWORD, m), each word tried once.
+
+    OPTS needs whitespace after INTERP, so only an INTERP match that ends a word counts. From the
+    next word, PWORD is tried at each word that OPTS can reach: after an option word, and after
+    the value word that a VOPT word may take.
+    """
+    words = [(w.start(), w.group()) for w in WORD.finditer(m)]
+    ends = {start + len(word): k for k, (start, word) in enumerate(words)}
+    todo = [ends[i.end()] + 1 for i in re.finditer(INTERP, m) if i.end() in ends]
+    seen = set()
+    while todo:
+        j = todo.pop()
+        if j >= len(words) or j in seen:
+            continue
+        seen.add(j)
+        start, word = words[j]
+        if re.match(PWORD, m[start:start + len(word)]):
+            return True
+        if re.fullmatch(VOPT, word):
+            todo.append(j + 1)
+            if j + 1 < len(words) and not re.match(r"[-+]\S", words[j + 1][1]):
+                todo.append(j + 2)
+        elif re.match(r"[-+]\S", word):
+            todo.append(j + 1)
+    return False
+
+
+def bundles_redirect(m):
+    """The same answer as re.search(BUNREDIR, m), with each run of word characters tried once.
+
+    A match is a word of characters other than whitespace and quotes that holds BUN, after a >
+    inside that word before BUN, or after a > that precedes the word by an optional |, any
+    whitespace and an optional quote.
+    """
+    for r in BUNRUN.finditer(m):
+        last = m.rfind(BUN, r.start(), r.end())
+        if last < 0:
+            continue
+        if ">" in m[r.start():last]:
+            return True
+        k = r.start()
+        if k and m[k - 1] in "'\"":
+            k -= 1
+        while k and m[k - 1].isspace():
+            k -= 1
+        if k and m[k - 1] == "|":
+            k -= 1
+        if k and m[k - 1] == ">":
+            return True
+    return False
+
+
 def form(command):
     """The VERDICTS key of the first form whose pattern the command text matches, or None."""
     m = normalize(command)
     # Form 1: a capture-shaped word and a reader word, outside the exact feed.
-    if re.search(CAP, m) and re.search(READER, m):
+    if has_cap(m) and re.search(READER, m):
         f = FEED.match(m)
         if not (f and f.group(1).startswith("/opt/cleanlanguage/tmp/")
                 and re.fullmatch(CAP, f.group(1).split("/")[-1])
-                and not re.search(CAP, f.group(2))):
+                and not has_cap(f.group(2))):
             return "V1"
     # Form 2: a pristine word after an interpreter, as a command word, or after a body quote.
-    if re.search(INTERP + OPTS + r"\s+" + PWORD, m):
+    if interp_pword(m):
         return "V2"
     for s in segments(m):
         if (re.match(r"\s*(?:\w+=\S*\s+)*(?!\w+=)" + PWORD, s)
@@ -264,7 +402,7 @@ def form(command):
             return "V2"
     # Form 3: the bundles sequence after >, beside tee, beside sed or perl with an i option, or
     # with an interpreter or awk word and a write token.
-    if re.search(r">{1,2}\|?\s*['\"]?[^\s'\"]*" + BUN, m):
+    if bundles_redirect(m):
         return "V3"
     for s in segments(m):
         if re.search(r"(?<![\w.-])tee(?![\w.-])", s) and BUN in s:
@@ -278,7 +416,7 @@ def form(command):
     # Form 4: a diff word at a segment start, or after a body quote, with no exemption.
     for s in segments(m):
         d = DIFFSTART.search(s)
-        if d and not DIFFEXEMPT.search(s[d.start():]):
+        if d and not exempt(s[d.start():]):
             return "V4"
     return None
 
