@@ -251,6 +251,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SCANNED = (
     ".aiqt/config.md",
     ".claude/hooks/ask_mode_guard.py",
+    ".claude/hooks/helper_conventions_guard.py",
     ".github/workflows/agent-plugin-manifest.yml",
     ".github/workflows/ci-status-test.yml",
     ".github/workflows/install-page.yml",
@@ -280,6 +281,7 @@ SCANNED = (
     "tools/orch_doctor.py",
     "tools/test-ask-mode-guard.py",
     "tools/test-check-flow-mode.py",
+    "tools/test-helper-conventions-guard.py",
     "tools/test-orch-enumerate-backlog.py",
     "tools/test-orch-migrate-todo.py",
     "tools/test-orch-stage1-hooks.py",

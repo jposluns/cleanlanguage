@@ -1,0 +1,24 @@
+Add a lexical Bash guard for 4 helper conventions (#9999)
+
+Add .claude/hooks/helper_conventions_guard.py, a PreToolUse hook that
+.claude/settings.json registers for Bash with python3 -I and a timeout
+of 10 seconds. It denies a Bash command whose text matches one of 4
+stated patterns (a dispatch capture read without the tail -n +2 feed, a
+pristine script run in place, a Bash write into
+dist/edit-scripts/bundles/, and a diff that reaches the console) and
+passes every other text silently. A malformed payload or an internal
+error denies, fail closed. The console-diff form covers a gap of the
+vendored cnsdif rule, which covers git producers only; the vendored
+hook is unchanged.
+
+The guard's docstring and the new .aiqt/config.md paragraph state the
+the 4 accepted over-deny classes and the 5 under-deny categories
+that .aiqt/config.md lists
+by mechanism, with examples, each pinned by a test case. The examples
+illustrate each class and do not exhaust it.
+
+Add tools/test-helper-conventions-guard.py (153 cases, each compared
+with the whole verdict) and wire it into tools/run_all_checks.sh and
+the orchestration-registry workflow, re-record the run_all_checks.sh
+digest in tools/test-run-all-checks.py, and add both new files to
+SCANNED in tools/test-no-qa-labels.py.

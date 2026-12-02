@@ -347,6 +347,94 @@ declares no `mode` record, `orch_ask_guard` allows every question and, when it c
 repository and read a usable registry, tries to append a fail-open audit event, an append that is
 best effort.
 
+The repository's second PreToolUse hook, `.claude/hooks/helper_conventions_guard.py`, is
+registered in `.claude/settings.json` for the Bash matcher with `python3 -I` and a timeout of 10
+seconds. It enforces 4 helper conventions by matching the Bash command text: a dispatch capture's
+line 1 is withheld from direct reads (allowed alternative: feed the capture from `tail -n +2`); a
+pristine copy is never executed in place (allowed alternative: copy the script out of pristine
+before you run it); bundle files under `dist/edit-scripts/bundles/` are authored only with the
+Write tool (allowed alternative: the Write tool, or the Edit tool for an existing file); and every
+diff goes to a file (allowed alternative: redirect the diff to a file, or use `diff -q` for a
+brief status). Its contract: it denies a Bash command whose text matches one of the stated
+patterns and passes every other text silently, whatever bash would do with it; a Bash command gets
+a deny or a silent allow, and a malformed payload or an internal error denies, fail closed. The
+console-diff form covers a gap of the vendored `diff_source_pretool` (rule cnsdif), which covers
+git producers only (`plugin/aiqt-guardrails-hooks/hooks/scripts/aiqt_hooks.py`, its
+`_is_console_dump` and the silent allow of a standalone diff); the vendored hook is not edited.
+The script's docstring states the exact patterns and the decision order.
+`tools/test-helper-conventions-guard.py`, run by `tools/run_all_checks.sh` and the Orchestration
+registry workflow, pins every verdict text whole and every accepted gap below by case number.
+Accepted gaps: the guard is a purely lexical check over the Bash command string, in sessions that
+load this checkout's .claude/settings.json; it reads no file, reads no payload member besides
+tool_name and tool_input.command, and runs nothing; it denies a command whose text matches one of
+the stated patterns and passes every other text silently, whatever bash would do with it.
+Over-denies it accepts, stated by class, each class pinned by a test case; the examples in each
+class illustrate it and do not exhaust it: O1, a capture-shaped word (text holding dispatch-, then
+characters other than space, quote, /, ;, |, &, <, >, and parentheses, then .out at a word
+boundary or *) and a reader word in one text, outside the exact feed, for example a find piped to
+grep -c that names dispatch-*, grep -c dispatch-x.out on another file, command -v cat on a
+capture, or a message or here-document body that names both (cases 23, 85, 86, and 127; the feed
+exemption is the exact unquoted text tail -n +2 <W> | <rest>, so a double-quoted feed path also
+denies). O2, an interpreter word, its option words, then a pristine word that is not run, for
+example sh -n pristine/run.sh (case 87). O3, a bundles path after > anywhere in the text, quoted
+strings included, and a write token with an interpreter word anywhere, for example echo 'see >
+dist/edit-scripts/bundles/x' | wc -c, or grep -n write_text on a bundles file beside python3 -V,
+and a segment holding the word sed or perl anywhere, a search operand included, the bundles
+sequence, and a single-dash option word whose letters reach an i (such as -ri or -Mstrict), or
+--in-place, with no in-place edit, for example perl -Mstrict -ne 'print if /x/'
+dist/edit-scripts/bundles/x.md or grep -ri perl dist/edit-scripts/bundles/ (cases 90, 91, 142,
+and 143). O4, diff at a segment start whose segment holds no stdout redirect to a file outside
+/dev and /proc and no brief, help, or version option, for example diff -u a b | wc -l or diff a b
+> /dev/null, and a quoted string that begins with the word diff and a space, right after an option
+word holding c or S, for example grep -c "diff a" x (cases 88, 114, and 139). Each deny text names
+the sanctioned spelling (feed from tail -n +2, copy out of pristine, the Write tool, redirect diff
+output to a file), so a routine caught by O1 to O4 has a 1-step legitimate rewrite. Under-denies
+it accepts, stated by category, each category pinned by a case; the examples in each category
+illustrate it and do not exhaust it: UD1, an expansion that supplies the guarded literal itself, so
+that the text never holds it, an alias, shell function, eval, encoding such as base64, or a
+program that composes the path through its own file API included (grep x "$CAP", case 92;
+P=pristine/a.py; python3 $P, a variable set in an earlier segment and used later, case 93). UD2, a
+name or position outside the patterns: a capture renamed without .out (case 94), a relative path
+after cd (cases 140 and 141), .., a symbolic or hard link, or a pristine script fed by a <
+redirect, which no form 2 branch reads. UD3, a word outside the word lists: readers other than the
+6 (tail -n +1 and bare tail on a capture, cases 128 and 129, unless tail is added, the Q1
+parameter), python3 -m (case 95), the dot builtin, cp and mv into the bundles folder (case 96, the
+Q2 default), the write indicators .writelines(, os.replace(, os.rename(, os.symlink(, and
+os.link(, which the form 3 write tokens do not match, and a diff behind a brace group or a wrapper
+word outside form 4's wrapper list, which hides the diff from the segment start. UD4, an option
+spelling the patterns do not list: timeout --signal KILL 5 diff -u a b (case 97), diff --brx a b
+(case 98, the --br prefix exemption), and an exempting token that form 4 lets in through one of 4
+mechanisms, each shown by examples that do not exhaust it: the match scope, since the exemption is
+searched from the match's start, never from the diff word, so a listed wrapper's own -v before the
+diff word exempts (timeout -v 5 diff -u a b, case 144; env -v diff -u a b, case 145); the
+single-character lookbehind, which bars only 2 to 9, & and > before a >, so a > that redirects no
+stdout yet follows another character exempts, for example a > after a file descriptor whose last
+digit is 0 or 1 (diff -u a b 0> /opt/cleanlanguage/tmp/x, case 147; diff -u a b 10>
+/opt/cleanlanguage/tmp/x, case 148; 11> and 21> alike), the read-write <> (diff -u a b <> x, case
+150), a named descriptor {fd}> (diff -u a b {fd}> x, case 151), or a backslash-escaped > (diff -u
+--label=x\>y a b, case 152); the lexical split, which can cut a redirect's target away so that the
+> stands at its segment end, where the /dev and /proc lookahead sees no target, for example a
+process substitution (diff -u a b > >(cat), case 149), a $( substitution, or a backquote; and a
+quoted operand, which the lexical scan does not honour, so a > inside it (diff -u 'a>b' c, case
+146) or an exempting option word inside it (diff -u "x -q y" b, case 153) exempts. UD5, tools that
+are not Bash (the Read, Grep, and Glob tools can read a capture without a Bash command; case 135),
+a script written now and run later, and an awk -f or other on-disk program whose guarded writes
+are never named in the command text. Scope limits, not pattern gaps: a diff redirected to a file
+and then printed by a second command (diff -u a b > x.diff; cat x.diff) passes form 4 and lands the
+diff in the tool result; dist/ is untracked (.gitignore ignores it), so the folder exists only in a
+working checkout and the guard matches its path textually; the guard covers only Bash calls in
+sessions that load this checkout's .claude/settings.json, not other checkouts, other repositories,
+or non-Claude worker families; whether it covers an in-session helper rests on the assumption that
+the helper's Bash calls run this checkout's PreToolUse hooks, confirmed or refuted by the recorded
+helper observation in the change's verification notes; a session that can edit the guard or
+.claude/settings.json can disarm it, and the edit shows in review only once committed; an
+untracked settings file such as .claude/settings.local.json, which .gitignore ignores, or a user
+settings file outside the checkout, never shows in review, and nothing in this repository tests
+whether such a file can disable or override this hook; and before main() runs, if python3 -I
+cannot open the script it exits 2, which blocks every Bash call, while a start failure or a failure
+while writing the verdict that ends with a status other than 0 or 2 is a non-blocking error that
+lets the command through.
+
 One caution: a malformed (`bad`) registry is fail-safe for the write path (`companion_stores`
 empties, so cross-repository writes deny), but the scope-gated guards do not react to it
 uniformly. `orch_stop_guard` fails open with a warning; `orch_dispatch_ledger` silently allows
