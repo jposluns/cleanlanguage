@@ -2,15 +2,15 @@
 # Written by tools/copy-baseline.py and checked by tools/check-baseline-pin.py; the paths under
 # assets/baseline/ are relative to the site's output root (site/draft/ while staged, site/ after
 # promotion), and each build tool's key under .baseline/ is relative to the repository root, outside site/.
-# Source: https://posluns.ca/baseline/baseline-1.13.0.tar.gz, archive sha256 ef8389feb2b44eda32abb571b5210285fc25142b2a86c350978621eb0f18370e;
-# SHA256SUMS sha256 6a2be17fcf571d3a1c4baec490872c6f8d83877286ce975e5583c0db468e0837, copied to .baseline/SHA256SUMS.
-# Never edit a copied file; a new version arrives as a new copy and a new pin. One-time exception (maintainer ruling, 2026-12-02): line 8 of the copied baseline.css is locally patched until PR A to stop naming a private repository; the baseline.css digest here and in .baseline/SHA256SUMS is the digest of the patched copy, and the archive and SHA256SUMS digests recorded above describe the published set. PR A restores the verbatim 1.16.0 set.
-version = "1.13.0"
+# Source: https://posluns.ca/baseline/baseline-1.16.0.tar.gz, archive sha256 59f1a71aed83a886bbfe265f9abe071198c5b8ce44a800474704dcb9a2d9ff06;
+# SHA256SUMS sha256 b7119c62e873b88a129b030785b03618a631cf666d4b114e405da4a70c03f4b4, copied to .baseline/SHA256SUMS.
+# Never edit a copied file; a new version arrives as a new copy and a new pin.
+version = "1.16.0"
 
 [files]
-"assets/baseline/LICENSE" = "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
-"assets/baseline/NOTICE.md" = "e96ece3d82f1e1e09fcf55877bde2590ceb06fa29ef9ddedad42c1922e0cad17"
-"assets/baseline/baseline.css" = "875998c21681d82a21197822a97ed81eb2451f28d8ffb623d4921115167d2e42"
+"assets/baseline/LICENSE" = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+"assets/baseline/NOTICE.md" = "161ad1da47a6083558c90e407b0ddd37765827c7ec304b2584497faa2992b5eb"
+"assets/baseline/baseline.css" = "392597bf9c18a0a03d6f7fb91d173dfdc2041f28070ccea8739cef98d5bbc523"
 "assets/baseline/copy.js" = "9bf99b50471889b768c795af5a4f84f526cecf7622a1f1265ca3d088b31339a4"
 "assets/baseline/fonts.css" = "b9573d444f52dc81cae6e2620aedfe819976858bd7224bfa721ec00b8880dfad"
 "assets/baseline/fonts/dancing-script-LICENSE.txt" = "c02c0002d3bbd41a16933c162888c400469c7029f1362ca9d60d5ed20ea7d157"
@@ -33,7 +33,7 @@ version = "1.13.0"
 "assets/baseline/logos/opfiles.svg" = "f294e493b3ad949b72e8f25500a507fa8f47e41f58247904f44b0434637d4f0c"
 "assets/baseline/logos/secureconfig.svg" = "a74c1604acb4032e763afe0cf0a9ed9b4e5f4bdb76790d24a3de16a48eda5c1b"
 "assets/baseline/logos/vendorreplies.png" = "24c965ca0568376ea505b80aee61faf03428acb968cbca8f364236feb9cf990e"
-"assets/baseline/marks/NOTICE.md" = "b39a747fb9f73ec9373bd2329060af372e14185fcdc7f91fa67ea2cda3b6dd20"
+"assets/baseline/marks/NOTICE.md" = "50ad83e823faacee589bc3bbb88b7f3fc77efbdd270a89d7584d1bbd421cd04e"
 "assets/baseline/marks/github-invertocat-black.svg" = "693d7abe6f899646cc2e96856723b45e95f71885a54910b2749f6decdf7e1ee1"
 "assets/baseline/marks/github-invertocat-white.svg" = "ccd84c89b1056345608fc3489357f8acc7397e49a3cdc2d418b6c8016911d47b"
 "assets/baseline/marks/linkedin-in-bug.png" = "3c0149f26168b5fe0f43e68664abe40341a6443b3cd435d18a73e12f64f8b600"
@@ -44,7 +44,7 @@ version = "1.13.0"
 "assets/baseline/search.js" = "ff39a504d988c51510be466b2ad7e5eb2edf8299eead35b4070a20ac768359bb"
 "assets/baseline/select.js" = "2c4e1f1a2cc00c49dc013fd421b16c14cdc89eb873fc57f7768be90604d4bf90"
 ".baseline/check_palette.py" = "00ed3de3eed31bdc2e0cebfaca3f8c9a7a407c32bf0f39ee212cd2d22acbdea0"
-".baseline/build_card.js" = "0aa327464748c31c66ed2f9b33ecb795e1a0322848a14ca7463be4b87a78fb85"
+".baseline/build_card.js" = "ba911dd4c51752f015916c1214abd378c167cfb837bee3b4b66721e5fbc98d00"
 ".baseline/card-fonts/Inter-Bold.otf" = "00fd6f4691ee8884a33b46bf45851b341927c37c30064f558e1befb242971c49"
 ".baseline/card-fonts/Inter-ExtraBold.otf" = "2012ceaf1470372c415f95c00495a1ad1ebdcd1cd6a6225808f011d459a9b12a"
 ".baseline/card-fonts/Inter-Regular.otf" = "be6d709dcb730ddaf050cbdae6fe89bd56d5d14dc66885639bbf6f06bd03521b"

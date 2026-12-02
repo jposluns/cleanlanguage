@@ -3279,8 +3279,8 @@ PIN_VERSION = "9.8.7"
 PIN_CHECKSUM = "0123456789abcdef" * 4
 PIN_DATE = "2000-01-02"
 VERIFY_PAGE_PIN = {
-    "placeholder": "8d07b3e5fabc9efedff2fa449322b604a3cce274110fbf383ac2d3eabf8887c6",
-    "published": "5a1197e156cb8d5f8fee89521d350099442f3e778908320d5926116f59e72a29",
+    "placeholder": "be8649475d2b70681e9640c5ac00faab4e03b48e3437af1b7ed2c728b0868808",
+    "published": "d1d2764af5b8b524877203bf59b8fb31cde64c7f17a4d5864eee249ee268c055",
 }
 SITE_CSS_PIN = None
 PIN_PROCEDURE = ("if the change is intended, follow the update procedure at VERIFY_PAGE_PIN in tools/test-build-site.py: "
@@ -3534,6 +3534,110 @@ def check_committed_render(failures: list[str]) -> int:
             elif expected is not None and not (len(problems) == 1 and expected in problems[0]):
                 failures.append(f"verify page render: {label} is not refused as {expected!r}: {problems}")
     return len(cases)
+
+
+# The footer signature of baseline 1.16.0 and the licence page in the owner's form, which departs from baseline 1.16.0
+# section 7.16, as check_licence_page_and_signature reads them.
+# The generator holds the signature as 3 whole literals. LICENCE_SIGNATURE holds the second of them whole, then the
+# third, less its closing </a></div> tags, split into 3 adjacent literals around the at sign; it leaves out the
+# first, which opens the tile and the link.
+LICENCE_SIGNATURE = (
+    'aria-label="A Jeff at Posluns dot ca project: posluns.ca (opens in a new tab)"><span class="pre">A </span>'
+    'jeff<span class="gold">' '@' '</span>posluns<span class="gold">.ca</span><span class="post"> Project</span>'
+)
+LICENCE_CALLOUT = (
+    '<div class="callout"><p>Jeff Posluns prefers to publish openly and releases each project under the licence '
+    'that best fits it: open source licences for software,'
+    ' and Creative Commons licences for documentation and content.</p></div>'
+)
+LICENCE_CLAUSE = "the shared site template is not"
+LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
+LICENCE_BUILD = "the build of the copied generator"
+
+
+def licence_page_problems(root: Path, out: Path) -> list[str]:
+    """What the copy of the generator under ``root`` builds into ``out`` gets wrong in the footer signature and the
+    licence page, read only from ``out``, never from the committed site/."""
+    generator = root / "tools" / GENERATOR.name
+    try:
+        result = subprocess.run([sys.executable, "-I", str(generator), "--root", str(root), "--out", str(out)],
+                                capture_output=True, text=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        return [f"{LICENCE_BUILD}: no exit within 300 seconds"]
+    if result.returncode != 0:
+        return [f"{LICENCE_BUILD}: exit {result.returncode}: {result.stderr.strip()[:200]}"]
+    problems = []
+    if LICENCE_SIGNATURE not in (out / "index.html").read_text(encoding="utf-8"):
+        problems.append("the footer signature is not the lower-case text of the reference markup, with its spans and "
+                        "aria-label")
+    page = (out / "license" / "index.html").read_text(encoding="utf-8")
+    if LICENCE_CALLOUT not in page:
+        problems.append("the licence page does not hold the owner's callout sentence")
+    if LICENCE_CLAUSE not in page:
+        problems.append("the licence page does not hold the clause that excepts the shared site template")
+    held = [term for term in LICENCE_ABSENT if term in page]
+    if held:
+        problems.append(f"the licence page holds {', '.join(held)}")
+    return problems
+
+
+def check_licence_page_and_signature(failures: list[str]) -> int:
+    """The footer signature of baseline 1.16.0 and the licence page in the owner's form, which departs from baseline
+    1.16.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
+    page's signature tile carries the lower-case visible text of the reference markup, with its spans and aria-label;
+    license/index.html holds the owner's callout sentence and the clause that excepts the shared site template, and
+    holds none of LICENCE_ABSENT. Each of 6 flips, made in a fresh scratch root and rebuilt before the assertions, must
+    fail with this case's own message and never with a build error: 1 capital restored in the copied generator's
+    signature; main's template item restored whole in the page source, which must fail naming both of the LICENCE_ABSENT
+    terms it holds, the first and the third; the first term of LICENCE_ABSENT added to the page source; the second term
+    added there, outside the callout; the 17 callout bytes restored; and the template clause removed. It counts as 1
+    case."""
+    clause = ("; the shared site template is not: its licence and its attribution notices travel with its files, "
+              'served at <a href="{{base}}assets/baseline/LICENSE">assets/baseline/LICENSE</a> and '
+              '<a href="{{base}}assets/baseline/NOTICE.md">assets/baseline/NOTICE.md</a>.')
+    # The second item of the Parts list on main's site-src/pages/license.html line 9, whole, as the change removed it,
+    # with the first term of LICENCE_ABSENT split as that constant splits it.
+    item = ('<li>The shared site template files under <code>assets/baseline/</code>: ' 'CC' '0 1.0 Universal (<a '
+            'href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">'
+            'licence text<span class="vh"> (opens in a new tab)</span></a>), except the 4 fonts, which are under the '
+            'SIL Open Font License 1.1 (licence files: <a href="{{base}}assets/baseline/fonts/newsreader-LICENSE.txt">'
+            'Newsreader</a>, <a href="{{base}}assets/baseline/fonts/public-sans-LICENSE.txt">Public Sans</a>, <a '
+            'href="{{base}}assets/baseline/fonts/jetbrains-mono-LICENSE.txt">JetBrains Mono</a>, and <a '
+            'href="{{base}}assets/baseline/fonts/dancing-script-LICENSE.txt">Dancing Script</a>); the GitHub, '
+            'LinkedIn, and ORCID marks, which are their owners&rsquo; trademarks, used under their owners&rsquo; '
+            'terms; and the project names that the logos carry and the projects&rsquo; domain names, the '
+            'projects&rsquo; own names and marks, which ' 'CC' '0 1.0 does not license.</li>')
+    flips = [
+        ("1 capital restored in the signature", "tools/build-site.py", "'jeff<span", "'Jeff<span",
+         "the footer signature"),
+        ("main's template item restored whole", "site-src/pages/license.html", "</li></ul>", "</li>" + item + "</ul>",
+         "the licence page holds " "CC" "0, The shared site template files"),
+        ("the first term of LICENCE_ABSENT added", "site-src/pages/license.html", ": Apache License 2.0 (",
+         ": Apache License 2.0 or " "CC" "0 1.0 (", "the licence page holds " "CC" "0"),
+        ("the second term of LICENCE_ABSENT added", "site-src/pages/license.html", ": Apache License 2.0 (",
+         ": Apache License 2.0 or " "public " "domain (", "the licence page holds " "public " "domain"),
+        ("the 17 callout bytes restored", "site-src/pages/license.html", "for software, and ",
+         "for software, and " + "public " "domain or ", "the owner's callout sentence"),
+        ("the template clause removed", "site-src/pages/license.html", clause, ".", "excepts the shared site template"),
+    ]
+    for name, relative, old, new, expected in [(None, None, None, None, None)] + flips:
+        with tempfile.TemporaryDirectory() as scratch:
+            root = make_root(Path(scratch))
+            shutil.copyfile(GENERATOR, root / "tools" / GENERATOR.name)
+            if name is not None:
+                try:
+                    edit(root, relative, old, new)
+                except AssertionError as error:
+                    failures.append(f"licence page, flip '{name}': the flip could not be made ({error})")
+                    continue
+            problems = licence_page_problems(root, Path(scratch) / "out")
+            if name is None:
+                failures += [f"licence page: {problem}" for problem in problems]
+            elif any(problem.startswith(LICENCE_BUILD) for problem in problems):
+                failures.append(f"licence page, flip '{name}': {problems[0]}")
+            elif not any(expected in problem for problem in problems):
+                failures.append(f"licence page, flip '{name}': no failure naming {expected!r}")
+    return 1
 
 
 def check_check_mode(failures: list[str]) -> int:
@@ -4218,6 +4322,7 @@ def main() -> int:
     ran += check_disclosure_states(failures)
     ran += check_verify_page_pin(failures)
     ran += check_committed_render(failures)
+    ran += check_licence_page_and_signature(failures)
     ran += check_check_mode(failures)
     ran += check_promotion_build(failures)
     if failures:

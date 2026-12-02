@@ -271,7 +271,6 @@ e3f74ef06b25cae3 baseline.css: .banner-fill .banner-text h1
 6c9af2970b3d61cb baseline.css: @media (max-width: 52rem) { .banner-fill .banner-text h1
 c4f00320346cc6b6 baseline.css: .family .card img
 0f75ed2367601b0f baseline.css: .family .tail .card img
-6808362c1ee10e16 baseline.css: @container footer (width > 1159px) { .family .tail .card img
 fe75df4f91273eed baseline.css: @container footer (max-width: 1159px) { .family .cards .card img
 45d067659820c576 baseline.css: @container footer (max-width: 1159px) { .family .tail .card img
 c7762cefefc3b7c1 baseline.css: @container footer (max-width: 599px) { .family .tail .card img
