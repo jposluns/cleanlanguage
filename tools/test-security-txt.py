@@ -249,6 +249,33 @@ class SecurityTxtGateTest(unittest.TestCase):
             "check-security-txt: site/.well-known/security.txt line 2: more than 1 space "
             "after the colon; RFC 9116 shows at most 1\n")
 
+    def test_trailing_space_comment_message_is_pinned_whole(self):
+        lines = [old + " " if old.startswith("#") else old for old in GOOD_LINES]
+        code, text = self.run_gate(lines)
+        self.assertEqual(code, 3, text)
+        self.assertEqual(
+            text,
+            "check-security-txt: site/.well-known/security.txt line 1: ends in a space; "
+            "no line may carry a trailing space\n")
+
+    def test_trailing_space_field_message_is_pinned_whole(self):
+        lines = [old + " " if old.startswith("Contact:") else old for old in GOOD_LINES]
+        code, text = self.run_gate(lines)
+        self.assertEqual(code, 3, text)
+        self.assertEqual(
+            text,
+            "check-security-txt: site/.well-known/security.txt line 2: ends in a space; "
+            "no line may carry a trailing space\n")
+
+    def test_trailing_space_empty_value_message_is_pinned_whole(self):
+        lines = ["Policy: " if old.startswith("Policy:") else old for old in GOOD_LINES]
+        code, text = self.run_gate(lines)
+        self.assertEqual(code, 3, text)
+        self.assertEqual(
+            text,
+            "check-security-txt: site/.well-known/security.txt line 5: ends in a space; "
+            "no line may carry a trailing space\n")
+
     def test_no_space_after_colon_passes(self):
         lines = [line.replace(": ", ":", 1) if not line.startswith("#") else line
                  for line in GOOD_LINES]

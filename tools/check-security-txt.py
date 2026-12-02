@@ -119,8 +119,8 @@ def parse(text: str) -> list[tuple[int, str, str]]:
             die(f"site/.well-known/security.txt line {number}: starts with a space; a field "
                 "or comment starts in the first column")
         if line.endswith(" "):
-            die(f"site/.well-known/security.txt line {number}: ends in a space; nothing may "
-                "follow the value but the line end")
+            die(f"site/.well-known/security.txt line {number}: ends in a space; no line may "
+                "carry a trailing space")
         if line.startswith("#"):
             continue
         match = FIELD_LINE.match(line)
