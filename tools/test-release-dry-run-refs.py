@@ -634,7 +634,7 @@ hook folder given as GIT_CONFIG_COUNT entries (the environment form of git -c), 
 committer dates, and DRY_DATE fixed; a ref case's run also has REF_CASE_HOOKS, the folder of its
 writes. Every git and bash process that the test starts itself is bounded by a timeout, runs in a
 session of its own, and is killed with its process group when it ends or times out. A process that
-one of those starts, such as a git call of the script or the bash of a case's writes, has no
+1 of those starts, such as a git call of the script or the bash of a case's writes, has no
 session or timeout of its own: it runs in that process group, unless it leaves it, and is killed
 with it. The test reads the standard output and standard error of each process that it starts as
 bytes, and translates no newline itself. Outside run_on_terminal, it decodes each stream that a
@@ -790,8 +790,18 @@ def pages(found):
     version, tag, checksum, date = found["--version"], found["--tag"], found["--checksum"], found["--date"]
     stamps = f'<meta property="article:modified_time" content="{date}">\n"dateModified": "{date}"\n'
     url = f"https://example.invalid/releases/download/{tag}/cleanlanguage-{version}.zip"
-    return {
-        "site/_redirects": f"/download {url} 302\n/privacy https://posluns.ca/privacy/ 301\n"
+    # With --plugin-checksum, as the real writer: the plugin latest line, and SHA256SUMS in the form of the
+    # stand-in packager's, once the hosted zip hashes to the value.
+    plugin, hosted = found.get("--plugin-checksum"), {}
+    latest = ""
+    if plugin is not None:
+        name = f"cleanlanguage-plugin-{version}.zip"
+        if hashlib.sha256(Path("site/downloads", name).read_bytes()).hexdigest() != plugin:
+            sys.exit(f"set-release-links: site/downloads/{name} does not hash to --plugin-checksum")
+        latest = f"/downloads/cleanlanguage-plugin-latest.zip /downloads/{name} 302\n"
+        hosted["site/downloads/SHA256SUMS"] = f"{checksum}  cleanlanguage-{version}.zip\n{plugin}  {name}\n"
+    return hosted | {
+        "site/_redirects": f"/download {url} 302\n" + latest + "/privacy https://posluns.ca/privacy/ 301\n"
                            "/privacy/ https://posluns.ca/privacy/ 301\n"
                            "/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301\n"
                            "/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301\n",
@@ -821,19 +831,27 @@ elif NAME == "release-package":
     text = SKILL.read_text(encoding="utf-8")
     version, released = field(text, "Version:"), field(text, "Released:")
     dist = Path("dist")
-    names = (f"cleanlanguage-{version}.zip", "cleanlanguage.zip")
+    # The 7 outputs of the real packager: the 2 skill zips, the version-named plugin zip, a .sha256
+    # beside each, and SHA256SUMS, the 2 version-named .sha256 files joined in LC_ALL=C name order.
+    skill = (f"cleanlanguage-{version}.zip", "cleanlanguage.zip")
+    plugin = f"cleanlanguage-plugin-{version}.zip"
+    names = skill + (plugin,)
     if released != found["--release-date"]:
         for name in names:
             for path in (dist / name, dist / (name + ".sha256")):
                 path.unlink(missing_ok=True)
+        (dist / "SHA256SUMS").unlink(missing_ok=True)
         sys.exit(f"release-package: the Released line ({released}) does not match the release date "
                  f"({found['--release-date']})")
     dist.mkdir(exist_ok=True)
-    data = f"archive of {version}\n".encode("utf-8")
-    digest = hashlib.sha256(data).hexdigest()
     for name in names:
+        data = f"{'plugin ' if name == plugin else ''}archive of {version}\n".encode("utf-8")
+        digest = hashlib.sha256(data).hexdigest()
         (dist / name).write_bytes(data)
         (dist / (name + ".sha256")).write_text(f"{digest}  {name}\n", encoding="utf-8")
+    versioned = sorted((f"cleanlanguage-{version}.zip.sha256", plugin + ".sha256"),
+                       key=lambda name: name.encode("utf-8"))
+    (dist / "SHA256SUMS").write_bytes(b"".join((dist / name).read_bytes() for name in versioned))
 elif NAME == "set-release-links":
     found = options(sys.argv[1:])
     for path, text in pages(found).items():
@@ -853,7 +871,7 @@ elif NAME == "set-release-links":
 '''
 STUB_TOOLS = ("skill-version", "skill-release-date-client", "release-package", "set-release-links",
               "generate-sitemap", "check-release-links", "check-page-metadata", "check-links",
-              "check-install-page", "build-site", "check-baseline-pin", "check-instructions-page")
+              "check-install-page", "build-site", "check-baseline-pin", "check-instructions-page", "check-headers")
 STAMPS = '<meta property="article:modified_time" content="2026-01-01">\n"dateModified": "2026-01-01"\n'
 # The files of the fixture's first commit, other than the script and the stand-ins.
 FILES = {
@@ -867,6 +885,8 @@ FILES = {
     "site/sitemap.xml": "".join(f"<loc>https://cleanlanguage.ai/{page}/</loc>\n<lastmod>2026-01-01</lastmod>\n"
                                 for page in ("install", "verify")),
     "site/_redirects": "/privacy https://posluns.ca/privacy/ 301\n",
+    # site/downloads/ holds committed files in the real tree, so the dry run copies the plugin zip into it.
+    "site/downloads/cleanlanguage-instructions.md": "instructions\n",
 }
 # The git stand-in of the ref cases, whose first 4 points the docstring describes. It runs the first
 # writes as concurrent.sh, the added writes as added.sh, with ${wt} naming the new worktree, the parent

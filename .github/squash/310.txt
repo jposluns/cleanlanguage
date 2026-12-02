@@ -1,0 +1,88 @@
+Build the plugin zip, SHA256SUMS, and the gates that host them (#310)
+
+The packager builds cleanlanguage-plugin-<version>.zip from a second,
+untouched git archive extraction, with both manifests and the
+skills/cleanlanguage/ nesting kept. It checks the plugin zip's entry
+list, its layout and every entry's bytes against git. It holds the skill
+zip to the D-129 skill-only limits and checks that each skill file is
+byte-equal in the 2 zips. It writes dist/SHA256SUMS, the 2 versioned
+.sha256 files joined in LC_ALL=C name order, and extends its name rules,
+its refusal loop and its move loop to the 7 outputs. It writes no
+unversioned plugin zip.
+
+The release workflow publishes the plugin zip, its .sha256 and
+SHA256SUMS. On a re-run it requires all 7 assets, verifies the plugin
+zip against its published checksum, and refuses a SHA256SUMS that is
+not exactly the 2 versioned published checksums.
+
+The site writer gains --plugin-checksum: it requires the hosted plugin
+zip to hash to the value, then writes site/downloads/SHA256SUMS, the
+plugin latest line, the 2 static_files entries and the 2 _headers rules
+it owns. Without it, the plugin side keeps the version that the
+committed SHA256SUMS names, and a published --checksum is refused when
+the kept skill line would fail check-release-links. With or without
+the flag, a run is refused, before any write, while site/downloads
+holds a plugin zip other than the one the run leaves hosted, naming
+each to remove. The writer checks that each output can take its write
+before the first write, and removes an owned _headers rule wherever it
+sits after comment lines. It refuses a site/_headers holding a carriage
+return, and before any write it runs check-headers' own parse and
+check on the _headers the run leaves, refusing the run on any problem.
+With the zero placeholder, it refuses a run while the committed
+SHA256SUMS names --version or a later version.
+
+check-release-links holds the hosted plugin side to its state: nothing
+hosted, the pre-tag window, or published. In the pre-tag window, it
+and the live check hold the hosted version below the SKILL.md version;
+there the hosted zip and SHA256SUMS are bound only to each other and
+to that bound, since no gh call is made. Its flip advice, and that of
+the live check, names both flags, the published plugin zip committed
+and the previous zip removed, in 1 pass. check-headers requires each
+owned rule exactly while its file is hosted. When the verify page
+shows a published checksum, the live checksum check holds a hosted
+plugin zip and SHA256SUMS to the plugin .sha256 and SHA256SUMS of the
+published release. It requires the 2 lines of a hosted SHA256SUMS to
+name 1 version, runs every check that needs only local data before
+the download, and makes no plugin-side call while nothing is hosted.
+The writer, the 3 gates and
+build-site.py read each folder of a site/ path with lstat, so a linked
+site/downloads, also a broken one, is refused. build-site.py --check
+refuses an entry under site/, outside site/assets/baseline/, which its
+walk skips, that is neither a regular file nor a folder, and a build
+refuses to write through a symbolic link. Step 3 of the verify page
+now reads "If the 2 differ", so site/verify/index.html is regenerated.
+Its modified date in site-src/site.json is already 2026-12-02 on main,
+so neither that file nor site/sitemap.xml changes.
+
+The release dry run checks the 7 outputs and the plugin zip's
+reproducibility, then hosts the dry-built plugin zip in its worktree,
+runs the writer with --plugin-checksum, and checks the plugin latest
+line, SHA256SUMS and the site and header gates. site/README.md
+describes the hosted files. .github/squash/310.txt holds this message.
+
+The tests cover the packager's outputs and refusals, the release
+workflow's calls, the writer's plugin path and refusals, the 3 gates
+in each hosted state, the writer and gates run together, linked and
+broken site/downloads folders, a linked site/ in check-headers, a
+plugin zip the writer refuses, and the build-site.py link refusals.
+8 mutation cases pin the packager refusals that earlier checks shadow:
+the 2 D-129 checks, the 4 older skill zip refusals, and the plugin
+zip's top-level folder and required-entry checks. New cases cover the
+pre-tag bound in the writer, check-release-links and the live check;
+a grid of site/_headers variants in each hosted state, 1 subtest each,
+each either refused by the writer or passing check-headers and a rerun;
+a check-headers module the writer cannot read, load or run, refused;
+every local plugin-side fault reported before a failed download, and a
+hosted zip that is a folder stopping the live check before any download;
+a plugin entry that is not a zip; a hosted name held by a link or a fifo
+in check-headers; and the texts the tools share, held equal.
+VERIFY_PAGE_PIN in test-build-site.py is updated for step 3, and the
+writer stand-in of test-release-dry-run-refs.py makes the
+--plugin-checksum call. The closed name check of the module's shape in
+test-release-package-dist.py lists the 20 members and 2 constants that
+these cases add.
+
+This pull request replaces #304, re-cut onto main.
+
+The post-release pull request that commits a published plugin zip and
+SHA256SUMS to the site is a later unit.
