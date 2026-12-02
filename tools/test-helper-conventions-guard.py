@@ -6,10 +6,10 @@ stdin, and asserts exit 0, empty stderr, and the whole stdout: the exact deny li
 the empty string for a silent allow. The deny texts are written out here in full, apart from the
 guard, so any wording drift fails the comparison. A missing guard fails every behaviour case in
 setUp rather than skipping it, so an absent file cannot read as a green run. Every case is 1 test
-method, so the final count of the run is the number of numbered cases, 176.
+method, so the final count of the run is the number of numbered cases, 181.
 
-Cases 1 to 130 and 138 to 176 are Bash command texts; cases 171 to 175 also hold the guard's whole
-run, start included, under TIME_BOUND seconds on long adversarial texts. Cases 131 to 136 are
+Cases 1 to 130 and 138 to 181 are Bash command texts; cases 171 to 175 and 180 also hold the
+guard's whole run, start included, under TIME_BOUND seconds on long adversarial texts. Cases 131 to 136 are
 payload cases with no command text; case 137 reads only .claude/settings.json and checks every
 hook, under every event and matcher, whose definition names helper_conventions_guard: exactly 1
 must, as the Bash entry. Representative examples of each accepted over-deny class and under-deny
@@ -98,12 +98,12 @@ def v6(cause):
         "{}.".format(cause))
 
 
-# Built from 3 strings, as the design probe builds it: the boundary with the vendored guard.
+# The git producer that the vendored cnsdif guard covers: the boundary with that guard.
 GIT_DIFF = "g" + "it " + "diff"
 
 # (number, Bash command text, expected stdout), in case order.
 COMMAND_CASES = [
-    # The 4 recorded near misses, plus a slip that an earlier checker disclosed in its own run.
+    # 1 command per form that the guard must deny, and in case 5 a second capture read.
     (1, "python3 -I -B pristine/ctx/probes/p323r7-d3probe.py", V2),
     (2, "diff -u unfixed.py tree.py", V4),
     (3, "python3 -I -c \"from pathlib import Path; Path('dist/edit-scripts/bundles/v325-d3hc-repro.py').write_text(Path('dist/edit-scripts/bundles/v325-d3hb-repro.py').read_text().replace('d3hb', 'd3hc'))\"", V3),
@@ -231,7 +231,8 @@ COMMAND_CASES = [
     (118, GIT_DIFF, ALLOW),
     (119, "diff -u val341f1/base.py val341f1/head.py", V4),
     (120, "diff -u val341f1/*.py head.py", V4),
-    # A redirect to a relative file, and the commands of the live check.
+    # A redirect to a relative file, 1 command per form with a nonexistent or /dev/null target
+    # (cases 122 to 125), and a diff of /dev/null to a file (case 126).
     (121, "diff -u a b > x.diff", ALLOW),
     (122, "grep -n ERROR /opt/cleanlanguage/tmp/dispatch-nonexistent.out", V1),
     (123, "python3 pristine/nonexistent.py", V2),
@@ -282,10 +283,12 @@ COMMAND_CASES = [
     (155, "grep -n \"x;pristine/a\" notes.txt", V2),
     (156, "echo \"see (pristine/run.sh)\"", V2),
     (157, "grep -c 'pristine/run.sh' notes", V2),
-    # Copy-out spellings that allow: the pristine path is no segment head and follows no quote.
+    # Copy-out spellings that allow: the pristine path is no segment head and follows no quote
+    # that follows an option word holding c or S; in case 159 it follows a quote inside the -c body.
     (158, "cp pristine/a.py work/a.py", ALLOW),
     (159, "python3 -I -c \"import shutil; src = 'pristine/a.py'; shutil.copyfile(src, 'work/a.py')\"", ALLOW),
-    # The pristine component boundary: pristine/ starts the word or follows a / or an =.
+    # The pristine component boundary: pristine/ starts the word, follows a /, or follows the = that
+    # ends an option word's name; any other = is part of the component.
     (160, "python3 not+pristine/run.py", ALLOW),
     (161, "python3 data@pristine/run.py", ALLOW),
     (162, "node --require=pristine/a.js", V2),
@@ -303,6 +306,13 @@ COMMAND_CASES = [
     # Cases 171 to 175 are in TIMED_CASES. The console-diff over-deny: a segment head that the split
     # opens inside a quoted string.
     (176, "grep -n \"x; diff a\" notes.txt", V4),
+    # The pristine component boundary: an = that ends no option word's name is part of the
+    # component, so no component is named pristine; a later pristine/ after a / still matches.
+    (177, "python3 data=pristine/run.py", ALLOW),
+    (178, "python3 ./data=pristine/run.py", ALLOW),
+    (179, "python3 x=a/pristine/run.py", V2),
+    # Case 180 is in TIMED_CASES. The console-diff over-deny: >& is never read as a stdout redirect.
+    (181, "diff -u a b >& /opt/cleanlanguage/tmp/x.diff", V4),
 ]
 
 # (number, Bash command text, expected stdout): long adversarial texts whose whole guard run, start
@@ -313,6 +323,7 @@ TIMED_CASES = [
     (173, "echo -" + "c" * 20000 + "1 x", ALLOW),
     (174, "sh -c '" + " " * 20000 + "x'", ALLOW),
     (175, "diff a b" + " >" * 20000 + " /dev/null", V4),
+    (180, "echo " + "a" * 100000 + "/." * 100000 + "/ x", ALLOW),
 ]
 
 # (number, raw stdin, expected stdout): payload cases with no command text.

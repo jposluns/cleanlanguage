@@ -355,7 +355,7 @@ pristine copy is never executed in place (allowed alternative: copy the script o
 before you run it); bundle files under `dist/edit-scripts/bundles/` are authored only with the
 Write tool (allowed alternative: the Write tool, or the Edit tool for an existing file); and every
 diff goes to a file (allowed alternative: redirect the diff to a file, or use `diff -q` for a
-brief status). Its contract: it denies a Bash command whose text matches one of the stated
+brief status). Its contract: it denies a Bash command whose text matches 1 of the stated
 patterns and passes every other text silently, whatever bash would do with it; a Bash command gets
 a deny or a silent allow, and a malformed payload or an internal error denies, fail closed. The
 console-diff form covers a gap of the vendored `diff_source_pretool` (rule cnsdif), which covers
@@ -398,9 +398,14 @@ inside a quoted string included, whose segment holds no stdout redirect to a fil
 /proc and no brief, help, or version option, for example diff -u a b | wc -l, diff a b >
 /dev/null, or grep -n "x; diff a" notes.txt, and a quoted string that begins with the word diff
 and a space, right after an option word holding c or S, for example grep -c "diff a" x (cases 88,
-114, 139, and 176). Each deny text names the sanctioned spelling (feed from tail -n +2, copy out of
-pristine, the Write tool, redirect diff output to a file), so a routine caught by any of these 4
-over-denies has a 1-step legitimate rewrite. Under-denies it accepts, stated by category, each
+114, 139, and 176); a stdout redirect spelled >& counts as none, since the scan never reads a >
+followed by & as a redirect, though bash sends both stdout and stderr to the file when the
+target after >& is a file name, for example diff -u a b >& /opt/cleanlanguage/tmp/x.diff (case
+181). Each deny text names the sanctioned spelling of the convention it guards (feed from tail -n
++2, copy out of pristine, the Write tool, redirect diff output to a file); for a command that an
+over-deny catches although it runs no guarded action, such as a grep or echo that only names a
+pristine path (cases 155 to 157), that spelling is no rewrite, and the deny text names none.
+Under-denies it accepts, stated by category, each
 category pinned by representative cases; the examples in each category illustrate it and do not
 exhaust it: the expansion under-deny, an expansion that supplies the guarded literal itself, so
 that the text never holds it, an alias, shell function, eval, encoding such as base64, or a
@@ -441,9 +446,10 @@ by a second command (diff -u a b > x.diff; cat x.diff) passes form 4 and lands t
 tool result; dist/ is untracked (.gitignore ignores it), so the folder exists only in a working
 checkout and the guard matches its path textually; the guard covers only Bash calls in sessions
 that load this checkout's .claude/settings.json, not other checkouts, other repositories, or
-non-Claude worker families; whether it covers an in-session helper rests on the assumption that
-the helper's Bash calls run this checkout's PreToolUse hooks, confirmed or refuted by the recorded
-helper observation in the change's verification notes; a session that can edit the guard or
+non-Claude worker families; whether it covers an in-session helper rests on the assumption,
+which nothing in this repository tests, that the helper's Bash calls run this checkout's
+PreToolUse hooks; a helper's Bash call of a command the guard denies, such as python3
+pristine/nonexistent.py, would test it; a session that can edit the guard or
 .claude/settings.json can disarm it, and the edit shows in review only once committed; an
 untracked settings file such as .claude/settings.local.json, which .gitignore ignores, or a user
 settings file outside the checkout, never shows in review, and nothing in this repository tests

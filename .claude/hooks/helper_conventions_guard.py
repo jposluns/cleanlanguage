@@ -4,7 +4,7 @@ r"""Deny Bash commands whose text matches 1 of 4 helper-convention patterns.
 Claude Code runs this script as a PreToolUse hook that .claude/settings.json registers for Bash,
 with python3 -I and a 10-second timeout. It reads only the hook payload from stdin, rejects any
 command-line argument, opens no file named in any command, and runs nothing. It is a purely
-lexical check over the Bash command string: it denies a command whose text matches one of the
+lexical check over the Bash command string: it denies a command whose text matches 1 of the
 patterns below and passes every other text silently, whatever bash would do with it. A Bash
 command gets 1 of 2 verdicts, a deny or a silent allow. The design states no shell model: no
 option table, no option parse, no operand role, no rescan of a body, and no wrapper strip.
@@ -40,9 +40,10 @@ A deny prints 1 json.dumps line, {"hookSpecificOutput": {"hookEventName": "PreTo
 and exits 0; an allow exits 0 with no output. Every reason and banner is a fixed sentence, so no
 command text is echoed into them.
 
-Normalization and the lexical split: each run of / is collapsed to 1 and each /./ to /, then the
-text is split with SPLIT between ||, &&, ;, newline, (, a backquote, $(, an & that is not part of
-&> or >&, and a | that is not the | of >|. Quotes are not honoured, by design: a split token
+Normalization and the lexical split: each run of / is collapsed to 1, then each / followed by 1 or
+more ./ is collapsed to / (so /././ becomes /), each step in 1 regex pass; then the text is split
+with SPLIT between ||, &&, ;, newline, (, a backquote, $(, an & that is not part of &> or >&, and
+a | that is not the | of >|. Quotes are not honoured, by design: a split token
 inside a quoted string or a here-document cuts the text there too, and no backslash or quote is
 removed from a word.
 
@@ -53,10 +54,12 @@ The patterns, exactly as the code below holds them:
   fullmatches CAP, and the rest after the | holds no CAP word;
 - form 2: INTERP + OPTS + whitespace + PWORD anywhere in the text; or a segment whose command
   word, after NAME=VALUE words, matches PWORD; or BODY, an optional ./, then PWORD in a segment.
-  PWORD is an optional quote, then a word in which pristine/ starts the word or follows a / or
-  an =, so the path holds a component named exactly pristine (not+pristine/ and data@pristine/
-  do not match; cases 160 to 163). OPTS reads each option word in 1 way: a sign and letters
-  ending in W, X, o or O (VOPT) may take the next word as its value unless that word is a sign
+  PWORD is an optional quote, then a word in which pristine/ starts the word, follows a /, or
+  follows the = that ends an option word's name (a + or -, then letters, digits, _ or -, then
+  =, as in --require=pristine/a.js), so the path holds a component named exactly pristine
+  (not+pristine/, data@pristine/, data=pristine/, and ./data=pristine/ do not match; cases 160
+  to 163 and 177 to 179). OPTS reads each option word in 1 way: a sign and letters ending in W,
+  X, o or O (VOPT) may take the next word as its value unless that word is a sign
   and more characters; any other word of a sign and more characters is an option word without a
   value (cases 35, 169, and 170);
 - form 3: a > or >> (>| included) followed by a word holding BUN (BUNREDIR), anywhere in the
@@ -68,14 +71,21 @@ The patterns, exactly as the code below holds them:
   that match (the segment start, or the option word before the quote) to the end of the segment:
   no DIFFOPT option word, and no stdout redirect that redirect_exempts() accepts.
 
-Running time: the guard has no timer of its own. No pattern holds an ambiguous quantifier, nested
-or adjacent, and the 4 searches that a regex engine would restart at many positions run as 1-pass
-scans that give the same answer: has_cap() for CAP, interp_pword() for INTERP + OPTS +
-whitespace + PWORD, bundles_redirect() for BUNREDIR, and redirect_exempts() for the form 4
-redirect exemption. The time of a verdict therefore grows linearly with the length of the command
-text; case 171 holds a command of 200 option words to a 1-second bound, and cases 172 to 175 do
-the same for a long option word, a long run of spaces, and a long run of redirects. What happens
-when the hook passes its timeout is stated in the scope limits below.
+Running time: the guard has no timer of its own. Some patterns hold adjacent quantifiers that can
+match the same characters, so a regex engine can try 1 text in more than 1 way: CAP's
+[^\s'\"/;|&<>()]* also matches the * after it; BUNREDIR's >{1,2} and \|? stand beside [^\s'\"]*,
+which also matches > and |, so >>x parses 2 ways; PWORD's [^\s'\"]* can end at any / of a word;
+and OPTS before PWORD can read a word either as an option's value or as the PWORD word. The guard
+never runs any of these as a search that a regex engine would restart at many positions: those
+searches and the form 4 redirect exemption run as 1-pass scans that give the same answer:
+has_cap() for CAP, interp_pword() for INTERP + OPTS + whitespace + PWORD, bundles_redirect() for
+BUNREDIR, and redirect_exempts() for the form 4 redirect exemption; PWORD is otherwise matched
+only from a segment's command word or right after a BODY quote; and the normalization is 1 regex
+pass for each of its 2 steps. The time of a
+verdict therefore grows linearly with the length of the command text; case 171 holds a command of
+200 option words to a 1-second bound, cases 172 to 175 do the same for a long option word, a long
+run of spaces, and a long run of redirects, and case 180 for a long word followed by a long chain
+of /./. What happens when the hook passes its timeout is stated in the scope limits below.
 
 Accepted gaps of the lexical check, stated by mechanism. Over-denies it accepts, stated by class,
 each class pinned by representative test cases; the examples in each class illustrate it and do
@@ -110,9 +120,14 @@ inside a quoted string included, whose segment holds no stdout redirect to a fil
 /proc and no brief, help, or version option, for example diff -u a b | wc -l, diff a b >
 /dev/null, or grep -n "x; diff a" notes.txt, and a quoted string that begins with the word diff
 and a space, right after an option word holding c or S, for example grep -c "diff a" x (cases 88,
-114, 139, and 176). Each deny text names the sanctioned spelling (feed from tail -n +2, copy out of
-pristine, the Write tool, redirect diff output to a file), so a routine caught by any of these 4
-over-denies has a 1-step legitimate rewrite. Under-denies it accepts, stated by category, each
+114, 139, and 176); a stdout redirect spelled >& counts as none, since the scan never reads a >
+followed by & as a redirect, though bash sends both stdout and stderr to the file when the
+target after >& is a file name, for example diff -u a b >& /opt/cleanlanguage/tmp/x.diff (case
+181). Each deny text names the sanctioned spelling of the convention it guards (feed from tail -n
++2, copy out of pristine, the Write tool, redirect diff output to a file); for a command that an
+over-deny catches although it runs no guarded action, such as a grep or echo that only names a
+pristine path (cases 155 to 157), that spelling is no rewrite, and the deny text names none.
+Under-denies it accepts, stated by category, each
 category pinned by representative cases; the examples in each category illustrate it and do not
 exhaust it: the expansion under-deny, an expansion that supplies the guarded literal itself, so
 that the text never holds it, an alias, shell function, eval, encoding such as base64, or a
@@ -153,9 +168,10 @@ by a second command (diff -u a b > x.diff; cat x.diff) passes form 4 and lands t
 tool result; dist/ is untracked (.gitignore ignores it), so the folder exists only in a working
 checkout and the guard matches its path textually; the guard covers only Bash calls in sessions
 that load this checkout's .claude/settings.json, not other checkouts, other repositories, or
-non-Claude worker families; whether it covers an in-session helper rests on the assumption that
-the helper's Bash calls run this checkout's PreToolUse hooks, confirmed or refuted by the recorded
-helper observation in the change's verification notes; a session that can edit the guard or
+non-Claude worker families; whether it covers an in-session helper rests on the assumption,
+which nothing in this repository tests, that the helper's Bash calls run this checkout's
+PreToolUse hooks; a helper's Bash call of a command the guard denies, such as python3
+pristine/nonexistent.py, would test it; a session that can edit the guard or
 .claude/settings.json can disarm it, and the edit shows in review only once committed; an
 untracked settings file such as .claude/settings.local.json, which .gitignore ignores, or a user
 settings file outside the checkout, never shows in review, and nothing in this repository tests
@@ -180,7 +196,7 @@ FEED = re.compile(r"^\s*tail -n \+2 (\S+) \| (.*)$", re.S)
 INTERP = r"(?<![\w.-])(?:python[0-9.]*|bash|sh|dash|zsh|ksh|perl|ruby|node|source)(?![\w.-])"
 VOPT = r"[-+][A-Za-z]*[WXoO](?!\S)"
 OPTS = r"(?:\s+(?:" + VOPT + r"(?:\s+(?![-+]\S)\S+)?|(?!" + VOPT + r")[-+]\S+))*"
-PWORD = r"['\"]?(?:[^\s'\"]*[/=])?pristine/[^\s'\"]*"
+PWORD = r"['\"]?(?:[-+][-\w]*=|[^\s'\"]*/)?pristine/[^\s'\"]*"
 BODY = r"\s-(?=[A-Za-z]*[cS])[A-Za-z]*\s+['\"]\s*"
 BUN = r"edit-scripts/bundles/"
 WRITE = r"(?:write_text|write_bytes|(?<![\w.])open\s*\(|\.write\s*\(|shutil\.|copyfile|printf?\s*>)"
@@ -272,11 +288,12 @@ VERDICTS = {
 
 
 def normalize(command):
-    """Collapse each run of / and each /./ in the command text."""
-    m = re.sub(r"/+", "/", command)
-    while "/./" in m:
-        m = m.replace("/./", "/")
-    return m
+    """Collapse each run of /, then each / followed by 1 or more ./, each in 1 regex pass.
+
+    The second pass leaves no /./: a /./ in its output would need a / followed by ./ that the
+    leftmost match had not already taken.
+    """
+    return re.sub(r"/(?:\./)+", "/", re.sub(r"/+", "/", command))
 
 
 def segments(m):
