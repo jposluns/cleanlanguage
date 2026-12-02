@@ -3536,8 +3536,9 @@ def check_committed_render(failures: list[str]) -> int:
     return len(cases)
 
 
-# The licence page and the footer signature of baseline 1.16.0, as check_licence_page_and_signature reads them. The
-# generator holds the signature as 3 whole literals. LICENCE_SIGNATURE holds the second of them whole, then the
+# The footer signature of baseline 1.16.0 and the licence page in the owner's form, which departs from baseline 1.16.0
+# section 7.16, as check_licence_page_and_signature reads them.
+# The generator holds the signature as 3 whole literals. LICENCE_SIGNATURE holds the second of them whole, then the
 # third, less its closing </a></div> tags, split into 3 adjacent literals around the at sign; it leaves out the
 # first, which opens the tile and the link.
 LICENCE_SIGNATURE = (
@@ -3581,15 +3582,16 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
 
 
 def check_licence_page_and_signature(failures: list[str]) -> int:
-    """The footer signature and the licence page of baseline 1.16.0, built from the fixture root by a copy of the
-    generator, into a scratch output. The home page's signature tile carries the lower-case visible text of the
-    reference markup, with its spans and aria-label; license/index.html holds the owner's callout sentence and the
-    clause that excepts the shared site template, and holds none of LICENCE_ABSENT. Each of 6 flips, made in a fresh
-    scratch root and rebuilt before the assertions, must fail with this case's own message and never with a build
-    error: 1 capital restored in the copied generator's signature; main's template item restored whole in the page
-    source, which must fail naming both of the LICENCE_ABSENT terms it holds, the first and the third; the first term
-    of LICENCE_ABSENT added to the page source; the second term added there, outside the callout; the 17 callout
-    bytes restored; and the template clause removed. It counts as 1 case."""
+    """The footer signature of baseline 1.16.0 and the licence page in the owner's form, which departs from baseline
+    1.16.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
+    page's signature tile carries the lower-case visible text of the reference markup, with its spans and aria-label;
+    license/index.html holds the owner's callout sentence and the clause that excepts the shared site template, and
+    holds none of LICENCE_ABSENT. Each of 6 flips, made in a fresh scratch root and rebuilt before the assertions, must
+    fail with this case's own message and never with a build error: 1 capital restored in the copied generator's
+    signature; main's template item restored whole in the page source, which must fail naming both of the LICENCE_ABSENT
+    terms it holds, the first and the third; the first term of LICENCE_ABSENT added to the page source; the second term
+    added there, outside the callout; the 17 callout bytes restored; and the template clause removed. It counts as 1
+    case."""
     clause = ("; the shared site template is not: its licence and its attribution notices travel with its files, "
               'served at <a href="{{base}}assets/baseline/LICENSE">assets/baseline/LICENSE</a> and '
               '<a href="{{base}}assets/baseline/NOTICE.md">assets/baseline/NOTICE.md</a>.')
