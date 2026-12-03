@@ -65,12 +65,24 @@ header tail in tools/test-skill-release-date.py and the home page
 anchor in tools/test-build-site.py. In the licence page case of
 tools/test-build-site.py, 2 flips that edited the removed list of
 parts now add their term to the AIQT sentence, and each must still
-fail with the same message. The case now requires the page to hold no
-clause that excepts the shared site template, in any wording that its
-6 fragments find in the page's own content, which leaves out its asset
-paths. Its flip that restores main's clause and 4 flips that add a
-clause worded otherwise, 2 of them naming the template's files by
-their folder or as the baseline, must each fail. The 2 digests of
+fail with the same message. The case now pins the page's main text:
+LICENCE_PAGE_TEXT holds 1 line for each tag and comment inside the
+built page's main element, with all its attributes, and for the text
+between them, with only whitespace normalized. The page must match it
+line for line, so any added sentence fails, in any wording, alt text
+and a soft hyphen included, and the failure names the first line that
+differs. The pin takes the owner's note from LICENCE_CALLOUT, and its
+comment gives the procedure for updating it with the page. The case
+also still refuses the 6 fragments of LICENCE_CLAUSE, in any letter
+case, in the page's text or in any 1 attribute value but its asset
+paths; its comment names the wordings that this check does not find.
+Its flip that restores main's clause and 4 flips that add a clause
+worded with a fragment must each fail both checks. 10 new flips must
+fail the pin: 5 template exceptions that hold no fragment, 2 that
+split a fragment with a link that has attributes, which also fail the
+fragment check, 1 that splits a fragment across 2 paragraphs, 1 in
+the aria-label of an existing link, and 1 soft hyphen added inside an
+existing word. The 2 digests of
 VERIFY_PAGE_PIN in tools/test-build-site.py are updated: placeholder
 137f79ea77ed5e354941ff3520bcad91defec0df706c9d7749519f868b11e660 and
 published
