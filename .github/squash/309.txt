@@ -22,10 +22,11 @@ site-src/site.json name the Apache License 2.0.
 
 The licence page names the Apache License, Version 2.0, in its heading
 and its meta sentence, which gives the SPDX id. Its scope sentence adds
-"and the code", links the canonical Apache text, and keeps the clause
-from #307 that excepts the shared site template, now worded "is not
-covered by this statement", since the template is itself under the
-Apache License 2.0. The AIQT material moves into the scope paragraph as
+"and the code" and links the canonical Apache text. It drops the clause
+from #307 that excepts the shared site template, with the rest of its
+sentence, and adds nothing in its place, as the template owner ruled: a
+site licence page names only the site's own licence, the credits, and
+the owner's note. The AIQT material moves into the scope paragraph as
 its author's material under the same licence, so the list of parts
 under a different licence, which held only that material, is removed,
 with its heading, as is the separate AIQT summary. The summary gives
@@ -60,10 +61,11 @@ The test fixtures that copy the changed text follow it: the skill
 header tail in tools/test-skill-release-date.py and the home page
 anchor in tools/test-build-site.py. In the licence page case of
 tools/test-build-site.py, 2 flips that edited the removed list of
-parts now add their term to the AIQT sentence, and the flip that
-removes the template clause removes its new wording; each flip must
-still fail with the same message. The 2 digests of VERIFY_PAGE_PIN in
-tools/test-build-site.py are updated: placeholder
+parts now add their term to the AIQT sentence, and each must still
+fail with the same message. The case now requires the page not to
+hold the template clause, and its flip that restores the clause must
+fail. The 2 digests of VERIFY_PAGE_PIN in tools/test-build-site.py
+are updated: placeholder
 137f79ea77ed5e354941ff3520bcad91defec0df706c9d7749519f868b11e660 and
 published
 bbe8c573418192853a765369c8347909ff3fe0d8ce8b03499a8b05a3fcdaeb96. Both
