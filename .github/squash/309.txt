@@ -9,7 +9,9 @@ tests and allowlist, the licence field of the vendored AIQT pin, and
 the merged record .github/squash/279.txt are outside it. The pin and
 the merged record keep their text. This change replaces #298: it is
 that change cut again on main after #307, which reshaped the licence
-page, and it keeps every part of that reshaping.
+page. It keeps that reshaping apart from 2 parts that it drops, as
+below: the clause that excepts the shared site template, and the list
+of parts under a different licence with its heading.
 
 The 2 plugin manifests now give the SPDX id Apache-2.0. The skill
 header and the hand-maintained 11k and 8k renderings carry the line
@@ -52,20 +54,22 @@ claims; the header says so. The gate now finds 8 lines in 6 files.
 tools/check-licence-names.py gains whole-line markers: a marker that
 starts with ^ and ends with $ is held only by a line that is exactly
 the text between them. Every other marker is matched as part of a line,
-as before. 3 new cases in tools/test-check-licence-names.py cover the
-form. 1 of them adds text before and after the line that each keep row
-of the allowlist claims and requires the gate to refuse each changed
-line.
+as before. 4 new cases in tools/test-check-licence-names.py cover the
+form. 1 of them pins WHOLE_LINE_EXEMPT empty, as the allowlist header
+exempts no keep row. 1 adds text before and after the line that each
+keep row of the allowlist claims and requires the gate to refuse each
+changed line.
 
 The test fixtures that copy the changed text follow it: the skill
 header tail in tools/test-skill-release-date.py and the home page
 anchor in tools/test-build-site.py. In the licence page case of
 tools/test-build-site.py, 2 flips that edited the removed list of
 parts now add their term to the AIQT sentence, and each must still
-fail with the same message. The case now requires the page not to
-hold the template clause, and its flip that restores the clause must
-fail. The 2 digests of VERIFY_PAGE_PIN in tools/test-build-site.py
-are updated: placeholder
+fail with the same message. The case now requires the page to hold no
+clause that excepts the shared site template, in any wording that its
+4 fragments find, and its flip that restores main's clause and 2 flips
+that add a clause worded otherwise must each fail. The 2 digests of
+VERIFY_PAGE_PIN in tools/test-build-site.py are updated: placeholder
 137f79ea77ed5e354941ff3520bcad91defec0df706c9d7749519f868b11e660 and
 published
 bbe8c573418192853a765369c8347909ff3fe0d8ce8b03499a8b05a3fcdaeb96. Both

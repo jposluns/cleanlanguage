@@ -3550,7 +3550,10 @@ LICENCE_CALLOUT = (
     'that best fits it: open source licences for software,'
     ' and Creative Commons licences for documentation and content.</p></div>'
 )
-LICENCE_CLAUSE = "the shared site template is not"
+# The fragments of a clause that excepts the shared site template, any 1 of which, in any letter case, marks the
+# licence page as holding such a clause, however it is worded: the template named, a link to its licence or notice
+# file, or an exception from the scope sentence.
+LICENCE_CLAUSE = ("template", "assets/baseline/license", "assets/baseline/notice", "not covered")
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
 LICENCE_BUILD = "the build of the copied generator"
 
@@ -3573,7 +3576,7 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
     page = (out / "license" / "index.html").read_text(encoding="utf-8")
     if LICENCE_CALLOUT not in page:
         problems.append("the licence page does not hold the owner's callout sentence")
-    if LICENCE_CLAUSE in page:
+    if any(fragment in page.lower() for fragment in LICENCE_CLAUSE):
         problems.append("the licence page holds the clause that excepts the shared site template")
     held = [term for term in LICENCE_ABSENT if term in page]
     if held:
@@ -3586,14 +3589,17 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     1.16.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
     page's signature tile carries the lower-case visible text of the reference markup, with its spans and aria-label;
     license/index.html holds the owner's callout sentence, does not hold the clause that excepts the shared site
-    template, which the template owner ruled out, and holds none of LICENCE_ABSENT. Each of 6 flips, made in a fresh
-    scratch root and rebuilt before the assertions, must fail with this case's own message and never with a build
-    error: 1 capital restored in the copied generator's signature; main's template item restored whole in the page
-    source, which must fail naming both of the LICENCE_ABSENT terms it holds, the first and the third; the first term of
-    LICENCE_ABSENT added to the page source; the second term added there, outside the callout; the 17 callout bytes
-    restored; and the template clause restored at the end of the scope sentence. It counts as 1 case."""
-    # The template clause as the first cut of this change worded it, whole, less the full stop that ends the sentence.
-    clause = ("; the shared site template is not covered by this statement: its licence and its attribution notices travel with its files, "
+    template, which the template owner ruled out, in any wording that LICENCE_CLAUSE finds, and holds none of
+    LICENCE_ABSENT. Each of 8 flips, made in a fresh scratch root and rebuilt before the assertions, must fail with
+    this case's own message and never with a build error: 1 capital restored in the copied generator's signature;
+    main's template item restored whole in the page source, which must fail naming both of the LICENCE_ABSENT terms it
+    holds, the first and the third; the first term of LICENCE_ABSENT added to the page source; the second term added
+    there, outside the callout; the 17 callout bytes restored; main's template clause restored at the end of the scope
+    sentence; and 2 template exceptions worded otherwise added there, 1 naming the template and 1 that only links its
+    licence file. It counts as 1 case."""
+    # The template clause as main's site-src/pages/license.html line 6 holds it, whole, less the full stop that ends
+    # the sentence.
+    clause = ("; the shared site template is not: its licence and its attribution notices travel with its files, "
               'served at <a href="{{base}}assets/baseline/LICENSE">assets/baseline/LICENSE</a> and '
               '<a href="{{base}}assets/baseline/NOTICE.md">assets/baseline/NOTICE.md</a>')
     # The second item of the Parts list on main's site-src/pages/license.html line 9, whole, as the change removed it,
@@ -3619,8 +3625,14 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
          " under the same licence or " "public " "domain.</p>", "the licence page holds " "public " "domain"),
         ("the 17 callout bytes restored", "site-src/pages/license.html", "for software, and ",
          "for software, and " + "public " "domain or ", "the owner's callout sentence"),
-        ("the template clause restored", "site-src/pages/license.html", ", Version 2.0. Read ",
+        ("main's template clause restored", "site-src/pages/license.html", ", Version 2.0. Read ",
          ", Version 2.0" + clause + ". Read ", "holds the clause that excepts the shared site template"),
+        ("a template exception worded otherwise", "site-src/pages/license.html", ", Version 2.0. Read ",
+         ", Version 2.0, apart from the Template files, which keep their own licence. Read ",
+         "holds the clause that excepts the shared site template"),
+        ("a template exception that only links its licence file", "site-src/pages/license.html",
+         ", Version 2.0. Read ", ', Version 2.0, apart from the files that <a href="{{base}}assets/baseline/LICENSE">'
+         'their own licence</a> covers. Read ', "holds the clause that excepts the shared site template"),
     ]
     for name, relative, old, new, expected in [(None, None, None, None, None)] + flips:
         with tempfile.TemporaryDirectory() as scratch:

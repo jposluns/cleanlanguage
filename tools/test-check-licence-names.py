@@ -116,12 +116,12 @@ requires it to run in the locale and the mode that the third case of TextRules, 
 of the suite once it has started itself again; and 1, the case for the locale above, runs the first
 2 cases of Startup in the suite started under each of its 2 locales and requires them to pass.
 
-3 cases cover whole-line markers. 1 control requires a marker with ^ at its start and $ at its end
+4 cases cover whole-line markers. 1 control requires a marker with ^ at its start and $ at its end
 to claim a line that is exactly the text between them, and a marker with only a ^ at its start or
 only a $ at its end to be literal text that claims the line holding it. 1 refusal requires a
 whole-line marker to claim no line that holds its text with other text before it, with other text
 after it, or with a carriage return at its end; each leaves the line unclaimed and the row stale.
-1 refusal reads the repository's own allowlist and work tree for
+1 pin requires WHOLE_LINE_EXEMPT to be empty, as the allowlist's header exempts no row. 1 refusal reads the repository's own allowlist and work tree for
 every keep row but those that WHOLE_LINE_EXEMPT names by path and marker, the rows that the
 allowlist's header exempts from the whole-line form, of which there are none: it tracks the lines
 that the row claims at its path with that row, requires the gate to pass, and then requires it to
@@ -1061,6 +1061,12 @@ class Refusals(GateCase):
                 self.refused("whole.md:1: names a licence term and no allowlist row claims it",
                              also=("whole.md: allowlist row 3 (keep, marker '^CC BY-SA 4.0$') is stale: it claims "
                                    "0 line(s), the allowlist says 1",))
+
+    def test_whole_line_exempt_is_empty(self):
+        # The allowlist header states that no keep row is exempt from the whole-line form, so the case below must
+        # check every keep row; a row added to WHOLE_LINE_EXEMPT would leave that row unchecked.
+        self.assertEqual(WHOLE_LINE_EXEMPT, (), "WHOLE_LINE_EXEMPT names a keep row, but the allowlist header "
+                         "exempts none")
 
     def test_each_keep_row_claims_no_line_with_other_text(self):
         # Each keep row of the repository's own allowlist but those that WHOLE_LINE_EXEMPT names, with the lines
