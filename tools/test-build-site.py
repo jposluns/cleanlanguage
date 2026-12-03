@@ -3550,12 +3550,41 @@ LICENCE_CALLOUT = (
     'that best fits it: open source licences for software,'
     ' and Creative Commons licences for documentation and content.</p></div>'
 )
-# The fragments of a clause that excepts the shared site template, any 1 of which, in any letter case, marks the
-# licence page as holding such a clause, however it is worded: the template named, a link to its licence or notice
-# file, or an exception from the scope sentence.
-LICENCE_CLAUSE = ("template", "assets/baseline/license", "assets/baseline/notice", "not covered")
+# The fragments of a clause that excepts the shared site template, any 1 of which, in any letter case, in the
+# licence page's own content (licence_content), marks the page as holding such a clause, however it is worded: the
+# template named, by that word or as the baseline, which also finds its folder assets/baseline/ and a link to any
+# of its files; material said to be not covered, to be apart from the rest, or to keep its own licence.
+LICENCE_CLAUSE = ("template", "baseline", "not covered", "apart from", "own licence", "own license")
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
 LICENCE_BUILD = "the build of the copied generator"
+
+
+class LicenceContent(HTMLParser):
+    """A built page's own content, as LICENCE_CLAUSE is looked for in it: its text, and every attribute value but
+    its asset paths, which are the src and srcset of any element and the href of a link element. The template's
+    stylesheets, scripts, icons and logos are served under assets/baseline/, so the page names that folder in its
+    asset paths; those name no part of the page's licence."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        for name, value in attrs:
+            if value is not None and name not in ("src", "srcset") and not (tag == "link" and name == "href"):
+                self.parts.append(f" {value} ")
+
+    def handle_data(self, data: str) -> None:
+        self.parts.append(data)
+
+
+def licence_content(page: str) -> str:
+    """The own content of the built page ``page`` (LicenceContent), in lower case, with each run of whitespace
+    made 1 space, so that a fragment split across tags or lines is still found."""
+    reader = LicenceContent()
+    reader.feed(page)
+    reader.close()
+    return " ".join("".join(reader.parts).lower().split())
 
 
 def licence_page_problems(root: Path, out: Path) -> list[str]:
@@ -3576,7 +3605,8 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
     page = (out / "license" / "index.html").read_text(encoding="utf-8")
     if LICENCE_CALLOUT not in page:
         problems.append("the licence page does not hold the owner's callout sentence")
-    if any(fragment in page.lower() for fragment in LICENCE_CLAUSE):
+    content = licence_content(page)
+    if any(fragment in content for fragment in LICENCE_CLAUSE):
         problems.append("the licence page holds the clause that excepts the shared site template")
     held = [term for term in LICENCE_ABSENT if term in page]
     if held:
@@ -3589,14 +3619,17 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     1.16.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
     page's signature tile carries the lower-case visible text of the reference markup, with its spans and aria-label;
     license/index.html holds the owner's callout sentence, does not hold the clause that excepts the shared site
-    template, which the template owner ruled out, in any wording that LICENCE_CLAUSE finds, and holds none of
-    LICENCE_ABSENT. Each of 8 flips, made in a fresh scratch root and rebuilt before the assertions, must fail with
+    template, which the template owner ruled out, in any wording that LICENCE_CLAUSE finds in the page's own content
+    (licence_content), not in its asset paths, and holds none of LICENCE_ABSENT. Each of 10 flips, made in a fresh
+    scratch root and rebuilt before the assertions, must fail with
     this case's own message and never with a build error: 1 capital restored in the copied generator's signature;
     main's template item restored whole in the page source, which must fail naming both of the LICENCE_ABSENT terms it
     holds, the first and the third; the first term of LICENCE_ABSENT added to the page source; the second term added
     there, outside the callout; the 17 callout bytes restored; main's template clause restored at the end of the scope
-    sentence; and 2 template exceptions worded otherwise added there, 1 naming the template and 1 that only links its
-    licence file. It counts as 1 case."""
+    sentence; 2 template exceptions worded otherwise added there, 1 naming the template and 1 that only links its
+    licence file; and 2 paragraphs added before the summary that except the template's files, 1 naming them by the
+    template's folder and 1 naming them as the baseline, neither with any other fragment of LICENCE_CLAUSE. It counts
+    as 1 case."""
     # The template clause as main's site-src/pages/license.html line 6 holds it, whole, less the full stop that ends
     # the sentence.
     clause = ("; the shared site template is not: its licence and its attribution notices travel with its files, "
@@ -3633,6 +3666,13 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
         ("a template exception that only links its licence file", "site-src/pages/license.html",
          ", Version 2.0. Read ", ', Version 2.0, apart from the files that <a href="{{base}}assets/baseline/LICENSE">'
          'their own licence</a> covers. Read ', "holds the clause that excepts the shared site template"),
+        ("a template exception that names the template's folder", "site-src/pages/license.html",
+         '<p class="lbl sec">In plain language</p>', '<p>The files under <code>assets/baseline/</code> keep the terms '
+         'that come with them.</p>\n<p class="lbl sec">In plain language</p>',
+         "holds the clause that excepts the shared site template"),
+        ("a template exception that names the template as the baseline", "site-src/pages/license.html",
+         '<p class="lbl sec">In plain language</p>', '<p>The shared baseline files keep the terms that come with '
+         'them.</p>\n<p class="lbl sec">In plain language</p>', "holds the clause that excepts the shared site template"),
     ]
     for name, relative, old, new, expected in [(None, None, None, None, None)] + flips:
         with tempfile.TemporaryDirectory() as scratch:

@@ -4,8 +4,9 @@
 # its letter case; every matching line of a path must hold the marker of exactly 1 row.
 # A marker that starts with ^ and ends with $ is held only by a line that is exactly the text
 # between them, with nothing before or after it.
-# Every row below uses that whole-line form and claims 1 line, so text added before or after
-# a claimed line leaves it unclaimed; no row is exempt, since each claimed line can be named whole.
+# Every row below, whatever its owner, uses that whole-line form and claims 1 line, so text added
+# before or after a claimed line leaves it unclaimed; no row is exempt, since each claimed line can
+# be named whole. tools/test-check-licence-names.py holds every row to that form.
 # Owner: unit-2 or unit-3 changes the line in that unit of TODO 243; keep stays as it is.
 # The gate refuses an owner other than unit-2, unit-3 or keep; whether the owner is right is reviewed.
 # path	count	owner	marker
