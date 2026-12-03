@@ -96,11 +96,13 @@ lines naming 1 version is refused (exit 2), with ``--plugin-checksum`` as
 without it, and so is a ``site/_headers`` that holds a carriage return or
 is not in the layout the writer keeps (blocks separated by 1 blank line,
 ending with 1 LF). Before any write, in ``--check`` mode as in a write, the
-writer runs check 7's own code (``parse`` and ``check`` of
-``tools/check-headers.py`` beside it, loaded fresh from its source) on the
-``site/_headers`` the run leaves, with the hosted files the run leaves; any
-problem it reports, or a module that cannot be loaded, refuses the run
-(exit 2). Every
+writer runs check 7's own code (``parse``, ``hosted_files`` and ``check``
+of ``tools/check-headers.py`` beside it, loaded fresh from its source) on the
+``site/_headers`` the run leaves, with the hosted files the run leaves: the
+files check 7 finds under ``site/downloads`` (the run removes none), and
+``SHA256SUMS`` when the run writes it; any problem it reports, such as a
+hosted zip that is missing or not a regular file, or a module that cannot be
+loaded, refuses the run (exit 2). Every
 file the writer reads or writes (each planned output, ``site-src/site.json``,
 ``SHA256SUMS`` and the hosted plugin zip) is checked with ``os.lstat``
 first: one that is a symbolic link, a folder or any other entry that is not
@@ -463,8 +465,8 @@ def owned_headers(hosted: str | None) -> str | None:
     by its own reading of each block (without_owned_rules): a rule starts at any first-column line that is not a
     comment, wherever it sits in its block. A run of comment lines belongs to the rule whose first line follows it (a
     run at the end of a block, to the rule before it) and is removed with an owned rule; a block left empty is
-    removed. That reading is not check 7's parser: rewrite runs check 7's own code (header_check_problems) on the text
-    the run leaves and refuses the run when it reports a problem."""
+    removed. That reading is not check 7's parser: main runs check 7's own code (header_check_problems) on the text
+    the run leaves, with the files the run leaves hosted, and refuses the run when it reports a problem."""
     data = regular_bytes(SITE / "_headers")
     if data is None:
         die("site/_headers does not exist")
@@ -490,8 +492,8 @@ def owned_headers(hosted: str | None) -> str | None:
 def load_header_check():
     """tools/check-headers.py of this writer's folder, read, compiled and run as a fresh module, as load_generator
     loads tools/build-site.py: the source is always read, so no cached bytecode stands in for it. A source that is not
-    a regular file, or that cannot be read, compiled or run, or that defines no parse() or check(), is refused (exit
-    2)."""
+    a regular file, or that cannot be read, compiled or run, or that defines no parse(), check() or hosted_files(), is
+    refused (exit 2)."""
     path = TOOLS / "check-headers.py"
     try:
         info = os.lstat(path)
@@ -509,23 +511,29 @@ def load_header_check():
         exec(compile(source, str(path), "exec", dont_inherit=True), module.__dict__)
     except (Exception, SystemExit) as error:
         die(f"tools/check-headers.py could not be loaded: {error!r}")
-    for attribute in ("parse", "check"):
+    for attribute in ("parse", "check", "hosted_files"):
         if not hasattr(module, attribute):
             die(f"tools/check-headers.py defines no {attribute}")
     return module
 
 
-def header_check_problems(text: str, hosted: str | None) -> None:
-    """Refuse (exit 2) unless check 7 of tools/check-headers.py, run by its own parse() and check() (load_header_check),
-    passes text, the site/_headers the run leaves, with the hosted set the run leaves: SHA256SUMS and the plugin zip of
-    hosted, or none while hosted is None. Each problem it reports, and each stop of its parse (its die prints and
-    raises SystemExit), is relayed in the writer's own message."""
+def header_check_problems(text: str, writes_sums: bool) -> None:
+    """Refuse (exit 2) unless check 7 of tools/check-headers.py, run as its main() runs it, by its own parse(),
+    hosted_files() and check() (load_header_check), passes text, the site/_headers the run leaves, with the hosted set
+    the run leaves: the names check 7's hosted_files() finds under this writer's site/downloads, as the files are
+    there now, since the run removes none, and SHA256SUMS too when the run writes it (writes_sums). So a hosted zip
+    that is missing, or that is a folder or any other entry that is not a regular file, refuses the run as it fails
+    check 7. Each problem check 7 reports, and each stop of its parse or its listing (its die prints and raises
+    SystemExit), is relayed in the writer's own message; a stop that prints nothing is relayed as such."""
     module = load_header_check()
-    names = set() if hosted is None else {"SHA256SUMS", f"cleanlanguage-plugin-{hosted}.zip"}
+    # check 7 lists the site/downloads beside the site/_headers it reads, so it is pointed at this writer's site.
+    module.HEADERS = SITE / "_headers"
     stderr = io.StringIO()
     try:
         with contextlib.redirect_stderr(stderr):
-            problems = list(module.check(module.parse(text), names))
+            entries = module.parse(text)
+            names = set(module.hosted_files()) | ({"SHA256SUMS"} if writes_sums else set())
+            problems = list(module.check(entries, names))
     except SystemExit:
         problems = [stderr.getvalue().strip() or "check 7 stopped with no message"]
     except Exception as error:
@@ -595,11 +603,10 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
     planned[REPO_ROOT / "site-src" / "release.json"] = json.dumps(release, indent=2) + "\n"
     # site/_headers is planned only when its owned rules change, as site-src/site.json is only when it changes. The
     # writer removes owned rules by its own block reading (owned_headers), refusing a file that holds a carriage
-    # return; check 7's own code then checks the text the run leaves, planned or committed, before any write.
+    # return; main then runs check 7's own code on the text the run leaves, planned or committed, before any write.
     headers = owned_headers(hosted)
     if headers is not None:
         planned[SITE / "_headers"] = headers
-    header_check_problems(headers if headers is not None else regular_bytes(SITE / "_headers").decode("utf-8"), hosted)
     if plugin_checksum is not None:
         planned[SITE / "downloads" / "SHA256SUMS"] = (f"{checksum}  cleanlanguage-{version}.zip\n"
                                                       f"{plugin_checksum}  cleanlanguage-plugin-{version}.zip\n")
@@ -746,6 +753,12 @@ def main() -> int:
     # Every plugin entry under site/downloads other than the zip of the version the run leaves hosted fails check 9,
     # so it refuses the run here, after the planned paths are read and before any write, in --check mode as in a write.
     refuse_other_plugin_entries(args.version, tag, args.version if plugin_checksum is not None else hosted_version())
+    # check 7's own code then runs on the site/_headers the run leaves, planned or committed, with the files the run
+    # leaves hosted (header_check_problems): after the plugin entries, so an entry check 9 fails is named as that
+    # refusal names it, and before any write, in --check mode as in a write.
+    headers_path = SITE / "_headers"
+    header_check_problems(planned[headers_path] if headers_path in planned else
+                          regular_bytes(headers_path).decode("utf-8"), SITE / "downloads" / "SHA256SUMS" in planned)
     if not args.check:
         for path, _ in writes:
             writable_or_die(path)

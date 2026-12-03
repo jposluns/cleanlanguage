@@ -22,12 +22,15 @@ it owns. Without it, the plugin side keeps the version that the
 committed SHA256SUMS names, and a published --checksum is refused when
 the kept skill line would fail check-release-links. With or without
 the flag, a run is refused, before any write, while site/downloads
-holds a plugin zip other than the one the run leaves hosted, naming
-each to remove. The writer checks that each output can take its write
-before the first write, and removes an owned _headers rule wherever it
-sits after comment lines. It refuses a site/_headers holding a carriage
-return, and before any write it runs check-headers' own parse and
-check on the _headers the run leaves, refusing the run on any problem.
+holds any entry whose name starts with cleanlanguage-plugin other than
+the zip the run leaves hosted, a folder or a non-zip file included,
+naming each to remove. The writer checks that each output can take its
+write before the first write, and removes an owned _headers rule
+wherever it sits after comment lines. It refuses a site/_headers
+holding a carriage return, and before any write it runs check-headers'
+own parse, listing and check on the _headers the run leaves, with the
+files present under site/downloads, so a hosted zip that is missing or
+a folder refuses the run, as does any other problem.
 With the zero placeholder, it refuses a run while the committed
 SHA256SUMS names --version or a later version.
 
@@ -72,6 +75,9 @@ pre-tag bound in the writer, check-release-links and the live check;
 a grid of site/_headers variants in each hosted state, 1 subtest each,
 each either refused by the writer or passing check-headers and a rerun;
 a check-headers module the writer cannot read, load or run, refused;
+a hosted zip missing or a folder, and a check-headers stop that prints
+nothing, each refused by the writer; the link-check path filters for
+each tool the release-link tests load;
 every local plugin-side fault reported before a failed download, and a
 hosted zip that is a folder stopping the live check before any download;
 a plugin entry that is not a zip; a hosted name held by a link or a fifo

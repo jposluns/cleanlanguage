@@ -2762,6 +2762,23 @@ class WorkflowPathsTest(unittest.TestCase):
                 with self.subTest(f"{name}: {relative}"):
                     self.assertIn(f'      - "{pattern}"\n', part)
 
+    # Each tool this suite loads or reads besides the generator inputs, itself included: a pull request or a push that
+    # changes only 1 of them must run the suite too.
+    SUITE_SOURCES = ("tools/test-release-links.py", "tools/check-release-links.py", "tools/set-release-links.py",
+                     "tools/check-headers.py", "tools/check-release-checksum-live.py", "tools/check-baseline-pin.py")
+
+    def test_each_trigger_covers_every_tool_the_suite_loads(self):
+        loaded = {path.relative_to(WriterTest.REPO).as_posix()
+                  for path in (MODULE_PATH, WRITER_PATH, HEADERS_GATE_PATH, PIN_GATE_PATH)}
+        self.assertLessEqual(loaded | set(FLIP_ADVICE_TOOLS), set(self.SUITE_SOURCES) | set(self.COVERING))
+        text = (WriterTest.REPO / ".github/workflows/link-check.yml").read_text(encoding="utf-8")
+        triggers = text.split("\n  push:\n")
+        self.assertEqual(len(triggers), 2)
+        for name, part in zip(("pull_request", "push"), triggers):
+            for relative in self.SUITE_SOURCES:
+                with self.subTest(f"{name}: {relative}"):
+                    self.assertIn(f'      - "{relative}"\n', part)
+
 
 # The pin gate, whose LOGOS names the logos the pages load and the copy holds.
 PIN_GATE_PATH = Path(__file__).resolve().parent / "check-baseline-pin.py"
@@ -3681,20 +3698,22 @@ class WriterGuardTest(unittest.TestCase):
     def test_a_check_7_module_that_cannot_be_read_loaded_or_run_is_refused(self):
         # tools/check-headers.py beside the writer (writer.TOOLS, pointed at the copy's tools folder) is made in turn
         # missing, a folder, a file that cannot be read, or a source that does not compile, raises at import, defines
-        # no parse() or no check(), or whose check() raises. Each run, written and with --check, in the pre-tag state,
-        # exits 2 with the whole message of the arm it reaches, built from the same path and error, and leaves every
-        # file as it was. Where this process can read a file of mode 0, that row is skipped.
+        # no parse(), no check() or no hosted_files(), or whose check() raises. Each run, written and with --check, in
+        # the pre-tag state, exits 2 with the whole message of the arm it reaches, built from the same path and error,
+        # and leaves every file as it was. Where this process can read a file of mode 0, that row is skipped.
         parse = "def parse(text):\n    return []\n"
+        hosted = "def hosted_files():\n    return set()\n"
         rows = (
             ("missing", None),
             ("a folder", "folder"),
             ("a file that cannot be read", "unreadable"),
             ("a source that does not compile", "def parse(:\n"),
             ("a source that raises at import", "raise RuntimeError('import refused')\n"),
-            ("a source that defines no parse", "def check(rules, names):\n    return []\n"),
-            ("a source that defines no check", parse),
+            ("a source that defines no parse", "def check(rules, names):\n    return []\n" + hosted),
+            ("a source that defines no check", parse + hosted),
+            ("a source that defines no hosted_files", parse + "def check(rules, names):\n    return []\n"),
             ("a source whose check raises",
-             parse + "def check(rules, names):\n    raise ValueError('check refused')\n"),
+             parse + hosted + "def check(rules, names):\n    raise ValueError('check refused')\n"),
         )
         saved = writer.TOOLS
         for label, source in rows:
@@ -3734,7 +3753,7 @@ class WriterGuardTest(unittest.TestCase):
                         except Exception as error:
                             expected = f"tools/check-headers.py could not be loaded: {error!r}"
                         else:
-                            missing = [name for name in ("parse", "check") if name not in namespace]
+                            missing = [name for name in ("parse", "check", "hosted_files") if name not in namespace]
                             if missing:
                                 expected = f"tools/check-headers.py defines no {missing[0]}"
                             else:
@@ -3750,6 +3769,72 @@ class WriterGuardTest(unittest.TestCase):
                             os.chmod(path, 0o644)
                     self.assertEqual(code, 2, err)
                     self.assertEqual(err, f"set-release-links: {expected}\n")
+                    self.assertEqual(self.tree_bytes(), before)
+
+    def test_a_hosted_zip_missing_or_not_a_regular_file_is_refused(self):
+        # In the pre-tag state, a run leaves a tree that check 7 passes; then the hosted plugin zip that SHA256SUMS
+        # names is removed, or a folder takes its name. check 7 lists the files present, so it fails that tree (exit 1
+        # for the missing zip, 3 for the folder), and so does check 9. The writer runs check 7 on the files present
+        # too, so the same run, written and with --check, is refused (exit 2) with check 7's own problem or stop
+        # relayed, and nothing is written; it never reports that tree current.
+        for kind in ("missing", "a folder"):
+            for check in (False, True):
+                with self.subTest(kind, check=check):
+                    self.tearDown()
+                    self.setUp()
+                    self.host_sums(self.current)
+                    code, err = self.main_code(*self.placeholder_args())
+                    self.assertEqual(code, 0, err)
+                    self.assertEqual((self.headers_code(), self.gate_code()), (0, 0))
+                    name = f"cleanlanguage-plugin-{self.current}.zip"
+                    zip_path = self.root / "site/downloads" / name
+                    zip_path.unlink()
+                    if kind == "a folder":
+                        zip_path.mkdir()
+                    try:
+                        gate_exit = self.gate_code()
+                    except SystemExit as stop:
+                        gate_exit = stop.code
+                    self.assertEqual((self.headers_code(), gate_exit), (1, 1) if kind == "missing" else (3, 3))
+                    before = self.tree_bytes()
+                    code, err = self.main_code(*self.placeholder_args(check))
+                    self.assertEqual(code, 2, err)
+                    relayed = (f"site/_headers has a /downloads/{name} rule, but no such file is hosted under "
+                               "site/downloads/." if kind == "missing" else
+                               f"check-headers: site/downloads/{name} is not a regular file")
+                    self.assertEqual(err, ("set-release-links: site/_headers, as this run would leave it, fails "
+                                           f"check 7 of tools/check-headers.py: {relayed}\n"))
+                    self.assertEqual(self.tree_bytes(), before)
+
+    def test_a_check_7_stop_that_prints_nothing_is_relayed_as_such(self):
+        # tools/check-headers.py beside the writer (writer.TOOLS, pointed at the copy's tools folder) stops with
+        # SystemExit and prints nothing, in its parse or in its listing of site/downloads. Each run, written and with
+        # --check, in the pre-tag state, exits 2 naming a stop with no message, and leaves every file as it was.
+        rows = (
+            ("its parse", "def parse(text):\n    raise SystemExit(3)\n"
+                          "def hosted_files():\n    return set()\n"),
+            ("its listing", "def parse(text):\n    return []\n"
+                            "def hosted_files():\n    raise SystemExit(3)\n"),
+        )
+        saved = writer.TOOLS
+        for label, source in rows:
+            for check in (False, True):
+                with self.subTest(label, check=check):
+                    self.tearDown()
+                    self.setUp()
+                    self.host_sums(self.current)
+                    tools = self.root / "tools"
+                    (tools / "check-headers.py").write_text(
+                        source + "def check(rules, names):\n    return []\n", encoding="utf-8")
+                    before = self.tree_bytes()
+                    writer.TOOLS = tools
+                    try:
+                        code, err = self.main_code(*self.placeholder_args(check))
+                    finally:
+                        writer.TOOLS = saved
+                    self.assertEqual(code, 2, err)
+                    self.assertEqual(err, ("set-release-links: site/_headers, as this run would leave it, fails "
+                                           "check 7 of tools/check-headers.py: check 7 stopped with no message\n"))
                     self.assertEqual(self.tree_bytes(), before)
 
 
