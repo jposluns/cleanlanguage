@@ -367,9 +367,8 @@ registry workflow, pins every verdict text whole and representative cases of eac
 class and category below; it does not test the scope limits.
 Accepted gaps of the lexical check, stated by mechanism. Over-denies it accepts, stated by class,
 each class pinned by representative test cases; the examples in each class illustrate it and do
-not exhaust it: the capture-shaped-word over-deny, a capture-shaped word (text holding dispatch-,
-then characters other than space, quote, /, ;, |, &, <, >, and parentheses, then .out at a word
-boundary or *) and a reader word in the same text, outside the exact feed, for example a find
+not exhaust it: the capture-shaped-word over-deny, a capture-shaped word (a CAP match) and a
+reader word in the same text, outside the exact feed, for example a find
 piped to grep -c that names dispatch-*, grep -c dispatch-x.out on another file, command -v cat on
 a capture, or a message or here-document body that names both (cases 23, 85, 86, and 127; the feed
 exemption is the exact unquoted text tail -n +2 <W> | <rest>, so a double-quoted feed path also
@@ -377,7 +376,7 @@ denies). The unrun-pristine-word over-deny: the guard is lexical and does not mo
 execution, so it denies a pristine word in each position its form 2 branches read, whether or not
 bash would run the word there: after an interpreter or shell word anywhere in the text and its
 option words, for example sh -n pristine/run.sh (case 87); at the command head of any lexical
-segment, that is, at the segment start after any words that match \w+=\S*, wherever the split
+segment, that is, at the segment start after any NAME=VALUE-shaped words, wherever the split
 opens the segment, for example in an inactive branch of control flow (true || pristine/run.sh,
 case 182), a function body (case 183), an array (a=(pristine/a.py b), case 184), arithmetic (echo
 $((pristine/2)), case 185), a comment (ls # ; pristine/run.sh, case 186), after an
@@ -385,12 +384,15 @@ assignment-shaped prefix that bash does not take as an assignment (1=x pristine/
 187), or a quoted string or here-document that the split cuts, such as the copy-out python3 -I -c
 "import shutil; shutil.copyfile('pristine/a.py', 'work/a.py')", grep -n "x;pristine/a" notes.txt,
 or echo "see (pristine/run.sh)" (cases 154, 155, and 156); and at the start of a quoted string,
-after BODY as form 2 defines it and an optional ./, for example grep -c 'pristine/run.sh' notes,
+after a BODY match and an optional ./, for example grep -c 'pristine/run.sh' notes,
 grep -c ' pristine/run.sh' notes, or grep -c './"pristine/run.sh"' notes (cases 157, 193, and
 194); a pristine word after another word of that string is not read there, so grep -c 'x
-pristine/run.sh' notes allows (case 195); where BODY does not match, as after a --count, a -c1,
-or a -c that opens its segment, no string is read there, so grep --count 'pristine/run.sh' notes,
-grep -c1 'pristine/run.sh' notes, and x;-c 'pristine/run.sh' allow (cases 202 to 204). The split
+pristine/run.sh' notes allows (case 195); where no BODY match stands, as after a --count, a -c1,
+a -cU+00E9, or a -U+00E9c (each U+00E9 written here in place of that character), none of them a
+body option word, or a -c that opens its segment, no string is read there, so grep --count
+'pristine/run.sh' notes, grep -c1 'pristine/run.sh' notes, x;-c 'pristine/run.sh', grep -cU+00E9
+'pristine/run.sh' notes, and grep -U+00E9c 'pristine/run.sh' notes allow (cases 202 to 204, 208,
+and 209). The split
 over-deny stays because a guard that skipped quoted text would let bash -c "x; pristine/run.sh"
 through; a copy out of pristine allows when its pristine path stands in none of these positions,
 for example cp pristine/a.py work/a.py (case 158) or python3 -I -c "import shutil; src =
@@ -401,24 +403,25 @@ anywhere in the text, for example grep -n write_text on a bundles file beside py
 awk write_text dist/edit-scripts/bundles/x (cases 90 and 165); a segment holding the word tee
 anywhere, a search operand included, and the bundles sequence, for example grep -n tee
 dist/edit-scripts/bundles/x.md (case 164); and a segment holding the word sed or perl anywhere, a
-search operand included, the bundles sequence, and a single-dash option word whose letters reach
-an i (such as -ri or -Mstrict), or --in-place, with no in-place edit, for example perl -Mstrict -ne
+search operand included, the bundles sequence, and an in-place option word (such as -ri or
+-Mstrict) with no in-place edit, for example perl -Mstrict -ne
 'print if /x/' dist/edit-scripts/bundles/x.md or grep -ri perl dist/edit-scripts/bundles/ (cases
 142 and 143). The console-diff over-deny: the word diff, or a word ending in /diff, after any
-words that match \w+=\S* and any listed wrapper words, each with its option and number words and
-any words that match \w+=\S*, in either of 2 positions, whether or not bash runs it there: at the
+NAME=VALUE-shaped words and any WRAP matches, in either of 2 positions, whether or not bash runs
+it there: at the
 start of any lexical segment, wherever the split opens it (a quoted string, a here-document, an
 inactive branch, an array, or a comment included), or at the start of a quoted string, after
-BODY as form 2 defines it; it denies when the text from that position to the segment end holds
-no brief, help, or version option and no stdout redirect whose target, past any whitespace,
+a BODY match; it denies when the text from the form 4 match start to the segment end holds
+no form 4 exempting option word and no stdout redirect whose target, past any whitespace,
 quotes, |, or > characters and once runs of / and /./ are collapsed as the textual-path
 over-deny states, does not start with /dev or /proc followed by a /, a quote, whitespace, or the
 segment end, for example diff -u a b | wc -l, diff a b > /dev/null, diff -u a b > //dev/null,
 diff -u a b > /./dev/null, true || diff a b, true || env FOO=1 diff a b, grep -n "x; diff a"
 notes.txt, grep -c "diff a" x, grep -c "  diff a" x, or grep -c 'timeout 5 diff a b' notes
-(cases 88, 114, 139, 176, and 196 to 199); where BODY does not match, as after a --count, a -c1,
-or a -c that opens its segment, no string is read there, so grep --count "diff a" x, grep -c1
-"diff a" x, and x;-c 'diff a b' allow (cases 205 to 207); a stdout redirect spelled >& counts as
+(cases 88, 114, 139, 176, and 196 to 199); where no BODY match stands, as after a --count, a
+-c1, or a -cU+00E9, none of them a body option word, or a -c that opens its segment, no string
+is read there, so grep --count "diff a" x, grep -c1 "diff a" x, x;-c 'diff a b', and grep
+-cU+00E9 "diff a" x allow (cases 205 to 207 and 210); a stdout redirect spelled >& counts as
 none, since the scan never reads a > followed by & as a redirect, though bash sends both stdout
 and stderr to the file when the target after >& is a file name, for example diff -u a b >&
 /opt/cleanlanguage/tmp/x.diff (case 181). The textual-path
@@ -427,9 +430,10 @@ and follows no link, so a word with a component named pristine still matches whe
 leaves that folder (python3 pristine/../work/a.py, case 188), and a stdout redirect target that
 starts with /dev or /proc counts as a console target even when a .. leads out of it (diff -u a
 b > /dev/../tmp/x.diff, case 189). The option-shaped-word over-deny: PWORD also matches a word
-made of an option-shaped name as form 2 defines it, then pristine/, in every position PWORD is
+made of an option-shaped name, then pristine/, in every position PWORD is
 tried (after an interpreter or shell word and any option words and their values, at a segment's
-command head, and after BODY and an optional ./), also where the word is not an option and bash
+command head, and after a BODY match and an optional ./), also where the word is not an option
+and bash
 or the interpreter takes it as a path with no component named pristine, for example python3
 +x=pristine/run.py (case 190), the command word -x=pristine/run.sh (case 191), python3
 --U+00BC=pristine/a.py with that character in place of its code (case 192), or sh -c
@@ -460,9 +464,11 @@ form 3 write tokens do not match, and a diff behind a brace group or a wrapper w
 option spelling the patterns do not list: timeout --signal KILL 5 diff -u a b (case 97), diff
 --brx a b (case 98, the --br prefix exemption), and an exempting token that form 4 lets in through
 1 of 4 mechanisms, each shown by examples that do not exhaust it: the match scope, since the
-exemption is searched from the match's start, never from the diff word, so a listed wrapper's own
--v before the diff word exempts (timeout -v 5 diff -u a b, case 144; env -v diff -u a b, case
-145); the single-character lookbehind, which bars only 2 to 9, & and > before a >, so a > that
+exemption is searched from the form 4 match start, never from the diff word, so a listed
+wrapper's own -v before the diff word exempts (timeout -v 5 diff -u a b, case 144; env -v diff -u
+a b, case 145), and so does a body option word that is also a brief option word (grep -cq "diff
+a" x, case 215; sh -Sq 'diff a b', case 216); the single-character lookbehind, which bars only 2
+to 9, & and > before a >, so a > that
 redirects no stdout yet follows another character exempts, for example a > after a file
 descriptor whose last digit is 0 or 1 (diff -u a b 0> /opt/cleanlanguage/tmp/x, case 147; diff -u
 a b 10> /opt/cleanlanguage/tmp/x, case 148; 11> and 21> alike), the read-write <> (diff -u a b <>

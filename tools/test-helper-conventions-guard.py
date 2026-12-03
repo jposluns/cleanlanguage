@@ -6,19 +6,26 @@ stdin, and asserts exit 0, empty stderr, and the whole stdout: the exact deny li
 the empty string for a silent allow. The deny texts are written out here in full, apart from the
 guard, so any wording drift fails the comparison. A missing guard fails every behaviour case in
 setUp rather than skipping it, so an absent file cannot read as a green run. Every case is 1 test
-method, so the final count of the run is the number of numbered cases, 207.
+method, so the final count of the run is the number of numbered cases, 220.
 
-Cases 1 to 130 and 138 to 207 are Bash command texts; cases 171 to 175 and 180 also hold the
+Cases 1 to 130 and 138 to 216 are Bash command texts; cases 171 to 175 and 180 also hold the
 guard's whole run, start included, under TIME_BOUND seconds on long adversarial texts. Cases 131 to 136 are
 payload cases with no command text; case 137 reads only .claude/settings.json and checks every
 hook, under every event and matcher, whose definition names helper_conventions_guard: exactly 1
 must, as the Bash entry. Representative examples of each accepted over-deny class and under-deny
 category that .aiqt/config.md states are pinned here by case number, so a change to a pattern that
 moves a pinned example fails a named case; the docstring's scope limits are not tested here.
+Cases 217 to 220 read the guard's source: they pin each term that the docstring's Terms list
+defines to its character class and each regex constant to those classes, reject wording that
+restates a term more widely, and check that .aiqt/config.md mirrors the docstring's gap paragraph
+byte for byte.
 
 Usage: python3 -I tools/test-helper-conventions-guard.py
 """
+import importlib.util
 import json
+import re
+import string
 import subprocess
 import sys
 import time
@@ -29,6 +36,7 @@ HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent
 GUARD = REPO_ROOT / ".claude" / "hooks" / "helper_conventions_guard.py"
 SETTINGS = REPO_ROOT / ".claude" / "settings.json"
+CONFIG = REPO_ROOT / ".aiqt" / "config.md"
 REGISTERED_COMMAND = ("python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/"
                       "helper_conventions_guard.py\"")
 GUARD_NAME = "helper_conventions_guard"
@@ -45,8 +53,8 @@ def deny_line(reason, banner):
 
 V1 = deny_line(
     "Helper convention BLOCKED (dispatch capture read): this command's text holds a "
-    "capture-shaped word (dispatch-, then characters other than space, quote, /, ;, |, &, <, >, "
-    "and parentheses, then .out at a word boundary or *) together with a reader word (grep, cat, "
+    "capture-shaped word (dispatch-, then characters other than whitespace, a quote, /, ;, |, &, "
+    "<, >, (, and ), then .out at a word boundary or *) together with a reader word (grep, cat, "
     "head, sed, awk, or less), and this project's convention withholds a capture's line 1 from "
     "direct reads. Allowed alternative: feed the capture from tail -n +2, for example: tail -n +2 "
     "/opt/cleanlanguage/tmp/dispatch-xyz.out | grep -n PATTERN.",
@@ -55,41 +63,42 @@ V1 = deny_line(
 V2 = deny_line(
     "Helper convention BLOCKED (pristine execution): this command's text, once runs of / and of "
     "/./ are collapsed to 1 /, holds a word in which pristine/ starts the word past any quote, "
-    "follows a /, or follows the = that ends an option-shaped name (a + or -, then any run of -, "
-    "_, and characters for which Python's str.isalnum() is true), a branch that also matches a "
-    "word holding no component named pristine; that word stands after an interpreter or shell "
+    "follows a /, or follows an option-shaped name, a term that the guard's docstring defines, "
+    "a branch that also matches a word holding no component named pristine; that word stands "
+    "after an interpreter or shell "
     "word and any option words and their values, first in a lexical segment after any "
     "NAME=VALUE-shaped words, or after a match of BODY, the pattern that the guard's docstring "
     "defines, and an optional ./, and this project's convention never executes a pristine "
     "copy in place. Allowed alternative: copy the script out of pristine before you run it.",
     "Repository guard: denied a command whose text, once runs of / and of /./ are collapsed, "
-    "holds pristine/ at a word's start past any quote, after a /, or after an option-shaped name "
-    "and =, in a word after an interpreter or shell word, first in a segment after any "
+    "holds pristine/ at a word's start past any quote, after a /, or after an option-shaped name, "
+    "in a word after an interpreter or shell word, first in a segment after any "
     "NAME=VALUE-shaped words, or after a match of the guard's BODY pattern and an optional ./; "
     "copy the script out of pristine before you run it.")
 V3 = deny_line(
     "Helper convention BLOCKED (bundles Bash write): this command's text, once runs of / and of "
     "/./ are collapsed to 1 /, holds the sequence edit-scripts/bundles/ in a word after a > "
     "character, in a lexical segment beside the word tee, in a segment beside sed or perl and an "
-    "option word holding i or opening with --in-place, or anywhere in a text that also holds an "
-    "interpreter or awk word and a write token, quoted strings included, and this project's "
+    "in-place option word, a term that the guard's docstring defines, or anywhere in a text that "
+    "also holds an interpreter or awk word and a write token, quoted strings included, and this "
+    "project's "
     "convention authors bundle files only with the Write tool. Allowed alternative: write the "
     "file with the Write tool, or update an existing file with the Edit tool.",
     "Repository guard: denied a command whose text, once runs of / and of /./ are collapsed, "
     "holds edit-scripts/bundles/ after a > character, beside tee, beside sed or perl and an "
-    "option word holding i, or with an interpreter or awk word and a write token; write the file "
+    "in-place option word, or with an interpreter or awk word and a write token; write the file "
     "with the Write tool.")
 V4 = deny_line(
     "Helper convention BLOCKED (console diff): this command's text, once runs of / and of /./ "
     "are collapsed to 1 /, holds the word diff, or a word ending in /diff, at a lexical segment's "
     "start or after a match of BODY, the pattern that the guard's docstring defines, in either "
     "place after any NAME=VALUE-shaped words and listed wrapper words, each with its option, "
-    "number, and NAME=VALUE-shaped words, and from that diff word to the end of its segment "
-    "holds no stdout redirect (>, >>, >|, 1>, &>, or &>>; a > followed by & is not read as one, "
-    "so >& counts as none) except one whose target, past any whitespace, quotes, |, or > "
+    "number, and NAME=VALUE-shaped words, and from the form 4 match start to the end of its "
+    "segment holds no stdout redirect (>, >>, >|, 1>, &>, or &>>; a > followed by & is not read "
+    "as one, so >& counts as none) except one whose target, past any whitespace, quotes, |, or > "
     "characters, starts with /dev or /proc followed by a /, a quote, whitespace, or the segment "
-    "end, no single-dash option word of letters holding q, no word opening with --br, and no "
-    "--help, --version, or -v, and this project's convention sends every diff to a file; the "
+    "end, and no form 4 exempting option word (the guard's docstring defines both terms), and "
+    "this project's convention sends every diff to a file; the "
     "vendored cnsdif guard covers only git producers. Allowed alternative: redirect the diff to "
     "a file, for example: diff -u FILE_A FILE_B > PATH.diff, or use diff -q for a brief status.",
     "Repository guard: denied a command whose text, once runs of / and of /./ are collapsed, "
@@ -110,6 +119,8 @@ def v6(cause):
 
 # The git producer that the vendored cnsdif guard covers: the boundary with that guard.
 GIT_DIFF = "g" + "it " + "diff"
+# U+00E9, a word character that is no ASCII letter.
+E_ACUTE = chr(0xE9)
 
 # (number, Bash command text, expected stdout), in case order.
 COMMAND_CASES = [
@@ -366,6 +377,20 @@ COMMAND_CASES = [
     (205, "grep --count \"diff a\" x", ALLOW),
     (206, "grep -c1 \"diff a\" x", ALLOW),
     (207, "x;-c 'diff a b'", ALLOW),
+    # The option word classes are ASCII letters only: an option word holding U+00E9 is no body
+    # option word (cases 208 to 210), no value option word (case 211), no in-place option word
+    # (case 212), and no brief option word (cases 213 and 214).
+    (208, "grep -c" + E_ACUTE + " 'pristine/run.sh' notes", ALLOW),
+    (209, "grep -" + E_ACUTE + "c 'pristine/run.sh' notes", ALLOW),
+    (210, "grep -c" + E_ACUTE + " \"diff a\" x", ALLOW),
+    (211, "python3 -" + E_ACUTE + "W x pristine/p.py", ALLOW),
+    (212, "perl -" + E_ACUTE + "i dist/edit-scripts/bundles/x.md", ALLOW),
+    (213, "diff -" + E_ACUTE + "q a b", V4),
+    (214, "diff -q" + E_ACUTE + " a b", V4),
+    # The option-spelling under-deny, the match scope: the exemption is searched from the form 4
+    # match start, so a body option word that is also a brief option word exempts.
+    (215, "grep -cq \"diff a\" x", ALLOW),
+    (216, "sh -Sq 'diff a b'", ALLOW),
 ]
 
 # (number, Bash command text, expected stdout): long adversarial texts whose whole guard run, start
@@ -449,6 +474,197 @@ class Registration(unittest.TestCase):
         self.assertEqual(found, [("PreToolUse", "Bash",
                                   {"type": "command", "command": REGISTERED_COMMAND,
                                    "timeout": 10})])
+
+
+# The docstring's Terms list, each definition as the docstring holds it once its whitespace runs
+# are collapsed to 1 space. A term with a character class maps to that class and to the exact set
+# of characters it must match among the first 0x3000 code points (None: Python's own class).
+TERM_DEFINITIONS = [
+    "an ASCII letter: a character from A to Z or from a to z, the class [A-Za-z]; no other "
+    "character, U+00E9 included, is an ASCII letter;",
+    "an ASCII digit: a character from 0 to 9, the class [0-9];",
+    "a word character: a character of Python's Unicode \\w class, that is, _ or a character for "
+    "which str.isalnum() is true, U+00E9 and numeric characters such as U+00BC included;",
+    "whitespace: characters of Python's Unicode \\s class;",
+    "a sign: a + or a -, the class [-+];",
+    "a quote: a ' or a \", the class ['\"];",
+    "a word: a run of characters other than whitespace;",
+    "a named word: 1 of the names a pattern lists, with no word character, ., or - directly before "
+    "or after it; the reader words, the interpreter or shell words, and the words tee, sed, perl, "
+    "and awk below are named words;",
+    "a NAME=VALUE-shaped word: a word that matches \\w+=\\S*, that is, 1 or more word characters, "
+    "an =, and any characters other than whitespace (a NAME of ASCII digits included);",
+    "an option-shaped name: a sign, then any run of - and word characters, then an =;",
+    "a body option word: a word of a - and 1 or more ASCII letters, at least 1 of them a c or an S;",
+    "a value option word: a word of a sign, any ASCII letters, and a final W, X, o, or O;",
+    "an in-place option word: a word of a - and a run of ASCII letters that holds an i, then any "
+    "characters other than whitespace (such as -ri, -Mstrict, or -i.bak), or a word of --in-place "
+    "and any characters other than whitespace;",
+    "a brief option word: a word of a - and 1 or more ASCII letters, at least 1 of them a q;",
+    "a form 4 exempting option word: a brief option word, a word opening with --br, --help, or "
+    "--version, or the word -v;",
+    "the form 4 match start: the start of the leftmost DIFFSTART match in a segment, that is, the "
+    "segment start, or the whitespace character directly before the body option word of a BODY "
+    "match.",
+]
+LETTER = "[A-Za-z]"
+DIGIT = "[0-9]"
+WORDCH = r"\w"
+SPACE = r"\s"
+NONSPACE = r"\S"
+SIGN = "[-+]"
+QUOTE = r"['\"]"
+TERM_CLASSES = [
+    ("an ASCII letter", LETTER, set(string.ascii_letters)),
+    ("an ASCII digit", DIGIT, set(string.digits)),
+    ("a word character", WORDCH,
+     {chr(i) for i in range(0x3000) if chr(i).isalnum() or chr(i) == "_"}),
+    ("whitespace", SPACE, None),
+    ("a sign", SIGN, set("+-")),
+    ("a quote", QUOTE, set("'\"")),
+]
+
+
+def _named(names):
+    return "(?<![" + WORDCH + ".-])(?:" + names + ")(?![" + WORDCH + ".-])"
+
+
+# Every regex constant of the guard, rebuilt from the term classes above, so a change to any class
+# a constant uses (BODY's option word class [A-Za-z], for example) fails case 218.
+# The quote class's members as the code writes them inside a larger class: ' and \".
+_QUOTES = QUOTE[1:-1]
+_NOQUOTE = "[^" + SPACE + _QUOTES + "]"
+_NAMEVAL = WORDCH + "+=" + NONSPACE + "*"
+_VOPT = SIGN + LETTER + "*[WXoO](?!" + NONSPACE + ")"
+_BODY = SPACE + "-(?=" + LETTER + "*[cS])" + LETTER + "*" + SPACE + "+" + QUOTE + SPACE + "*"
+_BUN = "edit-scripts/bundles/"
+_WRAP = ("(?:(?:env|nice|nohup|stdbuf|timeout|command|time|exec|xargs|sudo)(?:" + SPACE + "+(?:-"
+         + NONSPACE + "+|" + DIGIT + "[" + WORDCH + ".]*|" + _NAMEVAL + "))*" + SPACE + "+)")
+PINNED_PATTERNS = {
+    "CAP": "dispatch-[^" + SPACE + _QUOTES + "/;|&<>()]*(?:\\.out\\b|\\*)",
+    "CAPRUN": "[^" + SPACE + _QUOTES + "/;|&<>()]+",
+    "CAPTAIL": "\\.out\\b|\\*",
+    "READER": _named("grep|cat|head|sed|awk|less"),
+    "FEED": "^" + SPACE + "*tail -n \\+2 (" + NONSPACE + "+) \\| (.*)$",
+    "INTERP": _named("python[" + DIGIT[1:-1] + ".]*|bash|sh|dash|zsh|ksh|perl|ruby|node|source"),
+    "VOPT": _VOPT,
+    "OPTS": ("(?:" + SPACE + "+(?:" + _VOPT + "(?:" + SPACE + "+(?!" + SIGN + NONSPACE + ")"
+             + NONSPACE + "+)?|(?!" + _VOPT + ")" + SIGN + NONSPACE + "+))*"),
+    "WORD": NONSPACE + "+",
+    "PWORD": (QUOTE + "?(?:" + SIGN + "[-" + WORDCH + "]*=|" + _NOQUOTE + "*/)?pristine/"
+              + _NOQUOTE + "*"),
+    "BODY": _BODY,
+    "BUN": _BUN,
+    "INPLACE": (SPACE + "(?:-" + LETTER + "*i" + NONSPACE + "*|--in-place" + NONSPACE + "*)(?:"
+                + SPACE + "|$)"),
+    "WRITE": ("(?:write_text|write_bytes|(?<![" + WORDCH + ".])open" + SPACE + "*\\(|\\.write"
+              + SPACE + "*\\(|shutil\\.|copyfile|printf?" + SPACE + "*>)"),
+    "WRAP": _WRAP,
+    "DIFFSTART": ("(?:^" + SPACE + "*|" + _BODY + ")(?:" + _NAMEVAL + SPACE + "+)*" + _WRAP
+                  + "*(?:" + NONSPACE + "*/)?diff(?:" + SPACE + "|$)"),
+    "DIFFOPT": (SPACE + "-(?=" + LETTER + "*q)" + LETTER + "*(?:" + SPACE + "|$)|" + SPACE
+                + "--br" + WORDCH + "*|" + SPACE + "--help|" + SPACE + "--version|" + SPACE
+                + "-v(?:" + SPACE + "|$)"),
+    "BUNREDIR": ">{1,2}\\|?" + SPACE + "*" + QUOTE + "?" + _NOQUOTE + "*" + _BUN,
+    "BUNRUN": _NOQUOTE + "+",
+    "RUN": "[" + SPACE + _QUOTES + "|>]+",
+    "DEVPROC": "/(?:dev|proc)(?:/|[" + _QUOTES + SPACE + "]|$)",
+    "SPLIT": "\\|\\||&&|(?<![>&])&(?![>&])|(?<!>)\\||[;\\n(`]|\\$\\(",
+}
+# Wording that would state a term more widely or loosely than its definition: each must be absent
+# from every checked text (the docstring, the mirrored paragraph, and every reason and banner).
+LOOSE_WORDING = [
+    r"(?<!ASCII )\bletters?\b",
+    r"\bother than space\b",
+    r"as form 2 defines it",
+    r"\boption word holding\b",
+    r"\bfrom that position\b",
+]
+MIRROR_START = "Accepted gaps of the lexical check, stated by mechanism."
+MIRROR_END = "makes unlikely but does not rule out.\n"
+
+
+def load_guard():
+    spec = importlib.util.spec_from_file_location("helper_conventions_guard", str(GUARD))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def flat(text):
+    return " ".join(text.split())
+
+
+def mirrored(doc):
+    start = doc.index(MIRROR_START)
+    return doc[start:doc.index(MIRROR_END, start) + len(MIRROR_END)]
+
+
+class DefinedTerms(unittest.TestCase):
+    def setUp(self):
+        if not GUARD.is_file():
+            self.fail("guard missing: {}".format(GUARD))
+        self.guard = load_guard()
+        self.doc = self.guard.__doc__
+        self.texts = {"docstring": self.doc,
+                      "config.md mirror": mirrored(self.doc)}
+        for name in sorted(vars(self.guard)):
+            if name.endswith(("_REASON", "_BANNER")):
+                self.texts[name] = getattr(self.guard, name)
+
+    def test_case_217(self):
+        # Each term is defined once in the docstring, and each class term's class matches exactly
+        # the characters its definition names.
+        flat_doc = flat(self.doc)
+        for definition in TERM_DEFINITIONS:
+            self.assertEqual(flat_doc.count(definition), 1, definition)
+        for term, cls, members in TERM_CLASSES:
+            definition = [d for d in TERM_DEFINITIONS if d.startswith(term + ":")]
+            self.assertEqual(len(definition), 1, term)
+            if members is None:
+                self.assertIn("Unicode " + cls + " class", definition[0])
+                continue
+            if cls != WORDCH:
+                self.assertIn("the class " + cls.replace("\\", ""), definition[0])
+            matched = {chr(i) for i in range(0x3000) if re.fullmatch(cls, chr(i))}
+            self.assertEqual(matched, members, term)
+        self.assertFalse(re.fullmatch(LETTER, E_ACUTE))
+        self.assertTrue(re.fullmatch(WORDCH, E_ACUTE))
+
+    def test_case_218(self):
+        # Every regex constant of the guard equals its rebuild from the term classes, no constant
+        # is left unpinned, and the docstring describes each one by name.
+        found = {}
+        for name, value in vars(self.guard).items():
+            if not name.isupper() or name.endswith(("_REASON", "_BANNER")) or name == "VERDICTS":
+                continue
+            if isinstance(value, re.Pattern):
+                found[name] = value.pattern
+            elif isinstance(value, str):
+                found[name] = value
+        self.assertEqual(found, PINNED_PATTERNS)
+        self.assertEqual(self.guard.FEED.flags & re.S, re.S)
+        for name in PINNED_PATTERNS:
+            self.assertRegex(self.doc, r"\b" + name + r"(?::| is )", name)
+
+    def test_case_219(self):
+        # No checked text restates a term more widely, str.isalnum() is named only in the word
+        # character definition, and each reason that names a defined term points to the docstring.
+        for label, text in self.texts.items():
+            for pattern in LOOSE_WORDING:
+                self.assertEqual(re.findall(pattern, flat(text)), [], (label, pattern))
+            expected = 1 if label == "docstring" else 0
+            self.assertEqual(text.count("isalnum"), expected, label)
+            if label.endswith("_REASON"):
+                for term in ("option-shaped name", "in-place option word", "form 4 match start",
+                             "form 4 exempting option word", "BODY"):
+                    if term in text:
+                        self.assertIn("the guard's docstring", text, (label, term))
+
+    def test_case_220(self):
+        # .aiqt/config.md holds the docstring's gap paragraph byte for byte.
+        config = CONFIG.read_text(encoding="utf-8")
+        self.assertEqual(config.count(mirrored(self.doc)), 1)
 
 
 if __name__ == "__main__":
