@@ -412,10 +412,11 @@ it there: at the
 start of any lexical segment, wherever the split opens it (a quoted string, a here-document, an
 inactive branch, an array, or a comment included), or at the start of a quoted string, after
 a BODY match; it denies when the text from the form 4 match start to the segment end holds
-no form 4 exempting option word and no stdout redirect whose target, past any whitespace,
-quotes, |, or > characters and once runs of / and /./ are collapsed as the textual-path
-over-deny states, does not start with /dev or /proc followed by a /, a quote, whitespace, or the
-segment end, for example diff -u a b | wc -l, diff a b > /dev/null, diff -u a b > //dev/null,
+no form 4 exempting option word directly after whitespace and no stdout redirect whose target,
+past any whitespace, quotes, |, or > characters and once runs of / and /./ are collapsed as the
+textual-path over-deny states, does not start with /dev or /proc followed by a /, a quote,
+whitespace, or the segment end, for example diff -u a b | wc -l, diff a b > /dev/null, diff -u
+a b > //dev/null,
 diff -u a b > /./dev/null, true || diff a b, true || env FOO=1 diff a b, grep -n "x; diff a"
 notes.txt, grep -c "diff a" x, grep -c "  diff a" x, or grep -c 'timeout 5 diff a b' notes
 (cases 88, 114, 139, 176, and 196 to 199); where no BODY match stands, as after a --count, a

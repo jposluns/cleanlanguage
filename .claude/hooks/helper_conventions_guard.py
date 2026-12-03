@@ -49,8 +49,9 @@ removed from a word.
 
 Terms. Each term below is defined here once, with the exact character class the code uses for
 it. Every other text of this docstring, the paragraph that .aiqt/config.md mirrors from it, and
-every deny reason and banner use the term with this meaning and do not restate its class;
-tools/test-helper-conventions-guard.py pins each class to the code and fails on a drift:
+every deny reason and banner use the term with this meaning and do not restate its class. The
+pins paragraph after the patterns below states what tools/test-helper-conventions-guard.py
+pins of these terms and of the code. The terms:
 
 - an ASCII letter: a character from A to Z or from a to z, the class [A-Za-z]; no other
   character, U+00E9 included, is an ASCII letter;
@@ -67,6 +68,10 @@ tools/test-helper-conventions-guard.py pins each class to the code and fails on 
 - a NAME=VALUE-shaped word: a word that matches \w+=\S*, that is, 1 or more word characters, an
   =, and any characters other than whitespace (a NAME of ASCII digits included);
 - an option-shaped name: a sign, then any run of - and word characters, then an =;
+- an option word: a word of a sign and 1 or more characters other than whitespace, such as
+  -x or +x; each option word term below names a subset of these words;
+- a dash option word: an option word whose sign is a -;
+- a number word: a word of an ASCII digit and any word characters and .;
 - a body option word: a word of a - and 1 or more ASCII letters, at least 1 of them a c or an S;
 - a value option word: a word of a sign, any ASCII letters, and a final W, X, o, or O;
 - an in-place option word: a word of a - and a run of ASCII letters that holds an i, then any
@@ -91,9 +96,9 @@ The patterns, exactly as the code below holds them, in the terms above:
   perl, ruby, node, and source;
 - VOPT: a value option word;
 - OPTS: any run of option words, each after whitespace, each read in 1 way: a VOPT word may take
-  the next word as its value unless that word is a sign and more characters; any other word of a
-  sign and more characters is an option word without a value (cases 35, 169, and 170); WORD is a
-  word, and interp_pword() reads the words 1 at a time;
+  the next word as its value unless that word is an option word; any other option word takes no
+  value (cases 35, 169, and 170); OPTWORD is an option word, WORD is a word, and interp_pword()
+  reads the words 1 at a time;
 - PWORD: an optional quote, then a run of characters other than whitespace and quotes in which
   pristine/ starts the run, follows a /, or follows an option-shaped name, as in
   --require=pristine/a.js. Outside that option-shaped branch, the path holds a component named
@@ -109,8 +114,7 @@ The patterns, exactly as the code below holds them, in the terms above:
   directly before the open, .write(, shutil., copyfile, or print or printf followed by >, with any
   whitespace allowed before each ( and before the >;
 - WRAP: 1 of the wrapper words env, nice, nohup, stdbuf, timeout, command, time, exec, xargs, and
-  sudo, then any words, each after whitespace, each a - and 1 or more characters other than
-  whitespace (an option word), an ASCII digit and any word characters and . (a number word), or a
+  sudo, then any words, each after whitespace, each a dash option word, a number word, or a
   NAME=VALUE-shaped word, then whitespace;
 - DIFFSTART: the segment start and any whitespace, or a BODY match; then any NAME=VALUE-shaped
   words, each followed by whitespace, then any WRAP matches, then diff or a word ending in /diff,
@@ -118,7 +122,23 @@ The patterns, exactly as the code below holds them, in the terms above:
 - DIFFOPT: whitespace, then a form 4 exempting option word;
 - RUN: a run of whitespace, quotes, |, and > characters; DEVPROC: /dev or /proc followed by a /, a
   quote, whitespace, or the end;
-- SPLIT: the split tokens the normalization paragraph above lists.
+- SPLIT: the split tokens the normalization paragraph above lists;
+- SLASHES: a run of /; DOTSLASHES: a / and 1 or more ./; the 2 normalization steps;
+- HEADPWORD: any whitespace, any NAME=VALUE-shaped words, each followed by whitespace, then,
+  where no NAME=VALUE-shaped word starts, PWORD; BODYPWORD: BODY, an optional ./, then PWORD;
+- TEE: the named word tee; SEDPERL: the named words sed and perl; AWK: the named word awk;
+- SPACECHAR: a whitespace character; QUOTECHAR: a quote; NOREDIR: 1 of 2 to 9, &, and >, the
+  characters that bar a > directly after them from starting a redirect in redirect_exempts().
+
+Pins: tools/test-helper-conventions-guard.py checks the class of each term above that names a
+class (case 217), and the pattern string and the compile flags of each regex constant in the
+list above against a rebuild from those classes (case 218). It fails if a re call in this file
+takes a pattern other than 1 of those constants, or a flags argument, or if this file makes a
+character test in 1 of 3 shapes: a str.is* method call such as str.isspace(), a membership
+test in a string literal of 2 or more characters, or a comparison with a 1-character string
+literal that is whitespace, a word character, or a quote (case 227). It does not check how the
+code combines the constants, so a drift there fails only a behaviour case whose verdict it
+moves.
 
 The forms, in those patterns:
 
@@ -198,10 +218,11 @@ it there: at the
 start of any lexical segment, wherever the split opens it (a quoted string, a here-document, an
 inactive branch, an array, or a comment included), or at the start of a quoted string, after
 a BODY match; it denies when the text from the form 4 match start to the segment end holds
-no form 4 exempting option word and no stdout redirect whose target, past any whitespace,
-quotes, |, or > characters and once runs of / and /./ are collapsed as the textual-path
-over-deny states, does not start with /dev or /proc followed by a /, a quote, whitespace, or the
-segment end, for example diff -u a b | wc -l, diff a b > /dev/null, diff -u a b > //dev/null,
+no form 4 exempting option word directly after whitespace and no stdout redirect whose target,
+past any whitespace, quotes, |, or > characters and once runs of / and /./ are collapsed as the
+textual-path over-deny states, does not start with /dev or /proc followed by a /, a quote,
+whitespace, or the segment end, for example diff -u a b | wc -l, diff a b > /dev/null, diff -u
+a b > //dev/null,
 diff -u a b > /./dev/null, true || diff a b, true || env FOO=1 diff a b, grep -n "x; diff a"
 notes.txt, grep -c "diff a" x, grep -c "  diff a" x, or grep -c 'timeout 5 diff a b' notes
 (cases 88, 114, 139, 176, and 196 to 199); where no BODY match stands, as after a --count, a
@@ -318,6 +339,17 @@ BUNRUN = re.compile(r"[^\s'\"]+")
 RUN = re.compile(r"[\s'\"|>]+")
 DEVPROC = re.compile(r"/(?:dev|proc)(?:/|['\"\s]|$)")
 SPLIT = r"\|\||&&|(?<![>&])&(?![>&])|(?<!>)\||[;\n(`]|\$\("
+SLASHES = r"/+"
+DOTSLASHES = r"/(?:\./)+"
+OPTWORD = r"[-+]\S+"
+HEADPWORD = r"\s*(?:\w+=\S*\s+)*(?!\w+=)" + PWORD
+BODYPWORD = BODY + r"(?:\./)?" + PWORD
+TEE = r"(?<![\w.-])(?:tee)(?![\w.-])"
+SEDPERL = r"(?<![\w.-])(?:sed|perl)(?![\w.-])"
+AWK = r"(?<![\w.-])(?:awk)(?![\w.-])"
+SPACECHAR = re.compile(r"\s")
+QUOTECHAR = re.compile(r"['\"]")
+NOREDIR = re.compile(r"[2-9&>]")
 
 V1_REASON = (
     "Helper convention BLOCKED (dispatch capture read): this command's text holds a "
@@ -334,8 +366,8 @@ V2_REASON = (
     "/./ are collapsed to 1 /, holds a word in which pristine/ starts the word past any quote, "
     "follows a /, or follows an option-shaped name, a term that the guard's docstring defines, "
     "a branch that also matches a word holding no component named pristine; that word stands "
-    "after an interpreter or shell "
-    "word and any option words and their values, first in a lexical segment after any "
+    "after an interpreter or shell word, any option words, and any value a value option word "
+    "takes (the guard's docstring defines both terms), first in a lexical segment after any "
     "NAME=VALUE-shaped words, or after a match of BODY, the pattern that the guard's docstring "
     "defines, and an optional ./, and this project's convention never executes a pristine "
     "copy in place. Allowed alternative: copy the script out of pristine before you run it.")
@@ -363,19 +395,21 @@ V4_REASON = (
     "Helper convention BLOCKED (console diff): this command's text, once runs of / and of /./ "
     "are collapsed to 1 /, holds the word diff, or a word ending in /diff, at a lexical segment's "
     "start or after a match of BODY, the pattern that the guard's docstring defines, in either "
-    "place after any NAME=VALUE-shaped words and listed wrapper words, each with its option, "
-    "number, and NAME=VALUE-shaped words, and from the form 4 match start to the end of its "
+    "place after any NAME=VALUE-shaped words and listed wrapper words, each with any dash option "
+    "words, number words (terms that the guard's docstring defines), and NAME=VALUE-shaped "
+    "words, and from the form 4 match start to the end of its "
     "segment holds no stdout redirect (>, >>, >|, 1>, &>, or &>>; a > followed by & is not read "
     "as one, so >& counts as none) except one whose target, past any whitespace, quotes, |, or > "
     "characters, starts with /dev or /proc followed by a /, a quote, whitespace, or the segment "
-    "end, and no form 4 exempting option word (the guard's docstring defines both terms), and "
+    "end, and no form 4 exempting option word directly after whitespace (the guard's "
+    "docstring defines both terms), and "
     "this project's convention sends every diff to a file; the "
     "vendored cnsdif guard covers only git producers. Allowed alternative: redirect the diff to "
     "a file, for example: diff -u FILE_A FILE_B > PATH.diff, or use diff -q for a brief status.")
 V4_BANNER = (
     "Repository guard: denied a command whose text, once runs of / and of /./ are collapsed, "
     "holds a diff word at a segment start or after a match of the guard's BODY pattern, after "
-    "any NAME=VALUE-shaped words and wrapper words with their option, "
+    "any NAME=VALUE-shaped words and wrapper words with their dash option, "
     "number, and NAME=VALUE-shaped words, with no exempting stdout redirect or option word after "
     "it in its segment; redirect the diff output to a file.")
 
@@ -409,7 +443,7 @@ def normalize(command):
     The second pass leaves no /./: a /./ in its output would need a / followed by ./ that the
     leftmost match had not already taken.
     """
-    return re.sub(r"/(?:\./)+", "/", re.sub(r"/+", "/", command))
+    return re.sub(DOTSLASHES, "/", re.sub(SLASHES, "/", command))
 
 
 def segments(m):
@@ -421,7 +455,8 @@ def redirect_exempts(t):
     """True if t holds a stdout redirect whose target does not start with /dev or /proc.
 
     A redirect is a > or >> that follows no 2 to 9, & or > (or starts t), or an &> or &>>, and is
-    not followed by &; its target is the text after the run of spaces, quotes, | and > characters
+    not followed by &; its target is the text after the run of whitespace, quotes, | and >
+    characters
     that follows it. Each redirect is tried with 1 and with 2 > characters. The run ends come from
     1 pass of RUN, so the scan is linear in the length of t.
     """
@@ -430,7 +465,7 @@ def redirect_exempts(t):
         for i in range(r.start(), r.end()):
             end[i] = r.end()
     for p, c in enumerate(t):
-        if c == ">" and (p == 0 or t[p - 1] not in "23456789&>"):
+        if c == ">" and (p == 0 or not NOREDIR.match(t, p - 1)):
             start = p
         elif c == "&" and t[p + 1:p + 2] == ">":
             start = p + 1
@@ -446,15 +481,16 @@ def redirect_exempts(t):
 
 
 def exempt(t):
-    """True if t holds a form 4 exempting option word or stdout redirect."""
+    """True if t holds a DIFFOPT match, that is, a form 4 exempting option word directly after
+    whitespace, or a stdout redirect that redirect_exempts() accepts."""
     return bool(DIFFOPT.search(t)) or redirect_exempts(t)
 
 
 def has_cap(t):
     """True if t holds a CAP match: the same answer as re.search(CAP, t), in 1 pass.
 
-    Every CAP match lies in 1 run of CAP's word characters, and a later dispatch- in a run can
-    reach only part of what the first can, so only the first dispatch- of each run is tried.
+    Every CAP match lies in 1 CAPRUN match, and a later dispatch- in a run can reach only part of
+    what the first can, so only the first dispatch- of each run is tried.
     """
     for r in CAPRUN.finditer(t):
         i = t.find("dispatch-", r.start(), r.end())
@@ -484,15 +520,15 @@ def interp_pword(m):
             return True
         if re.fullmatch(VOPT, word):
             todo.append(j + 1)
-            if j + 1 < len(words) and not re.match(r"[-+]\S", words[j + 1][1]):
+            if j + 1 < len(words) and not re.fullmatch(OPTWORD, words[j + 1][1]):
                 todo.append(j + 2)
-        elif re.match(r"[-+]\S", word):
+        elif re.fullmatch(OPTWORD, word):
             todo.append(j + 1)
     return False
 
 
 def bundles_redirect(m):
-    """The same answer as re.search(BUNREDIR, m), with each run of word characters tried once.
+    """The same answer as re.search(BUNREDIR, m), with each BUNRUN match tried once.
 
     A match is a word of characters other than whitespace and quotes that holds BUN, after a >
     inside that word before BUN, or after a > that precedes the word by an optional |, any
@@ -505,9 +541,9 @@ def bundles_redirect(m):
         if ">" in m[r.start():last]:
             return True
         k = r.start()
-        if k and m[k - 1] in "'\"":
+        if k and QUOTECHAR.match(m, k - 1):
             k -= 1
-        while k and m[k - 1].isspace():
+        while k and SPACECHAR.match(m, k - 1):
             k -= 1
         if k and m[k - 1] == "|":
             k -= 1
@@ -530,20 +566,19 @@ def form(command):
     if interp_pword(m):
         return "V2"
     for s in segments(m):
-        if (re.match(r"\s*(?:\w+=\S*\s+)*(?!\w+=)" + PWORD, s)
-                or re.search(BODY + r"(?:\./)?" + PWORD, s)):
+        if re.match(HEADPWORD, s) or re.search(BODYPWORD, s):
             return "V2"
-    # Form 3: the bundles sequence after >, beside tee, beside sed or perl with an i option, or
-    # with an interpreter or awk word and a write token.
+    # Form 3: the bundles sequence after >, beside tee, beside sed or perl with an in-place option
+    # word, or with an interpreter or awk word and a write token.
     if bundles_redirect(m):
         return "V3"
     for s in segments(m):
-        if re.search(r"(?<![\w.-])tee(?![\w.-])", s) and BUN in s:
+        if re.search(TEE, s) and BUN in s:
             return "V3"
-        if (re.search(r"(?<![\w.-])(?:sed|perl)(?![\w.-])", s) and BUN in s
+        if (re.search(SEDPERL, s) and BUN in s
                 and re.search(INPLACE, s)):
             return "V3"
-    if ((re.search(INTERP, m) or re.search(r"(?<![\w.-])awk(?![\w.-])", m))
+    if ((re.search(INTERP, m) or re.search(AWK, m))
             and BUN in m and re.search(WRITE, m)):
         return "V3"
     # Form 4: a diff word at a segment start, or after a body quote, with no exemption.

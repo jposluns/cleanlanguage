@@ -28,13 +28,21 @@ that the tests do not reach. The guard is lexical and does not model
 bash execution, so it denies a guarded word in each position its
 patterns read, whether or not bash would run it there.
 
-Add tools/test-helper-conventions-guard.py with 220 cases: 215 run the
+Add tools/test-helper-conventions-guard.py with 227 cases: 221 run the
 guard and compare its whole output, 6 of them also within a 1-second
 bound; case 137 checks the registration in .claude/settings.json; and
-cases 217 to 220 pin each term the docstring defines to the character
-classes of the regex constants, reject wording that restates a term
-more widely, and check that .aiqt/config.md mirrors the docstring's
-gap paragraph byte for byte.
+cases 217 to 220 and 227 read the guard's source. They pin the class of
+each defined term that names a class, and the pattern string and the
+compile flags of each regex constant to a rebuild from those classes;
+they fail if any re call in the guard takes another pattern or a flags
+argument, or if the guard makes a character test in 1 of 3 shapes (a
+str.is* method call, a membership test in a string literal of 2 or more
+characters, or a comparison with a 1-character string literal that is
+whitespace, a word character, or a quote). They do not check how the
+code combines the constants: a drift there fails only a behaviour case
+whose verdict it moves. They also reject wording that restates a term
+more widely and check that .aiqt/config.md mirrors the docstring's gap
+paragraph byte for byte.
 Wire the test into tools/run_all_checks.sh and the
 orchestration-registry workflow, re-record the run_all_checks.sh digest
 in tools/test-run-all-checks.py, and add both new files to SCANNED in

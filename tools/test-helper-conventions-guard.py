@@ -6,22 +6,32 @@ stdin, and asserts exit 0, empty stderr, and the whole stdout: the exact deny li
 the empty string for a silent allow. The deny texts are written out here in full, apart from the
 guard, so any wording drift fails the comparison. A missing guard fails every behaviour case in
 setUp rather than skipping it, so an absent file cannot read as a green run. Every case is 1 test
-method, so the final count of the run is the number of numbered cases, 220.
+method, so the final count of the run is the number of numbered cases, 227.
 
-Cases 1 to 130 and 138 to 216 are Bash command texts; cases 171 to 175 and 180 also hold the
-guard's whole run, start included, under TIME_BOUND seconds on long adversarial texts. Cases 131 to 136 are
-payload cases with no command text; case 137 reads only .claude/settings.json and checks every
-hook, under every event and matcher, whose definition names helper_conventions_guard: exactly 1
+Cases 1 to 130, 138 to 216, and 221 to 226 are Bash command texts; cases 171 to 175 and 180 also
+hold the guard's whole run, start included, under TIME_BOUND seconds on long adversarial texts.
+Cases 131 to 136 are payload cases with no command text; case 137 reads only .claude/settings.json
+and checks every hook, under every event and matcher, whose definition names
+helper_conventions_guard: exactly 1
 must, as the Bash entry. Representative examples of each accepted over-deny class and under-deny
 category that .aiqt/config.md states are pinned here by case number, so a change to a pattern that
 moves a pinned example fails a named case; the docstring's scope limits are not tested here.
-Cases 217 to 220 read the guard's source: they pin each term that the docstring's Terms list
-defines to its character class and each regex constant to those classes, reject wording that
-restates a term more widely, and check that .aiqt/config.md mirrors the docstring's gap paragraph
-byte for byte.
+Cases 217 to 220 and 227 read the guard's source: case 217 pins each term of the docstring's
+Terms list that names a character class to that class; case 218 pins the pattern string and the
+compile flags of every regex constant to a rebuild from those classes; case 219 rejects wording
+that restates a term more widely and checks the option word terms and the form 4 exemption
+wording; case 220 checks that .aiqt/config.md mirrors the docstring's gap paragraph byte for
+byte; case 227 parses the guard and fails if a re call takes a pattern other than a pinned
+constant, or a flags argument, or if the guard makes a character test in 1 of 3 shapes: a str.is*
+method call, a membership test in a string literal of 2 or more characters, or a comparison with
+a 1-character string literal that is whitespace, a word character, or a quote. No case checks
+how the code combines the constants; a drift there fails only a behaviour case whose verdict it
+moves. Cases 221 to 226 pin a verdict that a drift of the class of TEE, SEDPERL, AWK,
+HEADPWORD, DIFFSTART's flags, or SPACECHAR would move.
 
 Usage: python3 -I tools/test-helper-conventions-guard.py
 """
+import ast
 import importlib.util
 import json
 import re
@@ -29,6 +39,7 @@ import string
 import subprocess
 import sys
 import time
+import tokenize
 import unittest
 from pathlib import Path
 
@@ -65,8 +76,8 @@ V2 = deny_line(
     "/./ are collapsed to 1 /, holds a word in which pristine/ starts the word past any quote, "
     "follows a /, or follows an option-shaped name, a term that the guard's docstring defines, "
     "a branch that also matches a word holding no component named pristine; that word stands "
-    "after an interpreter or shell "
-    "word and any option words and their values, first in a lexical segment after any "
+    "after an interpreter or shell word, any option words, and any value a value option word "
+    "takes (the guard's docstring defines both terms), first in a lexical segment after any "
     "NAME=VALUE-shaped words, or after a match of BODY, the pattern that the guard's docstring "
     "defines, and an optional ./, and this project's convention never executes a pristine "
     "copy in place. Allowed alternative: copy the script out of pristine before you run it.",
@@ -92,18 +103,20 @@ V4 = deny_line(
     "Helper convention BLOCKED (console diff): this command's text, once runs of / and of /./ "
     "are collapsed to 1 /, holds the word diff, or a word ending in /diff, at a lexical segment's "
     "start or after a match of BODY, the pattern that the guard's docstring defines, in either "
-    "place after any NAME=VALUE-shaped words and listed wrapper words, each with its option, "
-    "number, and NAME=VALUE-shaped words, and from the form 4 match start to the end of its "
+    "place after any NAME=VALUE-shaped words and listed wrapper words, each with any dash option "
+    "words, number words (terms that the guard's docstring defines), and NAME=VALUE-shaped "
+    "words, and from the form 4 match start to the end of its "
     "segment holds no stdout redirect (>, >>, >|, 1>, &>, or &>>; a > followed by & is not read "
     "as one, so >& counts as none) except one whose target, past any whitespace, quotes, |, or > "
     "characters, starts with /dev or /proc followed by a /, a quote, whitespace, or the segment "
-    "end, and no form 4 exempting option word (the guard's docstring defines both terms), and "
+    "end, and no form 4 exempting option word directly after whitespace (the guard's "
+    "docstring defines both terms), and "
     "this project's convention sends every diff to a file; the "
     "vendored cnsdif guard covers only git producers. Allowed alternative: redirect the diff to "
     "a file, for example: diff -u FILE_A FILE_B > PATH.diff, or use diff -q for a brief status.",
     "Repository guard: denied a command whose text, once runs of / and of /./ are collapsed, "
     "holds a diff word at a segment start or after a match of the guard's BODY pattern, after "
-    "any NAME=VALUE-shaped words and wrapper words with their option, "
+    "any NAME=VALUE-shaped words and wrapper words with their dash option, "
     "number, and NAME=VALUE-shaped words, with no exempting stdout redirect or option word after "
     "it in its segment; redirect the diff output to a file.")
 ALLOW = ""
@@ -274,8 +287,7 @@ COMMAND_CASES = [
     (139, "grep -c \"diff a\" x", V4),
     (140, "cd pristine; python3 run.py", ALLOW),
     (141, "cd dist/edit-scripts; echo x > bundles/y.md", ALLOW),
-    # The bundles-text over-deny's sed or perl member: a single-dash option word whose letters reach
-    # an i, no in-place edit.
+    # The bundles-text over-deny's sed or perl member: an in-place option word, no in-place edit.
     (142, "perl -Mstrict -ne 'print if /x/' dist/edit-scripts/bundles/x.md", V3),
     (143, "grep -ri perl dist/edit-scripts/bundles/", V3),
     # The option-spelling under-deny, the match scope: a listed wrapper's own -v before the diff word.
@@ -377,7 +389,7 @@ COMMAND_CASES = [
     (205, "grep --count \"diff a\" x", ALLOW),
     (206, "grep -c1 \"diff a\" x", ALLOW),
     (207, "x;-c 'diff a b'", ALLOW),
-    # The option word classes are ASCII letters only: an option word holding U+00E9 is no body
+    # The option word classes are ASCII letters only: with U+00E9 in it, an option word is no body
     # option word (cases 208 to 210), no value option word (case 211), no in-place option word
     # (case 212), and no brief option word (cases 213 and 214).
     (208, "grep -c" + E_ACUTE + " 'pristine/run.sh' notes", ALLOW),
@@ -391,6 +403,17 @@ COMMAND_CASES = [
     # match start, so a body option word that is also a brief option word exempts.
     (215, "grep -cq \"diff a\" x", ALLOW),
     (216, "sh -Sq 'diff a b'", ALLOW),
+    # A verdict that a drift of a pinned constant's class would move: a _ is a word character, so
+    # _tee, _sed, and _awk are no named words (cases 221 to 223); U+00A0 is whitespace, so the
+    # command head reads past X=1 (case 224); U+00E9 is a word character under the default flags,
+    # so XU+00E9=1 is a NAME=VALUE-shaped word before the diff word (case 225); and a tab is
+    # whitespace between > and a bundles path (case 226).
+    (221, "echo _tee dist/edit-scripts/bundles/x", ALLOW),
+    (222, "echo _sed -i dist/edit-scripts/bundles/x", ALLOW),
+    (223, "echo _awk write_text dist/edit-scripts/bundles/x", ALLOW),
+    (224, "X=1" + chr(0xA0) + "pristine/run.sh", V2),
+    (225, "X" + E_ACUTE + "=1 diff a b", V4),
+    (226, "echo x >\tdist/edit-scripts/bundles/y", V3),
 ]
 
 # (number, Bash command text, expected stdout): long adversarial texts whose whole guard run, start
@@ -495,6 +518,10 @@ TERM_DEFINITIONS = [
     "a NAME=VALUE-shaped word: a word that matches \\w+=\\S*, that is, 1 or more word characters, "
     "an =, and any characters other than whitespace (a NAME of ASCII digits included);",
     "an option-shaped name: a sign, then any run of - and word characters, then an =;",
+    "an option word: a word of a sign and 1 or more characters other than whitespace, such as -x "
+    "or +x; each option word term below names a subset of these words;",
+    "a dash option word: an option word whose sign is a -;",
+    "a number word: a word of an ASCII digit and any word characters and .;",
     "a body option word: a word of a - and 1 or more ASCII letters, at least 1 of them a c or an S;",
     "a value option word: a word of a sign, any ASCII letters, and a final W, X, o, or O;",
     "an in-place option word: a word of a - and a run of ASCII letters that holds an i, then any "
@@ -538,6 +565,8 @@ _NAMEVAL = WORDCH + "+=" + NONSPACE + "*"
 _VOPT = SIGN + LETTER + "*[WXoO](?!" + NONSPACE + ")"
 _BODY = SPACE + "-(?=" + LETTER + "*[cS])" + LETTER + "*" + SPACE + "+" + QUOTE + SPACE + "*"
 _BUN = "edit-scripts/bundles/"
+_PWORD = (QUOTE + "?(?:" + SIGN + "[-" + WORDCH + "]*=|" + _NOQUOTE + "*/)?pristine/" + _NOQUOTE
+          + "*")
 _WRAP = ("(?:(?:env|nice|nohup|stdbuf|timeout|command|time|exec|xargs|sudo)(?:" + SPACE + "+(?:-"
          + NONSPACE + "+|" + DIGIT + "[" + WORDCH + ".]*|" + _NAMEVAL + "))*" + SPACE + "+)")
 PINNED_PATTERNS = {
@@ -551,8 +580,7 @@ PINNED_PATTERNS = {
     "OPTS": ("(?:" + SPACE + "+(?:" + _VOPT + "(?:" + SPACE + "+(?!" + SIGN + NONSPACE + ")"
              + NONSPACE + "+)?|(?!" + _VOPT + ")" + SIGN + NONSPACE + "+))*"),
     "WORD": NONSPACE + "+",
-    "PWORD": (QUOTE + "?(?:" + SIGN + "[-" + WORDCH + "]*=|" + _NOQUOTE + "*/)?pristine/"
-              + _NOQUOTE + "*"),
+    "PWORD": _PWORD,
     "BODY": _BODY,
     "BUN": _BUN,
     "INPLACE": (SPACE + "(?:-" + LETTER + "*i" + NONSPACE + "*|--in-place" + NONSPACE + "*)(?:"
@@ -570,7 +598,22 @@ PINNED_PATTERNS = {
     "RUN": "[" + SPACE + _QUOTES + "|>]+",
     "DEVPROC": "/(?:dev|proc)(?:/|[" + _QUOTES + SPACE + "]|$)",
     "SPLIT": "\\|\\||&&|(?<![>&])&(?![>&])|(?<!>)\\||[;\\n(`]|\\$\\(",
+    "SLASHES": "/+",
+    "DOTSLASHES": "/(?:\\./)+",
+    "OPTWORD": SIGN + NONSPACE + "+",
+    "HEADPWORD": (SPACE + "*(?:" + _NAMEVAL + SPACE + "+)*(?!" + WORDCH + "+=)" + _PWORD),
+    "BODYPWORD": _BODY + "(?:\\./)?" + _PWORD,
+    "TEE": _named("tee"),
+    "SEDPERL": _named("sed|perl"),
+    "AWK": _named("awk"),
+    "SPACECHAR": SPACE,
+    "QUOTECHAR": QUOTE,
+    "NOREDIR": "[2-9&>]",
 }
+# The compile flags of every constant: a compiled constant's own flags, or the flags a string
+# constant compiles with (case 227 checks that no re call passes a flags argument).
+PINNED_FLAGS = {name: re.UNICODE for name in PINNED_PATTERNS}
+PINNED_FLAGS["FEED"] = re.UNICODE | re.DOTALL
 # Wording that would state a term more widely or loosely than its definition: each must be absent
 # from every checked text (the docstring, the mirrored paragraph, and every reason and banner).
 LOOSE_WORDING = [
@@ -579,7 +622,30 @@ LOOSE_WORDING = [
     r"as form 2 defines it",
     r"\boption word holding\b",
     r"\bfrom that position\b",
+    r"\bsign and more characters\b",
+    r"\(an option word\)",
+    r"\bsingle-dash option word\b",
 ]
+# Each option word term as the texts that name it must use it, so each says which words it means.
+OPTION_WORD_USES = [
+    ("docstring", "OPTS: any run of option words,"),
+    ("docstring", "each a dash option word, a number word,"),
+    ("V2_REASON", "any option words, and any value a value option word takes (the guard's "
+                  "docstring defines both terms)"),
+    ("V4_REASON", "each with any dash option words, number words (terms that the guard's "
+                  "docstring defines)"),
+]
+# The option word class, stated once: in its definition in the docstring, in no other text.
+OPTION_WORD_CLASS = "a sign and 1 or more characters other than whitespace"
+# DIFFOPT reads an exempting word only directly after whitespace, so every use of the form 4
+# exempting term other than its definition and the DIFFOPT entry says so.
+BARE_EXEMPTING = (r"(?<!- a )(?<!then a )form 4 exempting option word"
+                  r"(?! directly after whitespace)")
+RE_ARITY = {"search": 2, "match": 2, "fullmatch": 2, "finditer": 2, "findall": 2, "split": 2,
+            "sub": 3}
+PATTERN_METHODS = {"match", "search", "fullmatch", "finditer", "findall", "sub", "subn"}
+STR_TESTS = {name for name in dir(str) if name.startswith("is")}
+CHAR_CLASSES = SPACE + "|" + WORDCH + "|" + QUOTE
 MIRROR_START = "Accepted gaps of the lexical check, stated by mechanism."
 MIRROR_END = "makes unlikely but does not rule out.\n"
 
@@ -593,6 +659,23 @@ def load_guard():
 
 def flat(text):
     return " ".join(text.split())
+
+
+def comments(path):
+    with path.open("rb") as f:
+        return "\n".join(t.string for t in tokenize.tokenize(f.readline)
+                         if t.type == tokenize.COMMENT)
+
+
+def is_re(node, attr):
+    """True if node is a call of re.<attr> (of any re function when attr is None)."""
+    return (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name) and node.func.value.id == "re"
+            and attr in (None, node.func.attr))
+
+
+def is_str(node):
+    return isinstance(node, ast.Constant) and isinstance(node.value, str)
 
 
 def mirrored(doc):
@@ -611,6 +694,11 @@ class DefinedTerms(unittest.TestCase):
         for name in sorted(vars(self.guard)):
             if name.endswith(("_REASON", "_BANNER")):
                 self.texts[name] = getattr(self.guard, name)
+        self.comments = {"guard comments": comments(GUARD),
+                         "suite comments": comments(Path(__file__).resolve())}
+        for name, value in sorted(vars(self.guard).items()):
+            if callable(value) and getattr(value, "__module__", "") == self.guard.__name__:
+                self.comments[name + "() docstring"] = value.__doc__ or ""
 
     def test_case_217(self):
         # Each term is defined once in the docstring, and each class term's class matches exactly
@@ -643,23 +731,78 @@ class DefinedTerms(unittest.TestCase):
             elif isinstance(value, str):
                 found[name] = value
         self.assertEqual(found, PINNED_PATTERNS)
-        self.assertEqual(self.guard.FEED.flags & re.S, re.S)
+        flags = {name: (value if isinstance(value, re.Pattern) else re.compile(value)).flags
+                 for name, value in ((n, getattr(self.guard, n)) for n in PINNED_PATTERNS)}
+        self.assertEqual(flags, PINNED_FLAGS)
         for name in PINNED_PATTERNS:
             self.assertRegex(self.doc, r"\b" + name + r"(?::| is )", name)
 
     def test_case_219(self):
         # No checked text restates a term more widely, str.isalnum() is named only in the word
         # character definition, and each reason that names a defined term points to the docstring.
-        for label, text in self.texts.items():
-            for pattern in LOOSE_WORDING:
+        # The option word class is stated once, each text that names an option word term uses the
+        # term that says which words it means, and each use of the form 4 exempting term names
+        # the whitespace DIFFOPT needs before the word.
+        for label, text in list(self.texts.items()) + list(self.comments.items()):
+            for pattern in LOOSE_WORDING + [BARE_EXEMPTING]:
                 self.assertEqual(re.findall(pattern, flat(text)), [], (label, pattern))
+            expected = 1 if label == "docstring" else 0
+            self.assertEqual(flat(text).count(OPTION_WORD_CLASS), expected, label)
+        for label, phrase in OPTION_WORD_USES:
+            self.assertEqual(flat(self.texts[label]).count(phrase), 1, (label, phrase))
+        for label, text in self.texts.items():
             expected = 1 if label == "docstring" else 0
             self.assertEqual(text.count("isalnum"), expected, label)
             if label.endswith("_REASON"):
                 for term in ("option-shaped name", "in-place option word", "form 4 match start",
-                             "form 4 exempting option word", "BODY"):
+                             "form 4 exempting option word", "BODY", "option word",
+                             "number word"):
                     if term in text:
                         self.assertIn("the guard's docstring", text, (label, term))
+
+    def test_case_227(self):
+        # Every re call in the guard takes a pinned constant as its pattern and no flags
+        # argument, re.compile appears only as the whole value of a pinned constant, a pattern
+        # method is called only on a pinned compiled constant, and the guard makes no character
+        # test in any of the 3 shapes the guard's docstring lists.
+        tree = ast.parse(GUARD.read_text(encoding="utf-8"))
+        imports = [(a.name, a.asname) for n in ast.walk(tree)
+                   if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names]
+        self.assertEqual(imports, [("json", None), ("re", None), ("sys", None)])
+        self.assertFalse([n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)])
+        compiles = set()
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and is_re(node.value, "compile"):
+                self.assertEqual(len(node.targets), 1)
+                self.assertIn(node.targets[0].id, PINNED_PATTERNS)
+                self.assertLessEqual(len(node.value.args), 2)
+                self.assertEqual(node.value.keywords, [])
+                compiles.add(id(node.value))
+        compiled = {name for name in PINNED_PATTERNS
+                    if isinstance(getattr(self.guard, name), re.Pattern)}
+        for node in ast.walk(tree):
+            where = "line {}".format(getattr(node, "lineno", 0))
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                attr = node.func.attr
+                self.assertNotIn(attr, STR_TESTS, where)
+                if is_re(node, None):
+                    if id(node) in compiles:
+                        continue
+                    self.assertIn(attr, RE_ARITY, where)
+                    self.assertEqual(len(node.args), RE_ARITY[attr], where)
+                    self.assertEqual(node.keywords, [], where)
+                    self.assertIsInstance(node.args[0], ast.Name, where)
+                    self.assertIn(node.args[0].id, PINNED_PATTERNS, where)
+                elif attr in PATTERN_METHODS:
+                    self.assertIsInstance(node.func.value, ast.Name, where)
+                    self.assertIn(node.func.value.id, compiled, where)
+            if isinstance(node, ast.Compare):
+                for op, right in zip(node.ops, node.comparators):
+                    if isinstance(op, (ast.In, ast.NotIn)) and is_str(right):
+                        self.assertLess(len(right.value), 2, where)
+                for operand in [node.left] + node.comparators:
+                    if is_str(operand) and len(operand.value) == 1:
+                        self.assertIsNone(re.fullmatch(CHAR_CLASSES, operand.value), where)
 
     def test_case_220(self):
         # .aiqt/config.md holds the docstring's gap paragraph byte for byte.
