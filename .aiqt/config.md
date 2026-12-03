@@ -384,8 +384,11 @@ $((pristine/2)), case 185), a comment (ls # ; pristine/run.sh, case 186), after 
 assignment-shaped prefix that bash does not take as an assignment (1=x pristine/run.sh, case
 187), or a quoted string or here-document that the split cuts, such as the copy-out python3 -I -c
 "import shutil; shutil.copyfile('pristine/a.py', 'work/a.py')", grep -n "x;pristine/a" notes.txt,
-or echo "see (pristine/run.sh)" (cases 154, 155, and 156); and in a quoted string right after an
-option word holding c or S, for example grep -c 'pristine/run.sh' notes (case 157). The split
+or echo "see (pristine/run.sh)" (cases 154, 155, and 156); and at the start of a quoted string
+that follows an option word holding c or S, past any whitespace after the quote and an optional
+./, for example grep -c 'pristine/run.sh' notes, grep -c ' pristine/run.sh' notes, or grep -c
+'./"pristine/run.sh"' notes (cases 157, 193, and 194); a pristine word after another word of
+that string is not read there, so grep -c 'x pristine/run.sh' notes allows (case 195). The split
 over-deny stays because a guard that skipped quoted text would let bash -c "x; pristine/run.sh"
 through; a copy out of pristine allows when its pristine path stands in none of these positions,
 for example cp pristine/a.py work/a.py (case 158) or python3 -I -c "import shutil; src =
@@ -400,28 +403,34 @@ search operand included, the bundles sequence, and a single-dash option word who
 an i (such as -ri or -Mstrict), or --in-place, with no in-place edit, for example perl -Mstrict -ne
 'print if /x/' dist/edit-scripts/bundles/x.md or grep -ri perl dist/edit-scripts/bundles/ (cases
 142 and 143). The console-diff over-deny: the word diff, or a word ending in /diff, after any
-words that match \w+=\S* and any listed wrapper words with their option and number words, in
-either of 2 positions, whether or not bash runs it there: at the start of any lexical segment,
-wherever the split opens it (a quoted string, a here-document, an inactive branch, an array, or a
-comment included), or right after a quote that follows an option word holding c or S; it denies
-when the text from that position to the segment end holds no stdout redirect whose target does
-not start with /dev or /proc and no brief, help, or version option, for example diff -u a b | wc
--l, diff a b > /dev/null, true || diff a b, grep -n "x; diff a" notes.txt, grep -c "diff a" x,
-or grep -c 'timeout 5 diff a b' notes (cases 88, 114, 139, and 176); a stdout redirect spelled
->& counts as none, since the scan never reads a > followed by & as a redirect, though bash sends
-both stdout and stderr to the file when the target after >& is a file name, for example diff -u
-a b >& /opt/cleanlanguage/tmp/x.diff (case 181). The textual-path over-deny: the guard compares
-paths as text; it collapses runs of / and /./ but resolves no .. and follows no link, so a word
-with a component named pristine still matches when a later .. leaves that folder (python3
-pristine/../work/a.py, case 188), and a stdout redirect target that starts with /dev or /proc
-counts as a console target even when a .. leads out of it (diff -u a b > /dev/../tmp/x.diff,
-case 189). The option-shaped-word over-deny: PWORD also matches a word made of a + or -, then
-any run of - and of characters that Python's Unicode \w class matches (the characters for which
-str.isalnum() is true, so letters, digits, and other numeric characters such as U+00BC, plus _),
-then =, then pristine/, in every position PWORD is tried, also where the word is not an option
-and bash or the interpreter takes it as a path with no component named pristine, for example
-python3 +x=pristine/run.py (case 190), the command word -x=pristine/run.sh (case 191), or python3
---U+00BC=pristine/a.py with that character in place of its code (case 192). Each deny text names
+words that match \w+=\S* and any listed wrapper words, each with its option and number words and
+any words that match \w+=\S*, in either of 2 positions, whether or not bash runs it there: at the
+start of any lexical segment, wherever the split opens it (a quoted string, a here-document, an
+inactive branch, an array, or a comment included), or at the start of a quoted string that
+follows an option word holding c or S, past any whitespace after the quote; it denies when the
+text from that position to the segment end holds no brief, help, or version option and no stdout
+redirect whose target, past any whitespace, quotes, |, or > characters and once runs of / and
+/./ are collapsed as the textual-path over-deny states, does not start with /dev or /proc
+followed by a /, a quote, whitespace, or the segment end, for example diff -u a b | wc -l, diff a
+b > /dev/null, diff -u a b > //dev/null, diff -u a b > /./dev/null, true || diff a b, true ||
+env FOO=1 diff a b, grep -n "x; diff a" notes.txt, grep -c "diff a" x, grep -c "  diff a" x, or
+grep -c 'timeout 5 diff a b' notes (cases 88, 114, 139, 176, and 196 to 199); a stdout
+redirect spelled >& counts as none, since the scan never reads a > followed by & as a redirect,
+though bash sends both stdout and stderr to the file when the target after >& is a file name,
+for example diff -u a b >& /opt/cleanlanguage/tmp/x.diff (case 181). The textual-path
+over-deny: the guard compares paths as text; it collapses runs of / and /./ but resolves no ..
+and follows no link, so a word with a component named pristine still matches when a later ..
+leaves that folder (python3 pristine/../work/a.py, case 188), and a stdout redirect target that
+starts with /dev or /proc counts as a console target even when a .. leads out of it (diff -u a
+b > /dev/../tmp/x.diff, case 189). The option-shaped-word over-deny: PWORD also matches a word
+made of an option-shaped name as form 2 defines it, then pristine/, in every position PWORD is
+tried (after an interpreter or shell word and any option words and their values, at a segment's
+command head, and after BODY and an optional ./), also where the word is not an option and bash
+or the interpreter takes it as a path with no component named pristine, for example python3
++x=pristine/run.py (case 190), the command word -x=pristine/run.sh (case 191), python3
+--U+00BC=pristine/a.py with that character in place of its code (case 192), or sh -c
+'./--x=pristine/run.sh', where bash runs run.sh from the folder ./--x=pristine (case 200). Each
+deny text names
 the sanctioned spelling of the convention it guards (feed from tail -n
 +2, copy out of pristine, the Write tool, redirect diff output to a file); for a command that an
 over-deny catches although it runs no guarded action, such as a grep or echo that only names a

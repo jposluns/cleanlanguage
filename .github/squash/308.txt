@@ -28,7 +28,7 @@ that the tests do not reach. The guard is lexical and does not model
 bash execution, so it denies a guarded word in each position its
 patterns read, whether or not bash would run it there.
 
-Add tools/test-helper-conventions-guard.py with 192 cases: 191 run the
+Add tools/test-helper-conventions-guard.py with 201 cases: 200 run the
 guard and compare its whole output, 6 of them also within a 1-second
 bound, and case 137 checks the registration in .claude/settings.json.
 Wire the test into tools/run_all_checks.sh and the

@@ -61,9 +61,10 @@ The patterns, exactly as the code below holds them:
   letters, digits, and other numeric characters such as U+00BC, plus _), then =, as in
   --require=pristine/a.js. Outside that option-shaped branch, the path holds a component named
   exactly pristine (not+pristine/, data@pristine/, data=pristine/, and ./data=pristine/ do not
-  match; cases 160 to 163 and 177 to 179); the branch applies wherever PWORD is tried, also to a
-  word that is not an option, so it can match a path with no component named pristine (the
-  option-shaped-word over-deny below). OPTS reads each option word in 1 way: a sign and letters
+  match; cases 160 to 163 and 177 to 179); where the option-shaped branch matches a path with no
+  component named pristine is stated once, in the option-shaped-word over-deny below. BODY is
+  whitespace, an option word of a - and letters holding c or S, whitespace, a quote, and any
+  whitespace. OPTS reads each option word in 1 way: a sign and letters
   ending in W, X, o or O (VOPT) may take the next word as its value unless that word is a sign
   and more characters; any other word of a sign and more characters is an option word without a
   value (cases 35, 169, and 170);
@@ -85,8 +86,8 @@ never runs any of these as a search that a regex engine would restart at many po
 searches and the form 4 redirect exemption run as 1-pass scans that give the same answer:
 has_cap() for CAP, interp_pword() for INTERP + OPTS + whitespace + PWORD, bundles_redirect() for
 BUNREDIR, and redirect_exempts() for the form 4 redirect exemption; PWORD is otherwise matched
-only from a segment's command word or right after a BODY quote; and the normalization is 1 regex
-pass for each of its 2 steps. The time of a
+only from a segment's command word or after BODY and an optional ./; and the normalization is 1
+regex pass for each of its 2 steps. The time of a
 verdict therefore grows linearly with the length of the command text; case 171 holds a command of
 200 option words to a 1-second bound, cases 172 to 175 do the same for a long option word, a long
 run of spaces, and a long run of redirects, and case 180 for a long word followed by a long chain
@@ -111,8 +112,11 @@ $((pristine/2)), case 185), a comment (ls # ; pristine/run.sh, case 186), after 
 assignment-shaped prefix that bash does not take as an assignment (1=x pristine/run.sh, case
 187), or a quoted string or here-document that the split cuts, such as the copy-out python3 -I -c
 "import shutil; shutil.copyfile('pristine/a.py', 'work/a.py')", grep -n "x;pristine/a" notes.txt,
-or echo "see (pristine/run.sh)" (cases 154, 155, and 156); and in a quoted string right after an
-option word holding c or S, for example grep -c 'pristine/run.sh' notes (case 157). The split
+or echo "see (pristine/run.sh)" (cases 154, 155, and 156); and at the start of a quoted string
+that follows an option word holding c or S, past any whitespace after the quote and an optional
+./, for example grep -c 'pristine/run.sh' notes, grep -c ' pristine/run.sh' notes, or grep -c
+'./"pristine/run.sh"' notes (cases 157, 193, and 194); a pristine word after another word of
+that string is not read there, so grep -c 'x pristine/run.sh' notes allows (case 195). The split
 over-deny stays because a guard that skipped quoted text would let bash -c "x; pristine/run.sh"
 through; a copy out of pristine allows when its pristine path stands in none of these positions,
 for example cp pristine/a.py work/a.py (case 158) or python3 -I -c "import shutil; src =
@@ -127,28 +131,34 @@ search operand included, the bundles sequence, and a single-dash option word who
 an i (such as -ri or -Mstrict), or --in-place, with no in-place edit, for example perl -Mstrict -ne
 'print if /x/' dist/edit-scripts/bundles/x.md or grep -ri perl dist/edit-scripts/bundles/ (cases
 142 and 143). The console-diff over-deny: the word diff, or a word ending in /diff, after any
-words that match \w+=\S* and any listed wrapper words with their option and number words, in
-either of 2 positions, whether or not bash runs it there: at the start of any lexical segment,
-wherever the split opens it (a quoted string, a here-document, an inactive branch, an array, or a
-comment included), or right after a quote that follows an option word holding c or S; it denies
-when the text from that position to the segment end holds no stdout redirect whose target does
-not start with /dev or /proc and no brief, help, or version option, for example diff -u a b | wc
--l, diff a b > /dev/null, true || diff a b, grep -n "x; diff a" notes.txt, grep -c "diff a" x,
-or grep -c 'timeout 5 diff a b' notes (cases 88, 114, 139, and 176); a stdout redirect spelled
->& counts as none, since the scan never reads a > followed by & as a redirect, though bash sends
-both stdout and stderr to the file when the target after >& is a file name, for example diff -u
-a b >& /opt/cleanlanguage/tmp/x.diff (case 181). The textual-path over-deny: the guard compares
-paths as text; it collapses runs of / and /./ but resolves no .. and follows no link, so a word
-with a component named pristine still matches when a later .. leaves that folder (python3
-pristine/../work/a.py, case 188), and a stdout redirect target that starts with /dev or /proc
-counts as a console target even when a .. leads out of it (diff -u a b > /dev/../tmp/x.diff,
-case 189). The option-shaped-word over-deny: PWORD also matches a word made of a + or -, then
-any run of - and of characters that Python's Unicode \w class matches (the characters for which
-str.isalnum() is true, so letters, digits, and other numeric characters such as U+00BC, plus _),
-then =, then pristine/, in every position PWORD is tried, also where the word is not an option
-and bash or the interpreter takes it as a path with no component named pristine, for example
-python3 +x=pristine/run.py (case 190), the command word -x=pristine/run.sh (case 191), or python3
---U+00BC=pristine/a.py with that character in place of its code (case 192). Each deny text names
+words that match \w+=\S* and any listed wrapper words, each with its option and number words and
+any words that match \w+=\S*, in either of 2 positions, whether or not bash runs it there: at the
+start of any lexical segment, wherever the split opens it (a quoted string, a here-document, an
+inactive branch, an array, or a comment included), or at the start of a quoted string that
+follows an option word holding c or S, past any whitespace after the quote; it denies when the
+text from that position to the segment end holds no brief, help, or version option and no stdout
+redirect whose target, past any whitespace, quotes, |, or > characters and once runs of / and
+/./ are collapsed as the textual-path over-deny states, does not start with /dev or /proc
+followed by a /, a quote, whitespace, or the segment end, for example diff -u a b | wc -l, diff a
+b > /dev/null, diff -u a b > //dev/null, diff -u a b > /./dev/null, true || diff a b, true ||
+env FOO=1 diff a b, grep -n "x; diff a" notes.txt, grep -c "diff a" x, grep -c "  diff a" x, or
+grep -c 'timeout 5 diff a b' notes (cases 88, 114, 139, 176, and 196 to 199); a stdout
+redirect spelled >& counts as none, since the scan never reads a > followed by & as a redirect,
+though bash sends both stdout and stderr to the file when the target after >& is a file name,
+for example diff -u a b >& /opt/cleanlanguage/tmp/x.diff (case 181). The textual-path
+over-deny: the guard compares paths as text; it collapses runs of / and /./ but resolves no ..
+and follows no link, so a word with a component named pristine still matches when a later ..
+leaves that folder (python3 pristine/../work/a.py, case 188), and a stdout redirect target that
+starts with /dev or /proc counts as a console target even when a .. leads out of it (diff -u a
+b > /dev/../tmp/x.diff, case 189). The option-shaped-word over-deny: PWORD also matches a word
+made of an option-shaped name as form 2 defines it, then pristine/, in every position PWORD is
+tried (after an interpreter or shell word and any option words and their values, at a segment's
+command head, and after BODY and an optional ./), also where the word is not an option and bash
+or the interpreter takes it as a path with no component named pristine, for example python3
++x=pristine/run.py (case 190), the command word -x=pristine/run.sh (case 191), python3
+--U+00BC=pristine/a.py with that character in place of its code (case 192), or sh -c
+'./--x=pristine/run.sh', where bash runs run.sh from the folder ./--x=pristine (case 200). Each
+deny text names
 the sanctioned spelling of the convention it guards (feed from tail -n
 +2, copy out of pristine, the Write tool, redirect diff output to a file); for a command that an
 over-deny catches although it runs no guarded action, such as a grep or echo that only names a
@@ -251,49 +261,53 @@ V1_BANNER = (
     "Repository guard: denied a command whose text holds a capture-shaped word together with a "
     "reader word (grep, cat, head, sed, awk, or less); feed the capture from tail -n +2.")
 V2_REASON = (
-    "Helper convention BLOCKED (pristine execution): this command's text holds a word in which "
-    "pristine/ starts the word past any quote, follows a /, or follows the = that ends an "
-    "option-shaped name (a + or -, then any run of -, _, and characters for which Python's "
-    "str.isalnum() is true), a branch that also matches a word holding no component named "
-    "pristine; that word stands after an interpreter or shell word and any option words and "
-    "their values, first in a lexical segment after any NAME=VALUE-shaped words, or after an "
-    "option word holding c or S, then a quote and any spaces, and this project's convention never "
-    "executes a pristine copy in place. Allowed alternative: copy the script out of pristine "
-    "before you run it.")
+    "Helper convention BLOCKED (pristine execution): this command's text, once runs of / and of "
+    "/./ are collapsed to 1 /, holds a word in which pristine/ starts the word past any quote, "
+    "follows a /, or follows the = that ends an option-shaped name (a + or -, then any run of -, "
+    "_, and characters for which Python's str.isalnum() is true), a branch that also matches a "
+    "word holding no component named pristine; that word stands after an interpreter or shell "
+    "word and any option words and their values, first in a lexical segment after any "
+    "NAME=VALUE-shaped words, or after an option word holding c or S, then a quote, any "
+    "whitespace, and an optional ./, and this project's convention never executes a pristine "
+    "copy in place. Allowed alternative: copy the script out of pristine before you run it.")
 V2_BANNER = (
-    "Repository guard: denied a command whose text holds pristine/ at a word's start past any "
-    "quote, after a /, or after an option-shaped name and =, in a word after an interpreter or "
-    "shell word, first in a segment after any assignment words, or after a quote; copy the script "
-    "out of pristine before you run it.")
+    "Repository guard: denied a command whose text, once runs of / and of /./ are collapsed, "
+    "holds pristine/ at a word's start past any quote, after a /, or after an option-shaped name "
+    "and =, in a word after an interpreter or shell word, first in a segment after any "
+    "NAME=VALUE-shaped words, or after an option word holding c or S, a quote, any whitespace, "
+    "and an optional ./; copy the script out of pristine before you run it.")
 V3_REASON = (
-    "Helper convention BLOCKED (bundles Bash write): this command's text holds the sequence "
-    "edit-scripts/bundles/ in a word after a > character, in a lexical segment beside the word "
-    "tee, in a segment beside sed or perl and an option word holding i or opening with "
-    "--in-place, or anywhere in a text that also holds an interpreter or awk word and a write "
-    "token, quoted strings included, and this project's convention authors bundle files only with "
-    "the Write tool. Allowed alternative: write the file with the Write tool, or update an "
-    "existing file with the Edit tool.")
+    "Helper convention BLOCKED (bundles Bash write): this command's text, once runs of / and of "
+    "/./ are collapsed to 1 /, holds the sequence edit-scripts/bundles/ in a word after a > "
+    "character, in a lexical segment beside the word tee, in a segment beside sed or perl and an "
+    "option word holding i or opening with --in-place, or anywhere in a text that also holds an "
+    "interpreter or awk word and a write token, quoted strings included, and this project's "
+    "convention authors bundle files only with the Write tool. Allowed alternative: write the "
+    "file with the Write tool, or update an existing file with the Edit tool.")
 V3_BANNER = (
-    "Repository guard: denied a command whose text holds edit-scripts/bundles/ after a > "
-    "character, beside tee, beside sed or perl and an option word holding i, or with an "
-    "interpreter or awk word and a write token; write the file with the Write tool.")
+    "Repository guard: denied a command whose text, once runs of / and of /./ are collapsed, "
+    "holds edit-scripts/bundles/ after a > character, beside tee, beside sed or perl and an "
+    "option word holding i, or with an interpreter or awk word and a write token; write the file "
+    "with the Write tool.")
 V4_REASON = (
-    "Helper convention BLOCKED (console diff): this command's text holds the word diff, or a word "
-    "ending in /diff, at a lexical segment's start or after an option word holding c or S, then a "
-    "quote and any spaces, in either place after any assignment words and listed wrapper words "
-    "with their option and number words, and from that diff word to the end of its segment holds "
-    "no stdout redirect (>, >>, >|, 1>, &>, or &>>; a > followed by & is not read as one, so >& "
-    "counts as none) except one whose target, past any spaces, quotes, |, or > characters, "
-    "starts with /dev or /proc, no single-dash option word of letters holding q, no word opening "
-    "with --br, and no --help, --version, or -v, and this project's convention sends every diff "
-    "to a file; the vendored cnsdif guard covers only git producers. Allowed alternative: "
-    "redirect the diff to a file, for example: diff -u FILE_A FILE_B > PATH.diff, or use diff -q "
-    "for a brief status.")
+    "Helper convention BLOCKED (console diff): this command's text, once runs of / and of /./ "
+    "are collapsed to 1 /, holds the word diff, or a word ending in /diff, at a lexical segment's "
+    "start or after an option word holding c or S, then a quote and any whitespace, in either "
+    "place after any NAME=VALUE-shaped words and listed wrapper words, each with its option, "
+    "number, and NAME=VALUE-shaped words, and from that diff word to the end of its segment "
+    "holds no stdout redirect (>, >>, >|, 1>, &>, or &>>; a > followed by & is not read as one, "
+    "so >& counts as none) except one whose target, past any whitespace, quotes, |, or > "
+    "characters, starts with /dev or /proc followed by a /, a quote, whitespace, or the segment "
+    "end, no single-dash option word of letters holding q, no word opening with --br, and no "
+    "--help, --version, or -v, and this project's convention sends every diff to a file; the "
+    "vendored cnsdif guard covers only git producers. Allowed alternative: redirect the diff to "
+    "a file, for example: diff -u FILE_A FILE_B > PATH.diff, or use diff -q for a brief status.")
 V4_BANNER = (
-    "Repository guard: denied a command whose text holds a diff word at a segment start or after "
-    "a quote, after any wrapper or assignment words and their option and number words, with "
-    "no exempting stdout redirect or option word after it in its segment; redirect the diff "
-    "output to a file.")
+    "Repository guard: denied a command whose text, once runs of / and of /./ are collapsed, "
+    "holds a diff word at a segment start or after an option word holding c or S, a quote, and "
+    "any whitespace, after any NAME=VALUE-shaped words and wrapper words with their option, "
+    "number, and NAME=VALUE-shaped words, with no exempting stdout redirect or option word after "
+    "it in its segment; redirect the diff output to a file.")
 
 
 def deny(reason, banner):
