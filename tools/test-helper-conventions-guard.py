@@ -6,9 +6,9 @@ stdin, and asserts exit 0, empty stderr, and the whole stdout: the exact deny li
 the empty string for a silent allow. The deny texts are written out here in full, apart from the
 guard, so any wording drift fails the comparison. A missing guard fails every behaviour case in
 setUp rather than skipping it, so an absent file cannot read as a green run. Every case is 1 test
-method, so the final count of the run is the number of numbered cases, 201.
+method, so the final count of the run is the number of numbered cases, 207.
 
-Cases 1 to 130 and 138 to 201 are Bash command texts; cases 171 to 175 and 180 also hold the
+Cases 1 to 130 and 138 to 207 are Bash command texts; cases 171 to 175 and 180 also hold the
 guard's whole run, start included, under TIME_BOUND seconds on long adversarial texts. Cases 131 to 136 are
 payload cases with no command text; case 137 reads only .claude/settings.json and checks every
 hook, under every event and matcher, whose definition names helper_conventions_guard: exactly 1
@@ -59,14 +59,14 @@ V2 = deny_line(
     "_, and characters for which Python's str.isalnum() is true), a branch that also matches a "
     "word holding no component named pristine; that word stands after an interpreter or shell "
     "word and any option words and their values, first in a lexical segment after any "
-    "NAME=VALUE-shaped words, or after an option word holding c or S, then a quote, any "
-    "whitespace, and an optional ./, and this project's convention never executes a pristine "
+    "NAME=VALUE-shaped words, or after a match of BODY, the pattern that the guard's docstring "
+    "defines, and an optional ./, and this project's convention never executes a pristine "
     "copy in place. Allowed alternative: copy the script out of pristine before you run it.",
     "Repository guard: denied a command whose text, once runs of / and of /./ are collapsed, "
     "holds pristine/ at a word's start past any quote, after a /, or after an option-shaped name "
     "and =, in a word after an interpreter or shell word, first in a segment after any "
-    "NAME=VALUE-shaped words, or after an option word holding c or S, a quote, any whitespace, "
-    "and an optional ./; copy the script out of pristine before you run it.")
+    "NAME=VALUE-shaped words, or after a match of the guard's BODY pattern and an optional ./; "
+    "copy the script out of pristine before you run it.")
 V3 = deny_line(
     "Helper convention BLOCKED (bundles Bash write): this command's text, once runs of / and of "
     "/./ are collapsed to 1 /, holds the sequence edit-scripts/bundles/ in a word after a > "
@@ -82,7 +82,7 @@ V3 = deny_line(
 V4 = deny_line(
     "Helper convention BLOCKED (console diff): this command's text, once runs of / and of /./ "
     "are collapsed to 1 /, holds the word diff, or a word ending in /diff, at a lexical segment's "
-    "start or after an option word holding c or S, then a quote and any whitespace, in either "
+    "start or after a match of BODY, the pattern that the guard's docstring defines, in either "
     "place after any NAME=VALUE-shaped words and listed wrapper words, each with its option, "
     "number, and NAME=VALUE-shaped words, and from that diff word to the end of its segment "
     "holds no stdout redirect (>, >>, >|, 1>, &>, or &>>; a > followed by & is not read as one, "
@@ -93,8 +93,8 @@ V4 = deny_line(
     "vendored cnsdif guard covers only git producers. Allowed alternative: redirect the diff to "
     "a file, for example: diff -u FILE_A FILE_B > PATH.diff, or use diff -q for a brief status.",
     "Repository guard: denied a command whose text, once runs of / and of /./ are collapsed, "
-    "holds a diff word at a segment start or after an option word holding c or S, a quote, and "
-    "any whitespace, after any NAME=VALUE-shaped words and wrapper words with their option, "
+    "holds a diff word at a segment start or after a match of the guard's BODY pattern, after "
+    "any NAME=VALUE-shaped words and wrapper words with their option, "
     "number, and NAME=VALUE-shaped words, with no exempting stdout redirect or option word after "
     "it in its segment; redirect the diff output to a file.")
 ALLOW = ""
@@ -287,14 +287,13 @@ COMMAND_CASES = [
     # The option-spelling under-deny, a quoted operand: an exempting option word inside it.
     (153, "diff -u \"x -q y\" b", ALLOW),
     # The unrun-pristine-word over-deny: a segment head that the split opens inside a quoted
-    # string (the python3 -I -c shutil copy-out included), and a quoted string after an option
-    # word holding c.
+    # string (the python3 -I -c shutil copy-out included), and a quoted string after BODY.
     (154, "python3 -I -c \"import shutil; shutil.copyfile('pristine/a.py', 'work/a.py')\"", V2),
     (155, "grep -n \"x;pristine/a\" notes.txt", V2),
     (156, "echo \"see (pristine/run.sh)\"", V2),
     (157, "grep -c 'pristine/run.sh' notes", V2),
-    # Copy-out spellings that allow: the pristine path is no segment head and follows no quote
-    # that follows an option word holding c or S; in case 159 it follows a quote inside the -c body.
+    # Copy-out spellings that allow: the pristine path is no segment head and does not follow BODY;
+    # in case 159 it follows a quote inside the -c body.
     (158, "cp pristine/a.py work/a.py", ALLOW),
     (159, "python3 -I -c \"import shutil; src = 'pristine/a.py'; shutil.copyfile(src, 'work/a.py')\"", ALLOW),
     # The pristine component boundary: pristine/ starts the word, follows a /, or follows the = that
@@ -342,9 +341,9 @@ COMMAND_CASES = [
     (190, "python3 +x=pristine/run.py", V2),
     (191, "-x=pristine/run.sh", V2),
     (192, "python3 --" + chr(0xBC) + "=pristine/a.py", V2),
-    # The unrun-pristine-word over-deny after an option word holding c or S: pristine/ is read at
-    # the start of the quoted string, past any whitespace after the quote and an optional ./ (cases
-    # 193 and 194), and not after another word of that string (case 195).
+    # The unrun-pristine-word over-deny after BODY: pristine/ is read at the start of the quoted
+    # string, past any whitespace after the quote and an optional ./ (cases 193 and 194), and not
+    # after another word of that string (case 195).
     (193, "grep -c ' pristine/run.sh' notes", V2),
     (194, "grep -c './\"pristine/run.sh\"' notes", V2),
     (195, "grep -c 'x pristine/run.sh' notes", ALLOW),
@@ -358,6 +357,15 @@ COMMAND_CASES = [
     (200, "sh -c './--x=pristine/run.sh'", V2),
     # Form 3 reads the normalized text: the bundles sequence holds once // collapses.
     (201, "echo x > dist/edit-scripts//bundles/y.md", V3),
+    # Where BODY does not match, no quoted string is read: after a --count or a -c1, or after a -c
+    # that opens its segment, the unrun-pristine-word (cases 202 to 204) and console-diff (cases
+    # 205 to 207) over-denies do not reach the string.
+    (202, "grep --count 'pristine/run.sh' notes", ALLOW),
+    (203, "grep -c1 'pristine/run.sh' notes", ALLOW),
+    (204, "x;-c 'pristine/run.sh'", ALLOW),
+    (205, "grep --count \"diff a\" x", ALLOW),
+    (206, "grep -c1 \"diff a\" x", ALLOW),
+    (207, "x;-c 'diff a b'", ALLOW),
 ]
 
 # (number, Bash command text, expected stdout): long adversarial texts whose whole guard run, start

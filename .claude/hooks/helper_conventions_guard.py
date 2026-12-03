@@ -112,11 +112,13 @@ $((pristine/2)), case 185), a comment (ls # ; pristine/run.sh, case 186), after 
 assignment-shaped prefix that bash does not take as an assignment (1=x pristine/run.sh, case
 187), or a quoted string or here-document that the split cuts, such as the copy-out python3 -I -c
 "import shutil; shutil.copyfile('pristine/a.py', 'work/a.py')", grep -n "x;pristine/a" notes.txt,
-or echo "see (pristine/run.sh)" (cases 154, 155, and 156); and at the start of a quoted string
-that follows an option word holding c or S, past any whitespace after the quote and an optional
-./, for example grep -c 'pristine/run.sh' notes, grep -c ' pristine/run.sh' notes, or grep -c
-'./"pristine/run.sh"' notes (cases 157, 193, and 194); a pristine word after another word of
-that string is not read there, so grep -c 'x pristine/run.sh' notes allows (case 195). The split
+or echo "see (pristine/run.sh)" (cases 154, 155, and 156); and at the start of a quoted string,
+after BODY as form 2 defines it and an optional ./, for example grep -c 'pristine/run.sh' notes,
+grep -c ' pristine/run.sh' notes, or grep -c './"pristine/run.sh"' notes (cases 157, 193, and
+194); a pristine word after another word of that string is not read there, so grep -c 'x
+pristine/run.sh' notes allows (case 195); where BODY does not match, as after a --count, a -c1,
+or a -c that opens its segment, no string is read there, so grep --count 'pristine/run.sh' notes,
+grep -c1 'pristine/run.sh' notes, and x;-c 'pristine/run.sh' allow (cases 202 to 204). The split
 over-deny stays because a guard that skipped quoted text would let bash -c "x; pristine/run.sh"
 through; a copy out of pristine allows when its pristine path stands in none of these positions,
 for example cp pristine/a.py work/a.py (case 158) or python3 -I -c "import shutil; src =
@@ -134,18 +136,20 @@ an i (such as -ri or -Mstrict), or --in-place, with no in-place edit, for exampl
 words that match \w+=\S* and any listed wrapper words, each with its option and number words and
 any words that match \w+=\S*, in either of 2 positions, whether or not bash runs it there: at the
 start of any lexical segment, wherever the split opens it (a quoted string, a here-document, an
-inactive branch, an array, or a comment included), or at the start of a quoted string that
-follows an option word holding c or S, past any whitespace after the quote; it denies when the
-text from that position to the segment end holds no brief, help, or version option and no stdout
-redirect whose target, past any whitespace, quotes, |, or > characters and once runs of / and
-/./ are collapsed as the textual-path over-deny states, does not start with /dev or /proc
-followed by a /, a quote, whitespace, or the segment end, for example diff -u a b | wc -l, diff a
-b > /dev/null, diff -u a b > //dev/null, diff -u a b > /./dev/null, true || diff a b, true ||
-env FOO=1 diff a b, grep -n "x; diff a" notes.txt, grep -c "diff a" x, grep -c "  diff a" x, or
-grep -c 'timeout 5 diff a b' notes (cases 88, 114, 139, 176, and 196 to 199); a stdout
-redirect spelled >& counts as none, since the scan never reads a > followed by & as a redirect,
-though bash sends both stdout and stderr to the file when the target after >& is a file name,
-for example diff -u a b >& /opt/cleanlanguage/tmp/x.diff (case 181). The textual-path
+inactive branch, an array, or a comment included), or at the start of a quoted string, after
+BODY as form 2 defines it; it denies when the text from that position to the segment end holds
+no brief, help, or version option and no stdout redirect whose target, past any whitespace,
+quotes, |, or > characters and once runs of / and /./ are collapsed as the textual-path
+over-deny states, does not start with /dev or /proc followed by a /, a quote, whitespace, or the
+segment end, for example diff -u a b | wc -l, diff a b > /dev/null, diff -u a b > //dev/null,
+diff -u a b > /./dev/null, true || diff a b, true || env FOO=1 diff a b, grep -n "x; diff a"
+notes.txt, grep -c "diff a" x, grep -c "  diff a" x, or grep -c 'timeout 5 diff a b' notes
+(cases 88, 114, 139, 176, and 196 to 199); where BODY does not match, as after a --count, a -c1,
+or a -c that opens its segment, no string is read there, so grep --count "diff a" x, grep -c1
+"diff a" x, and x;-c 'diff a b' allow (cases 205 to 207); a stdout redirect spelled >& counts as
+none, since the scan never reads a > followed by & as a redirect, though bash sends both stdout
+and stderr to the file when the target after >& is a file name, for example diff -u a b >&
+/opt/cleanlanguage/tmp/x.diff (case 181). The textual-path
 over-deny: the guard compares paths as text; it collapses runs of / and /./ but resolves no ..
 and follows no link, so a word with a component named pristine still matches when a later ..
 leaves that folder (python3 pristine/../work/a.py, case 188), and a stdout redirect target that
@@ -267,15 +271,15 @@ V2_REASON = (
     "_, and characters for which Python's str.isalnum() is true), a branch that also matches a "
     "word holding no component named pristine; that word stands after an interpreter or shell "
     "word and any option words and their values, first in a lexical segment after any "
-    "NAME=VALUE-shaped words, or after an option word holding c or S, then a quote, any "
-    "whitespace, and an optional ./, and this project's convention never executes a pristine "
+    "NAME=VALUE-shaped words, or after a match of BODY, the pattern that the guard's docstring "
+    "defines, and an optional ./, and this project's convention never executes a pristine "
     "copy in place. Allowed alternative: copy the script out of pristine before you run it.")
 V2_BANNER = (
     "Repository guard: denied a command whose text, once runs of / and of /./ are collapsed, "
     "holds pristine/ at a word's start past any quote, after a /, or after an option-shaped name "
     "and =, in a word after an interpreter or shell word, first in a segment after any "
-    "NAME=VALUE-shaped words, or after an option word holding c or S, a quote, any whitespace, "
-    "and an optional ./; copy the script out of pristine before you run it.")
+    "NAME=VALUE-shaped words, or after a match of the guard's BODY pattern and an optional ./; "
+    "copy the script out of pristine before you run it.")
 V3_REASON = (
     "Helper convention BLOCKED (bundles Bash write): this command's text, once runs of / and of "
     "/./ are collapsed to 1 /, holds the sequence edit-scripts/bundles/ in a word after a > "
@@ -292,7 +296,7 @@ V3_BANNER = (
 V4_REASON = (
     "Helper convention BLOCKED (console diff): this command's text, once runs of / and of /./ "
     "are collapsed to 1 /, holds the word diff, or a word ending in /diff, at a lexical segment's "
-    "start or after an option word holding c or S, then a quote and any whitespace, in either "
+    "start or after a match of BODY, the pattern that the guard's docstring defines, in either "
     "place after any NAME=VALUE-shaped words and listed wrapper words, each with its option, "
     "number, and NAME=VALUE-shaped words, and from that diff word to the end of its segment "
     "holds no stdout redirect (>, >>, >|, 1>, &>, or &>>; a > followed by & is not read as one, "
@@ -304,8 +308,8 @@ V4_REASON = (
     "a file, for example: diff -u FILE_A FILE_B > PATH.diff, or use diff -q for a brief status.")
 V4_BANNER = (
     "Repository guard: denied a command whose text, once runs of / and of /./ are collapsed, "
-    "holds a diff word at a segment start or after an option word holding c or S, a quote, and "
-    "any whitespace, after any NAME=VALUE-shaped words and wrapper words with their option, "
+    "holds a diff word at a segment start or after a match of the guard's BODY pattern, after "
+    "any NAME=VALUE-shaped words and wrapper words with their option, "
     "number, and NAME=VALUE-shaped words, with no exempting stdout redirect or option word after "
     "it in its segment; redirect the diff output to a file.")
 
