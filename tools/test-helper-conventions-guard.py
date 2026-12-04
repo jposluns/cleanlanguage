@@ -6,35 +6,7 @@ stdin, and asserts exit 0, empty stderr, and the whole stdout: the exact deny li
 the empty string for a silent allow. The deny texts are written out here in full, apart from the
 guard, so any wording drift fails the comparison. A missing guard fails every behaviour case in
 setUp rather than skipping it, so an absent file cannot read as a green run. Every case is 1 test
-method, so the final count of the run is the number of numbered cases, 245.
-
-Cases 1 to 130, 138 to 216, 221 to 226, 228 to 235, and 239 to 245 are Bash command texts; case
-235 runs 1 subtest for each character it names; cases 171 to 175 and 180 also hold the guard's
-whole run, start included, under TIME_BOUND seconds on long adversarial texts. Cases 131 to 136
-and 236 to 238 are payload cases with no command text; case 137 reads only .claude/settings.json
-and checks every hook, under every event and matcher, whose definition names
-helper_conventions_guard: exactly 1
-must, as the Bash entry. Representative examples of each accepted over-deny class and under-deny
-category that .aiqt/config.md states are pinned here by case number, so a change to a pattern that
-moves a pinned example fails a named case; the docstring's scope limits are not tested here.
-Cases 217 to 220 and 227 read the guard's source: case 217 pins each term of the docstring's
-Terms list that names a character class to that class; case 218 pins the pattern string and the
-compile flags of every regex constant to a rebuild from those classes; case 219 rejects the 9
-fixed patterns of LOOSE_WORDING and BARE_EXEMPTING, each a phrasing that would restate a term
-more widely (wording outside those patterns is not rejected), and checks the option word terms
-and the form 4 exemption wording; case 220 reads the guard and .aiqt/config.md as bytes, with no
-newline translation, and checks that .aiqt/config.md holds the docstring's gap paragraph byte
-for byte; case 227 parses the guard and fails if a re call, other than a re.compile call that is
-the whole value of a pinned constant, takes a pattern other than a pinned constant or takes a
-flags argument, if a pattern method is called on anything other than a pinned compiled
-constant, or if the guard makes a character test in 1 of 5 shapes: a str.is* method call, a
-membership test with a string literal on either side, a comparison with a 1-character string
-literal, a call of ord() or chr(), or a startswith() or endswith() call whose argument is not 1
-string literal of 2 or more characters. Those shapes do not exhaust the ways code can test a
-character, and no case checks how the code combines the constants; a drift of either kind fails
-only a behaviour case whose verdict it moves. Cases 221 to 226 pin a verdict that a drift of the
-class of TEE, SEDPERL, AWK, HEADPWORD, DIFFSTART's flags, or SPACECHAR would move; cases 242 and
-243 pin the 2 bundles_redirect() branches that read GTCHAR and PIPECHAR.
+method, so the final count of the run is the number of numbered cases.
 
 Usage: python3 -I tools/test-helper-conventions-guard.py
 """
@@ -298,24 +270,21 @@ COMMAND_CASES = [
     # The bundles-text over-deny's sed or perl member: an in-place option word, no in-place edit.
     (142, "perl -Mstrict -ne 'print if /x/' dist/edit-scripts/bundles/x.md", V3),
     (143, "grep -ri perl dist/edit-scripts/bundles/", V3),
-    # The option-spelling under-deny, the match scope: a listed wrapper's own -v before the diff word.
+    # The option-spelling under-deny: a listed wrapper's own -v before the diff word.
     (144, "timeout -v 5 diff -u a b", ALLOW),
     (145, "env -v diff -u a b", ALLOW),
-    # The option-spelling under-deny, a quoted operand: a > inside it.
+    # The option-spelling under-deny: a > inside a quoted operand.
     (146, "diff -u 'a>b' c", ALLOW),
-    # The option-spelling under-deny, the single-character lookbehind: a file descriptor whose last
-    # digit is 0 or 1.
+    # The option-spelling under-deny: a file descriptor whose last digit is 0 or 1.
     (147, "diff -u a b 0> /opt/cleanlanguage/tmp/x", ALLOW),
     (148, "diff -u a b 10> /opt/cleanlanguage/tmp/x", ALLOW),
-    # The option-spelling under-deny, the lexical split: a process substitution cuts the redirect's
-    # target away.
+    # The option-spelling under-deny: a process substitution cuts the redirect's target away.
     (149, "diff -u a b > >(cat)", ALLOW),
-    # The option-spelling under-deny, the single-character lookbehind: <>, a named descriptor, and
-    # an escaped >.
+    # The option-spelling under-deny: <>, a named descriptor, and an escaped >.
     (150, "diff -u a b <> x", ALLOW),
     (151, "diff -u a b {fd}> x", ALLOW),
     (152, "diff -u --label=x\\>y a b", ALLOW),
-    # The option-spelling under-deny, a quoted operand: an exempting option word inside it.
+    # The option-spelling under-deny: an exempting option word inside a quoted operand.
     (153, "diff -u \"x -q y\" b", ALLOW),
     # The unrun-pristine-word over-deny: a segment head that the split opens inside a quoted
     # string (the python3 -I -c shutil copy-out included), and a quoted string after BODY.
@@ -409,8 +378,8 @@ COMMAND_CASES = [
     (212, "perl -" + E_ACUTE + "i dist/edit-scripts/bundles/x.md", ALLOW),
     (213, "diff -" + E_ACUTE + "q a b", V4),
     (214, "diff -q" + E_ACUTE + " a b", V4),
-    # The option-spelling under-deny, the match scope: the exemption is searched from the form 4
-    # match start, so a body option word that is also a brief option word exempts.
+    # The option-spelling under-deny: a body option word that is also a brief option word
+    # exempts.
     (215, "grep -cq \"diff a\" x", ALLOW),
     (216, "sh -Sq 'diff a b'", ALLOW),
     # A verdict that a drift of a pinned constant's class would move: a _ is a word character, so
@@ -439,9 +408,9 @@ COMMAND_CASES = [
     (232, "diff -u a\u00a0-q b", V4),
     (233, "diff -u a\u3000-q b", V4),
     (234, "diff -u a\x0b-q b", V4),
-    # The option-spelling under-deny, the redirect order: a later 1>&2 does not undo an exempting
-    # redirect (case 239); the name-or-position under-deny: DIFFSTART reads no diff word that a
-    # redirect operator follows directly (case 240).
+    # The option-spelling under-deny: a later 1>&2 does not undo an exempting redirect (case
+    # 239); the name-or-position under-deny: DIFFSTART reads no diff word that a redirect
+    # operator follows directly (case 240).
     (239, "diff a b > x 1>&2", ALLOW),
     (240, "diff</dev/null a b", ALLOW),
     # An in-place option word takes any characters other than whitespace after its i.
@@ -457,7 +426,7 @@ COMMAND_CASES = [
 ]
 
 # (number, Bash command text, expected stdout): long adversarial texts whose whole guard run, start
-# included, must end under TIME_BOUND seconds; each pattern part they reach is linear.
+# included, must end under TIME_BOUND seconds.
 TIMED_CASES = [
     (171, "python3" + " -W" * 200 + " x; diff -u a b", V4),
     (172, "diff -" + "q" * 20000 + "1 a b", V4),
@@ -467,7 +436,7 @@ TIMED_CASES = [
     (180, "echo " + "a" * 100000 + "/." * 100000 + "/ x", ALLOW),
 ]
 
-# (number, raw stdin, expected stdout): payload cases with no command text.
+# (number, raw stdin, expected stdout): payload cases.
 PAYLOAD_CASES = [
     (131, "not json", v6("guard internal error: JSONDecodeError")),
     (132, "[1, 2]", v6("malformed hook payload: not a JSON object")),
@@ -579,8 +548,7 @@ TERM_DEFINITIONS = [
     "a quote: a ' or a \", the class ['\"];",
     "a word: a run of characters other than whitespace;",
     r"a feed word: a word of 1 or more characters, none of them whitespace, a quote, a backslash, "
-    r"or 1 of ;, &, |, <, >, (, ), `, and $, the class [^ \t\n;&|<>()`$'\"\\]; so it holds no "
-    r"command separator, redirect operator, quote, escape, or expansion;",
+    r"or 1 of ;, &, |, <, >, (, ), `, and $, the class [^ \t\n;&|<>()`$'\"\\];",
     "a named word: 1 of the names a pattern lists, with no word character, ., or - directly before "
     "or after it; the reader words, the interpreter or shell words, and the words tee, sed, perl, "
     "and awk below are named words;",
@@ -727,7 +695,7 @@ RE_ARITY = {"search": 2, "match": 2, "fullmatch": 2, "finditer": 2, "findall": 2
 PATTERN_METHODS = {"match", "search", "fullmatch", "finditer", "findall", "sub", "subn"}
 STR_TESTS = {name for name in dir(str) if name.startswith("is")}
 MIRROR_START = "Accepted gaps of the lexical check, stated by mechanism."
-MIRROR_END = "makes unlikely but does not rule out.\n"
+MIRROR_END = "which the length bound does not rule out.\n"
 
 
 def load_guard():
@@ -817,11 +785,6 @@ class DefinedTerms(unittest.TestCase):
             self.assertRegex(self.doc, r"\b" + name + r"(?::| is )", name)
 
     def test_case_219(self):
-        # No checked text restates a term more widely, str.isalnum() is named only in the word
-        # character definition, and each reason that names a defined term points to the docstring.
-        # The option word class is stated once, each text that names an option word term uses the
-        # term that says which words it means, and each use of the form 4 exempting term names
-        # the whitespace DIFFOPT needs before the word.
         for label, text in list(self.texts.items()) + list(self.comments.items()):
             for pattern in LOOSE_WORDING + [BARE_EXEMPTING]:
                 self.assertEqual(re.findall(pattern, flat(text)), [], (label, pattern))
@@ -840,11 +803,6 @@ class DefinedTerms(unittest.TestCase):
                         self.assertIn("the guard's docstring", text, (label, term))
 
     def test_case_227(self):
-        # Every re call in the guard, other than a re.compile call that is the whole value of a
-        # pinned constant, takes a pinned constant as its pattern and no flags argument; re.compile
-        # appears only as the whole value of a pinned constant, a pattern method is called only on
-        # a pinned compiled constant, and the guard makes no character test in any of the 5 shapes
-        # the guard's docstring lists.
         tree = ast.parse(GUARD.read_text(encoding="utf-8"))
         imports = [(a.name, a.asname) for n in ast.walk(tree)
                    if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names]

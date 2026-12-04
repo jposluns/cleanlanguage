@@ -356,163 +356,49 @@ before you run it); bundle files under `dist/edit-scripts/bundles/` are authored
 Write tool (allowed alternative: the Write tool, or the Edit tool for an existing file); and every
 diff goes to a file (allowed alternative: redirect the diff to a file, or use `diff -q` for a
 brief status). Its contract: it denies a Bash command whose text matches 1 of the stated
-patterns and passes every other text silently, whatever bash would do with it; a Bash command gets
-a deny or a silent allow, and a malformed payload or an internal error denies, fail closed. The
+patterns, whatever bash would do with it, and fails closed as the script's docstring states. The
 console-diff form covers a gap of the vendored `diff_source_pretool` (rule cnsdif), which covers
 git producers only (`plugin/aiqt-guardrails-hooks/hooks/scripts/aiqt_hooks.py`, its
 `_is_console_dump` and the silent allow of a standalone diff); the vendored hook is not edited.
 The script's docstring states the exact patterns, the decision order, and the running time.
-`tools/test-helper-conventions-guard.py`, run by `tools/run_all_checks.sh` and the Orchestration
-registry workflow, pins every verdict text whole and representative cases of each accepted gap
-class and category below; it does not test the scope limits.
-Accepted gaps of the lexical check, stated by mechanism. Over-denies it accepts, stated by class,
-each class pinned by representative test cases; the examples in each class illustrate it and do
-not exhaust it: the capture-shaped-word over-deny, a capture-shaped word (a CAP match) and a
-reader word in the same text, outside the exact feed, for example a find
-piped to grep -c that names dispatch-*, grep -c dispatch-x.out on another file, command -v cat on
-a capture, or a message or here-document body that names both (cases 23, 85, 86, and 127); the
-feed exemption is the exact text tail -n +2 <W> | <rest>, where <W> is 1 feed word, so a feed
-path that holds a quote, a backslash, a $, a backquote, or a shell operator also denies, for
-example tail -n +2 /opt/cleanlanguage/tmp/"d"/dispatch-x.out | grep -n z or tail -n +2
-/opt/cleanlanguage/tmp/dispatch-$ID.out | grep -n X (cases 230 and 50), and no second command
-rides in the feed word: tail -n +2
-/opt/cleanlanguage/tmp/x;cat</opt/cleanlanguage/tmp/dispatch-x.out | grep -n z is no exact
-feed, since a feed word holds no ;, and denies (case 229). The unrun-pristine-word over-deny:
-the guard is lexical and does not model bash
-execution, so it denies a pristine word in each position its form 2 branches read, whether or not
-bash would run the word there: after an interpreter or shell word anywhere in the text and its
-option words, for example sh -n pristine/run.sh (case 87); at the command head of any lexical
-segment, that is, at the segment start after any NAME=VALUE-shaped words, wherever the split
-opens the segment, for example in an inactive branch of control flow (true || pristine/run.sh,
-case 182), a function body (case 183), an array (a=(pristine/a.py b), case 184), arithmetic (echo
-$((pristine/2)), case 185), a comment (ls # ; pristine/run.sh, case 186), after an
-assignment-shaped prefix that bash does not take as an assignment (1=x pristine/run.sh, case
-187), or a quoted string or here-document that the split cuts, such as the copy-out python3 -I -c
-"import shutil; shutil.copyfile('pristine/a.py', 'work/a.py')", grep -n "x;pristine/a" notes.txt,
-or echo "see (pristine/run.sh)" (cases 154, 155, and 156); and at the start of a quoted string,
-after a BODY match and an optional ./, for example grep -c 'pristine/run.sh' notes,
-grep -c ' pristine/run.sh' notes, or grep -c './"pristine/run.sh"' notes (cases 157, 193, and
-194); a pristine word after another word of that string is not read there, so grep -c 'x
-pristine/run.sh' notes allows (case 195); where no BODY match stands, as after a --count, a -c1,
-a -cU+00E9, or a -U+00E9c (each U+00E9 written here in place of that character), none of them a
-body option word, or a -c that opens its segment, no string is read there, so grep --count
-'pristine/run.sh' notes, grep -c1 'pristine/run.sh' notes, x;-c 'pristine/run.sh', grep -cU+00E9
-'pristine/run.sh' notes, and grep -U+00E9c 'pristine/run.sh' notes allow (cases 202 to 204, 208,
-and 209). The split
-over-deny stays because a guard that skipped quoted text would let bash -c "x; pristine/run.sh"
-through; a copy out of pristine allows when its pristine path stands in none of these positions,
-for example cp pristine/a.py work/a.py (case 158) or python3 -I -c "import shutil; src =
-'pristine/a.py'; shutil.copyfile(src, 'work/a.py')" (case 159). The bundles-text over-deny, a
-bundles path after > anywhere in the text, quoted strings included, for example echo 'see >
-dist/edit-scripts/bundles/x' | wc -c (case 91); a write token with an interpreter or awk word
-anywhere in the text, for example grep -n write_text on a bundles file beside python3 -V, or echo
-awk write_text dist/edit-scripts/bundles/x (cases 90 and 165); a segment holding the word tee
-anywhere, a search operand included, and the bundles sequence, for example grep -n tee
-dist/edit-scripts/bundles/x.md (case 164); and a segment holding the word sed or perl anywhere, a
-search operand included, the bundles sequence, and an in-place option word (such as -ri or
--Mstrict) with no in-place edit, for example perl -Mstrict -ne
-'print if /x/' dist/edit-scripts/bundles/x.md or grep -ri perl dist/edit-scripts/bundles/ (cases
-142 and 143). The console-diff over-deny: the word diff, or a word ending in /diff, after any
-NAME=VALUE-shaped words and any WRAP matches, in either of 2 positions, whether or not bash runs
-it there: at the
-start of any lexical segment, wherever the split opens it (a quoted string, a here-document, an
-inactive branch, an array, or a comment included), or at the start of a quoted string, after
-a BODY match; it denies when the text from the form 4 match start to the segment end holds
-no form 4 exempting option word directly after whitespace and no stdout redirect whose target,
-past any whitespace, quotes, |, or > characters and once runs of / and /./ are collapsed as the
-textual-path over-deny states, does not start with /dev or /proc followed by a /, a quote,
-whitespace, or the segment end, for example diff -u a b | wc -l, diff a b > /dev/null, diff -u
-a b > //dev/null,
-diff -u a b > /./dev/null, true || diff a b, true || env FOO=1 diff a b, grep -n "x; diff a"
-notes.txt, grep -c "diff a" x, grep -c "  diff a" x, or grep -c 'timeout 5 diff a b' notes
-(cases 88, 114, 139, 176, and 196 to 199); where no BODY match stands, as after a --count, a
--c1, or a -cU+00E9, none of them a body option word, or a -c that opens its segment, no string
-is read there, so grep --count "diff a" x, grep -c1 "diff a" x, x;-c 'diff a b', and grep
--cU+00E9 "diff a" x allow (cases 205 to 207 and 210); a stdout redirect spelled >& counts as
-none, since the scan never reads a > followed by & as a redirect, though bash sends both stdout
-and stderr to the file when the target after >& is a file name, for example diff -u a b >&
-/opt/cleanlanguage/tmp/x.diff (case 181). The textual-path
-over-deny: the guard compares paths as text; it collapses runs of / and /./ but resolves no ..
-and follows no link, so a word with a component named pristine still matches when a later ..
-leaves that folder (python3 pristine/../work/a.py, case 188), and a stdout redirect target that
-starts with /dev or /proc counts as a console target even when a .. leads out of it (diff -u a
-b > /dev/../tmp/x.diff, case 189). The option-shaped-word over-deny: PWORD also matches a word
-made of an option-shaped name, then pristine/, in every position PWORD is
-tried (after an interpreter or shell word and any option words and their values, at a segment's
-command head, and after a BODY match and an optional ./), also where the word is not an option
-and bash
-or the interpreter takes it as a path with no component named pristine, for example python3
-+x=pristine/run.py (case 190), the command word -x=pristine/run.sh (case 191), python3
---U+00BC=pristine/a.py with that character in place of its code (case 192), or sh -c
-'./--x=pristine/run.sh', where bash runs run.sh from the folder ./--x=pristine (case 200). Each
-deny text names
-the sanctioned spelling of the convention it guards (feed from tail -n
-+2, copy out of pristine, the Write tool, redirect diff output to a file); for a command that an
-over-deny catches although it runs no guarded action, such as a grep or echo that only names a
-pristine path (cases 155 to 157), that spelling is no rewrite, and the deny text names none.
-Under-denies it accepts, stated by category, each
-category pinned by representative cases; the examples in each category illustrate it and do not
-exhaust it: the expansion under-deny, an expansion that supplies the guarded literal itself, so
-that the text never holds it, an alias, shell function, eval, encoding such as base64, or a
-program that composes the path through its own file API included (grep x "$CAP", case 92;
-P=pristine/a.py; python3 $P, a variable set in an earlier segment and used later, case 93), a
-variable that supplies the part of a path before pristine/, such as python3 ${D}pristine/a.py, and
-quote removal on a guarded word, a backslash or quotes inside or around it that bash removes
-before it runs the word (\diff -u a b, case 166; 'diff' -u a b, case 167; grep x
-/opt/cleanlanguage/tmp/dispatch-"a".out, case 168). The name-or-position under-deny, a name or
-position outside the patterns: a capture renamed without .out (case 94), a relative path after cd
-(cases 140 and 141), .., a symbolic or hard link, a pristine script fed by a < redirect, which
-no form 2 branch reads, or a redirect operator directly after the diff word, which DIFFSTART
-does not read as a diff word, since it needs whitespace or the segment end after the word
-(diff</dev/null a b, case 240). The unlisted-word under-deny, a word outside the word lists:
-readers other
-than the 6 (tail -n +1 and bare tail on a capture, cases 128 and 129, unless tail is added to the
-reader list), python3 -m (case 95), the dot builtin, cp and mv into the bundles folder (case 96),
-the write indicators .writelines(, os.replace(, os.rename(, os.symlink(, and os.link(, which the
-form 3 write tokens do not match, and a diff behind a brace group or a wrapper word outside form
-4's wrapper list, which hides the diff from the segment start. The option-spelling under-deny, an
-option spelling the patterns do not list: timeout --signal KILL 5 diff -u a b (case 97), diff
---brx a b (case 98, the --br prefix exemption), and an exempting token that form 4 lets in through
-1 of 5 mechanisms, each shown by examples that do not exhaust it: the match scope, since the
-exemption is searched from the form 4 match start, never from the diff word, so a listed
-wrapper's own -v before the diff word exempts (timeout -v 5 diff -u a b, case 144; env -v diff -u
-a b, case 145), and so does a body option word that is also a brief option word (grep -cq "diff
-a" x, case 215; sh -Sq 'diff a b', case 216); the single-character lookbehind, which bars only 2
-to 9, & and > before a >, so a > that
-redirects no stdout yet follows another character exempts, for example a > after a file
-descriptor whose last digit is 0 or 1 (diff -u a b 0> /opt/cleanlanguage/tmp/x, case 147; diff -u
-a b 10> /opt/cleanlanguage/tmp/x, case 148; 11> and 21> alike), the read-write <> (diff -u a b <>
-x, case 150), a named descriptor {fd}> (diff -u a b {fd}> x, case 151), or a backslash-escaped >
-(diff -u --label=x\>y a b, case 152); the lexical split, which can cut a redirect's target away so
-that the > stands at its segment end, where the /dev and /proc check sees no target, for example a
-process substitution (diff -u a b > >(cat), case 149), a $( substitution, or a backquote; a
-quoted operand, which the lexical scan does not honour, so a > inside it (diff -u 'a>b' c, case
-146) or an exempting option word inside it (diff -u "x -q y" b, case 153) exempts; and the
-redirect order, since the scan accepts an
-exempting redirect wherever it stands and reads no later redirect, so a later 1>&2 that sends
-stdout to the tool's stderr does not undo the exemption (diff a b > x 1>&2, case 239). The
-non-Bash-tool under-deny, tools that are not Bash (the Read, Grep, and Glob tools can read a
-capture without a Bash command; case 135), a script written now and run later, and an awk -f or
-other on-disk program whose guarded writes are never named in the command text. Scope limits, not
-pattern gaps, none of them tested by the case table: a diff redirected to a file and then printed
-by a second command (diff -u a b > x.diff; cat x.diff) passes form 4 and lands the diff in the
-tool result; dist/ is untracked (.gitignore ignores it), so the folder exists only in a working
-checkout and the guard matches its path textually; the guard covers only Bash calls in sessions
-that load this checkout's .claude/settings.json, not other checkouts, other repositories, or
-non-Claude worker families; whether it covers an in-session helper rests on the assumption,
-which nothing in this repository tests, that the helper's Bash calls run this checkout's
-PreToolUse hooks; a helper's Bash call of a command the guard denies, such as python3
-pristine/nonexistent.py, would test it; a session that can edit the guard or
-.claude/settings.json can disarm it, and the edit shows in review only once committed; an
-untracked settings file such as .claude/settings.local.json, which .gitignore ignores, or a user
-settings file outside the checkout, never shows in review, and nothing in this repository tests
-whether such a file can disable or override this hook; before main() runs, if python3 -I cannot
-open the script it exits 2, which blocks every Bash call, while a start failure or a failure while
-writing the verdict that ends with a status other than 0 or 2 is a non-blocking error that lets
-the command through; and the tests do not show what Claude Code does with the call when the hook
-passes its 10-second timeout: if Claude Code treats a timeout like a non-blocking error, the
-command runs, so a timeout is a possible fail-open path, which the length bound (a command text
-longer than 1,000,000 characters denies, cases 244 and 245) makes unlikely but does not rule out.
+`tools/test-helper-conventions-guard.py` tests the guard; it does not test the scope limits.
+Accepted gaps of the lexical check, stated by mechanism. The check is lexical and does not honour
+quotes, so its verdict follows the text, not what bash runs. Over-denies it accepts: the check
+denies wherever a form matches, whether or not bash runs the guarded action there: the
+capture-shaped-word over-deny, a CAP match and a READER match in a text that is no exact feed; the
+unrun-pristine-word over-deny, a PWORD match in a position that a form 2 branch reads; the
+bundles-text over-deny, a form 3 match where bash writes no bundle file; the console-diff
+over-deny, a form 4 match where bash runs no diff, or runs one whose output does not reach the
+console; the textual-path over-deny, a path read as text, with no .. resolved and no link followed,
+where a .. or a link leads out of the folder the text names; and the option-shaped-word over-deny,
+a PWORD match through its option-shaped-name branch on a word that bash or the interpreter takes as
+a path with no component named pristine. Under-denies it accepts: a guarded action is allowed
+whenever its command text matches no form and neither a malformed payload nor the length bound
+denies the call; the categories include these: the expansion under-deny, a guarded literal that
+bash or a program produces only when the command runs, so that the text does not hold the literal
+where a pattern reads it, and a guarded word that bash forms by quote removal; the name-or-position
+under-deny, a guarded file named by another name or path, or a guarded word in a position that no
+pattern reads; the unlisted-word under-deny, a reader, interpreter, wrapper, writing command, or
+write token outside the word lists of the patterns; the option-spelling under-deny, an option or
+redirect spelling that no pattern reads, or a text that the form 4 exemption accepts, while the
+diff output still reaches the console; and the non-Bash-tool under-deny, a guarded action through a
+tool other than Bash, or through a script or on-disk program whose guarded action the command text
+does not name. Scope limits, not pattern gaps, none of them tested by the case table: a diff
+redirected to a file and then printed by a second command (diff -u a b > x.diff; cat x.diff) passes
+form 4 and lands the diff in the tool result; the guard covers only Bash calls in sessions that
+load this checkout's .claude/settings.json, not other checkouts, other repositories, or non-Claude
+worker families; whether it covers an in-session helper rests on the assumption, which nothing in
+this repository tests, that the helper's Bash calls run this checkout's PreToolUse hooks; a session
+that can edit the guard or .claude/settings.json can disarm it, and the edit shows in review only
+once committed; an untracked settings file such as .claude/settings.local.json, which .gitignore
+ignores, or a user settings file outside the checkout, never shows in review, and nothing in this
+repository tests whether such a file can disable or override this hook; before main() runs, if
+python3 -I cannot open the script it exits 2, which blocks every Bash call, while a start failure
+or a failure while writing the verdict that ends with a status other than 0 or 2 is a non-blocking
+error that lets the command through; and the tests do not show what Claude Code does with the call
+when the hook passes its 10-second timeout: if Claude Code treats a timeout like a non-blocking
+error, the command runs, so a timeout is a possible fail-open path,
+which the length bound does not rule out.
 
 One caution: a malformed (`bad`) registry is fail-safe for the write path (`companion_stores`
 empties, so cross-repository writes deny), but the scope-gated guards do not react to it
