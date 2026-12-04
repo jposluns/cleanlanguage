@@ -4563,6 +4563,36 @@ class ConditionalPassTest(unittest.TestCase):
                       f"{PLUGIN_SUM}\n", out)
         self.assertNotIn("Nothing to reconcile", out)
 
+    def test_pre_tag_state_with_a_skill_version_that_is_not_x_y_z_exits_3(self):
+        # The module docstring lists a SKILL.md version that is not X.Y.Z under exit 3 only: in the pre-tag state
+        # with a hosted plugin zip, skill_version stops the gate (exit 3) before the plugin side reads that version.
+        self.fixtures(AHEAD, OTHER_SUM, "1.0", "Released: 2026-11-15")
+        gate.VERIFY_PAGE.write_text(PENDING.format(version=AHEAD), encoding="utf-8")
+        self.published(None, statuses={f"v{AHEAD}": 404})
+        gate.gh = unexpected_call
+        self.host_plugin(CURRENT)
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 3, (out, err))
+        self.assertIn("is not a bare X.Y.Z version", err)
+        self.assertNotIn("Hosted plugin inconsistency found", out)
+
+    def test_published_release_before_the_flip_keeps_the_hosted_version_without_calling_it_unpublished(self):
+        # The release the page names is published, but the page still carries the not-yet-published note (the site
+        # has not yet moved to it): the plugin side keeps the previously hosted version, and its report says so
+        # without calling the published release unpublished.
+        self.fixtures(AHEAD, OTHER_SUM, AHEAD, "Released: 2026-11-15")
+        gate.VERIFY_PAGE.write_text(PENDING.format(version=AHEAD), encoding="utf-8")
+        self.published("2026-11-15T09:30:00Z")
+        self.host_plugin(CURRENT)
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        self.assertIn(f"The release v{AHEAD} is published but the site was not flipped to its checksum.", out)
+        self.assertIn(f"The hosted site/downloads/cleanlanguage-plugin-{CURRENT}.zip hashes to its line in "
+                      f"site/downloads/SHA256SUMS; the plugin side stays at version {CURRENT} until the site moves to "
+                      f"release v{AHEAD}, which is already out.\n", out)
+        self.assertNotIn(f"until release v{AHEAD} is published", out)
+        self.assertEqual(self.plugin_calls(), [])
+
     def test_a_malformed_or_unreadable_committed_sums_is_never_a_pass(self):
         self.published_state_page()
         self.publish_plugin(CURRENT)

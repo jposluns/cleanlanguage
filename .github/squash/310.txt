@@ -41,7 +41,8 @@ there the hosted zip and SHA256SUMS are bound only to each other and
 to that bound, since no gh call is made. Its flip advice, and that of
 the live check, names both flags, the published plugin zip committed
 and the previous zip removed, in 1 pass. check-headers requires each
-owned rule exactly while its file is hosted. When the verify page
+owned rule exactly while its file is hosted, as 1 rule: a pattern line
+with no header line under it counts as a rule. When the verify page
 shows a published checksum, the live checksum check holds a hosted
 plugin zip and SHA256SUMS to the plugin .sha256 and SHA256SUMS of the
 published release. It requires the 2 lines of a hosted SHA256SUMS to
@@ -61,7 +62,11 @@ The release dry run checks the 7 outputs and the plugin zip's
 reproducibility, then hosts the dry-built plugin zip in its worktree,
 runs the writer with --plugin-checksum, and checks the plugin latest
 line, SHA256SUMS and the site and header gates. site/README.md
-describes the hosted files. .github/squash/310.txt holds this message.
+describes the hosted files. The pull request and push path filters of
+.github/workflows/link-check.yml also name check-headers.py,
+check-release-checksum-live.py and check-baseline-pin.py, which the
+release-link tests load, so a change to any of them runs the workflow.
+.github/squash/310.txt holds this message.
 
 The tests cover the packager's outputs and refusals, the release
 workflow's calls, the writer's plugin path and refusals, the 3 gates

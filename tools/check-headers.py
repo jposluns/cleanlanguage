@@ -81,7 +81,11 @@ What it verifies
    and ``Cache-Control: `` followed by ``SHORT_CACHE``, in that order. A rule
    whose pattern is ``/downloads/SHA256SUMS`` or starts with
    ``/downloads/cleanlanguage-plugin`` for a file that is not hosted fails,
-   so while nothing is hosted neither rule may be present. The paths are
+   so while nothing is hosted neither rule may be present. Each first-column
+   pattern line opens a rule, 1 with no header line under it included, so an
+   owned pattern line with no header line counts as a rule, and an owned
+   pattern that opens 2 or more rules fails, even when their header lines
+   taken together match. The paths are
    exact and the values compare exactly, so no ``*``, ``:splat`` or other
    placeholder can stand in either, and neither rule may name any of the 4
    headers of check 2. Residual: check 7 holds only the 2 owned rules, so a
@@ -115,10 +119,12 @@ only fail closed.
 Exit codes:
   0  every check passes
   1  1 or more checks fail; each problem is listed
-  3  site/_headers could not be read, is not a regular file (a symbolic link
+  3  site/ could not be read or is not a folder (a symbolic link included),
+     site/_headers could not be read, is not a regular file (a symbolic link
      included) or holds a malformed line, or site/downloads/ is there but is
      not a folder (a symbolic link included), could not be listed or holds
-     SHA256SUMS or a plugin zip that is not a regular file
+     SHA256SUMS or a plugin zip that could not be read with lstat or is not a
+     regular file
 """
 
 from __future__ import annotations
@@ -227,12 +233,20 @@ def split_lines(text: str) -> list[tuple[int, str]]:
     return lines
 
 
+class Entries(list):
+    """The list parse returns, with rules: (line number, pattern) of each first-column URL pattern line, a pattern
+    line with no header line under it included, which check 7 reads."""
+
+    rules: list[tuple[int, str]]
+
+
 def parse(text: str) -> list[tuple[int, str, str, str, str | None]]:
     """Return (line number, pattern, kind, name, value) for each header line.
 
-    kind is "set" or "detach"; value is None for a detach.
+    kind is "set" or "detach"; value is None for a detach. The list also carries rules (Entries).
     """
-    entries: list[tuple[int, str, str, str, str | None]] = []
+    entries: list[tuple[int, str, str, str, str | None]] = Entries()
+    entries.rules = []
     pattern: str | None = None
     for number, raw in split_lines(text):
         if not raw:
@@ -249,6 +263,7 @@ def parse(text: str) -> list[tuple[int, str, str, str, str | None]]:
                     f"{raw!r}; a URL pattern is a path that starts with '/' or a URL that "
                     "starts with 'https://', with no space, and a header line is indented")
             pattern = raw
+            entries.rules.append((number, raw))
             continue
         line = content
         if pattern is None:
@@ -348,8 +363,16 @@ def hosted_files() -> set[str]:
 
 
 def owned_rules(entries: list[tuple[int, str, str, str, str | None]], hosted: set[str]) -> list[str]:
-    """Check 7: each owned rule is present, exactly, when its file is hosted, and absent when it is not."""
+    """Check 7: each owned rule is present, exactly, when its file is hosted, and absent when it is not. When entries
+    comes from parse (Entries), each first-column pattern line counts as a rule, a pattern line with no header line
+    under it included, so an owned pattern may open at most 1 rule."""
     problems = []
+    rules = getattr(entries, "rules", [])
+    for pattern in dict.fromkeys(rule[1] for rule in rules):
+        lines = [str(rule[0]) for rule in rules if rule[1] == pattern]
+        if OWNED_PATTERN.fullmatch(pattern) and len(lines) > 1:
+            problems.append(f"site/_headers has {len(lines)} {pattern} rules (lines {', '.join(lines)}); "
+                            "it must have 1.")
     for name in sorted(hosted):
         pattern = f"/downloads/{name}"
         mine = [entry for entry in entries if entry[1] == pattern]
@@ -361,7 +384,7 @@ def owned_rules(entries: list[tuple[int, str, str, str, str | None]], hosted: se
             wanted = ", ".join(f"'{found}: {value}'" for _, found, value in owned_rule(name))
             problems.append(f"the {pattern} rule (lines {lines}) must be exactly {wanted}, in that order "
                             "(header names in any case), and nothing else.")
-    for pattern in dict.fromkeys(entry[1] for entry in entries):
+    for pattern in dict.fromkeys([entry[1] for entry in entries] + [rule[1] for rule in rules]):
         if OWNED_PATTERN.fullmatch(pattern) and pattern[len("/downloads/"):] not in hosted:
             problems.append(f"site/_headers has a {pattern} rule, but no such file is hosted under site/downloads/.")
     return problems

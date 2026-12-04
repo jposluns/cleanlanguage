@@ -492,9 +492,13 @@ reference digest. The cases, all in that clone:
     the attributes text eol=crlf is refused by the plugin zip's byte check
     and leaves no output in dist/; the skill zip carries no manifest, so
     only that check can refuse it.
-31. In a good build, a stand-in cmp that records its calls is called once
-    per skill zip entry, once per plugin zip entry, and once more per skill
-    zip entry, for the comparison of the 2 archives.
+31. In a good build, a stand-in cmp that records its calls is called for
+    each comparison of cmp_comparisons, in its order and with its operands:
+    once per skill zip entry against its git blob, once for SHA256SUMS less
+    its NUL bytes against SHA256SUMS, once per plugin zip entry against its
+    git blob, and once more per skill zip entry, for the comparison of the
+    2 archives. A missing, extra or misplaced call fails the case with each
+    comparison named.
 32. In a 2nd clone, a commit that brings the skill zip to SKILL_FILE_LIMIT
     (200) files builds the 7 outputs, and a commit that adds 1 more
     reference is refused with the skill-only limit's message and leaves no
@@ -1205,10 +1209,23 @@ class DistTests(unittest.TestCase):
         cls.reference_digest = sha256(cls.dist / "cleanlanguage.zip")
         with zipfile.ZipFile(cls.dist / "cleanlanguage.zip") as archive:
             cls.entry_count = len([n for n in archive.namelist() if not n.endswith("/")])
-        # The cmp calls of a good build: 1 per skill zip entry against its
-        # git blob, 1 per plugin zip entry against its git blob, and 1 per
-        # skill zip entry against its plugin zip entry.
-        cls.cmp_count = 2 * cls.entry_count + len(cls.tree_files)
+        # Each comparison by cmp that a good build makes, in the order of the
+        # packager, as (its name, its number of calls, the operands of each
+        # call): 1 call per skill zip entry against its git blob; 1 call, by
+        # the SHA256SUMS grammar check, of SHA256SUMS less its NUL bytes on
+        # standard input against SHA256SUMS; 1 call per plugin zip entry
+        # against its git blob; and 1 call per skill zip entry against its
+        # plugin zip entry. A comparison added to the packager or dropped
+        # from it changes this list in the same change. cmp_count, the sum,
+        # is the number of the last call, after which the stand-in cmp of
+        # cases 20 and 21 acts.
+        cls.cmp_comparisons = (
+            ("skill zip entry against its git blob", cls.entry_count, "2 pipes"),
+            ("SHA256SUMS less its NUL bytes against SHA256SUMS", 1, "standard input and SHA256SUMS"),
+            ("plugin zip entry against its git blob", len(cls.tree_files), "2 pipes"),
+            ("skill zip entry against its plugin zip entry", cls.entry_count, "2 pipes"),
+        )
+        cls.cmp_count = sum(count for _, count, _ in cls.cmp_comparisons)
         reference.unlink()
         shutil.rmtree(cls.dist)
 
@@ -1497,15 +1514,36 @@ class DistTests(unittest.TestCase):
         self.assert_plants_kept()
 
     def test_cross_archive_comparisons(self):
-        """In a good build, a stand-in cmp records cmp_count calls: 1 per
-        skill zip entry against its git blob, 1 per plugin zip entry against
-        its git blob, and 1 per skill zip entry against its plugin zip
-        entry."""
+        """In a good build, a stand-in cmp records the calls of each
+        comparison of cmp_comparisons, in that order: each call is cmp -s
+        with the operands that its comparison names, 2 pipes (/dev/fd/ paths)
+        or - and a path whose last component is SHA256SUMS. The calls are
+        given to the comparisons in the order of the build, each taking at
+        most its number of calls; a comparison with a number other than its
+        own, or a call left over, fails the case with each comparison named
+        beside the number it was given and the number it needs."""
         bin_dir, log = self.stand_in("cmp")
         self.good_build(path_prefix=bin_dir)
-        calls = self.calls(log)
-        self.assertEqual(len(calls), self.cmp_count,
-                         "the build called cmp %d times, not %d" % (len(calls), self.cmp_count))
+        shapes = []
+        for _, _, args in self.calls(log):
+            if len(args) == 3 and args[0] == "-s" and all(arg.startswith("/dev/fd/") for arg in args[1:]):
+                shapes.append("2 pipes")
+            elif len(args) == 3 and args[:2] == ["-s", "-"] and args[2].rsplit("/", 1)[-1] == "SHA256SUMS":
+                shapes.append("standard input and SHA256SUMS")
+            else:
+                shapes.append("other operands %r" % (args,))
+        index, given, needed = 0, [], []
+        for name, count, shape in self.cmp_comparisons:
+            start = index
+            while index < len(shapes) and index - start < count and shapes[index] == shape:
+                index += 1
+            given.append((name, index - start))
+            needed.append((name, count))
+        given.append(("calls of no comparison: %r" % (shapes[index:],), len(shapes) - index))
+        needed.append(("calls of no comparison: %r" % (shapes[index:],), 0))
+        self.assertEqual(given, needed,
+                         "the build called cmp %d times, not %d; each comparison is listed with the number "
+                         "of calls it was given, then the number it needs" % (len(shapes), self.cmp_count))
 
     def test_skill_file_limit(self):
         """In a 2nd clone of its own, a commit that adds references until the
@@ -1693,12 +1731,17 @@ class DistTests(unittest.TestCase):
 
     def test_sums_grammar_refusal(self):
         """A SHA256SUMS whose last line has no LF, whose lines end with CR LF,
-        or that holds a 3rd line is refused by the SHA256SUMS grammar check
-        and leaves no output in dist/."""
+        that holds a 3rd line, that ends with a NUL byte in place of its final
+        LF, or that holds a NUL byte after a name (a command substitution
+        drops NUL bytes) is refused by the SHA256SUMS grammar check and leaves
+        no output in dist/."""
         joined = '  done <<< "${sums_order}" > SHA256SUMS\n'
         for label, change in (("no final LF", "  truncate -s -1 SHA256SUMS\n"),
                               ("CR LF", "  sed -i 's/$/\\r/' SHA256SUMS\n"),
-                              ("a 3rd line", "  printf '%s\\n' extra >> SHA256SUMS\n")):
+                              ("a 3rd line", "  printf '%s\\n' extra >> SHA256SUMS\n"),
+                              ("a NUL byte for the final LF",
+                               "  truncate -s -1 SHA256SUMS\n  printf '\\000' >> SHA256SUMS\n"),
+                              ("a NUL byte after a name", "  sed -i '1s/$/\\x00/' SHA256SUMS\n")):
             with self.subTest(label):
                 self.assert_refusal_after_revert("sums-grammar-clone", ((joined, joined + change),),
                                                  "release-package: SHA256SUMS must be exactly 2 LF-ended lines in "

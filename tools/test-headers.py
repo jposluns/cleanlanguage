@@ -590,6 +590,12 @@ SUMS_LINES = [
 ]
 
 
+def rule_line(rule):
+    """The line number of the pattern line of rule (PLUGIN_LINES or SUMS_LINES) in GOOD_LINES + PLUGIN_LINES +
+    SUMS_LINES."""
+    return len(GOOD_LINES) + 2 + (len(PLUGIN_LINES) if rule is SUMS_LINES else 0)
+
+
 class OwnedRulesTest(unittest.TestCase):
     """Check 7: each rule that tools/set-release-links.py owns is present, exactly, when its file is hosted under
     site/downloads/, and absent when it is not; while nothing is hosted (the unhosted state) neither is present."""
@@ -676,6 +682,47 @@ class OwnedRulesTest(unittest.TestCase):
         for lines in (PLUGIN_LINES[:-1] + SUMS_LINES, PLUGIN_LINES + swapped, PLUGIN_LINES + SUMS_LINES + SUMS_LINES):
             with self.subTest(lines=lines):
                 self.expect_fail(GOOD_LINES + lines, "rule (lines ")
+
+    def test_a_headerless_owned_pattern_line_fails(self):
+        # An owned pattern line with no header line under it is still a rule check 7 reads: for a file that is not
+        # hosted it fails as any rule for a file that is not hosted does (nothing hosted, a previous version's zip,
+        # the unversioned name), and beside the full rule of a hosted file it is a second rule for that file.
+        for pattern in ("/downloads/SHA256SUMS", f"/downloads/{PLUGIN}", "/downloads/cleanlanguage-plugin-1.0.14.zip",
+                        "/downloads/cleanlanguage-plugin-latest.zip"):
+            with self.subTest(pattern=pattern, hosted="nothing"):
+                self.expect_fail(GOOD_LINES + ["", pattern],
+                                 f"site/_headers has a {pattern} rule, but no such file is hosted under site/downloads/.")
+        self.host(PLUGIN, "SHA256SUMS")
+        for pattern, rule in (("/downloads/SHA256SUMS", SUMS_LINES), (f"/downloads/{PLUGIN}", PLUGIN_LINES)):
+            with self.subTest(pattern=pattern, hosted="both"):
+                first = len(GOOD_LINES) + len(PLUGIN_LINES) + len(SUMS_LINES) + 2
+                self.expect_fail(GOOD_LINES + PLUGIN_LINES + SUMS_LINES + ["", pattern],
+                                 f"site/_headers has 2 {pattern} rules (lines {rule_line(rule)}, {first}); "
+                                 "it must have 1.")
+
+    def test_an_owned_rule_split_across_blocks_fails(self):
+        # The header lines of 1 owned rule, in order, split between 2 or 3 rules of its pattern, with or without
+        # another rule between them, fail check 7 as 2 or more rules for 1 file, where every header line taken
+        # together would match the rule.
+        self.host(PLUGIN, "SHA256SUMS")
+        for rule in (PLUGIN_LINES, SUMS_LINES):
+            for cut, between in ((3, []), (3, ["", "/downloads/*", "  X-Robots-Tag: noindex"]), (4, [])):
+                with self.subTest(pattern=rule[1], cut=cut, between=between):
+                    split = rule[:cut] + between + ["", rule[1]] + rule[cut:]
+                    other = SUMS_LINES if rule is PLUGIN_LINES else PLUGIN_LINES
+                    code, text = self.run_gate(GOOD_LINES + split + other)
+                    self.assertEqual(code, 1, text)
+                    self.assertIn(f"site/_headers has 2 {rule[1]} rules (lines ", text)
+        with self.subTest(pattern=SUMS_LINES[1], parts=3):
+            split = SUMS_LINES[:3] + ["", SUMS_LINES[1], SUMS_LINES[3], "", SUMS_LINES[1], SUMS_LINES[4]]
+            self.expect_fail(GOOD_LINES + PLUGIN_LINES + split, "site/_headers has 3 /downloads/SHA256SUMS rules")
+
+    def test_an_owned_rule_after_a_comment_line_in_its_block_passes(self):
+        # A comment line inside the 1 rule of a hosted file leaves it 1 rule.
+        self.host(PLUGIN, "SHA256SUMS")
+        commented = SUMS_LINES[:3] + ["  # served as text"] + SUMS_LINES[3:]
+        code, text = self.run_gate(GOOD_LINES + PLUGIN_LINES + ["", "# checksums"] + commented[1:])
+        self.assertEqual(code, 0, text)
 
     def test_a_hosted_name_that_is_not_a_regular_file_fails_closed(self):
         (gate.HEADERS.parent / "downloads" / "SHA256SUMS").mkdir(parents=True)

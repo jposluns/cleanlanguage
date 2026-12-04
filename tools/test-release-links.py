@@ -3837,6 +3837,113 @@ class WriterGuardTest(unittest.TestCase):
                                            "check 7 of tools/check-headers.py: check 7 stopped with no message\n"))
                     self.assertEqual(self.tree_bytes(), before)
 
+    def assert_refused_unchanged(self, rows) -> None:
+        """Run each row, a label and a function that alters a fresh copy and returns the writer's whole expected
+        message, written and with --check, in the placeholder state of the copy: each run exits 2 with that message
+        and leaves every file as it was."""
+        for label, prepare in rows:
+            for check in (False, True):
+                with self.subTest(label, check=check):
+                    self.tearDown()
+                    self.setUp()
+                    expected = prepare()
+                    before = self.tree_bytes()
+                    code, err = self.main_code(*self.placeholder_args(check))
+                    self.assertEqual(code, 2, err)
+                    self.assertEqual(err, f"set-release-links: {expected}\n")
+                    self.assertEqual(self.tree_bytes(), before)
+
+    def replace_once(self, relative: str, old: str, new: str) -> None:
+        """Replace the 1 occurrence of old in the copy's file at relative with new."""
+        path = self.root / relative
+        text = path.read_text(encoding="utf-8")
+        self.assertEqual(text.count(old), 1, (relative, old))
+        path.write_text(text.replace(old, new), encoding="utf-8")
+
+    def test_a_changed_page_whose_modified_date_is_not_in_the_writer_layout_is_refused(self):
+        # The install page, which every release changes, has its modified date written without the space after the
+        # colon, so the writer's stamp finds no date to set for it: the run is refused rather than leaving the page
+        # unstamped.
+        def prepare() -> str:
+            self.replace_once("site-src/site.json", '"source": "install.html", "scripts": ["copy.js"], "modified": "',
+                              '"source": "install.html", "scripts": ["copy.js"], "modified":"')
+            return "expected 1 modified date for page 'install' in site-src/site.json, found 0"
+
+        self.assert_refused_unchanged([("install modified date without a space", prepare)])
+
+    def test_a_missing_headers_file_is_refused(self):
+        def prepare() -> str:
+            (self.root / "site/_headers").unlink()
+            return "site/_headers does not exist"
+
+        self.assert_refused_unchanged([("site/_headers removed", prepare)])
+
+    def test_a_headers_file_that_is_not_utf_8_is_refused(self):
+        def prepare() -> str:
+            path = self.root / "site/_headers"
+            data = b"\xff" + path.read_bytes()
+            path.write_bytes(data)
+            with self.assertRaises(UnicodeError) as caught:
+                data.decode("utf-8")
+            return f"site/_headers could not be read: {caught.exception}"
+
+        self.assert_refused_unchanged([("a 0xff byte at the start", prepare)])
+
+    def test_a_headers_file_not_in_the_writer_layout_is_refused(self):
+        # site/_headers must be blocks separated by 1 blank line, ending with 1 LF: an empty file, a file with no final
+        # LF, a file ending with 2 LF and 2 blank lines between blocks are each refused.
+        def alter(make):
+            def prepare() -> str:
+                path = self.root / "site/_headers"
+                path.write_bytes(make(path.read_text(encoding="utf-8")).encode("utf-8"))
+                return "site/_headers is not in blocks separated by 1 blank line and ending with 1 LF"
+            return prepare
+
+        self.assert_refused_unchanged([
+            ("an empty file", alter(lambda text: "")),
+            ("no final LF", alter(lambda text: text[:-1])),
+            ("2 final LF", alter(lambda text: text + "\n")),
+            ("2 blank lines between blocks", alter(lambda text: text.replace("\n\n", "\n\n\n", 1))),
+        ])
+
+    def test_a_site_json_without_1_static_files_list_in_the_writer_layout_is_refused(self):
+        def prepare() -> str:
+            self.replace_once("site-src/site.json", '"static_files": [\n    "_headers",', '"static_files": ["_headers",')
+            return "expected 1 static_files list in site-src/site.json, found 0"
+
+        self.assert_refused_unchanged([("first entry on the opening line", prepare)])
+
+    def test_a_static_files_list_whose_lines_cannot_be_read_alone_is_refused(self):
+        # A nested list closed on a line of 2 spaces: site.json stays valid JSON, but the writer's static_files match
+        # ends at that line, so the entries it holds are not a JSON list.
+        def prepare() -> str:
+            self.replace_once("site-src/site.json", '\n    "_redirects",\n', '\n    ["_redirects"\n  ],\n')
+            with self.assertRaises(ValueError) as caught:
+                json.loads('[    "_headers",\n    ["_redirects"]')
+            return f"site-src/site.json static_files could not be read: {caught.exception}"
+
+        self.assert_refused_unchanged([("a nested list", prepare)])
+
+    def test_a_static_files_list_not_of_file_paths_1_a_line_is_refused(self):
+        def alter(old, new):
+            def prepare() -> str:
+                self.replace_once("site-src/site.json", old, new)
+                return "site-src/site.json static_files is not a list of file paths, 1 a line"
+            return prepare
+
+        self.assert_refused_unchanged([
+            ("2 entries on 1 line", alter('    "_headers",\n    "_redirects",', '    "_headers", "_redirects",')),
+            ("a number entry", alter('    "robots.txt",', '    1,\n    "robots.txt",')),
+            ("an entry indented by 2 spaces", alter('    "robots.txt",', '  "robots.txt",')),
+        ])
+
+    def test_a_missing_site_json_is_refused(self):
+        def prepare() -> str:
+            (self.root / "site-src/site.json").unlink()
+            return "site-src/site.json could not be read: it does not exist"
+
+        self.assert_refused_unchanged([("site-src/site.json removed", prepare)])
+
 
 if __name__ == "__main__":
     unittest.main()

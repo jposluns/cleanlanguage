@@ -241,8 +241,8 @@ Exit codes:
      committed ``site/downloads/SHA256SUMS`` is not 2 lines in sha256sum form,
      its skill line and plugin line name different versions, or the hosted
      zip it names does not hash to its plugin line; in the pre-tag state the
-     version that file names is not below the SKILL.md version, or the
-     SKILL.md version is not X.Y.Z; in the published state that file names
+     version that file names is not below the SKILL.md version (a SKILL.md
+     version that is not X.Y.Z exits 3, below); in the published state that file names
      another version, its plugin line or the hosted zip differs from the
      published plugin ``.sha256``, or it is not byte-equal to the published
      ``SHA256SUMS``
@@ -1266,11 +1266,15 @@ def published_plugin_assets(tag: str, version: str) -> tuple[str, bytes]:
     return manifest.group(1).decode("ascii"), read["SHA256SUMS"]
 
 
-def check_plugin_side(version: str, redirects: str, pending: bool, current: str | None = None) -> int:
+def check_plugin_side(version: str, redirects: str, pending: bool, current: str | None = None,
+                      released: bool = False) -> int:
     """Check the hosted plugin side in the state the committed site/downloads/SHA256SUMS records (see the module
     docstring): the unhosted state with no gh call, the pre-tag state (``pending``, the page carrying the
     not-yet-published note) with no gh call, and the published state against the plugin ``.sha256`` and
-    ``SHA256SUMS`` of release ``v<version>``, which the caller has found published. In the pre-tag state the hosted
+    ``SHA256SUMS`` of release ``v<version>``, which the caller has found published. ``released`` says the caller has
+    found release ``v<version>`` published while the page still carries the note (the site has not yet moved to it),
+    so the pre-tag report says the hosted version waits for the site to move to that release, never that the release
+    is not yet out. In the pre-tag state the hosted
     version must be below ``current``, the SKILL.md version (read by skill_version when None); there the hosted zip
     and SHA256SUMS are bound only to each other and to that bound, since no gh call is made. Returns 0, or 1 after
     reporting each problem; exits 2 or 3 as die and cannot_verify do, as plugin_side_code does before it returns 2
@@ -1351,8 +1355,10 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
             if pending:
                 # The pre-tag state: the plugin side keeps the previously hosted version, checked with no gh call.
                 if not problems:
+                    awaited = (f"the site moves to release v{version}, which is already out" if released
+                               else f"release v{version} is published")
                     print(f"The hosted site/downloads/{zip_name} hashes to its line in site/downloads/SHA256SUMS; "
-                          f"the plugin side stays at version {hosted} until release v{version} is published.")
+                          f"the plugin side stays at version {hosted} until {awaited}.")
             else:
                 # The published state: the committed plugin side is held to the release the site names; only the
                 # download and the comparisons with the published assets run here.
@@ -1376,12 +1382,13 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
     return 0
 
 
-def plugin_side_code(version: str, redirects: str, pending: bool, current: str | None = None) -> int:
+def plugin_side_code(version: str, redirects: str, pending: bool, current: str | None = None,
+                     released: bool = False) -> int:
     """Run check_plugin_side and return its code (0 or 1), or the code (2 or 3) it stopped with, after its own
     report, so the caller can still report every other check. A download directory, a gh run or a read that fails
     at the operating-system level is a comparison that cannot run (2), never an uncaught traceback."""
     try:
-        return check_plugin_side(version, redirects, pending, current)
+        return check_plugin_side(version, redirects, pending, current, released)
     except SystemExit as stop:
         if stop.code in (2, 3):
             return stop.code
@@ -1865,7 +1872,7 @@ def check_site_checksum(load_code: int = 0) -> int:
     # The hosted plugin side of this published release: the unhosted state makes no gh call, the pre-tag state (the
     # page still carries the note) keeps the previously hosted version, and the published state is held to the
     # release's plugin .sha256 and SHA256SUMS. A failure here hides neither report above, nor they it.
-    plugin_code = plugin_side_code(version, redirects, pending=pending is not None)
+    plugin_code = plugin_side_code(version, redirects, pending=pending is not None, released=True)
     return max(date_code, checksum_code, plugin_code)
 
 
