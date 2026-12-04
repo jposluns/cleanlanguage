@@ -606,7 +606,21 @@ folder outside ``assets/baseline/``, on any file there that is neither
 generated nor listed in ``static_files`` (at ``site/`` only), on a listed static
 file that is missing, and on any internal link that does not resolve to a
 generated page, a generated anchor, a pinned baseline file or an allowlisted
-root file. Writing a ``--base /`` override into ``site/`` while
+root file. ``--check`` also refuses (exit 3, naming the path) the output
+folder, or any entry under it outside ``assets/baseline/``, that cannot be
+read with lstat or listed, that is a symbolic link (a broken one included),
+or that is neither a regular file nor a folder or another entry of the wrong
+type (an output folder that is a regular file). A build refuses (exit 3,
+naming the path) to write when the output folder, a folder between it and an
+output, or an output already there is such an entry or another entry of the
+wrong type (a regular file where a folder should be, or a folder at an output
+file's name), and, where it removes
+stale files (an output folder other than ``site/``, with no ``--out``),
+refuses as ``--check`` does. Both refuse (exit 3, naming the folder) an input
+read as text, a download whose size a page states, or an allowlisted root
+file that a link names, when a folder of it below the root is a symbolic
+link or not a folder, or cannot be read with lstat (require_input_folders).
+Writing a ``--base /`` override into ``site/`` while
 ``site-src/site.json`` names another base needs ``--promote``, so a promotion
 cannot happen by accident before the owner approves; once the configured base
 is ``/``, a plain run writes ``site/``. The build never deletes a stale file at
@@ -615,7 +629,14 @@ is ``/``, a plain run writes ``site/``. The build never deletes a stale file at
 Exit codes:
   0  written, or the check passed
   1  a refusal, a drift or an unresolved link
-  3  an input could not be read or is malformed
+  2  the command line could not be parsed (argparse)
+  3  an input could not be read or is malformed, or a folder of an input is
+     a symbolic link or not a folder; or the output folder, a folder under
+     it or an entry under it that the run reads or writes (outside
+     assets/baseline/) could not be read with lstat or listed, is a
+     symbolic link, is neither a regular file nor a folder, or is another
+     entry of the wrong type (such as a regular file where a folder should
+     be, or a folder at an output file's name)
 """
 
 from __future__ import annotations
@@ -915,15 +936,20 @@ class BuildError(Exception):
 
 
 class Unreadable(Exception):
-    """An input could not be read or is malformed: exit 3."""
+    """An input could not be read or is malformed, or a folder of an input is a symbolic link or not a folder
+    (require_input_folders); or the output folder, a folder under it or an entry under it could not be read with
+    lstat or listed, is a symbolic link, is neither a regular file nor a folder, or is another entry of the wrong type,
+    such as a regular file where a folder should be or a folder at an output file's name (require_entry,
+    require_output_path, existing_files): exit 3."""
 
 
 # Reading inputs -------------------------------------------------------------
 
 def require_input_folders(root: Path, relative: Path | str) -> None:
     """Read each folder of relative below root with lstat and raise Unreadable (exit 3), naming it, for a symbolic
-    link (also a broken one) or any other entry that is not a folder, so no input is read through a linked folder
-    such as a site/downloads that is a link. An absent folder is left to the read of the file, which reports it."""
+    link (also a broken one) or any other entry that is not a folder, or for an lstat that fails other than for an
+    absent entry, so no input is read through a linked folder such as a site/downloads that is a link. An absent
+    folder is left to the read of the file, which reports it."""
     folder = root
     for part in Path(relative).parts[:-1]:
         folder = folder / part

@@ -492,13 +492,19 @@ reference digest. The cases, all in that clone:
     the attributes text eol=crlf is refused by the plugin zip's byte check
     and leaves no output in dist/; the skill zip carries no manifest, so
     only that check can refuse it.
-31. In a good build, a stand-in cmp that records its calls is called for
-    each comparison of cmp_comparisons, in its order and with its operands:
-    once per skill zip entry against its git blob, once for SHA256SUMS less
-    its NUL bytes against SHA256SUMS, once per plugin zip entry against its
-    git blob, and once more per skill zip entry, for the comparison of the
-    2 archives. A missing, extra or misplaced call fails the case with each
-    comparison named.
+31. In a good build, a stand-in cmp that records its calls, with the
+    sha256 of each operand it reads, is called for each comparison of
+    cmp_comparisons, in its order and with its operands: once per skill zip
+    entry against its git blob, once for SHA256SUMS less its NUL bytes
+    against SHA256SUMS, once per plugin zip entry against its git blob, and
+    once more per skill zip entry, against its plugin zip entry, for the
+    comparison of the 2 archives. Each call is matched to its comparison
+    by the shape of its arguments and the bytes of its operands, in the
+    order of the packager's loops, so a missing, extra or misplaced call
+    fails the case with each comparison named beside the number of calls
+    it was given and the number it needs. A swap of the skill zip's blob
+    comparison and the cross-archive comparison passes: both compare the
+    bytes of each skill file, in the same order.
 32. In a 2nd clone, a commit that brings the skill zip to SKILL_FILE_LIMIT
     (200) files builds the 7 outputs, and a commit that adds 1 more
     reference is refused with the skill-only limit's message and leaves no
@@ -1210,22 +1216,23 @@ class DistTests(unittest.TestCase):
         with zipfile.ZipFile(cls.dist / "cleanlanguage.zip") as archive:
             cls.entry_count = len([n for n in archive.namelist() if not n.endswith("/")])
         # Each comparison by cmp that a good build makes, in the order of the
-        # packager, as (its name, its number of calls, the operands of each
-        # call): 1 call per skill zip entry against its git blob; 1 call, by
-        # the SHA256SUMS grammar check, of SHA256SUMS less its NUL bytes on
-        # standard input against SHA256SUMS; 1 call per plugin zip entry
-        # against its git blob; and 1 call per skill zip entry against its
-        # plugin zip entry. A comparison added to the packager or dropped
-        # from it changes this list in the same change. cmp_count, the sum,
-        # is the number of the last call, after which the stand-in cmp of
-        # cases 20 and 21 acts.
+        # packager, as (its name, its number of calls, the shape of the
+        # arguments of each call, and the operands its calls take, which case
+        # 31 reads from the outputs of its build): 1 call per skill zip entry
+        # against its git blob; 1 call, by the SHA256SUMS grammar check, of
+        # SHA256SUMS less its NUL bytes on standard input against SHA256SUMS;
+        # 1 call per plugin zip entry against its git blob; and 1 call per
+        # skill zip entry against its plugin zip entry. A comparison added to
+        # the packager or dropped from it changes this list in the same
+        # change. cmp_count, the sum, is the number of the last call, after
+        # which the stand-in cmp of cases 20 and 21 acts.
         cls.cmp_comparisons = (
-            ("skill zip entry against its git blob", cls.entry_count, "2 pipes"),
-            ("SHA256SUMS less its NUL bytes against SHA256SUMS", 1, "standard input and SHA256SUMS"),
-            ("plugin zip entry against its git blob", len(cls.tree_files), "2 pipes"),
-            ("skill zip entry against its plugin zip entry", cls.entry_count, "2 pipes"),
+            ("skill zip entry against its git blob", cls.entry_count, "2 pipes", "skill blobs"),
+            ("SHA256SUMS less its NUL bytes against SHA256SUMS", 1, "standard input and SHA256SUMS", "sums"),
+            ("plugin zip entry against its git blob", len(cls.tree_files), "2 pipes", "plugin blobs"),
+            ("skill zip entry against its plugin zip entry", cls.entry_count, "2 pipes", "cross"),
         )
-        cls.cmp_count = sum(count for _, count, _ in cls.cmp_comparisons)
+        cls.cmp_count = sum(count for _, count, _, _ in cls.cmp_comparisons)
         reference.unlink()
         shutil.rmtree(cls.dist)
 
@@ -1516,34 +1523,86 @@ class DistTests(unittest.TestCase):
     def test_cross_archive_comparisons(self):
         """In a good build, a stand-in cmp records the calls of each
         comparison of cmp_comparisons, in that order: each call is cmp -s
-        with the operands that its comparison names, 2 pipes (/dev/fd/ paths)
-        or - and a path whose last component is SHA256SUMS. The calls are
-        given to the comparisons in the order of the build, each taking at
-        most its number of calls; a comparison with a number other than its
-        own, or a call left over, fails the case with each comparison named
-        beside the number it was given and the number it needs."""
-        bin_dir, log = self.stand_in("cmp")
-        self.good_build(path_prefix=bin_dir)
-        shapes = []
-        for _, _, args in self.calls(log):
+        with arguments of the shape that its comparison names, 2 pipes
+        (/dev/fd/ paths) or - and a path whose last component is SHA256SUMS,
+        and with the operands it names, read from the outputs of the build:
+        the stand-in copies each operand and records the sha256 of each copy
+        before it runs the real cmp on the copies. Call k of a comparison
+        must compare the bytes of its k-th pair of operands, in the order of
+        the packager's loops (the entries in LC_ALL=C name order): a skill
+        zip entry and the git blob it comes from; SHA256SUMS less its NUL
+        bytes and SHA256SUMS; a plugin zip entry and its git blob; a skill
+        zip entry and its plugin zip entry. The calls are given to the
+        comparisons in the order of the build, each taking at most its
+        number of calls, while each call's shape and operands are those of
+        its comparison; a comparison with a number other than its own, or a
+        call left over, fails the case with each comparison named beside the
+        number it was given and the number it needs. So a comparison that is
+        missing, extra or moved fails the case, except a swap of the skill
+        zip's blob comparison and the cross-archive comparison: both compare
+        the bytes of each skill file twice over, in the same order, so their
+        calls look the same to a stand-in cmp."""
+        real = self.real("cmp")
+        bin_dir = Path(self.tmp.name) / "record-cmp-operands"
+        bin_dir.mkdir(exist_ok=True)
+        log = bin_dir / "calls.log"
+        if log.exists():
+            log.unlink()
+        first, second = bin_dir / "operand-1", bin_dir / "operand-2"
+        self.write_script(bin_dir / "cmp", self.recorder(log) +
+                          "if [ \"$#\" != 3 ]; then record - - \"$@\"; exec %s \"$@\"; fi\n"
+                          "if [ \"$2\" = - ]; then cat > %s; else cat -- \"$2\" > %s; fi\n"
+                          "cat -- \"$3\" > %s\n"
+                          "record \"$(sha256sum < %s)\" \"$(sha256sum < %s)\" \"$@\"\n"
+                          "exec %s \"$1\" %s %s\n"
+                          % (sh_word(real), sh_word(first), sh_word(first), sh_word(second), sh_word(first),
+                             sh_word(second), sh_word(real), sh_word(first), sh_word(second)))
+        self.good_build(path_prefix=str(bin_dir))
+
+        def digest(data: bytes) -> str:
+            return hashlib.sha256(data).hexdigest() + "  -"
+
+        def blob(path: str) -> bytes:
+            return git("-C", str(self.clone), "cat-file", "blob", "HEAD:" + path)
+
+        sums = (self.dist / "SHA256SUMS").read_bytes()
+        with zipfile.ZipFile(self.dist / "cleanlanguage.zip") as skill, \
+                zipfile.ZipFile(self.dist / self.plugin_name) as plugin:
+            skill_entries = sorted((n for n in skill.namelist() if not n.endswith("/")), key=os.fsencode)
+            plugin_entries = sorted((n for n in plugin.namelist() if not n.endswith("/")), key=os.fsencode)
+            operands = {
+                "skill blobs": [(digest(skill.read(entry)), digest(blob(self.plugin_entry(entry))))
+                                for entry in skill_entries],
+                "sums": [(digest(sums.replace(b"\0", b"")), digest(sums))],
+                "plugin blobs": [(digest(plugin.read(entry)), digest(blob(entry))) for entry in plugin_entries],
+                "cross": [(digest(skill.read(entry)), digest(plugin.read(self.plugin_entry(entry))))
+                          for entry in skill_entries],
+            }
+        calls = []
+        for one, two, *args in self.records(log):
             if len(args) == 3 and args[0] == "-s" and all(arg.startswith("/dev/fd/") for arg in args[1:]):
-                shapes.append("2 pipes")
+                calls.append(("2 pipes", one, two))
             elif len(args) == 3 and args[:2] == ["-s", "-"] and args[2].rsplit("/", 1)[-1] == "SHA256SUMS":
-                shapes.append("standard input and SHA256SUMS")
+                calls.append(("standard input and SHA256SUMS", one, two))
             else:
-                shapes.append("other operands %r" % (args,))
+                calls.append(("other operands %r" % (args,), one, two))
         index, given, needed = 0, [], []
-        for name, count, shape in self.cmp_comparisons:
+        for name, count, shape, key in self.cmp_comparisons:
+            self.assertEqual(len(operands[key]), count, "the build's outputs give %s %d pairs of operands, not %d"
+                             % (name, len(operands[key]), count))
             start = index
-            while index < len(shapes) and index - start < count and shapes[index] == shape:
+            while (index < len(calls) and index - start < count
+                   and calls[index] == (shape,) + operands[key][index - start]):
                 index += 1
             given.append((name, index - start))
             needed.append((name, count))
-        given.append(("calls of no comparison: %r" % (shapes[index:],), len(shapes) - index))
-        needed.append(("calls of no comparison: %r" % (shapes[index:],), 0))
+        left = [shape for shape, _, _ in calls[index:]]
+        given.append(("calls of no comparison: %r" % (left,), len(calls) - index))
+        needed.append(("calls of no comparison: %r" % (left,), 0))
         self.assertEqual(given, needed,
                          "the build called cmp %d times, not %d; each comparison is listed with the number "
-                         "of calls it was given, then the number it needs" % (len(shapes), self.cmp_count))
+                         "of calls it was given, each of its shape and with its next operands, then the number "
+                         "it needs" % (len(calls), self.cmp_count))
 
     def test_skill_file_limit(self):
         """In a 2nd clone of its own, a commit that adds references until the

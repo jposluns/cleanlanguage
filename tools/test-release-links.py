@@ -3638,13 +3638,14 @@ class WriterGuardTest(unittest.TestCase):
             ("a tab before an owned header line",
              lambda h, z, s: h.replace(s, s.replace("  X-Robots-Tag", "\tX-Robots-Tag")), None),
             ("a byte order mark at the start", lambda h, z, s: chr(0xFEFF) + h, None),
-            ("a header line before any pattern", lambda h, z, s: "  X-Test: 1\n\n" + h, None),
+            ("a header line before any pattern", lambda h, z, s: "  X-Test: 1\n\n" + h,
+             "site/_headers line 1: a header line opens a block"),
         ]
 
-    def grid_row(self, make, state: str) -> tuple[int, str, int | None, int | None, bool]:
-        """Run 1 row of header_variants in 1 of the 3 states on a fresh copy, returning (writer exit, writer stderr,
-        check 7 exit, rerun exit, whether the tree is unchanged); check 7 and the --check rerun run only after a run
-        that exited 0."""
+    def grid_row(self, make, state: str, check: bool = False) -> tuple[int, str, int | None, int | None, bool]:
+        """Run 1 row of header_variants in 1 of the 3 states on a fresh copy, written or, with check, with --check,
+        returning (writer exit, writer stderr, check 7 exit, rerun exit, whether the tree is unchanged); check 7 and the
+        --check rerun run only after a run that exited 0."""
         self.tearDown()
         self.setUp()
         zip_rule, sums_rule = writer.owned_header_rules(self.current)
@@ -3661,7 +3662,7 @@ class WriterGuardTest(unittest.TestCase):
             args = self.flip_args(self.host_zip(self.next))
         (self.root / "site/_headers").write_bytes(make(hosted_text, zip_rule, sums_rule).encode("utf-8"))
         before = self.tree_bytes()
-        code, err = self.main_code(*args)
+        code, err = self.main_code(*args, *(["--check"] if check else []))
         headers = rerun = None
         if code == 0:
             headers = self.headers_code()
@@ -3672,10 +3673,10 @@ class WriterGuardTest(unittest.TestCase):
         # Each row of header_variants in each of the 3 states is its own subtest on a fresh copy, so a failing row
         # prints whole and every other row still runs. A run that exits 0 leaves a site/_headers that check 7 passes
         # and that a --check rerun finds current, and is not a row the writer must refuse; a run that exits 2 leaves
-        # the tree as it was and, on a row the writer must refuse, names the carriage return; no run exits otherwise.
-        # On the row with a header line before any pattern, in the pre-tag state, check 7's own parse stops, and the
-        # writer relays its message whole in its own.
-        relayed = ("a header line before any pattern", "pre-tag")
+        # the tree as it was and, on a row the writer must refuse, names the carriage return or the header line that
+        # opens a block; no run exits otherwise. On the row with a byte order mark at the start, in the pre-tag state,
+        # check 7's own parse stops, and the writer relays its message whole in its own.
+        relayed = ("a byte order mark at the start", "pre-tag")
         for label, make, refusal in self.header_variants():
             for state in ("unhosted", "pre-tag", "published"):
                 with self.subTest(label, state=state):
@@ -3692,8 +3693,83 @@ class WriterGuardTest(unittest.TestCase):
                     if (label, state) == relayed:
                         self.assertEqual(err, (
                             "set-release-links: site/_headers, as this run would leave it, fails check 7 of "
-                            "tools/check-headers.py: check-headers: site/_headers line 1: a header line comes before "
-                            "any URL pattern\n"), row)
+                            "tools/check-headers.py: check-headers: site/_headers line 1: holds a byte order mark "
+                            "(U+FEFF); save the file as UTF-8 without one\n"), row)
+
+    def opening_header_variants(self) -> list[tuple[str, object]]:
+        """The site/_headers variants that hold a header line opening a block (after a blank line, alone or after
+        comment lines), each a label and a function of the arguments of header_variants: 1 blank line inside either
+        owned rule, after its pattern line or between 2 of its header lines, and a blank line inside an owned rule
+        followed by a comment line or by a tab-indented header line."""
+        return [
+            ("the plugin zip rule, a blank line after its pattern line", lambda h, z, s: h.replace(z, z.replace(
+                "\n", "\n\n", 1))),
+            ("the plugin zip rule, a blank line between 2 header lines", lambda h, z, s: h.replace(z, z.replace(
+                "\n  X-Robots-Tag", "\n\n  X-Robots-Tag"))),
+            ("the SHA256SUMS rule, a blank line after its pattern line", lambda h, z, s: h.replace(s, s.replace(
+                "\n", "\n\n", 1))),
+            ("the SHA256SUMS rule, a blank line between 2 header lines", lambda h, z, s: h.replace(s, s.replace(
+                "\n  X-Robots-Tag", "\n\n  X-Robots-Tag"))),
+            ("the SHA256SUMS rule, a blank line and a comment line before a header line",
+             lambda h, z, s: h.replace(s, s.replace("\n  X-Robots-Tag", "\n\n# robots\n  X-Robots-Tag"))),
+            ("the SHA256SUMS rule, a blank line before a tab-indented header line",
+             lambda h, z, s: h.replace(s, s.replace("\n  X-Robots-Tag", "\n\n\tX-Robots-Tag"))),
+        ]
+
+    def test_a_header_line_that_opens_a_block_is_refused(self):
+        # Each row of opening_header_variants in each of the 3 states, written and with --check, on a fresh copy: a
+        # blank line ends a rule for check 7 and for the writer alike, so the header line after it sits under no URL
+        # pattern. The writer's own reading refuses the block it opens (exit 2), naming that line, before check 7 runs
+        # and before any write, so every file is left as it was. Before, the writer removed the owned pattern line and
+        # kept the header lines after the blank line, which check 7 then read as lines of the rule before
+        # (/sitemap.xml), and exited 0. The 2nd pass repeats each run with tools/check-headers.py beside the writer
+        # replaced by 1 that passes every text, so the refusal is the writer's own, not check 7's.
+        passing = ("def parse(text):\n    return []\ndef hosted_files():\n    return set()\n"
+                   "def check(entries, names):\n    return []\n")
+
+        def opening_line(text: str) -> int:
+            """The number of the 1st header line of text that no first-column line opens in its block."""
+            opened = False
+            for number, line in enumerate(text.split("\n"), start=1):
+                if not line:
+                    opened = False
+                elif not line.strip().startswith("#"):
+                    if not line.startswith((" ", "\t")):
+                        opened = True
+                    elif not opened:
+                        return number
+            raise AssertionError("no header line opens a block")
+
+        def with_passing_check_7(make):
+            """make, also replacing tools/check-headers.py of the fresh copy by passing and pointing the writer at it."""
+            def prepared(h, z, s):
+                (self.root / "tools/check-headers.py").write_text(passing, encoding="utf-8")
+                writer.TOOLS = self.root / "tools"
+                return make(h, z, s)
+            return prepared
+
+        saved = writer.TOOLS
+        zip_rule, sums_rule = writer.owned_header_rules(self.current)
+        committed = (self.root / "site/_headers").read_text(encoding="utf-8")
+        for stub in (False, True):
+            for label, make in self.opening_header_variants():
+                number = opening_line(make(committed + "\n" + zip_rule + "\n\n" + sums_rule + "\n", zip_rule,
+                                           sums_rule))
+                for state in ("unhosted", "pre-tag", "published"):
+                    for check in (False, True):
+                        with self.subTest(label, state=state, check=check, passing_check_7=stub):
+                            try:
+                                code, err, headers, rerun, unchanged = self.grid_row(
+                                    with_passing_check_7(make) if stub else make, state, check)
+                            finally:
+                                writer.TOOLS = saved
+                            row = (label, state, check, stub, code, headers, rerun, err.strip())
+                            self.assertEqual(code, 2, row)
+                            self.assertEqual(err, (
+                                f"set-release-links: site/_headers line {number}: a header line opens a block, so it "
+                                "sits under no URL pattern; a blank line ends a rule, and no blank line may sit "
+                                "inside a rule\n"), row)
+                            self.assertTrue(unchanged, row)
 
     def test_a_check_7_module_that_cannot_be_read_loaded_or_run_is_refused(self):
         # tools/check-headers.py beside the writer (writer.TOOLS, pointed at the copy's tools folder) is made in turn

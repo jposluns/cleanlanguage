@@ -10,7 +10,8 @@ line broken by any character but a line feed; a control character, a byte order
 mark or whitespace other than the ASCII space; a carriage return at the end of
 the file with no line feed after it; a trailing space; an indented URL or path;
 a first-column line that is not a URL pattern, such as a header written without
-its indent; a header name that is not an HTTP token; invalid UTF-8; and an
+its indent; a header name that is not an HTTP token; a header line after a
+blank line inside a rule, which a blank line ends; invalid UTF-8; and an
 unreadable file. The test of HeadersGateTest that runs the gate on the
 repository's own ``site/_headers`` comes last in that class. OwnedRulesTest
 pins check 7 in both directions, each owned rule required while its file is
@@ -223,6 +224,33 @@ class HeadersGateTest(unittest.TestCase):
     def test_header_before_pattern_fails_closed(self):
         self.expect_fail(["  X-Frame-Options: DENY"] + GOOD_LINES,
                          "comes before any URL pattern", code=3)
+
+    def test_a_blank_line_inside_a_rule_fails_closed(self):
+        # A blank line ends a rule, so a header line after it, with or without a comment line between, sits under no
+        # URL pattern: check 7 refuses the file (exit 3), naming that line, in the /* rule, in another rule and in the
+        # last rule alike. tools/set-release-links.py splits rules at blank lines, so both readers end a rule there.
+        for label, lines, number in (
+            ("the /* rule", GOOD_LINES[:2] + [""] + GOOD_LINES[2:], 4),
+            ("a download rule", GOOD_LINES[:7] + [""] + GOOD_LINES[7:], 9),
+            ("a download rule, a comment line after the blank line", GOOD_LINES[:7] + ["", "# disposition"]
+             + GOOD_LINES[7:], 10),
+            ("the last rule", GOOD_LINES[:11] + [""] + GOOD_LINES[11:], 13),
+        ):
+            with self.subTest(label):
+                self.expect_fail(lines, f"check-headers: site/_headers line {number}: a header line follows a blank "
+                                 "line, which ends a rule; no blank line may sit inside a rule\n", code=3)
+
+    def test_blank_lines_between_rules_and_a_rule_of_comment_lines_pass(self):
+        # A blank line between 2 rules, 2 of them, or a block that holds only comment lines, opens no header line
+        # outside a rule, so each passes.
+        for label, lines in (
+            ("2 blank lines between rules", GOOD_LINES[:6] + [""] + GOOD_LINES[6:]),
+            ("a block of comment lines", GOOD_LINES[:6] + ["# downloads", "  # each a file", ""] + GOOD_LINES[6:]),
+            ("a comment line ending a block", GOOD_LINES[:5] + ["  # end of the site-wide rule"] + GOOD_LINES[5:]),
+        ):
+            with self.subTest(label):
+                code, text = self.run_gate(lines)
+                self.assertEqual(code, 0, text)
 
     def test_unreadable_file_fails_closed(self):
         gate.HEADERS.mkdir()
@@ -716,6 +744,22 @@ class OwnedRulesTest(unittest.TestCase):
         with self.subTest(pattern=SUMS_LINES[1], parts=3):
             split = SUMS_LINES[:3] + ["", SUMS_LINES[1], SUMS_LINES[3], "", SUMS_LINES[1], SUMS_LINES[4]]
             self.expect_fail(GOOD_LINES + PLUGIN_LINES + split, "site/_headers has 3 /downloads/SHA256SUMS rules")
+
+    def test_a_blank_line_inside_an_owned_rule_fails_closed(self):
+        # 1 blank line inside either owned rule, between its pattern line and its first header line or between 2 of its
+        # header lines, in an otherwise consistent hosted tree: a blank line ends a rule, so the header line after it
+        # sits under no URL pattern and check 7 refuses the file (exit 3), naming that line. tools/set-release-links.py
+        # splits rules at blank lines and would leave the header lines after it on the rule before.
+        self.host(PLUGIN, "SHA256SUMS")
+        for rule in (PLUGIN_LINES, SUMS_LINES):
+            for index in (2, 3):
+                with self.subTest(pattern=rule[1], blank_before=rule[index]):
+                    split = rule[:index] + [""] + rule[index:]
+                    lines = GOOD_LINES + (split + SUMS_LINES if rule is PLUGIN_LINES else PLUGIN_LINES + split)
+                    number = len(GOOD_LINES) + (0 if rule is PLUGIN_LINES else len(PLUGIN_LINES)) + index + 2
+                    self.assertEqual(lines[number - 1], rule[index])
+                    self.expect_fail(lines, f"check-headers: site/_headers line {number}: a header line follows a "
+                                     "blank line, which ends a rule; no blank line may sit inside a rule\n", code=3)
 
     def test_an_owned_rule_after_a_comment_line_in_its_block_passes(self):
         # A comment line inside the 1 rule of a hosted file leaves it 1 rule.

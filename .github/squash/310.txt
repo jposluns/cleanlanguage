@@ -26,7 +26,9 @@ holds any entry whose name starts with cleanlanguage-plugin other than
 the zip the run leaves hosted, a folder or a non-zip file included,
 naming each to remove. The writer checks that each output can take its
 write before the first write, and removes an owned _headers rule
-wherever it sits after comment lines. It refuses a site/_headers
+wherever it sits after comment lines. A blank line ends a rule for the
+writer and for check-headers alike, so the writer refuses a block that
+a header line opens. It refuses a site/_headers
 holding a carriage return, and before any write it runs check-headers'
 own parse, listing and check on the _headers the run leaves, with the
 files present under site/downloads, so a hosted zip that is missing or
@@ -42,7 +44,8 @@ to that bound, since no gh call is made. Its flip advice, and that of
 the live check, names both flags, the published plugin zip committed
 and the previous zip removed, in 1 pass. check-headers requires each
 owned rule exactly while its file is hosted, as 1 rule: a pattern line
-with no header line under it counts as a rule. When the verify page
+with no header line under it counts as a rule, and a header line after
+a blank line inside a rule is refused. When the verify page
 shows a published checksum, the live checksum check holds a hosted
 plugin zip and SHA256SUMS to the plugin .sha256 and SHA256SUMS of the
 published release. It requires the 2 lines of a hosted SHA256SUMS to
@@ -52,8 +55,11 @@ The writer, the 3 gates and
 build-site.py read each folder of a site/ path with lstat, so a linked
 site/downloads, also a broken one, is refused. build-site.py --check
 refuses an entry under site/, outside site/assets/baseline/, which its
-walk skips, that is neither a regular file nor a folder, and a build
-refuses to write through a symbolic link. Step 3 of the verify page
+walk skips, that is neither a regular file nor a folder, or a site/
+that is a regular file, and a build refuses to write through a symbolic
+link or another entry of the wrong type, such as a regular file where a
+folder should be or a folder at an output file's name. Step 3 of the
+verify page
 now reads "If the 2 differ", so site/verify/index.html is regenerated.
 Its modified date in site-src/site.json is already 2026-12-02 on main,
 so neither that file nor site/sitemap.xml changes.

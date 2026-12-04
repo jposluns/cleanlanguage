@@ -25,7 +25,14 @@ What it verifies
    ASCII spaces, sits under a URL pattern and has the form ``Name: value`` or
    ``! Name``, where the name is an HTTP token (RFC 9110 ``tchar`` characters
    only) and only ASCII spaces may follow the colon. A header name never starts
-   with ``!``, which marks a detach (``!X-Name: value`` fails closed). An indented line that
+   with ``!``, which marks a detach (``!X-Name: value`` fails closed). A rule
+   is its URL pattern line and the lines after it up to the next blank line
+   or the next first-column URL pattern; a blank line ends a rule, so a
+   header line after a blank line, with or without comment lines between,
+   sits under no URL pattern and fails closed (exit 3): no blank line may
+   sit inside a rule, as ``tools/set-release-links.py``, which splits rules
+   at blank lines, reads it. Comment lines and blank lines carry no header,
+   and a run of blank lines between 2 rules passes. An indented line that
    looks like a URL or a path, a first-column line that is neither a comment
    nor a URL pattern (a header written without its indent, for example), a
    line that ends in a space, a line that holds only spaces, and any other
@@ -243,13 +250,20 @@ class Entries(list):
 def parse(text: str) -> list[tuple[int, str, str, str, str | None]]:
     """Return (line number, pattern, kind, name, value) for each header line.
 
-    kind is "set" or "detach"; value is None for a detach. The list also carries rules (Entries).
+    kind is "set" or "detach"; value is None for a detach. The list also carries rules (Entries). A blank line ends
+    the rule of the pattern before it, so a header line after a blank line and before the next URL pattern line, with
+    or without comment lines between, stops the parse (exit 3), as a header line before any URL pattern does.
     """
     entries: list[tuple[int, str, str, str, str | None]] = Entries()
     entries.rules = []
     pattern: str | None = None
+    # ended: a blank line has ended the rule of pattern, so no rule is open until the next URL pattern line.
+    ended = False
     for number, raw in split_lines(text):
         if not raw:
+            # A blank line ends a rule, as tools/set-release-links.py, which splits rules at blank lines, reads it.
+            ended = ended or pattern is not None
+            pattern = None
             continue
         if raw.endswith(" "):
             die(f"site/_headers line {number}: ends in a space; no line may carry trailing "
@@ -266,6 +280,9 @@ def parse(text: str) -> list[tuple[int, str, str, str, str | None]]:
             entries.rules.append((number, raw))
             continue
         line = content
+        if pattern is None and ended:
+            die(f"site/_headers line {number}: a header line follows a blank line, which ends a rule; no blank line "
+                "may sit inside a rule")
         if pattern is None:
             die(f"site/_headers line {number}: a header line comes before any URL pattern")
         if URL_OR_PATH.match(line):

@@ -431,13 +431,16 @@ def owned_header_rules(version: str) -> list[str]:
     ]
 
 
-def without_owned_rules(block: str) -> str:
-    """The block with each rule the writer owns removed, with the comment lines that belong to it (see
-    owned_headers); an empty string when nothing is left. This is the writer's own reading of a block, not check 7's
-    parser; header_check_problems runs check 7's own code on the text the run leaves."""
+def without_owned_rules(block: str, first: int) -> str:
+    """The block, whose first line is line first of site/_headers, with each rule the writer owns removed, with the
+    comment lines that belong to it (see owned_headers); an empty string when nothing is left. A header line (an
+    indented line that is not a comment) that opens the block, before any first-column line, is refused (exit 2),
+    naming its line: a blank line ends a rule, so that line sits under no URL pattern, as check 7 reads it. This is
+    the writer's own reading of a block, not check 7's parser; header_check_problems runs check 7's own code on the
+    text the run leaves."""
     rules: list[tuple[list[str], str | None]] = []
     comments: list[str] = []
-    for line in block.split("\n"):
+    for number, line in enumerate(block.split("\n"), start=first):
         if line.strip().startswith("#") or not line.strip():
             comments.append(line)
         elif not line.startswith((" ", "\t")):
@@ -447,8 +450,8 @@ def without_owned_rules(block: str) -> str:
             rules[-1][0].extend(comments + [line])
             comments = []
         else:
-            rules.append((comments + [line], None))
-            comments = []
+            die(f"site/_headers line {number}: a header line opens a block, so it sits under no URL pattern; a blank "
+                "line ends a rule, and no blank line may sit inside a rule")
     if comments:
         if rules:
             rules[-1][0].extend(comments)
@@ -463,10 +466,14 @@ def owned_headers(hosted: str | None) -> str | None:
     plugin version, its 2 rules appended, or None when that is the committed text. A file that holds a carriage
     return, or that is not in blocks separated by 1 blank line, ending with 1 LF, is refused. The writer removes rules
     by its own reading of each block (without_owned_rules): a rule starts at any first-column line that is not a
-    comment, wherever it sits in its block. A run of comment lines belongs to the rule whose first line follows it (a
-    run at the end of a block, to the rule before it) and is removed with an owned rule; a block left empty is
-    removed. That reading is not check 7's parser: main runs check 7's own code (header_check_problems) on the text
-    the run leaves, with the files the run leaves hosted, and refuses the run when it reports a problem."""
+    comment, wherever it sits in its block, and ends at the next such line or at the end of its block, since a blank
+    line ends a rule, as check 7 reads it. A block whose first line that is not a comment is a header line, such as
+    the header lines of a rule after a blank line inside it, is refused, naming that line, in --check mode as in a
+    write, before check 7 runs, as check 7 refuses it. A run of comment lines belongs to the rule whose first line
+    follows it (a run at the end of a block, to the rule before it) and is removed with an owned rule; a block left
+    empty is removed. That reading is not check 7's parser: main also runs check 7's own code (header_check_problems)
+    on the text the run leaves, with the files the run leaves hosted, and refuses the run when it reports a
+    problem."""
     data = regular_bytes(SITE / "_headers")
     if data is None:
         die("site/_headers does not exist")
@@ -482,7 +489,10 @@ def owned_headers(hosted: str | None) -> str | None:
     blocks = text[:-1].split("\n\n") if text.endswith("\n") else []
     if not blocks or any(not block or block.startswith("\n") or block.endswith("\n") for block in blocks):
         die("site/_headers is not in blocks separated by 1 blank line and ending with 1 LF")
-    kept = [rest for rest in (without_owned_rules(block) for block in blocks) if rest]
+    firsts = [1]
+    for block in blocks[:-1]:
+        firsts.append(firsts[-1] + block.count("\n") + 2)
+    kept = [rest for rest in (without_owned_rules(block, first) for block, first in zip(blocks, firsts)) if rest]
     if hosted is not None:
         kept += owned_header_rules(hosted)
     rewritten = "\n\n".join(kept) + "\n"
@@ -603,7 +613,8 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
     planned[REPO_ROOT / "site-src" / "release.json"] = json.dumps(release, indent=2) + "\n"
     # site/_headers is planned only when its owned rules change, as site-src/site.json is only when it changes. The
     # writer removes owned rules by its own block reading (owned_headers), refusing a file that holds a carriage
-    # return; main then runs check 7's own code on the text the run leaves, planned or committed, before any write.
+    # return or a block that a header line opens; main then runs check 7's own code on the text the run leaves,
+    # planned or committed, before any write.
     headers = owned_headers(hosted)
     if headers is not None:
         planned[SITE / "_headers"] = headers
