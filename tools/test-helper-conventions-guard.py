@@ -6,11 +6,12 @@ stdin, and asserts exit 0, empty stderr, and the whole stdout: the exact deny li
 the empty string for a silent allow. The deny texts are written out here in full, apart from the
 guard, so any wording drift fails the comparison. A missing guard fails every behaviour case in
 setUp rather than skipping it, so an absent file cannot read as a green run. Every case is 1 test
-method, so the final count of the run is the number of numbered cases, 227.
+method, so the final count of the run is the number of numbered cases, 245.
 
-Cases 1 to 130, 138 to 216, and 221 to 226 are Bash command texts; cases 171 to 175 and 180 also
-hold the guard's whole run, start included, under TIME_BOUND seconds on long adversarial texts.
-Cases 131 to 136 are payload cases with no command text; case 137 reads only .claude/settings.json
+Cases 1 to 130, 138 to 216, 221 to 226, 228 to 235, and 239 to 245 are Bash command texts; case
+235 runs 1 subtest for each character it names; cases 171 to 175 and 180 also hold the guard's
+whole run, start included, under TIME_BOUND seconds on long adversarial texts. Cases 131 to 136
+and 236 to 238 are payload cases with no command text; case 137 reads only .claude/settings.json
 and checks every hook, under every event and matcher, whose definition names
 helper_conventions_guard: exactly 1
 must, as the Bash entry. Representative examples of each accepted over-deny class and under-deny
@@ -18,16 +19,22 @@ category that .aiqt/config.md states are pinned here by case number, so a change
 moves a pinned example fails a named case; the docstring's scope limits are not tested here.
 Cases 217 to 220 and 227 read the guard's source: case 217 pins each term of the docstring's
 Terms list that names a character class to that class; case 218 pins the pattern string and the
-compile flags of every regex constant to a rebuild from those classes; case 219 rejects wording
-that restates a term more widely and checks the option word terms and the form 4 exemption
-wording; case 220 checks that .aiqt/config.md mirrors the docstring's gap paragraph byte for
-byte; case 227 parses the guard and fails if a re call takes a pattern other than a pinned
-constant, or a flags argument, or if the guard makes a character test in 1 of 3 shapes: a str.is*
-method call, a membership test in a string literal of 2 or more characters, or a comparison with
-a 1-character string literal that is whitespace, a word character, or a quote. No case checks
-how the code combines the constants; a drift there fails only a behaviour case whose verdict it
-moves. Cases 221 to 226 pin a verdict that a drift of the class of TEE, SEDPERL, AWK,
-HEADPWORD, DIFFSTART's flags, or SPACECHAR would move.
+compile flags of every regex constant to a rebuild from those classes; case 219 rejects the 9
+fixed patterns of LOOSE_WORDING and BARE_EXEMPTING, each a phrasing that would restate a term
+more widely (wording outside those patterns is not rejected), and checks the option word terms
+and the form 4 exemption wording; case 220 reads the guard and .aiqt/config.md as bytes, with no
+newline translation, and checks that .aiqt/config.md holds the docstring's gap paragraph byte
+for byte; case 227 parses the guard and fails if a re call, other than a re.compile call that is
+the whole value of a pinned constant, takes a pattern other than a pinned constant or takes a
+flags argument, if a pattern method is called on anything other than a pinned compiled
+constant, or if the guard makes a character test in 1 of 5 shapes: a str.is* method call, a
+membership test with a string literal on either side, a comparison with a 1-character string
+literal, a call of ord() or chr(), or a startswith() or endswith() call whose argument is not 1
+string literal of 2 or more characters. Those shapes do not exhaust the ways code can test a
+character, and no case checks how the code combines the constants; a drift of either kind fails
+only a behaviour case whose verdict it moves. Cases 221 to 226 pin a verdict that a drift of the
+class of TEE, SEDPERL, AWK, HEADPWORD, DIFFSTART's flags, or SPACECHAR would move; cases 242 and
+243 pin the 2 bundles_redirect() branches that read GTCHAR and PIPECHAR.
 
 Usage: python3 -I tools/test-helper-conventions-guard.py
 """
@@ -187,9 +194,10 @@ COMMAND_CASES = [
     (46, "echo x > dist/edit-scripts/bundles/$N.md", V3),
     (47, "printf x | tee -a dist/edit-scripts/bundles/x.md", V3),
     (48, "sed -i s/a/b/ dist/edit-scripts/bundles/x.md", V3),
-    # Routines and allowed near misses: each must allow.
+    # Routines and allowed near misses: each must allow, except case 50, whose feed path holds a
+    # $, which no feed word holds, so the exact feed does not match.
     (49, "tail -n +2 /opt/cleanlanguage/tmp/dispatch-x.out | grep -n X", ALLOW),
-    (50, "tail -n +2 /opt/cleanlanguage/tmp/dispatch-$ID.out | grep -n X", ALLOW),
+    (50, "tail -n +2 /opt/cleanlanguage/tmp/dispatch-$ID.out | grep -n X", V1),
     (51, "python3 -I /opt/cleanlanguage/cleanlanguage/dist/edit-scripts/bundles/p343b-filter.py /opt/cleanlanguage/tmp/dispatch-combine-343b.out all", ALLOW),
     (52, "grep -rn \"/opt/cleanlanguage/tmp/dispatch-\" .", ALLOW),
     (53, "grep -rnA 2 \"/opt/cleanlanguage/tmp/dispatch-\" .", ALLOW),
@@ -389,9 +397,11 @@ COMMAND_CASES = [
     (205, "grep --count \"diff a\" x", ALLOW),
     (206, "grep -c1 \"diff a\" x", ALLOW),
     (207, "x;-c 'diff a b'", ALLOW),
-    # The option word classes are ASCII letters only: with U+00E9 in it, an option word is no body
-    # option word (cases 208 to 210), no value option word (case 211), no in-place option word
-    # (case 212), and no brief option word (cases 213 and 214).
+    # The option word classes read ASCII letters only: with U+00E9 in it, an option word is no
+    # body option word (cases 208 to 210), no value option word (case 211), and no brief option
+    # word (cases 213 and 214); with U+00E9 before its i, it is no in-place option word (case
+    # 212), while after the i an in-place option word takes any characters other than whitespace,
+    # so -iU+00E9 is one (case 241).
     (208, "grep -c" + E_ACUTE + " 'pristine/run.sh' notes", ALLOW),
     (209, "grep -" + E_ACUTE + "c 'pristine/run.sh' notes", ALLOW),
     (210, "grep -c" + E_ACUTE + " \"diff a\" x", ALLOW),
@@ -404,16 +414,46 @@ COMMAND_CASES = [
     (215, "grep -cq \"diff a\" x", ALLOW),
     (216, "sh -Sq 'diff a b'", ALLOW),
     # A verdict that a drift of a pinned constant's class would move: a _ is a word character, so
-    # _tee, _sed, and _awk are no named words (cases 221 to 223); U+00A0 is whitespace, so the
-    # command head reads past X=1 (case 224); U+00E9 is a word character under the default flags,
+    # _tee, _sed, and _awk are no named words (cases 221 to 223); U+00A0 is no whitespace, so
+    # X=1U+00A0pristine/run.sh is 1 NAME=VALUE-shaped word and the command head reads no pristine
+    # word after it (case 224); U+00E9 is a word character under the default flags,
     # so XU+00E9=1 is a NAME=VALUE-shaped word before the diff word (case 225); and a tab is
     # whitespace between > and a bundles path (case 226).
     (221, "echo _tee dist/edit-scripts/bundles/x", ALLOW),
     (222, "echo _sed -i dist/edit-scripts/bundles/x", ALLOW),
     (223, "echo _awk write_text dist/edit-scripts/bundles/x", ALLOW),
-    (224, "X=1" + chr(0xA0) + "pristine/run.sh", V2),
+    (224, "X=1" + chr(0xA0) + "pristine/run.sh", ALLOW),
     (225, "X" + E_ACUTE + "=1 diff a b", V4),
     (226, "echo x >\tdist/edit-scripts/bundles/y", V3),
+    # The exact feed takes 1 feed word, a term the guard's docstring defines: a capture read
+    # through a < redirect (case 228), a second command joined to the feed path by a ; (case 229),
+    # and a quote in the feed path (case 230) each deny; the plain feed allows (case 231).
+    (228, "cat</opt/cleanlanguage/tmp/dispatch-x.out | grep -n z", V1),
+    (229, "tail -n +2 /opt/cleanlanguage/tmp/x;cat</opt/cleanlanguage/tmp/dispatch-x.out | grep -n z",
+     V1),
+    (230, "tail -n +2 /opt/cleanlanguage/tmp/\"d\"/dispatch-x.out | grep -n z", V1),
+    (231, "tail -n +2 /opt/cleanlanguage/tmp/dispatch-x.out | grep -n z", ALLOW),
+    # Whitespace is bash's word separators: U+00A0, U+3000, and U+000B leave a-q 1 word, so no -q
+    # exempts (cases 232 to 234); case 235 runs every character of Python's Unicode \s class
+    # other than the newline, which also splits a segment.
+    (232, "diff -u a\u00a0-q b", V4),
+    (233, "diff -u a\u3000-q b", V4),
+    (234, "diff -u a\x0b-q b", V4),
+    # The option-spelling under-deny, the redirect order: a later 1>&2 does not undo an exempting
+    # redirect (case 239); the name-or-position under-deny: DIFFSTART reads no diff word that a
+    # redirect operator follows directly (case 240).
+    (239, "diff a b > x 1>&2", ALLOW),
+    (240, "diff</dev/null a b", ALLOW),
+    # An in-place option word takes any characters other than whitespace after its i.
+    (241, "perl -i" + E_ACUTE + " dist/edit-scripts/bundles/x.md", V3),
+    # The 2 bundles_redirect() branches that read GTCHAR and PIPECHAR: a > inside the word before
+    # the bundles sequence (case 242), and a >| whose | stands apart from the word (case 243).
+    (242, "echo x>dist/edit-scripts/bundles/y", V3),
+    (243, "echo x >| dist/edit-scripts/bundles/y", V3),
+    # The length bound: a command text of 1000000 characters is matched (case 244); 1 more
+    # character denies before any pattern is read (case 245).
+    (244, "echo " + "a" * 999995, ALLOW),
+    (245, "echo " + "a" * 999996, v6("command text longer than 1000000 characters")),
 ]
 
 # (number, Bash command text, expected stdout): long adversarial texts whose whole guard run, start
@@ -439,7 +479,21 @@ PAYLOAD_CASES = [
     (136, json.dumps({"tool_name": "Write", "tool_input": {
         "file_path": "dist/edit-scripts/bundles/live-check-allowed.tmp", "content": "x\n"}}),
      ALLOW),
+    # A bare NaN, Infinity, or -Infinity is not JSON, so the payload denies though its command
+    # allows.
+    (236, '{"tool_name": "Bash", "tool_input": {"command": "ls"}, "x": NaN}',
+     v6("guard internal error: ValueError")),
+    (237, '{"tool_name": "Bash", "tool_input": {"command": "ls"}, "x": Infinity}',
+     v6("guard internal error: ValueError")),
+    (238, '{"tool_name": "Bash", "tool_input": {"command": "ls"}, "x": -Infinity}',
+     v6("guard internal error: ValueError")),
 ]
+
+# Bash splits words only on a space, a tab, and a newline; every other character of Python's
+# Unicode \s class, enumerated here from Python, is no word separator.
+SEPARATORS = " \t\n"
+NON_SEPARATORS = [chr(i) for i in range(0x110000)
+                  if re.fullmatch(r"\s", chr(i)) and chr(i) not in SEPARATORS]
 
 
 def bash_payload(command):
@@ -458,6 +512,15 @@ class Behaviour(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(proc.stderr.decode("utf-8"), "")
         self.assertEqual(proc.stdout.decode("utf-8"), expected)
+
+    def test_case_235(self):
+        # Each character of Python's Unicode \s class that bash does not split words on leaves
+        # a-q 1 word, so no -q exempts; a space or a tab before the -q exempts.
+        self.assertTrue({chr(0xA0), chr(0x3000), chr(0x0B)} <= set(NON_SEPARATORS))
+        for char in NON_SEPARATORS + [" ", "\t"]:
+            with self.subTest(char="U+{:04X}".format(ord(char))):
+                self.check(bash_payload("diff -u a" + char + "-q b"),
+                           ALLOW if char in SEPARATORS else V4)
 
 
 def add_case(number, stdin, expected):
@@ -500,23 +563,30 @@ class Registration(unittest.TestCase):
 
 
 # The docstring's Terms list, each definition as the docstring holds it once its whitespace runs
-# are collapsed to 1 space. A term with a character class maps to that class and to the exact set
-# of characters it must match among the first 0x3000 code points (None: Python's own class).
+# are collapsed to 1 space. A term with a character class maps to that class, to the class as its
+# definition shows it (None: Python's own class, named as such), and to the exact set of
+# characters it must match among the first CODE_POINTS code points, U+3000 included.
 TERM_DEFINITIONS = [
     "an ASCII letter: a character from A to Z or from a to z, the class [A-Za-z]; no other "
     "character, U+00E9 included, is an ASCII letter;",
     "an ASCII digit: a character from 0 to 9, the class [0-9];",
     "a word character: a character of Python's Unicode \\w class, that is, _ or a character for "
     "which str.isalnum() is true, U+00E9 and numeric characters such as U+00BC included;",
-    "whitespace: characters of Python's Unicode \\s class;",
+    r"whitespace: a space, a tab, or a newline, the characters bash splits words on, the class "
+    r"[ \t\n]; no other character is whitespace, U+000B, U+00A0, U+3000, and the other "
+    r"characters of Python's Unicode \s class included;",
     "a sign: a + or a -, the class [-+];",
     "a quote: a ' or a \", the class ['\"];",
     "a word: a run of characters other than whitespace;",
+    r"a feed word: a word of 1 or more characters, none of them whitespace, a quote, a backslash, "
+    r"or 1 of ;, &, |, <, >, (, ), `, and $, the class [^ \t\n;&|<>()`$'\"\\]; so it holds no "
+    r"command separator, redirect operator, quote, escape, or expansion;",
     "a named word: 1 of the names a pattern lists, with no word character, ., or - directly before "
     "or after it; the reader words, the interpreter or shell words, and the words tee, sed, perl, "
     "and awk below are named words;",
-    "a NAME=VALUE-shaped word: a word that matches \\w+=\\S*, that is, 1 or more word characters, "
-    "an =, and any characters other than whitespace (a NAME of ASCII digits included);",
+    r"a NAME=VALUE-shaped word: a word that matches \w+=[^ \t\n]*, that is, 1 or more word "
+    r"characters, an =, and any characters other than whitespace (a NAME of ASCII digits "
+    r"included);",
     "an option-shaped name: a sign, then any run of - and word characters, then an =;",
     "an option word: a word of a sign and 1 or more characters other than whitespace, such as -x "
     "or +x; each option word term below names a subset of these words;",
@@ -537,18 +607,26 @@ TERM_DEFINITIONS = [
 LETTER = "[A-Za-z]"
 DIGIT = "[0-9]"
 WORDCH = r"\w"
-SPACE = r"\s"
-NONSPACE = r"\S"
+SPACE = r"[ \t\n]"
+NONSPACE = r"[^ \t\n]"
 SIGN = "[-+]"
 QUOTE = r"['\"]"
+# The members of the whitespace class and of the quote class as the code writes them inside a
+# larger class.
+_SPACES = SPACE[1:-1]
+_QUOTES = QUOTE[1:-1]
+_FEEDCHAR = "[^" + _SPACES + ";&|<>()`$" + _QUOTES + "\\\\]"
+CODE_POINTS = 0x3001
 TERM_CLASSES = [
-    ("an ASCII letter", LETTER, set(string.ascii_letters)),
-    ("an ASCII digit", DIGIT, set(string.digits)),
-    ("a word character", WORDCH,
-     {chr(i) for i in range(0x3000) if chr(i).isalnum() or chr(i) == "_"}),
-    ("whitespace", SPACE, None),
-    ("a sign", SIGN, set("+-")),
-    ("a quote", QUOTE, set("'\"")),
+    ("an ASCII letter", LETTER, LETTER, set(string.ascii_letters)),
+    ("an ASCII digit", DIGIT, DIGIT, set(string.digits)),
+    ("a word character", WORDCH, None,
+     {chr(i) for i in range(CODE_POINTS) if chr(i).isalnum() or chr(i) == "_"}),
+    ("whitespace", SPACE, SPACE, set(SEPARATORS)),
+    ("a sign", SIGN, SIGN, set("+-")),
+    ("a quote", QUOTE, "['\"]", set("'\"")),
+    ("a feed word", _FEEDCHAR, _FEEDCHAR,
+     {chr(i) for i in range(CODE_POINTS) if chr(i) not in SEPARATORS + ";&|<>()`$'\"\\"}),
 ]
 
 
@@ -558,9 +636,7 @@ def _named(names):
 
 # Every regex constant of the guard, rebuilt from the term classes above, so a change to any class
 # a constant uses (BODY's option word class [A-Za-z], for example) fails case 218.
-# The quote class's members as the code writes them inside a larger class: ' and \".
-_QUOTES = QUOTE[1:-1]
-_NOQUOTE = "[^" + SPACE + _QUOTES + "]"
+_NOQUOTE = "[^" + _SPACES + _QUOTES + "]"
 _NAMEVAL = WORDCH + "+=" + NONSPACE + "*"
 _VOPT = SIGN + LETTER + "*[WXoO](?!" + NONSPACE + ")"
 _BODY = SPACE + "-(?=" + LETTER + "*[cS])" + LETTER + "*" + SPACE + "+" + QUOTE + SPACE + "*"
@@ -570,11 +646,12 @@ _PWORD = (QUOTE + "?(?:" + SIGN + "[-" + WORDCH + "]*=|" + _NOQUOTE + "*/)?prist
 _WRAP = ("(?:(?:env|nice|nohup|stdbuf|timeout|command|time|exec|xargs|sudo)(?:" + SPACE + "+(?:-"
          + NONSPACE + "+|" + DIGIT + "[" + WORDCH + ".]*|" + _NAMEVAL + "))*" + SPACE + "+)")
 PINNED_PATTERNS = {
-    "CAP": "dispatch-[^" + SPACE + _QUOTES + "/;|&<>()]*(?:\\.out\\b|\\*)",
-    "CAPRUN": "[^" + SPACE + _QUOTES + "/;|&<>()]+",
+    "CAP": "dispatch-[^" + _SPACES + _QUOTES + "/;|&<>()]*(?:\\.out\\b|\\*)",
+    "CAPRUN": "[^" + _SPACES + _QUOTES + "/;|&<>()]+",
     "CAPTAIL": "\\.out\\b|\\*",
     "READER": _named("grep|cat|head|sed|awk|less"),
-    "FEED": "^" + SPACE + "*tail -n \\+2 (" + NONSPACE + "+) \\| (.*)$",
+    "FEEDWORD": _FEEDCHAR + "+",
+    "FEED": "^" + SPACE + "*tail -n \\+2 (" + _FEEDCHAR + "+) \\| (.*)$",
     "INTERP": _named("python[" + DIGIT[1:-1] + ".]*|bash|sh|dash|zsh|ksh|perl|ruby|node|source"),
     "VOPT": _VOPT,
     "OPTS": ("(?:" + SPACE + "+(?:" + _VOPT + "(?:" + SPACE + "+(?!" + SIGN + NONSPACE + ")"
@@ -595,8 +672,8 @@ PINNED_PATTERNS = {
                 + "-v(?:" + SPACE + "|$)"),
     "BUNREDIR": ">{1,2}\\|?" + SPACE + "*" + QUOTE + "?" + _NOQUOTE + "*" + _BUN,
     "BUNRUN": _NOQUOTE + "+",
-    "RUN": "[" + SPACE + _QUOTES + "|>]+",
-    "DEVPROC": "/(?:dev|proc)(?:/|[" + _QUOTES + SPACE + "]|$)",
+    "RUN": "[" + _SPACES + _QUOTES + "|>]+",
+    "DEVPROC": "/(?:dev|proc)(?:/|[" + _QUOTES + _SPACES + "]|$)",
     "SPLIT": "\\|\\||&&|(?<![>&])&(?![>&])|(?<!>)\\||[;\\n(`]|\\$\\(",
     "SLASHES": "/+",
     "DOTSLASHES": "/(?:\\./)+",
@@ -609,9 +686,13 @@ PINNED_PATTERNS = {
     "SPACECHAR": SPACE,
     "QUOTECHAR": QUOTE,
     "NOREDIR": "[2-9&>]",
+    "GTCHAR": ">",
+    "AMPCHAR": "&",
+    "PIPECHAR": "\\|",
 }
 # The compile flags of every constant: a compiled constant's own flags, or the flags a string
-# constant compiles with (case 227 checks that no re call passes a flags argument).
+# constant compiles with (case 227 checks that no re call, other than a re.compile call that is
+# the whole value of a pinned constant, takes a flags argument).
 PINNED_FLAGS = {name: re.UNICODE for name in PINNED_PATTERNS}
 PINNED_FLAGS["FEED"] = re.UNICODE | re.DOTALL
 # Wording that would state a term more widely or loosely than its definition: each must be absent
@@ -645,7 +726,6 @@ RE_ARITY = {"search": 2, "match": 2, "fullmatch": 2, "finditer": 2, "findall": 2
             "sub": 3}
 PATTERN_METHODS = {"match", "search", "fullmatch", "finditer", "findall", "sub", "subn"}
 STR_TESTS = {name for name in dir(str) if name.startswith("is")}
-CHAR_CLASSES = SPACE + "|" + WORDCH + "|" + QUOTE
 MIRROR_START = "Accepted gaps of the lexical check, stated by mechanism."
 MIRROR_END = "makes unlikely but does not rule out.\n"
 
@@ -706,15 +786,14 @@ class DefinedTerms(unittest.TestCase):
         flat_doc = flat(self.doc)
         for definition in TERM_DEFINITIONS:
             self.assertEqual(flat_doc.count(definition), 1, definition)
-        for term, cls, members in TERM_CLASSES:
+        for term, cls, shown, members in TERM_CLASSES:
             definition = [d for d in TERM_DEFINITIONS if d.startswith(term + ":")]
             self.assertEqual(len(definition), 1, term)
-            if members is None:
-                self.assertIn("Unicode " + cls + " class", definition[0])
-                continue
-            if cls != WORDCH:
-                self.assertIn("the class " + cls.replace("\\", ""), definition[0])
-            matched = {chr(i) for i in range(0x3000) if re.fullmatch(cls, chr(i))}
+            if shown is None:
+                self.assertIn("Python's Unicode " + cls + " class", definition[0])
+            else:
+                self.assertIn("the class " + shown, definition[0])
+            matched = {chr(i) for i in range(CODE_POINTS) if re.fullmatch(cls, chr(i))}
             self.assertEqual(matched, members, term)
         self.assertFalse(re.fullmatch(LETTER, E_ACUTE))
         self.assertTrue(re.fullmatch(WORDCH, E_ACUTE))
@@ -761,10 +840,11 @@ class DefinedTerms(unittest.TestCase):
                         self.assertIn("the guard's docstring", text, (label, term))
 
     def test_case_227(self):
-        # Every re call in the guard takes a pinned constant as its pattern and no flags
-        # argument, re.compile appears only as the whole value of a pinned constant, a pattern
-        # method is called only on a pinned compiled constant, and the guard makes no character
-        # test in any of the 3 shapes the guard's docstring lists.
+        # Every re call in the guard, other than a re.compile call that is the whole value of a
+        # pinned constant, takes a pinned constant as its pattern and no flags argument; re.compile
+        # appears only as the whole value of a pinned constant, a pattern method is called only on
+        # a pinned compiled constant, and the guard makes no character test in any of the 5 shapes
+        # the guard's docstring lists.
         tree = ast.parse(GUARD.read_text(encoding="utf-8"))
         imports = [(a.name, a.asname) for n in ast.walk(tree)
                    if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names]
@@ -782,9 +862,15 @@ class DefinedTerms(unittest.TestCase):
                     if isinstance(getattr(self.guard, name), re.Pattern)}
         for node in ast.walk(tree):
             where = "line {}".format(getattr(node, "lineno", 0))
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                self.assertNotIn(node.func.id, ("ord", "chr"), where)
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
                 attr = node.func.attr
                 self.assertNotIn(attr, STR_TESTS, where)
+                if attr in ("startswith", "endswith"):
+                    self.assertEqual(node.keywords, [], where)
+                    self.assertEqual(len(node.args), 1, where)
+                    self.assertTrue(is_str(node.args[0]) and len(node.args[0].value) >= 2, where)
                 if is_re(node, None):
                     if id(node) in compiles:
                         continue
@@ -797,17 +883,20 @@ class DefinedTerms(unittest.TestCase):
                     self.assertIsInstance(node.func.value, ast.Name, where)
                     self.assertIn(node.func.value.id, compiled, where)
             if isinstance(node, ast.Compare):
-                for op, right in zip(node.ops, node.comparators):
-                    if isinstance(op, (ast.In, ast.NotIn)) and is_str(right):
-                        self.assertLess(len(right.value), 2, where)
-                for operand in [node.left] + node.comparators:
-                    if is_str(operand) and len(operand.value) == 1:
-                        self.assertIsNone(re.fullmatch(CHAR_CLASSES, operand.value), where)
+                operands = [node.left] + node.comparators
+                for k, op in enumerate(node.ops):
+                    if isinstance(op, (ast.In, ast.NotIn)):
+                        self.assertFalse(is_str(operands[k]) or is_str(operands[k + 1]), where)
+                for operand in operands:
+                    if is_str(operand):
+                        self.assertNotEqual(len(operand.value), 1, where)
 
     def test_case_220(self):
-        # .aiqt/config.md holds the docstring's gap paragraph byte for byte.
-        config = CONFIG.read_text(encoding="utf-8")
-        self.assertEqual(config.count(mirrored(self.doc)), 1)
+        # .aiqt/config.md holds the docstring's gap paragraph byte for byte: both files are read
+        # as bytes, with no newline translation, so a changed line ending in either fails.
+        block = mirrored(GUARD.read_bytes().decode("utf-8"))
+        self.assertEqual(self.doc.count(block), 1)
+        self.assertEqual(CONFIG.read_bytes().count(block.encode("utf-8")), 1)
 
 
 if __name__ == "__main__":

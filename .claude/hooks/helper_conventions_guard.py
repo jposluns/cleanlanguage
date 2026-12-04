@@ -24,13 +24,17 @@ The 4 conventions, each with its allowed alternative:
 Decisions, in the order the guard makes them:
 
 - a command-line argument, stdin that is not UTF-8 JSON, or any other exception before the
-  verdict: deny, with the cause "guard internal error: <TypeName>";
+  verdict: deny, with the cause "guard internal error: <TypeName>"; a bare NaN, Infinity, or
+  -Infinity, which json.loads accepts by default, is not JSON, so no_constant() rejects it with
+  a ValueError (cases 236 to 238);
 - a payload that is not a JSON object: deny ("malformed hook payload: not a JSON object");
 - a "tool_name" that is missing or not a string: deny ("malformed hook payload: no string
   "tool_name"");
 - a tool other than Bash: allow, silently;
 - on a Bash call, a "tool_input" that is not an object, or a "tool_input.command" that is not a
   string: deny ("malformed hook payload: no string "command" in "tool_input"");
+- on a Bash call, a command text longer than MAX_COMMAND, 1,000,000 characters: deny ("command
+  text longer than 1000000 characters"), before any pattern is read (cases 244 and 245);
 - otherwise the command text is normalized, split into lexical segments, and matched against
   forms 1 to 4 in that order; the first match decides, so diff -u a b >
   dist/edit-scripts/bundles/x.diff prints the form 3 verdict; no match allows, silently.
@@ -58,15 +62,20 @@ pins of these terms and of the code. The terms:
 - an ASCII digit: a character from 0 to 9, the class [0-9];
 - a word character: a character of Python's Unicode \w class, that is, _ or a character for
   which str.isalnum() is true, U+00E9 and numeric characters such as U+00BC included;
-- whitespace: characters of Python's Unicode \s class;
+- whitespace: a space, a tab, or a newline, the characters bash splits words on, the class
+  [ \t\n]; no other character is whitespace, U+000B, U+00A0, U+3000, and the other characters
+  of Python's Unicode \s class included;
 - a sign: a + or a -, the class [-+];
 - a quote: a ' or a ", the class ['"];
 - a word: a run of characters other than whitespace;
+- a feed word: a word of 1 or more characters, none of them whitespace, a quote, a backslash,
+  or 1 of ;, &, |, <, >, (, ), `, and $, the class [^ \t\n;&|<>()`$'\"\\]; so it holds no
+  command separator, redirect operator, quote, escape, or expansion;
 - a named word: 1 of the names a pattern lists, with no word character, ., or - directly before
   or after it; the reader words, the interpreter or shell words, and the words tee, sed, perl,
   and awk below are named words;
-- a NAME=VALUE-shaped word: a word that matches \w+=\S*, that is, 1 or more word characters, an
-  =, and any characters other than whitespace (a NAME of ASCII digits included);
+- a NAME=VALUE-shaped word: a word that matches \w+=[^ \t\n]*, that is, 1 or more word
+  characters, an =, and any characters other than whitespace (a NAME of ASCII digits included);
 - an option-shaped name: a sign, then any run of - and word characters, then an =;
 - an option word: a word of a sign and 1 or more characters other than whitespace, such as
   -x or +x; each option word term below names a subset of these words;
@@ -90,8 +99,8 @@ The patterns, exactly as the code below holds them, in the terms above:
   then .out at a word boundary, or *; CAPRUN is a run of those characters, and CAPTAIL is the
   .out at a word boundary or the *;
 - READER: the named words grep, cat, head, sed, awk, and less;
-- FEED: the whole text is any whitespace, tail -n +2, a space, a feed word, a space, a |, a space,
-  and the rest;
+- FEEDWORD: a feed word; FEED: the whole text is any whitespace, tail -n +2, a space, a
+  FEEDWORD match, a space, a |, a space, and the rest;
 - INTERP: the named words python followed by any ASCII digits and ., bash, sh, dash, zsh, ksh,
   perl, ruby, node, and source;
 - VOPT: a value option word;
@@ -128,17 +137,22 @@ The patterns, exactly as the code below holds them, in the terms above:
   where no NAME=VALUE-shaped word starts, PWORD; BODYPWORD: BODY, an optional ./, then PWORD;
 - TEE: the named word tee; SEDPERL: the named words sed and perl; AWK: the named word awk;
 - SPACECHAR: a whitespace character; QUOTECHAR: a quote; NOREDIR: 1 of 2 to 9, &, and >, the
-  characters that bar a > directly after them from starting a redirect in redirect_exempts().
+  characters that bar a > directly after them from starting a redirect in redirect_exempts();
+  GTCHAR: a >, AMPCHAR: an &, and PIPECHAR: a |, the other characters that redirect_exempts()
+  and bundles_redirect() test for.
 
 Pins: tools/test-helper-conventions-guard.py checks the class of each term above that names a
 class (case 217), and the pattern string and the compile flags of each regex constant in the
-list above against a rebuild from those classes (case 218). It fails if a re call in this file
-takes a pattern other than 1 of those constants, or a flags argument, or if this file makes a
-character test in 1 of 3 shapes: a str.is* method call such as str.isspace(), a membership
-test in a string literal of 2 or more characters, or a comparison with a 1-character string
-literal that is whitespace, a word character, or a quote (case 227). It does not check how the
-code combines the constants, so a drift there fails only a behaviour case whose verdict it
-moves.
+list above against a rebuild from those classes (case 218). It fails if a re call in this file,
+other than a re.compile call that is the whole value of 1 of those constants, takes a pattern
+other than 1 of those constants or takes a flags argument, if a match, search, fullmatch,
+finditer, findall, sub, or subn method is called on anything other than 1 of the compiled
+constants, or if this file makes a character test in 1 of 5 shapes: a str.is* method call such
+as str.isspace(), a membership test with a string literal on either side, a comparison with a
+1-character string literal, a call of ord() or chr(), or a startswith() or endswith() call whose
+argument is not 1 string literal of 2 or more characters (case 227). Those shapes do not exhaust
+the ways code can test a character, and case 227 does not check how the code combines the
+constants, so a drift of either kind fails only a behaviour case whose verdict it moves.
 
 The forms, in those patterns:
 
@@ -157,28 +171,38 @@ The forms, in those patterns:
 
 Running time: the guard has no timer of its own. Some patterns hold adjacent quantifiers that can
 match the same characters, so a regex engine can try 1 text in more than 1 way: CAP's
-[^\s'\"/;|&<>()]* also matches the * after it; BUNREDIR's >{1,2} and \|? stand beside [^\s'\"]*,
-which also matches > and |, so >>x parses 2 ways; PWORD's [^\s'\"]* can end at any / of a word;
-and OPTS before PWORD can read a word either as an option's value or as the PWORD word. The guard
-never runs any of these as a search that a regex engine would restart at many positions: those
-searches and the form 4 redirect exemption run as 1-pass scans that give the same answer:
-has_cap() for CAP, interp_pword() for INTERP + OPTS + whitespace + PWORD, bundles_redirect() for
-BUNREDIR, and redirect_exempts() for the form 4 redirect exemption; PWORD is otherwise matched
-only from a segment's command word or after BODY and an optional ./; and the normalization is 1
-regex pass for each of its 2 steps. The time of a
-verdict therefore grows linearly with the length of the command text; case 171 holds a command of
-200 option words to a 1-second bound, cases 172 to 175 do the same for a long option word, a long
-run of spaces, and a long run of redirects, and case 180 for a long word followed by a long chain
-of /./. What happens when the hook passes its timeout is stated in the scope limits below.
+[^ \t\n'\"/;|&<>()]* also matches the * after it; BUNREDIR's >{1,2} and \|? stand beside
+[^ \t\n'\"]*, which also matches > and |, so >>x parses 2 ways; PWORD's [^ \t\n'\"]* can end at
+any / of a word; and OPTS before PWORD can read a word either as an option's value or as the
+PWORD word. The guard never runs any of these as a search that a regex engine would restart at
+many positions: those searches and the form 4 redirect exemption run as 1-pass scans that give
+the same answer: has_cap() for CAP, interp_pword() for INTERP + OPTS + whitespace + PWORD,
+bundles_redirect() for BUNREDIR, and redirect_exempts() for the form 4 redirect exemption; PWORD
+is otherwise matched only from a segment's command word or after BODY and an optional ./; and
+the normalization is 1 regex pass for each of its 2 steps. The guard claims no linear bound on
+the time of a verdict, since the regex matches it does run are not all linear: in a measurement
+for this change, WRAP, matched inside DIFFSTART, took about 12 times as long on 100,000
+characters of repeated wrapper option words as on 10,000, and about 23 times as long again on
+1,000,000. Instead, a command text longer than MAX_COMMAND, 1,000,000 characters, denies before
+any pattern is read (cases 244 and 245). Case 171 holds a command of 200 option words to a
+1-second bound, cases 172 to 175 do the same for a long option word, a long run of spaces, and a
+long run of redirects, and case 180 for a long word followed by a long chain of /./. What
+happens when the hook passes its timeout is stated in the scope limits below.
 
 Accepted gaps of the lexical check, stated by mechanism. Over-denies it accepts, stated by class,
 each class pinned by representative test cases; the examples in each class illustrate it and do
 not exhaust it: the capture-shaped-word over-deny, a capture-shaped word (a CAP match) and a
 reader word in the same text, outside the exact feed, for example a find
 piped to grep -c that names dispatch-*, grep -c dispatch-x.out on another file, command -v cat on
-a capture, or a message or here-document body that names both (cases 23, 85, 86, and 127; the feed
-exemption is the exact unquoted text tail -n +2 <W> | <rest>, so a double-quoted feed path also
-denies). The unrun-pristine-word over-deny: the guard is lexical and does not model bash
+a capture, or a message or here-document body that names both (cases 23, 85, 86, and 127); the
+feed exemption is the exact text tail -n +2 <W> | <rest>, where <W> is 1 feed word, so a feed
+path that holds a quote, a backslash, a $, a backquote, or a shell operator also denies, for
+example tail -n +2 /opt/cleanlanguage/tmp/"d"/dispatch-x.out | grep -n z or tail -n +2
+/opt/cleanlanguage/tmp/dispatch-$ID.out | grep -n X (cases 230 and 50), and no second command
+rides in the feed word: tail -n +2
+/opt/cleanlanguage/tmp/x;cat</opt/cleanlanguage/tmp/dispatch-x.out | grep -n z is no exact
+feed, since a feed word holds no ;, and denies (case 229). The unrun-pristine-word over-deny:
+the guard is lexical and does not model bash
 execution, so it denies a pristine word in each position its form 2 branches read, whether or not
 bash would run the word there: after an interpreter or shell word anywhere in the text and its
 option words, for example sh -n pristine/run.sh (case 87); at the command head of any lexical
@@ -261,8 +285,11 @@ quote removal on a guarded word, a backslash or quotes inside or around it that 
 before it runs the word (\diff -u a b, case 166; 'diff' -u a b, case 167; grep x
 /opt/cleanlanguage/tmp/dispatch-"a".out, case 168). The name-or-position under-deny, a name or
 position outside the patterns: a capture renamed without .out (case 94), a relative path after cd
-(cases 140 and 141), .., a symbolic or hard link, or a pristine script fed by a < redirect, which
-no form 2 branch reads. The unlisted-word under-deny, a word outside the word lists: readers other
+(cases 140 and 141), .., a symbolic or hard link, a pristine script fed by a < redirect, which
+no form 2 branch reads, or a redirect operator directly after the diff word, which DIFFSTART
+does not read as a diff word, since it needs whitespace or the segment end after the word
+(diff</dev/null a b, case 240). The unlisted-word under-deny, a word outside the word lists:
+readers other
 than the 6 (tail -n +1 and bare tail on a capture, cases 128 and 129, unless tail is added to the
 reader list), python3 -m (case 95), the dot builtin, cp and mv into the bundles folder (case 96),
 the write indicators .writelines(, os.replace(, os.rename(, os.symlink(, and os.link(, which the
@@ -270,7 +297,7 @@ form 3 write tokens do not match, and a diff behind a brace group or a wrapper w
 4's wrapper list, which hides the diff from the segment start. The option-spelling under-deny, an
 option spelling the patterns do not list: timeout --signal KILL 5 diff -u a b (case 97), diff
 --brx a b (case 98, the --br prefix exemption), and an exempting token that form 4 lets in through
-1 of 4 mechanisms, each shown by examples that do not exhaust it: the match scope, since the
+1 of 5 mechanisms, each shown by examples that do not exhaust it: the match scope, since the
 exemption is searched from the form 4 match start, never from the diff word, so a listed
 wrapper's own -v before the diff word exempts (timeout -v 5 diff -u a b, case 144; env -v diff -u
 a b, case 145), and so does a body option word that is also a brief option word (grep -cq "diff
@@ -282,9 +309,12 @@ a b 10> /opt/cleanlanguage/tmp/x, case 148; 11> and 21> alike), the read-write <
 x, case 150), a named descriptor {fd}> (diff -u a b {fd}> x, case 151), or a backslash-escaped >
 (diff -u --label=x\>y a b, case 152); the lexical split, which can cut a redirect's target away so
 that the > stands at its segment end, where the /dev and /proc check sees no target, for example a
-process substitution (diff -u a b > >(cat), case 149), a $( substitution, or a backquote; and a
+process substitution (diff -u a b > >(cat), case 149), a $( substitution, or a backquote; a
 quoted operand, which the lexical scan does not honour, so a > inside it (diff -u 'a>b' c, case
-146) or an exempting option word inside it (diff -u "x -q y" b, case 153) exempts. The
+146) or an exempting option word inside it (diff -u "x -q y" b, case 153) exempts; and the
+redirect order, since the scan accepts an
+exempting redirect wherever it stands and reads no later redirect, so a later 1>&2 that sends
+stdout to the tool's stderr does not undo the exemption (diff a b > x 1>&2, case 239). The
 non-Bash-tool under-deny, tools that are not Bash (the Read, Grep, and Glob tools can read a
 capture without a Bash command; case 135), a script written now and run later, and an awk -f or
 other on-disk program whose guarded writes are never named in the command text. Scope limits, not
@@ -305,8 +335,8 @@ open the script it exits 2, which blocks every Bash call, while a start failure 
 writing the verdict that ends with a status other than 0 or 2 is a non-blocking error that lets
 the command through; and the tests do not show what Claude Code does with the call when the hook
 passes its 10-second timeout: if Claude Code treats a timeout like a non-blocking error, the
-command runs, so a timeout is a possible fail-open path, which the guard's linear running time
-makes unlikely but does not rule out.
+command runs, so a timeout is a possible fail-open path, which the length bound (a command text
+longer than 1,000,000 characters denies, cases 244 and 245) makes unlikely but does not rule out.
 
 Tests: tools/test-helper-conventions-guard.py, run by tools/run_all_checks.sh and the
 orchestration-registry workflow.
@@ -315,41 +345,51 @@ import json
 import re
 import sys
 
-CAP = r"dispatch-[^\s'\"/;|&<>()]*(?:\.out\b|\*)"
+CAP = r"dispatch-[^ \t\n'\"/;|&<>()]*(?:\.out\b|\*)"
 READER = r"(?<![\w.-])(?:grep|cat|head|sed|awk|less)(?![\w.-])"
-FEED = re.compile(r"^\s*tail -n \+2 (\S+) \| (.*)$", re.S)
+FEEDWORD = r"[^ \t\n;&|<>()`$'\"\\]+"
+FEED = re.compile(r"^[ \t\n]*tail -n \+2 (" + FEEDWORD + r") \| (.*)$", re.S)
 INTERP = r"(?<![\w.-])(?:python[0-9.]*|bash|sh|dash|zsh|ksh|perl|ruby|node|source)(?![\w.-])"
-VOPT = r"[-+][A-Za-z]*[WXoO](?!\S)"
-OPTS = r"(?:\s+(?:" + VOPT + r"(?:\s+(?![-+]\S)\S+)?|(?!" + VOPT + r")[-+]\S+))*"
-PWORD = r"['\"]?(?:[-+][-\w]*=|[^\s'\"]*/)?pristine/[^\s'\"]*"
-BODY = r"\s-(?=[A-Za-z]*[cS])[A-Za-z]*\s+['\"]\s*"
+VOPT = r"[-+][A-Za-z]*[WXoO](?![^ \t\n])"
+OPTS = (r"(?:[ \t\n]+(?:" + VOPT + r"(?:[ \t\n]+(?![-+][^ \t\n])[^ \t\n]+)?|(?!" + VOPT
+        + r")[-+][^ \t\n]+))*")
+PWORD = r"['\"]?(?:[-+][-\w]*=|[^ \t\n'\"]*/)?pristine/[^ \t\n'\"]*"
+BODY = r"[ \t\n]-(?=[A-Za-z]*[cS])[A-Za-z]*[ \t\n]+['\"][ \t\n]*"
 BUN = r"edit-scripts/bundles/"
-INPLACE = r"\s(?:-[A-Za-z]*i\S*|--in-place\S*)(?:\s|$)"
-WRITE = r"(?:write_text|write_bytes|(?<![\w.])open\s*\(|\.write\s*\(|shutil\.|copyfile|printf?\s*>)"
-WRAP = r"(?:(?:env|nice|nohup|stdbuf|timeout|command|time|exec|xargs|sudo)(?:\s+(?:-\S+|[0-9][\w.]*|\w+=\S*))*\s+)"
+INPLACE = r"[ \t\n](?:-[A-Za-z]*i[^ \t\n]*|--in-place[^ \t\n]*)(?:[ \t\n]|$)"
+WRITE = (r"(?:write_text|write_bytes|(?<![\w.])open[ \t\n]*\(|\.write[ \t\n]*\(|shutil\.|copyfile"
+         r"|printf?[ \t\n]*>)")
+WRAP = (r"(?:(?:env|nice|nohup|stdbuf|timeout|command|time|exec|xargs|sudo)"
+        r"(?:[ \t\n]+(?:-[^ \t\n]+|[0-9][\w.]*|\w+=[^ \t\n]*))*[ \t\n]+)")
 DIFFSTART = re.compile(
-    r"(?:^\s*|" + BODY + r")(?:\w+=\S*\s+)*" + WRAP + r"*(?:\S*/)?diff(?:\s|$)")
+    r"(?:^[ \t\n]*|" + BODY + r")(?:\w+=[^ \t\n]*[ \t\n]+)*" + WRAP
+    + r"*(?:[^ \t\n]*/)?diff(?:[ \t\n]|$)")
 DIFFOPT = re.compile(
-    r"\s-(?=[A-Za-z]*q)[A-Za-z]*(?:\s|$)|\s--br\w*|\s--help|\s--version|\s-v(?:\s|$)")
-BUNREDIR = r">{1,2}\|?\s*['\"]?[^\s'\"]*" + BUN
-CAPRUN = re.compile(r"[^\s'\"/;|&<>()]+")
+    r"[ \t\n]-(?=[A-Za-z]*q)[A-Za-z]*(?:[ \t\n]|$)|[ \t\n]--br\w*|[ \t\n]--help"
+    r"|[ \t\n]--version|[ \t\n]-v(?:[ \t\n]|$)")
+BUNREDIR = r">{1,2}\|?[ \t\n]*['\"]?[^ \t\n'\"]*" + BUN
+CAPRUN = re.compile(r"[^ \t\n'\"/;|&<>()]+")
 CAPTAIL = re.compile(r"\.out\b|\*")
-WORD = re.compile(r"\S+")
-BUNRUN = re.compile(r"[^\s'\"]+")
-RUN = re.compile(r"[\s'\"|>]+")
-DEVPROC = re.compile(r"/(?:dev|proc)(?:/|['\"\s]|$)")
+WORD = re.compile(r"[^ \t\n]+")
+BUNRUN = re.compile(r"[^ \t\n'\"]+")
+RUN = re.compile(r"[ \t\n'\"|>]+")
+DEVPROC = re.compile(r"/(?:dev|proc)(?:/|['\" \t\n]|$)")
 SPLIT = r"\|\||&&|(?<![>&])&(?![>&])|(?<!>)\||[;\n(`]|\$\("
 SLASHES = r"/+"
 DOTSLASHES = r"/(?:\./)+"
-OPTWORD = r"[-+]\S+"
-HEADPWORD = r"\s*(?:\w+=\S*\s+)*(?!\w+=)" + PWORD
+OPTWORD = r"[-+][^ \t\n]+"
+HEADPWORD = r"[ \t\n]*(?:\w+=[^ \t\n]*[ \t\n]+)*(?!\w+=)" + PWORD
 BODYPWORD = BODY + r"(?:\./)?" + PWORD
 TEE = r"(?<![\w.-])(?:tee)(?![\w.-])"
 SEDPERL = r"(?<![\w.-])(?:sed|perl)(?![\w.-])"
 AWK = r"(?<![\w.-])(?:awk)(?![\w.-])"
-SPACECHAR = re.compile(r"\s")
+SPACECHAR = re.compile(r"[ \t\n]")
 QUOTECHAR = re.compile(r"['\"]")
 NOREDIR = re.compile(r"[2-9&>]")
+GTCHAR = re.compile(r">")
+AMPCHAR = re.compile(r"&")
+PIPECHAR = re.compile(r"\|")
+MAX_COMMAND = 1000000
 
 V1_REASON = (
     "Helper convention BLOCKED (dispatch capture read): this command's text holds a "
@@ -464,16 +504,15 @@ def redirect_exempts(t):
     for r in RUN.finditer(t):
         for i in range(r.start(), r.end()):
             end[i] = r.end()
-    for p, c in enumerate(t):
-        if c == ">" and (p == 0 or not NOREDIR.match(t, p - 1)):
+    for p in range(len(t)):
+        if GTCHAR.match(t, p) and (p == 0 or not NOREDIR.match(t, p - 1)):
             start = p
-        elif c == "&" and t[p + 1:p + 2] == ">":
+        elif AMPCHAR.match(t, p) and GTCHAR.match(t, p + 1):
             start = p + 1
         else:
             continue
-        for width in (1, 2):
-            e = start + width
-            if t[start:e] != ">" * width or t[e:e + 1] == "&":
+        for e in (start + 1, start + 2):
+            if not GTCHAR.match(t, e - 1) or AMPCHAR.match(t, e):
                 continue
             if not DEVPROC.match(t, end[e]):
                 return True
@@ -500,11 +539,12 @@ def has_cap(t):
 
 
 def interp_pword(m):
-    """The same answer as re.search(INTERP + OPTS + r"\\s+" + PWORD, m), each word tried once.
+    """The same answer as re.search(INTERP + OPTS + r"[ \\t\\n]+" + PWORD, m).
 
-    OPTS needs whitespace after INTERP, so only an INTERP match that ends a word counts. From the
-    next word, PWORD is tried at each word that OPTS can reach: after an option word, and after
-    the value word that a VOPT word may take.
+    Each word is tried at most once. A match has whitespace directly after INTERP, since OPTS
+    opens each word it reads with whitespace and whitespace follows OPTS, so only an INTERP match
+    that ends a word counts. From the next word, PWORD is tried at each word that OPTS can reach:
+    after an option word, and after the value word that a VOPT word may take.
     """
     words = [(w.start(), w.group()) for w in WORD.finditer(m)]
     ends = {start + len(word): k for k, (start, word) in enumerate(words)}
@@ -538,16 +578,16 @@ def bundles_redirect(m):
         last = m.rfind(BUN, r.start(), r.end())
         if last < 0:
             continue
-        if ">" in m[r.start():last]:
+        if GTCHAR.search(m, r.start(), last):
             return True
         k = r.start()
         if k and QUOTECHAR.match(m, k - 1):
             k -= 1
         while k and SPACECHAR.match(m, k - 1):
             k -= 1
-        if k and m[k - 1] == "|":
+        if k and PIPECHAR.match(m, k - 1):
             k -= 1
-        if k and m[k - 1] == ">":
+        if k and GTCHAR.match(m, k - 1):
             return True
     return False
 
@@ -602,15 +642,22 @@ def decide(payload):
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
     if not isinstance(command, str):
         return deny_cause('malformed hook payload: no string "command" in "tool_input"')
+    if len(command) > MAX_COMMAND:
+        return deny_cause("command text longer than {} characters".format(MAX_COMMAND))
     found = form(command)
     return VERDICTS[found] if found else None
+
+
+def no_constant(name):
+    """Reject a bare NaN, Infinity, or -Infinity, which json.loads accepts but JSON does not."""
+    raise ValueError("not JSON: {}".format(name))
 
 
 def main(argv):
     try:
         if argv:
             raise ValueError("unknown argument {!r}".format(argv[0]))
-        payload = json.loads(sys.stdin.buffer.read().decode("utf-8"))
+        payload = json.loads(sys.stdin.buffer.read().decode("utf-8"), parse_constant=no_constant)
         verdict = decide(payload)
     except Exception as exc:  # fail closed: any error before the verdict denies the call
         verdict = deny_cause("guard internal error: {}".format(type(exc).__name__))

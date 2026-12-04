@@ -370,9 +370,15 @@ each class pinned by representative test cases; the examples in each class illus
 not exhaust it: the capture-shaped-word over-deny, a capture-shaped word (a CAP match) and a
 reader word in the same text, outside the exact feed, for example a find
 piped to grep -c that names dispatch-*, grep -c dispatch-x.out on another file, command -v cat on
-a capture, or a message or here-document body that names both (cases 23, 85, 86, and 127; the feed
-exemption is the exact unquoted text tail -n +2 <W> | <rest>, so a double-quoted feed path also
-denies). The unrun-pristine-word over-deny: the guard is lexical and does not model bash
+a capture, or a message or here-document body that names both (cases 23, 85, 86, and 127); the
+feed exemption is the exact text tail -n +2 <W> | <rest>, where <W> is 1 feed word, so a feed
+path that holds a quote, a backslash, a $, a backquote, or a shell operator also denies, for
+example tail -n +2 /opt/cleanlanguage/tmp/"d"/dispatch-x.out | grep -n z or tail -n +2
+/opt/cleanlanguage/tmp/dispatch-$ID.out | grep -n X (cases 230 and 50), and no second command
+rides in the feed word: tail -n +2
+/opt/cleanlanguage/tmp/x;cat</opt/cleanlanguage/tmp/dispatch-x.out | grep -n z is no exact
+feed, since a feed word holds no ;, and denies (case 229). The unrun-pristine-word over-deny:
+the guard is lexical and does not model bash
 execution, so it denies a pristine word in each position its form 2 branches read, whether or not
 bash would run the word there: after an interpreter or shell word anywhere in the text and its
 option words, for example sh -n pristine/run.sh (case 87); at the command head of any lexical
@@ -455,8 +461,11 @@ quote removal on a guarded word, a backslash or quotes inside or around it that 
 before it runs the word (\diff -u a b, case 166; 'diff' -u a b, case 167; grep x
 /opt/cleanlanguage/tmp/dispatch-"a".out, case 168). The name-or-position under-deny, a name or
 position outside the patterns: a capture renamed without .out (case 94), a relative path after cd
-(cases 140 and 141), .., a symbolic or hard link, or a pristine script fed by a < redirect, which
-no form 2 branch reads. The unlisted-word under-deny, a word outside the word lists: readers other
+(cases 140 and 141), .., a symbolic or hard link, a pristine script fed by a < redirect, which
+no form 2 branch reads, or a redirect operator directly after the diff word, which DIFFSTART
+does not read as a diff word, since it needs whitespace or the segment end after the word
+(diff</dev/null a b, case 240). The unlisted-word under-deny, a word outside the word lists:
+readers other
 than the 6 (tail -n +1 and bare tail on a capture, cases 128 and 129, unless tail is added to the
 reader list), python3 -m (case 95), the dot builtin, cp and mv into the bundles folder (case 96),
 the write indicators .writelines(, os.replace(, os.rename(, os.symlink(, and os.link(, which the
@@ -464,7 +473,7 @@ form 3 write tokens do not match, and a diff behind a brace group or a wrapper w
 4's wrapper list, which hides the diff from the segment start. The option-spelling under-deny, an
 option spelling the patterns do not list: timeout --signal KILL 5 diff -u a b (case 97), diff
 --brx a b (case 98, the --br prefix exemption), and an exempting token that form 4 lets in through
-1 of 4 mechanisms, each shown by examples that do not exhaust it: the match scope, since the
+1 of 5 mechanisms, each shown by examples that do not exhaust it: the match scope, since the
 exemption is searched from the form 4 match start, never from the diff word, so a listed
 wrapper's own -v before the diff word exempts (timeout -v 5 diff -u a b, case 144; env -v diff -u
 a b, case 145), and so does a body option word that is also a brief option word (grep -cq "diff
@@ -476,9 +485,12 @@ a b 10> /opt/cleanlanguage/tmp/x, case 148; 11> and 21> alike), the read-write <
 x, case 150), a named descriptor {fd}> (diff -u a b {fd}> x, case 151), or a backslash-escaped >
 (diff -u --label=x\>y a b, case 152); the lexical split, which can cut a redirect's target away so
 that the > stands at its segment end, where the /dev and /proc check sees no target, for example a
-process substitution (diff -u a b > >(cat), case 149), a $( substitution, or a backquote; and a
+process substitution (diff -u a b > >(cat), case 149), a $( substitution, or a backquote; a
 quoted operand, which the lexical scan does not honour, so a > inside it (diff -u 'a>b' c, case
-146) or an exempting option word inside it (diff -u "x -q y" b, case 153) exempts. The
+146) or an exempting option word inside it (diff -u "x -q y" b, case 153) exempts; and the
+redirect order, since the scan accepts an
+exempting redirect wherever it stands and reads no later redirect, so a later 1>&2 that sends
+stdout to the tool's stderr does not undo the exemption (diff a b > x 1>&2, case 239). The
 non-Bash-tool under-deny, tools that are not Bash (the Read, Grep, and Glob tools can read a
 capture without a Bash command; case 135), a script written now and run later, and an awk -f or
 other on-disk program whose guarded writes are never named in the command text. Scope limits, not
@@ -499,8 +511,8 @@ open the script it exits 2, which blocks every Bash call, while a start failure 
 writing the verdict that ends with a status other than 0 or 2 is a non-blocking error that lets
 the command through; and the tests do not show what Claude Code does with the call when the hook
 passes its 10-second timeout: if Claude Code treats a timeout like a non-blocking error, the
-command runs, so a timeout is a possible fail-open path, which the guard's linear running time
-makes unlikely but does not rule out.
+command runs, so a timeout is a possible fail-open path, which the length bound (a command text
+longer than 1,000,000 characters denies, cases 244 and 245) makes unlikely but does not rule out.
 
 One caution: a malformed (`bad`) registry is fail-safe for the write path (`companion_stores`
 empties, so cross-repository writes deny), but the scope-gated guards do not react to it
