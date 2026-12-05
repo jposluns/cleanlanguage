@@ -269,38 +269,38 @@ MAX_COMMAND = 1000000
 V1_REASON = (
     "Helper convention BLOCKED (dispatch capture read): this command was denied as a dispatch "
     "capture read, under the dispatch capture read convention, 1 of the 4 helper conventions that "
-    "this guard checks. An allowed form is: tail -n +2 "
+    "this guard checks. Use the existing example instead: tail -n +2 "
     "/opt/cleanlanguage/tmp/dispatch-xyz.out | grep -n PATTERN. For the denied cases and the "
     "known residuals, see the generated list in the module docstring of "
     ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md.")
 V1_BANNER = (
     "Repository guard: denied a command as a dispatch capture read, under the dispatch capture "
-    "read helper convention. An allowed form is: tail -n +2 "
+    "read helper convention. Use the existing example instead: tail -n +2 "
     "/opt/cleanlanguage/tmp/dispatch-xyz.out | grep -n PATTERN. See the generated list in the "
     "module docstring of .claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, "
     "for the denied cases.")
 V2_REASON = (
     "Helper convention BLOCKED (pristine execution): this command was denied as a pristine "
     "execution, under the pristine execution convention, 1 of the 4 helper conventions that this "
-    "guard checks. An allowed form is: cp pristine/p.py work/p.py && python3 work/p.py. For "
-    "the denied cases and the known residuals, see the generated list in the module docstring of "
-    ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md.")
+    "guard checks. Use the existing example instead: cp pristine/p.py work/p.py && python3 "
+    "work/p.py. For the denied cases and the known residuals, see the generated list in the "
+    "module docstring of .claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md.")
 V2_BANNER = (
     "Repository guard: denied a command as a pristine execution, under the pristine execution "
-    "helper convention. An allowed form is: cp pristine/p.py work/p.py && python3 "
+    "helper convention. Use the existing example instead: cp pristine/p.py work/p.py && python3 "
     "work/p.py. See the generated list in the module docstring of "
     ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, for the denied "
     "cases.")
 V3_REASON = (
     "Helper convention BLOCKED (bundles Bash write): this command was denied as a bundles Bash "
     "write, under the bundles Bash write convention, 1 of the 4 helper conventions that this "
-    "guard checks. An allowed form is: a Write call with file_path "
+    "guard checks. Use the existing example instead: a Write call with file_path "
     "dist/edit-scripts/bundles/x.md. For the denied cases and the known residuals, see the "
     "generated list in the module docstring of .claude/hooks/helper_conventions_guard.py, also "
     "held in .aiqt/config.md.")
 V3_BANNER = (
     "Repository guard: denied a command as a bundles Bash write, under the bundles Bash write "
-    "helper convention. An allowed form is: a Write call with file_path "
+    "helper convention. Use the existing example instead: a Write call with file_path "
     "dist/edit-scripts/bundles/x.md. See the generated list in the module docstring of "
     ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, for the denied "
     "cases.")
@@ -308,15 +308,15 @@ V4_REASON = (
     "Helper convention BLOCKED (console diff): this command was denied as a console diff, under "
     "the console diff convention, 1 of the 4 helper conventions that this guard checks; the rule "
     "in .claude/rules/aiqt/10-TRUST-no-console-diff-dumps.md asks that the full detail of a "
-    "change go through a channel such as a file rather than into the primary response. An "
-    "allowed form is: diff -u a b > ab.diff. For the denied cases and the known residuals, "
-    "see the generated list in the module docstring of "
+    "change go through a channel such as a file rather than into the primary response. Use "
+    "the existing example instead: diff -u a b > ab.diff. For the denied cases and the known "
+    "residuals, see the generated list in the module docstring of "
     ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md.")
 V4_BANNER = (
     "Repository guard: denied a command as a console diff, under the console diff helper "
-    "convention. An allowed form is: diff -u a b > ab.diff. See the generated list in the "
-    "module docstring of .claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, "
-    "for the denied cases.")
+    "convention. Use the existing example instead: diff -u a b > ab.diff. See the generated list "
+    "in the module docstring of .claude/hooks/helper_conventions_guard.py, also held in "
+    ".aiqt/config.md, for the denied cases.")
 
 
 def deny(reason, banner):
