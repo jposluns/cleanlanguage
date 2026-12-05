@@ -1,6 +1,6 @@
 name: Portable text sync
 
-# Three related checks on the portable instructions text.
+# Four related checks on the portable instructions text.
 #
 # The first flags when the packaged skill changes without the portable text at
 # the size-labelled portable renderings (generated cleanlanguage-instructions.md and its
@@ -20,6 +20,11 @@ name: Portable text sync
 # SKILL.md, the bullet in Preserve legitimate language that lists quoted
 # language. It reads no other carve-out SKILL.md states. See
 # tools/check-skill-consistency.py for what else it does not prove.
+#
+# The fourth checks that the portable renderings, the generator's output and
+# the instructions page name no licence (owner ruling D-2622), and that the
+# generator refuses to emit the skill's Licence line. See
+# tools/test-portable-text-licence.py.
 #
 # This workflow carries no paths filter on purpose, so it runs on every pull
 # request and every push to main (row 119). The steps read files across the
@@ -93,3 +98,7 @@ jobs:
       - name: Check the instructions page embeds that text, statically
         shell: bash
         run: python3 -I tools/check-instructions-page.py
+
+      - name: Check the portable text and the instructions page name no licence
+        shell: bash
+        run: python3 -I tools/test-portable-text-licence.py
