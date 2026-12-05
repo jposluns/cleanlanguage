@@ -123,81 +123,126 @@ every other expected digest but 1; and that 1, which the digest case computes in
 with hashlib.sha256. So a change to digest() or to its length, such as 1 that copies the hit in
 hexadecimal, fails a case.
 
+<!-- generated from the case labels of tools/test-no-worker-identifiers.py: start -->
+
 Spellings that the scan catches, a closed set: outside the exemptions and the allowlisted lines,
 the scan catches an address when, and only when, its text holds all 4 of these parts, in any
-letter case: a local part of 1 or more ASCII letters, digits, dots, underscores, percent signs,
-plus signs, or hyphens; right after it, the ASCII at sign itself, the 1 byte 0x40; right after
-that, a domain run of ASCII letters, digits, dots, or hyphens; and in that run, a dot with at
-least 1 byte of the run before it and 2 or more ASCII letters right after it. Every other
-spelling of an address passes, whatever its encoding or inserted character. Examples only, not
-a complete list, of other spellings that pass where they leave those 4 parts incomplete: an
-address split across lines; an address assembled by code; an address written with the word at;
-an at sign outside ASCII, the fullwidth or the small commercial at sign; an at sign written as
-an HTML character reference, decimal, hexadecimal, or named; a percent-encoded at sign; an at
-sign written as a backslash escape; an at sign written as quoted-printable; a space, a tab, a
-carriage return, a less-than sign, or a zero-width space right after the at sign; a local part
-that ends in a letter outside ASCII, a tilde, an exclamation mark, or an apostrophe; a quoted
-local part; a domain written with letters outside ASCII; a domain written as a literal in
-square brackets; an underscore in the domain; a zero-width space inside the domain; a soft
-hyphen inside the domain; a zero-width joiner, a zero-width non-joiner, a word joiner, or a
-byte order mark inside the domain; a dot of the domain written as an HTML character reference,
-decimal, hexadecimal, or named; a percent-encoded dot of the domain; a dot of the domain
-written as a backslash escape; a dot of the domain written as quoted-printable; a dot of the
-domain written as the word dot, bare or in square brackets; a fullwidth or an ideographic full
-stop in place of a dot of the domain; and a space before a dot of the domain. Each of the 4
-parts is pinned by its own subtest of test_each_caught_spelling_is_caught, and each example by
-its own subtest of test_each_example_of_a_spelling_that_passes_gives_no_candidate, each named
-with the words of the lists above, and test_this_docstring_states_each_caught_spelling_and_example
-fails when either list above and the names of those subtests differ.
+letter case, each pinned by its own subtest of test_each_caught_spelling_is_caught, named with
+the words below:
+
+- a local part of 1 or more ASCII letters, digits, dots, underscores, percent signs, plus signs,
+  or hyphens;
+- right after it, the ASCII at sign itself, the 1 byte 0x40;
+- right after that, a domain run of ASCII letters, digits, dots, or hyphens;
+- in that run, a dot with at least 1 byte of the run before it and 2 or more ASCII letters right
+  after it.
+
+Every other spelling of an address passes, whatever its encoding or inserted character. Examples
+only, not a complete list, of other spellings that pass where they leave those 4 parts
+incomplete, each pinned by its own subtest of
+test_each_example_of_a_spelling_that_passes_gives_no_candidate, named with the words below:
+
+- an address split across lines;
+- an address assembled by code;
+- an address written with the word at;
+- an at sign outside ASCII, the fullwidth or the small commercial at sign;
+- an at sign written as an HTML character reference, decimal, hexadecimal, or named;
+- a percent-encoded at sign;
+- an at sign written as a backslash escape;
+- an at sign written as quoted-printable;
+- a space, a tab, a carriage return, a less-than sign, or a zero-width space right after the at
+  sign;
+- a local part that ends in a letter outside ASCII, a tilde, an exclamation mark, or an
+  apostrophe;
+- a quoted local part;
+- a domain written with letters outside ASCII;
+- a domain written as a literal in square brackets;
+- an underscore in the domain;
+- a zero-width space inside the domain;
+- a soft hyphen inside the domain;
+- a zero-width joiner, a zero-width non-joiner, a word joiner, or a byte order mark inside the
+  domain;
+- a dot of the domain written as an HTML character reference, decimal, hexadecimal, or named;
+- a percent-encoded dot of the domain;
+- a dot of the domain written as a backslash escape;
+- a dot of the domain written as quoted-printable;
+- a dot of the domain written as the word dot, bare or in square brackets;
+- a fullwidth or an ideographic full stop in place of a dot of the domain;
+- a space before a dot of the domain.
 
 Residual: the scan catches the email class only, and within it only the closed set of spellings
-above. A seat label, a bare account handle, or a numeric account identifier passes it, because a
-committed pattern that names a real label would itself publish the label; those forms rest on
-the rule, on the standing line that every QA and drafting brief carries, and on any scan the
-maintainer keeps outside the repository. An untracked file, the file that a tracked symbolic
-link points to, and the content of a submodule are not read; a tracked symbolic link is scanned
-only by its own target text. The scan reads what the index holds, so an edit of a tracked file
-that is not staged, and each stage of an unmerged entry but the highest that the index holds,
-are not read either: an address in either passes a local run, while CI checks out a clean commit
-and is not affected. A file kept outside git, for example by Git LFS, whose blob is a
-pointer, is scanned only as its stored pointer, so an address in the file that the pointer
-names passes. An address inside compressed or encoded binary content passes, since the scan
-neither decompresses nor decodes, unless that content holds the address as it is; a surface
-that is not a file in this tree, such as a pull request title, description, or comment, is not
-reached, and tools/check-pr-text.py carries no identifier pattern today. The digest of a hit or
-of a path name lets a reader who already holds a guess of the address confirm the guess; it does
-not reveal the address. The suite holds a path name back only from its own output, and the scan
-cannot keep a name out of the output of git or any other tool. On a red run,
-unittest also prints a traceback for each failed case, which holds the absolute path of this
-file in the checkout, and a failed self-check can
-print the values that it compared, the path of its temporary folder among them, so a checkout
-path or a temporary folder path that holds an address reaches the CI log. A label that leaked
-into the history of an older pull request and was removed later is held for the maintainer and
-is out of scope for this rule's enforcement. Each of the 3 forms that name no address, the seat
-label, the bare account handle, and the numeric account identifier, is pinned by its own
-subtest, named for the form, of test_each_residual_text_form_gives_no_candidate, and compressed
-or encoded content is pinned by its own case,
-test_compressed_or_encoded_content_gives_no_candidate, with 1 subtest for each compression or
-encoding. Each place that this residual names as not read is pinned by its own case:
-test_an_untracked_file_is_not_read,
-test_the_file_that_a_tracked_symbolic_link_points_to_is_not_read,
-test_the_content_of_a_submodule_is_not_read,
-test_an_edit_of_a_tracked_file_that_is_not_staged_is_not_read,
-test_each_stage_of_an_unmerged_entry_but_the_highest_is_not_read, and
-test_a_file_kept_outside_git_is_scanned_only_as_its_stored_pointer. A surface that is not a file
-in this tree is outside the input of the suite, so no case pins it.
+above. These 3 forms that name no address pass it, because a committed pattern that names a real
+label would itself publish the label; they rest on the rule, on the standing line that every QA
+and drafting brief carries, and on any scan the maintainer keeps outside the repository. Each is
+pinned by its own subtest of test_each_residual_text_form_gives_no_candidate, named for the
+form:
 
-Accepted false failures: a legitimate new third-party address is caught and needs a maintainer
-decision; an email-shaped text that is no address is caught and is reworded to a reserved domain,
-or is added to ALLOWLIST after review; a fixture address at a reserved domain whose domain run
-also ends a shorter domain that is not reserved, such as 1 at mail.corp.example.com or 1
-that appends the label example to an ordinary domain, is caught, since that shorter candidate
-is not exempt, and is reworded to a reserved domain with no such shorter domain; and an action
-pinned to a version tag in which a dot is followed directly by 2 or more letters, such as
-v1.2.3-alpha.beta.1 or v2.0.0-rc.ab, is caught, since a domain then ends after those letters,
-unless every domain that the tag ends is exempt, as in v1.2.3-pre.test.1, whose letters form a
-reserved last label, or v1.0.0-rc.example.com, while a tag whose every dot is followed by a
-digit, such as v1.2.3-rc.1, passes.
+- a seat label;
+- a bare account handle;
+- a numeric account identifier.
+
+These 6 places are not read, each pinned by the case named in brackets after it:
+
+- an untracked file (test_an_untracked_file_is_not_read);
+- the file that a tracked symbolic link points to, since a tracked symbolic link is scanned only
+  by its own target text (test_the_file_that_a_tracked_symbolic_link_points_to_is_not_read);
+- the content of a submodule (test_the_content_of_a_submodule_is_not_read and
+  test_a_submodule_is_not_read);
+- an edit of a tracked file that is not staged
+  (test_an_edit_of_a_tracked_file_that_is_not_staged_is_not_read);
+- each stage of an unmerged entry but the highest that the index holds
+  (test_each_stage_of_an_unmerged_entry_but_the_highest_is_not_read);
+- the file that a stored pointer names, for a file kept outside git, for example by Git LFS,
+  whose blob is that pointer, which is all that the scan reads
+  (test_a_file_kept_outside_git_is_scanned_only_as_its_stored_pointer).
+
+The scan reads what the index holds, so an address in an edit of a tracked file that is not
+staged, or in a stage of an unmerged entry below the highest, passes a local run, while CI
+checks out a clean commit and is not affected. An address inside compressed or encoded binary
+content passes, since the scan neither decompresses nor decodes, unless that content holds the
+address as it is; the case test_compressed_or_encoded_content_gives_no_candidate pins this with
+1 subtest for each of these 9 compressions and encodings: zlib, gzip, bz2, lzma, base64, hex,
+utf-16, utf-16-be, and utf-32.
+
+A surface that is not a file in this tree, such as a pull request title, description, or
+comment, is not reached, and tools/check-pr-text.py carries no identifier pattern today; it is
+outside the input of the suite, so no case pins it. The digest of a hit or of a path name lets a
+reader who already holds a guess of the address confirm the guess; it does not reveal the
+address. The suite holds a path name back only from its own output, and the scan cannot keep a
+name out of the output of git or any other tool. On a red run, unittest also prints a traceback
+for each failed case, which holds the absolute path of the suite file in the checkout, and a
+failed self-check can print the values that it compared, the path of its temporary folder among
+them, so a checkout path or a temporary folder path that holds an address reaches the CI log. A
+label that leaked into the history of an older pull request and was removed later is held for
+the maintainer and is out of scope for the rule's enforcement.
+
+Accepted false failures, each pinned by the case or cases named in brackets after it:
+
+- a legitimate new third-party address is caught and needs a maintainer decision
+  (test_a_third_party_address_is_caught);
+- an email-shaped text that is no address is caught and is reworded to a reserved domain, or is
+  added to ALLOWLIST after review (test_an_allowlisted_line_passes_and_a_stale_entry_fails);
+- a fixture address at a reserved domain whose domain run also ends a shorter domain that is not
+  reserved, such as 1 at mail.corp.example.com or 1 that appends the label example to an
+  ordinary domain, is caught, since that shorter candidate is not exempt, and is reworded to a
+  reserved domain with no such shorter domain
+  (test_a_reserved_domain_address_passes_only_when_every_candidate_is_exempt and
+  test_an_exempt_candidate_hides_no_other);
+- an action pinned to a version tag in which a dot is followed directly by 2 or more letters,
+  such as v1.2.3-alpha.beta.1 or v2.0.0-rc.ab, is caught, since a domain then ends after those
+  letters, unless every domain that the tag ends is exempt, as in v1.2.3-pre.test.1, whose
+  letters form a reserved last label, or v1.0.0-rc.example.com, while a tag whose every dot is
+  followed by a digit, such as v1.2.3-rc.1, passes
+  (test_a_version_tag_is_caught_only_where_a_dot_is_followed_by_2_letters and
+  test_a_version_tag_passes_where_every_domain_it_ends_is_exempt).
+
+The suite tools/test-no-worker-identifiers.py renders this section from its case tables. Its
+module docstring and docs/no-worker-identifiers.md each hold the section byte for byte, from its
+start marker to its end marker, and test_each_mirror_holds_the_generated_section fails, naming
+only each file and digests, when either differs. Run with --check, the suite reports each such
+file by digest; run with --write, it writes the section into both.
+
+<!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->
 """
 import base64
 import bz2
@@ -208,7 +253,9 @@ import io
 import lzma
 import os
 import subprocess
+import sys
 import tempfile
+import textwrap
 import time
 import unittest
 import zlib
@@ -568,13 +615,388 @@ def sha256_prefix(data):
     return hashlib.sha256(data).hexdigest()[:16]
 
 
+# The case tables. render() builds the generated section of the module docstring from them, and
+# the rule file holds that section byte for byte. A case that runs a table runs 1 subtest for each
+# row, named with the words of the row, so a row cannot appear in the section without its subtest,
+# or a subtest run without its row. Each text is assembled at run time, so this source holds no
+# text that candidates() takes as a candidate.
+EXAMPLE_LOCAL = "worker-label-example"
+PLACEHOLDER_DOMAIN = "placeholder-mail" + "." + "com"
+
+
+def caught_spelling_rows(domain):
+    """(part, ((text, longest candidate), ...)) for each of the 4 parts of the caught spellings.
+
+    Each text holds all 4 parts and varies the part of its row over what the row names for it, in
+    upper and lower case.
+    """
+    plain = caught(EXAMPLE_LOCAL, domain)
+    whole = tuple((caught(local, domain), caught(local, domain))
+                  for local in ("worker", "WORKER", "w", "worker2", "0123", "w.orker", "w_orker",
+                                "w%orker", "w+orker", "w-orker"))
+    runs = tuple((caught("worker", name), caught("worker", name))
+                 for name in ("placeholdermail" + "." + "com", "PLACEHOLDER-MAIL" + "." + "COM",
+                              "mail2" + "." + "com", "mail" + "." + "placeholder-mail" + "." + "com",
+                              "placeholder-mail" + "." + "com"))
+    return (
+        ("a local part of 1 or more ASCII letters, digits, dots, underscores, percent signs, plus"
+         " signs, or hyphens", whole),
+        ("right after it, the ASCII at sign itself, the 1 byte 0x40", ((plain, plain),)),
+        ("right after that, a domain run of ASCII letters, digits, dots, or hyphens", runs),
+        ("in that run, a dot with at least 1 byte of the run before it and 2 or more ASCII letters"
+         " right after it", (
+             (caught("worker", "h" + "." + "co"), caught("worker", "h" + "." + "co")),
+             (caught("worker", "host" + "." + "com1"), caught("worker", "host" + "." + "com")),
+             (caught("worker", "host" + "." + "co-uk"), caught("worker", "host" + "." + "co")))),
+    )
+
+
+def passing_spelling_rows(local, domain):
+    """(form, texts) for each example of a spelling that passes, each text assembled at run time."""
+    return (
+        ("an address split across lines", (
+            local + "\n" + "@" + domain, caught(local, "\n" + domain),
+            caught(local, "placeholder-mail" + "\n" + "." + "com"))),
+        ("an address assembled by code", (
+            "\"" + local + "\" + \"" + "@" + "\" + \"" + domain + "\"",)),
+        ("an address written with the word at", (
+            local + " at " + domain, local + " [at] " + domain, local + " (at) " + domain)),
+        ("an at sign outside ASCII, the fullwidth or the small commercial at sign", (
+            local + chr(0xFF20) + domain, local + chr(0xFE6B) + domain)),
+        ("an at sign written as an HTML character reference, decimal, hexadecimal, or named", (
+            local + "&#" + "64;" + domain, local + "&#x" + "40;" + domain,
+            local + "&com" + "mat;" + domain)),
+        ("a percent-encoded at sign", (local + "%" + "40" + domain,)),
+        ("an at sign written as a backslash escape", (
+            local + "\\u" + "0040" + domain, local + "\\x" + "40" + domain,
+            local + "\\" + "100" + domain)),
+        ("an at sign written as quoted-printable", (local + "=" + "40" + domain,)),
+        ("a space, a tab, a carriage return, a less-than sign, or a zero-width space right after"
+         " the at sign", (
+            local + "@" + " " + domain, local + "@" + "\t" + domain, local + "@" + "\r" + domain,
+            local + "@" + "<" + domain, local + "@" + chr(0x200B) + domain)),
+        ("a local part that ends in a letter outside ASCII, a tilde, an exclamation mark, or an"
+         " apostrophe", (
+             "jos" + chr(233) + "@" + domain, "a~" + "@" + domain, "a!" + "@" + domain,
+             "a'" + "@" + domain)),
+        ("a quoted local part", (
+            "\"" + local + "\"" + "@" + domain, "\"worker label\"" + "@" + domain)),
+        ("a domain written with letters outside ASCII", (
+            caught(local, "plac" + chr(233) + "holder" + "." + "com"),
+            caught(local, chr(252) + "ber" + "." + "com"))),
+        ("a domain written as a literal in square brackets", (caught(local, "[192.0.2.1]"),)),
+        ("an underscore in the domain", (caught(local, "placeholder_mail" + "." + "com"),)),
+        ("a zero-width space inside the domain", (
+            caught(local, "placeholder-mail" + chr(0x200B) + "." + "com"),
+            caught(local, "place" + chr(0x200B) + "holder-mail" + "." + "com"))),
+        ("a soft hyphen inside the domain", (
+            caught(local, "placeholder-mail" + chr(0xAD) + "." + "com"),
+            caught(local, "place" + chr(0xAD) + "holder-mail" + "." + "com"))),
+        ("a zero-width joiner, a zero-width non-joiner, a word joiner, or a byte order mark inside"
+         " the domain", tuple(
+            text for mark in (chr(0x200D), chr(0x200C), chr(0x2060), chr(0xFEFF))
+            for text in (caught(local, "placeholder-mail" + mark + "." + "com"),
+                         caught(local, "place" + mark + "holder-mail" + "." + "com")))),
+        ("a dot of the domain written as an HTML character reference, decimal, hexadecimal, or"
+         " named", (
+            caught(local, "placeholder-mail" + "&#" + "46;" + "com"),
+            caught(local, "placeholder-mail" + "&#x" + "2E;" + "com"),
+            caught(local, "placeholder-mail" + "&per" + "iod;" + "com"))),
+        ("a percent-encoded dot of the domain", (
+            caught(local, "placeholder-mail" + "%" + "2E" + "com"),)),
+        ("a dot of the domain written as a backslash escape", (
+            caught(local, "placeholder-mail" + "\\x" + "2e" + "com"),
+            caught(local, "placeholder-mail" + "\\u" + "002e" + "com"),
+            caught(local, "placeholder-mail" + "\\" + "056" + "com"))),
+        ("a dot of the domain written as quoted-printable", (
+            caught(local, "placeholder-mail" + "=" + "2E" + "com"),)),
+        ("a dot of the domain written as the word dot, bare or in square brackets", (
+            caught(local, "placeholder-mail" + " dot " + "com"),
+            caught(local, "placeholder-mail" + "[dot]" + "com"))),
+        ("a fullwidth or an ideographic full stop in place of a dot of the domain", (
+            caught(local, "placeholder-mail" + chr(0xFF0E) + "com"),
+            caught(local, "placeholder-mail" + chr(0x3002) + "com"))),
+        ("a space before a dot of the domain", (
+            caught(local, "placeholder-mail" + " " + "." + "com"),)),
+    )
+
+
+# (part, ((text, longest candidate), ...)): the 4 parts of the caught spellings.
+CAUGHT_PARTS = caught_spelling_rows(PLACEHOLDER_DOMAIN)
+# (form, texts): the examples of a spelling that passes.
+PASSING_SPELLINGS = passing_spelling_rows(EXAMPLE_LOCAL, PLACEHOLDER_DOMAIN)
+# (form, texts): the 3 forms that name no address and that the residual states pass.
+RESIDUAL_TEXT_FORMS = (
+    ("a seat label", ("seat-label-example",)),
+    ("a bare account handle", (EXAMPLE_LOCAL, "@" + EXAMPLE_LOCAL)),
+    ("a numeric account identifier", ("0123456789" + "01",)),
+)
+# (name, encoder): the 9 compressions and encodings, each applied to ENCODED_PLAIN.
+ENCODINGS = (
+    ("zlib", zlib.compress),
+    ("gzip", lambda data: gzip.compress(data, mtime=0)),
+    ("bz2", bz2.compress),
+    ("lzma", lzma.compress),
+    ("base64", base64.b64encode),
+    ("hex", lambda data: data.hex().encode("ascii")),
+    ("utf-16", lambda data: data.decode("ascii").encode("utf-16")),
+    ("utf-16-be", lambda data: data.decode("ascii").encode("utf-16-be")),
+    ("utf-32", lambda data: data.decode("ascii").encode("utf-32")),
+)
+# 8 lines that each hold an address; they repeat so that each compressor shrinks them.
+ENCODED_LINE = ("contact " + caught(EXAMPLE_LOCAL, PLACEHOLDER_DOMAIN) + "\n").encode("ascii")
+ENCODED_PLAIN = ENCODED_LINE * 8
+# (place, cases): each place that the residual names as not read, and the cases that pin it.
+NOT_READ = (
+    ("an untracked file", ("test_an_untracked_file_is_not_read",)),
+    ("the file that a tracked symbolic link points to, since a tracked symbolic link is scanned"
+     " only by its own target text",
+     ("test_the_file_that_a_tracked_symbolic_link_points_to_is_not_read",)),
+    ("the content of a submodule", ("test_the_content_of_a_submodule_is_not_read",
+                                    "test_a_submodule_is_not_read")),
+    ("an edit of a tracked file that is not staged",
+     ("test_an_edit_of_a_tracked_file_that_is_not_staged_is_not_read",)),
+    ("each stage of an unmerged entry but the highest that the index holds",
+     ("test_each_stage_of_an_unmerged_entry_but_the_highest_is_not_read",)),
+    ("the file that a stored pointer names, for a file kept outside git, for example by Git LFS,"
+     " whose blob is that pointer, which is all that the scan reads",
+     ("test_a_file_kept_outside_git_is_scanned_only_as_its_stored_pointer",)),
+)
+# (failure, cases): each accepted false failure, and the cases that pin it.
+FALSE_FAILURES = (
+    ("a legitimate new third-party address is caught and needs a maintainer decision",
+     ("test_a_third_party_address_is_caught",)),
+    ("an email-shaped text that is no address is caught and is reworded to a reserved domain, or is"
+     " added to ALLOWLIST after review", ("test_an_allowlisted_line_passes_and_a_stale_entry_fails",)),
+    ("a fixture address at a reserved domain whose domain run also ends a shorter domain that is not"
+     " reserved, such as 1 at mail.corp.example.com or 1 that appends the label example to an"
+     " ordinary domain, is caught, since that shorter candidate is not exempt, and is reworded to a"
+     " reserved domain with no such shorter domain",
+     ("test_a_reserved_domain_address_passes_only_when_every_candidate_is_exempt",
+      "test_an_exempt_candidate_hides_no_other")),
+    ("an action pinned to a version tag in which a dot is followed directly by 2 or more letters,"
+     " such as v1.2.3-alpha.beta.1 or v2.0.0-rc.ab, is caught, since a domain then ends after those"
+     " letters, unless every domain that the tag ends is exempt, as in v1.2.3-pre.test.1, whose"
+     " letters form a reserved last label, or v1.0.0-rc.example.com, while a tag whose every dot is"
+     " followed by a digit, such as v1.2.3-rc.1, passes",
+     ("test_a_version_tag_is_caught_only_where_a_dot_is_followed_by_2_letters",
+      "test_a_version_tag_passes_where_every_domain_it_ends_is_exempt")),
+)
+TABLES = {
+    "CAUGHT_PARTS": CAUGHT_PARTS,
+    "PASSING_SPELLINGS": PASSING_SPELLINGS,
+    "RESIDUAL_TEXT_FORMS": RESIDUAL_TEXT_FORMS,
+    "ENCODINGS": ENCODINGS,
+    "NOT_READ": NOT_READ,
+    "FALSE_FAILURES": FALSE_FAILURES,
+}
+# The label of every case table: (kind, KNOWN_RESIDUAL flag, the case of PatternSelfCheck that
+# runs each row as a subtest, or None when each row names the cases that pin it). DENIED: the scan
+# reports a hit for each text of a row; ALLOWED: no text of a row gives a candidate. A residual
+# table holds rows that the residual or the accepted false failures state. render() prints a table
+# only when it is DENIED or residual.
+LABELS = {
+    "CAUGHT_PARTS": ("DENIED", False, "test_each_caught_spelling_is_caught"),
+    "PASSING_SPELLINGS": ("ALLOWED", True,
+                          "test_each_example_of_a_spelling_that_passes_gives_no_candidate"),
+    "RESIDUAL_TEXT_FORMS": ("ALLOWED", True, "test_each_residual_text_form_gives_no_candidate"),
+    "ENCODINGS": ("ALLOWED", True, "test_compressed_or_encoded_content_gives_no_candidate"),
+    "NOT_READ": ("ALLOWED", True, None),
+    "FALSE_FAILURES": ("DENIED", True, None),
+}
+
+SUITE = "tools/test-no-worker-identifiers.py"
+RULE = ".claude/rules/external/no-worker-identifiers.md"
+# The page that holds the generated section in place of the rule. Every Claude Code session loads
+# the rule at its start, and the project caps the total size of such files; no session loads this
+# page at its start.
+PAGE = "docs/no-worker-identifiers.md"
+WORKFLOW = ".github/workflows/orchestration-registry.yml"
+# The 2 files that hold the generated section, repository-relative: the module docstring of this
+# suite and the page.
+MIRRORS = (SUITE, PAGE)
+# Each marker is assembled here, so that the source of this suite holds it only in its docstring.
+GENERATED_START = "<!-- generated from the case labels of " + SUITE + ": start -->"
+GENERATED_END = "<!-- generated from the case labels of " + SUITE + ": end -->"
+SECTION_WIDTH = 96
+DRIFT_CASE = "test_each_mirror_holds_the_generated_section"
+# The sentence that the header comment of the workflow holds in place of a restatement of this
+# suite, read with each run of whitespace as 1 space.
+POINTER = ("A further step, " + SUITE + ", scans the stored blob of every tracked entry and the whole"
+           " name of every tracked path for a worker or third-party email address. Its module"
+           " docstring, " + RULE + ", and " + PAGE + " state what it reads, exempts, catches, and"
+           " reports, and its residual; this comment does not restate them.")
+# The 1 sentence that the rule holds in place of the generated section, read with each run of
+# whitespace as 1 space; its link is relative to the folder of the rule.
+RULE_POINTER = ("The spellings that the scan catches, the examples of spellings that pass, the residual,"
+                " the places that are not read, and the accepted false failures are generated from the"
+                " case tables of the suite into [`" + PAGE + "`](../../../" + PAGE + "), which `"
+                + DRIFT_CASE + "` checks byte for byte.")
+
+
+def paragraph(text):
+    """text as 1 paragraph, wrapped at SECTION_WIDTH, never inside a word or at a hyphen."""
+    return textwrap.fill(text, SECTION_WIDTH, break_long_words=False, break_on_hyphens=False)
+
+
+def bullets(items):
+    """1 bullet for each of items, each ended by a semicolon, the last by a full stop."""
+    items = list(items)
+    return "\n".join(textwrap.fill(item + (";" if index < len(items) - 1 else "."), SECTION_WIDTH,
+                                   initial_indent="- ", subsequent_indent="  ",
+                                   break_long_words=False, break_on_hyphens=False)
+                     for index, item in enumerate(items))
+
+
+def series(items):
+    """items joined with commas, and with and before the last."""
+    items = list(items)
+    return ", ".join(items[:-1]) + ", and " + items[-1]
+
+
+def pinned(rows):
+    """Each (text, cases) of rows as the text, then the names of its cases in brackets."""
+    return ("{} ({})".format(text, " and ".join(cases)) for text, cases in rows)
+
+
+def render():
+    """The generated section: its start marker, the text that the case tables give, its end marker.
+
+    The text names each row of each table, in order, with the case that pins it, and every count
+    in it is the length of its table.
+    """
+    parts = len(CAUGHT_PARTS)
+    blocks = (
+        GENERATED_START,
+        paragraph("Spellings that the scan catches, a closed set: outside the exemptions and the"
+                  " allowlisted lines, the scan catches an address when, and only when, its text holds"
+                  " all {} of these parts, in any letter case, each pinned by its own subtest of {},"
+                  " named with the words below:".format(parts, LABELS["CAUGHT_PARTS"][2])),
+        bullets(part for part, _ in CAUGHT_PARTS),
+        paragraph("Every other spelling of an address passes, whatever its encoding or inserted"
+                  " character. Examples only, not a complete list, of other spellings that pass where"
+                  " they leave those {} parts incomplete, each pinned by its own subtest of {}, named"
+                  " with the words below:".format(parts, LABELS["PASSING_SPELLINGS"][2])),
+        bullets(form for form, _ in PASSING_SPELLINGS),
+        paragraph("Residual: the scan catches the email class only, and within it only the closed set"
+                  " of spellings above. These {} forms that name no address pass it, because a"
+                  " committed pattern that names a real label would itself publish the label; they"
+                  " rest on the rule, on the standing line that every QA and drafting brief carries,"
+                  " and on any scan the maintainer keeps outside the repository. Each is pinned by its"
+                  " own subtest of {}, named for the form:".format(
+                      len(RESIDUAL_TEXT_FORMS), LABELS["RESIDUAL_TEXT_FORMS"][2])),
+        bullets(form for form, _ in RESIDUAL_TEXT_FORMS),
+        paragraph("These {} places are not read, each pinned by the case named in brackets after"
+                  " it:".format(len(NOT_READ))),
+        bullets(pinned(NOT_READ)),
+        paragraph("The scan reads what the index holds, so an address in an edit of a tracked file"
+                  " that is not staged, or in a stage of an unmerged entry below the highest, passes a"
+                  " local run, while CI checks out a clean commit and is not affected. An address"
+                  " inside compressed or encoded binary content passes, since the scan neither"
+                  " decompresses nor decodes, unless that content holds the address as it is; the case"
+                  " {} pins this with 1 subtest for each of these {} compressions and encodings: {}."
+                  .format(LABELS["ENCODINGS"][2], len(ENCODINGS), series(name for name, _ in ENCODINGS))),
+        paragraph("A surface that is not a file in this tree, such as a pull request title,"
+                  " description, or comment, is not reached, and tools/check-pr-text.py carries no"
+                  " identifier pattern today; it is outside the input of the suite, so no case pins it."
+                  " The digest of a hit or of a path name lets a reader who already holds a guess of"
+                  " the address confirm the guess; it does not reveal the address. The suite holds a"
+                  " path name back only from its own output, and the scan cannot keep a name out of the"
+                  " output of git or any other tool. On a red run, unittest also prints a traceback for"
+                  " each failed case, which holds the absolute path of the suite file in the checkout,"
+                  " and a failed self-check can print the values that it compared, the path of its"
+                  " temporary folder among them, so a checkout path or a temporary folder path that"
+                  " holds an address reaches the CI log. A label that leaked into the history of an"
+                  " older pull request and was removed later is held for the maintainer and is out of"
+                  " scope for the rule's enforcement."),
+        paragraph("Accepted false failures, each pinned by the case or cases named in brackets after"
+                  " it:"),
+        bullets(pinned(FALSE_FAILURES)),
+        paragraph("The suite " + SUITE + " renders this section from its case tables. Its module"
+                  " docstring and " + PAGE + " each hold the section byte for byte, from its start"
+                  " marker to its end marker, and " + DRIFT_CASE + " fails, naming only each file and"
+                  " digests, when either differs. Run with --check, the suite reports each such"
+                  " file by digest; run with --write, it writes the section into both."),
+        GENERATED_END,
+    )
+    return "\n\n".join(blocks)
+
+
+def section(data):
+    """The generated section of the bytes data, from its start marker to the end of its end marker.
+
+    None when data does not hold exactly 1 start marker and exactly 1 end marker, or when the end
+    marker comes first.
+    """
+    start, end = GENERATED_START.encode("ascii"), GENERATED_END.encode("ascii")
+    if data.count(start) != 1 or data.count(end) != 1:
+        return None
+    first, last = data.index(start), data.index(end)
+    if last < first:
+        return None
+    return data[first:last + len(end)]
+
+
+def drift(root):
+    """1 line for each mirror at root whose generated section is not render(), naming digests only.
+
+    Each line names the repository-relative path and the digest of the section found, or none
+    when section() finds none, and the digest of the generated section, so no text of a mirror
+    reaches the output; a mirror that cannot be read gives the category of its error.
+    """
+    want = render().encode("ascii")
+    lines = []
+    for rel in MIRRORS:
+        try:
+            data = (root / rel).read_bytes()
+        except OSError as error:
+            lines.append("{}: unreadable: {}".format(rel, error_category(error)))
+            continue
+        found = section(data)
+        if found != want:
+            lines.append("{}: section sha256 {}, not the generated sha256 {}".format(
+                rel, "none" if found is None else digest(found), digest(want)))
+    return lines
+
+
+def write_sections(root):
+    """Write render() in place of the generated section of each mirror at root.
+
+    A mirror whose section() is None is left as it is, and its path is returned, with those of
+    the others like it.
+    """
+    want = render().encode("ascii")
+    unwritten = []
+    for rel in MIRRORS:
+        path = root / rel
+        data = path.read_bytes()
+        found = section(data)
+        if found is None:
+            unwritten.append(rel)
+        elif found != want:
+            path.write_bytes(data.replace(found, want, 1))
+    return unwritten
+
+
+class SubtestRecorder(unittest.TestResult):
+    """A result that records the values of each subtest that a case runs, and whether it passed."""
+
+    def __init__(self):
+        super().__init__()
+        self.subtests = []
+
+    def addSubTest(self, test, subtest, err):
+        super().addSubTest(test, subtest, err)
+        self.subtests.append((tuple(subtest.params.values()), err is None))
+
+
 class PatternSelfCheck(unittest.TestCase):
     """The candidates and each exemption, pinned with examples assembled at run time.
 
     Each exemption case first asserts that the text gives the candidate it exempts.
     """
 
-    PLACEHOLDER_DOMAIN = "placeholder-mail" + "." + "com"
+    PLACEHOLDER_DOMAIN = PLACEHOLDER_DOMAIN
     # The bytes that the docstring names for each run, spelt out here apart from LOCAL_BYTES and
     # DOMAIN_BYTES, so that a change to either set fails a case.
     DOCUMENTED_DOMAIN_BYTES = frozenset(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
@@ -608,204 +1030,60 @@ class PatternSelfCheck(unittest.TestCase):
     def test_each_residual_text_form_gives_no_candidate(self):
         """Each of the 3 forms that name no address and that the residual states pass gives no candidate.
 
-        Each subtest is named for its form and holds every text of that form, each assembled at
-        run time; it fails when any of those texts gives a candidate. The control, an address
-        written plainly, is caught.
+        Each subtest is named for its form, as its row of RESIDUAL_TEXT_FORMS names it, and holds
+        every text of that form, each assembled at run time; it fails when any of those texts gives
+        a candidate. The control, an address written plainly, is caught.
         """
-        local = "worker-label-example"
-        domain = self.PLACEHOLDER_DOMAIN
-        self.assertEqual(len(hits_in(caught(local, domain).encode("ascii"))), 1)
-        forms = (
-            ("a seat label", ("seat-label-example",)),
-            ("a bare account handle", (local, "@" + local)),
-            ("a numeric account identifier", ("0123456789" + "01",)),
-        )
-        for form, texts in forms:
+        self.assertEqual(len(hits_in(caught(EXAMPLE_LOCAL, self.PLACEHOLDER_DOMAIN).encode("ascii"))), 1)
+        for form, texts in RESIDUAL_TEXT_FORMS:
             with self.subTest(form=form):
                 self.assertEqual([candidates(text.encode("utf-8")) for text in texts],
                                  [[] for _ in texts])
 
-    def caught_spellings(self):
-        """(part, ((text, longest candidate), ...)) for each of the 4 parts of the caught spellings.
-
-        Each part is named with the words of the module docstring, and each text, assembled at run
-        time, holds all 4 parts and varies the part of its subtest over what the docstring names
-        for it, in upper and lower case.
-        """
-        domain = self.PLACEHOLDER_DOMAIN
-        plain = caught("worker-label-example", domain)
-        whole = [(caught(local, domain), caught(local, domain))
-                 for local in ("worker", "WORKER", "w", "worker2", "0123", "w.orker", "w_orker",
-                               "w%orker", "w+orker", "w-orker")]
-        runs = [(caught("worker", name), caught("worker", name))
-                for name in ("placeholdermail" + "." + "com", "PLACEHOLDER-MAIL" + "." + "COM",
-                             "mail2" + "." + "com", "mail" + "." + "placeholder-mail" + "." + "com",
-                             "placeholder-mail" + "." + "com")]
-        return (
-            ("a local part of 1 or more ASCII letters, digits, dots, underscores, percent signs, plus"
-             " signs, or hyphens", whole),
-            ("right after it, the ASCII at sign itself, the 1 byte 0x40", [(plain, plain)]),
-            ("right after that, a domain run of ASCII letters, digits, dots, or hyphens", runs),
-            ("in that run, a dot with at least 1 byte of the run before it and 2 or more ASCII letters"
-             " right after it", [
-                 (caught("worker", "h" + "." + "co"), caught("worker", "h" + "." + "co")),
-                 (caught("worker", "host" + "." + "com1"), caught("worker", "host" + "." + "com")),
-                 (caught("worker", "host" + "." + "co-uk"), caught("worker", "host" + "." + "co"))]),
-        )
-
     def test_each_caught_spelling_is_caught(self):
         """Each of the 4 parts of the caught spellings, in its own subtest: every text is caught.
 
-        Each text gives 1 hit, whose longest candidate is the expected address and whose digest
-        is that of the address, so a change to what the scan reads for a part fails its subtest.
+        Each subtest is named as its row of CAUGHT_PARTS names it. Each text gives 1 hit, whose
+        longest candidate is the expected address and whose digest is that of the address, so a
+        change to what the scan reads for a part fails its subtest.
         """
-        for part, texts in self.caught_spellings():
+        for part, texts in CAUGHT_PARTS:
             with self.subTest(part=part):
                 for text, address in texts:
                     self.assertEqual(text.encode("ascii")[text.index("@")], 0x40)
                     self.assertEqual(self.texts(text)[-1], address)
                     self.assertEqual(self.digests(text), [sha256_prefix(address.encode("ascii"))])
 
-    def passing_spellings(self):
-        """(form, texts) for each example of a spelling that passes, named as the docstring names it.
-
-        Each text is assembled at run time.
-        """
-        local = "worker-label-example"
-        domain = self.PLACEHOLDER_DOMAIN
-        return (
-            ("an address split across lines", (
-                local + "\n" + "@" + domain, caught(local, "\n" + domain),
-                caught(local, "placeholder-mail" + "\n" + "." + "com"))),
-            ("an address assembled by code", (
-                "\"" + local + "\" + \"" + "@" + "\" + \"" + domain + "\"",)),
-            ("an address written with the word at", (
-                local + " at " + domain, local + " [at] " + domain, local + " (at) " + domain)),
-            ("an at sign outside ASCII, the fullwidth or the small commercial at sign", (
-                local + chr(0xFF20) + domain, local + chr(0xFE6B) + domain)),
-            ("an at sign written as an HTML character reference, decimal, hexadecimal, or named", (
-                local + "&#" + "64;" + domain, local + "&#x" + "40;" + domain,
-                local + "&com" + "mat;" + domain)),
-            ("a percent-encoded at sign", (local + "%" + "40" + domain,)),
-            ("an at sign written as a backslash escape", (
-                local + "\\u" + "0040" + domain, local + "\\x" + "40" + domain,
-                local + "\\" + "100" + domain)),
-            ("an at sign written as quoted-printable", (local + "=" + "40" + domain,)),
-            ("a space, a tab, a carriage return, a less-than sign, or a zero-width space right after"
-             " the at sign", (
-                local + "@" + " " + domain, local + "@" + "\t" + domain, local + "@" + "\r" + domain,
-                local + "@" + "<" + domain, local + "@" + chr(0x200B) + domain)),
-            ("a local part that ends in a letter outside ASCII, a tilde, an exclamation mark, or an"
-             " apostrophe", (
-                 "jos" + chr(233) + "@" + domain, "a~" + "@" + domain, "a!" + "@" + domain,
-                 "a'" + "@" + domain)),
-            ("a quoted local part", (
-                "\"" + local + "\"" + "@" + domain, "\"worker label\"" + "@" + domain)),
-            ("a domain written with letters outside ASCII", (
-                caught(local, "plac" + chr(233) + "holder" + "." + "com"),
-                caught(local, chr(252) + "ber" + "." + "com"))),
-            ("a domain written as a literal in square brackets", (caught(local, "[192.0.2.1]"),)),
-            ("an underscore in the domain", (caught(local, "placeholder_mail" + "." + "com"),)),
-            ("a zero-width space inside the domain", (
-                caught(local, "placeholder-mail" + chr(0x200B) + "." + "com"),
-                caught(local, "place" + chr(0x200B) + "holder-mail" + "." + "com"))),
-            ("a soft hyphen inside the domain", (
-                caught(local, "placeholder-mail" + chr(0xAD) + "." + "com"),
-                caught(local, "place" + chr(0xAD) + "holder-mail" + "." + "com"))),
-            ("a zero-width joiner, a zero-width non-joiner, a word joiner, or a byte order mark inside"
-             " the domain", tuple(
-                text for mark in (chr(0x200D), chr(0x200C), chr(0x2060), chr(0xFEFF))
-                for text in (caught(local, "placeholder-mail" + mark + "." + "com"),
-                             caught(local, "place" + mark + "holder-mail" + "." + "com")))),
-            ("a dot of the domain written as an HTML character reference, decimal, hexadecimal, or"
-             " named", (
-                caught(local, "placeholder-mail" + "&#" + "46;" + "com"),
-                caught(local, "placeholder-mail" + "&#x" + "2E;" + "com"),
-                caught(local, "placeholder-mail" + "&per" + "iod;" + "com"))),
-            ("a percent-encoded dot of the domain", (
-                caught(local, "placeholder-mail" + "%" + "2E" + "com"),)),
-            ("a dot of the domain written as a backslash escape", (
-                caught(local, "placeholder-mail" + "\\x" + "2e" + "com"),
-                caught(local, "placeholder-mail" + "\\u" + "002e" + "com"),
-                caught(local, "placeholder-mail" + "\\" + "056" + "com"))),
-            ("a dot of the domain written as quoted-printable", (
-                caught(local, "placeholder-mail" + "=" + "2E" + "com"),)),
-            ("a dot of the domain written as the word dot, bare or in square brackets", (
-                caught(local, "placeholder-mail" + " dot " + "com"),
-                caught(local, "placeholder-mail" + "[dot]" + "com"))),
-            ("a fullwidth or an ideographic full stop in place of a dot of the domain", (
-                caught(local, "placeholder-mail" + chr(0xFF0E) + "com"),
-                caught(local, "placeholder-mail" + chr(0x3002) + "com"))),
-            ("a space before a dot of the domain", (
-                caught(local, "placeholder-mail" + " " + "." + "com"),)),
-        )
-
     def test_each_example_of_a_spelling_that_passes_gives_no_candidate(self):
         """Each example of a spelling that passes gives no candidate, in its own subtest.
 
-        Each subtest is named for its example, as the docstring names it, and holds every text of
-        that example; it fails when any of those texts gives a candidate. The control, the same
-        address written plainly, is caught.
+        Each subtest is named for its example, as its row of PASSING_SPELLINGS names it, and holds
+        every text of that example; it fails when any of those texts gives a candidate. The
+        control, the same address written plainly, is caught.
         """
-        self.assertEqual(len(hits_in(caught("worker-label-example", self.PLACEHOLDER_DOMAIN).encode("ascii"))), 1)
-        for form, texts in self.passing_spellings():
+        self.assertEqual(len(hits_in(caught(EXAMPLE_LOCAL, self.PLACEHOLDER_DOMAIN).encode("ascii"))), 1)
+        for form, texts in PASSING_SPELLINGS:
             with self.subTest(form=form):
                 self.assertEqual([candidates(text.encode("utf-8")) for text in texts],
                                  [[] for _ in texts])
 
-    def stated_list(self, text, lead):
-        """The items of the list in text that follows lead and ends at the next full stop.
-
-        The text is read with each run of whitespace as 1 space, and the items are split at each
-        semicolon and space, with the "and " that opens the last item removed.
-        """
-        flat = " ".join(text.split())
-        start = flat.index(lead) + len(lead)
-        items = flat[start:flat.index(".", start)].split("; ")
-        if items[-1].startswith("and "):
-            items[-1] = items[-1][len("and "):]
-        return items
-
-    def test_this_docstring_states_each_caught_spelling_and_example(self):
-        """The module docstring names each caught part and each example as its subtest is named.
-
-        The docstring states that every other spelling passes, and its 2 lists name, in order,
-        exactly the subtests of test_each_caught_spelling_is_caught and of
-        test_each_example_of_a_spelling_that_passes_gives_no_candidate, so a change to the text or
-        to a subtest fails here until the other follows it.
-        """
-        doc = globals()["__doc__"]
-        self.assertIn("Every other spelling of an address passes, whatever its encoding or inserted"
-                      " character.", " ".join(doc.split()))
-        self.assertEqual(self.stated_list(doc, "its text holds all 4 of these parts, in any letter case: "),
-                         [part for part, _ in self.caught_spellings()])
-        self.assertEqual(self.stated_list(doc, "Examples only, not a complete list, of other spellings that"
-                                               " pass where they leave those 4 parts incomplete: "),
-                         [form for form, _ in self.passing_spellings()])
-
     def test_compressed_or_encoded_content_gives_no_candidate(self):
         """An address inside compressed or encoded binary content gives no candidate.
 
-        The set, 9 forms, 1 subtest each: zlib, gzip, bz2, and lzma compression, and base64,
-        hexadecimal, UTF-16 with a byte order mark, UTF-16 big-endian with no byte order mark,
-        and UTF-32 with a byte order mark encoding of 8 lines that each hold an address, named
-        zlib, gzip, bz2, lzma, base64, hex, utf-16, utf-16-be, and utf-32, in that order. The
-        control: those lines, before they are compressed or encoded, give 8 hits, and no form
-        holds a line as it is. Content that holds the address as it is, such as a block that lzma
-        stores uncompressed when it cannot shrink it, is caught; the lines repeat so that each
-        compressor shrinks them.
+        The set, 9 forms, 1 subtest each, the rows of ENCODINGS: zlib, gzip, bz2, and lzma
+        compression, and base64, hexadecimal, UTF-16 with a byte order mark, UTF-16 big-endian
+        with no byte order mark, and UTF-32 with a byte order mark encoding of 8 lines that each
+        hold an address, named zlib, gzip, bz2, lzma, base64, hex, utf-16, utf-16-be, and utf-32,
+        in that order. The control: those lines, before they are compressed or encoded, give 8
+        hits, and no form holds a line as it is. Content that holds the address as it is, such as
+        a block that lzma stores uncompressed when it cannot shrink it, is caught; the lines
+        repeat so that each compressor shrinks them.
         """
-        line = ("contact " + caught("worker-label-example", self.PLACEHOLDER_DOMAIN) + "\n").encode("ascii")
-        plain = line * 8
-        self.assertEqual(len(hits_in(plain)), 8)
-        for name, data in (("zlib", zlib.compress(plain)), ("gzip", gzip.compress(plain, mtime=0)),
-                           ("bz2", bz2.compress(plain)), ("lzma", lzma.compress(plain)),
-                           ("base64", base64.b64encode(plain)), ("hex", plain.hex().encode("ascii")),
-                           ("utf-16", plain.decode("ascii").encode("utf-16")),
-                           ("utf-16-be", plain.decode("ascii").encode("utf-16-be")),
-                           ("utf-32", plain.decode("ascii").encode("utf-32"))):
+        self.assertEqual(len(hits_in(ENCODED_PLAIN)), 8)
+        for name, encode in ENCODINGS:
             with self.subTest(form=name):
-                self.assertNotIn(line, data)
+                data = encode(ENCODED_PLAIN)
+                self.assertNotIn(ENCODED_LINE, data)
                 self.assertEqual(candidates(data), [])
 
     def test_an_exempt_candidate_hides_no_other(self):
@@ -1790,5 +2068,185 @@ class NoWorkerIdentifiersInTree(unittest.TestCase):
         self.assertGreater(read, 0)
 
 
+class GeneratedSection(unittest.TestCase):
+    """The generated section, its 2 mirrors, its case tables, and the pointers of the rule and the workflow."""
+
+    def test_each_mirror_holds_the_generated_section(self):
+        """The module docstring and the page each hold render() byte for byte between the markers.
+
+        The source of this suite and the page are read as bytes, and the docstring as Python
+        loaded it; a red run names each file and digests only, so no text of a mirror reaches the
+        output. The docstring also states that every other spelling passes.
+        """
+        failures = drift(ROOT)
+        doc = globals()["__doc__"]
+        found = section(doc.encode("utf-8"))
+        want = render().encode("ascii")
+        if found != want:
+            failures.append("the loaded module docstring: section sha256 {}, not the generated sha256 {}".format(
+                "none" if found is None else digest(found), digest(want)))
+        if failures:
+            self.fail("\n".join(["{} mirror(s) differ from the generated section:".format(len(failures))]
+                                + failures))
+        self.assertIn("Every other spelling of an address passes, whatever its encoding or inserted"
+                      " character.", " ".join(doc.split()))
+
+    def test_each_table_row_is_a_subtest_or_names_a_case_and_each_table_has_a_label(self):
+        """Each table has a label, and each row is a subtest that passes or names cases that exist.
+
+        A table that a case runs is run here under a recorder: its subtests must be its rows, in
+        order and each 1 time, and each must pass, so a subtest cannot appear or vanish while the
+        section stays. A case that is skipped counts as not run, never as a confirmation. Each case
+        that a row names is a test of this suite, and each test whose name says that a place is
+        not read has a row of NOT_READ.
+        """
+        self.assertEqual(sorted(TABLES), sorted(LABELS))
+        loader = unittest.defaultTestLoader
+        cases = set(loader.getTestCaseNames(PatternSelfCheck)) | set(loader.getTestCaseNames(FixtureRepository))
+        for name, (kind, residual, case) in sorted(LABELS.items()):
+            with self.subTest(table=name):
+                rows = [row[0] for row in TABLES[name]]
+                self.assertEqual(len(rows), len(set(rows)), "a row is named twice")
+                self.assertTrue(rows and all(rows), "a table or a row has no name")
+                if case is None:
+                    for _, named in TABLES[name]:
+                        self.assertTrue(named and set(named) <= cases, named)
+                    continue
+                self.assertIn(case, cases)
+                recorder = SubtestRecorder()
+                PatternSelfCheck(case).run(recorder)
+                self.assertEqual((recorder.testsRun, len(recorder.skipped)), (1, 0))
+                self.assertTrue(recorder.wasSuccessful())
+                self.assertEqual(recorder.subtests, [((row,), True) for row in rows])
+        named = {case for _, pins in NOT_READ for case in pins}
+        self.assertEqual(sorted(case for case in cases if case.endswith("_is_not_read")),
+                         sorted(case for case in named if case.endswith("_is_not_read")))
+
+    def row_texts(self, name, row):
+        """The bytes that the scan reads for 1 row of a table that a case runs."""
+        if name == "CAUGHT_PARTS":
+            return [text.encode("ascii") for text, _ in row[1]]
+        if name == "ENCODINGS":
+            return [row[1](ENCODED_PLAIN)]
+        return [text.encode("utf-8") for text in row[1]]
+
+    def test_each_label_kind_is_what_the_scan_gives_for_each_row(self):
+        """The kind of each table that a case runs is what the scan gives for every text of each row.
+
+        DENIED: each text gives a hit; ALLOWED: no text gives a candidate. A table whose rows name
+        their own cases is pinned by those cases, so its kind is not observed here.
+        """
+        for name, (kind, _, case) in sorted(LABELS.items()):
+            if case is None:
+                continue
+            for row in TABLES[name]:
+                with self.subTest(table=name, row=row[0]):
+                    texts = self.row_texts(name, row)
+                    if all(hits_in(text) for text in texts):
+                        observed = "DENIED"
+                    elif not any(candidates(text) for text in texts):
+                        observed = "ALLOWED"
+                    else:
+                        observed = "mixed"
+                    self.assertEqual(observed, kind)
+
+    def test_the_section_names_every_row_and_holds_only_printable_tables(self):
+        """render() names each row of each table and prints only DENIED or residual tables.
+
+        Each printed table is DENIED or residual, as the labels give it, and each line of the
+        section is ASCII, 100 characters or fewer, with no backslash and no triple quote, so it is
+        the same text in the source of the docstring and as Python loads it; and it gives no
+        candidate.
+        """
+        text = render()
+        flat = " ".join(text.split())
+        for name, (kind, residual, _) in sorted(LABELS.items()):
+            with self.subTest(table=name):
+                self.assertTrue(kind == "DENIED" or residual)
+                for row in TABLES[name]:
+                    self.assertIn(" ".join(row[0].split()), flat)
+        self.assertTrue(text.isascii())
+        self.assertEqual([line for line in text.split("\n") if len(line) > 100], [])
+        self.assertNotIn("\\", text)
+        self.assertNotIn('"' * 3, text)
+        self.assertEqual(candidates(text.encode("ascii")), [])
+        self.assertEqual(text.count(GENERATED_START), 1)
+        self.assertTrue(text.startswith(GENERATED_START) and text.endswith(GENERATED_END))
+
+    def test_a_section_needs_exactly_1_start_marker_before_exactly_1_end_marker(self):
+        start, end = GENERATED_START.encode("ascii"), GENERATED_END.encode("ascii")
+        body = start + b"\ntext\n" + end
+        self.assertEqual(section(b"head\n" + body + b"\ntail\n"), body)
+        self.assertNotIn(start, end)
+        self.assertNotIn(end, start)
+        self.assertIn(SUITE.encode("ascii"), end)
+        for case, data in (("no marker", b"text\n"), ("no end marker", start + b"\ntext\n"),
+                           ("no start marker", b"text\n" + end), ("the end marker first", end + b"\n" + start),
+                           ("2 start markers", start + b"\n" + body), ("2 end markers", body + b"\n" + end),
+                           ("2 sections", body + b"\n" + body)):
+            with self.subTest(case=case):
+                self.assertIsNone(section(data))
+
+    def test_write_sections_rewrites_a_stale_section_and_leaves_a_file_with_no_markers(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for rel in MIRRORS:
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            stale = (GENERATED_START + "\nold text\n" + GENERATED_END).encode("ascii")
+            (root / SUITE).write_bytes(b"head\n" + stale + b"\ntail\n")
+            (root / PAGE).write_bytes(b"no markers\n")
+            self.assertEqual(len(drift(root)), 2)
+            self.assertEqual(write_sections(root), [PAGE])
+            self.assertEqual((root / SUITE).read_bytes(), b"head\n" + render().encode("ascii") + b"\ntail\n")
+            self.assertEqual((root / PAGE).read_bytes(), b"no markers\n")
+            self.assertEqual(drift(root), [PAGE + ": section sha256 none, not the generated sha256 "
+                                           + sha256_prefix(render().encode("ascii"))])
+
+    def test_the_rule_points_to_the_page_and_holds_no_section(self):
+        """The rule holds RULE_POINTER 1 time and neither marker, and the page is not loaded at start.
+
+        Every Claude Code session loads the rule at its start, so the generated section lives in
+        PAGE, outside .claude/ and under a name other than CLAUDE.md, and the rule keeps 1
+        sentence that points to it. The rule is read with each run of whitespace as 1 space, so a
+        pointer that wraps is read whole.
+        """
+        text = (ROOT / RULE).read_text(encoding="utf-8")
+        self.assertEqual(" ".join(text.split()).count(RULE_POINTER), 1)
+        self.assertNotIn(GENERATED_START, text)
+        self.assertNotIn(GENERATED_END, text)
+        self.assertFalse(PAGE.startswith(".claude/") or Path(PAGE).name == "CLAUDE.md")
+        self.assertEqual(Path(os.path.normpath(Path(RULE).parent / ("../../../" + PAGE))), Path(PAGE))
+
+    def test_the_workflow_comment_points_to_the_suite_and_restates_nothing(self):
+        """The comments of the workflow hold POINTER 1 time and name this suite nowhere else.
+
+        The comment lines are read with each run of whitespace as 1 space, so a pointer that wraps
+        is read whole.
+        """
+        lines = (ROOT / WORKFLOW).read_text(encoding="utf-8").split("\n")
+        comments = " ".join(" ".join(line.strip()[1:].split()) for line in lines if line.strip().startswith("#"))
+        comments = " ".join(comments.split())
+        self.assertEqual(comments.count(POINTER), 1)
+        self.assertEqual(comments.count(SUITE), 1)
+
+
+def main(argv):
+    """The developer modes, which CI does not run; the exit status is 1 when a line is printed.
+
+    --check prints 1 line, digests only, for each mirror whose section differs from render().
+    --write writes render() into each mirror, and prints 1 line for each mirror that holds no
+    single pair of markers, which it leaves as it is.
+    """
+    if argv == ["--check"]:
+        lines = drift(ROOT)
+    else:
+        lines = ["{}: no single pair of markers, not written".format(rel) for rel in write_sections(ROOT)]
+    for line in lines:
+        print(line)
+    return 1 if lines else 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] in (["--check"], ["--write"]):
+        sys.exit(main(sys.argv[1:]))
     unittest.main()

@@ -1,0 +1,129 @@
+# The email check of the no-worker-identifiers rule: generated tables
+
+The rule [`no-worker-identifiers`](../.claude/rules/external/no-worker-identifiers.md) bars
+every worker or other third-party identifier from the public surfaces of this repository, and
+`tools/test-no-worker-identifiers.py` enforces its email class. The section below is generated
+from the case tables of that suite. It is kept here, not in the rule, since every Claude Code
+session loads the rule at its start and no session loads this page then. Do not edit the
+section by hand: `python3 -I tools/test-no-worker-identifiers.py --write` rewrites it.
+
+<!-- generated from the case labels of tools/test-no-worker-identifiers.py: start -->
+
+Spellings that the scan catches, a closed set: outside the exemptions and the allowlisted lines,
+the scan catches an address when, and only when, its text holds all 4 of these parts, in any
+letter case, each pinned by its own subtest of test_each_caught_spelling_is_caught, named with
+the words below:
+
+- a local part of 1 or more ASCII letters, digits, dots, underscores, percent signs, plus signs,
+  or hyphens;
+- right after it, the ASCII at sign itself, the 1 byte 0x40;
+- right after that, a domain run of ASCII letters, digits, dots, or hyphens;
+- in that run, a dot with at least 1 byte of the run before it and 2 or more ASCII letters right
+  after it.
+
+Every other spelling of an address passes, whatever its encoding or inserted character. Examples
+only, not a complete list, of other spellings that pass where they leave those 4 parts
+incomplete, each pinned by its own subtest of
+test_each_example_of_a_spelling_that_passes_gives_no_candidate, named with the words below:
+
+- an address split across lines;
+- an address assembled by code;
+- an address written with the word at;
+- an at sign outside ASCII, the fullwidth or the small commercial at sign;
+- an at sign written as an HTML character reference, decimal, hexadecimal, or named;
+- a percent-encoded at sign;
+- an at sign written as a backslash escape;
+- an at sign written as quoted-printable;
+- a space, a tab, a carriage return, a less-than sign, or a zero-width space right after the at
+  sign;
+- a local part that ends in a letter outside ASCII, a tilde, an exclamation mark, or an
+  apostrophe;
+- a quoted local part;
+- a domain written with letters outside ASCII;
+- a domain written as a literal in square brackets;
+- an underscore in the domain;
+- a zero-width space inside the domain;
+- a soft hyphen inside the domain;
+- a zero-width joiner, a zero-width non-joiner, a word joiner, or a byte order mark inside the
+  domain;
+- a dot of the domain written as an HTML character reference, decimal, hexadecimal, or named;
+- a percent-encoded dot of the domain;
+- a dot of the domain written as a backslash escape;
+- a dot of the domain written as quoted-printable;
+- a dot of the domain written as the word dot, bare or in square brackets;
+- a fullwidth or an ideographic full stop in place of a dot of the domain;
+- a space before a dot of the domain.
+
+Residual: the scan catches the email class only, and within it only the closed set of spellings
+above. These 3 forms that name no address pass it, because a committed pattern that names a real
+label would itself publish the label; they rest on the rule, on the standing line that every QA
+and drafting brief carries, and on any scan the maintainer keeps outside the repository. Each is
+pinned by its own subtest of test_each_residual_text_form_gives_no_candidate, named for the
+form:
+
+- a seat label;
+- a bare account handle;
+- a numeric account identifier.
+
+These 6 places are not read, each pinned by the case named in brackets after it:
+
+- an untracked file (test_an_untracked_file_is_not_read);
+- the file that a tracked symbolic link points to, since a tracked symbolic link is scanned only
+  by its own target text (test_the_file_that_a_tracked_symbolic_link_points_to_is_not_read);
+- the content of a submodule (test_the_content_of_a_submodule_is_not_read and
+  test_a_submodule_is_not_read);
+- an edit of a tracked file that is not staged
+  (test_an_edit_of_a_tracked_file_that_is_not_staged_is_not_read);
+- each stage of an unmerged entry but the highest that the index holds
+  (test_each_stage_of_an_unmerged_entry_but_the_highest_is_not_read);
+- the file that a stored pointer names, for a file kept outside git, for example by Git LFS,
+  whose blob is that pointer, which is all that the scan reads
+  (test_a_file_kept_outside_git_is_scanned_only_as_its_stored_pointer).
+
+The scan reads what the index holds, so an address in an edit of a tracked file that is not
+staged, or in a stage of an unmerged entry below the highest, passes a local run, while CI
+checks out a clean commit and is not affected. An address inside compressed or encoded binary
+content passes, since the scan neither decompresses nor decodes, unless that content holds the
+address as it is; the case test_compressed_or_encoded_content_gives_no_candidate pins this with
+1 subtest for each of these 9 compressions and encodings: zlib, gzip, bz2, lzma, base64, hex,
+utf-16, utf-16-be, and utf-32.
+
+A surface that is not a file in this tree, such as a pull request title, description, or
+comment, is not reached, and tools/check-pr-text.py carries no identifier pattern today; it is
+outside the input of the suite, so no case pins it. The digest of a hit or of a path name lets a
+reader who already holds a guess of the address confirm the guess; it does not reveal the
+address. The suite holds a path name back only from its own output, and the scan cannot keep a
+name out of the output of git or any other tool. On a red run, unittest also prints a traceback
+for each failed case, which holds the absolute path of the suite file in the checkout, and a
+failed self-check can print the values that it compared, the path of its temporary folder among
+them, so a checkout path or a temporary folder path that holds an address reaches the CI log. A
+label that leaked into the history of an older pull request and was removed later is held for
+the maintainer and is out of scope for the rule's enforcement.
+
+Accepted false failures, each pinned by the case or cases named in brackets after it:
+
+- a legitimate new third-party address is caught and needs a maintainer decision
+  (test_a_third_party_address_is_caught);
+- an email-shaped text that is no address is caught and is reworded to a reserved domain, or is
+  added to ALLOWLIST after review (test_an_allowlisted_line_passes_and_a_stale_entry_fails);
+- a fixture address at a reserved domain whose domain run also ends a shorter domain that is not
+  reserved, such as 1 at mail.corp.example.com or 1 that appends the label example to an
+  ordinary domain, is caught, since that shorter candidate is not exempt, and is reworded to a
+  reserved domain with no such shorter domain
+  (test_a_reserved_domain_address_passes_only_when_every_candidate_is_exempt and
+  test_an_exempt_candidate_hides_no_other);
+- an action pinned to a version tag in which a dot is followed directly by 2 or more letters,
+  such as v1.2.3-alpha.beta.1 or v2.0.0-rc.ab, is caught, since a domain then ends after those
+  letters, unless every domain that the tag ends is exempt, as in v1.2.3-pre.test.1, whose
+  letters form a reserved last label, or v1.0.0-rc.example.com, while a tag whose every dot is
+  followed by a digit, such as v1.2.3-rc.1, passes
+  (test_a_version_tag_is_caught_only_where_a_dot_is_followed_by_2_letters and
+  test_a_version_tag_passes_where_every_domain_it_ends_is_exempt).
+
+The suite tools/test-no-worker-identifiers.py renders this section from its case tables. Its
+module docstring and docs/no-worker-identifiers.md each hold the section byte for byte, from its
+start marker to its end marker, and test_each_mirror_holds_the_generated_section fails, naming
+only each file and digests, when either differs. Run with --check, the suite reports each such
+file by digest; run with --write, it writes the section into both.
+
+<!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->
