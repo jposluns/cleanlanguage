@@ -59,6 +59,8 @@ d50601b1897f8f3f baseline.css: :root[data-scheme="light"]
 84747121cfa32f09 baseline.css: html
 8f242bff96c269cf baseline.css: body
 7df78f88a352e7f3 baseline.css: ::selection
+464a095e64c35eeb baseline.css: :where(p:not(.statement), li, dt, dd, blockquote, figcaption, .callout, .lead, .note > div, .entries .d)
+8179449ec27b2900 baseline.css: :where(h1:not(.statement), h2, h3, h4, .note > .label, .plan li a, .entries .t)
 90749ee803ed7c4a baseline.css: a
 bd938e150bc5c8f5 baseline.css: a:hover
 af86e7c1d5626fba baseline.css: :focus-visible
@@ -76,7 +78,6 @@ fa39198d3973543f baseline.css: @keyframes field-in { from
 59384710144a3d20 baseline.css: @keyframes field-in { to
 0e67c8a8f50bcd1a baseline.css: .statement em
 c5811c251c0be084 baseline.css: .region > .lbl
-a15f8d01e1126c08 baseline.css: .region.narrow > div
 84fc348fbf7f3d66 baseline.css: .region p
 6c677bf5eacd54ad baseline.css: .region p:last-child
 7a58d823a82bad40 baseline.css: .plan li
@@ -86,21 +87,17 @@ a15f8d01e1126c08 baseline.css: .region.narrow > div
 a41b776f8cf8ba12 baseline.css: .plan.described li
 c115e7371d1b676f baseline.css: .plan.described li a, .plan.described li .n
 90b863d1c9dc61f1 baseline.css: .doc
-3d49d5b2dd607061 baseline.css: :is(.doc, .doc > section, .doc > article) > :is(p, h1, h2, h3, ul, ol.num, dl.record:not(.cols), blockquote, .callout, .download, details, .pair, .search)
-239efb00e7bd4153 baseline.css: .measure-full
-8fcb95dcbb479600 baseline.css: .measure-wide
-2eb998dfe7ff5013 baseline.css: .measure-narrow
-098a35348e89cccd baseline.css: .measure-read
 cacafe0985415e93 baseline.css: .doc :is(p, li, dt, dd, h1, h2, h3, h4, blockquote, figcaption, .callout)
-b497a34ab15ce4bc baseline.css: :is(.doc, .doc > section, .doc > article) > .steps
 0b7a90f6c6df5599 baseline.css: :is(.doc, .doc > section, .doc > article) > *
 6c9f01160fcce152 baseline.css: :is(.doc, .doc > section, .doc > article) > .lbl
 8eb615dcc72c75ac baseline.css: .doc section, .doc article
 3b28ad9a41a883c3 baseline.css: .doc h1
 e54e75f06dd8b7c3 baseline.css: .doc h2
 89b00451118ee68a baseline.css: .doc h3
+e2e6a8d551be28b6 baseline.css: .doc h4
 12482d9f27ebf571 baseline.css: :is(.doc, .doc > section, .doc > article) > .lbl + h1, :is(.doc, .doc > section, .doc > article) > .lbl + h3
-d5a0aaec825a9489 baseline.css: :is(.doc, .doc > section, .doc > article) > .lbl + h2
+a84142e7a284ecaa baseline.css: :is(.doc, .doc > section, .doc > article) > h2
+1a4da98d34a019ef baseline.css: :is(.doc, .doc > section, .doc > article) > .lbl + h2
 2d3df2fae2fd649f baseline.css: :is(.doc, .doc > section, .doc > article) > .lbl.blk
 8ddb4966394ad66f baseline.css: :is(.doc, .doc > section, .doc > article) > .lbl + .tablewrap + *
 114fd2c574098c95 baseline.css: :is(.doc, .doc > section, .doc > article) > .side dd
@@ -135,6 +132,7 @@ f9068cee6793a631 baseline.css: .rail li a[aria-current="location"], .rail li a[a
 2ce7496eef096ea3 baseline.css: :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > *, :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .lbl, :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .wide, :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .next
 8e7d689e5c14e1e8 baseline.css: :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .lbl, :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .lbl.sec, :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .lbl.blk
 c7c78a5a66064953 baseline.css: :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .lbl + h2
+a20a5b069a34bcf4 baseline.css: :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .lbl.sec + h2
 5395888fe072c26c baseline.css: .doc.left-rail > .lrail
 22073b846876cc5a baseline.css: .site-opfiles .lrail
 f6b8905dde51929a baseline.css: .site-auditthis .lrail
@@ -148,7 +146,7 @@ a5147acae22d70b3 baseline.css: .lrail > nav
 2364b6db3e524b68 baseline.css: .lrail li a, .lrail li button
 a8bc47c9214e814d baseline.css: .lrail li a:hover, .lrail li button:hover
 72c3b7815f429fb5 baseline.css: .lrail li [aria-current="true"], .lrail li [aria-pressed="true"]
-79ce8b368e7f10ac baseline.css: .callout
+e782e59316c6ab06 baseline.css: .callout
 944eb8ef0054c8e8 baseline.css: .callout p
 0054c2e562da89b7 baseline.css: .callout p:last-child, .callout ul:last-child, .callout ol:last-child
 7974208121cd2b64 baseline.css: pre, .code
@@ -211,11 +209,11 @@ fb29a83d5ef97ad1 baseline.css: table.matrix tbody tr > td[data-heat="2"], .tag[d
 7b26a97927ed97b1 baseline.css: table.matrix thead th[data-grp="5"]
 b0feb096f46db2c8 baseline.css: table.matrix thead th[data-grp="6"]
 75acdad871ddfed1 baseline.css: .matrix-toggles .lbl
-f7fdb2181a9dc219 baseline.css: dl.record dt
-527f157c41ef858a baseline.css: dl.record dd
+66a372f961319050 baseline.css: dl.record dt
+52607506b2ecb199 baseline.css: dl.record dd
 fc26d80eb2d861bc baseline.css: dl.record dd:last-child
 2eea60ef6e7ec0a0 baseline.css: dl.record.cols div
-630489353369d840 baseline.css: .pair > div
+50f7c2e8b72e7286 baseline.css: .pair > div
 d624c94f3fc9a4db baseline.css: .pair > div p
 0b04c49a169ae4b9 baseline.css: .pair pre
 d8c729fea2a87238 baseline.css: .pair .lbl
@@ -257,7 +255,7 @@ cd58d7b87ef7b32e baseline.css: .band-dark a
 d6161e0732d65b3f baseline.css: .band-dark a:focus-visible
 140850eb2d4be10c baseline.css: :is(.band, .band-tint):not(.band-dark) :is(h2, h3):where(:not(.band-dark *))
 3ccde7d2eea5690c baseline.css: .band > .wrap > :first-child, .band .doc > :first-child
-fbb19953d109b121 baseline.css: .boxes > li
+133361fe9360531e baseline.css: .boxes > li
 6cb4464515c581e0 baseline.css: .boxes > li > :first-child
 93b2e97999ffa069 baseline.css: .boxes > li > :last-child
 8ee09592ad31e2bc baseline.css: .boxes h3
@@ -292,18 +290,23 @@ d793fc5fa4823202 baseline.css: .fig-aside > p
 faeb47a376f2c4a5 baseline.css: .steps li::before
 c8719359ca0f9112 baseline.css: .steps li > span
 78ad1213e126b1ce baseline.css: .next p
+0d6e1c2bb513cad5 baseline.css: @media (max-width: 1000px) { .nav a
 9c0cbd50ce92c568 baseline.css: @media (max-width: 1000px) { .doc
 5fe4652db9235485 baseline.css: @media (max-width: 1000px) { :is(.doc, .doc > section, .doc > article) > *, :is(.doc, .doc > section, .doc > article) > .lbl, :is(.doc, .doc > section, .doc > article) > .wide, :is(.doc, .doc > section, .doc > article) > .full
 19ada92dceade56b baseline.css: @media (max-width: 1000px) { :is(.doc, .doc > section, .doc > article) > .lbl, :is(.doc, .doc > section, .doc > article) > .lbl.sec, :is(.doc, .doc > section, .doc > article) > .lbl.blk
 4d49814a060a228c baseline.css: @media (max-width: 1000px) { :is(.doc, .doc > section, .doc > article) > .lbl + h2
+164170c47c6007f3 baseline.css: @media (max-width: 1000px) { :is(.doc, .doc > section, .doc > article) > .lbl.sec + h2
 dd5627696db3ee51 baseline.css: @media (max-width: 1000px) { :is(.doc, .doc > section, .doc > article) > .side dd
-d90e6bd20dcb1d65 baseline.css: @media (max-width: 1000px) { .rail ol
+864fd7aefd88f39c baseline.css: @media (max-width: 1000px) { .rail ol
 b9977b4185ec1ec1 baseline.css: @media (max-width: 1000px) { .rail li
 610f8d7515d92662 baseline.css: @media (max-width: 1000px) { .region > .lbl
 05e7bd3e4a446e98 baseline.css: @media (max-width: 1000px) { .doc
 458577940bce1be4 baseline.css: @media (max-width: 1000px) { .rail > .lbl, .rail > ol, .rail > ul
 031cebfd9ebdb4f5 baseline.css: @media (max-width: 1000px) { .entries a
 35f519f99351b250 baseline.css: @media (max-width: 1000px) { .entries a::before
+0200390a06bd7cf8 baseline.css: @media (min-width: 1001px) { .doc:not(.left-rail) .lbl.blk:has(+ p)
+327648dcb3e2732c baseline.css: @media (min-width: 1001px) { :is(.doc:not(.left-rail), .doc:not(.left-rail) > section, .doc:not(.left-rail) > article) > .lbl.first + h2
+3a2dd99499f32e5e baseline.css: @media (max-width: 600px) { .plan li
 0d05b5705d42e99b baseline.css: @media (max-width: 600px) { .rail ol
 738ce8ab8b16b0b3 baseline.css: @media (max-width: 600px) { .hero-art img
 835033579c3e194f baseline.css: @media (max-width: 600px) { .hero .lbl
@@ -316,9 +319,11 @@ a3d6ba133053d00b baseline.css: @media (prefers-color-scheme: dark) { :root:not([
 a330f126ab5936a2 baseline.css: [data-scheme="dark"] .statement, [data-scheme="dark"] .doc h1
 1df5bdebf590920a baseline.css: @media (max-width: 1000px) { :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > *, :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .lbl, :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .wide, :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .next, :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .full
 aafca32246b3cb4c baseline.css: @media (max-width: 1000px) { .lrail > nav
-833b8b99db70cc64 baseline.css: @media (max-width: 1000px) { .lrail ul
+774036a3b84b73df baseline.css: @media (max-width: 1000px) { .lrail ul
 7987446185c29ad6 baseline.css: @media (max-width: 1000px) { .lrail li
 9d7f1a665f5812bc baseline.css: @media (max-width: 600px) { .lrail ul
+b85af9276aec9824 baseline.css: :is(.doc, .doc > section, .doc > article) > .control + .lbl.sec, :is(.doc, .doc > section, .doc > article) > .control + .lbl.sec + h2, :is(.doc, .doc > section, .doc > article) > .control + h2
+89b5cb4bb03717bd baseline.css: :is(.doc, .doc > section, .doc > article) > .lbl.first + h2
 461856b0c7bde074 baseline.css: @media print { table.sticky thead th, table.sticky-col :is(th, td):first-child
 96834e2b47920296 baseline.css: @media print { table thead
 e27eafdf5a79075e baseline.css: @media print { table tr
