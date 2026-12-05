@@ -7,6 +7,8 @@ that NOTICE.md records: the fonts, under the SIL Open Font License
 1.1, the GitHub, LinkedIn and ORCID marks, and the project names,
 with links to assets/baseline/LICENSE and assets/baseline/NOTICE.md.
 
+Adds the Apache License 2.0 sentence to the licence page callout.
+
 The licence page case in tools/test-build-site.py now expects the
 Apache text and pins the whole served page, site/license/index.html,
 by its sha256 (LICENCE_PAGE_SHA256), so any change to the served page

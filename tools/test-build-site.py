@@ -3549,14 +3549,15 @@ LICENCE_SIGNATURE = (
 LICENCE_CALLOUT = (
     '<div class="callout"><p>Jeff Posluns prefers to publish openly and releases each project under the licence '
     'that best fits it: open source licences for software,'
-    ' and Creative Commons licences for documentation and content.</p></div>'
+    ' and Creative Commons licences for documentation and content.</p>'
+    '<p>This project, its documentation and this site are under the Apache License 2.0.</p></div>'
 )
 # The pin of the whole served licence page: the sha256 of site/license/index.html, the page under the Apache License,
 # Version 2.0, as committed and as the copied generator builds it, with nothing normalized, so any change to the page
 # fails until the pin is updated on purpose. To update it: read the whole page, confirm that it states the licence and
 # summarizes it as the licence text reads, replace the digest in the same commit as the change, and name the update in
 # the pull request description.
-LICENCE_PAGE_SHA256 = "d5ffd2e8b69f481e89bde75f39fb47270613d024a92e28d28309a041ecb5177e"
+LICENCE_PAGE_SHA256 = "d6f79d72f1c43614a86ccaee6877d582b8c30b8fb56e2d354a8e192291c14cd5"
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
 LICENCE_BUILD = "the build of the copied generator"
 
