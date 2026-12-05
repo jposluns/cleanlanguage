@@ -1223,8 +1223,8 @@ SOURCE_REFUSALS = [
     # new a, where the parser reads the block inside the a. The value paragraph's own link is written as text, so no
     # a starts inside the a.
     ("an a around the value region", lambda root: (
-        edit(root, HOME, '<a href="{{base}}license/">free to use under CC BY-SA 4.0</a>',
-             "free to use under CC BY-SA 4.0"),
+        edit(root, HOME, '<a href="{{base}}license/">free to use under the Apache License 2.0</a>',
+             "free to use under the Apache License 2.0"),
         edit(root, HOME, VALUE_REGION, '<a href="{{base}}install/">' + VALUE_REGION),
         edit(root, HOME, VALUE_END, VALUE_END + "</a>")), "the region and the block each with exactly the ancestors"),
     ("a div around the value region", lambda root: (
@@ -2128,7 +2128,7 @@ def check_about_block(failures: list[str]) -> int:
         # A browser's adoption agency moves the block out of an a around the value region and the block, and its
         # label into a new a; no element may wrap either, the a, a details or any other.
         ("an a around the value region and the block", [
-            ('<a href="/license/">free to use under CC BY-SA 4.0</a>', "free to use under CC BY-SA 4.0"),
+            ('<a href="/license/">free to use under the Apache License 2.0</a>', "free to use under the Apache License 2.0"),
             (value, '<a href="/install/">' + value), (block, block + "</a>")], block_rule),
         ("an open details around the value region and the block",
             [(value, "<details open><summary>x</summary>" + value), (block, block + "</details>")], block_rule),
@@ -3279,8 +3279,8 @@ PIN_VERSION = "9.8.7"
 PIN_CHECKSUM = "0123456789abcdef" * 4
 PIN_DATE = "2000-01-02"
 VERIFY_PAGE_PIN = {
-    "placeholder": "be8649475d2b70681e9640c5ac00faab4e03b48e3437af1b7ed2c728b0868808",
-    "published": "d1d2764af5b8b524877203bf59b8fb31cde64c7f17a4d5864eee249ee268c055",
+    "placeholder": "137f79ea77ed5e354941ff3520bcad91defec0df706c9d7749519f868b11e660",
+    "published": "bbe8c573418192853a765369c8347909ff3fe0d8ce8b03499a8b05a3fcdaeb96",
 }
 SITE_CSS_PIN = None
 PIN_PROCEDURE = ("if the change is intended, follow the update procedure at VERIFY_PAGE_PIN in tools/test-build-site.py: "
@@ -3550,9 +3550,322 @@ LICENCE_CALLOUT = (
     'that best fits it: open source licences for software,'
     ' and Creative Commons licences for documentation and content.</p></div>'
 )
-LICENCE_CLAUSE = "the shared site template is not"
+# The fragments of a clause that excepts the shared site template, which the template owner ruled out. A fragment is
+# found when it is, in any letter case, part of 1 of 2 readings of the whole built licence page (licence_content):
+# its text, which is every text node joined with nothing between them, each run of whitespace made 1 space; or 1
+# attribute value on its own, but for the asset paths, which are the src and srcset of any element and the href of a
+# link element. So "own <a href="...">licence</a>" is found, since the link's attributes are not in the text. Not
+# found: a wording that holds none of the 6 fragments, such as "licensed separately"; a fragment with another
+# character inside it, such as a soft hyphen; and a fragment split by 2 elements with no whitespace between them, such
+# as "own</p><p>licence". The pin of the page's main text, LICENCE_PAGE_TEXT, refuses each of those inside the main
+# element and leaves out what its comment names. This check also reads the head and the footer, which the pin leaves
+# out, and refuses these 6 fragments in a pin updated to hold them.
+LICENCE_CLAUSE = ("template", "baseline", "not covered", "apart from", "own licence", "own license")
+LICENCE_CLAUSE_RULE = "the licence page holds the clause that excepts the shared site template"
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
 LICENCE_BUILD = "the build of the copied generator"
+LICENCE_PIN_RULE = "the licence page's main text is not LICENCE_PAGE_TEXT"
+LICENCE_PIN_PROCEDURE = ("if the change is intended, follow the update procedure at LICENCE_PAGE_TEXT in "
+                         "tools/test-build-site.py: read the page's main text, confirm that it holds no clause that "
+                         "excepts the shared site template, set the lines in the same commit and name the update in "
+                         "the pull request description")
+
+
+class LicenceContent(HTMLParser):
+    """A built licence page as the licence case reads it. For LICENCE_CLAUSE, the whole page: ``text`` holds its text
+    nodes, and ``values`` every attribute value but its asset paths, which are the src and srcset of any element and
+    the href of a link element. The template's stylesheets, scripts, icons and logos are served under
+    assets/baseline/, so the page names that folder in its asset paths; those name no part of the page's licence. For
+    LICENCE_PAGE_TEXT, the main element: ``main`` holds, in order, its start tag and each start tag inside it, each
+    written with every attribute, each end tag, its own included, and each comment, declaration and processing
+    instruction, with the text between any 2 of them as 1 entry, in which &, < and > are escaped, so a text never
+    reads as a tag. A self-closing tag is read as its start tag and its end tag."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.text: list[str] = []
+        self.values: list[str] = []
+        self.main: list[str] = []
+        self.inside = False
+        self.run: list[str] = []
+
+    def flush(self) -> None:
+        self.main.append("".join(self.run))
+        self.run = []
+
+    def mark(self, entry: str) -> None:
+        if self.inside:
+            self.flush()
+            self.main.append(entry)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        for name, value in attrs:
+            if value is not None and name not in ("src", "srcset") and not (tag == "link" and name == "href"):
+                self.values.append(value)
+        written = "".join(f" {name}" if value is None else f' {name}="{html.escape(value)}"' for name, value in attrs)
+        if tag == "main":
+            self.inside = True
+        self.mark(f"<{tag}{written}>")
+
+    def handle_endtag(self, tag: str) -> None:
+        self.mark(f"</{tag}>")
+        if tag == "main":
+            self.inside = False
+
+    def handle_comment(self, data: str) -> None:
+        self.mark(f"<!--{data}-->")
+
+    def handle_decl(self, decl: str) -> None:
+        self.mark(f"<!{decl}>")
+
+    def unknown_decl(self, data: str) -> None:
+        self.mark(f"<![{data}]>")
+
+    def handle_pi(self, data: str) -> None:
+        self.mark(f"<?{data}>")
+
+    def handle_data(self, data: str) -> None:
+        self.text.append(data)
+        if self.inside:
+            self.run.append(html.escape(data, quote=False))
+
+
+def licence_reader(page: str) -> LicenceContent:
+    reader = LicenceContent()
+    reader.feed(page)
+    reader.close()
+    if reader.inside:
+        reader.flush()
+    return reader
+
+
+def licence_content(page: str) -> tuple[str, list[str]]:
+    """The 2 readings of the built page ``page`` in which LICENCE_CLAUSE is looked for (LicenceContent), each in
+    lower case with each run of whitespace made 1 space: the text, and each attribute value but the asset paths."""
+    reader = licence_reader(page)
+    return (" ".join("".join(reader.text).lower().split()),
+            [" ".join(value.lower().split()) for value in reader.values])
+
+
+def licence_main_text(page: str) -> list[str]:
+    """The main text of the built page ``page``, 1 line per entry of LicenceContent.main: entities are decoded, and in
+    a text &, < and > are then escaped, each run of ASCII whitespace (space, tab, line feed, form feed, carriage
+    return) is made 1 space and none is kept at either end, and an entry left empty is dropped. Only whitespace is
+    normalized, so any other character, a no-break space or a soft hyphen included, stays in its line."""
+    lines = (re.sub("[ \t\n\f\r]+", " ", entry).strip(" ") for entry in licence_reader(page).main)
+    return [line for line in lines if line]
+
+
+# The pin of the licence page's main text: licence_main_text() of the built license/index.html, compared whole, from
+# the main start tag to the main end tag. A page whose main element differs from it in a start tag or an attribute,
+# the main start tag's own included, an end tag, a comment, a declaration, a processing instruction or a character of
+# a text fails, naming the first line that differs: an added sentence in any wording, an attribute such as alt text or
+# hidden, a character such as a soft hyphen, or a tag written as text. The pin does not refuse what it does not read:
+# whitespace beside a tag or at either end of a text, and the length of a run of whitespace, which licence_main_text()
+# drops or makes 1 space; a self-closing tag in place of an empty element, since each is read as a start tag and an
+# end tag; markup that a browser reads otherwise than Python's parser, where the parser's reading matches the pin; and
+# everything outside the main element, such as an attribute of html or body, the head with its stylesheets and
+# scripts, the header, the footer, and the files that the page loads, any of which can hide or change the main text
+# that a browser shows. To update
+# it, in the same commit as the change to the page: rebuild, read every line of licence_main_text() of the built
+# site/license/index.html, confirm that the page says only what the licence and the template owner's ruling allow,
+# with no clause that excepts the shared site template, write those lines here, and name the update and the reason
+# for it in the pull request description. The callout's 5 lines are read from LICENCE_CALLOUT, which holds the
+# owner's note whole, so the pin holds the note exactly as that constant does.
+LICENCE_PAGE_TEXT = (
+    '<main id="main-content">',
+    '<div class="wrap">',
+    '<div class="doc">',
+    '<p class="lbl first">',
+    'Licence',
+    '</p>',
+    '<h1>',
+    'Apache License, Version 2.0',
+    '</h1>',
+    '<div class="rail">',
+    '<img class="rail-logo" src="/assets/baseline/logos/cleanlanguage.svg" alt="A document with a green check mark '
+    'and a pen, the Clean Language mark">',
+    '</div>',
+    '<p class="meta">',
+    'CleanLanguage.ai is published under the Apache License, Version 2.0 (SPDX: Apache-2.0). The licence text is '
+    'the authority; this page summarizes it.',
+    '</p>',
+    '<p class="lbl blk">',
+    'The licence',
+    '</p>',
+    '<p>',
+    'Except where otherwise noted, all material in the repository, including the Clean Language skill, the '
+    'cleanlanguage.ai website content, markup, and styles, and the code, is licensed under the Apache License, '
+    'Version 2.0. Read',
+    '<a href="https://github.com/jposluns/cleanlanguage/blob/main/LICENSE" target="_blank" rel="noopener '
+    'noreferrer">',
+    'the licence file',
+    '<span class="vh">',
+    '(opens in a new tab)',
+    '</span>',
+    '</a>',
+    'in the repository, or',
+    '<a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener noreferrer">',
+    'the canonical licence text',
+    '<span class="vh">',
+    '(opens in a new tab)',
+    '</span>',
+    '</a>',
+    '. The AIQT Guardrails rules and hooks used to maintain the repository, under',
+    '<code>',
+    '.aiqt/',
+    '</code>',
+    ',',
+    '<code>',
+    '.claude/rules/aiqt/',
+    '</code>',
+    ',',
+    '<code>',
+    '.claude/rules/security/',
+    '</code>',
+    ', and',
+    '<code>',
+    'plugin/aiqt-guardrails-hooks/',
+    '</code>',
+    ', are their author\u2019s material under the same licence.',
+    '</p>',
+    '<p class="lbl sec">',
+    'In plain language',
+    '</p>',
+    '<h2 id="summary">',
+    'What you may do',
+    '</h2>',
+    '<p>',
+    'Subject to the terms and conditions of the licence, each contributor grants you a perpetual, worldwide, '
+    'non-exclusive, no-charge, royalty-free, irrevocable copyright licence to reproduce, prepare derivative works '
+    'of, publicly display, publicly perform, sublicense, and distribute the work and its derivative works, in '
+    'source or object form (section 2). Sections 2 and 4 put no limit on the purpose of your use, so commercial '
+    'use is included. You may reproduce and distribute copies of the work or its derivative works in any medium, '
+    'with or without changes, and in source or object form, under these conditions (section 4):',
+    '</p>',
+    '<ul>',
+    '<li>',
+    'give every other recipient of the work or of a derivative work a copy of the licence (4(a));',
+    '</li>',
+    '<li>',
+    'make modified files carry prominent notices stating that you changed them (4(b));',
+    '</li>',
+    '<li>',
+    'in the source form of any derivative work you distribute, keep all copyright, patent, trademark, and '
+    'attribution notices from the source form of the work, other than notices that do not pertain to any part of '
+    'the derivative work (4(c));',
+    '</li>',
+    '<li>',
+    'where the work includes a NOTICE file as part of its distribution, include in any derivative work you '
+    'distribute a readable copy of the attribution notices in that file, other than notices that do not pertain to '
+    'any part of the derivative work, in at least 1 of these places: a NOTICE file distributed as part of the '
+    'derivative work; its source form or documentation, if provided along with the derivative work; or a display '
+    'that the derivative work generates, if and wherever such third-party notices normally appear (4(d)).',
+    '</li>',
+    '</ul>',
+    '<p>',
+    'The NOTICE file is for information only and does not change the licence; you may add your own attribution '
+    'notices within derivative works that you distribute, beside or as an addendum to the NOTICE text from the '
+    'work, provided they cannot be read as changing the licence (4(d)). You may add your own copyright statement '
+    'to your changes and offer your changes, or a derivative work as a whole, under additional or different '
+    'licence terms and conditions, provided your use, reproduction, and distribution of the work otherwise comply '
+    'with the licence (section 4). A contribution you intentionally submit to the licensor for inclusion in the '
+    'work is under the licence, with no additional terms or conditions, unless you explicitly state otherwise; a '
+    'separate licence agreement you have signed with the licensor for it still applies (section 5).',
+    '</p>',
+    '<p>',
+    'Patents, trademarks, warranty, and liability:',
+    '</p>',
+    '<ul>',
+    '<li>',
+    'subject to the same terms and conditions, each contributor also grants you a perpetual, worldwide, '
+    'non-exclusive, no-charge, royalty-free patent licence to make, have made, use, offer to sell, sell, import, '
+    'and otherwise transfer the work; it covers only the patent claims that the contributor can license and that '
+    'its contributions necessarily infringe, alone or combined with the work they were submitted to, and it is '
+    'irrevocable except that, if you start patent litigation against anyone, including a cross-claim or '
+    'counterclaim, alleging that the work, or a contribution in it, directly or contributorily infringes a patent, '
+    'every patent licence the licence gave you for that work ends on the date you file (section 3);',
+    '</li>',
+    '<li>',
+    'the licence grants no permission to use the licensor\u2019s trade names, trademarks, service marks, or '
+    'product names, except as required for reasonable and customary use in describing the origin of the work and '
+    'reproducing the content of the NOTICE file (section 6);',
+    '</li>',
+    '<li>',
+    'unless applicable law requires otherwise or it is agreed in writing, the licensor provides the work, and each '
+    'contributor provides its contributions, as is, without warranties or conditions of any kind, express or '
+    'implied, including of title, non-infringement, merchantability, or fitness for a particular purpose; you alone '
+    'are responsible for deciding whether it is appropriate to use or redistribute the work, and you take on every '
+    'risk of using your permissions under the licence (section 7);',
+    '</li>',
+    '<li>',
+    'unless applicable law requires it, such as for deliberate and grossly negligent acts, or it is agreed in '
+    'writing, no contributor is liable to you, under any legal theory, negligence included, for damages of any '
+    'kind, direct, indirect, special, incidental, or consequential, arising from the licence or from the use of '
+    'the work or the inability to use it, even if the contributor was advised that such damages were possible '
+    '(section 8);',
+    '</li>',
+    '<li>',
+    'when you redistribute the work or a derivative work, you may offer, for a fee or not, to accept support, '
+    'warranty, indemnity, or other liability obligations or rights consistent with the licence, but in accepting '
+    'those obligations you may act only on your own behalf and on your sole responsibility, not on behalf of any '
+    'other contributor, and only if you agree to indemnify, defend, and hold each contributor harmless for any '
+    'liability incurred by, or claim asserted against, that contributor because you accepted those obligations '
+    '(section 9).',
+    '</li>',
+    '</ul>',
+    '<p>',
+    'The suggested attribution in the notice file is: Clean Language by Jeff Posluns, https://cleanlanguage.ai, '
+    'licensed under the Apache License, Version 2.0 (add \u201cChanges were made.\u201d if you modified it).',
+    '</p>',
+    '<p>',
+    'The licence text governs; this is a summary, not legal advice.',
+    '</p>',
+    '<p class="lbl accent blk">',
+    'Note',
+    '</p>',
+    *licence_main_text("<main>" + LICENCE_CALLOUT + "</main>")[1:-1],
+    '<div class="next">',
+    '<p class="lbl">',
+    'Next',
+    '</p>',
+    '<p>',
+    'Or read the repository,',
+    '<a href="https://github.com/jposluns/cleanlanguage" target="_blank" rel="noopener noreferrer">',
+    'jposluns/cleanlanguage on GitHub',
+    '<span class="vh">',
+    '(opens in a new tab)',
+    '</span>',
+    '</a>',
+    '.',
+    '</p>',
+    '<a class="start" href="/">',
+    'Home',
+    '<span class="arrow" aria-hidden="true">',
+    '\u2192',
+    '</span>',
+    '</a>',
+    '</div>',
+    '</div>',
+    '</div>',
+    '</main>',
+)
+
+
+def licence_pin_problems(built: list[str]) -> list[str]:
+    """The first line at which the main text ``built`` differs from LICENCE_PAGE_TEXT, or none."""
+    missing = object()
+    for number, (pinned, line) in enumerate(itertools.zip_longest(LICENCE_PAGE_TEXT, built, fillvalue=missing), 1):
+        if pinned == line:
+            continue
+        if line is missing:
+            where = f"the page's main text ends before line {number}, which the pin has as {pinned!r}"
+        elif pinned is missing:
+            where = f"line {number} is {line!r}, after the pin's last line"
+        else:
+            where = f"line {number} is {line!r}, where the pin has {pinned!r}"
+        return [f"{LICENCE_PIN_RULE}: {where}; {LICENCE_PIN_PROCEDURE}"]
+    return []
 
 
 def licence_page_problems(root: Path, out: Path) -> list[str]:
@@ -3573,11 +3886,13 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
     page = (out / "license" / "index.html").read_text(encoding="utf-8")
     if LICENCE_CALLOUT not in page:
         problems.append("the licence page does not hold the owner's callout sentence")
-    if LICENCE_CLAUSE not in page:
-        problems.append("the licence page does not hold the clause that excepts the shared site template")
+    text, values = licence_content(page)
+    if any(fragment in reading for fragment in LICENCE_CLAUSE for reading in [text, *values]):
+        problems.append(LICENCE_CLAUSE_RULE)
     held = [term for term in LICENCE_ABSENT if term in page]
     if held:
         problems.append(f"the licence page holds {', '.join(held)}")
+    problems += licence_pin_problems(licence_main_text(page))
     return problems
 
 
@@ -3585,16 +3900,32 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     """The footer signature of baseline 1.16.0 and the licence page in the owner's form, which departs from baseline
     1.16.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
     page's signature tile carries the lower-case visible text of the reference markup, with its spans and aria-label;
-    license/index.html holds the owner's callout sentence and the clause that excepts the shared site template, and
-    holds none of LICENCE_ABSENT. Each of 6 flips, made in a fresh scratch root and rebuilt before the assertions, must
-    fail with this case's own message and never with a build error: 1 capital restored in the copied generator's
-    signature; main's template item restored whole in the page source, which must fail naming both of the LICENCE_ABSENT
-    terms it holds, the first and the third; the first term of LICENCE_ABSENT added to the page source; the second term
-    added there, outside the callout; the 17 callout bytes restored; and the template clause removed. It counts as 1
+    license/index.html holds the owner's callout sentence, holds none of the fragments of LICENCE_CLAUSE as its
+    comment states where they are looked for, holds none of LICENCE_ABSENT, and has the main text that
+    LICENCE_PAGE_TEXT pins, line for line. Each of 26 flips, made in a fresh scratch root and rebuilt before the
+    assertions, must fail with each of its own messages and never with a build error: 1 capital restored in the
+    copied generator's signature; the template item that #307 removed, restored whole in the page source, which must also name both
+    of the LICENCE_ABSENT terms it holds, the first and the third; the first term of LICENCE_ABSENT added to the page
+    source; the second term added there, outside the callout; the 17 callout bytes restored; main's template clause
+    restored at the end of the scope sentence; 2 template exceptions worded otherwise added there, 1 naming the
+    template and 1 that only links its licence file; 2 paragraphs added before the summary that except the template's
+    files, 1 naming them by the template's folder and 1 naming them as the baseline; 5 template exceptions that hold
+    no fragment of LICENCE_CLAUSE, which only the pin refuses: the site design files that keep the terms that come
+    with them, files licensed separately, the same said in an image's alt text, the site design under another
+    licence, and a soft hyphen inside the word template; 2 that split "own licence" and "not covered" with a link that
+    has attributes; 3 more that only the pin refuses: "own licence" split across 2 paragraphs, a template
+    exception added as the aria-label of an existing link, and a soft hyphen added inside an existing word; 5 more
+    that only the pin refuses, each made in the licence page as the copied generator writes it, after it validates
+    the page: the hidden attribute added to the main element, the main element's id changed, a declaration added, a
+    CDATA section that hides text added, and the wrap element's tags written as text; and 1 that only the reading of
+    attribute values refuses: a template exception put in the card image's alt text in site-src/site.json, which the
+    head's attributes alone hold. Each flip that changes the page's main text must fail the pin. It counts as 1
     case."""
+    # The template clause as main's site-src/pages/license.html line 6 holds it, whole, less the full stop that ends
+    # the sentence.
     clause = ("; the shared site template is not: its licence and its attribution notices travel with its files, "
               'served at <a href="{{base}}assets/baseline/LICENSE">assets/baseline/LICENSE</a> and '
-              '<a href="{{base}}assets/baseline/NOTICE.md">assets/baseline/NOTICE.md</a>.')
+              '<a href="{{base}}assets/baseline/NOTICE.md">assets/baseline/NOTICE.md</a>')
     # The second item of the Parts list on main's site-src/pages/license.html line 9, whole, as the change removed it,
     # with the first term of LICENCE_ABSENT split as that constant splits it.
     item = ('<li>The shared site template files under <code>assets/baseline/</code>: ' 'CC' '0 1.0 Universal (<a '
@@ -3607,18 +3938,77 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
             'LinkedIn, and ORCID marks, which are their owners&rsquo; trademarks, used under their owners&rsquo; '
             'terms; and the project names that the logos carry and the projects&rsquo; domain names, the '
             'projects&rsquo; own names and marks, which ' 'CC' '0 1.0 does not license.</li>')
+    page_source = "site-src/pages/license.html"
+    scope = ", Version 2.0. Read "
+    summary = '<p class="lbl sec">In plain language</p>'
+    link = ' <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener noreferrer">'
+    opens = '<span class="vh"> (opens in a new tab)</span></a>'
+    pin, held = LICENCE_PIN_RULE, LICENCE_CLAUSE_RULE
+    card = '"card_image_alt": "CleanLanguage.ai: Precise, direct, natural AI writing.'
+    output = '        outputs[name] = document.encode("utf-8")'
+
+    def paragraph(name: str, added: str, expected: tuple[str, ...]) -> tuple:
+        return (name, page_source, summary, added + "\n" + summary, expected)
+
+    def written(name: str, *edits: tuple[str, str]) -> tuple:
+        # The licence page changed as the copied generator writes it, after validate() has read it.
+        changed = "document" + "".join(f".replace({old!r}, {new!r}, 1)" for old, new in edits)
+        return (name, "tools/build-site.py", output,
+                f'        outputs[name] = ({changed} if page["id"] == "license" else document).encode("utf-8")', (pin,))
+
     flips = [
         ("1 capital restored in the signature", "tools/build-site.py", "'jeff<span", "'Jeff<span",
-         "the footer signature"),
-        ("main's template item restored whole", "site-src/pages/license.html", "</li></ul>", "</li>" + item + "</ul>",
-         "the licence page holds " "CC" "0, The shared site template files"),
-        ("the first term of LICENCE_ABSENT added", "site-src/pages/license.html", ": Apache License 2.0 (",
-         ": Apache License 2.0 or " "CC" "0 1.0 (", "the licence page holds " "CC" "0"),
-        ("the second term of LICENCE_ABSENT added", "site-src/pages/license.html", ": Apache License 2.0 (",
-         ": Apache License 2.0 or " "public " "domain (", "the licence page holds " "public " "domain"),
-        ("the 17 callout bytes restored", "site-src/pages/license.html", "for software, and ",
-         "for software, and " + "public " "domain or ", "the owner's callout sentence"),
-        ("the template clause removed", "site-src/pages/license.html", clause, ".", "excepts the shared site template"),
+         ("the footer signature",)),
+        ("main's template item restored whole", page_source, "</li></ul>", "</li>" + item + "</ul>",
+         ("the licence page holds " "CC" "0, The shared site template files", pin)),
+        ("the first term of LICENCE_ABSENT added", page_source, " under the same licence.</p>",
+         " under the same licence or " "CC" "0 1.0.</p>", ("the licence page holds " "CC" "0", pin)),
+        ("the second term of LICENCE_ABSENT added", page_source, " under the same licence.</p>",
+         " under the same licence or " "public " "domain.</p>", ("the licence page holds " "public " "domain", pin)),
+        ("the 17 callout bytes restored", page_source, "for software, and ",
+         "for software, and " + "public " "domain or ", ("the owner's callout sentence", pin)),
+        ("main's template clause restored", page_source, scope, ", Version 2.0" + clause + ". Read ", (held, pin)),
+        ("a template exception worded otherwise", page_source, scope,
+         ", Version 2.0, apart from the Template files, which keep their own licence. Read ", (held, pin)),
+        ("a template exception that only links its licence file", page_source, scope,
+         ', Version 2.0, apart from the files that <a href="{{base}}assets/baseline/LICENSE">their own licence</a> '
+         "covers. Read ", (held, pin)),
+        paragraph("a template exception that names the template's folder",
+                  "<p>The files under <code>assets/baseline/</code> keep the terms that come with them.</p>",
+                  (held, pin)),
+        paragraph("a template exception that names the template as the baseline",
+                  "<p>The shared baseline files keep the terms that come with them.</p>", (held, pin)),
+        paragraph("a template exception for the site design files that keep their terms",
+                  "<p>The site design files keep the terms that come with them.</p>", (pin,)),
+        paragraph("a template exception for files licensed separately",
+                  "<p>The site design files are licensed separately.</p>", (pin,)),
+        paragraph("a template exception in an image's alt text",
+                  '<p><img src="{{base}}assets/baseline/logos/cleanlanguage.svg" alt="The site design files are '
+                  'licensed separately"></p>', (pin,)),
+        ("a template exception that puts the site design under another licence", page_source, scope,
+         ", Version 2.0, except the site design, which is under the MIT License. Read ", (pin,)),
+        paragraph("a template exception with a soft hyphen inside the word template",
+                  "<p>The shared site tem&shy;plate files keep the terms that come with them.</p>", (pin,)),
+        paragraph("own licence split by a link with attributes",
+                  "<p>The shared files keep their own" + link + "licence" + opens + ".</p>", (held, pin)),
+        paragraph("not covered split by a link with attributes",
+                  "<p>The shared files are not" + link + "covered" + opens + " here.</p>", (held, pin)),
+        paragraph("own licence split across 2 paragraphs", "<p>The shared files keep their own</p><p>licence.</p>",
+                  (pin,)),
+        ("a template exception in the aria-label of an existing link", page_source, link[1:],
+         link[1:-1] + ' aria-label="The site design files are licensed separately">', (pin,)),
+        ("a soft hyphen inside a word of the page", page_source, "this page summarizes it.",
+         "this page summa&shy;rizes it.", (pin,)),
+        written("the hidden attribute added to the main element",
+                ('<main id="main-content">', '<main id="main-content" hidden>')),
+        written("the main element's id changed", ('<main id="main-content">', '<main id="content">')),
+        written("a declaration added", (", Version 2.0. Read ", ", Version 2.0.<!DOCTYPE html> Read ")),
+        written("a CDATA section that hides text added",
+                (", Version 2.0. Read ", ", Version 2.0.<![CDATA[ x > <span hidden> ]]> Read ")),
+        written("the wrap element's tags written as text", ('<div class="wrap">', '&lt;div class="wrap"&gt;'),
+                ("</div>\n</main>", "&lt;/div&gt;\n</main>")),
+        ("a template exception only in the card image's alt text", "site-src/site.json", card,
+         card + ' Its site design files are not covered by its licence.', (held,)),
     ]
     for name, relative, old, new, expected in [(None, None, None, None, None)] + flips:
         with tempfile.TemporaryDirectory() as scratch:
@@ -3635,8 +4025,9 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
                 failures += [f"licence page: {problem}" for problem in problems]
             elif any(problem.startswith(LICENCE_BUILD) for problem in problems):
                 failures.append(f"licence page, flip '{name}': {problems[0]}")
-            elif not any(expected in problem for problem in problems):
-                failures.append(f"licence page, flip '{name}': no failure naming {expected!r}")
+            else:
+                failures += [f"licence page, flip '{name}': no failure naming {part!r}" for part in expected
+                             if not any(part in problem for problem in problems)]
     return 1
 
 
