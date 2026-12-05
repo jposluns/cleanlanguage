@@ -1,0 +1,18 @@
+Add a lexical Bash guard for 4 helper conventions (#308)
+
+Add .claude/hooks/helper_conventions_guard.py, a PreToolUse guard for 4
+helper conventions: dispatch capture read, pristine execution, bundles
+Bash write and console diff. Register it for Bash in
+.claude/settings.json.
+
+Add tools/test-helper-conventions-guard.py, the suite of the guard. The
+guard's docstring and a new paragraph of .aiqt/config.md each hold the
+section that the suite generates from its case labels; that generated
+section is the account of what the guard denies and of its known
+residuals.
+
+Wire the suite into tools/run_all_checks.sh and
+.github/workflows/orchestration-registry.yml, re-record the
+run_all_checks.sh digest in tools/test-run-all-checks.py, add the guard
+and the suite to SCANNED in tools/test-no-qa-labels.py, and add this
+text as .github/squash/308.txt.

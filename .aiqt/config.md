@@ -347,6 +347,221 @@ declares no `mode` record, `orch_ask_guard` allows every question and, when it c
 repository and read a usable registry, tries to append a fail-open audit event, an append that is
 best effort.
 
+The PreToolUse hook `.claude/hooks/helper_conventions_guard.py` is registered in
+`.claude/settings.json` for the Bash matcher with `python3 -I` and a timeout of 10 seconds. It is a
+Bash guard for 4 helper conventions: dispatch capture read, pristine execution, bundles Bash write
+and console diff. The check is best-effort and lexical, so it over-denies and under-denies. The case
+labels of `tools/test-helper-conventions-guard.py` are the authority for what the guard denies and
+allows; the generated section below is rendered from them.
+
+Residual classes, with the categories left open: the under-deny classes include the expansion,
+name-or-position, unlisted-word, option-spelling, script-content and non-Bash-tool under-denies; the
+over-deny classes include the capture-shaped-word, unrun-pristine-word, bundles-text, console-diff,
+textual-path and option-shaped-word over-denies; the scope-limit classes include a diff shown by a
+later command, sessions, checkouts and worker families outside this registration, in-session
+helpers, edits of the guard or its registration, untracked or user settings files, hook start, exit
+and output failures, and the hook timeout.
+
+`dist/` is ignored by `.gitignore`, so the bundles folder exists only in a working checkout, and the
+guard matches its path as text. The suite runs in `tools/run_all_checks.sh` and the
+orchestration-registry workflow.
+
+<!-- generated from the case labels of tools/test-helper-conventions-guard.py: start -->
+
+Denied cases, by form (case number: description):
+
+Form 1, dispatch capture read:
+
+- 4: a grep of a capture file
+- 5: a grep with a quoted pattern of a second capture file
+- 6: a shell body with clustered options reads a capture file with head
+- 7: a shell body after separate option words reads a capture file with head
+- 8: a shell body with clustered options greps a capture file
+- 18: a grep of a capture file behind the stdbuf wrapper
+- 19: a grep of a capture file behind nice with an attached number
+- 20: a grep of a capture file behind nice with a dash number
+- 21: an env body with clustered options holds a cat of a capture file
+- 22: a cat of a capture file behind env with a bare dash
+- 23: capture-shaped-word over-deny: a command -v lookup of a cat word and a capture path
+- 24: a head of a capture file with a line count
+- 25: a grep reads its patterns from a capture file
+- 26: a grep with a capture file before its other operands
+- 27: capture-shaped-word over-deny: a cat of a capture file with an option cat rejects
+- 28: a grep of a capture file with an abbreviated long option
+- 29: a grep with an expanded pattern of a capture file
+- 30: a head with an expanded count of a capture file
+- 31: a cat of a capture file inside a process substitution
+- 32: a cat of a capture path with a doubled slash and a dot segment
+- 33: a grep of a capture file whose name holds an expansion
+- 34: a cat of capture files named by a glob
+- 50: capture-shaped-word over-deny: a feed from a capture path with an expansion
+- 85: capture-shaped-word over-deny: a find for capture names piped into a count
+- 86: capture-shaped-word over-deny: a count of a capture file name in notes
+- 122: a grep of a capture file that does not exist
+- 127: capture-shaped-word over-deny: a capture read in a here-document body
+- 228: a cat of a capture file through an input redirect, piped into grep
+- 229: a feed joined by a separator to a cat of a capture file
+- 230: a feed from a capture path that holds a quote
+
+Form 2, pristine execution:
+
+- 1: an interpreter with option words runs a script on a pristine path
+- 9: a shell body with clustered options runs a pristine script
+- 10: a login shell body runs a pristine script with an interpreter
+- 11: a zsh body with clustered options runs a pristine script
+- 35: an interpreter with a clustered value option and its value runs a pristine script
+- 36: an interpreter with a value option and its value runs a pristine script
+- 37: a shell with a plus option word runs a pristine script
+- 38: a shell with a plus option and its value runs a pristine script
+- 39: an interpreter runs a pristine path whose file name is an expansion
+- 40: a pristine script by a relative path as the command word
+- 87: unrun-pristine-word over-deny: a shell syntax check of a pristine script
+- 123: an interpreter runs a pristine script that does not exist
+- 130: a shell with a plus option word with an expansion runs a pristine script
+- 154: unrun-pristine-word over-deny: an interpreter body copies a pristine file out
+- 155: unrun-pristine-word over-deny: a grep pattern with a separator and a pristine path
+- 156: unrun-pristine-word over-deny: an echo of a parenthesized pristine path
+- 157: unrun-pristine-word over-deny: a count grep for a quoted pristine path
+- 162: unrun-pristine-word over-deny: a node require of a pristine path read as a package name
+- 163: an interpreter runs a script in a pristine folder below another folder
+- 169: unrun-pristine-word over-deny: a pristine path taken as the value of a -W option
+- 170: unrun-pristine-word over-deny: -W takes -W as its value, so x runs with a pristine argument
+- 179: an interpreter runs a script in a pristine folder below an assignment-shaped folder
+- 182: unrun-pristine-word over-deny: a pristine script in a branch that does not run
+- 183: unrun-pristine-word over-deny: a pristine script in a function body
+- 184: unrun-pristine-word over-deny: a pristine path in an array assignment
+- 185: unrun-pristine-word over-deny: a pristine word in an arithmetic expansion
+- 186: unrun-pristine-word over-deny: a pristine script in a comment
+- 187: unrun-pristine-word over-deny: a pristine script after a non-assignment
+- 188: textual-path over-deny: a path that leaves pristine by a parent step
+- 190: option-shaped-word over-deny: a plus-signed assignment-shaped path
+- 191: option-shaped-word over-deny: a dash-signed assignment-shaped command word
+- 192: option-shaped-word over-deny: an option-shaped name with U+00BC
+- 193: unrun-pristine-word over-deny: a quoted pristine path after a space
+- 194: unrun-pristine-word over-deny: a quoted pristine path after a dot slash
+- 200: option-shaped-word over-deny: a shell body with a dot slash option path
+
+Form 3, bundles Bash write:
+
+- 3: an interpreter body writes a bundles file with a write token
+- 14: a shell body redirects output into the bundles folder
+- 15: an interpreter with a clustered body option writes a bundles file
+- 16: a perl body opens a bundles file for writing
+- 17: an awk program prints into a bundles file
+- 46: a redirect into a bundles file whose name holds an expansion
+- 47: a tee that appends to a bundles file
+- 48: an in-place sed edit of a bundles file
+- 90: bundles-text over-deny: a grep of a bundles file for a write token, then python3 -V
+- 91: bundles-text over-deny: a quoted redirect into a bundles path in an echo
+- 117: a diff redirected into a bundles file
+- 124: a redirect into a bundles file that does not exist
+- 142: bundles-text over-deny: a perl read of a bundles file, an option with i
+- 143: bundles-text over-deny: a case-blind grep of the bundles folder for perl
+- 164: bundles-text over-deny: a grep of a bundles file for the word tee
+- 165: bundles-text over-deny: an echo of awk, a write token and a bundles path
+- 201: a redirect into a bundles path with a doubled slash
+- 226: a redirect and a tab before a bundles path
+- 241: bundles-text over-deny: a perl -i option with U+00E9 and a bundles file as its program
+- 242: a redirect inside a word before a bundles path
+- 243: a clobber redirect with a space before a bundles path
+
+Form 4, console diff:
+
+- 2: a unified diff of 2 files with no redirect
+- 12: a shell body with clustered options runs a console diff
+- 13: a login shell body runs a console diff
+- 41: a console diff of 2 process substitutions
+- 42: a console diff of a pristine file and a work file named by expansions
+- 43: a console diff of 2 files named by expansions
+- 44: a diff piped into a pager
+- 45: a diff behind the timeout wrapper with a duration
+- 88: console-diff over-deny: a diff piped into a line count
+- 89: a diff that an exemption allows, then a console diff in a later segment
+- 103: a diff with stderr joined to stdout
+- 104: a diff with only stderr redirected to a file
+- 105: a diff in the background
+- 106: a diff redirected to standard output in the dev folder
+- 107: a diff redirected with no space to standard output in the dev folder
+- 108: a diff redirected to a quoted standard output path
+- 109: a diff redirected with the clobber redirect to standard output
+- 110: a diff appended to standard output
+- 111: a diff redirected through descriptor 1 to the terminal
+- 112: a diff redirected with the both-streams redirect to stderr
+- 113: a diff appended with the both-streams append to stderr
+- 114: console-diff over-deny: a diff redirected to the null device
+- 115: a diff redirected to its own standard output in the proc folder
+- 119: a standalone diff of 2 files in a folder
+- 120: a standalone diff of a glob of files and a file
+- 125: a console diff of the null device with itself
+- 139: console-diff over-deny: a quoted diff phrase in a count grep
+- 171: a long run of value options, then a console diff, in the time bound
+- 172: console-diff over-deny: a brief diff with a long q cluster and a digit, in the time bound
+- 175: console-diff over-deny: a run of redirect signs that bash rejects, in the time bound
+- 176: console-diff over-deny: a grep pattern with a separator and a diff phrase
+- 181: console-diff over-deny: a diff with a descriptor duplication to a file
+- 189: textual-path over-deny: a diff to a dev path that leaves dev by a parent step
+- 196: console-diff over-deny: a quoted diff phrase after spaces in a count grep
+- 197: console-diff over-deny: a diff behind env in a branch that does not run
+- 198: console-diff over-deny: a diff to the null device by a doubled slash
+- 199: console-diff over-deny: a diff to the null device by a dot segment
+- 213: console-diff over-deny: a diff option with U+00E9 before q, which diff rejects
+- 214: console-diff over-deny: a diff option with U+00E9 after q, which diff rejects
+- 225: console-diff over-deny: a command word with U+00E9 before its =, so no diff runs
+- 232: a console diff of a file whose name holds U+00A0 before -q
+- 233: a console diff of a file whose name holds U+3000 before -q
+- 234: a console diff of a file whose name holds U+000B before -q
+- 235: a console diff of a file named a, a Python whitespace but space, tab or newline, then -q
+
+Payload and length-bound denies:
+
+- 131: a payload that is not JSON
+- 132: a payload that is a JSON array
+- 133: a payload whose tool name is a number
+- 134: a Bash payload with no command
+- 236: a Bash payload that holds a bare NaN
+- 237: a Bash payload that holds a bare Infinity
+- 238: a Bash payload that holds a bare negative Infinity
+- 245: a command text 1 character over the length bound
+
+Known residuals, the cases labelled KNOWN_RESIDUAL (case number: description):
+
+- 92: expansion under-deny: a grep of a capture file named only by an expansion
+- 93: expansion under-deny: an interpreter runs a pristine script by an expansion
+- 94: name-or-position under-deny: a cat of a dispatch- file whose name has no .out
+- 95: name-or-position under-deny: an interpreter runs a pristine module
+- 96: unlisted-word under-deny: a copy into the bundles folder
+- 97: option-spelling under-deny: a diff behind timeout with a valued option
+- 128: unlisted-word under-deny: a tail of a capture file from its first line
+- 129: unlisted-word under-deny: a tail of a capture file
+- 135: non-Bash-tool under-deny: a Read call on a capture file
+- 140: name-or-position under-deny: a script by a relative name after cd
+- 141: name-or-position under-deny: a bundles write by a relative path after cd
+- 144: option-spelling under-deny: a diff behind timeout with its verbose option
+- 145: option-spelling under-deny: a diff behind env with its verbose option
+- 146: option-spelling under-deny: a diff with a redirect sign in a quoted operand
+- 147: option-spelling under-deny: a diff with descriptor 0 redirected to a file
+- 148: option-spelling under-deny: a diff with descriptor 10 redirected to a file
+- 149: option-spelling under-deny: a diff redirected into a process substitution
+- 150: option-spelling under-deny: a diff with a read-write redirect
+- 151: option-spelling under-deny: a diff with a named descriptor redirect
+- 152: option-spelling under-deny: a diff with an escaped redirect sign
+- 153: option-spelling under-deny: a diff with a brief option in a quoted operand
+- 166: expansion under-deny: a diff whose command word is escaped
+- 167: expansion under-deny: a diff whose command word is quoted
+- 168: expansion under-deny: a grep of a capture file with a quoted name part
+- 239: option-spelling under-deny: a diff to a file, then stdout joined to stderr
+- 240: name-or-position under-deny: a diff word joined to an input redirect
+- 246: scope limit: a diff saved to a file, then printed by a second command
+- 247: scope limit: an in-place sed edit of the guard file
+- 248: scope limit: a redirect that replaces the settings file
+- 249: unlisted-word under-deny: an unlisted interpreter runs a pristine script
+- 250: unlisted-word under-deny: a diff behind an unlisted wrapper
+- 251: unlisted-word under-deny: an interpreter renames a file into bundles
+- 252: script-content under-deny: a shell runs a work script whose actions the text does not show
+- 253: scope limit: a redirect that replaces an untracked settings file
+
+<!-- generated from the case labels: end -->
+
 One caution: a malformed (`bad`) registry is fail-safe for the write path (`companion_stores`
 empties, so cross-repository writes deny), but the scope-gated guards do not react to it
 uniformly. `orch_stop_guard` fails open with a warning; `orch_dispatch_ledger` silently allows
