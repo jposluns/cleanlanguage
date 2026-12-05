@@ -46,7 +46,7 @@ spec.loader.exec_module(srd)
 HEAD = "# Clean Language\n\n"
 VERSION = "Version: 1.0.15  \n"
 RELEASED = "Released: 2026-11-15  \n"
-TAIL = "Author: Jeff Posluns  \nLicence: CC BY-SA 4.0\n\nBody text.\n"
+TAIL = "Author: Jeff Posluns  \nLicence: Apache-2.0\n\nBody text.\n"
 VALID = HEAD + VERSION + RELEASED + TAIL
 
 # Stale copies of the key that the duplicate rule must still see.
@@ -291,6 +291,14 @@ class ExtractorCliTest(unittest.TestCase):
 
     def test_absent_line_exits_3(self):
         self.assertRejects(HEAD + VERSION + TAIL, "no Released: line found", 3)
+
+    def test_tail_carries_the_skill_licence_line(self):
+        # TAIL copies the licence line of the real SKILL.md, less the URL in
+        # parentheses that ends it, so it follows a change to the licence.
+        skill = [line for line in SKILL.read_text(encoding="utf-8").splitlines() if line.startswith("Licence: ")]
+        self.assertEqual(len(skill), 1, skill)
+        self.assertEqual([line for line in TAIL.splitlines() if line.startswith("Licence: ")],
+                         [skill[0].split(" (", 1)[0]])
 
     def test_real_skill_at_or_below_baseline_reads_absent_or_valid(self):
         # The real SKILL.md is either the undated baseline (exit 3) or a dated
