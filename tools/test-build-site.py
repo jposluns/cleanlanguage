@@ -3550,39 +3550,53 @@ LICENCE_CALLOUT = (
     '<div class="callout"><p>Jeff Posluns prefers to publish openly and releases each project under the licence '
     'that best fits it: open source licences for software,'
     ' and Creative Commons licences for documentation and content.</p>'
-    '<p>This project&rsquo;s licences and terms are the Apache License 2.0 and the SIL Open Font License 1.1; what '
+    "<p>This project's licences and terms are the Apache License 2.0 and the SIL Open Font License 1.1; what "
     'each covers, its exceptions and the third-party components are set out below.</p></div>'
 )
-# The owner's licence page standard opens the page with the callout: in the built page it comes directly after the
-# fixed title, the h1 Licence, and the rail that the generator writes at <!--rail-->, before every other part of the
-# page.
-LICENCE_FIRST = re.compile(r'<h1>Licence</h1>\n<div class="rail">[^\n]*</div>\n' + re.escape(LICENCE_CALLOUT))
+# The owner's licence page standard opens the page with the fixed title and then the callout, byte for byte and with
+# plain apostrophes (its rule 15): in the built page the content block inside the main element starts with the h1
+# Licence, with no label before it and no rail between it and the callout.
+LICENCE_FIRST = re.compile(r'<main id="main-content">\n<div class="wrap"><div class="doc"><h1>Licence</h1>\n'
+                           + re.escape(LICENCE_CALLOUT))
 # The sections of the owner's licence page library that the page carries after the callout, as the built page writes
-# the start of each, in the library's page order: the project with its exceptions, the 2 vendored components in the
-# order of their names, the shared site template, the fonts, the marks, then the licence sections in first-use order.
+# each or its start, in the library's page order: the shared site template, the fonts in the standard form, the marks,
+# then the licence sections in the standard form, in first-use order. The project, AIQT Guardrails and Inter sections
+# are withheld: the library has no name register row for Inter, the machine-readable licence field of .aiqt/pin.toml
+# differs from NOTICE.md with no resolution record, and its cascade rule withholds the project section with them. The
+# page then measures 47 words outside the callout, inside the cap of 80, so no compact form applies.
 LICENCE_SECTIONS = (
-    "<p>This project, Clean Language, is licensed under Apache-2.0, except the parts below.</p>",
-    "<p>AIQT Guardrails, vendored, is licensed under Apache-2.0.</p>",
-    "<p>Inter, vendored, is licensed under OFL-1.1.</p>",
     '<p>The shared site template is licensed under Apache-2.0, except the parts <a href="/assets/baseline/NOTICE.md">'
     "Notice</a> lists.</p>",
-    "<p>The fonts are licensed under OFL-1.1 (<a ",
-    '<p><a href="/assets/baseline/marks/NOTICE.md">The marks</a> are their owners&rsquo; trademarks.</p>',
-    '<p><a href="https://www.apache.org/licenses/LICENSE-2.0" ',
-    '<p><a href="https://openfontlicense.org/open-font-license-official-text/" ',
+    '<p>The fonts <a href="/assets/baseline/fonts/newsreader-LICENSE.txt">Newsreader</a>, ',
+    " are licensed under OFL-1.1.</p>",
+    "<p><a href=\"/assets/baseline/marks/NOTICE.md\">The marks</a> are their owners' trademarks.</p>",
+    '<p>Apache-2.0: <a href="https://www.apache.org/licenses/LICENSE-2.0" ',
+    '<p>OFL-1.1: <a href="https://openfontlicense.org/open-font-license-official-text/" ',
 )
+# The end of the last licence section, then the end of the content block and of the main element: the library's page
+# holds nothing after its licence sections.
+LICENCE_TAIL = ('target="_blank" rel="noopener noreferrer">SIL Open Font License 1.1<span class="vh"> (opens in a new '
+                'tab)</span></a>.</p></div></div>\n</main>\n')
 # The neutral head of the library: the licence page's description states no licence.
 LICENCE_DESCRIPTION = '<meta name="description" content="Licence information for CleanLanguage.ai.">'
-# The pin of the whole served licence page: the sha256 of site/license/index.html, the page under the Apache License,
-# Version 2.0, as committed and as the copied generator builds it, with nothing normalized, so any change to the page
-# fails until the pin is updated on purpose. To update it: read the whole page, confirm that it carries the owner's
-# licence page library sections in their order and that each states only what the repository's notices state, replace
-# the digest in the same commit as the change, and name the update in the pull request description.
-LICENCE_PAGE_SHA256 = "303127447ac35758b3ed79f9abb38cccdb38167bf0bd0094ad8309dd2f559c74"
+# The members of the licence page's structured data, in order: the library's neutral head (name, url and description),
+# and author, which tools/check-page-metadata.py requires on every page's primary entity.
+LICENCE_LD_MEMBERS = ["@context", "@type", "name", "url", "description", "author"]
+# The licence page's modified date, the day its text last changed.
+LICENCE_MODIFIED = '<meta property="article:modified_time" content="2026-12-05">'
+# The pin of the whole served licence page: the sha256 of site/license/index.html, as committed and as the copied
+# generator builds it, with nothing normalized, so any change to the page fails until the pin is updated on purpose.
+# To update it: read the whole page, confirm that it carries the owner's licence page library sections in their order
+# and that each states only what the repository's notices state, replace the digest in the same commit as the change,
+# and name the update in the pull request description.
+LICENCE_PAGE_SHA256 = "2bfcf6fca141d74afcc469a2ca7c3109a06feffdadb33f704c0ca6c5e11b61a7"
 # The terms the page must not hold: the shared site template's earlier terms, main's template item, the license member
-# of the structured data (the library's head carries no licence claim) and the heading of the summary that the library
-# replaces (it restates no licence in its own words).
-LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files", '"license":', "What you may do")
+# of the structured data (the library's head carries no licence claim), the heading of the summary that the library
+# replaces (it restates no licence in its own words), the 3 withheld sections, the typographic apostrophe (the
+# library's sentences use the plain one), and the rail and the Next block, which the library's page does not hold.
+LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files", '"license":', "What you may do",
+                  "This project, Clean Language", "AIQT Guardrails, vendored", "Inter, vendored", "&rsquo;",
+                  'class="rail', 'class="next')
 LICENCE_BUILD = "the build of the copied generator"
 
 
@@ -3615,7 +3629,7 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
         problems.append("the licence page does not hold the owner's callout sentence")
     elif not LICENCE_FIRST.search(page):
         problems.append("the owner's callout is not the first content of the licence page, directly after the fixed "
-                        "title <h1>Licence</h1> and the rail")
+                        "title <h1>Licence</h1> at the start of the main element's content block")
     else:
         at = page.find(LICENCE_CALLOUT) + len(LICENCE_CALLOUT)
         for section in LICENCE_SECTIONS:
@@ -3625,9 +3639,19 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
                                 f"{section[:60]!r} on")
                 break
             at = found + len(section)
+        else:
+            if not page[at:].startswith(LICENCE_TAIL):
+                problems.append("the licence page holds more than the library's sections after its last licence "
+                                "section, LICENCE_TAIL")
     if page.count(LICENCE_DESCRIPTION) != 1:
         problems.append("the licence page does not carry the neutral description of the library's head, "
                         "LICENCE_DESCRIPTION")
+    structured = re.search(r'<script type="application/ld\+json">\n(.*?)\n</script>', page, re.S)
+    members = list(json.loads(structured.group(1))) if structured else None
+    if members != LICENCE_LD_MEMBERS:
+        problems.append(f"the licence page's structured data does not carry exactly LICENCE_LD_MEMBERS: {members}")
+    if page.count(LICENCE_MODIFIED) != 1:
+        problems.append("the licence page does not carry its modified date, LICENCE_MODIFIED")
     problems += licence_pin_problems("the built licence page", data)
     held = [term for term in LICENCE_ABSENT if term in page]
     if held:
@@ -3639,18 +3663,23 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     """The footer signature of baseline 1.16.0 and the licence page in the owner's form, which departs from baseline
     1.16.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
     page's signature tile carries the lower-case visible text of the reference markup, with its spans and aria-label;
-    license/index.html holds the owner's callout sentence as the first content of the page, directly after the fixed
-    title and the rail (LICENCE_FIRST), then the library's sections in their order (LICENCE_SECTIONS), carries the
-    neutral description (LICENCE_DESCRIPTION), is byte for byte the pinned page (LICENCE_PAGE_SHA256), and holds none
-    of LICENCE_ABSENT; the served site/license/index.html must be the pinned page as well. Each of 12 flips, made in a
-    fresh scratch root and rebuilt before the assertions, must fail with this case's own message and never with a
-    build error: 1 capital restored in the copied generator's signature; main's template item restored whole in the
-    page source, which must fail naming both of the LICENCE_ABSENT terms it holds, the first and the third; the first
-    term of LICENCE_ABSENT added to the page source; the second term added there, outside the callout; the 17 callout
-    bytes restored; a paragraph placed before the callout; the title restored to the licence's name; the marks
-    section moved before the fonts section; the summary's heading restored; the license member restored in the
-    copied generator; the earlier description restored in site.json; and the Next link reworded, which only the pin
-    refuses. It counts as 1 case."""
+    license/index.html opens the main element's content block with the fixed title and then the owner's callout
+    (LICENCE_FIRST), holds the library's sections in their order (LICENCE_SECTIONS) and nothing after them
+    (LICENCE_TAIL), carries the neutral description (LICENCE_DESCRIPTION), structured data of exactly
+    LICENCE_LD_MEMBERS and the modified date LICENCE_MODIFIED, is byte for byte the pinned page (LICENCE_PAGE_SHA256),
+    and holds none of LICENCE_ABSENT; the served site/license/index.html must be the pinned page as well. Each of 24
+    flips, made in a fresh scratch root and rebuilt before the assertions, must fail with this case's own message and
+    never with a build error: 1 capital restored in the copied generator's signature; main's template item restored
+    whole in the page source, which must fail naming the first and the third of the LICENCE_ABSENT terms it holds; the
+    first term of LICENCE_ABSENT added to the page source; the second term added there, outside the callout; the 17
+    callout bytes restored; a paragraph placed before the callout; the title restored to the licence's name; the label
+    restored above the title; the rail restored after the title; the typographic apostrophe restored in the callout;
+    the marks section moved before the fonts section; the typographic apostrophe restored in the marks section; the
+    compact fonts section restored; the compact licence section restored; the project section, the AIQT Guardrails
+    section and the Inter section each restored; the summary's heading restored; the Next block restored; the license
+    member restored in the copied generator; a date member restored in the copied generator's structured data; the
+    earlier description restored in site.json; the earlier modified date restored in site.json; and the scope link's
+    path reworded, which only the pin refuses. It counts as 1 case."""
     failures += [f"licence page: {problem}" for problem in licence_pin_problems(
         "the served site/license/index.html", (REPO_ROOT / "site" / "license" / "index.html").read_bytes())]
     # The second item of the Parts list on main's site-src/pages/license.html line 9, whole, as the change removed it,
@@ -3665,16 +3694,25 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
             'LinkedIn, and ORCID marks, which are their owners&rsquo; trademarks, used under their owners&rsquo; '
             'terms; and the project names that the logos carry and the projects&rsquo; domain names, the '
             'projects&rsquo; own names and marks, which ' 'CC' '0 1.0 does not license.</li>')
-    # The fonts section and the marks section of the page source, each its whole line.
-    fonts = ('<p>The fonts are licensed under OFL-1.1 (<a href="https://github.com/jposluns/cleanlanguage/tree/main/site/'
-             'assets/baseline/fonts" target="_blank" rel="noopener noreferrer">the font files<span class="vh"> (opens in '
-             'a new tab)</span></a>).</p>')
-    marks = '<p><a href="{{base}}assets/baseline/marks/NOTICE.md">The marks</a> are their owners&rsquo; trademarks.</p>'
+    # The fonts section and the marks section of the page source, each its whole line, and the compact form of the
+    # fonts section that the earlier page carried.
+    fonts = ('<p>The fonts <a href="{{base}}assets/baseline/fonts/newsreader-LICENSE.txt">Newsreader</a>, <a '
+             'href="{{base}}assets/baseline/fonts/public-sans-LICENSE.txt">Public Sans</a>, <a '
+             'href="{{base}}assets/baseline/fonts/jetbrains-mono-LICENSE.txt">JetBrains Mono</a> and <a '
+             'href="{{base}}assets/baseline/fonts/dancing-script-LICENSE.txt">Dancing Script</a> are licensed under '
+             'OFL-1.1.</p>')
+    marks = "<p><a href=\"{{base}}assets/baseline/marks/NOTICE.md\">The marks</a> are their owners' trademarks.</p>"
+    compact_fonts = ('<p>The fonts are licensed under OFL-1.1 (<a href="https://github.com/jposluns/cleanlanguage/tree/'
+                     'main/site/assets/baseline/fonts" target="_blank" rel="noopener noreferrer">the font files<span '
+                     'class="vh"> (opens in a new tab)</span></a>).</p>')
+    # The end of the page source's last line, the end of the last licence section and of the doc block.
+    end = "(opens in a new tab)</span></a>.</p></div>\n"
+    callout_end = "set out below.</p></div>\n"
     flips = [
         ("1 capital restored in the signature", "tools/build-site.py", "'jeff<span", "'Jeff<span",
          "the footer signature"),
-        ("main's template item restored whole", "site-src/pages/license.html", '<div class="next">',
-         "<ul>" + item + '</ul>\n<div class="next">',
+        ("main's template item restored whole", "site-src/pages/license.html", end,
+         "(opens in a new tab)</span></a>.</p>\n<ul>" + item + "</ul></div>\n",
          "the licence page holds " "CC" "0, The shared site template files"),
         ("the first term of LICENCE_ABSENT added", "site-src/pages/license.html", " under Apache-2.0, except the parts",
          " under Apache-2.0 or " "CC" "0 1.0, except the parts", "the licence page holds " "CC" "0"),
@@ -3682,23 +3720,54 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
          " under Apache-2.0 or " "public " "domain, except the parts", "the licence page holds " "public " "domain"),
         ("the 17 callout bytes restored", "site-src/pages/license.html", "for software, and ",
          "for software, and " + "public " "domain or ", "the owner's callout sentence"),
-        ("a paragraph placed before the callout", "site-src/pages/license.html", "<!--rail-->\n",
-         "<!--rail-->\n<p>The licence text governs.</p>\n", "the owner's callout is not the first content"),
+        ("a paragraph placed before the callout", "site-src/pages/license.html", "<h1>Licence</h1>\n",
+         "<h1>Licence</h1>\n<p>The licence text governs.</p>\n", "the owner's callout is not the first content"),
         ("the title restored to the licence's name", "site-src/pages/license.html", "<h1>Licence</h1>",
          "<h1>Apache License, Version 2.0</h1>", "the owner's callout is not the first content"),
+        ("the label restored above the title", "site-src/pages/license.html", '<div class="doc"><h1>',
+         '<div class="doc"><p class="lbl first">Licence</p>\n<h1>', "the owner's callout is not the first content"),
+        ("the rail restored after the title", "site-src/pages/license.html", "<h1>Licence</h1>\n",
+         "<h1>Licence</h1>\n<!--rail-->\n", "the owner's callout is not the first content"),
+        ("the typographic apostrophe restored in the callout", "site-src/pages/license.html", "This project's",
+         "This project&rsquo;s", "the owner's callout sentence"),
         ("the marks section moved before the fonts section", "site-src/pages/license.html", fonts + "\n" + marks,
          marks + "\n" + fonts, "the library's sections in their order"),
-        ("the summary's heading restored", "site-src/pages/license.html", '<div class="next">',
-         '<h2 id="summary">What you may do</h2>\n<div class="next">', "the licence page holds What you may do"),
+        ("the typographic apostrophe restored in the marks section", "site-src/pages/license.html",
+         "owners' trademarks", "owners&rsquo; trademarks", "the library's sections in their order"),
+        ("the compact fonts section restored", "site-src/pages/license.html", fonts, compact_fonts,
+         "the library's sections in their order"),
+        ("the compact licence section restored", "site-src/pages/license.html", "<p>Apache-2.0: <a ", "<p><a ",
+         "the library's sections in their order"),
+        ("the project section restored", "site-src/pages/license.html", callout_end,
+         callout_end + "<p>This project, Clean Language, is licensed under Apache-2.0, except the parts below.</p>\n",
+         "the licence page holds This project, Clean Language"),
+        ("the AIQT Guardrails section restored", "site-src/pages/license.html", callout_end,
+         callout_end + "<p>AIQT Guardrails, vendored, is licensed under Apache-2.0.</p>\n",
+         "the licence page holds AIQT Guardrails, vendored"),
+        ("the Inter section restored", "site-src/pages/license.html", callout_end,
+         callout_end + "<p>Inter, vendored, is licensed under OFL-1.1.</p>\n", "the licence page holds Inter, vendored"),
+        ("the summary's heading restored", "site-src/pages/license.html", end,
+         '(opens in a new tab)</span></a>.</p>\n<h2 id="summary">What you may do</h2></div>\n',
+         "the licence page holds What you may do"),
+        ("the Next block restored", "site-src/pages/license.html", end,
+         '(opens in a new tab)</span></a>.</p>\n<div class="next"><p class="lbl">Next</p><a class="start" '
+         'href="{{base}}">Home <span class="arrow" aria-hidden="true">&rarr;</span></a></div></div>\n',
+         "more than the library's sections after its last licence section"),
         ("the license member restored in the copied generator", "tools/build-site.py",
-         '    if page["id"] == "license":\n        del entity["license"]\n', "",
-         'the licence page holds "license":'),
+         '    if page["id"] == "license":\n        entity = {key: entity[key] for key in ("@context", "@type", "name", '
+         '"url", "description", "author")}\n', "", 'the licence page holds "license":'),
+        ("a date member restored in the copied generator's structured data", "tools/build-site.py",
+         '"description", "author")}', '"description", "dateModified", "author")}',
+         "structured data does not carry exactly LICENCE_LD_MEMBERS"),
         ("the earlier description restored in site.json", "site-src/site.json",
          '"description": "Licence information for CleanLanguage.ai."',
          '"description": "The licence of Clean Language and the cleanlanguage.ai site, the Apache License 2.0, '
          'summarized in plain language."', "the neutral description"),
-        ("the Next link reworded", "site-src/pages/license.html", ">Home <span", ">Home page <span",
-         "is not the pinned page"),
+        ("the earlier modified date restored in site.json", "site-src/site.json",
+         '"source": "license.html", "scripts": ["copy.js"], "modified": "2026-12-05"',
+         '"source": "license.html", "scripts": ["copy.js"], "modified": "2026-12-02"', "its modified date"),
+        ("the scope link's path reworded", "site-src/pages/license.html", "<code>assets/baseline/</code>",
+         "<code>assets/baseline</code>", "is not the pinned page"),
     ]
     for name, relative, old, new, expected in [(None, None, None, None, None)] + flips:
         with tempfile.TemporaryDirectory() as scratch:
