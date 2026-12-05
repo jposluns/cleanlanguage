@@ -1,0 +1,80 @@
+Make the wf_shape comment the one statement of the shape check (#320)
+
+tools/test-ci-status.sh checks the shape of the 4 workflows whose jobs
+tools/ci-status.py insists on. That check was stated, in whole or in
+part, in 6 files: the comment above wf_shape, 2 passages of the
+docstring of tools/ci-status.py, and a comment block in each of the 4
+workflows. The copies had drifted: the residual reads "for later
+steps" in 4 of them and "for the steps after them" in the other 2, and
+only 2 copies said that the CI status tests job runs the pull
+request's own copy of the suite.
+
+The comment above wf_shape is now the one statement of the check:
+
+- It gains the facts that other copies held and it lacked: in CI the
+  check runs only in the CI status tests job; that job runs the pull
+  request's own copy of the suite, so a pull request that weakens the
+  check weakens it for itself; and ci-status.py reads a skipped
+  required Actions job as a failure because a workflow that passes
+  the check holds nothing that could skip the job.
+- Each of the 4 workflows replaces its restatement with 1 comment
+  line, the value of WF_POINTER in the suite. ci-status-test.yml keeps
+  its own trigger fact: no paths filter, so the job runs on every pull
+  request and every push to main, and tools/ci-status.sh insists on
+  it. The other 3 workflows keep theirs as before.
+- The docstring of tools/ci-status.py drops both of its passages on
+  the check, one of which stated the rule for the 4-space-indented
+  name: line and the search of the other workflow files, and holds
+  the line PY_POINTER instead. It keeps its own facts: it insists on
+  the CI status tests job, that job runs the pull request's own copy
+  of the suite, and another workflow can name a job in a form that
+  the check does not read.
+
+The suite gains a pointer check. It passes only when the suite holds
+SHAPE_ANCHOR, a line of the wf_shape comment, exactly once, each of
+the 4 workflows holds WF_POINTER exactly once, ci-status.py holds
+PY_POINTER exactly once, and neither those 4 workflows nor
+ci-status.py holds a line with any of the 8 phrases of RESTATED, such
+as allow-list or named_elsewhere, in any letter case. A file that
+grep cannot read fails, even when grep prints a count beside its
+error, and so does a check that names no file. pointer_check and
+restated_check hold the loops; their cases cover a file with the line
+once, twice and not at all, a folder, a path that names nothing,
+several files, no file, a copy of the statement beside the pointer,
+and a grep that prints a count and exits 2.
+tools/test-shell-launch-isolation.py gains 1 exception, for the line
+that gives grep the path of ci-status.py; that line starts no Python.
+
+Residual: a restatement in other words, or in a file that holds no
+pointer, is not caught. .github/workflows/pr-text.yml still names 4
+features of its own workflow that the check refuses.
+
+wf_shape and the code of tools/ci-status.py do not change. No step,
+run line or digest changes, so SCRIPT_SHA256 in
+tools/test-run-all-checks.py keeps its value.
+
+Checks, each run on a copy of the tree:
+
+bash tools/test-ci-status.sh with the new suite and the old
+tools/ci-status.py exits 1 with 2 failures: ci-status.py does not hold
+PY_POINTER (count 0), and 2 of its lines hold a phrase of RESTATED.
+With the whole change it exits 0, prints 1249 ok lines, and ends
+with:
+
+    all ci-status github-actions fail-safe tests pass
+
+The suite exits 1 on each of these 7 mutants: a pointer check that
+passes any count above 0, one whose failure adds nothing to fails, one
+with no guard for an empty list, a tools/ci-status.py without
+PY_POINTER, a suite without SHAPE_ANCHOR, a workflow with a copy of
+the statement beside its pointer, and a grep_count that uses the count
+of a grep that failed. The same 3 changes made to the earlier loop
+pass the earlier pointer check, run alone. A sentence removed from the
+wf_shape comment, other than SHAPE_ANCHOR, still passes: that comment
+is where the statement is meant to change.
+
+Each of these also exits 0 on the changed tree:
+tools/test-shell-launch-isolation.py,
+tools/test-workflow-launch-isolation.py, tools/test-action-pins.py and
+tools/test-run-all-checks.py. tools/check-pr-text.py reports no defect
+in this message or in the description.

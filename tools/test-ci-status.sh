@@ -1853,13 +1853,14 @@ run_err_case "every missing required check is named, in order" \
 # never another shell or a custom shell command, and nothing else, so no env:,
 # if: or continue-on-error: key. So the check refuses anything set in the
 # workflow that could skip the job or its steps, or pass over a failed step. A
-# job skipped by an if:, or by a failed job it needs, concludes skipped, which
-# ci-status.py reads as a failure for a required Actions job, but a step skipped
-# by an if: or allowed to fail leaves the job successful, so such a job would
-# read green without running its checks. The job display name is also the only
-# 4-space-indented name: line, it is a name of REQUIRED_ACTIONS_JOBS as the gate
-# holds it, and named_elsewhere (below) does not find it in another file of the
-# workflow folder. A renamed job, a filter that leaves a commit without the
+# job skipped by an if:, or by a failed job it needs, concludes skipped.
+# ci-status.py reads that as a failure for a required Actions job, because a
+# workflow that passes this check holds nothing that could skip the job. A step
+# skipped by an if: or allowed to fail leaves the job successful, so such a job
+# would read green without running its checks. The job display name is also the
+# only 4-space-indented name: line, it is a name of REQUIRED_ACTIONS_JOBS as the
+# gate holds it, and named_elsewhere (below) does not find it in another file of
+# the workflow folder. A renamed job, a filter that leaves a commit without the
 # check, or any key or line outside that shape fails here, instead of leaving a
 # required check that never registers, so that a commit whose other checks pass
 # reads pending at every reading and never green, or a reading that is green
@@ -1873,9 +1874,10 @@ run_err_case "every missing required check is named, in order" \
 # anything they write for later steps, such as a BASH_ENV line in the GITHUB_ENV
 # file, and what the other jobs of the workflow run, are not checked, so a step
 # changed to do nothing still reads green.
-# This comment is the one statement of the check. Each of the 4 workflows holds
-# the comment line WF_POINTER (below), which points here, and the docstring of
-# ci-status.py points here too; neither restates the check.
+# This comment is the one statement of the check.
+# Each of the 4 workflows holds the line WF_POINTER, and the docstring of
+# ci-status.py the line PY_POINTER, each pointing here, and none of them
+# restates the check; the pointer check below says how the suite holds that.
 # wf_shape FILE JOB: print a word for each shape problem found, nothing if none.
 # A line outside the subset, a file that cannot be read as UTF-8, or a file with
 # no line other than blank lines and comments, ends the check with that one word;
@@ -2244,37 +2246,103 @@ if [ -n "$declared_jobs" ] && [ "$declared_jobs" = "$looped_jobs" ]; then
 else
   printf 'FAIL the shape loop names %s but the gate declares %s\n' "$looped_jobs" "$declared_jobs"; fails=$((fails + 1))
 fi
-# WF_POINTER: the comment line that each workflow of the shape loop holds
-# exactly once, in place of a statement of the check, which the comment above
-# wf_shape gives. A workflow that holds it no times or more than once, or that
-# grep cannot read, fails here, and so does a shape loop that names no
-# workflow, so a workflow cannot drop the pointer or gain a second copy unseen.
+# The pointer check. The comment above wf_shape is the one statement of the
+# shape check. This suite holds its line SHAPE_ANCHOR exactly once, so that a
+# pointer cannot name a statement that is gone. Each workflow of the shape loop
+# holds the comment line WF_POINTER exactly once, and ci-status.py holds the
+# docstring line PY_POINTER exactly once. No line of those 4 workflows and of
+# ci-status.py holds a phrase of RESTATED, in any letter case: each phrase names
+# a part of the statement of the check that the copies those files held before
+# restated, and no pointer needs one, so a copy put back beside a pointer fails
+# here. A file that grep cannot read fails, and so does a list that names no
+# file, such as a shape loop that names no workflow. Residual: a restatement in
+# other words, or in a file that holds no pointer, is not caught.
 WF_POINTER='# tools/test-ci-status.sh checks the shape of this workflow, as its wf_shape comment states.'
-# pointer_lines FILE: print how many lines of FILE are exactly WF_POINTER, or
+PY_POINTER='The comment on its wf_shape function states that check, and nothing here restates it.'
+SHAPE_ANCHOR='# This comment is the one statement of the check.'
+RESTATED=('allow-list' 'permissions block' 'on: block' 'continue-on-error' 'named_elsewhere' '4 spaces' '4-space'
+  'docker')
+pointer_gate="${here}/ci-status.py"
+# grep_count FILE ARG...: print the count that grep -c ARG... -- FILE prints,
+# or nothing when grep exits with a status other than 0 or 1, as it does when
+# FILE cannot be read or is a folder, even if grep printed a count, so that a
+# read error never reads as a count.
+grep_count() {
+  local file="$1" count status=0
+  shift
+  count="$(grep -c "$@" -- "$file" 2>/dev/null)" || status=$?
+  case "$status" in 0 | 1) printf '%s' "$count" ;; esac
+}
+# pointer_lines FILE LINE: print how many lines of FILE are exactly LINE, or
 # nothing when grep cannot read FILE, so that only a printed 1 passes.
 pointer_lines() {
-  grep -c -x -F -- "$WF_POINTER" "$1" 2>/dev/null
+  grep_count "$1" -x -F -e "$2"
 }
-if [ "${#shaped_wfs[@]}" -eq 0 ]; then
-  printf 'FAIL the shape loop names no workflow, so no pointer line was read\n'; fails=$((fails + 1))
-fi
-for pointer_wf in "${shaped_wfs[@]}"; do
-  pointer_got="$(pointer_lines "$wf_dir/$pointer_wf")"
-  if [ "$pointer_got" = 1 ]; then
-    printf 'ok   %s holds the pointer to the wf_shape comment exactly once\n' "$pointer_wf"
-  else
-    printf 'FAIL %s does not hold the pointer to the wf_shape comment exactly once (count %s)\n' \
-      "$pointer_wf" "${pointer_got:-unreadable}"
-    fails=$((fails + 1))
+# restated_lines FILE: print how many lines of FILE hold a phrase of RESTATED,
+# in any letter case, or nothing when grep cannot read FILE or RESTATED is
+# empty, so that only a printed 0 passes.
+restated_lines() {
+  local phrase args=()
+  for phrase in "${RESTATED[@]}"; do args+=(-e "$phrase"); done
+  if [ "${#args[@]}" -eq 0 ]; then return 0; fi
+  grep_count "$1" -i -F "${args[@]}"
+}
+# pointer_check NAME LINE FILE...: for each FILE, print an ok line when FILE
+# holds LINE, which is named NAME, exactly once, and otherwise a FAIL line with
+# the count, which adds 1 to fails. With no FILE, print a FAIL line, which adds
+# 1 to fails.
+pointer_check() {
+  local name="$1" line="$2" file got
+  shift 2
+  if [ "$#" -eq 0 ]; then
+    printf 'FAIL no file is named to hold %s, so none was read\n' "$name"; fails=$((fails + 1))
+    return
   fi
-done
-# run_pointer_case NAME WANT [TEXT]: pointer_lines on a file holding TEXT, or on
-# a path that names nothing when TEXT is not given, must print WANT.
+  for file in "$@"; do
+    got="$(pointer_lines "$file" "$line")"
+    if [ "$got" = 1 ]; then
+      printf 'ok   %s holds %s exactly once\n' "${file##*/}" "$name"
+    else
+      printf 'FAIL %s does not hold %s exactly once (count %s)\n' "${file##*/}" "$name" "${got:-unreadable}"
+      fails=$((fails + 1))
+    fi
+  done
+}
+# restated_check FILE...: for each FILE, print an ok line when no line of FILE
+# holds a phrase of RESTATED, and otherwise a FAIL line with the count of such
+# lines, which adds 1 to fails. With no FILE, print a FAIL line, which adds 1
+# to fails.
+restated_check() {
+  local file got
+  if [ "$#" -eq 0 ]; then
+    printf 'FAIL no file is named to be read for a restatement of the check\n'; fails=$((fails + 1))
+    return
+  fi
+  for file in "$@"; do
+    got="$(restated_lines "$file")"
+    if [ "$got" = 0 ]; then
+      printf 'ok   %s restates no part of the shape check\n' "${file##*/}"
+    else
+      printf 'FAIL %s holds a phrase of the statement of the shape check (lines %s)\n' "${file##*/}" \
+        "${got:-unreadable}"
+      fails=$((fails + 1))
+    fi
+  done
+}
+pointed_wfs=()
+for pointer_wf in "${shaped_wfs[@]}"; do pointed_wfs+=("$wf_dir/$pointer_wf"); done
+pointer_check SHAPE_ANCHOR "$SHAPE_ANCHOR" "${here}/test-ci-status.sh"
+pointer_check WF_POINTER "$WF_POINTER" "${pointed_wfs[@]}"
+pointer_check PY_POINTER "$PY_POINTER" "$pointer_gate"
+restated_check "${pointed_wfs[@]}" "$pointer_gate"
+# run_pointer_case NAME WANT [TEXT]: pointer_lines on a file holding TEXT, for
+# the line WF_POINTER, or on a path that names nothing when TEXT is not given,
+# must print WANT.
 run_pointer_case() {
   local name="$1" want="$2" tmp got
   tmp="$(mktemp -d)" && [ -d "$tmp" ] || { setup_failed "$name"; return; }
   if [ "$#" -ge 3 ]; then printf '%s\n' "$3" > "$tmp/wf.yml"; fi
-  got="$(pointer_lines "$tmp/wf.yml")"
+  got="$(pointer_lines "$tmp/wf.yml" "$WF_POINTER")"
   if [ "$got" = "$want" ]; then printf 'ok   %s\n' "$name"
   else printf 'FAIL %s (printed %s, want %s)\n' "$name" "${got:-nothing}" "${want:-nothing}"; fails=$((fails + 1)); fi
   rm -rf "$tmp"
@@ -2288,6 +2356,78 @@ $WF_POINTER"
 run_pointer_case "an indented pointer line does not count" 0 "  $WF_POINTER"
 run_pointer_case "a pointer line with more text after it does not count" 0 "$WF_POINTER more"
 run_pointer_case "a workflow that cannot be read prints no count" ""
+# run_restated_case NAME WANT [TEXT]: restated_lines on a file holding TEXT, or
+# on a path that names nothing when TEXT is not given, must print WANT.
+run_restated_case() {
+  local name="$1" want="$2" tmp got
+  tmp="$(mktemp -d)" && [ -d "$tmp" ] || { setup_failed "$name"; return; }
+  if [ "$#" -ge 3 ]; then printf '%s\n' "$3" > "$tmp/wf.yml"; fi
+  got="$(restated_lines "$tmp/wf.yml")"
+  if [ "$got" = "$want" ]; then printf 'ok   %s\n' "$name"
+  else printf 'FAIL %s (printed %s, want %s)\n' "$name" "${got:-nothing}" "${want:-nothing}"; fails=$((fails + 1)); fi
+  rm -rf "$tmp"
+}
+for restated_phrase in "${RESTATED[@]}"; do
+  run_restated_case "a line holding the phrase [$restated_phrase] counts 1" 1 "name: x
+# reads it with $restated_phrase here"
+  run_restated_case "a line holding the phrase [$restated_phrase] in capitals counts 1" 1 "# ${restated_phrase^^}"
+done
+run_restated_case "the 2 pointer lines hold no phrase of the statement" 0 "$WF_POINTER
+$PY_POINTER"
+run_restated_case "a file that cannot be read prints no count" ""
+restated_got="$(RESTATED=(); restated_lines "$wf_dir/${shaped_wfs[0]:-none}")"
+if [ -z "$restated_got" ]; then printf 'ok   an empty list of phrases prints no count\n'
+else printf 'FAIL an empty list of phrases prints %s, want nothing\n' "$restated_got"; fails=$((fails + 1)); fi
+# run_check_case NAME WANT FUNCTION ARG...: FUNCTION ARG..., run with fails at 0
+# in a subshell, must print lines whose first words, each followed by a space,
+# then a bar and the fails it ends with, make WANT, such as "ok FAIL |1". The
+# files that the cases name are in the folder check_tmp, made below.
+run_check_case() {
+  local name="$1" want="$2" got
+  shift 2
+  got="$(fails=0; "$@" > "$check_tmp/out"; printf '%s|%s' "$(cut -d ' ' -f 1 < "$check_tmp/out" | tr '\n' ' ')" "$fails")"
+  if [ "$got" = "$want" ]; then printf 'ok   %s\n' "$name"
+  else printf 'FAIL %s (got %s, want %s)\n' "$name" "$got" "$want"; fails=$((fails + 1)); fi
+}
+if check_tmp="$(mktemp -d)" && [ -d "$check_tmp" ]; then
+  printf '%s\n' "name: x" "$WF_POINTER" > "$check_tmp/once.yml"
+  printf '%s\n' "$WF_POINTER" "$WF_POINTER" > "$check_tmp/twice.yml"
+  printf '%s\n' "name: x" > "$check_tmp/none.yml"
+  printf '%s\n' "$WF_POINTER" "# reads this workflow with an allow-list that fails closed" > "$check_tmp/restated.yml"
+  mkdir "$check_tmp/folder.yml"
+  run_check_case "a file that holds the line once passes" "ok |0" \
+    pointer_check WF_POINTER "$WF_POINTER" "$check_tmp/once.yml"
+  run_check_case "a file that holds the line twice fails" "FAIL |1" \
+    pointer_check WF_POINTER "$WF_POINTER" "$check_tmp/twice.yml"
+  run_check_case "a file that does not hold the line fails" "FAIL |1" \
+    pointer_check WF_POINTER "$WF_POINTER" "$check_tmp/none.yml"
+  run_check_case "a folder in place of a file fails the pointer check" "FAIL |1" \
+    pointer_check WF_POINTER "$WF_POINTER" "$check_tmp/folder.yml"
+  run_check_case "a path that names nothing fails the pointer check" "FAIL |1" \
+    pointer_check WF_POINTER "$WF_POINTER" "$check_tmp/absent.yml"
+  run_check_case "each failing file of several adds 1 to fails" "ok FAIL FAIL |2" \
+    pointer_check WF_POINTER "$WF_POINTER" "$check_tmp/once.yml" "$check_tmp/twice.yml" "$check_tmp/none.yml"
+  run_check_case "a pointer check that names no file fails" "FAIL |1" pointer_check WF_POINTER "$WF_POINTER"
+  run_check_case "a file with no phrase of the statement passes" "ok |0" restated_check "$check_tmp/once.yml"
+  run_check_case "a copy of the statement beside the pointer fails" "FAIL |1" restated_check "$check_tmp/restated.yml"
+  run_check_case "a folder in place of a file fails the restatement check" "FAIL |1" \
+    restated_check "$check_tmp/folder.yml"
+  run_check_case "a restatement check that names no file fails" "FAIL |1" restated_check
+  run_check_case "a copy of the statement in 1 file of several adds 1 to fails" "ok FAIL |1" \
+    restated_check "$check_tmp/once.yml" "$check_tmp/restated.yml"
+  stub_got="$(grep() { printf '1\n'; return 2; }; pointer_lines "$check_tmp/once.yml" "$WF_POINTER")"
+  if [ -z "$stub_got" ]; then printf 'ok   a count that grep prints with a read error is not used\n'
+  else printf 'FAIL a count that grep prints with a read error is used (printed %s)\n' "$stub_got"; fails=$((fails + 1)); fi
+  stub_got="$(grep() { printf '0\n'; return 2; }; restated_lines "$check_tmp/once.yml")"
+  if [ -z "$stub_got" ]; then printf 'ok   a count of 0 that grep prints with a read error is not used\n'
+  else printf 'FAIL a count of 0 that grep prints with a read error is used (printed %s)\n' "$stub_got"; fails=$((fails + 1)); fi
+  stub_got="$(pointer_lines "$check_tmp/folder.yml" "$WF_POINTER")"
+  if [ -z "$stub_got" ]; then printf 'ok   a folder in place of a workflow prints no count\n'
+  else printf 'FAIL a folder in place of a workflow prints %s, want nothing\n' "$stub_got"; fails=$((fails + 1)); fi
+  rm -rf "$check_tmp"
+else
+  setup_failed "the pointer check cases"
+fi
 # run_declared_case NAME WANT GATE: declared_jobs_of on a file holding exactly
 # GATE must print WANT, or nothing when WANT is empty.
 run_declared_case() {

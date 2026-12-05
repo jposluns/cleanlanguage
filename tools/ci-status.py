@@ -82,28 +82,23 @@ name and an app cannot tell which workflow produced a run, so a pull request tha
 one of those workflows and adds another job with the same display name satisfies the check;
 GitHub's own app-pinned required check has the same limit. Within the same residual, another
 workflow can name a job after one of the 4 display names in a form that the shape check does
-not read. tools/test-ci-status.sh requires the name: lines indented exactly 4 spaces in each
-of the 4 workflows to be the one plain name: line of its job, and reads the other .yml and
-.yaml files of the workflow folder, those whose names start with a dot included, line by
-line as text, failing a folder that it cannot list, a file that it cannot read and a line
-that holds that display name, plain or quoted, as the value of a name: key in the form that
-its named_elsewhere function describes; a job named in another form, such as a quoted key, a
-block scalar or an expression, is not seen. The tool reads the check runs the API returns
-under its default filter, the latest runs, so whether such a job can take the place of a
-failed run of the real job in a reading depends on how the API selects the latest runs,
-which this tool does not control. Pointing --repo at a repository that does not run all 5
-unconditionally would downgrade a legitimate green to pending. For the 4 GitHub Actions
-jobs, any conclusion other than success reads as a failure (exit 1), skipped and neutral
-included, because the shape check admits no key that could skip such a job; for the
-Cloudflare build, skipped and neutral count as passed, as GitHub counts them for a required
-check. Residual: a Cloudflare build that concludes skipped or neutral without building
-therefore reads green. tools/test-ci-status.sh checks the shape of the workflow of each of
-the 4 Actions jobs; the comment on its wf_shape function is the one statement of that check,
-of what it refuses and of what it leaves unchecked. In CI that check runs in the CI status
-tests job of .github/workflows/ci-status-test.yml on every pull request and every push to
-main, and this tool insists on that job, so a commit on which it has not run, or has not
-passed, never reads green. That job runs the pull request's own copy of
-tools/test-ci-status.sh, so a pull request that weakens the check weakens it for itself.
+not read. The tool reads the check runs the API returns under its default filter, the latest
+runs, so whether such a job can take the place of a failed run of the real job in a reading
+depends on how the API selects the latest runs, which this tool does not control. Pointing
+--repo at a repository that does not run all 5 unconditionally would downgrade a legitimate
+green to pending. For the 4 GitHub Actions jobs, any conclusion other than success reads as a
+failure (exit 1), skipped and neutral included; the statement of the shape check, named
+below, gives the reason. For the Cloudflare build, skipped and neutral count as passed, as
+GitHub counts them for a required check. Residual: a Cloudflare build that concludes skipped
+or neutral without building therefore reads green.
+
+tools/test-ci-status.sh checks the shape of the workflow of each of the 4 Actions jobs.
+The comment on its wf_shape function states that check, and nothing here restates it.
+In CI that check runs in the CI status tests job of .github/workflows/ci-status-test.yml on
+every pull request and every push to main, and this tool insists on that job, so a commit on
+which it has not run, or has not passed, never reads green. That job runs the pull request's
+own copy of tools/test-ci-status.sh, so a pull request that weakens the check weakens it for
+itself.
 
 The commit is named only by its full 40-character hexadecimal sha, folded to
 lower case and used as given. Every other value, an abbreviation of any length,
