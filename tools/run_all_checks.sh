@@ -144,6 +144,7 @@ run python3 -I tools/test-check-skill-consistency.py
 run python3 -I tools/check-skill-consistency.py
 run python3 -I tools/test-instructions-page.py
 run python3 -I tools/check-instructions-page.py
+run python3 -I tools/test-portable-text-licence.py
 # pr-text.yml, after tools/check-python-version.py above
 run python3 -I tools/test-check-pr-text.py
 # release-checksum-live.yml
