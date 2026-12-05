@@ -54,60 +54,224 @@ claims; the header states that every row, whatever its owner, is in
 that form, with none exempt. The gate now finds 8 lines in 6 files.
 
 tools/check-licence-names.py gains whole-line markers: a marker that
-starts with ^ and ends with $ is held only by a line that is exactly
-the text between them. Every other marker is matched as part of a line,
-as before. 4 new cases in tools/test-check-licence-names.py cover the
-form. 1 of them pins WHOLE_LINE_EXEMPT empty. 1 takes each row of the
+starts with ^ and ends with $ is held only by a line that is exactly the
+text between them. Every other marker is matched as part of a line, as
+before. 4 new cases in tools/test-check-licence-names.py cover the form.
+1 of them pins WHOLE_LINE_EXEMPT empty. 1 takes each row of the
 allowlist, whatever its owner, requires its marker to start with ^ and
-end with $, adds text before and after the line that the row claims,
-and requires the gate to refuse each changed line.
+end with $, adds text before and after the line that the row claims, and
+requires the gate to refuse each changed line.
 
-The test fixtures that copy the changed text follow it: the skill
-header tail in tools/test-skill-release-date.py and the home page
-anchor in tools/test-build-site.py. A new test requires the tail's
-licence line to be the skill header's, less its URL, so the old
-licence fails there; the 2 anchor cases already fail with the old
-text, which is no longer in the home page. In the licence page case
-of tools/test-build-site.py, 2 flips that edited the removed list of
-parts now add their term to the AIQT sentence, and each must still
-fail with the same message. The case now pins the page's main text:
-LICENCE_PAGE_TEXT holds 1 line for each tag, comment, declaration and
-processing instruction of the built page's main element, the main
-start and end tags included, with all their attributes, and for the
-text between them, with only whitespace normalized and with &, < and
-> in a text escaped. The page must match it line for line, so any
-added sentence fails, in any wording, alt text and a soft hyphen
-included, and the failure names the first line that differs. The pin
-does not read whitespace beside a tag, a self-closing tag in place of
-an empty element, or anything outside main, such as an attribute of
-html or body or a stylesheet in the head; its comment names these.
-The pin takes the owner's note from LICENCE_CALLOUT, and its comment
-gives the procedure for updating it with the page. The case also
-still refuses the 6 fragments of LICENCE_CLAUSE, in any letter case,
-in the page's text or in any 1 attribute value but its asset paths;
-its comment names the wordings that this check does not find. Its
-flip that restores main's clause and 4 flips that add a clause worded
-with a fragment must each fail both checks. 10 new flips must fail
-the pin: 5 template exceptions that hold no fragment, 2 that split a
-fragment with a link that has attributes, which also fail the
-fragment check, 1 that splits a fragment across 2 paragraphs, 1 in
-the aria-label of an existing link, and 1 soft hyphen added inside an
-existing word. 5 more new flips change the licence page as the copied
-generator writes it, after it validates the page, and must fail the
-pin: hidden added to main, the id of main changed, a declaration, a
-CDATA section that hides text, and the wrap element's tags written as
-text. 1 more puts a fragment only in the card image's alt text, in
-the head, and must fail the fragment check. The 2 digests of
+The gate keeps all its search as layer 1 and gains layer 2. Layer 2
+reads every tracked file that layer 1 reads, which holds every changed
+file, apart from the gate's 3 named exceptions, whose lines neither
+layer compares. It decodes each file as UTF-8 and refuses, with exit 2,
+a file that is not UTF-8, unless its name ends .png, .woff2, .otf, .ttf
+or .ico, the 5 kinds of BINARY_KINDS, which cover the 20 tracked files
+that are not UTF-8 and which layer 1 still reads. It normalizes each
+line with tools/licence_text.py, case-folds it, and looks for the gate's
+3 terms. A line that matches only there must be claimed like any other,
+by its raw bytes and its layer 1 line number. In a .html, .htm, .svg,
+.xml or .md file, a reference that does not decode is refused with exit
+2; elsewhere it is text, since tools/test-inline-code.py holds such a
+reference as test data. In a file of any kind, a decimal reference with
+more digits than Python's int() converts from a string (4300 by default)
+is refused with exit 2. In a markup kind the other reference checks come
+first, so such a reference that is also above U+10FFFF, to zero, to a
+surrogate or to a character that HTML does not allow is refused with
+that reason, and any other as too long to decode. In another kind it is
+refused as too long to decode. A problem line of layer 2 names the path,
+the line and a fixed reason, and no text of the file.
+The gate also exits 2 when it cannot load tools/licence_text.py; exit 1
+still means a problem with the allowlist or the tree. On this tree layer
+2 adds no matching line and refuses no file. 13 new cases, in LayerTwo,
+cover it and its normalizer, and 3 cases change where layer 2 now reads
+their input: 2 use files of a binary kind, and the long s, 2 spaces and
+a tab leave the near misses, since layer 2 reads them as terms. The new
+cases include terms with the combining grapheme joiner, a Hangul filler
+or a variation selector inside them, references of 5000 digits in a
+markup kind and in another kind, the reader's refusal of such a
+reference before the parse, during it and at its end, and the reader's
+reading of each of its 26 text attributes. The row of BLOCKS for the
+gate's Not covered paragraph now names only the record of #299; a
+LayerTwo case pins the new paragraph word for word as GATE_NOT_COVERED,
+another requires it to name each residual of LAYER_TWO_RESIDUALS, and a
+third pins the Not covered paragraph of that record word for word as
+SQUASH_NOT_COVERED.
+
+tools/licence_text.py is new: the 1 normalizer and HTML reader that the
+gate and the licence page case share, each loading it by its path beside
+itself, never through sys.path, with the standard library only.
+normalize() decodes character references as HTML5 does, applies NFKC,
+removes format characters (category Cf, U+034F, the 4 Hangul fillers and
+the variation selectors) and folds whitespace. read_page() reads a page
+with HTMLParser and convert_charrefs=True into readings: the text of
+each element, CDATA sections included, each script or style, each
+comment, each value of the 26 attributes of TEXT_ATTRIBUTES, each on its
+own (title, alt, aria-label, aria-description, aria-placeholder,
+aria-valuetext, aria-roledescription, aria-braillelabel,
+aria-brailleroledescription, aria-colindextext, aria-rowindextext,
+aria-keyshortcuts, accesskey, the xlink:title of SVG, the MathML
+alttext, lquote, rquote, open, close, separators, placeholder, label,
+summary, abbr, value and srcdoc, whose page is decoded once more, as the
+iframe decodes it), and the content of the meta elements that carry
+text, such as the description and the Open Graph and Twitter titles and
+descriptions. It does not read an attribute that names other elements by
+id, such as aria-labelledby, since it reads their text where they stand;
+a number or a token of a fixed set, such as aria-valuenow or role, which
+assistive technology reads as a number or in its own words; or any other
+attribute, such as class, id, href, src, download or a data attribute,
+or an obsolete one that holds text, such as standby, since such a value
+names a licence only by that value, such as an address or a file name.
+It does not hold that a browser never shows such a value or that
+assistive technology never reads it: a browser may show some of them
+outside the page, such as the address of a link in its status bar or a
+suggested file name in its download interface. The reader keeps each
+attribute value on its own, and the licence page case reads each for its
+clause fragments, apart from the asset paths. It fails closed with
+TextError and a fixed reason that holds no input text: a reference to
+zero, to a surrogate, above U+10FFFF or to a character that HTML does
+not allow; an unknown named reference; a decimal reference too long to
+decode; and an unclosed CDATA section, comment, processing instruction,
+declaration, tag, script or style at the end of the page.
+
+The test fixtures that copy the changed text follow it: the skill header
+tail in tools/test-skill-release-date.py and the home page anchor in
+tools/test-build-site.py. A new test requires the tail's licence line to
+equal the skill header's, less its URL, and each of the 2 anchor cases
+requires the anchor text that the home page now holds. In the licence
+page case of tools/test-build-site.py, 2 flips that edited the removed
+list of parts now add their term to the AIQT sentence, and each must
+still fail with the same message.
+
+On main the licence page case required the page to hold the template
+clause. This change turns that round and adds 3 checks, so the case has
+4. A positive check, which this change adds: LICENCE_LOCATIONS names 32
+licence-bearing locations of the built page, each with its approved
+statement: the title, the meta description and its Open Graph and
+Twitter forms with their titles, the JSON-LD name, url, description and
+license and the key of that license, the page label, the h1 heading, the
+lead p.meta, the scope label and paragraph, the summary of sections 2 to
+9 from its heading to its last item, the suggested attribution, the line
+that the licence text governs and the owner's callout. Each must be
+present, hold text and equal its statement once tools/licence_text.py
+has decoded and normalized it, and 17 must be unique. Any other reading
+of the page that holds a word of LICENCE_WORDS fails, naming its kind,
+place and line; the JSON-LD gives 1 reading for each key and each string
+in it. A page that the reader cannot read fails with the reason. A pin
+of the main text, which this change adds: LICENCE_PAGE_TEXT holds 1 line
+for each tag, comment, declaration and processing instruction of the
+built page's main element, the main start and end tags included, with
+all their attributes, and for the text between them, with only
+whitespace normalized and with &, < and > in a text escaped. The page
+must match it line for line, and the failure names the first line that
+differs. It is kept beside the positive check, since it also holds the
+text of main that names no licence and every attribute of main. Its
+comment names what it does not read and gives the procedure for updating
+it. A fragment check, which this change adds: a page that holds 1 of the
+6 fragments of LICENCE_CLAUSE, in any letter case, in its text nodes and
+CDATA sections joined, in a comment, or in 1 attribute value but its
+asset paths, as tools/licence_text.py reads them, fails. It is kept
+beside the positive check, since it finds a clause outside main that
+names no licence word. The check of LICENCE_ABSENT, which main had,
+stays as it was.
+
+The case has 52 flips and 2 controls. Of the flips, 26 were there before
+tools/licence_text.py was added, and 26 are new: the heading of another
+licence written with character references; a fragment in an SVG CDATA
+section in the footer; another licence in the page description; a
+licence statement added to the footer, as a comment in the head, and to
+the aria-label of a footer list; a location missing, a location
+duplicated in 2 ways, and a location emptied but for a zero width space;
+an unclosed CDATA section, an unclosed comment, a reference out of range
+and an unknown named reference; a decimal reference of 5000 nines, a
+hexadecimal reference of 5000 digits and an A written with 5002 decimal
+digits; an unclosed processing instruction, declaration, tag and script
+element at the end of the page; a fragment of LICENCE_CLAUSE only in a
+comment in the head; a licence word in a key of the JSON-LD; a licence
+statement in the value of an input button and, written with references,
+in the srcdoc of an iframe; and a licence named in aria-valuetext,
+aria-roledescription, aria-braillelabel, aria-brailleroledescription and
+the abbr of a table heading. The controls must pass with no problem:
+"own" and "licence" in the class values of 2 elements, which only a
+reading that joined attribute values would refuse, and the approved
+heading written with references. The flip that restores the template
+item that #307 removed now has that name. The 2 digests of
 VERIFY_PAGE_PIN in tools/test-build-site.py are updated: placeholder
 137f79ea77ed5e354941ff3520bcad91defec0df706c9d7749519f868b11e660 and
 published
 bbe8c573418192853a765369c8347909ff3fe0d8ce8b03499a8b05a3fcdaeb96. The
 pinned renderings of the verify page change only through the 2 changes
 to tools/build-site.py above, and the placeholder rendering holds no
-step 3. With main's text put back at those places, each rendering
-hashes to main's pin, so these are the only changes to those
-renderings.
+step 3. With main's text put back at those places, each rendering hashes
+to main's pin, so these are the only changes to those renderings.
 
-.github/squash/309.txt holds this message. To check the change, run
-tools/run_all_checks.sh, python3 -I tools/check-licence-names.py, and
-python3 -I tools/check-licence-names.py --list.
+Not covered. The positive check demands the Apache statement at the 32
+locations of the licence page, and nowhere else. No check demands it at
+the other changed places: the skill header, the 4 downloads, the 2
+plugin manifests, the install page and the JSON-LD licence of the other
+16 content pages; the 2 home page anchor cases and VERIFY_PAGE_PIN only
+pin text that names it. The page case does not find a licence named
+without a word of LICENCE_WORDS outside its locations, a licence word in
+an attribute that the reader does not read as text, text that a script
+writes or CSS adds, text in an image or a font, or the files that the
+page loads. Layer 2 of the gate does not find another wording without
+the 3 terms, a term split over 2 lines, a character inside a term that
+the normalization keeps, a lookalike that NFKC does not fold to ASCII,
+such as a Cyrillic letter, text in an image or a font, text built by a
+script or by CSS, a reference that does not decode outside the markup
+kinds, or a generated file that the tree does not track. Each residual
+is stated where its check is defined.
+
+Acceptance properties:
+
+1. Each of the 32 locations of LICENCE_LOCATIONS in the built licence
+   page is present, holds text and equals its approved statement on
+   decoded, normalized text, and each of the 17 marked unique has no
+   sibling of its tag, id and classes.
+2. No other reading of the built licence page, a JSON-LD key included,
+   holds a word of LICENCE_WORDS once normalized and case-folded.
+3. Each failure of the licence page case names the location, or the
+   kind, place and line of the reading, or the reason that the page
+   cannot be read.
+4. The case also refuses a fragment of LICENCE_CLAUSE in the joined text
+   and CDATA sections, in any comment or in any attribute value but an
+   asset path, and any difference from LICENCE_PAGE_TEXT in main.
+5. tools/licence_text.py reads text nodes, CDATA sections, comments,
+   scripts and styles, each value of its 26 text attributes on its own,
+   the value of srcdoc decoded once more, and the content of the meta
+   elements of TEXT_META, and normalizes each by reference decoding,
+   NFKC, format character removal and whitespace folding.
+6. tools/licence_text.py raises TextError with a fixed reason, and never
+   returns empty or clean text, for a reference to zero, to a surrogate,
+   above U+10FFFF or to a character that HTML does not allow, for an
+   unknown named reference, for a decimal reference too long to decode,
+   and for an unclosed CDATA section, comment, processing instruction,
+   declaration, tag, script or style.
+7. Layer 1 of the gate keeps its raw byte search, allowlist, whole-line
+   markers and fail-closed causes, and layer 2 reads every tracked file
+   that layer 1 reads, but the 3 named exceptions, so a line that names
+   a term in its normalized, case-folded reading must be claimed by its
+   raw bytes and its layer 1 line number.
+8. The gate exits 2 for a tracked file that is not UTF-8, unless its
+   name ends .png, .woff2, .otf, .ttf or .ico, for a reference that does
+   not decode in a .html, .htm, .svg, .xml or .md file, and for a
+   decimal reference too long to decode in a file of any kind, naming
+   the path, the line where there is one and a fixed reason, and no text
+   of the file.
+9. The stated residual of the page case: a licence named without a word
+   of LICENCE_WORDS outside the locations, an attribute that the reader
+   does not read as text, text that a script writes or CSS adds, text in
+   an image or a font, and the files that the page loads.
+10. The stated residual of the gate: a wording without the 3 terms, a
+    term split over 2 lines, a character inside a term that the
+    normalization keeps, a lookalike that NFKC does not fold to ASCII,
+    text in an image or a font, text built by a script or by CSS, a
+    reference that does not decode outside the markup kinds, and a
+    generated file that the tree does not track.
+
+The acceptance properties above are the ones that review holds the
+change to. .github/squash/309.txt holds this message. To check the
+change, run tools/run_all_checks.sh, python3 -I
+tools/check-licence-names.py, and python3 -I
+tools/check-licence-names.py --list.

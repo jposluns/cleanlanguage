@@ -6,7 +6,8 @@ Each case outside RepeatedText, TextRules and Startup, below, builds a throwaway
 work tree) in the folder that the sentence below on GIT_CEILING_DIRECTORIES states. The repository
 holds the gate's 3 files: a copy of the gate and of this test from this test's own folder, and an
 allowlist with 1 row, README.md, 1, keep, CC BY-SA 4.0, for README.md, whose 1 matching line holds
-that marker. Wherever a case runs the gate, it runs as a separate process, python3 -I, directly and
+that marker; and a copy of tools/licence_text.py, the normalizer that the gate loads from its own
+folder for layer 2. Wherever a case runs the gate, it runs as a separate process, python3 -I, directly and
 with --root, but in the case of the list of controls of their own, below, that runs it without --root,
 and in the launcher cases that follow the stand-in cases, below. The gate, git and the probe process of
 the 10 cases below that call the gate's file reader each run in the working folder that the sentence
@@ -98,7 +99,8 @@ line in README.md and a row of count 2, the gate reports 2 lines in 1 file and 0
 named exceptions and an allowlist with no row, the gate reports 0 lines in 0 files and 0
 problems, and --list prints a total of 0 lines in 0 files; a line ends only at a
 line feed, so carriage returns, other control bytes, binary and non-UTF-8 bytes stay in their
-line; near misses of the 3 terms match nothing; an untracked file is not read; an executable
+line, in files of a binary kind, which layer 2 skips; near misses of the 3 terms that neither
+layer reads as a term match nothing; an untracked file is not read; an executable
 tracked file is read like any other; a marker that does not both start with ^ and end with $ is
 literal text, so a marker that a regular expression would read in another way claims the line
 that holds it, while a marker that does is a whole-line marker (below); a row of each of the 3
@@ -115,6 +117,34 @@ path. 3 cases, in Startup, run no gate: 1 requires this process to write file na
 requires it to run in the locale and the mode that the third case of TextRules, below, requires
 of the suite once it has started itself again; and 1, the case for the locale above, runs the first
 2 cases of Startup in the suite started under each of its 2 locales and requires them to pass.
+
+13 cases, in LayerTwo, cover layer 2. 1 tracks main's licence heading with its letters written as
+a decimal, a hexadecimal and a named character reference, which holds no term as layer 1 reads it,
+requires the gate to refuse it as an unclaimed line, and then to pass once a whole-line row claims
+its raw bytes. 1 requires each of a long s, 2 spaces, a tab, fullwidth letters, a soft hyphen, a
+zero width space, 4 terms written with references, and 3 terms with the combining grapheme joiner,
+a Hangul filler or a variation selector inside them to make a line a matching line, which the
+gate refuses unclaimed. 1 requires a file that is not UTF-8 to be passed when it is of 1 of the 5
+binary kinds and refused with exit 2 and a problem line that names its path and the reason
+otherwise, with and without --list, and a file of a binary kind that is UTF-8 to be read. 1
+requires each of 6 references that do not decode to be refused with exit 2, naming the path, the
+line and the reason, in a file of each of the 5 markup kinds, and to be passed as text in a file
+of another kind. 1 requires the gate to exit 2, naming the module, when tools/licence_text.py is
+missing beside it. 1 requires the "Not covered" paragraph of the gate's docstring to name each
+residual of LAYER_TWO_RESIDUALS, and 1 requires that paragraph to be GATE_NOT_COVERED word for
+word. 1 requires the "Not covered" paragraph of SQUASH_TEXT, the merged record of #299, to be
+SQUASH_NOT_COVERED word for word. 1 requires a decimal or hexadecimal reference of 5000 digits
+to be refused with exit 2,
+naming the path, the line and the reason, or passed, as LONG_REFERENCES says for a file of a
+markup kind and for another kind, and an A written with 4300 digits to pass. 1 runs no gate: it
+requires the check of tools/licence_text.py before the parse to raise TextError, too long to
+decode, for an A written with 5002 digits, and, with that check set aside, read_page() to raise the
+same for it in a text node, an attribute value and a CDATA section. 1 runs no gate: with that check
+set aside, it requires read_page() to raise the same for a page that ends in that reference with
+text after it and no closing tag, which the parser decodes only when it is closed. 1 runs no gate:
+it requires read_page() to give a reading of its own for the value of each attribute of
+READ_ATTRIBUTES. 1 requires every problem line of layer 2 to show no text of the file that it could not
+decode.
 
 4 cases cover whole-line markers. 1 control requires a marker with ^ at its start and $ at its end
 to claim a line that is exactly the text between them, and a marker with only a ^ at its start or
@@ -303,6 +333,7 @@ from __future__ import annotations
 
 import ast
 import errno
+import importlib.util
 import json
 import locale
 import os
@@ -327,6 +358,7 @@ FOUND_GIT = shutil.which("git")
 # of each process, which is the temporary folder.
 FOUND_GIT = FOUND_GIT and os.path.abspath(FOUND_GIT)
 GATE = HERE / "check-licence-names.py"
+NORMALIZER = HERE / "licence_text.py"
 SELF = HERE / "test-check-licence-names.py"
 ALLOWLIST = "tools/licence-names-allowlist.tsv"
 NAMED_EXCEPTIONS = ("tools/check-licence-names.py", ALLOWLIST, "tools/test-check-licence-names.py")
@@ -563,6 +595,7 @@ class Repo:
         (self.root / "tools").mkdir(parents=True)
         shutil.copyfile(GATE, self.root / "tools" / "check-licence-names.py")
         shutil.copyfile(SELF, self.root / "tools" / "test-check-licence-names.py")
+        shutil.copyfile(NORMALIZER, self.root / "tools" / "licence_text.py")
         self.write(ALLOWLIST, (HEADER + ROW + "\n").encode("utf-8"))
         self.write("README.md", README)
         if FOUND_GIT is None:
@@ -837,14 +870,16 @@ class Controls(GateCase):
         self.passes(PREFIX + "checked: 2 lines in 2 files; 0 problem(s)\n")
 
     def test_other_control_binary_and_non_utf8_bytes_do_not_end_a_line(self):
-        self.repo.track("ctl.txt", b"plain\n" + b"".join(sep + TERM for sep in SEPARATORS) + b"\n")
-        self.repo.track("bin.dat", b"\x00\xff\xfe\n\x00" + TERM + b"\x00\xff\n\x00\n")
-        self.repo.set_rows(ROW, "ctl.txt\t1\tkeep\tCC BY-SA 4.0", "bin.dat\t1\tkeep\tCC BY-SA 4.0")
+        # Files of a binary kind, which layer 1 reads and layer 2 skips, since they are not UTF-8.
+        self.repo.track("ctl.png", b"plain\n" + b"".join(sep + TERM for sep in SEPARATORS) + b"\n")
+        self.repo.track("bin.png", b"\x00\xff\xfe\n\x00" + TERM + b"\x00\xff\n\x00\n")
+        self.repo.set_rows(ROW, "ctl.png\t1\tkeep\tCC BY-SA 4.0", "bin.png\t1\tkeep\tCC BY-SA 4.0")
         self.passes(PREFIX + "checked: 3 lines in 3 files; 0 problem(s)\n")
 
     def test_near_misses_of_the_terms_match_nothing(self):
-        near = ("BY SA", "BY_SA", "BYSA", "BY-S A", "BY\u2010SA", "Share Alike", "Share-Alike", "\u017fhareAlike",
-                "CreativeCommons", "Creative  Commons", "Creative\tCommons", "Creative Common", "Apache-2.0", "MIT")
+        # A long s, 2 spaces and a tab, which layer 2 reads as a term, are in LAYER_TWO_TERMS.
+        near = ("BY SA", "BY_SA", "BYSA", "BY-S A", "BY\u2010SA", "Share Alike", "Share-Alike", "CreativeCommons",
+                "Creative Common", "Apache-2.0", "MIT")
         self.repo.track("near.txt", "".join(text + "\n" for text in near).encode("utf-8"))
         self.control()
 
@@ -1007,10 +1042,11 @@ class Refusals(GateCase):
 
     def test_line_ends_only_at_a_line_feed(self):
         self.control()
-        self.repo.track("ctl.txt", b"plain\n" + b"".join(sep + TERM for sep in SEPARATORS) + b"\nplain\n")
-        self.repo.track("bin.dat", b"\x00\xff\xfe\n\x00" + TERM + b"\x00\xff\n\x00\n")
-        self.refused("ctl.txt:2: names a licence term and no allowlist row claims it",
-                     also=("bin.dat:2: names a licence term and no allowlist row claims it",),
+        # Files of a binary kind, which layer 1 reads and layer 2 skips, since they are not UTF-8.
+        self.repo.track("ctl.png", b"plain\n" + b"".join(sep + TERM for sep in SEPARATORS) + b"\nplain\n")
+        self.repo.track("bin.png", b"\x00\xff\xfe\n\x00" + TERM + b"\x00\xff\n\x00\n")
+        self.refused("ctl.png:2: names a licence term and no allowlist row claims it",
+                     also=("bin.png:2: names a licence term and no allowlist row claims it",),
                      out_text=PREFIX + "checked: 3 lines in 3 files; 2 problem(s)\n")
 
     def test_line_matching_no_marker_of_its_file(self):
@@ -1923,7 +1959,10 @@ BLOCKS = (
     ("the row fields", "1 row per kind of line in a file:", "a literal marker.", ("squash",)),
     ("the owner check", "The gate refuses an owner other than", "the gate does not check it.", ("squash",)),
     ("the lead of not covered", "The gate's docstring states", "what it does not cover.", ("squash",)),
-    ("not covered", "Not covered:", "in the same file passes.", ("gate", "squash")),
+    # Layer 2 changed the gate's own "Not covered" paragraph, so the record of #299 alone states this block, and a
+    # LayerTwo case requires it to be SQUASH_NOT_COVERED word for word; the LayerTwo case for the docstring requires
+    # the gate's paragraph to name each residual of LAYER_TWO_RESIDUALS.
+    ("not covered", "Not covered:", "in the same file passes.", ("squash",)),
     ("the tests' setting", "with no setting of git taken", "environment or configuration.", ("squash",)),
     ("the refusal cases", "Each refusal case that runs the gate", "outside printable ASCII.", ("squash",)),
     ("the refusal helper", "helper that checks a refusal fails the case", "the same bytes in each tracked file.",
@@ -2009,6 +2048,259 @@ def review_arguments(argv: list) -> tuple:
         missing = next(option for option in REVIEW_OPTIONS if option != given)
         raise ValueError(f"{given} is given without {missing}")
     return named or None, args
+
+
+# main's licence heading, site-src/pages/license.html line 2 of main, with its letters written as references: decimal
+# for the C, hexadecimal for the S, named for the space (&nbsp;, which NFKC makes a space) and decimal for the hyphen.
+ENCODED_HEADING = ("<h1>&#67;reative&nbsp;Commons Attribution-&#x53;hareAlike 4.0 International "
+                   "(CC BY&#45;SA 4.0)</h1>")
+# Lines that layer 2 reads as a term and layer 1 does not: a long s, 2 spaces, a tab, fullwidth letters, a soft
+# hyphen, a zero width space, 4 terms written with references, and 3 terms with a format character outside Cf
+# (EXTRA_FORMAT of tools/licence_text.py) inside them: the combining grapheme joiner, a Hangul filler (U+3164, which
+# NFKC makes U+1160) and a variation selector.
+LAYER_TWO_TERMS = ("\u017fhareAlike", "Creative  Commons", "Creative\tCommons", "\uff22\uff39-\uff33\uff21",
+                   "Share\u00adAlike", "Creative\u200b Commons", "BY&#x2d;SA", "&#83;hareAlike", "Creative&#32;Commons",
+                   "Creative&nbsp;Commons", "Share\u034fAlike", "Creative\u3164 Commons", "BY-\ufe0fSA")
+# References that do not decode, each with the reason that tools/licence_text.py gives.
+BAD_REFERENCES = (("&#0;", "reference to zero"), ("&#xD800;", "reference to a surrogate"),
+                  ("&#x110000;", "reference out of range"),
+                  ("&#1;", "reference to a character that HTML does not allow"),
+                  ("&#xFFFF;", "reference to a character that HTML does not allow"),
+                  ("&notaname;", "unknown named reference"))
+# Decimal and hexadecimal references with 5000 digits, each with the reason that the gate gives in a file of a
+# markup kind and in another kind, or None where it passes: 5000 nines, above U+10FFFF; 5000 zeros and 65, an A
+# that Python's int() cannot convert from 5002 digits; and 5000 letters f, which int() converts in base 16.
+LONG_REFERENCES = (("&#" + "9" * 5000 + ";", "reference out of range", "reference too long to decode"),
+                   ("&#" + "0" * 5000 + "65;", "reference too long to decode", "reference too long to decode"),
+                   ("&#x" + "f" * 5000 + ";", "reference out of range", None))
+BINARY_KINDS = ("image.png", "font.woff2", "font.otf", "font.ttf", "icon.ico")
+MARKUP_KINDS = ("page.html", "page.htm", "image.svg", "feed.xml", "notes.md")
+NOT_UTF8 = b"\x89PNG\r\n\x1a\n\xff\xfe\x00\n"
+CANNOT_DECODE = "cannot be decoded, so layer 2 cannot read it"
+# The residuals of layer 2 that the "Not covered" paragraph of the gate's docstring must name.
+LAYER_TWO_RESIDUALS = ("another spelling of a licence", "a term split over 2 lines",
+                       "a lookalike character that NFKC does not fold to ASCII, such as a Cyrillic or Greek letter",
+                       "text in an image or a font", "text that a script builds or that CSS adds (content values)",
+                       "a reference that does not decode in a file outside MARKUP_KINDS",
+                       "a generated file outside the build that the tree does not track",
+                       "a term with a character inside it that the normalization of layer 2 keeps")
+# The "Not covered" paragraph of the gate's docstring, word for word, from its opening words to the end of the
+# paragraph, with each run of whitespace as 1 space. The row of BLOCKS named "not covered" names only the merged
+# record of #299, which SQUASH_NOT_COVERED pins below, so this pins the gate's paragraph; a change to the paragraph
+# updates it here.
+GATE_NOT_COVERED = (
+    'Not covered: another spelling of a licence, such as one in words without the 3 terms, a term split over 2 '
+    'lines, a term with a character inside it that the normalization of layer 2 keeps, such as a hyphen or a '
+    'combining mark, or a lookalike character that NFKC does not fold to ASCII, such as a Cyrillic or Greek letter;'
+    ' text in an image or a font, which layer 2 skips; text that a script builds or that CSS adds (content values) '
+    'when the page is shown, from parts that no 1 tracked line holds whole; a reference that does not decode in a '
+    'file outside MARKUP_KINDS, which is left as text; a generated file outside the build that the tree does not '
+    'track; untracked and ignored files; the index copy of a file whose work-tree copy differs (in CI they are '
+    'equal); a folder or file of the work tree that is a mount point, such as a bind mount over a tracked file, and'
+    ' a file that is a hard link, each read where it stands; a folder or file that another process moves out of the'
+    ' work tree after the gate opens it, whose bytes the gate reads wherever it is, and refuses only when that '
+    'folder or file is not back in its place at the check after the read, since that check sees only where it is '
+    'then; the reads of git ls-files, of the repository that git finds from the open root folder, its index and its'
+    ' configuration, which can lie outside the work tree; whether a line is a true statement of a licence; whether '
+    "the owner of a row is right, which is reviewed prose; and the named exceptions' own lines. A row counts lines "
+    'per file, so fixing 1 line and adding another of the same kind in the same file passes.'
+)
+# The "Not covered" paragraph of SQUASH_TEXT, the merged record of #299, word for word, read as GATE_NOT_COVERED is
+# read. That record keeps the text it was merged with, so this never changes.
+SQUASH_NOT_COVERED = (
+    'Not covered: another spelling of a licence, such as one in words without the 3 terms, a term split over 2 '
+    'lines or a lookalike character outside ASCII; untracked and ignored files; the index copy of a file whose '
+    'work-tree copy differs (in CI they are equal); a folder or file of the work tree that is a mount point, such '
+    'as a bind mount over a tracked file, and a file that is a hard link, each read where it stands; a folder or '
+    'file that another process moves out of the work tree after the gate opens it, whose bytes the gate reads '
+    'wherever it is, and refuses only when that folder or file is not back in its place at the check after the '
+    'read, since that check sees only where it is then; the reads of git ls-files, of the repository that git '
+    'finds from the open root folder, its index and its configuration, which can lie outside the work tree; '
+    'whether a line is a true statement of a licence; whether the owner of a row is right, which is reviewed '
+    "prose; and the named exceptions' own lines. A row counts lines per file, so fixing 1 line and adding another "
+    'of the same kind in the same file passes.'
+)
+# The attributes whose values tools/licence_text.py must read, each as a reading of its own, written out here so
+# that the case fails when 1 is taken out of TEXT_ATTRIBUTES.
+READ_ATTRIBUTES = ("title", "alt", "aria-label", "aria-description", "aria-placeholder", "aria-valuetext",
+                   "aria-roledescription", "aria-braillelabel", "aria-brailleroledescription", "aria-colindextext",
+                   "aria-rowindextext", "aria-keyshortcuts", "accesskey", "xlink:title", "alttext", "lquote", "rquote",
+                   "open", "close", "separators", "placeholder", "label", "summary", "abbr", "value", "srcdoc")
+
+
+class LayerTwo(GateCase):
+    def undecodable(self, *causes: str, args: tuple = (), out_text: str = "") -> None:
+        """Exit 2 and problem lines that are exactly PREFIX and each of causes, in order."""
+        self.assertTrue(self.passed_on_built, "the case refuses a change before any run of the gate passed on "
+                        "the unchanged repository")
+        code, out, err = self.run_gate(*args)
+        self.assertEqual(code, 2, f"the gate must refuse this file with exit 2:\n{out}{err}")
+        self.assertEqual(err.splitlines(), [PREFIX + cause for cause in causes])
+        if out_text:
+            self.assertEqual(out, out_text)
+
+    def drop(self, rel: str) -> None:
+        self.repo.git("rm", "-q", "-f", "--", rel)
+
+    def test_a_heading_written_with_references_is_a_matching_line(self):
+        self.control()
+        self.repo.track("page.html", ("<div>\n" + ENCODED_HEADING + "\n</div>\n").encode("utf-8"))
+        self.refused("page.html:2: names a licence term and no allowlist row claims it",
+                     out_text=PREFIX + "checked: 2 lines in 2 files; 1 problem(s)\n")
+        self.repo.add_row("page.html\t1\tkeep\t^" + ENCODED_HEADING + "$")
+        self.passes(PREFIX + "checked: 2 lines in 2 files; 0 problem(s)\n")
+        self.passes("README.md:1\npage.html:1\ntotal: 2 lines in 2 files\n", "--list")
+
+    def test_lookalikes_spaces_format_characters_and_references_make_a_term(self):
+        self.control()
+        for text in LAYER_TWO_TERMS:
+            with self.subTest(text=text):
+                self.repo.track("notes.md", ("x\n" + text + " 4.0\n").encode("utf-8"))
+                self.refused("notes.md:2: names a licence term and no allowlist row claims it",
+                             out_text=PREFIX + "checked: 2 lines in 2 files; 1 problem(s)\n")
+
+    def test_a_file_that_is_not_utf8_is_refused_unless_of_a_binary_kind(self):
+        self.control()
+        for name in BINARY_KINDS:
+            with self.subTest(kind=name):
+                self.repo.track(name, NOT_UTF8)
+                self.passes()
+                self.passes("README.md:1\ntotal: 1 lines in 1 files\n", "--list")
+                self.drop(name)
+        for name in ("data.dat", "notes.txt", "page.html", "image.PNG", "image.png.txt"):
+            with self.subTest(kind=name):
+                self.repo.track(name, NOT_UTF8)
+                self.undecodable(f"{name}: {CANNOT_DECODE}: it is not UTF-8",
+                                 out_text=PREFIX + "checked: 1 lines in 1 files; 1 problem(s)\n")
+                self.undecodable(f"{name}: {CANNOT_DECODE}: it is not UTF-8", args=("--list",),
+                                 out_text="README.md:1\ntotal: 1 lines in 1 files\n")
+                self.drop(name)
+        with self.subTest(kind="a file of a binary kind that is UTF-8"):
+            self.repo.track("notes.png", b"Creative&#32;Commons\n")
+            self.refused("notes.png:1: names a licence term and no allowlist row claims it",
+                         out_text=PREFIX + "checked: 2 lines in 2 files; 1 problem(s)\n")
+
+    def test_a_reference_that_does_not_decode_is_refused_in_markup(self):
+        self.control()
+        for reference, reason in BAD_REFERENCES:
+            for name in MARKUP_KINDS:
+                with self.subTest(reference=reference, kind=name):
+                    self.repo.track(name, f"ok\nbad {reference} here\n".encode("ascii"))
+                    self.undecodable(f"{name}:2: {CANNOT_DECODE}: {reason}",
+                                     out_text=PREFIX + "checked: 1 lines in 1 files; 1 problem(s)\n")
+                    self.drop(name)
+            with self.subTest(reference=reference, kind="notes.txt"):
+                self.repo.track("notes.txt", f"ok\nbad {reference} here\n".encode("ascii"))
+                self.passes()
+                self.drop("notes.txt")
+
+    def test_the_gate_exits_2_without_its_normalizer(self):
+        self.control()
+        (self.repo.root / "tools" / "licence_text.py").unlink()
+        code, out, err = self.run_gate(default_root=True)
+        self.assertEqual((code, out, err), (2, "", PREFIX + "tools/licence_text.py cannot be loaded, so layer 2 "
+                                            "cannot run: FileNotFoundError\n"))
+
+    def test_the_docstring_names_each_residual_of_layer_2(self):
+        text = " ".join(docstring(GATE).split())
+        self.assertEqual(text.count("Not covered:"), 1)
+        block = text[text.index("Not covered:"):text.index("in the same file passes.")]
+        for residual in LAYER_TWO_RESIDUALS:
+            with self.subTest(residual=residual):
+                self.assertIn(residual, block)
+
+    def test_the_docstring_states_its_not_covered_paragraph_word_for_word(self):
+        text = plain(docstring(GATE))
+        self.assertEqual(text.count("Not covered:"), 1)
+        begin = text.index("Not covered:")
+        end = text.index("in the same file passes.", begin) + len("in the same file passes.")
+        self.assertEqual(text[begin:end], GATE_NOT_COVERED,
+                         "the Not covered paragraph of the gate is not GATE_NOT_COVERED word for word")
+
+    def test_the_record_of_299_states_its_not_covered_paragraph_word_for_word(self):
+        text = plain(SQUASH_TEXT.read_text(encoding="utf-8"))
+        self.assertEqual(text.count("Not covered:"), 1)
+        begin = text.index("Not covered:")
+        end = text.index("in the same file passes.", begin) + len("in the same file passes.")
+        self.assertEqual(text[begin:end], SQUASH_NOT_COVERED,
+                         f"the Not covered paragraph of {SQUASH_TEXT.name} is not SQUASH_NOT_COVERED word for word")
+
+    def test_a_reference_too_long_to_decode_is_refused_in_every_file(self):
+        self.control()
+        for reference, markup, other in LONG_REFERENCES:
+            for name, reason in (("page.html", markup), ("notes.txt", other)):
+                with self.subTest(reference=reference[:4] + reference[-3:], kind=name):
+                    self.repo.track(name, f"ok\nbad {reference} here\n".encode("ascii"))
+                    if reason is None:
+                        self.passes()
+                    else:
+                        self.undecodable(f"{name}:2: {CANNOT_DECODE}: {reason}",
+                                         out_text=PREFIX + "checked: 1 lines in 1 files; 1 problem(s)\n")
+                    self.drop(name)
+        with self.subTest(reference="an A with 4300 digits, the most that int() converts"):
+            self.repo.track("page.html", ("ok\n&#" + "0" * 4298 + "65;\n").encode("ascii"))
+            self.passes()
+
+    def test_the_reader_refuses_a_reference_too_long_for_its_parser(self):
+        # read_page() checks every reference before the parse, so the check is set aside here to show that the
+        # parser's own decoding, of a text node, an attribute value and a CDATA section, fails closed as well.
+        keep = sys.dont_write_bytecode
+        sys.dont_write_bytecode = True
+        try:
+            spec = importlib.util.spec_from_file_location("licence_text_copy", NORMALIZER)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+        finally:
+            sys.dont_write_bytecode = keep
+        long = "&#" + "0" * 5000 + "65;"
+        with self.assertRaises(module.TextError) as raised:
+            module.check_references(long)
+        self.assertEqual(raised.exception.reason, "reference too long to decode")
+        module.check_references = lambda text: None
+        for page in (f"<p>{long}</p>", f'<p title="{long}">x</p>', f"<p><![CDATA[{long}]]></p>"):
+            with self.subTest(page=page[:12]):
+                with self.assertRaises(module.TextError) as raised:
+                    module.read_page(page)
+                self.assertEqual(raised.exception.reason, "reference too long to decode")
+
+    def normalizer_copy(self):
+        """A copy of tools/licence_text.py of its own, loaded without writing bytecode, which a case may change."""
+        keep = sys.dont_write_bytecode
+        sys.dont_write_bytecode = True
+        try:
+            spec = importlib.util.spec_from_file_location("licence_text_copy", NORMALIZER)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+        finally:
+            sys.dont_write_bytecode = keep
+        return module
+
+    def test_the_reader_refuses_a_reference_too_long_for_its_parser_at_the_end_of_the_page(self):
+        # The page ends in the reference, with text after it and no closing tag, so the parser keeps that text in its
+        # buffer after feed() and decodes it only in close(). The check before the parse is set aside, as above.
+        module = self.normalizer_copy()
+        module.check_references = lambda text: None
+        with self.assertRaises(module.TextError) as raised:
+            module.read_page("<p>x</p>&#" + "0" * 5000 + "65; tail &amp")
+        self.assertEqual(raised.exception.reason, "reference too long to decode")
+
+    def test_the_reader_reads_each_text_attribute_on_its_own(self):
+        module = self.normalizer_copy()
+        for name in READ_ATTRIBUTES:
+            with self.subTest(attribute=name):
+                reader = module.read_page(f'<p class="x" {name}="Creative Commons">x</p>')
+                self.assertIn(module.Reading("attribute", f"p.x[1]@{name}", 1, "Creative Commons"), reader.readings)
+
+    def test_a_problem_of_layer_2_shows_no_text_of_the_file(self):
+        self.control()
+        secret = "Secret words"
+        self.repo.track("page.md", f"{secret} &#0; {secret}\n".encode("ascii"))
+        self.repo.track("data.dat", secret.encode("ascii") + b"\xff\n")
+        code, out, err = self.run_gate()
+        self.assertEqual(code, 2)
+        self.assertNotIn(secret, out + err)
+        self.assertEqual(err.splitlines(), [PREFIX + f"data.dat: {CANNOT_DECODE}: it is not UTF-8",
+                                            PREFIX + f"page.md:1: {CANNOT_DECODE}: reference to zero"])
 
 
 class RepeatedText(unittest.TestCase):

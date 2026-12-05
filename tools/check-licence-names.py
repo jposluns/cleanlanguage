@@ -1,14 +1,43 @@
 #!/usr/bin/env python3
 """Check that the allowlist claims every tracked line that names a licence term, and no more.
 
-The search. A line names a licence term when it holds BY-SA, ShareAlike or Creative Commons in
+The search has 2 layers, and a line that names a licence term in either is a matching line.
+
+Layer 1. A line names a licence term when it holds BY-SA, ShareAlike or Creative Commons in
 any ASCII letter case, as LC_ALL=C git grep -a -i -E reads that 3-way alternation. Each tracked
 file is read from the work tree as bytes and split at each line feed only, so a carriage return
 stays in its line, each line has the number that LC_ALL=C git grep -a -n gives it, and a file need
 not be UTF-8 to be read. The comparison with git grep needs both settings: under a UTF-8 locale
-git grep -i also matches non-ASCII forms that this gate does not, such as a long s (U+017F) in
+git grep -i also matches non-ASCII forms that layer 1 does not, such as a long s (U+017F) in
 place of an s, and without -a git grep reports a match in a file it treats as binary, such as one
 that holds a NUL byte, with no line number.
+
+Layer 2. Its scope is that of layer 1: every tracked file that layer 1 reads, which holds every
+file that a change adds or edits, but the 3 named exceptions (below), whose lines neither layer
+compares. Each is decoded as UTF-8. A file that is not UTF-8 is refused,
+except a file whose name ends with 1 of the extensions of BINARY_KINDS (.png, .woff2, .otf, .ttf
+and .ico, with that letter case), which layer 2 skips and layer 1 still reads; a file of those
+kinds that is UTF-8 is read like any other. Each line of a decoded file, split at each line feed,
+so with the number that layer 1 gives it, is normalized by tools/licence_text.py: its character
+references are decoded as HTML5 decodes them (numeric, hexadecimal and named), then it is put in
+Unicode NFKC, then its format characters (general category Cf, the combining grapheme joiner, the
+Hangul fillers and the variation selectors) are removed and each run of whitespace is made 1
+space; then it is case-folded. The line names a licence term when that reading holds by-sa,
+sharealike or creative commons, the last with 1 space. In a file whose name ends .html, .htm,
+.svg, .xml or .md (MARKUP_KINDS), where a character reference is markup, a reference that does not
+decode is refused: a numeric reference to zero, to a surrogate, above U+10FFFF or to a character
+that HTML does not allow, and a named one, with its semicolon, that HTML5 does not name. In any
+other file such a run is text, left as html.unescape leaves it, since the tree's tests hold such
+runs as data. In a file of any kind, a decimal reference whose digits, leading zeros included, are
+more than Python's int() converts from a string (4300 by default) is refused, since html.unescape
+cannot decode it: in a file of MARKUP_KINDS, the checks above come first, so one that also fails 1
+of them, such as one above U+10FFFF or one to zero, is refused with that check's reason, and any
+other is refused as too long to decode; in any other file it is refused as too long to decode. The
+allowlist claims a line that layer 2 finds as it claims any other, by its raw
+bytes and the number that layer 1 gives it, so a term written with references, or with characters
+that NFKC folds to ASCII, such as fullwidth letters or a long s, is claimed or refused exactly as
+a literal one is. The gate loads tools/licence_text.py by its path beside the gate, never through
+sys.path.
 
 The tracked files are the entries that git ls-files --stage -z lists for the repository at the
 root, run with a fixed argument list and no shell. Git gets the gate's environment without
@@ -62,8 +91,8 @@ well formed.
 
 The named exceptions are the gate's own 3 files, NAMED_EXCEPTIONS: this gate, the allowlist and
 tools/test-check-licence-names.py. Their lines are not compared, since they must hold the terms.
-Each must be tracked and must hold at least 1 matching line, so the list cannot quietly cover a
-file that needs no exemption.
+Each must be tracked and must hold at least 1 matching line, as layer 1 reads it, since layer 2
+does not read them, so the list cannot quietly cover a file that needs no exemption.
 
 The gate fails closed, exiting 1 and naming the cause, and turns no error into an empty or clean
 result: when the system has no O_NOFOLLOW or the root cannot be opened as a folder, and then it
@@ -89,20 +118,32 @@ allowlist row number, count, owner, marker, mode, stage, entry of git ls-files, 
 git's message or an error's text),
 each character outside printable ASCII is written once as \\xHH, \\uHHHH or \\UHHHHHHHH, and a
 backslash as \\\\, so no control byte reaches the output and no escape is cut. Exit 0 when the
-allowlist and the tree agree; 1 on any problem; 2 on a bad invocation, such as an unknown option (argparse's
-own code). --list prints "path:count" for each file outside the named exceptions with a matching
-line, then "total: N lines in M files". It does not parse the allowlist, so it reports no
-unclaimed or ambiguous line, no stale or malformed row and no allowlist that is not UTF-8. It
-exits 1 when the system has no O_NOFOLLOW or the root cannot be opened as a folder; when git
-ls-files cannot run, fails or lists nothing; on an entry of git ls-files that cannot be read; on
-an unmerged entry; on a tracked path with a mode other than 100644 or 100755; on a tracked path,
-the allowlist included, that is not a regular file in the work tree or cannot be read; on a
-tracked path with a folder or file that is no longer in its place after the read; and on a named
-exception that is not tracked or holds no matching line. --root PATH points the gate at another
-repository.
+allowlist and the tree agree; 1 on any problem; 2 on a bad invocation, such as an unknown option
+(argparse's own code). It exits 2 also when layer 2 cannot decode a file, whatever other problem it
+reports: a file that is not UTF-8 and is of none of BINARY_KINDS, a line of a file of
+MARKUP_KINDS with a reference that does not decode, or a line of any file with a decimal reference
+too long to decode. Each is a problem line that names the path, the
+line where there is one, and the reason, a fixed phrase, and never the text it could not decode. It
+exits 2 as well, with no other check, when tools/licence_text.py cannot be loaded. --list prints
+"path:count" for each file outside the named exceptions with a matching line, then "total: N lines
+in M files". It does not parse the allowlist, so it reports no unclaimed or ambiguous line, no
+stale or malformed row and no allowlist that is not UTF-8. It exits 1 when the system has no
+O_NOFOLLOW or the root cannot be opened as a folder; when git ls-files cannot run, fails or lists
+nothing; on an entry of git ls-files that cannot be read; on an unmerged entry; on a tracked path
+with a mode other than 100644 or 100755; on a tracked path, the allowlist included, that is not a
+regular file in the work tree or cannot be read; on a tracked path with a folder or file that is no
+longer in its place after the read; and on a named exception that is not tracked or holds no
+matching line; and it exits 2 on a file that layer 2 cannot decode, as without --list. --root PATH
+points the gate at another repository.
 
 Not covered: another spelling of a licence, such as one in words without the 3 terms, a term split
-over 2 lines or a lookalike character outside ASCII; untracked and ignored files; the index copy
+over 2 lines, a term with a character inside it that the normalization of layer 2 keeps, such as
+a hyphen or a combining mark, or a lookalike character that NFKC does not fold to ASCII, such as
+a Cyrillic or Greek letter; text in an image or a font, which layer 2 skips; text that a script
+builds or that CSS adds (content values) when the page is shown, from parts that no 1 tracked line
+holds whole; a reference that does not decode in a file outside MARKUP_KINDS, which is left as
+text; a generated file outside the build that the tree does not track; untracked and ignored
+files; the index copy
 of a file whose work-tree copy differs (in CI they are equal); a folder or file of the work tree
 that is a mount point, such as a bind mount over a tracked file, and a file that is a hard link,
 each read where it stands; a folder or file that another process moves out of the work tree after
@@ -118,6 +159,7 @@ kind in the same file passes.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
 import re
 import stat
@@ -136,6 +178,30 @@ PREFIX = "check-licence-names: "
 # The settings that would point git at another repository or index than the one at the root.
 GIT_LOCATIONS = ("GIT_DIR", "GIT_INDEX_FILE", "GIT_COMMON_DIR")
 NO_NOFOLLOW = "this system has no O_NOFOLLOW, so no path can be opened without following a symbolic link"
+# Layer 2: the reading of a normalized, case-folded line; the extensions of the binary files that it skips when
+# they are not UTF-8; and the extensions of the files in which a reference that does not decode is refused.
+TERMS = re.compile(r"by-sa|sharealike|creative commons")
+BINARY_KINDS = (".png", ".woff2", ".otf", ".ttf", ".ico")
+MARKUP_KINDS = (".html", ".htm", ".svg", ".xml", ".md")
+NORMALIZER = Path(__file__).resolve().parent / "licence_text.py"
+CANNOT_DECODE = "cannot be decoded, so layer 2 cannot read it"
+
+
+def load_normalizer():
+    """tools/licence_text.py, loaded by its explicit path beside this file, never through sys.path, and with no
+    bytecode written; or the type name of the error that stopped the load."""
+    keep = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec = importlib.util.spec_from_file_location("licence_text", NORMALIZER)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.normalize, module.TextError
+        return module
+    except Exception as error:
+        return type(error).__name__
+    finally:
+        sys.dont_write_bytecode = keep
 
 
 def shown(text: str) -> str:
@@ -299,13 +365,37 @@ def read_file(root: int, path: str, problems: list):
             os.close(opened)
 
 
-def matching_lines(data: bytes) -> list:
-    """(line number, line) for each line of data, split at LF only, that names a licence term."""
-    return [(number, line) for number, line in enumerate(data.split(b"\n"), 1) if PATTERN.search(line)]
+def layer_two(normalizer, path: str, data: bytes, undecodable: list) -> set:
+    """The numbers of the lines of data that name a licence term in layer 2; a file that it cannot decode adds a
+    problem to undecodable, naming its path, its line where it has one, and the reason, never its text."""
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        if not path.endswith(BINARY_KINDS):
+            undecodable.append(f"{shown(path)}: {CANNOT_DECODE}: it is not UTF-8")
+        return set()
+    strict, numbers = path.endswith(MARKUP_KINDS), set()
+    for number, line in enumerate(text.split("\n"), 1):
+        try:
+            reading = normalizer.normalize(line, decode=True, strict=strict).casefold()
+        except normalizer.TextError as error:
+            undecodable.append(f"{shown(path)}:{number}: {CANNOT_DECODE}: {shown(error.reason)}")
+            return numbers
+        if TERMS.search(reading):
+            numbers.add(number)
+    return numbers
 
 
-def scan(root: int, entries: dict, problems: list):
-    """({path: [(number, line)]} for files outside the named exceptions, the set of unreadable paths)."""
+def matching_lines(data: bytes, also: set = frozenset()) -> list:
+    """(line number, line) for each line of data, split at LF only, that names a licence term in layer 1 or whose
+    number is in also, the lines that layer 2 finds."""
+    return [(number, line) for number, line in enumerate(data.split(b"\n"), 1)
+            if PATTERN.search(line) or number in also]
+
+
+def scan(root: int, entries: dict, problems: list, normalizer=None, undecodable: list | None = None):
+    """({path: [(number, line)]} for files outside the named exceptions, the set of unreadable paths). With a
+    normalizer, layer 2 reads each file too, and adds to undecodable each file that it cannot decode."""
     found, unreadable = {}, set()
     for path, mode in sorted(entries.items()):
         if mode not in REGULAR_MODES:
@@ -317,7 +407,10 @@ def scan(root: int, entries: dict, problems: list):
         if data is None:
             unreadable.add(path)
             continue
-        lines = matching_lines(data)
+        # The named exceptions' lines are compared in neither layer, so layer 2 does not read them.
+        also = (layer_two(normalizer, path, data, undecodable)
+                if normalizer is not None and path not in NAMED_EXCEPTIONS else frozenset())
+        lines = matching_lines(data, also)
         if path in NAMED_EXCEPTIONS:
             if not lines:
                 problems.append(f"{shown(path)}: a named exception that holds no matching line")
@@ -412,12 +505,18 @@ def main(argv=None) -> int:
     parser.add_argument("--root", type=Path, default=ROOT, help="the repository to check (default: this one)")
     parser.add_argument("--list", action="store_true", help="print path:count per file and the total")
     args = parser.parse_args(argv)
-    problems = []
+    normalizer = load_normalizer()
+    if isinstance(normalizer, str):
+        print(f"{PREFIX}tools/{NORMALIZER.name} cannot be loaded, so layer 2 cannot run: {shown(normalizer)}",
+              file=sys.stderr)
+        return 2
+    problems, undecodable = [], []
     # The root is opened once, before git runs, and every later step starts from this descriptor.
     root = open_root(args.root, problems)
     try:
         entries = tracked(root, problems) if root is not None else None
-        found, unreadable = scan(root, entries, problems) if entries is not None else ({}, set())
+        found, unreadable = (scan(root, entries, problems, normalizer, undecodable) if entries is not None
+                             else ({}, set()))
         lines = sum(len(v) for v in found.values())
         if args.list:
             for path, matched in sorted(found.items()):
@@ -428,11 +527,12 @@ def main(argv=None) -> int:
     finally:
         if root is not None:
             os.close(root)
+    problems += undecodable
     for problem in problems:
         print(PREFIX + problem, file=sys.stderr)
     if not args.list:
         print(f"{PREFIX}checked: {lines} lines in {len(found)} files; {len(problems)} problem(s)")
-    return 1 if problems else 0
+    return 2 if undecodable else 1 if problems else 0
 
 
 if __name__ == "__main__":

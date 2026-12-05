@@ -3550,16 +3550,21 @@ LICENCE_CALLOUT = (
     'that best fits it: open source licences for software,'
     ' and Creative Commons licences for documentation and content.</p></div>'
 )
-# The fragments of a clause that excepts the shared site template, which the template owner ruled out. A fragment is
-# found when it is, in any letter case, part of 1 of 2 readings of the whole built licence page (licence_content):
-# its text, which is every text node joined with nothing between them, each run of whitespace made 1 space; or 1
-# attribute value on its own, but for the asset paths, which are the src and srcset of any element and the href of a
-# link element. So "own <a href="...">licence</a>" is found, since the link's attributes are not in the text. Not
-# found: a wording that holds none of the 6 fragments, such as "licensed separately"; a fragment with another
-# character inside it, such as a soft hyphen; and a fragment split by 2 elements with no whitespace between them, such
+# The fragments of a clause that excepts the shared site template, which the template owner ruled out. The whole
+# built licence page is read with tools/licence_text.py (read_page), and a fragment is found when it is part of 1 of
+# these readings, each made by licence_text.normalize and case-folded (clause_readings): the page's text, which is
+# every text node and CDATA section joined with nothing between them; each comment on its own; or 1 attribute value
+# on its own, but for the asset paths, which are the src and srcset of any element and the href of a link element. So
+# "own <a href="...">licence</a>" is found, since the link's attributes are not in the text, and so is a fragment in
+# an SVG CDATA section, in a comment or in any attribute value but an asset path, anywhere in the page, and a fragment
+# with a soft hyphen or another format character inside it, which the normalization removes. Not found: a wording
+# that holds none of the 6 fragments, such as "licensed separately"; a fragment with another character inside it that
+# the normalization keeps, such as a hyphen; and a fragment split by 2 elements with no whitespace between them, such
 # as "own</p><p>licence". The pin of the page's main text, LICENCE_PAGE_TEXT, refuses each of those inside the main
-# element and leaves out what its comment names. This check also reads the head and the footer, which the pin leaves
-# out, and refuses these 6 fragments in a pin updated to hold them.
+# element, and LICENCE_LOCATIONS and LICENCE_WORDS refuse each of them that changes a licence-bearing location or
+# names a licence word anywhere in the page. This check also reads what neither of those reads: the head and the
+# footer, for a clause that names no licence word, and every attribute value but the asset paths, such as a class,
+# an id or an href; and it refuses these 6 fragments in a pin updated to hold them.
 LICENCE_CLAUSE = ("template", "baseline", "not covered", "apart from", "own licence", "own license")
 LICENCE_CLAUSE_RULE = "the licence page holds the clause that excepts the shared site template"
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
@@ -3569,22 +3574,24 @@ LICENCE_PIN_PROCEDURE = ("if the change is intended, follow the update procedure
                          "tools/test-build-site.py: read the page's main text, confirm that it holds no clause that "
                          "excepts the shared site template, set the lines in the same commit and name the update in "
                          "the pull request description")
+# A page that tools/licence_text.py cannot read fails with this message and the reason (licence_text.REASONS), and
+# then neither LICENCE_CLAUSE nor LICENCE_LOCATIONS reads it, so no reading of it passes as clean.
+LICENCE_UNREADABLE = "the licence page cannot be read"
+LICENCE_LOCATION_RULE = "a licence-bearing location of the licence page is not its approved statement"
+LICENCE_OPEN_RULE = "a part of the licence page outside LICENCE_LOCATIONS names a licence word"
 
 
 class LicenceContent(HTMLParser):
-    """A built licence page as the licence case reads it. For LICENCE_CLAUSE, the whole page: ``text`` holds its text
-    nodes, and ``values`` every attribute value but its asset paths, which are the src and srcset of any element and
-    the href of a link element. The template's stylesheets, scripts, icons and logos are served under
-    assets/baseline/, so the page names that folder in its asset paths; those name no part of the page's licence. For
-    LICENCE_PAGE_TEXT, the main element: ``main`` holds, in order, its start tag and each start tag inside it, each
-    written with every attribute, each end tag, its own included, and each comment, declaration and processing
-    instruction, with the text between any 2 of them as 1 entry, in which &, < and > are escaped, so a text never
-    reads as a tag. A self-closing tag is read as its start tag and its end tag."""
+    """The main element of a built licence page as LICENCE_PAGE_TEXT reads it: ``main`` holds, in order, its start tag
+    and each start tag inside it, each written with every attribute, each end tag, its own included, and each comment,
+    declaration and processing instruction, with the text between any 2 of them as 1 entry, in which &, < and > are
+    escaped, so a text never reads as a tag. A self-closing tag is read as its start tag and its end tag. The whole
+    page is read for LICENCE_CLAUSE and LICENCE_LOCATIONS by tools/licence_text.py; the template's stylesheets,
+    scripts, icons and logos are served under assets/baseline/, so the page names that folder in its asset paths,
+    which name no part of the page's licence and which clause_readings leaves out."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self.text: list[str] = []
-        self.values: list[str] = []
         self.main: list[str] = []
         self.inside = False
         self.run: list[str] = []
@@ -3599,9 +3606,6 @@ class LicenceContent(HTMLParser):
             self.main.append(entry)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        for name, value in attrs:
-            if value is not None and name not in ("src", "srcset") and not (tag == "link" and name == "href"):
-                self.values.append(value)
         written = "".join(f" {name}" if value is None else f' {name}="{html.escape(value)}"' for name, value in attrs)
         if tag == "main":
             self.inside = True
@@ -3625,7 +3629,6 @@ class LicenceContent(HTMLParser):
         self.mark(f"<?{data}>")
 
     def handle_data(self, data: str) -> None:
-        self.text.append(data)
         if self.inside:
             self.run.append(html.escape(data, quote=False))
 
@@ -3637,14 +3640,6 @@ def licence_reader(page: str) -> LicenceContent:
     if reader.inside:
         reader.flush()
     return reader
-
-
-def licence_content(page: str) -> tuple[str, list[str]]:
-    """The 2 readings of the built page ``page`` in which LICENCE_CLAUSE is looked for (LicenceContent), each in
-    lower case with each run of whitespace made 1 space: the text, and each attribute value but the asset paths."""
-    reader = licence_reader(page)
-    return (" ".join("".join(reader.text).lower().split()),
-            [" ".join(value.lower().split()) for value in reader.values])
 
 
 def licence_main_text(page: str) -> list[str]:
@@ -3868,6 +3863,227 @@ def licence_pin_problems(built: list[str]) -> list[str]:
     return []
 
 
+# The shared reader and normalizer of the licence checks, loaded by its explicit path beside this file, never through
+# sys.path, as tools/check-licence-names.py loads it.
+licence_text = load_module(Path(__file__).resolve().parent / "licence_text.py")
+# The words that name a licence: a reading whose text, made by licence_text.normalize and case-folded, holds 1 of them
+# as a part names a licence. They are taken from what the licence page and LICENSE use to name a licence, its terms
+# or its holder: "licen", which licence, license, licensed, licensor and sublicense hold; apache; spdx; copyright;
+# then the 3 terms that tools/check-licence-names.py searches for, each written split below, as this file splits
+# such terms, so that no line here names one; then cc0, cc by, cc-by, by-nc, by-nd, share alike and public domain;
+# and the names of other common licences: copyleft, gpl, mit license, bsd license, mozilla public, unlicense and all
+# rights reserved. A licence named without any of these words, such as "the ISC terms" or a licence named only by a
+# link's address, is not found: a residual.
+LICENCE_WORDS = ("licen", "apache", "spdx", "copyright", "creative " "commons", "by" "-sa", "share" "alike", "cc0",
+                 "cc by", "cc-by", "by-nc", "by-nd", "share alike", "public domain", "copyleft", "gpl", "mit license",
+                 "bsd license", "mozilla public", "unlicense", "all rights reserved")
+LICENCE_HEAD = "html.site-cleanlanguage[1]/head[1]/"
+LICENCE_DOC = "html.site-cleanlanguage[1]/body[1]/main#main-content[1]/div.wrap[1]/div.doc[1]/"
+# The text of the owner's callout, read from LICENCE_CALLOUT, so the location holds the note exactly as that does.
+LICENCE_CALLOUT_TEXT = licence_text.text_of(
+    next(reading for reading in licence_text.read_page(LICENCE_CALLOUT).readings if reading.kind == "text"))
+# The licence-bearing locations of the built license/index.html, each with its approved statement: its name, its
+# where as tools/licence_text.py names it (for a string of the JSON-LD, the script's where, then $ and the string's
+# path; for a key of the JSON-LD, the path of its value, then @key), whether it must be unique, and its text as
+# licence_text.normalize makes it, compared without case folding.
+# They were read from the built page: in the head, the title (line 6), the meta description, og:title, og:description,
+# twitter:title and twitter:description (lines 7, 11, 12, 21 and 22), the name, url, description and license of
+# the JSON-LD (lines 29 to 32, in the script at line 25) and the key of that license, which names a licence word as
+# every key and string of the JSON-LD is read; in main, the page label and the h1 heading (lines 69 and
+# 70), the lead p.meta (72), the scope label and the scope paragraph under "The licence" (73 and 74), the summary of
+# sections 2 to 9, from its heading to its last item (76 to 81), the suggested attribution (82), the line that the
+# licence text governs (83) and the owner's callout (85). The header (line 67) and the footer (line 88) hold no
+# licence line, so neither has a location. A location must be present, hold text and equal its statement; 1 marked
+# unique must not have a sibling of the same tag, id and classes. Any other reading of the page that holds 1 of
+# LICENCE_WORDS fails, naming its kind, its where and its line. So a wrong statement at a location fails whatever its
+# encoding, an approved statement written with character references passes, and a statement that names a licence
+# anywhere else in the page fails. To update a statement, in the same commit as the change to the page: rebuild,
+# read the location's text in the built site/license/index.html, confirm that it states only the current licence,
+# write it here, and name the update in the pull request description. Not covered: a licence named without any of
+# LICENCE_WORDS outside the locations; an attribute that tools/licence_text.py does not read as text, such as a class,
+# an id, an href or a data attribute, which LICENCE_CLAUSE and, inside main, LICENCE_PAGE_TEXT read instead; the text
+# that a script writes or that CSS adds; text in an image or a font; and the files that the page loads.
+LICENCE_LOCATIONS = (
+    ('the title', LICENCE_HEAD + 'title[1]', True, 'Licence | CleanLanguage.ai'),
+    ('the meta description', 'head/meta[name=description]@content', True,
+     'The licence of Clean Language and the cleanlanguage.ai site, the Apache License 2.0, summarized in plain '
+     'language.'),
+    ('the og:title', 'head/meta[property=og:title]@content', True, 'Licence | CleanLanguage.ai'),
+    ('the og:description', 'head/meta[property=og:description]@content', True,
+     'The licence of Clean Language and the cleanlanguage.ai site, the Apache License 2.0, summarized in plain '
+     'language.'),
+    ('the twitter:title', 'head/meta[name=twitter:title]@content', True, 'Licence | CleanLanguage.ai'),
+    ('the twitter:description', 'head/meta[name=twitter:description]@content', True,
+     'The licence of Clean Language and the cleanlanguage.ai site, the Apache License 2.0, summarized in plain '
+     'language.'),
+    ('the JSON-LD name', LICENCE_HEAD + 'script[1]$.name', True, 'Licence | CleanLanguage.ai'),
+    ('the JSON-LD url', LICENCE_HEAD + 'script[1]$.url', True, 'https://cleanlanguage.ai/license/'),
+    ('the JSON-LD description', LICENCE_HEAD + 'script[1]$.description', True,
+     'The licence of Clean Language and the cleanlanguage.ai site, the Apache License 2.0, summarized in plain '
+     'language.'),
+    ('the JSON-LD license', LICENCE_HEAD + 'script[1]$.license', True,
+     'https://www.apache.org/licenses/LICENSE-2.0'),
+    ('the key of the JSON-LD license', LICENCE_HEAD + 'script[1]$.license@key', True, 'license'),
+    ('the page label', LICENCE_DOC + 'p.lbl.first[1]', True, 'Licence'),
+    ('the h1 heading', LICENCE_DOC + 'h1[1]', True, 'Apache License, Version 2.0'),
+    ('the lead p.meta', LICENCE_DOC + 'p.meta[1]', True,
+     'CleanLanguage.ai is published under the Apache License, Version 2.0 (SPDX: Apache-2.0). The licence text is the '
+     'authority; this page summarizes it.'),
+    ('the scope label', LICENCE_DOC + 'p.lbl.blk[1]', True, 'The licence'),
+    ('the scope paragraph', LICENCE_DOC + 'p[1]', False,
+     'Except where otherwise noted, all material in the repository, including the Clean Language skill, the '
+     'cleanlanguage.ai website content, markup, and styles, and the code, is licensed under the Apache License, '
+     'Version 2.0. Read the licence file (opens in a new tab) in the repository, or the canonical licence text (opens '
+     'in a new tab). The AIQT Guardrails rules and hooks used to maintain the repository, under .aiqt/, '
+     '.claude/rules/aiqt/, .claude/rules/security/, and plugin/aiqt-guardrails-hooks/, are their author\u2019s '
+     'material under the same licence.'),
+    ('the summary heading', LICENCE_DOC + 'h2#summary[1]', True, 'What you may do'),
+    ('the summary of sections 2 and 4', LICENCE_DOC + 'p[2]', False,
+     'Subject to the terms and conditions of the licence, each contributor grants you a perpetual, worldwide, '
+     'non-exclusive, no-charge, royalty-free, irrevocable copyright licence to reproduce, prepare derivative works '
+     'of, publicly display, publicly perform, sublicense, and distribute the work and its derivative works, in source '
+     'or object form (section 2). Sections 2 and 4 put no limit on the purpose of your use, so commercial use is '
+     'included. You may reproduce and distribute copies of the work or its derivative works in any medium, with or '
+     'without changes, and in source or object form, under these conditions (section 4):'),
+    ('condition 4(a)', LICENCE_DOC + 'ul[1]/li[1]', False,
+     'give every other recipient of the work or of a derivative work a copy of the licence (4(a));'),
+    ('condition 4(b)', LICENCE_DOC + 'ul[1]/li[2]', False,
+     'make modified files carry prominent notices stating that you changed them (4(b));'),
+    ('condition 4(c)', LICENCE_DOC + 'ul[1]/li[3]', False,
+     'in the source form of any derivative work you distribute, keep all copyright, patent, trademark, and '
+     'attribution notices from the source form of the work, other than notices that do not pertain to any part of the '
+     'derivative work (4(c));'),
+    ('condition 4(d)', LICENCE_DOC + 'ul[1]/li[4]', False,
+     'where the work includes a NOTICE file as part of its distribution, include in any derivative work you '
+     'distribute a readable copy of the attribution notices in that file, other than notices that do not pertain to '
+     'any part of the derivative work, in at least 1 of these places: a NOTICE file distributed as part of the '
+     'derivative work; its source form or documentation, if provided along with the derivative work; or a display '
+     'that the derivative work generates, if and wherever such third-party notices normally appear (4(d)).'),
+    ('the summary of 4(d), section 4 and section 5', LICENCE_DOC + 'p[3]', False,
+     'The NOTICE file is for information only and does not change the licence; you may add your own attribution '
+     'notices within derivative works that you distribute, beside or as an addendum to the NOTICE text from the work, '
+     'provided they cannot be read as changing the licence (4(d)). You may add your own copyright statement to your '
+     'changes and offer your changes, or a derivative work as a whole, under additional or different licence terms '
+     'and conditions, provided your use, reproduction, and distribution of the work otherwise comply with the licence '
+     '(section 4). A contribution you intentionally submit to the licensor for inclusion in the work is under the '
+     'licence, with no additional terms or conditions, unless you explicitly state otherwise; a separate licence '
+     'agreement you have signed with the licensor for it still applies (section 5).'),
+    ('the lead of the limits', LICENCE_DOC + 'p[4]', False, 'Patents, trademarks, warranty, and liability:'),
+    ('the limit of section 3', LICENCE_DOC + 'ul[2]/li[1]', False,
+     'subject to the same terms and conditions, each contributor also grants you a perpetual, worldwide, '
+     'non-exclusive, no-charge, royalty-free patent licence to make, have made, use, offer to sell, sell, import, and '
+     'otherwise transfer the work; it covers only the patent claims that the contributor can license and that its '
+     'contributions necessarily infringe, alone or combined with the work they were submitted to, and it is '
+     'irrevocable except that, if you start patent litigation against anyone, including a cross-claim or '
+     'counterclaim, alleging that the work, or a contribution in it, directly or contributorily infringes a patent, '
+     'every patent licence the licence gave you for that work ends on the date you file (section 3);'),
+    ('the limit of section 6', LICENCE_DOC + 'ul[2]/li[2]', False,
+     'the licence grants no permission to use the licensor\u2019s trade names, trademarks, service marks, or product '
+     'names, except as required for reasonable and customary use in describing the origin of the work and reproducing '
+     'the content of the NOTICE file (section 6);'),
+    ('the limit of section 7', LICENCE_DOC + 'ul[2]/li[3]', False,
+     'unless applicable law requires otherwise or it is agreed in writing, the licensor provides the work, and each '
+     'contributor provides its contributions, as is, without warranties or conditions of any kind, express or '
+     'implied, including of title, non-infringement, merchantability, or fitness for a particular purpose; you alone '
+     'are responsible for deciding whether it is appropriate to use or redistribute the work, and you take on every '
+     'risk of using your permissions under the licence (section 7);'),
+    ('the limit of section 8', LICENCE_DOC + 'ul[2]/li[4]', False,
+     'unless applicable law requires it, such as for deliberate and grossly negligent acts, or it is agreed in '
+     'writing, no contributor is liable to you, under any legal theory, negligence included, for damages of any kind, '
+     'direct, indirect, special, incidental, or consequential, arising from the licence or from the use of the work '
+     'or the inability to use it, even if the contributor was advised that such damages were possible (section 8);'),
+    ('the limit of section 9', LICENCE_DOC + 'ul[2]/li[5]', False,
+     'when you redistribute the work or a derivative work, you may offer, for a fee or not, to accept support, '
+     'warranty, indemnity, or other liability obligations or rights consistent with the licence, but in accepting '
+     'those obligations you may act only on your own behalf and on your sole responsibility, not on behalf of any '
+     'other contributor, and only if you agree to indemnify, defend, and hold each contributor harmless for any '
+     'liability incurred by, or claim asserted against, that contributor because you accepted those obligations '
+     '(section 9).'),
+    ('the suggested attribution', LICENCE_DOC + 'p[5]', False,
+     'The suggested attribution in the notice file is: Clean Language by Jeff Posluns, https://cleanlanguage.ai, '
+     'licensed under the Apache License, Version 2.0 (add \u201cChanges were made.\u201d if you modified it).'),
+    ('the line that the licence text governs', LICENCE_DOC + 'p[6]', False,
+     'The licence text governs; this is a summary, not legal advice.'),
+    ("the owner's callout", LICENCE_DOC + 'div.callout[1]/p[1]', True, LICENCE_CALLOUT_TEXT),
+)
+
+
+class JsonObject(list):
+    """A JSON object as its (key, value) pairs, in order, a repeated key included."""
+
+
+def json_strings(value, path: str):
+    """(path, string) for each key and each string in the JSON value ``value``, its path from ``path``: a key is read
+    as a string too, since a key of the JSON-LD is in the page source as text, at the path of its value, then @key."""
+    if isinstance(value, JsonObject):
+        for key, item in value:
+            yield f"{path}.{key}@key", key
+            yield from json_strings(item, f"{path}.{key}")
+    elif isinstance(value, list):
+        for number, item in enumerate(value):
+            yield from json_strings(item, f"{path}[{number}]")
+    elif isinstance(value, str):
+        yield path, value
+
+
+def licence_readings(reader) -> list[tuple[str, str, int, str]]:
+    """(kind, where, line, text) for each reading of the page that ``reader`` read, its text as licence_text makes it.
+    A script whose text is JSON, such as the JSON-LD, is read as 1 reading for each key and each string in it; any other
+    script is read whole."""
+    found = []
+    for reading in reader.readings:
+        if reading.kind == "script":
+            try:
+                data = json.loads(reading.text, object_pairs_hook=JsonObject)
+            except ValueError:
+                data = reading
+            if data is not reading:
+                found += [("JSON string", reading.where + path, reading.line, licence_text.normalize(value))
+                          for path, value in json_strings(data, "$")]
+                continue
+        found.append((reading.kind, reading.where, reading.line, licence_text.text_of(reading)))
+    return found
+
+
+def licence_location_problems(readings: list[tuple[str, str, int, str]]) -> list[str]:
+    """What the readings of the licence page get wrong against LICENCE_LOCATIONS and LICENCE_WORDS."""
+    problems, claimed = [], set()
+    for name, where, unique, statement in LICENCE_LOCATIONS:
+        claimed.add(where)
+        found = [reading for reading in readings if reading[1] == where]
+        kind = re.sub(r"\[\d+\]$", "", where)
+        others = [reading for reading in readings
+                  if unique and reading[1] != where and re.sub(r"\[\d+\]$", "", reading[1]) == kind]
+        claimed.update(reading[1] for reading in others)
+        if not found:
+            problems.append(f"{LICENCE_LOCATION_RULE}: {name} is missing, with no reading at {where}")
+        elif len(found) + len(others) > 1:
+            lines = ", ".join(str(reading[2]) for reading in found + others)
+            problems.append(f"{LICENCE_LOCATION_RULE}: {name} is duplicated, at lines {lines}")
+        elif not found[0][3]:
+            problems.append(f"{LICENCE_LOCATION_RULE}: {name} (line {found[0][2]}) holds no text")
+        elif found[0][3] != statement:
+            problems.append(f"{LICENCE_LOCATION_RULE}: {name} (line {found[0][2]}) reads {found[0][3]!r}, where "
+                            f"LICENCE_LOCATIONS approves {statement!r}")
+    for kind, where, line, text in readings:
+        words = [word for word in LICENCE_WORDS if word in text.casefold()]
+        if where not in claimed and words:
+            problems.append(f"{LICENCE_OPEN_RULE}: the {kind} at {where} (line {line}) holds {', '.join(words)}")
+    return problems
+
+
+def clause_readings(reader) -> tuple[list[str], list[str]]:
+    """The readings of the page that ``reader`` read in which LICENCE_CLAUSE is looked for, each made by
+    licence_text.normalize and case-folded: the texts, which are the page's text nodes and CDATA sections joined with
+    nothing between them, then each comment; and each attribute value on its own, but the asset paths."""
+    texts = [licence_text.normalize("".join(reader.stream), decode=False).casefold()]
+    texts += [licence_text.normalize(reading.text).casefold() for reading in reader.readings
+              if reading.kind == "comment"]
+    values = [licence_text.normalize(value, decode=False).casefold() for tag, name, value in reader.all_values
+              if name not in ("src", "srcset") and not (tag == "link" and name == "href")]
+    return texts, values
+
+
 def licence_page_problems(root: Path, out: Path) -> list[str]:
     """What the copy of the generator under ``root`` builds into ``out`` gets wrong in the footer signature and the
     licence page, read only from ``out``, never from the committed site/."""
@@ -3886,47 +4102,77 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
     page = (out / "license" / "index.html").read_text(encoding="utf-8")
     if LICENCE_CALLOUT not in page:
         problems.append("the licence page does not hold the owner's callout sentence")
-    text, values = licence_content(page)
-    if any(fragment in reading for fragment in LICENCE_CLAUSE for reading in [text, *values]):
-        problems.append(LICENCE_CLAUSE_RULE)
+    try:
+        reader = licence_text.read_page(page)
+        texts, values = clause_readings(reader)
+        if any(fragment in reading for fragment in LICENCE_CLAUSE for reading in [*texts, *values]):
+            problems.append(LICENCE_CLAUSE_RULE)
+        problems += licence_location_problems(licence_readings(reader))
+    except licence_text.TextError as error:
+        problems.append(f"{LICENCE_UNREADABLE}: {error.reason}")
     held = [term for term in LICENCE_ABSENT if term in page]
     if held:
         problems.append(f"the licence page holds {', '.join(held)}")
-    problems += licence_pin_problems(licence_main_text(page))
+    try:
+        # LicenceContent decodes the page's references with html.unescape, as tools/licence_text.py does, so a
+        # decimal reference too long for int() fails the pin with the reason, never as an uncaught ValueError.
+        problems += licence_pin_problems(licence_text.decoded(licence_main_text, page))
+    except licence_text.TextError as error:
+        problems.append(f"{LICENCE_PIN_RULE}: the main text cannot be read: {error.reason}")
     return problems
 
 
 def check_licence_page_and_signature(failures: list[str]) -> int:
     """The footer signature of baseline 1.16.0 and the licence page in the owner's form, which departs from baseline
-    1.16.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
-    page's signature tile carries the lower-case visible text of the reference markup, with its spans and aria-label;
-    license/index.html holds the owner's callout sentence, holds none of the fragments of LICENCE_CLAUSE as its
-    comment states where they are looked for, holds none of LICENCE_ABSENT, and has the main text that
-    LICENCE_PAGE_TEXT pins, line for line. Each of 26 flips, made in a fresh scratch root and rebuilt before the
-    assertions, must fail with each of its own messages and never with a build error: 1 capital restored in the
-    copied generator's signature; the template item that #307 removed, restored whole in the page source, which must also name both
-    of the LICENCE_ABSENT terms it holds, the first and the third; the first term of LICENCE_ABSENT added to the page
-    source; the second term added there, outside the callout; the 17 callout bytes restored; main's template clause
-    restored at the end of the scope sentence; 2 template exceptions worded otherwise added there, 1 naming the
-    template and 1 that only links its licence file; 2 paragraphs added before the summary that except the template's
-    files, 1 naming them by the template's folder and 1 naming them as the baseline; 5 template exceptions that hold
-    no fragment of LICENCE_CLAUSE, which only the pin refuses: the site design files that keep the terms that come
-    with them, files licensed separately, the same said in an image's alt text, the site design under another
-    licence, and a soft hyphen inside the word template; 2 that split "own licence" and "not covered" with a link that
-    has attributes; 3 more that only the pin refuses: "own licence" split across 2 paragraphs, a template
-    exception added as the aria-label of an existing link, and a soft hyphen added inside an existing word; 5 more
-    that only the pin refuses, each made in the licence page as the copied generator writes it, after it validates
-    the page: the hidden attribute added to the main element, the main element's id changed, a declaration added, a
-    CDATA section that hides text added, and the wrap element's tags written as text; and 1 that only the reading of
-    attribute values refuses: a template exception put in the card image's alt text in site-src/site.json, which the
-    head's attributes alone hold. Each flip that changes the page's main text must fail the pin. It counts as 1
-    case."""
+    1.16.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The
+    home page's signature tile carries the lower-case visible text of the reference markup, with its spans and
+    aria-label; license/index.html holds the owner's callout sentence; tools/licence_text.py can read it, or the
+    case fails with LICENCE_UNREADABLE and the reason; each location of LICENCE_LOCATIONS holds its approved
+    statement, and no other reading of the page holds a word of LICENCE_WORDS; it holds none of the fragments of
+    LICENCE_CLAUSE as its comment states where they are looked for, holds none of LICENCE_ABSENT, and has the main
+    text that LICENCE_PAGE_TEXT pins, line for line. Each of 52 flips, made in a fresh scratch root and rebuilt
+    before the assertions, must fail with each of its own messages and never with a build error: 1 capital restored
+    in the copied generator's signature; the template item that #307 removed, restored whole in the page source,
+    which must also name both of the LICENCE_ABSENT terms it holds, the first and the third; the first term of
+    LICENCE_ABSENT added to the page source; the second term added there, outside the callout; the 17 callout bytes
+    restored; main's template clause restored at the end of the scope sentence; 2 template exceptions worded
+    otherwise added there, 1 naming the template and 1 that only links its licence file; 2 paragraphs added before
+    the summary that except the template's files, 1 naming them by the template's folder and 1 naming them as the
+    baseline; 5 template exceptions that hold no fragment of LICENCE_CLAUSE, which the pin refuses: the site design
+    files that keep the terms that come with them, files licensed separately, the same said in an image's alt text,
+    the site design under another licence, and a soft hyphen inside the word template; 2 that split "own licence"
+    and "not covered" with a link that has attributes; 3 more that the pin refuses: "own licence" split across 2
+    paragraphs, a template exception added as the aria-label of an existing link, and a soft hyphen added inside an
+    existing word; 5 more that the pin refuses, each made in the licence page as the copied generator writes it,
+    after it validates the page: the hidden attribute added to the main element, the main element's id changed, a
+    declaration added, a CDATA section that hides text added, and the wrap element's tags written as text; 1 that
+    the reading of attribute values refuses: a template exception put in the card image's alt text in
+    site-src/site.json, which the head's attributes alone hold; the heading of another licence written with
+    character references, which the h1 location and the pin refuse; and 13 more, each but the second made in the
+    licence page as the copied generator writes it: a fragment in an SVG CDATA section in the footer, which
+    LICENCE_CLAUSE and LICENCE_WORDS refuse; another licence in the page description in site-src/site.json, which
+    its 4 locations refuse; a licence statement added to the footer, added as a comment in the head, and added to
+    the aria-label of a footer list, which LICENCE_WORDS refuses; the lead p.meta written as a div, a location
+    missing; a second meta description and a second h1 heading, a location duplicated; the h1 heading emptied but
+    for a zero width space, a location that holds no text; and an unclosed CDATA section and an unclosed comment at
+    the end of the page, a reference out of range and an unknown named reference, which LICENCE_UNREADABLE refuses
+    with its reason; and 12 more, each made in the licence page as the copied generator writes it: a decimal
+    reference of 5000 nines, an A written with 5002 decimal digits and a hexadecimal reference of 5000 digits in the
+    footer, and an unclosed processing instruction, declaration, tag and script element at the end of the page, which
+    LICENCE_UNREADABLE refuses with its reason; a fragment of LICENCE_CLAUSE only in a comment in the head, which
+    LICENCE_CLAUSE refuses; and a licence word in a key of the JSON-LD, a licence statement in the value of an input
+    button, 1 written with references in the srcdoc of an iframe, and a licence named in aria-valuetext,
+    aria-roledescription, aria-braillelabel, aria-brailleroledescription and the abbr of a table heading, which
+    LICENCE_WORDS refuses, each naming its key or attribute. 2 controls, made the same way, must pass with no problem at all: "own" and "licence" in the
+    class values of 2 elements of the footer, which only a reading that joined attribute values would refuse, and
+    the approved heading written with a decimal, a hexadecimal and a named reference. Each flip that changes the
+    page's main text must fail the pin. It counts as 1 case."""
     # The template clause as main's site-src/pages/license.html line 6 holds it, whole, less the full stop that ends
     # the sentence.
     clause = ("; the shared site template is not: its licence and its attribution notices travel with its files, "
               'served at <a href="{{base}}assets/baseline/LICENSE">assets/baseline/LICENSE</a> and '
               '<a href="{{base}}assets/baseline/NOTICE.md">assets/baseline/NOTICE.md</a>')
-    # The second item of the Parts list on main's site-src/pages/license.html line 9, whole, as the change removed it,
+    # The template item of the Parts list of site-src/pages/license.html as it stood before #307 removed it, whole,
     # with the first term of LICENCE_ABSENT split as that constant splits it.
     item = ('<li>The shared site template files under <code>assets/baseline/</code>: ' 'CC' '0 1.0 Universal (<a '
             'href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">'
@@ -3950,16 +4196,24 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     def paragraph(name: str, added: str, expected: tuple[str, ...]) -> tuple:
         return (name, page_source, summary, added + "\n" + summary, expected)
 
-    def written(name: str, *edits: tuple[str, str]) -> tuple:
+    def written(name: str, *edits: tuple[str, str], expected: tuple[str, ...] = (pin,)) -> tuple:
         # The licence page changed as the copied generator writes it, after validate() has read it.
         changed = "document" + "".join(f".replace({old!r}, {new!r}, 1)" for old, new in edits)
         return (name, "tools/build-site.py", output,
-                f'        outputs[name] = ({changed} if page["id"] == "license" else document).encode("utf-8")', (pin,))
+                f'        outputs[name] = ({changed} if page["id"] == "license" else document).encode("utf-8")', expected)
+
+    location, words, unreadable = LICENCE_LOCATION_RULE, LICENCE_OPEN_RULE, LICENCE_UNREADABLE
+    heading = "<h1>Apache License, Version 2.0</h1>"
+    # The heading of another licence, its letters written as references: decimal for the M, hexadecimal for the I and
+    # named for the space (&nbsp;, which NFKC makes a space).
+    encoded = "<h1>&#77;&#x49;T&nbsp;License</h1>"
+    sigtile = '<div class="tile sigtile">'
+    description = "the Apache License 2.0, summarized"
 
     flips = [
         ("1 capital restored in the signature", "tools/build-site.py", "'jeff<span", "'Jeff<span",
          ("the footer signature",)),
-        ("main's template item restored whole", page_source, "</li></ul>", "</li>" + item + "</ul>",
+        ("the template item that #307 removed, restored whole", page_source, "</li></ul>", "</li>" + item + "</ul>",
          ("the licence page holds " "CC" "0, The shared site template files", pin)),
         ("the first term of LICENCE_ABSENT added", page_source, " under the same licence.</p>",
          " under the same licence or " "CC" "0 1.0.</p>", ("the licence page holds " "CC" "0", pin)),
@@ -4009,8 +4263,83 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
                 ("</div>\n</main>", "&lt;/div&gt;\n</main>")),
         ("a template exception only in the card image's alt text", "site-src/site.json", card,
          card + ' Its site design files are not covered by its licence.', (held,)),
+        ("another licence's heading, written with character references", page_source, heading, encoded,
+         (f"{location}: the h1 heading (line", pin)),
+        written("a fragment in an SVG CDATA section in the footer",
+                (sigtile, '<svg aria-hidden="true"><![CDATA[The site design files keep their own licence.]]></svg>'
+                 + sigtile), expected=(held, f"{words}: the text at")),
+        ("another licence in the page description", "site-src/site.json", description,
+         "the MIT License, summarized", tuple(f"{location}: the {name} (line" for name in
+                                               ("meta description", "og:description", "twitter:description",
+                                                "JSON-LD description"))),
+        written("a licence statement added to the footer",
+                (sigtile, '<p class="vh">Licensed under the MIT License.</p>' + sigtile),
+                expected=(f"{words}: the text at",)),
+        written("a licence statement added as a comment in the head",
+                ("</head>", "<!-- Licensed under the MIT License. --></head>"), expected=(f"{words}: the comment at",)),
+        written("a licence statement added to the aria-label of a footer list",
+                ('aria-label="Jeff Posluns elsewhere"', 'aria-label="Jeff Posluns elsewhere, under the MIT License"'),
+                expected=(f"{words}: the attribute at",)),
+        written("the lead p.meta written as a div", ('<p class="meta">', '<div class="meta">'),
+                ("this page summarizes it.</p>", "this page summarizes it.</div>"),
+                expected=(f"{location}: the lead p.meta is missing", words, pin)),
+        written("a second meta description", ('<meta name="author"', '<meta name="description" content="The licence '
+                'of Clean Language and the cleanlanguage.ai site, the Apache License 2.0, summarized in plain '
+                'language."><meta name="author"'), expected=(f"{location}: the meta description is duplicated",)),
+        written("a second h1 heading", (heading, heading + "\n" + heading),
+                expected=(f"{location}: the h1 heading is duplicated", pin)),
+        written("the h1 heading emptied but for a zero width space", (heading, "<h1>\u200b</h1>"),
+                expected=(f"{location}: the h1 heading (line 70) holds no text", pin)),
+        written("an unclosed CDATA section at the end of the page", ("</body>", "</body><![CDATA[ x"),
+                expected=(f"{unreadable}: unclosed CDATA section",)),
+        written("an unclosed comment at the end of the page", ("</body>", "</body><!-- x"),
+                expected=(f"{unreadable}: unclosed comment",)),
+        written("a reference out of range in the footer", ("</footer>", "&#x110000;</footer>"),
+                expected=(f"{unreadable}: reference out of range",)),
+        written("an unknown named reference in the footer", ("</footer>", "&notaname;</footer>"),
+                expected=(f"{unreadable}: unknown named reference",)),
+        written("a decimal reference of 5000 nines in the footer", ("</footer>", "&#" + "9" * 5000 + ";</footer>"),
+                expected=(f"{unreadable}: reference out of range",)),
+        written("an A written with 5002 decimal digits in the footer",
+                ("</footer>", "&#" + "0" * 5000 + "65;</footer>"), expected=(f"{unreadable}: reference too long to decode",)),
+        written("a hexadecimal reference of 5000 digits in the footer", ("</footer>", "&#x" + "f" * 5000 + ";</footer>"),
+                expected=(f"{unreadable}: reference out of range",)),
+        written("an unclosed processing instruction at the end of the page", ("</html>", "</html><?x"),
+                expected=(f"{unreadable}: unclosed processing instruction",)),
+        written("an unclosed declaration at the end of the page", ("</html>", "</html><!DOCTYPE x"),
+                expected=(f"{unreadable}: unclosed declaration",)),
+        written("an unclosed tag at the end of the page", ("</html>", "</html><div class=x"),
+                expected=(f"{unreadable}: unclosed tag",)),
+        written("an unclosed script element at the end of the page", ("</body>", "</body><script>x"),
+                expected=(f"{unreadable}: unclosed script or style element",)),
+        written("a fragment only in a comment in the head",
+                ("</head>", "<!-- The template files keep their terms. --></head>"), expected=(held,)),
+        written("a licence word in a key of the JSON-LD", ('"@type": "WebPage",', '"@type": "WebPage", "mitLicense": "x",'),
+                expected=(f"{words}: the JSON string at {LICENCE_HEAD}script[1]$.mitLicense@key (line",)),
+        written("a licence statement in the value of an input button in the footer",
+                (sigtile, '<input type="button" value="Licensed under the MIT License">' + sigtile),
+                expected=(f"{words}: the attribute at", "@value (line")),
+        written("a licence statement written with references in the srcdoc of an iframe in the footer",
+                (sigtile, '<iframe srcdoc="&lt;p&gt;&amp;#77;IT &amp;#76;icense&lt;/p&gt;"></iframe>' + sigtile),
+                expected=(f"{words}: the attribute at", "@srcdoc (line")),
+        written("a licence named in 5 attributes that assistive technology reads, in the footer",
+                (sigtile, '<span aria-valuetext="MIT License" aria-roledescription="MIT License" aria-braillelabel="MIT '
+                 'License" aria-brailleroledescription="MIT License"></span><table><tr><th abbr="MIT License">x</th>'
+                 '</tr></table>' + sigtile),
+                expected=tuple(f"@{name} (line" for name in ("aria-valuetext", "aria-roledescription", "aria-braillelabel",
+                                                             "aria-brailleroledescription", "abbr"))),
     ]
-    for name, relative, old, new, expected in [(None, None, None, None, None)] + flips:
+    # Changes that the case must accept, each with no problem at all: "own" and "licence" in 2 attribute values of 2
+    # elements, which only a reading that joined the values would take as the fragment "own licence"; and the
+    # approved heading written with a decimal, a hexadecimal and a named reference, which every check compares on
+    # decoded text.
+    controls = [
+        written("own and licence in 2 attribute values of different elements",
+                (sigtile, '<span class="own"></span><span class="licence"></span>' + sigtile), expected=()),
+        ("the approved heading written with character references", page_source, heading,
+         "<h1>&#65;pache License&comma;&#x20;Version 2.0</h1>", ()),
+    ]
+    for name, relative, old, new, expected in [(None, None, None, None, None)] + flips + controls:
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))
             shutil.copyfile(GENERATOR, root / "tools" / GENERATOR.name)
@@ -4023,6 +4352,8 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
             problems = licence_page_problems(root, Path(scratch) / "out")
             if name is None:
                 failures += [f"licence page: {problem}" for problem in problems]
+            elif not expected:
+                failures += [f"licence page, control '{name}': {problem}" for problem in problems]
             elif any(problem.startswith(LICENCE_BUILD) for problem in problems):
                 failures.append(f"licence page, flip '{name}': {problems[0]}")
             else:
