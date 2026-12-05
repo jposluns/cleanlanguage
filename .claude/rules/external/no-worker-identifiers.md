@@ -72,7 +72,27 @@ a blob that cannot be read is named as every failure names its file. So no failu
 line copies an address that the scan catches, in a file or in a path name, or that such
 environment text holds.
 
-The spellings that the scan catches, the examples of spellings that pass, the residual, the
-places that are not read, and the accepted false failures are generated from the case tables
-of the suite into [`docs/no-worker-identifiers.md`](../../../docs/no-worker-identifiers.md),
-which `test_each_mirror_holds_the_generated_section` checks byte for byte.
+The generated section of
+[`docs/no-worker-identifiers.md`](../../../docs/no-worker-identifiers.md), from its start
+marker to its end marker, is part of this rule and binds as this rule does. It states the
+spellings that the scan catches, the examples of spellings that pass, the residual, the places
+that are not read, and the accepted false failures; the suite generates it from its case
+tables, and `test_each_mirror_holds_the_generated_section` checks it byte for byte.
+
+This rule also states these requirements itself, so that a session that loads only the rule
+holds them:
+
+- A legitimate new third-party address that the scan catches, in a vendored file too, needs a
+  maintainer decision; a vendored file is never edited to pass.
+- A hit is remediated in 1 of these ways: email-shaped text that is no address is reworded to
+  a reserved documentation domain, or its exact line is added to `ALLOWLIST` after review; a
+  fixture address at a reserved domain whose domain run also ends a shorter domain that is not
+  reserved is reworded to a reserved domain with no such shorter domain; and a worker or other
+  third-party address is removed, unless a maintainer decision keeps it.
+- A seat label, a bare account handle, or a numeric account identifier passes the scan and is
+  still barred; those forms rest on this rule, on the standing line that every QA and drafting
+  brief carries, and on any scan the maintainer keeps outside the repository.
+- A surface that is not a file in this tree, such as a pull request title, description, or
+  comment, lies outside the scan and is still bound by this rule.
+- A label that leaked into the history of an older pull request and was removed later is held
+  for the maintainer and is out of scope for this rule's enforcement.

@@ -1,11 +1,13 @@
 # The email check of the no-worker-identifiers rule: generated tables
 
 The rule [`no-worker-identifiers`](../.claude/rules/external/no-worker-identifiers.md) bars
-every worker or other third-party identifier from the public surfaces of this repository, and
-`tools/test-no-worker-identifiers.py` enforces its email class. The section below is generated
-from the case tables of that suite. It is kept here, not in the rule, since every Claude Code
-session loads the rule at its start and no session loads this page then. Do not edit the
-section by hand: `python3 -I tools/test-no-worker-identifiers.py --write` rewrites it.
+every worker or other third-party identifier from every public or potentially public surface
+of this repository, and `tools/test-no-worker-identifiers.py` enforces its email class. The
+section below, from its start marker to its end marker, is part of the rule and binds as the
+rule does. It is generated from the case tables of that suite, and it is kept here, not in the
+rule, since every Claude Code session loads the rule at its start and no session loads this
+page then; the rule states its own requirements as well. Do not edit the section by hand:
+`python3 -I tools/test-no-worker-identifiers.py --write` rewrites it.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: start -->
 
@@ -54,7 +56,7 @@ test_each_example_of_a_spelling_that_passes_gives_no_candidate, named with the w
 - a fullwidth or an ideographic full stop in place of a dot of the domain;
 - a space before a dot of the domain.
 
-Residual: the scan catches the email class only, and within it only the closed set of spellings
+Residual: the scan is limited to the email class, and within it to the closed set of spellings
 above. These 3 forms that name no address pass it, because a committed pattern that names a real
 label would itself publish the label; they rest on the rule, on the standing line that every QA
 and drafting brief carries, and on any scan the maintainer keeps outside the repository. Each is
@@ -65,7 +67,7 @@ form:
 - a bare account handle;
 - a numeric account identifier.
 
-These 6 places are not read, each pinned by the case named in brackets after it:
+These 6 places are not read, each pinned by the case or cases named in brackets after it:
 
 - an untracked file (test_an_untracked_file_is_not_read);
 - the file that a tracked symbolic link points to, since a tracked symbolic link is scanned only
@@ -80,32 +82,34 @@ These 6 places are not read, each pinned by the case named in brackets after it:
   whose blob is that pointer, which is all that the scan reads
   (test_a_file_kept_outside_git_is_scanned_only_as_its_stored_pointer).
 
-The scan reads what the index holds, so an address in an edit of a tracked file that is not
-staged, or in a stage of an unmerged entry below the highest, passes a local run, while CI
-checks out a clean commit and is not affected. An address inside compressed or encoded binary
-content passes, since the scan neither decompresses nor decodes, unless that content holds the
-address as it is; the case test_compressed_or_encoded_content_gives_no_candidate pins this with
-1 subtest for each of these 9 compressions and encodings: zlib, gzip, bz2, lzma, base64, hex,
-utf-16, utf-16-be, and utf-32.
+Since the scan reads what the index holds, the 2 places of the index in this list, an edit that
+is not staged and a stage below the highest, matter to a local run only: CI checks out a clean
+commit and is not affected. An address inside compressed or encoded binary content passes, since
+the scan neither decompresses nor decodes; the case
+test_compressed_or_encoded_content_gives_no_candidate pins this with 1 subtest for each of these
+9 compressions and encodings: zlib, gzip, bz2, lzma, base64, hex, utf-16, utf-16-be, and utf-32.
+The scan still catches content that holds the address as it is, such as the 8 lines of that case
+before they are compressed or encoded.
 
 A surface that is not a file in this tree, such as a pull request title, description, or
-comment, is not reached, and tools/check-pr-text.py carries no identifier pattern today; it is
-outside the input of the suite, so no case pins it. The digest of a hit or of a path name lets a
-reader who already holds a guess of the address confirm the guess; it does not reveal the
-address. The suite holds a path name back only from its own output, and the scan cannot keep a
-name out of the output of git or any other tool. On a red run, unittest also prints a traceback
-for each failed case, which holds the absolute path of the suite file in the checkout, and a
-failed self-check can print the values that it compared, the path of its temporary folder among
-them, so a checkout path or a temporary folder path that holds an address reaches the CI log. A
-label that leaked into the history of an older pull request and was removed later is held for
-the maintainer and is out of scope for the rule's enforcement.
+comment, lies outside the input of the scan, so no case pins it, and tools/check-pr-text.py
+carries no identifier pattern today. The digest of a hit or of a path name lets a reader who
+already holds a guess of the address confirm the guess; it does not reveal the address. The
+suite holds a path name back only from its own output, and the scan cannot keep a name out of
+the output of git or any other tool. On a red run, unittest also prints a traceback for each
+failed case, which holds the absolute path of the suite file in the checkout, and a failed
+self-check can print the values that it compared, the path of its temporary folder among them,
+so a checkout path or a temporary folder path that holds an address reaches the CI log. A label
+that leaked into the history of an older pull request and was removed later is held for the
+maintainer and is out of scope for the rule's enforcement.
 
 Accepted false failures, each pinned by the case or cases named in brackets after it:
 
 - a legitimate new third-party address is caught and needs a maintainer decision
   (test_a_third_party_address_is_caught);
-- an email-shaped text that is no address is caught and is reworded to a reserved domain, or is
-  added to ALLOWLIST after review (test_an_allowlisted_line_passes_and_a_stale_entry_fails);
+- an email-shaped text that is no address is caught and is reworded to a reserved documentation
+  domain, or is added to ALLOWLIST after review
+  (test_an_allowlisted_line_passes_and_a_stale_entry_fails);
 - a fixture address at a reserved domain whose domain run also ends a shorter domain that is not
   reserved, such as 1 at mail.corp.example.com or 1 that appends the label example to an
   ordinary domain, is caught, since that shorter candidate is not exempt, and is reworded to a
@@ -114,9 +118,9 @@ Accepted false failures, each pinned by the case or cases named in brackets afte
   test_an_exempt_candidate_hides_no_other);
 - an action pinned to a version tag in which a dot is followed directly by 2 or more letters,
   such as v1.2.3-alpha.beta.1 or v2.0.0-rc.ab, is caught, since a domain then ends after those
-  letters, unless every domain that the tag ends is exempt, as in v1.2.3-pre.test.1, whose
-  letters form a reserved last label, or v1.0.0-rc.example.com, while a tag whose every dot is
-  followed by a digit, such as v1.2.3-rc.1, passes
+  letters, while a tag passes where every domain that it ends is exempt, as in
+  v1.2.3-pre.test.1, whose letters form a reserved last label, or v1.0.0-rc.example.com, and a
+  tag whose every dot is followed by a digit, such as v1.2.3-rc.1, passes too
   (test_a_version_tag_is_caught_only_where_a_dot_is_followed_by_2_letters and
   test_a_version_tag_passes_where_every_domain_it_ends_is_exempt).
 
@@ -124,6 +128,8 @@ The suite tools/test-no-worker-identifiers.py renders this section from its case
 module docstring and docs/no-worker-identifiers.md each hold the section byte for byte, from its
 start marker to its end marker, and test_each_mirror_holds_the_generated_section fails, naming
 only each file and digests, when either differs. Run with --check, the suite reports each such
-file by digest; run with --write, it writes the section into both.
+file by digest, and names each other case of GeneratedSection that does not hold; run with
+--write, it reads both and writes the section into both only when each can be read and written
+and holds 1 start marker before 1 end marker.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->
