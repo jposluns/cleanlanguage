@@ -128,8 +128,8 @@ The suite tools/test-no-worker-identifiers.py renders this section from its case
 module docstring and docs/no-worker-identifiers.md each hold the section byte for byte, from its
 start marker to its end marker, and test_each_mirror_holds_the_generated_section fails, naming
 only each file and digests, when either differs. Run with --check, the suite reports each such
-file by digest, and names each other case of GeneratedSection that does not hold; run with
---write, it reads both and writes the section into both only when each can be read and written
-and holds 1 start marker before 1 end marker.
+file by digest, and names each case of GeneratedSection that does not hold; run with --write, it
+reads both and writes the section into both only when each can be read and written and holds 1
+start marker before 1 end marker.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->

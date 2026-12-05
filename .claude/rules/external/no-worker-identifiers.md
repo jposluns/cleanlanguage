@@ -84,11 +84,18 @@ holds them:
 
 - A legitimate new third-party address that the scan catches, in a vendored file too, needs a
   maintainer decision; a vendored file is never edited to pass.
-- A hit is remediated in 1 of these ways: email-shaped text that is no address is reworded to
-  a reserved documentation domain, or its exact line is added to `ALLOWLIST` after review; a
-  fixture address at a reserved domain whose domain run also ends a shorter domain that is not
-  reserved is reworded to a reserved domain with no such shorter domain; and a worker or other
-  third-party address is removed, unless a maintainer decision keeps it.
+- Accepted false failures: a legitimate new third-party address is caught and needs a
+  maintainer decision; email-shaped text that is no address is caught and is reworded to a
+  reserved documentation domain, or is added to `ALLOWLIST` after review; a fixture address
+  at a reserved domain that also holds a shorter domain that is not reserved, such as 1 at
+  `mail.corp.example.com` or 1 that appends the label `example` to an ordinary domain, is
+  caught, since that shorter candidate is not exempt, and is reworded to a reserved domain with
+  no such shorter domain; and an action pinned to a version tag in which a dot is followed
+  directly by 2 or more letters, such as `v1.2.3-alpha.beta.1` or `v2.0.0-rc.ab`, is caught,
+  since a domain then ends after those letters, unless every domain that the tag ends is
+  exempt, as in `v1.2.3-pre.test.1`, whose letters form a reserved last label, or
+  `v1.0.0-rc.example.com`, while a tag whose every dot is followed by a digit, such as
+  `v1.2.3-rc.1`, passes.
 - A seat label, a bare account handle, or a numeric account identifier passes the scan and is
   still barred; those forms rest on this rule, on the standing line that every QA and drafting
   brief carries, and on any scan the maintainer keeps outside the repository.

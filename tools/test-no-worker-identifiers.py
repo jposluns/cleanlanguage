@@ -242,14 +242,15 @@ The suite tools/test-no-worker-identifiers.py renders this section from its case
 module docstring and docs/no-worker-identifiers.md each hold the section byte for byte, from its
 start marker to its end marker, and test_each_mirror_holds_the_generated_section fails, naming
 only each file and digests, when either differs. Run with --check, the suite reports each such
-file by digest, and names each other case of GeneratedSection that does not hold; run with
---write, it reads both and writes the section into both only when each can be read and written
-and holds 1 start marker before 1 end marker.
+file by digest, and names each case of GeneratedSection that does not hold; run with --write, it
+reads both and writes the section into both only when each can be read and written and holds 1
+start marker before 1 end marker.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->
 """
 import base64
 import bz2
+import contextlib
 import errno
 import gzip
 import hashlib
@@ -622,11 +623,12 @@ def sha256_prefix(data):
 
 # The case tables. render() builds the generated section from them, and the module docstring and
 # docs/no-worker-identifiers.md each hold that section byte for byte. A case that runs a table runs
-# 1 subtest for each row, named with the words of the row, so a row of such a table cannot appear in
-# the section without its subtest, or a subtest run without its row. A row of NOT_READ or of
-# FALSE_FAILURES names the cases that pin it instead, and each such case is run under a recorder
-# that checks that it observes what its row states. Each text is assembled at run time, so this
-# source holds no text that candidates() takes as a candidate.
+# 1 subtest for each row, named with the words of the row, and each subtest reads the texts of its
+# row, so a row of such a table cannot appear in the section without its subtest, or a subtest run
+# without its row. A row of NOT_READ or of FALSE_FAILURES names the cases that pin it instead, and
+# each such case is run under a recorder that checks what it reads, or what its fixture holds, as
+# test_each_row_that_names_cases_is_what_those_cases_observe states. Each text is assembled at run
+# time, so this source holds no text that candidates() takes as a candidate.
 EXAMPLE_LOCAL = "worker-label-example"
 PLACEHOLDER_DOMAIN = "placeholder-mail" + "." + "com"
 
@@ -753,22 +755,30 @@ ENCODINGS = (
 # 8 lines that each hold an address; they repeat so that each compressor shrinks them.
 ENCODED_LINE = ("contact " + caught(EXAMPLE_LOCAL, PLACEHOLDER_DOMAIN) + "\n").encode("ascii")
 ENCODED_PLAIN = ENCODED_LINE * 8
-# (place, cases, key): each place that the residual names as not read, the cases that pin it, and
-# the key that places_holding_an_address() gives when a fixture holds an address in that place.
+# (place, cases, keys): each place that the residual names as not read, the cases that pin it, and
+# for each case the key of what places_holding_an_address() gives for its fixture. The first key
+# of a row is the place itself, its text up to its first comma, so a place renamed in its row
+# names a key that no fixture gives. The 2nd key of the submodule row is a separate observation:
+# a submodule entry whose object the repository does not hold, with no address in it.
 NOT_READ = (
-    ("an untracked file", ("test_an_untracked_file_is_not_read",), "untracked"),
+    ("an untracked file", ("test_an_untracked_file_is_not_read",), ("an untracked file",)),
     ("the file that a tracked symbolic link points to, since a tracked symbolic link is scanned"
      " only by its own target text",
-     ("test_the_file_that_a_tracked_symbolic_link_points_to_is_not_read",), "link target"),
+     ("test_the_file_that_a_tracked_symbolic_link_points_to_is_not_read",),
+     ("the file that a tracked symbolic link points to",)),
     ("the content of a submodule", ("test_the_content_of_a_submodule_is_not_read",
-                                    "test_a_submodule_is_not_read"), "submodule"),
+                                    "test_a_submodule_is_not_read"),
+     ("the content of a submodule", "the object of a submodule")),
     ("an edit of a tracked file that is not staged",
-     ("test_an_edit_of_a_tracked_file_that_is_not_staged_is_not_read",), "edit not staged"),
+     ("test_an_edit_of_a_tracked_file_that_is_not_staged_is_not_read",),
+     ("an edit of a tracked file that is not staged",)),
     ("each stage of an unmerged entry but the highest that the index holds",
-     ("test_each_stage_of_an_unmerged_entry_but_the_highest_is_not_read",), "lower stage"),
+     ("test_each_stage_of_an_unmerged_entry_but_the_highest_is_not_read",),
+     ("each stage of an unmerged entry but the highest that the index holds",)),
     ("the file that a stored pointer names, for a file kept outside git, for example by Git LFS,"
      " whose blob is that pointer, which is all that the scan reads",
-     ("test_a_file_kept_outside_git_is_scanned_only_as_its_stored_pointer",), "stored pointer"),
+     ("test_a_file_kept_outside_git_is_scanned_only_as_its_stored_pointer",),
+     ("the file that a stored pointer names",)),
 )
 # The words of a case name that say that the case pins a place that is not read.
 NOT_READ_NAME_WORDS = ("_is_not_read", "_is_scanned_only_as_")
@@ -794,14 +804,15 @@ def version_pins(*tags):
 
 # (failure, cases, clauses): each accepted false failure, the cases that pin it, and its clauses.
 # Each clause states a kind with the words of that kind, DENIED (is caught) or ALLOWED (passes),
-# and its texts give that kind; each case that a row names reads a text of the row.
+# and its texts give that kind. The cases of a row, together, read each text of the row with the
+# kind of its clause, and each of them reads 1 that no case outside the row reads that way.
 FALSE_FAILURES = (
     clause_row((clause("a legitimate new third-party address is caught and needs a maintainer decision",
-                       "DENIED", (caught(EXAMPLE_LOCAL, PLACEHOLDER_DOMAIN),)),),
+                       "DENIED", ("by " + caught(EXAMPLE_LOCAL, PLACEHOLDER_DOMAIN),)),),
                ("test_a_third_party_address_is_caught",)),
     clause_row((clause("an email-shaped text that is no address is caught and is reworded to a reserved"
                        " documentation domain, or is added to ALLOWLIST after review", "DENIED",
-                       ("url https://" + caught("user", "project" + "." + "ai") + "/a",)),),
+                       ("url https://" + caught("user", "project" + "." + "ai") + "/reviewed",)),),
                ("test_an_allowlisted_line_passes_and_a_stale_entry_fails",)),
     clause_row((clause("a fixture address at a reserved domain whose domain run also ends a shorter"
                        " domain that is not reserved, such as 1 at mail.corp.example.com or 1 that"
@@ -880,21 +891,30 @@ POINTER = ("A further step, " + SUITE + ", scans the whole name of every tracked
 # Words that a restatement of this suite in the comments of the workflow would hold, each read in
 # any letter case; outside POINTER the comments hold none of them, nor any text of a row or a claim.
 RESTATED_WORDS = ("email", "address", "at sign", "allowlist", "candidate", "digest", "stored blob",
-                  "worker", SUITE, RULE, PAGE)
+                  "worker", "working copy", "index", "input", "ls-files", "cat-file", "submodule",
+                  "symbolic link", "spelling", "residual", SUITE, RULE, PAGE)
 # The sentence of the rule that makes the generated section of the page part of the rule, read
 # with each run of whitespace as 1 space; its link is relative to the folder of the rule.
 RULE_POINTER = ("The generated section of [`" + PAGE + "`](../../../" + PAGE + "), from its start"
                 " marker to its end marker, is part of this rule and binds as this rule does.")
 # The requirements that the rule states itself as well, each read with each run of whitespace as
-# 1 space, so that a session that loads only the rule still holds them.
+# 1 space, so that a session that loads only the rule still holds them. The accepted false
+# failures are the words of the rule on main, before the section moved out of it.
 RULE_REQUIREMENTS = (
     "A legitimate new third-party address that the scan catches, in a vendored file too, needs a"
     " maintainer decision; a vendored file is never edited to pass.",
-    "A hit is remediated in 1 of these ways: email-shaped text that is no address is reworded to a"
-    " reserved documentation domain, or its exact line is added to `ALLOWLIST` after review; a"
-    " fixture address at a reserved domain whose domain run also ends a shorter domain that is not"
-    " reserved is reworded to a reserved domain with no such shorter domain; and a worker or other"
-    " third-party address is removed, unless a maintainer decision keeps it.",
+    "Accepted false failures: a legitimate new third-party address is caught and needs a"
+    " maintainer decision; email-shaped text that is no address is caught and is reworded to a"
+    " reserved documentation domain, or is added to `ALLOWLIST` after review; a fixture address at"
+    " a reserved domain that also holds a shorter domain that is not reserved, such as 1 at"
+    " `mail.corp.example.com` or 1 that appends the label `example` to an ordinary domain, is"
+    " caught, since that shorter candidate is not exempt, and is reworded to a reserved domain with"
+    " no such shorter domain; and an action pinned to a version tag in which a dot is followed"
+    " directly by 2 or more letters, such as `v1.2.3-alpha.beta.1` or `v2.0.0-rc.ab`, is caught,"
+    " since a domain then ends after those letters, unless every domain that the tag ends is"
+    " exempt, as in `v1.2.3-pre.test.1`, whose letters form a reserved last label, or"
+    " `v1.0.0-rc.example.com`, while a tag whose every dot is followed by a digit, such as"
+    " `v1.2.3-rc.1`, passes.",
     "A seat label, a bare account handle, or a numeric account identifier passes the scan and is"
     " still barred; those forms rest on this rule, on the standing line that every QA and drafting"
     " brief carries, and on any scan the maintainer keeps outside the repository.",
@@ -1075,7 +1095,7 @@ def render():
         paragraph("The suite " + SUITE + " renders this section from its case tables. Its module"
                   " docstring and " + PAGE + " each hold the section byte for byte, from its start"
                   " marker to its end marker, " + claim["drift"] + " Run with --check, the suite"
-                  " reports each such file by digest, and names each other case of GeneratedSection"
+                  " reports each such file by digest, and names each case of GeneratedSection"
                   " that does not hold; run with --write, it reads both and writes the section into"
                   " both only when each can be read and written and holds 1 start marker before 1 end"
                   " marker."),
@@ -1168,12 +1188,15 @@ def git_bytes(root, *args):
 def places_holding_an_address(root):
     """The keys of NOT_READ for each place of the repository at root that holds what a read catches.
 
-    untracked: a file that git does not list, outside a submodule, holds a hit; link target: the
-    file that a tracked symbolic link points to holds a hit, and the stored target text holds none;
-    submodule: the object of a submodule is not in the repository, or its checkout holds a file
-    with a hit; edit not staged: the working copy of a tracked file holds a hit and its stored blob,
-    which is no stored pointer, holds none; lower stage: a stage of an unmerged entry below the
-    highest holds a hit; stored pointer: as edit not staged, where the stored blob is a pointer.
+    an untracked file: a file that git does not list, outside a submodule, holds a hit; the file
+    that a tracked symbolic link points to: that file holds a hit, and the stored target text holds
+    none; the content of a submodule: the checkout of a submodule holds a file with a hit; the
+    object of a submodule: the repository does not hold the object of a submodule entry, so a read
+    of it would fail as missing, and this key needs no address; an edit of a tracked file that is
+    not staged: the working copy of a tracked file holds a hit and its stored blob, which is no
+    stored pointer, holds none; each stage of an unmerged entry but the highest that the index
+    holds: a stage below the highest holds a hit; the file that a stored pointer names: as an edit
+    that is not staged, where the stored blob is a pointer.
     """
     found = set()
     entries = []
@@ -1192,22 +1215,25 @@ def places_holding_an_address(root):
         if mode == b"160000":
             content = path.is_dir() and any(item.is_file() and hits_in(item.read_bytes())
                                             for item in path.rglob("*"))
-            if git_bytes(root, "cat-file", "-e", name) is None or content:
-                found.add("submodule")
+            if content:
+                found.add("the content of a submodule")
+            if git_bytes(root, "cat-file", "-e", name) is None:
+                found.add("the object of a submodule")
         elif mode == b"120000":
             if path.is_symlink() and path.is_file() and hits_in(path.read_bytes()) and not hits_in(stored or b""):
-                found.add("link target")
+                found.add("the file that a tracked symbolic link points to")
         elif stage < highest[rel]:
             if stored is not None and hits_in(stored):
-                found.add("lower stage")
+                found.add("each stage of an unmerged entry but the highest that the index holds")
         elif stored is not None and path.is_file() and not path.is_symlink():
             if hits_in(path.read_bytes()) and not hits_in(stored):
-                found.add("stored pointer" if stored.startswith(LFS_POINTER_START) else "edit not staged")
+                found.add("the file that a stored pointer names" if stored.startswith(LFS_POINTER_START)
+                          else "an edit of a tracked file that is not staged")
     for rel in (git_bytes(root, "ls-files", "--others", "-z") or b"").split(b"\0"):
         path = root / os.fsdecode(rel)
         if rel and not any(rel.startswith(link + b"/") for link in links) and path.is_file():
             if hits_in(path.read_bytes()):
-                found.add("untracked")
+                found.add("an untracked file")
     return found
 
 
@@ -1219,19 +1245,23 @@ def case_class(name):
     return None
 
 
-def run_recorded(name, target, record):
-    """Run the case name with the module function target wrapped by record; True when it passed.
+def run_recorded(name, records):
+    """Run the case name with each module function in records wrapped; True when it passed.
 
-    record(real, *args) calls real and records what it observes. A case that is skipped, or that
-    is not a case of this suite, has not passed.
+    records maps the name of a module function to record(real, *args), which calls real and
+    records what it observes. A case that is skipped, or that is not a case of this suite, has
+    not passed.
     """
     cls = case_class(name)
     if cls is None:
         return False
     module = sys.modules[__name__]
-    real = getattr(module, target)
     result = unittest.TestResult()
-    with mock.patch.object(module, target, lambda *args, **kwargs: record(real, *args, **kwargs)):
+    with contextlib.ExitStack() as stack:
+        for target, record in records.items():
+            real = getattr(module, target)
+            stack.enter_context(mock.patch.object(
+                module, target, lambda *args, _real=real, _record=record, **kwargs: _record(_real, *args, **kwargs)))
         cls(name).run(result)
     return result.testsRun == 1 and not result.skipped and result.wasSuccessful()
 
@@ -1240,57 +1270,95 @@ def not_read_observations():
     """(place, case, observed) for each case of each row of NOT_READ.
 
     observed is True when the case passes and, in at least 1 of its calls of scan(), the fixture
-    holds an address in the place of its row, as places_holding_an_address() gives it, and the
-    scan reports no failure.
+    holds what places_holding_an_address() gives as the key of that case in its row and the scan
+    reports no failure. For each key but the object of a submodule, that is an address in the
+    place of the row.
     """
     observations = []
-    for place, cases, key in NOT_READ:
-        for name in cases:
+    for place, cases, keys in NOT_READ:
+        for name, key in zip(cases, keys):
             seen = []
 
-            def record(real, root, *args, **kwargs):
+            def record(real, root, *args, _key=key, _seen=seen, **kwargs):
                 held = places_holding_an_address(root)
                 result = real(root, *args, **kwargs)
-                seen.append(key in held and result[0] == [])
+                _seen.append(_key in held and result[0] == [])
                 return result
-            passed = run_recorded(name, "scan", record)
+            passed = run_recorded(name, {"scan": record})
             observations.append((place, name, passed and any(seen)))
     return observations
 
 
-def false_failure_observations():
-    """(failure, case, observed) for each case of each row of FALSE_FAILURES.
+def false_failure_samples():
+    """(row, index, sample, kind) for each text of each clause of each row of FALSE_FAILURES.
 
-    observed is True when the case passes and, in at least 1 of its calls of hits_in(), it reads
-    a text of a clause of its row and the scan gives the kind of that clause: a hit for DENIED,
-    none for ALLOWED.
+    row is the index of the row, index that of the text in the row, and sample its bytes.
     """
-    observations = []
-    for text, cases, clauses in FALSE_FAILURES:
-        wanted = [(sample.encode("utf-8"), kind == "DENIED") for _, kind, samples, _ in clauses
-                  for sample in samples]
-        for name in cases:
-            seen = []
+    found = []
+    for row, (_, _, clauses) in enumerate(FALSE_FAILURES):
+        texts = [(kind, sample) for _, kind, samples, _ in clauses for sample in samples]
+        for index, (kind, sample) in enumerate(texts):
+            found.append((row, index, sample.encode("utf-8"), kind))
+    return found
 
-            def record(real, data, *args, **kwargs):
+
+def false_failure_reads():
+    """{case: the (row, index) pair of each text of FALSE_FAILURES that it observes}, for each case that passes.
+
+    Every case of PatternSelfCheck and FixtureRepository is run with hits_in() and candidates()
+    wrapped. A case observes a DENIED sample when a call of hits_in() reads bytes that hold the
+    sample and gives a hit, and an ALLOWED sample when such a call gives none, or a call of
+    candidates() reads bytes that hold it and gives no candidate. A case that does not pass
+    observes nothing.
+    """
+    samples = false_failure_samples()
+    reads = {}
+    loader = unittest.defaultTestLoader
+    for cls in (PatternSelfCheck, FixtureRepository):
+        for name in loader.getTestCaseNames(cls):
+            seen = set()
+
+            def on_hits(real, data, *args, _seen=seen, **kwargs):
                 result = real(data, *args, **kwargs)
-                seen.append(any(sample in bytes(data) and bool(result) == hit for sample, hit in wanted))
+                held = bytes(data)
+                _seen.update((row, index) for row, index, sample, kind in samples
+                             if sample in held and bool(result) == (kind == "DENIED"))
                 return result
-            passed = run_recorded(name, "hits_in", record)
-            observations.append((text, name, passed and any(seen)))
-    return observations
+
+            def on_candidates(real, data, *args, _seen=seen, **kwargs):
+                result = real(data, *args, **kwargs)
+                if not result:
+                    held = bytes(data)
+                    _seen.update((row, index) for row, index, sample, kind in samples
+                                 if kind == "ALLOWED" and sample in held)
+                return result
+            if run_recorded(name, {"hits_in": on_hits, "candidates": on_candidates}):
+                reads[name] = seen
+    return reads
 
 
 class SubtestRecorder(unittest.TestResult):
-    """A result that records the values of each subtest that a case runs, and whether it passed."""
+    """A result that records the values of each subtest that a case runs, and whether it passed.
+
+    read() takes the bytes that the case reads; each subtest is given, in reads, what was read
+    since the subtest before it ended, so the calls of a case before its first subtest count for
+    that subtest.
+    """
 
     def __init__(self):
         super().__init__()
         self.subtests = []
+        self.reads = []
+        self.pending = []
+
+    def read(self, data):
+        self.pending.append(bytes(data))
 
     def addSubTest(self, test, subtest, err):
         super().addSubTest(test, subtest, err)
         self.subtests.append((tuple(subtest.params.values()), err is None))
+        self.reads.append(self.pending)
+        self.pending = []
 
 
 class PatternSelfCheck(unittest.TestCase):
@@ -1805,7 +1873,9 @@ class FixtureRepository(unittest.TestCase):
             self.assertNotIn("placeholder-mail", failure)
 
     def test_an_allowlisted_line_passes_and_a_stale_entry_fails(self):
-        line = "url https://" + caught("user", "project" + "." + "ai") + "/a"
+        # The line is this case's own, so that the row of FALSE_FAILURES that names this case
+        # reads a text that no other case reads.
+        line = "url https://" + caught("user", "project" + "." + "ai") + "/reviewed"
         self.assertEqual(len(hits_in(line.encode("ascii"))), 1)
         self.add("t.py", line + "\n")
         self.assertEqual(scan(self.root, {"t.py": (line,)}), ([], 1))
@@ -2404,9 +2474,13 @@ class GeneratedSection(unittest.TestCase):
 
         A table that a case runs is run here under a recorder: its subtests must be its rows, in
         order and each 1 time, and each must pass, so a subtest cannot appear or vanish while the
-        section stays. A case that is skipped counts as not run, never as a confirmation. Each case
-        that a row names is a test of this suite. The cases of every class of this suite whose name
-        says that a place is not read are exactly the cases that the rows of NOT_READ name.
+        section stays. Each row holds 1 or more texts, and its subtest must read each of them
+        through candidates(), so a row with no text, or a row whose subtest reads another row's
+        texts, fails. Each row of ENCODINGS must give ENCODED_PLAIN back through the decoder that
+        its name names, and through no other, so a row whose name and encoder differ fails. A case
+        that is skipped counts as not run, never as a confirmation. Each case that a row names is a
+        test of this suite. The cases of every class of this suite whose name says that a place is
+        not read are exactly the cases that the rows of NOT_READ name.
         """
         self.assertEqual(sorted(TABLES), sorted(LABELS))
         loader = unittest.defaultTestLoader
@@ -2414,6 +2488,7 @@ class GeneratedSection(unittest.TestCase):
         every = {case for value in globals().values()
                  if isinstance(value, type) and issubclass(value, unittest.TestCase)
                  for case in loader.getTestCaseNames(value)}
+        module = sys.modules[__name__]
         for name, (kind, residual, case) in sorted(LABELS.items()):
             with self.subTest(table=name):
                 rows = [row[0] for row in TABLES[name]]
@@ -2425,13 +2500,53 @@ class GeneratedSection(unittest.TestCase):
                     continue
                 self.assertIn(case, cases)
                 recorder = SubtestRecorder()
-                PatternSelfCheck(case).run(recorder)
+                real = candidates
+                with mock.patch.object(module, "candidates", lambda data: (recorder.read(data), real(data))[1]):
+                    PatternSelfCheck(case).run(recorder)
                 self.assertEqual((recorder.testsRun, len(recorder.skipped)), (1, 0))
                 self.assertTrue(recorder.wasSuccessful())
                 self.assertEqual(recorder.subtests, [((row,), True) for row in rows])
+                for row, read in zip(TABLES[name], recorder.reads):
+                    texts = self.row_texts(name, row)
+                    self.assertTrue(texts and all(texts), "a row holds no text: " + name)
+                    self.assertTrue(all(text in read for text in texts), "a subtest does not read the texts of its row")
+        decoders = self.decoders()
+        for name, encode in ENCODINGS:
+            with self.subTest(table="ENCODINGS", row=name):
+                self.assertIn(name, decoders)
+                data = encode(ENCODED_PLAIN)
+                self.assertEqual([other for other in sorted(decoders) if self.decoded(decoders[other], data)],
+                                 [name], "the row is not the encoding that its name names")
+        for place, pins, keys in NOT_READ:
+            with self.subTest(table="NOT_READ", row=place):
+                self.assertEqual(len(pins), len(keys))
+                self.assertEqual(keys[0], place.split(",")[0], "the first key of the row is not its place")
         named = sorted(case for _, pins, _ in NOT_READ for case in pins)
         self.assertEqual(sorted(case for case in every if any(word in case for word in NOT_READ_NAME_WORDS)),
                          named)
+
+    def decoders(self):
+        """The decoder for each name that ENCODINGS may give a row, apart from the encoders of its rows."""
+        def utf(codec, marks):
+            return lambda data: data.decode(codec).encode("ascii") if data.startswith(marks) else None
+        return {
+            "zlib": zlib.decompress,
+            "gzip": gzip.decompress,
+            "bz2": bz2.decompress,
+            "lzma": lambda data: lzma.decompress(data, format=lzma.FORMAT_XZ),
+            "base64": lambda data: base64.b64decode(data, validate=True),
+            "hex": lambda data: bytes.fromhex(data.decode("ascii")),
+            "utf-16": utf("utf-16", (b"\xff\xfe", b"\xfe\xff")),
+            "utf-16-be": lambda data: data.decode("utf-16-be").encode("ascii"),
+            "utf-32": utf("utf-32", (b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")),
+        }
+
+    def decoded(self, decoder, data):
+        """True when decoder gives ENCODED_PLAIN back from data."""
+        try:
+            return decoder(data) == ENCODED_PLAIN
+        except Exception:
+            return False
 
     def row_texts(self, name, row):
         """The bytes that the scan reads for 1 row of a table that a case runs."""
@@ -2465,28 +2580,41 @@ class GeneratedSection(unittest.TestCase):
     def test_each_row_that_names_cases_is_what_those_cases_observe(self):
         """Each case that a row of NOT_READ or FALSE_FAILURES names observes what its row states.
 
-        A case of NOT_READ must pass and, in a call of scan(), hold an address in the place of its
-        row while the scan reports no failure. Each clause of a row of FALSE_FAILURES gives its
-        kind for each of its texts and shows the parts that it names; each row holds a DENIED
-        clause, as the label of the table gives it; and each case of the row must pass and, in a
-        call of hits_in(), read a text of a clause of the row and give the kind of that clause. So
-        a row that names a case that tests something else, or whose clause states a kind that the
-        scan does not give, fails.
+        A case of NOT_READ must pass and, in a call of scan(), hold what places_holding_an_address()
+        gives as its key while the scan reports no failure: for every key but the object of a
+        submodule, an address in the place of its row. Each clause of a row of FALSE_FAILURES
+        gives its kind for each of its texts and shows the parts that it names; each row holds a
+        DENIED clause, as the label of the table gives it. Every case of PatternSelfCheck and
+        FixtureRepository is run with hits_in() and candidates() wrapped: the cases of a row,
+        together, must read each text of the row with the kind of its clause, and each case of
+        the row must read 1 text of the row that way that no case outside the row reads that way.
+        So a row that names a case that tests something else, a published example that no case of
+        its row reads, or a clause that states a kind that the scan does not give, fails.
         """
         self.assertEqual(LABELS["NOT_READ"][0], "ALLOWED")
         self.assertEqual(LABELS["FALSE_FAILURES"][0], "DENIED")
         for place, name, observed in not_read_observations():
             with self.subTest(table="NOT_READ", row=place, case=name):
-                self.assertTrue(observed, "the case does not observe its place holding an address that passes")
+                self.assertTrue(observed, "the case does not observe what its key in the row gives")
         for text, _, clauses in FALSE_FAILURES:
             with self.subTest(table="FALSE_FAILURES", row=text):
                 self.assertIn("DENIED", [kind for _, kind, _, _ in clauses])
                 for words, kind, samples, shown in clauses:
                     self.assertEqual(scan_kind([sample.encode("utf-8") for sample in samples]), kind)
                     self.assertTrue(all(part in words for part in shown), "a clause does not show its texts")
-        for text, name, observed in false_failure_observations():
-            with self.subTest(table="FALSE_FAILURES", row=text, case=name):
-                self.assertTrue(observed, "the case reads no text of its row with the kind of its clause")
+        reads = false_failure_reads()
+        samples = false_failure_samples()
+        for row, (text, pins, _) in enumerate(FALSE_FAILURES):
+            mine = {(at, index) for at, index, _, _ in samples if at == row}
+            others = set().union(*(seen for name, seen in reads.items() if name not in pins))
+            covered = set().union(*(reads.get(name, set()) for name in pins))
+            with self.subTest(table="FALSE_FAILURES", row=text):
+                self.assertTrue(mine <= covered, "a text of the row is read with its kind by no case of the row")
+            for name in pins:
+                with self.subTest(table="FALSE_FAILURES", row=text, case=name):
+                    self.assertTrue(name in reads, "the case does not pass")
+                    self.assertTrue(reads.get(name, set()) & mine - others,
+                                    "the case reads no text of its row that only the cases of the row read")
 
     def test_each_verdict_of_the_section_is_a_claim_whose_kind_the_scan_gives(self):
         """Every text of the section that states a verdict states the kind that the scan gives.
@@ -2651,7 +2779,11 @@ class GeneratedSection(unittest.TestCase):
         section lives in PAGE, outside .claude/ and under a name other than CLAUDE.md, and the
         rule keeps the requirements that a reader must obey. The rule is read with each run of
         whitespace as 1 space, so a sentence that wraps is read whole, and it stays within the
-        11579 characters that it held before the section moved out of it.
+        11579 characters that it held before the section moved out of it. A maintainer decision
+        reaches only a legitimate new third-party address, as on main: each clause of the rule,
+        up to a full stop, a semicolon, or a colon, that names a maintainer decision names that
+        address, or records a decision already taken by its date, so no clause lets a decision
+        keep a worker address.
         """
         text = (ROOT / RULE).read_text(encoding="utf-8")
         flat = " ".join(text.split())
@@ -2659,6 +2791,12 @@ class GeneratedSection(unittest.TestCase):
         for index, requirement in enumerate(RULE_REQUIREMENTS):
             with self.subTest(requirement=index):
                 self.assertEqual(flat.count(requirement), 1, "the rule does not hold the requirement 1 time")
+        for index, part in enumerate(re.split(r"(?<=[.;:]) ", flat)):
+            if "maintainer decision" in part:
+                with self.subTest(clause=index):
+                    self.assertTrue("legitimate new third-party address" in part
+                                    or re.search(r"\(maintainer decision, \d{4}-\d{2}-\d{2},", part),
+                                    "a maintainer decision reaches more than a legitimate new third-party address")
         self.assertFalse(GENERATED_START in text or GENERATED_END in text, "the rule holds a marker")
         self.assertLessEqual(len(text), 11579)
         self.assertFalse(PAGE.startswith(".claude/") or Path(PAGE).name == "CLAUDE.md")
@@ -2674,17 +2812,29 @@ class GeneratedSection(unittest.TestCase):
         self.assertTrue("is part of the rule and binds as the rule does" in note, "the page does not bind its section")
         self.assertTrue("public or potentially public surface" in note, "the page narrows the reach of the rule")
 
-    def test_the_workflow_comment_points_to_the_suite_and_restates_nothing(self):
-        """The comments of the workflow hold POINTER 1 time and, outside it, no restatement of this suite.
+    def test_the_workflow_comment_holds_the_pointer_alone_and_no_restated_word_or_row(self):
+        """The comments of the workflow hold POINTER 1 time, as a paragraph of its own, and outside it no listed word or row.
 
         The comment lines are read with each run of whitespace as 1 space, so a pointer that wraps
-        is read whole. Outside POINTER they hold none of RESTATED_WORDS, in any letter case, and no
-        text of a row of a table or of a claim.
+        is read whole. The paragraph of comment lines that holds POINTER, up to a bare # line or a
+        line that is no comment, is POINTER and nothing else. Outside POINTER the comments hold
+        none of RESTATED_WORDS, in any letter case, and no text of 5 or more words of a row of a
+        table or of a claim. A restatement in other words, in another paragraph, passes.
         """
         lines = (ROOT / WORKFLOW).read_text(encoding="utf-8").split("\n")
         comments = " ".join(" ".join(line.strip()[1:].split()) for line in lines if line.strip().startswith("#"))
         comments = " ".join(comments.split())
         self.assertEqual(comments.count(POINTER), 1)
+        paragraphs = [[]]
+        for line in lines:
+            stripped = line.strip()
+            if stripped.startswith("#") and stripped != "#":
+                paragraphs[-1].append(stripped[1:])
+            elif paragraphs[-1]:
+                paragraphs.append([])
+        flat = [" ".join(" ".join(paragraph).split()) for paragraph in paragraphs]
+        self.assertEqual([text for text in flat if POINTER in text], [POINTER],
+                         "the paragraph of the pointer holds more than the pointer")
         rest = comments.replace(POINTER, " | ").lower()
         for word in RESTATED_WORDS:
             with self.subTest(word=word):
@@ -2698,26 +2848,51 @@ class GeneratedSection(unittest.TestCase):
     def test_the_link_check_workflow_runs_on_a_change_to_the_page_or_the_rule(self):
         """Each paths filter of the link check workflow, for a pull request and for a push, reaches PAGE and RULE.
 
-        A filter is read as GitHub reads it: ** matches any run of folders, none included, and * any
-        run of characters but a slash.
+        A filter is read as GitHub reads it, in order: ** matches any run of folders, none
+        included, * any run of characters but a slash, and a pattern that starts with ! excludes
+        what it matches, so the last pattern that matches a path decides. paths_filters() reads
+        every item of each filter, and a filter that it cannot read in full, an item that is not
+        1 quoted pattern, a pattern with a character that github_glob() does not read, or a
+        paths-ignore filter, fails the case; the reader and reaches() are first checked on fixed
+        filters.
         """
-        lines = (ROOT / LINK_WORKFLOW).read_text(encoding="utf-8").split("\n")
-        filters = []
-        for index, line in enumerate(lines):
-            if line.strip() == "paths:":
-                patterns = []
-                for item in lines[index + 1:]:
-                    match = re.fullmatch(r'\s+- "([^"]+)"', item)
-                    if not match:
-                        break
-                    patterns.append(match.group(1))
-                filters.append(patterns)
+        self.assertTrue(reaches(["docs/**/*.md"], PAGE))
+        self.assertFalse(reaches(["docs/**/*.md", "!" + PAGE], PAGE))
+        self.assertTrue(reaches(["!docs/**", "docs/**/*.md"], PAGE))
+        self.assertFalse(reaches(["*.md"], PAGE))
+        self.assertEqual(paths_filters('on:\n  push:\n    paths:\n      - "a/**"\n      - "!a/b.md"\n'),
+                         [["a/**", "!a/b.md"]])
+        for text in ('on:\n  push:\n    paths:\n      - "a/**"\n      - a/b.md\n',
+                     'on:\n  push:\n    paths:\n      - "a/?.md"\n',
+                     'on:\n  push:\n    paths-ignore:\n      - "a/**"\n'):
+            with self.subTest(fixture=text):
+                self.assertIsNone(paths_filters(text))
+        filters = paths_filters((ROOT / LINK_WORKFLOW).read_text(encoding="utf-8"))
+        self.assertIsNotNone(filters, "a paths filter of the workflow holds an item that this case cannot read")
         self.assertEqual(len(filters), 2, "the workflow does not hold 2 paths filters")
         for number, patterns in enumerate(filters):
             for rel in (PAGE, RULE):
                 with self.subTest(filter=number, path=rel):
-                    self.assertTrue(any(github_glob(pattern).fullmatch(rel) for pattern in patterns),
-                                    "no pattern of the filter reaches the file")
+                    self.assertTrue(reaches(patterns, rel), "the filter does not reach the file")
+
+    def test_check_runs_every_case_of_this_class(self):
+        """--check runs the drift case too, so it fails where only the loaded module docstring differs.
+
+        The source of this suite and the page still hold the section, and the module docstring as
+        Python loads it is replaced, so only the drift case sees the difference; --check must name
+        that case and exit 1, and print no text of the docstring. Run inside --check, this case
+        passes without a check, so --check does not run itself.
+        """
+        if CHECKING:
+            return
+        sentinel = "sentinel-text-of-a-docstring"
+        module = sys.modules[__name__]
+        output = io.StringIO()
+        with mock.patch.dict(module.__dict__, {"__doc__": sentinel + "\n"}), contextlib.redirect_stdout(output):
+            status = main(["--check"])
+        self.assertEqual(status, 1)
+        self.assertIn(DRIFT_CASE + ": does not hold", output.getvalue().split("\n"))
+        self.assertFalse(sentinel in output.getvalue(), "--check prints the text of the docstring")
 
 
 def github_glob(pattern):
@@ -2740,16 +2915,64 @@ def github_glob(pattern):
     return re.compile(out)
 
 
-def failing_cases():
-    """1 line for each case of GeneratedSection, but the drift case, that does not pass, by name only."""
-    lines = []
-    for name in unittest.defaultTestLoader.getTestCaseNames(GeneratedSection):
-        if name == DRIFT_CASE:
+def paths_filters(text):
+    """Each paths filter of the workflow text, as its patterns in order, or None when 1 cannot be read.
+
+    A filter is the list of items under a paths: line, each item a line indented further. Each
+    item must be 1 quoted pattern, and each pattern, after a leading !, may hold only characters
+    that github_glob() reads: letters, digits, and / . _ - *. A paths-ignore filter is not read.
+    """
+    lines = text.split("\n")
+    if any(line.strip() == "paths-ignore:" for line in lines):
+        return None
+    filters = []
+    for index, line in enumerate(lines):
+        if line.strip() != "paths:":
             continue
-        result = unittest.TestResult()
-        GeneratedSection(name).run(result)
-        if not result.wasSuccessful() or result.skipped:
-            lines.append("{}: does not hold".format(name))
+        depth = len(line) - len(line.lstrip(" "))
+        patterns = []
+        for item in lines[index + 1:]:
+            if not item.strip() or len(item) - len(item.lstrip(" ")) <= depth:
+                break
+            match = re.fullmatch(r'\s+- "(!?[A-Za-z0-9/._*-]+)"', item)
+            if not match:
+                return None
+            patterns.append(match.group(1))
+        filters.append(patterns)
+    return filters
+
+
+def reaches(patterns, rel):
+    """True when the paths filter patterns, read in order, includes the path rel.
+
+    The last pattern that matches rel decides: a pattern that starts with ! excludes it, and any
+    other includes it; a path that no pattern matches is not included.
+    """
+    included = False
+    for pattern in patterns:
+        excluded = pattern.startswith("!")
+        if github_glob(pattern[1:] if excluded else pattern).fullmatch(rel):
+            included = not excluded
+    return included
+
+
+# Not empty while --check runs the cases of GeneratedSection, so that the case that checks --check
+# does not run it again.
+CHECKING = []
+
+
+def failing_cases():
+    """1 line for each case of GeneratedSection that does not pass, by name only."""
+    lines = []
+    CHECKING.append(True)
+    try:
+        for name in unittest.defaultTestLoader.getTestCaseNames(GeneratedSection):
+            result = unittest.TestResult()
+            GeneratedSection(name).run(result)
+            if not result.wasSuccessful() or result.skipped:
+                lines.append("{}: does not hold".format(name))
+    finally:
+        CHECKING.pop()
     return lines
 
 
@@ -2757,8 +2980,9 @@ def main(argv):
     """The developer modes, which CI does not run; the exit status is 1 when a line is printed.
 
     --check prints 1 line, digests only, for each mirror whose section differs from render(), and
-    1 line, by name only, for each other case of GeneratedSection that does not pass, so a table
-    or a claim whose kind the scan does not give fails it as the drift does. --write checks that
+    1 line, by name only, for each case of GeneratedSection that does not pass, the drift case
+    included, so a table or a claim whose kind the scan does not give, and a module docstring
+    that Python loads without the section, fail it as the drift does. --write checks that
     each mirror can be read and written and holds 1 pair of markers, and only then writes
     render() into each; else it writes none and prints 1 line for each mirror that it cannot use,
     naming its path and the category of its error or a fixed phrase.
