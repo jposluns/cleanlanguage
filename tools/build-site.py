@@ -1363,6 +1363,10 @@ def promotion_metadata(config: dict, page: dict, date: str | None) -> list[str]:
         "author": person,
         "publisher": person,
     }
+    # The owner's licence page standard (rule 12): the licence page is not the licensed resource, so its head carries
+    # no license member and no other machine-readable licence claim.
+    if page["id"] == "license":
+        del entity["license"]
     esc = lambda value: html.escape(value, quote=True)  # noqa: E731
     return [
         f'<meta name="description" content="{esc(description)}">',

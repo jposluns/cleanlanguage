@@ -70,7 +70,7 @@
     {"id": "disclosure", "path": "disclosure/", "title": "Disclosure", "nav_label": "Disclosure", "source": "disclosure.html", "rail": "list", "scripts": ["copy.js"], "modified": "2026-12-02", "published": "2026-11-03",
      "description": "What the Clean Language project claims, the limit of each claim, and the evidence."},
     {"id": "license", "path": "license/", "title": "Licence", "nav_label": "Licence", "source": "license.html", "scripts": ["copy.js"], "modified": "2026-12-02", "published": "2026-11-03",
-     "description": "The licence of Clean Language and the cleanlanguage.ai site, the Apache License 2.0, summarized in plain language."},
+     "description": "Licence information for CleanLanguage.ai."},
     {"id": "404", "path": "404.html", "title": "Page not found", "nav_label": "404", "source": "404.html", "scripts": ["copy.js"], "modified": "2026-12-02", "published": null, "noindex": true,
      "description": ""}
   ],
