@@ -1,0 +1,72 @@
+Release 1.0.16 (#321)
+
+Bumps the skill to version 1.0.16, its first release since #318 moved
+the skill and the site to the Apache License 2.0, and replaces the
+generated release notes with a notes file kept in the repository. This
+tree names 2026-12-05, the UTC day the bump was prepared, as the
+Released date; before the tag, the date is re-stamped to the UTC day
+the tag is pushed (see the last paragraph).
+
+- Version and date. SKILL.md names version 1.0.16 with the Released
+  date 2026-12-05. Both plugin manifests name 1.0.16, so the plugin
+  version matches the skill version. The 4 portable texts carry the
+  same version and date: tools/build-portable-text.py regenerates the
+  full and 29k texts from SKILL.md, and the 11k and 8k texts are edited
+  by hand. The new values are as long as the old ones, so no size
+  changes: the 11k text is 10992 characters of its 11000 cap, the 8k
+  text 7990 of its 8000, and the full and 29k texts 28917 of 29000.
+- Release links. tools/set-release-links.py, run with --version 1.0.16,
+  the zero checksum placeholder and --date 2026-12-05, points the
+  install page, the verify page, the redirects and site-src/release.json
+  at v1.0.16, and restamps the 3 pages it regenerates (install, verify
+  and instructions). While release.json holds the placeholder, the
+  verify page shows no checksum and says that the checksum for version
+  1.0.16 appears there once that version is published. The
+  post-release flip sets the published checksum.
+- Generated files. tools/check-portable-text-sync.sh --update records
+  the new skill-source hash, and tools/generate-sitemap.py --write
+  moves the lastmod of the 3 restamped pages.
+- Release notes. .github/workflows/release-skill.yml created each
+  release with --generate-notes, which lists the title of every pull
+  request merged since the previous release. Public release notes are
+  now high level only: which guides a release adds or updates, and for
+  which versions of related tools. The create call now passes
+  release-notes/<version>.md with --notes-file, and
+  release-notes/1.0.16.md holds the 2 notes of this release. The
+  validate step, the first step after the checkout, refuses a notes
+  file that is missing, holds nothing or only white space, or is not a
+  regular file, such as a folder or a symbolic link, so a run without
+  notes stops before it pushes or moves a tag or creates a release.
+  The check reads whether the file has text, not what the text says;
+  the notes are reviewed with the version bump.
+- Tests. In tools/test-release-skill-workflow.py the create row of
+  CALL_FORMS names --notes-file release-notes/<VERSION>.md, and every
+  step run has a notes file for its fixture version. New cases: the
+  validate step refuses each of 6 forms (missing, empty, white space
+  alone, a folder, a link to a file with notes and a link to nothing)
+  with no gh call and no VERSION written; a witness replaces the check
+  with a no-op and shows that every form then passes, so the case
+  fails without the check; a file with text passes; the notes of
+  another version do not count; and the create call passes the notes
+  file of its version, whose text the fake gh reads.
+- README and HANDOFF. README.md called the releases page the full
+  changelog, which high-level notes no longer make it. It now calls
+  the page the release history and says where the notes are kept, and
+  HANDOFF.md follows.
+- Not changed. Release 1.0.15 also changed gate code and its tests, 2
+  workflow triggers, the verify page source and the disclosure page.
+  Those changes are in place and this bump needs no further change to
+  them, and no page states anything about release notes.
+
+After this merges, and before the tag, the Released date is re-stamped
+to the UTC day the v1.0.16 tag is pushed. A re-stamp commit on main
+sets that day in SKILL.md and in the 11k and 8k texts and re-runs
+tools/build-portable-text.py, tools/set-release-links.py with that
+--date, tools/check-portable-text-sync.sh --update and
+tools/generate-sitemap.py --write, and the tag is pushed on that commit
+on the same UTC day. Run on this tree with a stand-in day, the re-stamp
+moved the modified date of 1 page, the instructions page, which embeds
+the full text with its Released line, and that page's lastmod in
+site/sitemap.xml, and no other page. The release workflow requires the
+Released date to equal the UTC day it publishes on, so it refuses a
+tag on a tree that was not re-stamped.
