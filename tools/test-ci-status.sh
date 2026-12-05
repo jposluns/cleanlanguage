@@ -1863,14 +1863,19 @@ run_err_case "every missing required check is named, in order" \
 # check, or any key or line outside that shape fails here, instead of leaving a
 # required check that never registers, so that a commit whose other checks pass
 # reads pending at every reading and never green, or a reading that is green
-# though the job's checks did not run. In CI this check runs in the CI status
-# tests job (.github/workflows/ci-status-test.yml) on every pull request and
-# every push to main, and ci-status.py insists on that job, so a commit on which
-# it has not run, or has not passed, does not read green through ci-status.
+# though the job's checks did not run. In CI this check runs only in the CI
+# status tests job (.github/workflows/ci-status-test.yml) on every pull request
+# and every push to main, and ci-status.py insists on that job, so a commit on
+# which it has not run, or has not passed, does not read green through
+# ci-status. That job runs the pull request's own copy of this suite, so a pull
+# request that weakens the check weakens it for itself.
 # Residual: what the commands the steps run and the pinned actions do, including
 # anything they write for later steps, such as a BASH_ENV line in the GITHUB_ENV
 # file, and what the other jobs of the workflow run, are not checked, so a step
 # changed to do nothing still reads green.
+# This comment is the one statement of the check. Each of the 4 workflows holds
+# the comment line WF_POINTER (below), which points here, and the docstring of
+# ci-status.py points here too; neither restates the check.
 # wf_shape FILE JOB: print a word for each shape problem found, nothing if none.
 # A line outside the subset, a file that cannot be read as UTF-8, or a file with
 # no line other than blank lines and comments, ends the check with that one word;
@@ -2208,16 +2213,17 @@ shape_problems() {
   esac
   printf '%s' "$why"
 }
-# shape_loop DIR PAIR...: for each PAIR, WF:JOB, add JOB to shaped_jobs and
-# print a line ok when shape_problems finds no problem with the workflow WF of
-# the folder DIR and its job JOB, and otherwise a FAIL line naming each problem,
-# which adds 1 to fails.
+# shape_loop DIR PAIR...: for each PAIR, WF:JOB, add JOB to shaped_jobs and WF
+# to shaped_wfs, and print a line ok when shape_problems finds no problem with
+# the workflow WF of the folder DIR and its job JOB, and otherwise a FAIL line
+# naming each problem, which adds 1 to fails.
 shape_loop() {
   local dir="$1" pair wf job why
   shift
   for pair in "$@"; do
     wf="${pair%%:*}" job="${pair#*:}"
     shaped_jobs+=("$job")
+    shaped_wfs+=("$wf")
     why="$(shape_problems "$dir" "$wf" "$job")"
     if [ -z "$why" ]; then
       printf 'ok   required check %s follows %s\n' "$job" "$wf"
@@ -2226,7 +2232,7 @@ shape_loop() {
     fi
   done
 }
-shaped_jobs=()
+shaped_jobs=() shaped_wfs=()
 shape_loop "$wf_dir" "plugin-validate.yml:Plugin manifests" "skill-discovery.yml:Skill discovery" \
   "agent-plugin-manifest.yml:Agent Plugins manifest" "ci-status-test.yml:CI status tests"
 # The loop above and REQUIRED_ACTIONS_JOBS must name the same Actions jobs, so a
@@ -2238,6 +2244,50 @@ if [ -n "$declared_jobs" ] && [ "$declared_jobs" = "$looped_jobs" ]; then
 else
   printf 'FAIL the shape loop names %s but the gate declares %s\n' "$looped_jobs" "$declared_jobs"; fails=$((fails + 1))
 fi
+# WF_POINTER: the comment line that each workflow of the shape loop holds
+# exactly once, in place of a statement of the check, which the comment above
+# wf_shape gives. A workflow that holds it no times or more than once, or that
+# grep cannot read, fails here, and so does a shape loop that names no
+# workflow, so a workflow cannot drop the pointer or gain a second copy unseen.
+WF_POINTER='# tools/test-ci-status.sh checks the shape of this workflow, as its wf_shape comment states.'
+# pointer_lines FILE: print how many lines of FILE are exactly WF_POINTER, or
+# nothing when grep cannot read FILE, so that only a printed 1 passes.
+pointer_lines() {
+  grep -c -x -F -- "$WF_POINTER" "$1" 2>/dev/null
+}
+if [ "${#shaped_wfs[@]}" -eq 0 ]; then
+  printf 'FAIL the shape loop names no workflow, so no pointer line was read\n'; fails=$((fails + 1))
+fi
+for pointer_wf in "${shaped_wfs[@]}"; do
+  pointer_got="$(pointer_lines "$wf_dir/$pointer_wf")"
+  if [ "$pointer_got" = 1 ]; then
+    printf 'ok   %s holds the pointer to the wf_shape comment exactly once\n' "$pointer_wf"
+  else
+    printf 'FAIL %s does not hold the pointer to the wf_shape comment exactly once (count %s)\n' \
+      "$pointer_wf" "${pointer_got:-unreadable}"
+    fails=$((fails + 1))
+  fi
+done
+# run_pointer_case NAME WANT [TEXT]: pointer_lines on a file holding TEXT, or on
+# a path that names nothing when TEXT is not given, must print WANT.
+run_pointer_case() {
+  local name="$1" want="$2" tmp got
+  tmp="$(mktemp -d)" && [ -d "$tmp" ] || { setup_failed "$name"; return; }
+  if [ "$#" -ge 3 ]; then printf '%s\n' "$3" > "$tmp/wf.yml"; fi
+  got="$(pointer_lines "$tmp/wf.yml")"
+  if [ "$got" = "$want" ]; then printf 'ok   %s\n' "$name"
+  else printf 'FAIL %s (printed %s, want %s)\n' "$name" "${got:-nothing}" "${want:-nothing}"; fails=$((fails + 1)); fi
+  rm -rf "$tmp"
+}
+run_pointer_case "a workflow that holds the pointer line once counts 1" 1 "name: x
+$WF_POINTER
+on:"
+run_pointer_case "a workflow without the pointer line counts 0" 0 "name: x"
+run_pointer_case "a workflow that holds the pointer line twice counts 2" 2 "$WF_POINTER
+$WF_POINTER"
+run_pointer_case "an indented pointer line does not count" 0 "  $WF_POINTER"
+run_pointer_case "a pointer line with more text after it does not count" 0 "$WF_POINTER more"
+run_pointer_case "a workflow that cannot be read prints no count" ""
 # run_declared_case NAME WANT GATE: declared_jobs_of on a file holding exactly
 # GATE must print WANT, or nothing when WANT is empty.
 run_declared_case() {

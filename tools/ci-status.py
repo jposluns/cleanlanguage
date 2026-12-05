@@ -97,24 +97,13 @@ jobs, any conclusion other than success reads as a failure (exit 1), skipped and
 included, because the shape check admits no key that could skip such a job; for the
 Cloudflare build, skipped and neutral count as passed, as GitHub counts them for a required
 check. Residual: a Cloudflare build that concludes skipped or neutral without building
-therefore reads green. For the 4 Actions jobs, tools/test-ci-status.sh reads each workflow
-with an allow-list that fails closed: the on: block holds only a pull_request trigger with
-nothing under it and a push trigger filtered to main alone; the permissions block is exactly
-contents: read; a top-level env, if present, holds only CLAUDE_CODE_VERSION, set to a dotted
-version number such as 2.1.310; and the job with a required display name holds only name,
-runs-on set to ubuntu-latest, and steps. Each step holds an optional name and either uses:
-naming an owner/repo action pinned to a full 40-character commit sha, or run: with shell:
-bash, and nothing else. So that check refuses any if:, needs: or continue-on-error: key, any
-other runner or shell, any local or docker action, and any environment variable such as
-BASH_ENV or SHELLOPTS set in the workflow, any of which could otherwise skip the job or its
-steps, or pass over a failed step, and still read as passing; any line outside that shape
-fails the check. In CI that check runs in the CI status tests job of
-.github/workflows/ci-status-test.yml on every pull request and every push to main, and this
-tool insists on that job, so a commit on which it has not run, or has not passed, never
-reads green. That job runs the pull request's own copy of tools/test-ci-status.sh, so a pull
-request that weakens the check weakens it for itself. What the commands the steps run and
-the pinned actions do, including anything they write for later steps, and what the other
-jobs of the workflow run, are not checked.
+therefore reads green. tools/test-ci-status.sh checks the shape of the workflow of each of
+the 4 Actions jobs; the comment on its wf_shape function is the one statement of that check,
+of what it refuses and of what it leaves unchecked. In CI that check runs in the CI status
+tests job of .github/workflows/ci-status-test.yml on every pull request and every push to
+main, and this tool insists on that job, so a commit on which it has not run, or has not
+passed, never reads green. That job runs the pull request's own copy of
+tools/test-ci-status.sh, so a pull request that weakens the check weakens it for itself.
 
 The commit is named only by its full 40-character hexadecimal sha, folded to
 lower case and used as given. Every other value, an abbreviation of any length,
