@@ -59,11 +59,12 @@ failure of a folder, of a file with no such line, of a file with carriage return
 that starts with a dot and of a file with 2 such lines.
 
 Select mode. The select-mode cases run the script in the same stub tree, from its folder, with
-RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS naming a select file and a status file there, and
-the status file holding a known text before the run. Each run has a time limit, so a script that
-waits, as on a FIFO, fails its case. In the cases that run, the stubs record exactly the calls of
-the selected run lines, in script order, with no pipe; the status file holds exactly "mode
-select-v1", then for each run line in order "seen CMD" and, for a selected one, "result CMD RC
+RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS naming a select file and a status path there. In the
+cases that run, the status path names nothing before the run, as select mode requires; in the
+refusals below, it holds a known text unless the case says otherwise. Each run has a time limit, so
+a script that waits, as on a FIFO, fails its case. In the cases that run, the stubs record exactly
+the calls of the selected run lines, in script order, with no pipe; the status file holds exactly
+"mode select-v1", then for each run line in order "seen CMD" and, for a selected one, "result CMD RC
 SECONDS", then "never-run CMD" for each selected line that never ran, and last "exit CODE", the
 script's exit status, its fields separated by tabs, with the exit status of each command and a time
 of 6 decimals, or the exact time of a clock case below; the standard output is exactly "==> CMD"
@@ -72,7 +73,11 @@ is empty. The cases: an empty select file runs nothing and exits 3; each run lin
 command and no other and exits 3, since select mode has no mandatory checks; 1 line runs that
 command and exits 3 also when the environment presets the script's variables select_chosen and
 select_broken; 2 lines run and exit 3 on a PATH that holds only bash and python3, since select mode
-itself runs bash builtins only; every run line, listed in reverse order, runs each in script order
+itself runs bash builtins only; 2 lines run and exit 3 when the script is started from the folder /
+by its absolute path, from its own folder as run_all_checks.sh, and as tools/run_all_checks.sh with
+CDPATH naming another folder that holds a tools folder, since the script finds the repository root
+from its own path and not through CDPATH; 1 line runs and exits 3 with a copy of the script whose
+last line ends in no line feed; every run line, listed in reverse order, runs each in script order
 and exits 3; 3 lines, 2 of whose stubs exit 1 and 2, exit 1, naming both. 11 clock cases give the
 script a clock through a file that BASH_ENV names, whose DEBUG trap, inherited by functions under
 set -T, reads
@@ -83,36 +88,54 @@ command its exit status and 0.099999; and in whole seconds from SECONDS where EP
 missing, runs backwards, is missing at the start only or at the end only, or has another form;
 where SECONDS also runs backwards, or neither clock can be read, the time is 0. In 2 cases a stub
 replaces the status file, with a folder or with an empty file, and the script exits 1, naming the
-status path as no longer the file of the records, after the other selected command ran; in another
-the file size limit stops the status records after 1000 bytes, and the script exits 1, naming a
-record that could not be written, with no exit record in the file. A copy of the script with 2
-spaces in 1 run line, whose select file names that line as written, which the command's "$*" never
-equals, exits 1 with no call, recording the line as never run and naming it, also when the
-environment presets select_ran with that line. 2 cases preset in the environment each variable of
-select mode, RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS aside, and an exported function of it:
-a run without select mode runs every command once, in order, with the exact output of a run
-without select mode, and exits 0; a select-mode run of 2 lines passes as above; and in both no
-Python stub inherits any of those names, RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS included,
-or any file descriptor above 2. Each of these refusals exits 2 before any call, with no output,
-exactly 1 line "run_all_checks: select mode refused: CAUSE" on standard error, its cause pinned,
-the status file as it was, or as the case leaves it, and no shell text run: only 1 of the 2
-variables set; an empty, relative or missing select path; a relative status path; a select path
-that is a folder or a FIFO; the 2 variables naming the same path, or the same file through a
-symbolic link, which leaves the select file as it was; a status path that is a folder, a FIFO or a
-symbolic link to /dev/null; a status path in a folder that does not exist; a status path that a
-DEBUG trap turns into a symbolic link to /dev/null just before the open; a file size limit of 0,
-under which the first record cannot be written; a cd that fails, given by a function in the file
-that BASH_ENV names; the script read from standard input; a copy of the script with no run line,
-and one with a tab in a run line; a select file that is a symbolic link to /proc/self/mem, whose
-read fails at its first byte; a read of the select file that fails after 5 bytes, and a read of the
-script's own file that fails, each given by a function read in the file that BASH_ENV names, which
-reads that many bytes, unsets the variable and returns 1, as the builtin was seen to do on a read
-error at the first byte; a select file with a NUL byte, an empty line, a repeated line, a last line
-with no line feed, an unknown line after a valid one, a claude validation line, a run line ending
-in a carriage return or a space or starting with the word run, or lines of shell text; an unknown
-line that the
-environment presets in select_roster; and, for a user other than root, which reads any file, a
-select file of mode 000.
+status path as no longer the file of the records, after the other selected command ran; in 1 a stub
+writes 1 byte over the first byte of the status file, and the script exits 1, naming the status file
+as written to by another process, its records being otherwise those above, with an exit record of
+1; in 2 the file size limit stops the status records after 1000 bytes, with SIGXFSZ ignored and at
+its default, and the script exits 1, naming a record that could not be written, with no exit record
+in the file; in 1 a function printf in the file that BASH_ENV names fails the write of the first
+result record and no other, and the script exits 1, naming a record that could not be written, with
+exactly the records before that one in the file, since it writes no record after 1 that failed; and
+in 2 a shell stub notes from /proc/self/status that it was started with SIGXFSZ at its default, or
+ignored, as the script was given it, since the script ignores SIGXFSZ only while it writes a
+record. In 1 case 2 runs share the status path: the first creates the status file, and while its
+first stub waits, the second exits 2 with no call, no output and the cause that the status path
+exists already, leaving the status file as it was; then the first exits 3 with its records as
+above. A copy of the script with 2 spaces in 1 run line, whose select file names that line as
+written, which the command's "$*" never equals, exits 1 with no call, recording the line as never
+run and naming it, also when the environment presets select_ran with that line. 2 cases preset in
+the environment each variable of the state of select mode, select_mode, a name of that form that
+the script does not use, and an exported function of select mode: a run without select mode runs
+every command once, in order, with the exact output of a run without select mode, and exits 0, and
+each Python stub inherits each of those names with the value that a Python stub run by bash -c in
+the same environment inherits, as a command did before select mode; a select-mode run of 2 lines
+passes as above, and no Python stub inherits a variable of that state, the exported function,
+RUN_ALL_CHECKS_SELECT or RUN_ALL_CHECKS_STATUS; and in both no Python stub inherits any file
+descriptor above 2. Each of these refusals exits 2 before any call, with no output, exactly 1 line
+"run_all_checks: select mode refused: CAUSE" on standard error, its cause pinned, the status file as
+it was, or as the case leaves it, each file that the case keeps as it was, and no shell text run:
+only 1 of the 2 variables set; an empty, relative or missing select path; a relative status path; a
+select path that is a folder or a FIFO; the 2 variables naming the same path, or the same file
+through a symbolic link, which leaves the select file as it was; a status path that is a folder, a
+FIFO or a symbolic link to /dev/null; a status path that names a regular file, this script, the
+selected check or plugin-validate.yml, which the run reads, each kept; a status path that is a
+symbolic link that names no file, which leaves no file where it points; a status path in a folder
+that does not exist; a status path that names nothing and that a DEBUG trap turns, just before the
+open, into a symbolic link to /dev/null, into a FIFO, into a symbolic link or a hard link to this
+script, which is kept, or into a symbolic link that names no file, where the open then creates an
+empty file; a file size limit of 0, under which the first record cannot be written, with SIGXFSZ
+ignored and at its default; a cd that fails, given by a function in the file that BASH_ENV names,
+which leaves no status file; a select file, and the script's own file, that a DEBUG trap turns into
+a symbolic link to /dev/null just before its read; the script read from standard input; a copy of
+the script with no run line, and one with a tab in a run line; a select file that is a symbolic
+link to /proc/self/mem, whose read fails at its first byte; a read of the select file that fails
+after 5 bytes, and a read of the script's own file that fails, each given by a function read in the
+file that BASH_ENV names, which reads that many bytes, unsets the variable and returns 1, as the
+builtin was seen to do on a read error at the first byte; a select file with a NUL byte, an empty
+line, a repeated line, a last line with no line feed, an unknown line after a valid one, a claude
+validation line, a run line ending in a carriage return or a space or starting with the word run,
+or lines of shell text; an unknown line that the environment presets in select_roster; and, for a
+user other than root, which reads any file, a select file of mode 000.
 
 The cases pin the commands, not the script's other shell text, so the test also fails unless the
 sha256 of the committed script is SCRIPT_SHA256. To change the script, read the whole change,
@@ -138,8 +161,11 @@ compared, so the script is not required to run what they run. The select-mode ca
 read error only at the first byte of a select file; a read error after some bytes is given by a
 function that stands in for the builtin read, as described above. They do not reach a time that
 EPOCHREALTIME and SECONDS both measure wrongly, a path that changes between the script's check and
-its open but the status path above, or a run killed before its exit record, and as root they do
-not reach a select file that cannot be opened. The environment cases inspect only the Python stubs.
+its open or read but those above, 2 runs that both find the status path missing before either opens
+it, or a run killed before its exit record, and as root they do not reach a select file that cannot
+be opened. That an open of a FIFO for reading and writing does not wait holds on Linux, where these
+cases run; POSIX leaves it undefined. The environment cases inspect only the Python stubs, apart
+from the SIGXFSZ cases, which inspect a shell stub.
 
 Exit 0 when every case passes; 1 otherwise, naming each failing case. An error outside the reading
 of a workflow file, such as a missing tools/run_all_checks.sh, ends the test with a traceback and
@@ -157,6 +183,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -170,7 +197,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "8295a6a240b24ebfd85fcee79419f685bc78449fd0d7ae6b680ad79b71ed9f5e"
+SCRIPT_SHA256 = "ae3227df39b7582446f142a9744fd8b0bcd04ccb562f1d8c3d277c538be6a7be"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -357,11 +384,14 @@ def coverage(failures: list) -> tuple:
 
 
 # The Python stub. Before it opens a file it notes its open file descriptors above 2; with
-# RUN_ALL_CHECKS_PROBE set it appends to that file its name, those descriptors and which of the
-# names in RUN_ALL_CHECKS_PROBE_NAMES its environment holds; with RUN_ALL_CHECKS_CLOCK set it
-# writes RUN_ALL_CHECKS_CLOCK_AFTER to that file; with RUN_ALL_CHECKS_BREAK set to its name, a kind
-# and a path, it replaces the path with a folder or an empty file.
-PY_STUB = '''import os, stat, sys
+# RUN_ALL_CHECKS_PROBE set it appends to that file its name, those descriptors and, for each of the
+# names in RUN_ALL_CHECKS_PROBE_NAMES that its environment holds, the name and its value in hex;
+# with RUN_ALL_CHECKS_CLOCK set it writes RUN_ALL_CHECKS_CLOCK_AFTER to that file; with
+# RUN_ALL_CHECKS_BREAK set to its name, a kind and a path, it replaces the path with a folder or an
+# empty file, or, for the kind overwrite, writes 1 byte X over the first byte of the file there; with
+# RUN_ALL_CHECKS_HOLD set to its name and a path, it creates the path with .held added and waits up
+# to 120 seconds for the path with .release added.
+PY_STUB = '''import os, stat, sys, time
 NAME = {name!r}
 fds = []
 for fd in range(3, 1024):
@@ -380,27 +410,49 @@ with open(os.environ["RUN_ALL_CHECKS_LOG"], "a") as log:
 probe = os.environ.get("RUN_ALL_CHECKS_PROBE")
 if probe:
     names = os.environ.get("RUN_ALL_CHECKS_PROBE_NAMES", "").split()
+    held = [n + "=" + os.environb[n.encode()].hex() for n in names if n.encode() in os.environb]
     with open(probe, "a") as out:
-        out.write("%s|%s|%s\\n" % (NAME, ",".join(map(str, fds)), ",".join(n for n in names if n in os.environ)))
+        out.write("%s|%s|%s\\n" % (NAME, ",".join(map(str, fds)), ",".join(held)))
 clock = os.environ.get("RUN_ALL_CHECKS_CLOCK")
 if clock:
     with open(clock, "w") as out:
         out.write(os.environ["RUN_ALL_CHECKS_CLOCK_AFTER"])
 broken = os.environ.get("RUN_ALL_CHECKS_BREAK", "").split("=", 2)
 if broken[0] == NAME:
-    os.remove(broken[2])
-    if broken[1] == "folder":
-        os.mkdir(broken[2])
+    if broken[1] == "overwrite":
+        with open(broken[2], "r+b") as out:
+            out.write(b"X")
     else:
-        open(broken[2], "w").close()
-codes = dict(item.split("=", 1) for item in os.environ.get("RUN_ALL_CHECKS_CODES", "").split())
+        os.remove(broken[2])
+        if broken[1] == "folder":
+            os.mkdir(broken[2])
+        else:
+            open(broken[2], "w").close()
+hold = os.environ.get("RUN_ALL_CHECKS_HOLD", "").split("=", 1)
+if hold[0] == NAME:
+    open(hold[1] + ".held", "w").close()
+    for _ in range(6000):
+        if os.path.exists(hold[1] + ".release"):
+            break
+        time.sleep(0.02)
+codes =dict(item.split("=", 1) for item in os.environ.get("RUN_ALL_CHECKS_CODES", "").split())
 sys.exit(int(codes.get(NAME, "0")))
 '''
+# The shell stub. With RUN_ALL_CHECKS_XFSZ set it also appends to that file its name and 1 when the
+# signal mask SigIgn of /proc/self/status has the bit RUN_ALL_CHECKS_XFSZ_BIT set, that is when it
+# was started with SIGXFSZ ignored, or 0.
 SH_STUB = '''#!/usr/bin/env bash
 out=0; err=0
 [ -p /dev/stdout ] && out=1
 [ -p /dev/stderr ] && err=1
 printf '%s|%s|%s%s\\n' {name} "$*" "$out" "$err" >> "$RUN_ALL_CHECKS_LOG"
+if [ -n "${{RUN_ALL_CHECKS_XFSZ:-}}" ]; then
+  ign=0
+  while read -r key value; do
+    if [ "$key" = SigIgn: ]; then ign=$(( (16#$value >> RUN_ALL_CHECKS_XFSZ_BIT) & 1 )); fi
+  done < /proc/self/status
+  printf '%s|%s\\n' {name} "$ign" >> "$RUN_ALL_CHECKS_XFSZ"
+fi
 code=0
 for item in ${{RUN_ALL_CHECKS_CODES:-}}; do
   if [ "${{item%%=*}}" = {name} ]; then code="${{item#*=}}"; fi
@@ -540,6 +592,23 @@ def run_case(lines: list, pinned: tuple, codes: str = "", version=None, claude: 
                 (tmp / "err").read_bytes().decode("utf-8", "replace"), probed)
 
 
+def reference_probe(lines: list, pinned: tuple, stub: str, extra: dict, probe: tuple) -> list:
+    """The probe line of the Python stub stub run by bash -c, a shell that neither sets nor unsets
+    a name of probe, in a stub tree with the environment of run_case and extra: what a command
+    inherits from a script that leaves those names alone, as the script did before select mode."""
+    with tempfile.TemporaryDirectory() as name:
+        tmp = Path(name)
+        env = make_tree(tmp, lines, True, pinned[0])
+        env.update({"RUN_ALL_CHECKS_CODES": "", "CLAUDE_STUB_VERSION": pinned[1], "CLAUDE_STUB_FAIL": ""})
+        env.update(extra)
+        env["RUN_ALL_CHECKS_PROBE"] = str(tmp / "probe")
+        env["RUN_ALL_CHECKS_PROBE_NAMES"] = " ".join(probe)
+        (tmp / "log").write_text("", encoding="utf-8")
+        subprocess.run(["bash", "-c", f"python3 -I {stub}"], cwd=tmp, env=env, stdin=subprocess.DEVNULL,
+                       capture_output=True, timeout=300)
+        return (tmp / "probe").read_text(encoding="utf-8").splitlines() if (tmp / "probe").exists() else []
+
+
 def calls(log: list) -> list:
     return [entry.rsplit("|", 1)[0] for entry in log]
 
@@ -577,12 +646,16 @@ UNTOUCHED = b"untouched\n"
 EPOCH_TIME = re.compile(r"[0-9]+\.[0-9]{6}")
 # The variables of the state of select mode, which the script unsets before it sets them, and the
 # environment name of an exported function of select mode.
-STATE_NAMES = ("select_mode", "select_file", "select_status", "select_fd", "select_broken", "select_roster",
+STATE_NAMES = ("select_file", "select_status", "select_fd", "select_broken", "select_written", "select_roster",
                "select_chosen", "select_ran", "select_text", "select_name", "select_entry", "select_rc",
                "select_seconds", "select_start_us", "select_start_s", "select_clock_us", "select_clock_s")
 EXPORTED_FUNCTION = "BASH_FUNC_select_record%%"
-# The names that no command of the script may inherit.
+# The names that no command of the script may inherit in select mode.
 PROBED = (*STATE_NAMES, EXPORTED_FUNCTION, "RUN_ALL_CHECKS_SELECT", "RUN_ALL_CHECKS_STATUS")
+# The names whose values a command of the script must inherit unchanged without select mode, as it
+# did before select mode: those of PROBED and select_mode, a name of the form select_ and a word that
+# the script does not use.
+DEFAULT_PROBED = ("select_mode", *PROBED)
 # The file that BASH_ENV names in a clock case: before each simple command, functions included under
 # set -T, a DEBUG trap reads EPOCHREALTIME and SECONDS, each unset when its line is empty, from the
 # file clock of the tree, which the selected stub rewrites while it runs.
@@ -626,15 +699,48 @@ READ_FAILS = (
     "  builtin read \"$@\"\n"
     "}\n"
 )
-# A file that BASH_ENV names, whose DEBUG trap replaces the status file with a symbolic link to
-# /dev/null just before the script opens it.
-SWAP_STATUS = (
-    "set -T\n"
-    "trap 'case $BASH_COMMAND in \"exec \"*select_status*) python3 -I -c \"import os, sys; "
-    "os.remove(sys.argv[1]); os.symlink(\\\"/dev/null\\\", sys.argv[1])\" {tmp}/status ;; esac' DEBUG\n"
-)
+# The simple commands of the script before which a swap case changes a path: the open of the
+# status path, the read of the select file and the read of the script's own file.
+OPEN_STATUS = '"exec "*select_status*'
+READ_SELECT = "select_read*select_file*"
+READ_SCRIPT = "select_read*\\$1*"
+# What a swap case puts at the path: a Python statement on the variable path.
+SWAP_TO = {"/dev/null": 'os.symlink("/dev/null", path)', "fifo": "os.mkfifo(path)",
+           "script": 'os.symlink(sys.argv[2], path)', "hard link": "os.link(sys.argv[2], path)",
+           "nowhere":'os.symlink(os.path.join(os.path.dirname(path), "nowhere"), path)'}
+
+
+def swap(command: str, target: str, path: str = "{tmp}/status") -> dict:
+    """Keyword arguments of run_select for a file that BASH_ENV names, whose DEBUG trap, inherited
+    by functions under set -T, runs before the simple command of the script that the pattern
+    command matches a Python file of the tree, which removes what path names, if anything, and puts
+    target there in its place; for the target script, a symbolic link to the script, for hard link,
+    a hard link to the script, and for nowhere, a symbolic link to the path nowhere beside it, which
+    names no file."""
+    code = ("import os, sys\npath = sys.argv[1]\nif os.path.lexists(path):\n    os.remove(path)\n"
+            f"{SWAP_TO[target]}\n")
+    return {"bash_env": f"set -T\ntrap 'case $BASH_COMMAND in {command}) python3 -I {{tmp}}/swap.py {path} "
+                        "{tmp}/tools/run_all_checks.sh ;; esac' DEBUG\n",
+            "files": {"swap.py": code.encode()}}
+
+
 # A file that BASH_ENV names, whose function cd fails.
 CD_FAILS = "cd() { return 1; }\n"
+# A file that BASH_ENV names, whose function printf stands in for the builtin: the first time that it
+# is given a format of %s alone, or of %s and a line feed, and a text that starts with result and a
+# tab, as when the script writes the first result record, it writes nothing and returns 1, as a
+# failed write does; later writes succeed.
+PRINTF_FAILS = (
+    "_printf_failed=0\n"
+    "printf() {\n"
+    "  if [ \"$_printf_failed\" -eq 0 ] && [ \"$#\" -eq 2 ] && { [ \"$1\" = '%s' ] || [ \"$1\" = '%s\\n' ]; }; then\n"
+    "    case $2 in\n"
+    "      result$'\\t'*) _printf_failed=1; return 1 ;;\n"
+    "    esac\n"
+    "  fi\n"
+    "  builtin printf \"$@\"\n"
+    "}\n"
+)
 
 
 def bash_q(text: str) -> str:
@@ -651,29 +757,43 @@ def bash_q(text: str) -> str:
 def run_select(lines: list, pinned: tuple, select, codes: str = "", setting=None, script=None,
                bash_env=None, break_spec=None, from_stdin: bool = False, unreadable: bool = False,
                extra=None, nodes=(), fsize=None, pipes: bool = False, probe=(), clock=None,
-               timeout: int = 300, bare: bool = False):
+               timeout: int = 300, bare: bool = False, status_before=None, files=None, kept=(),
+               start: str = "root", xfsz: str = "default"):
     """Run the script in select mode in a stub tree, from the tree's folder, and return its
     result: code (the exit status, or "timed out"), log, out, err, status (the bytes of the
     status file, or None when it is no regular file), select (the bytes of the select file, or
-    None), injected (whether a file named injected appeared) and probed (the probe lines).
+    None), injected (whether a file named injected appeared), probed (the probe lines), kept (for
+    each path of kept, its bytes before and after the run) and xfsz (the lines of the SIGXFSZ
+    probe of the shell stubs).
 
     select is the bytes of the file select in the tree, or None for no such file.
     RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS name the files select and status in the tree,
     unless setting maps either to another value, in which {tmp} stands for the tree, or to None,
-    which leaves it unset. The status file holds UNTOUCHED before the run. nodes then replace or add
-    paths of the tree: (name, "fifo") or (name, "symlink", target). script is the bytes to run in
-    place of the script; bash_env is the text of a file that BASH_ENV names, which bash reads
-    before the script, {tmp} standing for the tree; break_spec is (stub, kind): that stub replaces
-    the status file with a folder or an empty file. With from_stdin, bash reads the script from its
-    standard input; with unreadable, the select file has mode 000; fsize is a file size limit for
-    the run, under which a write past it fails; with pipes the script's output goes to pipes, not
-    files; clock is (before, after): the clock file of CLOCK_ENV holds before, and the first stub
-    rewrites it to after. extra maps further variables of the environment to their values; probe
-    is as for run_case; with bare, PATH holds only bash and python3. The run is stopped after
-    timeout seconds."""
+    which leaves it unset. The status file holds status_before before the run, or there is none,
+    as select mode requires. files maps further paths of the tree to their bytes, {tmp} in them
+    standing for the tree. nodes then replace or add paths of the tree: (name, "fifo") or (name,
+    "symlink", target). kept names paths of the tree, relative to it, whose bytes, or None where no
+    regular file is, are noted before the run and after it. script is the bytes to run in place of
+    the script; bash_env is the text of a file that BASH_ENV names, which bash reads before the
+    script, {tmp} standing for the tree; break_spec is (stub, kind): that stub replaces the status
+    file with a folder or an empty file, or writes over its first byte. With from_stdin, bash reads
+    the script from its standard input; with unreadable, the select file has mode 000; fsize is a
+    file size limit for the run, under which a write past it fails; xfsz is the disposition of
+    SIGXFSZ that the script is given, default or ignore; with pipes the script's output goes to
+    pipes, not files; clock is (before, after): the clock file of CLOCK_ENV holds before, and the
+    first stub rewrites it to after. extra maps further variables of the environment to their
+    values; probe is as for run_case; with bare, PATH holds only bash and python3. start is where
+    the script is started from: root, the tree, by its absolute path; slash, the folder /, by its
+    absolute path; tools, the tools folder, as run_all_checks.sh; or cdpath, the tree, as
+    tools/run_all_checks.sh, with CDPATH naming another folder that holds a tools folder. The run is
+    stopped after timeout seconds."""
     with tempfile.TemporaryDirectory() as name:
         tmp = Path(name)
         env = make_tree(tmp, lines, True, pinned[0], script)
+        for path, data in (files or {}).items():
+            (tmp / path).write_bytes(data.replace(b"{tmp}", str(tmp).encode()))
+        env["RUN_ALL_CHECKS_XFSZ"] = str(tmp / "xfsz")
+        env["RUN_ALL_CHECKS_XFSZ_BIT"] = str(signal.SIGXFSZ - 1)
         if bare:
             (tmp / "bare").mkdir()
             for command in ("bash", "python3"):
@@ -686,7 +806,8 @@ def run_select(lines: list, pinned: tuple, select, codes: str = "", setting=None
         (tmp / "log").write_text("", encoding="utf-8")
         if select is not None:
             (tmp / "select").write_bytes(select)
-        (tmp / "status").write_bytes(UNTOUCHED)
+        if status_before is not None:
+            (tmp / "status").write_bytes(status_before)
         for node in nodes:
             path = tmp / node[0]
             if path.is_symlink() or path.exists():
@@ -716,23 +837,38 @@ def run_select(lines: list, pinned: tuple, select, codes: str = "", setting=None
         if unreadable:
             (tmp / "select").chmod(0)
 
-        def limit():
-            signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
-            resource.setrlimit(resource.RLIMIT_FSIZE, (fsize, fsize))
+        def snapshot():
+            return {path: (tmp / path).read_bytes() if (tmp / path).is_file() else None for path in kept}
 
-        argv = ["bash"] if from_stdin else ["bash", str(tmp / "tools" / "run_all_checks.sh")]
-        preexec = limit if fsize is not None else None
+        before = snapshot()
+
+        def limit():
+            signal.signal(signal.SIGXFSZ, signal.SIG_IGN if xfsz == "ignore" else signal.SIG_DFL)
+            if fsize is not None:
+                resource.setrlimit(resource.RLIMIT_FSIZE, (fsize, fsize))
+
+        argv, cwd = ["bash", str(tmp / "tools" / "run_all_checks.sh")], tmp
+        if from_stdin:
+            argv = ["bash"]
+        elif start == "slash":
+            cwd = Path("/")
+        elif start == "tools":
+            argv, cwd = ["bash", "run_all_checks.sh"], tmp / "tools"
+        elif start == "cdpath":
+            (tmp / "elsewhere" / "tools").mkdir(parents=True)
+            env["CDPATH"] = str(tmp / "elsewhere")
+            argv = ["bash", "tools/run_all_checks.sh"]
         with open(tmp / "out", "wb") as out, open(tmp / "err", "wb") as err, \
                 open(tmp / "tools" / "run_all_checks.sh", "rb") if from_stdin else open(os.devnull, "rb") as stdin:
             try:
                 if pipes:
-                    done = subprocess.run(argv, cwd=tmp, env=env, stdin=stdin, capture_output=True,
-                                          timeout=timeout, preexec_fn=preexec)
+                    done = subprocess.run(argv, cwd=cwd, env=env, stdin=stdin, capture_output=True,
+                                          timeout=timeout, preexec_fn=limit)
                     out.write(done.stdout)
                     err.write(done.stderr)
                 else:
-                    done = subprocess.run(argv, cwd=tmp, env=env, stdin=stdin, stdout=out, stderr=err,
-                                          timeout=timeout, preexec_fn=preexec)
+                    done = subprocess.run(argv, cwd=cwd, env=env, stdin=stdin, stdout=out, stderr=err,
+                                          timeout=timeout, preexec_fn=limit)
                 code = done.returncode
             except subprocess.TimeoutExpired:
                 code = "timed out"
@@ -747,7 +883,59 @@ def run_select(lines: list, pinned: tuple, select, codes: str = "", setting=None
             status=(tmp / "status").read_bytes() if (tmp / "status").is_file() else None,
             select=(tmp / "select").read_bytes() if (tmp / "select").is_file() else None,
             injected=(tmp / "injected").exists(),
-            probed=(tmp / "probe").read_text(encoding="utf-8").splitlines() if (tmp / "probe").exists() else [])
+            probed=(tmp / "probe").read_text(encoding="utf-8").splitlines() if (tmp / "probe").exists() else [],
+            kept={path: (before[path], after) for path, after in snapshot().items()},
+            xfsz=(tmp / "xfsz").read_text(encoding="utf-8").splitlines() if (tmp / "xfsz").exists() else [])
+
+
+def run_overlapping(lines: list, pinned: tuple, select: bytes, holder: str) -> SimpleNamespace:
+    """Run the script in select mode twice in 1 stub tree, both runs naming the same select file
+    and the same status path, from the tree's folder: run A, whose stub holder waits until it is
+    released, and, while it waits, run B, to its end; then release A. Return held (whether A's stub
+    began to wait), the exit status, standard output and standard error of each run (code_a, out_a,
+    err_a, code_b, out_b, err_b), the bytes of the status file just before B, just after it and at
+    the end (status_mid, status_b, status), the log of both runs and tmp."""
+    with tempfile.TemporaryDirectory() as name:
+        tmp = Path(name)
+        env = make_tree(tmp, lines, True, pinned[0])
+        env.update({"RUN_ALL_CHECKS_CODES": "", "CLAUDE_STUB_VERSION": pinned[1], "CLAUDE_STUB_FAIL": "",
+                    "RUN_ALL_CHECKS_SELECT": str(tmp / "select"), "RUN_ALL_CHECKS_STATUS": str(tmp / "status")})
+        (tmp / "log").write_text("", encoding="utf-8")
+        (tmp / "select").write_bytes(select)
+        argv = ["bash", str(tmp / "tools" / "run_all_checks.sh")]
+
+        def status():
+            return (tmp / "status").read_bytes() if (tmp / "status").is_file() else None
+
+        with open(tmp / "out-a", "wb") as out, open(tmp / "err-a", "wb") as err:
+            first = subprocess.Popen(argv, cwd=tmp, env={**env, "RUN_ALL_CHECKS_HOLD": f"{holder}={tmp / 'hold'}"},
+                                     stdin=subprocess.DEVNULL, stdout=out, stderr=err)
+            try:
+                for _ in range(6000):
+                    if (tmp / "hold.held").exists() or first.poll() is not None:
+                        break
+                    time.sleep(0.02)
+                held = (tmp / "hold.held").exists()
+                status_mid = status()
+                second = subprocess.run(argv, cwd=tmp, env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                                        timeout=300)
+                status_b = status()
+            finally:
+                (tmp / "hold.release").write_text("", encoding="utf-8")
+                try:
+                    code_a = first.wait(timeout=300)
+                except subprocess.TimeoutExpired:
+                    first.kill()
+                    first.wait()
+                    code_a = "timed out"
+        log = (tmp / "log").read_text(encoding="utf-8").splitlines()
+        log = [re.sub(r"plugin validate \S+/skills --strict", "plugin validate STAGED --strict", l) for l in log]
+        return SimpleNamespace(
+            held=held, code_a=code_a, code_b=second.returncode, tmp=str(tmp), log=log,
+            out_a=(tmp / "out-a").read_bytes().decode("utf-8", "replace"),
+            err_a=(tmp / "err-a").read_bytes().decode("utf-8", "replace"),
+            out_b=second.stdout.decode("utf-8", "replace"), err_b=second.stderr.decode("utf-8", "replace"),
+            status_mid=status_mid, status_b=status_b, status=status())
 
 
 def status_problems(status, run_lines: list, chosen: list, rcs: dict, code, times=None, never=()) -> list:
@@ -808,12 +996,20 @@ def select_output(chosen: list, rcs: dict, never=(), notes=(), more_failed=()) -
 
 def select_refusals(first: str, middle: str, claude_line: str) -> tuple:
     """The select-mode settings that the script must refuse before it runs anything: (label,
-    keyword arguments of run_select, the cause it must give, the status bytes it must leave, or
-    UNTOUCHED when None is not given, and whether the select file must stay as given). Each selects
-    the valid line middle, unless it sets the select file to bytes of its own."""
+    keyword arguments of run_select, the cause it must give, the status bytes it must leave at the
+    path status of the tree, or UNTOUCHED when None is not given, or no regular file for "none",
+    and whether the select file must stay as given). Each selects the valid line middle, unless it
+    sets the select file to bytes of its own. The status file holds UNTOUCHED before the run unless
+    the case sets status_before; every path of its kept must hold after the run what it held
+    before, a regular file, but for nowhere, which must name nothing before the run and after it."""
     valid = f"{middle}\n".encode()
     unknown = "python3 -I tools/no-such-check.py"
     original = SCRIPT.read_bytes()
+    script = "tools/run_all_checks.sh"
+    check = stub_name(middle)[0]
+    workflow = ".github/workflows/plugin-validate.yml"
+    exists = "RUN_ALL_CHECKS_STATUS names a path that exists already"
+    other = "RUN_ALL_CHECKS_STATUS names something other than a regular file"
     tabbed = original.replace(f"\nrun {first}\n".encode(), f"\nrun {first.replace(' ', chr(9), 1)}\n".encode(), 1)
     no_run = original.replace(b"\nrun ", b"\n#run ")
     cases = []
@@ -860,22 +1056,54 @@ def select_refusals(first: str, middle: str, claude_line: str) -> tuple:
           "setting": {"RUN_ALL_CHECKS_STATUS": "{tmp}/alias"}},
          "RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS name the same file", None, True),
         ("a status path that is a folder", {"select": valid, "setting": {"RUN_ALL_CHECKS_STATUS": "{tmp}/tools"}},
-         "RUN_ALL_CHECKS_STATUS names something other than a regular file"),
+         other),
         ("a status path that is a symbolic link to /dev/null",
          {"select": valid, "nodes": (("null", "symlink", "/dev/null"),),
           "setting": {"RUN_ALL_CHECKS_STATUS": "{tmp}/null"}},
-         "RUN_ALL_CHECKS_STATUS names something other than a regular file"),
+         other),
         ("a status path that is a FIFO", {"select": valid, "nodes": (("status", "fifo"),), "timeout": 30},
-         "RUN_ALL_CHECKS_STATUS names something other than a regular file", "none"),
+         other, "none"),
+        ("a status path that names a regular file, as an earlier status file", {"select": valid}, exists),
+        ("a status path that names this script", {"select": valid, "kept": (script,),
+                                                   "setting": {"RUN_ALL_CHECKS_STATUS": f"{{tmp}}/{script}"}},
+         exists),
+        ("a status path that names the selected check", {"select": valid, "kept": (check,),
+                                                         "setting": {"RUN_ALL_CHECKS_STATUS": f"{{tmp}}/{check}"}},
+         exists),
+        ("a status path that names plugin-validate.yml, which the run reads",
+         {"select": valid, "kept": (workflow,), "setting": {"RUN_ALL_CHECKS_STATUS": f"{{tmp}}/{workflow}"}},
+         exists),
+        ("a status path that is a symbolic link that names no file",
+         {"select": valid, "nodes": (("status", "symlink", "{tmp}/nowhere"),), "kept": ("nowhere",)},
+         exists, "none"),
         ("a status path in a folder that does not exist",
          {"select": valid, "setting": {"RUN_ALL_CHECKS_STATUS": "{tmp}/no-such-folder/status"}},
          "it cannot open the status file"),
         ("a status path that becomes a symbolic link to /dev/null just before the open",
-         {"select": valid, "bash_env": SWAP_STATUS},
-         "RUN_ALL_CHECKS_STATUS names something other than a regular file", "none"),
-        ("a first status record that cannot be written", {"select": valid, "fsize": 0, "pipes": True},
+         {"select": valid, "status_before": None, **swap(OPEN_STATUS, "/dev/null")}, other, "none"),
+        ("a status path that becomes a FIFO just before the open",
+         {"select": valid, "status_before": None, "timeout": 30, **swap(OPEN_STATUS, "fifo")}, other, "none"),
+        ("a status path that becomes a symbolic link to this script just before the open",
+         {"select": valid, "status_before": None, "kept": (script,), **swap(OPEN_STATUS, "script")},
+         exists, original),
+        ("a status path that becomes a hard link to this script just before the open",
+         {"select": valid, "status_before": None, "kept": (script,), **swap(OPEN_STATUS, "hard link")},
+         exists, original),
+        ("a status path that becomes a symbolic link that names no file just before the open, which the open "
+         "creates empty", {"select": valid, "status_before": None, **swap(OPEN_STATUS, "nowhere")}, exists, b""),
+        ("a first status record that cannot be written, SIGXFSZ ignored",
+         {"select": valid, "status_before": None, "fsize": 0, "pipes": True, "xfsz": "ignore"},
          "it cannot write the status file", b""),
-        ("a cd that fails", {"select": valid, "bash_env": CD_FAILS}, "it cannot enter the repository root"),
+        ("a first status record that cannot be written, SIGXFSZ at its default",
+         {"select": valid, "status_before": None, "fsize": 0, "pipes": True},
+         "it cannot write the status file", b""),
+        ("a cd that fails", {"select": valid, "status_before": None, "bash_env": CD_FAILS},
+         "it cannot enter the repository root", "none"),
+        ("a select file that becomes a symbolic link to /dev/null just before its read",
+         {"select": valid, **swap(READ_SELECT, "/dev/null", "{tmp}/select")}, "the select file is not a regular file"),
+        ("a script whose own file becomes a symbolic link to /dev/null just before its read",
+         {"select": valid, **swap(READ_SCRIPT, "/dev/null", f"{{tmp}}/{script}")},
+         "it cannot read this script's own file"),
         ("a NUL byte in a line", {"select": f"{middle[:6]}\0{middle[6:]}\n".encode()},
          "the select file holds a NUL byte"),
         ("an empty line", {"select": f"{middle}\n\n".encode()},
@@ -901,6 +1129,17 @@ def select_refusals(first: str, middle: str, claude_line: str) -> tuple:
          f"line 1 of the select file is no run line of this script: {bash_q(unknown)}"),
     ]
     return tuple(case + (None, False)[len(case) - 3:] for case in cases)
+
+
+def status_records(run_lines: list, upto: str) -> bytes:
+    """The bytes of the mode record and of the seen records of run_lines up to upto, which ran
+    nothing selected before it."""
+    records = "mode\tselect-v1\n"
+    for line in run_lines:
+        records += f"seen\t{line}\n"
+        if line == upto:
+            return records.encode()
+    raise ValueError(f"{upto!r} is no run line")
 
 
 def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
@@ -982,14 +1221,82 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
             failures.append(f"{label}: the status path holds {result.status!r}, not {wanted!r}")
 
     cases += 1
-    label = "select mode where the file size limit stops the status records"
-    result = run_select(lines, pinned, f"{first}\n{middle}\n".encode(), fsize=1000)
-    check(label, result, [first, middle], exit_code=1, notes=("a record could not be written to the status file",),
+    label = "select mode where a stub writes over the first byte of the status file"
+    result = run_select(lines, pinned, f"{first}\n{middle}\n".encode(), break_spec=(stub_name(first)[0], "overwrite"))
+    check(label, result, [first, middle], exit_code=1,
+          notes=("the status file holds what this run did not write to it",),
+          more_failed=(f"the status file {result.tmp}/status (written to by another process)",), status=False)
+    if result.status is None or result.status[:1] != b"X":
+        failures.append(f"{label}: the status file holds {result.status!r:.200}, not 1 that starts with X")
+    else:
+        failures.extend(f"{label}: {problem}" for problem in
+                        status_problems(b"m" + result.status[1:], run_lines, [first, middle], {}, 1))
+
+    unwritten = "a record could not be written to the status file"
+    for xfsz in ("ignore", "default"):
+        cases += 1
+        label = f"select mode where the file size limit stops the status records, SIGXFSZ {xfsz}"
+        result = run_select(lines, pinned, f"{first}\n{middle}\n".encode(), fsize=1000, xfsz=xfsz)
+        check(label, result, [first, middle], exit_code=1, notes=(unwritten,),
+              more_failed=(f"the status file {result.tmp}/status (a record could not be written)",), status=False)
+        if result.status is None or len(result.status) != 1000 or b"\nexit\t" in result.status \
+                or not result.status.startswith(b"mode\tselect-v1\nseen\t"):
+            failures.append(f"{label}: the status file holds {result.status!r}, not the first 1000 bytes of the "
+                            "records with no exit record")
+
+    cases += 1
+    label = "select mode where 1 record cannot be written and later writes could be"
+    result = run_select(lines, pinned, f"{first}\n{middle}\n".encode(), bash_env=PRINTF_FAILS)
+    check(label, result, [first, middle], exit_code=1, notes=(unwritten,),
           more_failed=(f"the status file {result.tmp}/status (a record could not be written)",), status=False)
-    if result.status is None or len(result.status) != 1000 or b"\nexit\t" in result.status \
-            or not result.status.startswith(b"mode\tselect-v1\nseen\t"):
-        failures.append(f"{label}: the status file holds {result.status!r}, not the first 1000 bytes of the "
-                        "records with no exit record")
+    wanted = status_records(run_lines, first)
+    if result.status != wanted:
+        failures.append(f"{label}: the status file holds {result.status!r:.300}, not only the {wanted.count(10)} "
+                        "records before the one that could not be written")
+
+    shell = next((l for l in run_lines if stub_name(l) is not None and stub_name(l)[0].endswith(".sh")), None)
+    if shell is None:
+        failures.append("tools/run_all_checks.sh has no run line of a shell script, so the SIGXFSZ cases cannot run")
+    else:
+        for xfsz, bit in (("default", "0"), ("ignore", "1")):
+            cases += 1
+            label = f"select mode giving a command the disposition of SIGXFSZ that it was given, {xfsz}"
+            result = run_select(lines, pinned, f"{shell}\n".encode(), xfsz=xfsz)
+            check(label, result, [shell])
+            if result.xfsz != [f"{stub_name(shell)[0]}|{bit}"]:
+                failures.append(f"{label}: the shell stub noted {result.xfsz!r}, not {stub_name(shell)[0]}|{bit}")
+
+    for start, how in (("slash", "from the folder / by its absolute path"),
+                       ("tools", "from its own folder as run_all_checks.sh"),
+                       ("cdpath", "as tools/run_all_checks.sh with CDPATH naming another tools folder")):
+        cases += 1
+        check(f"select mode started {how}", run_select(lines, pinned, f"{first}\n{last}\n".encode(), start=start),
+              [first, last])
+
+    cases += 1
+    check("select mode with a script whose last line ends in no line feed",
+          run_select(lines, pinned, f"{middle}\n".encode(), script=SCRIPT.read_bytes().rstrip(b"\n"), timeout=60),
+          [middle])
+
+    cases += 1
+    label = "select mode with 2 runs that share the status path, the second while the first runs"
+    both = run_overlapping(lines, pinned, f"{first}\n{middle}\n".encode(), stub_name(first)[0])
+    wanted_err = "run_all_checks: select mode refused: RUN_ALL_CHECKS_STATUS names a path that exists already\n"
+    if not both.held:
+        failures.append(f"{label}: the stub of the first run never waited\n{(both.out_a + both.err_a)[-2000:]}")
+    if both.code_b != 2 or both.out_b or both.err_b != wanted_err:
+        failures.append(f"{label}: the second run exits {both.code_b} with the output {both.out_b[-500:]!r} and "
+                        f"the error {both.err_b[-500:]!r}, not 2 with only {wanted_err!r}")
+    if both.status_b != both.status_mid:
+        failures.append(f"{label}: the second run changed the status file from {both.status_mid!r:.300} to "
+                        f"{both.status_b!r:.300}")
+    if both.code_a != 3 or both.out_a != select_output([first, middle], {}) or both.err_a:
+        failures.append(f"{label}: the first run exits {both.code_a} with {(both.out_a + both.err_a)[-1000:]!r}, not 3 "
+                        "with the output of a pass")
+    if calls(both.log) != expected_calls([first, middle]):
+        failures.append(f"{label}: the calls are {calls(both.log)!r}, not those of the first run alone")
+    failures.extend(f"{label}: {problem}" for problem in
+                    status_problems(both.status, run_lines, [first, middle], {}, 3))
 
     cases += 1
     label = "select mode where a selected line never runs"
@@ -1016,11 +1323,22 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
 
     cases += 1
     label = "variables of select mode preset in the environment of a run without it"
-    code, log, out, err, probed = run_case(lines, pinned, extra=preset, probe=PROBED)
+    code, log, out, err, probed = run_case(lines, pinned, extra=preset, probe=DEFAULT_PROBED)
     if code != 0 or calls(log) != expected_calls(lines) or out != serial_output(run_lines, {}) or err or piped(log):
         failures.append(f"{label}: the script exits {code} with the calls {calls(log)!r}, not 0 with every command "
                         f"once in order and the output of a run without select mode\n{(out + err)[-2000:]}")
-    inherited(label, probed, run_lines)
+    python = [l for l in run_lines if stub_name(l) is not None and stub_name(l)[0].endswith(".py")]
+    reference = reference_probe(lines, pinned, stub_name(python[0])[0], preset, DEFAULT_PROBED)
+    seen = reference[0].split("|", 1)[1] if len(reference) == 1 else None
+    every = sorted(n for n in DEFAULT_PROBED if n in preset)
+    if seen is None or sorted(e.split("=")[0] for e in seen.split("|")[1].split(",") if e) != every \
+            or seen.split("|")[0]:
+        failures.append(f"{label}: a stub run by bash -c noted {reference!r:.500}, not each preset name, so the "
+                        "comparison cannot run")
+    elif len(probed) != len(python) or any(e.split("|", 1)[1] != seen for e in probed):
+        changed = [e for e in probed if e.split("|", 1)[1] != seen]
+        failures.append(f"{label}: the Python stubs inherited {changed[:3]!r:.1000}, or {len(probed)} probe lines, "
+                        f"not {len(python)}, were written, where a stub run by bash -c inherits {seen!r:.500}")
 
     cases += 1
     label = "variables of select mode preset in the environment of a select-mode run"
@@ -1031,7 +1349,10 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
     for label, kwargs, cause, status, keep in select_refusals(first, middle, claude[0]):
         cases += 1
         label = f"select mode refusing {label}"
-        result = run_select(lines, pinned, **kwargs)
+        result = run_select(lines, pinned, **{"status_before": UNTOUCHED, **kwargs})
+        for path, (before, after) in result.kept.items():
+            if before is None and path != "nowhere" or after != before:
+                failures.append(f"{label}: {path} held {before!r:.200} before the run and {after!r:.200} after it")
         wanted_status = UNTOUCHED if status is None else (None if status == "none" else status)
         if result.code != 2 or calls(result.log) or result.out:
             failures.append(f"{label}: the script exits {result.code} with the calls {calls(result.log)!r} and the "
