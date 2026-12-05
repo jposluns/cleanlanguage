@@ -1,0 +1,75 @@
+Add a select mode to the check battery (#314)
+
+tools/run_all_checks.sh gains an opt-in select mode. With
+RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS both set, each to an
+absolute path, it runs only the run lines that the select file names,
+1 per line, and records them in a status file that it creates, so the
+status path must name nothing before the run. Select mode has no
+mandatory checks: it runs exactly the named run lines and no other.
+
+Select mode fails closed. It reads its own file and the select file
+each through python3 -I, which opens the file without waiting, checks
+that it is a regular file and reads it to the end, so a FIFO is
+refused and a read error at any point is a refusal. Before it runs any
+command, it exits 2, names the cause on standard error and leaves no
+record when only 1 variable is set, when a path is relative, when it
+cannot run python3 -I or read its own run lines, when a run line holds
+a tab, when the select file is not a readable regular file, when both
+variables name the same file, when the select file holds a NUL byte, a
+repeated line or a last line with no line feed, when a line is no run
+line of the script, an empty line included, when it cannot enter the
+repository root, when the status path names anything already, an
+empty file included, when the status file cannot be created or
+opened, when the path no longer names the created file, when another
+process holds its lock, or when it cannot write its first record. An
+unknown line is an error, never a skip.
+
+python3 -I creates the status file with O_CREAT and O_EXCL, which
+never follows a symbolic link or waits, and then sets the mode 600 on
+the open file, owner only, whatever the umask or a default ACL of its
+folder gave it. On a file with an ACL, that mode sets the ACL mask to
+grant nothing, so an inherited named user or group entry grants
+nothing. The script opens it once, for reading and writing, and python3
+-I checks that the path and that descriptor name the created file,
+takes an exclusive flock on the descriptor for the whole run and
+writes the first record in 1 write, removing the file when that write
+is short or fails. So 2 runs on 1 status path never share a file. The
+script writes every later record through that descriptor, which no
+command inherits: "mode select-v1", then "seen CMD" for every run line
+it reaches, "result CMD RC SECONDS" after each selected command,
+"never-run CMD" for a selected line that never ran, and last "exit
+CODE", the script's exit status. After a record that cannot be
+written, it writes none. It ignores SIGXFSZ only while it writes a
+record. The time comes from EPOCHREALTIME, or from SECONDS in whole
+seconds, never below 0, where EPOCHREALTIME is missing, has another
+form or runs backwards. A selected run exits 3 when every selected
+command passed, and 1, naming what failed, when a command failed, a
+selected line never ran, a record could not be written, the status
+path was replaced, or the status file cannot be read back or holds
+what the run did not write to it; in those last 2 cases the exit
+record goes at the end of the file. Select mode itself runs only bash
+builtins and python3 -I and puts no pipe on the command of a run line.
+
+With neither variable set, the script runs the same commands in the
+same order, with the same output and exit status as before, and it
+defines, sets and unsets nothing that it did not before, so a command
+inherits a variable or function named select_ and a word as before.
+In select mode it unsets its own variables and functions, all named
+select_ and a word, and the 2 select variables once read, so no
+command inherits them. No workflow changes, so no CI check name
+changes.
+
+tools/test-run-all-checks.py gains 174 select-mode cases, 173 as root,
+among them 2 runs started at once that both reach the create and a
+umask of 777 in a folder with a default ACL that holds a named user
+and a named group entry, as on a host whose temporary folders carry
+such ACLs. That case needs setfacl; where it cannot run, the test
+prints the case and the reason and names the skip in its summary. The
+test pins the whole output of its 10 cases without select mode, and
+records the new digest of the script in SCRIPT_SHA256.
+
+python3 -I tools/test-run-all-checks.py exits 0 and prints:
+
+    OK: 19 workflows, 87 run steps, 76 command lines in
+    tools/run_all_checks.sh, 10 behaviour cases, 174 select-mode cases,
+    17 reading cases
