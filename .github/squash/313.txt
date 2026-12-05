@@ -1,16 +1,16 @@
 Move the site to baseline 1.17.0 (#313)
 
 Moves cleanlanguage.ai from baseline 1.16.0 to baseline 1.17.0 with
-tools/copy-baseline.py. Only the stylesheet, its pin digest and the pin
-version change among the copied files; the markup stays.
+tools/copy-baseline.py. The source markup stays the same.
 
-Verified before the copy: the archive baseline-1.17.0.tar.gz has sha256
+The published sha256 for baseline-1.17.0.tar.gz is
   0610142fbaf0721eb7bdd65f57ff2c5e5a3607de4d733961b068fd15f8b90ea4
-as line 71 of the release-wide SHA256SUMS gives it, and
-1.17.0/SHA256SUMS hashes to
+on line 71 of the release-wide SHA256SUMS. The archive was checked and
+unpacked during preparation. The copy of 1.17.0/SHA256SUMS hashes to
   254b59bbc51fa27f93c0e720ad6df255aba6b762460b300c8b0c37adae1fcab1
 which matches line 72 of that file and line 178 of the published hash
-list. Inside the version folder, 123 of 123 files pass sha256sum -c.
+list. The original preparation recorded that sha256sum -c passed for
+all 123 files inside the version folder.
 
 Of the 41 pinned files, 40 are byte-identical. The changed one is
 assets/baseline/baseline.css, from
@@ -18,9 +18,10 @@ assets/baseline/baseline.css, from
 to
   e68b28ffd3da96186cbd5aa772da77364485e3315ab2107a4d36c7be8c2994aa
 It drops the reading-measure caps and adds text wrapping, section and
-band hairlines, a fourth-level heading step, 1 card padding and 1
-radius, and a wrapping navigation row at 1000 px and below. It adds no
-rule that hides, clips or moves an element.
+band hairlines, an h4 heading step, 1 shared padding and 1 shared
+radius for callouts and boxes, and a wrapping navigation row at 1000 px
+and below. It adds no rule that hides or clips an element or places it
+out of source order.
 
 The install-page stylesheet rule pin is re-derived with its own tool,
 as tools/test-install-page.py documents: tools/install-page-rules.txt
@@ -31,9 +32,9 @@ The other 8 are rules whose text changed (spacing, radius, label size
 and column widths), and they return among the 20 with 12 new rules:
 text wrapping, the h4 step, the section hairlines and the rules that
 lift them, the wrapping navigation row, the phone index rows and the
-block-label offset beside a paragraph. Each was read: none hides,
-clips, zeroes the opacity of or moves a checked element of the
-install pages, and each need of those pages is still met.
+block-label offset beside a paragraph. Static review found that none
+hides, clips, zeroes the opacity of or places a checked install-page
+element out of source order.
 
 Files changed: the stylesheet; .baseline/pin.toml; the unserved copies
 .baseline/SHA256SUMS, README.md and SPECIFICATION.md; line 30 of
@@ -53,10 +54,14 @@ test-build-site.py in 3 batches covering all 40 check functions (295,
 205 and 634 cases, 1126 in a single run), check-links.py,
 test-page-metadata.py (154 tests), test-install-page.py after the
 re-pin (623 cases, the rule pin included), check-install-page.py and
-check-pr-text.py on both texts (0 defects).
+check-pr-text.py on both texts (0 defects). The other Pages build gates
+also passed with exit 0: check-security-txt.py, check-headers.py and
+check-inline-code.py. So did check-release-links.py and
+check-instructions-page.py. The test-sitemap.py suite passed all 41
+tests, and generate-sitemap.py verified the sitemap without
+regenerating it. Both exited 0.
 
 Not run: the render checks at 1512x982 and 390x844, because starting
 Chrome was refused where this change was prepared, so they are still
-needed before publishing; the sitemap checks, since the sitemap did not
-change; and checks that need commit history, network access or the
-pinned Claude Code CLI.
+needed before publishing. Checks that need commit history, network
+access or the pinned Claude Code CLI were not run.
