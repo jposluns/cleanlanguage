@@ -3557,9 +3557,9 @@ LICENCE_CALLOUT = (
 # link element. So "own <a href="...">licence</a>" is found, since the link's attributes are not in the text. Not
 # found: a wording that holds none of the 6 fragments, such as "licensed separately"; a fragment with another
 # character inside it, such as a soft hyphen; and a fragment split by 2 elements with no whitespace between them, such
-# as "own</p><p>licence". The pin of the page's main text, LICENCE_PAGE_TEXT, refuses those and every other change to
-# the main element. This check also reads the head and the footer, which the pin leaves out, and refuses these 6
-# fragments in a pin updated to hold them.
+# as "own</p><p>licence". The pin of the page's main text, LICENCE_PAGE_TEXT, refuses each of those inside the main
+# element and leaves out what its comment names. This check also reads the head and the footer, which the pin leaves
+# out, and refuses these 6 fragments in a pin updated to hold them.
 LICENCE_CLAUSE = ("template", "baseline", "not covered", "apart from", "own licence", "own license")
 LICENCE_CLAUSE_RULE = "the licence page holds the clause that excepts the shared site template"
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
@@ -3576,8 +3576,10 @@ class LicenceContent(HTMLParser):
     nodes, and ``values`` every attribute value but its asset paths, which are the src and srcset of any element and
     the href of a link element. The template's stylesheets, scripts, icons and logos are served under
     assets/baseline/, so the page names that folder in its asset paths; those name no part of the page's licence. For
-    LICENCE_PAGE_TEXT, the main element: ``main`` holds, in order, each start tag inside it, written with every
-    attribute, each end tag and each comment, with the text between any 2 of them as 1 entry."""
+    LICENCE_PAGE_TEXT, the main element: ``main`` holds, in order, its start tag and each start tag inside it, each
+    written with every attribute, each end tag, its own included, and each comment, declaration and processing
+    instruction, with the text between any 2 of them as 1 entry, in which &, < and > are escaped, so a text never
+    reads as a tag. A self-closing tag is read as its start tag and its end tag."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -3601,19 +3603,23 @@ class LicenceContent(HTMLParser):
             if value is not None and name not in ("src", "srcset") and not (tag == "link" and name == "href"):
                 self.values.append(value)
         written = "".join(f" {name}" if value is None else f' {name}="{html.escape(value)}"' for name, value in attrs)
-        self.mark(f"<{tag}{written}>")
         if tag == "main":
             self.inside = True
+        self.mark(f"<{tag}{written}>")
 
     def handle_endtag(self, tag: str) -> None:
-        if tag == "main" and self.inside:
-            self.flush()
+        self.mark(f"</{tag}>")
+        if tag == "main":
             self.inside = False
-        else:
-            self.mark(f"</{tag}>")
 
     def handle_comment(self, data: str) -> None:
         self.mark(f"<!--{data}-->")
+
+    def handle_decl(self, decl: str) -> None:
+        self.mark(f"<!{decl}>")
+
+    def unknown_decl(self, data: str) -> None:
+        self.mark(f"<![{data}]>")
 
     def handle_pi(self, data: str) -> None:
         self.mark(f"<?{data}>")
@@ -3621,7 +3627,7 @@ class LicenceContent(HTMLParser):
     def handle_data(self, data: str) -> None:
         self.text.append(data)
         if self.inside:
-            self.run.append(data)
+            self.run.append(html.escape(data, quote=False))
 
 
 def licence_reader(page: str) -> LicenceContent:
@@ -3642,23 +3648,32 @@ def licence_content(page: str) -> tuple[str, list[str]]:
 
 
 def licence_main_text(page: str) -> list[str]:
-    """The main text of the built page ``page``, 1 line per entry of LicenceContent.main: entities are decoded, each
-    run of ASCII whitespace (space, tab, line feed, form feed, carriage return) is made 1 space and none is kept at
-    either end, and an entry left empty is dropped. Only whitespace is normalized, so any other character, a no-break
-    space or a soft hyphen included, stays in its line."""
+    """The main text of the built page ``page``, 1 line per entry of LicenceContent.main: entities are decoded, and in
+    a text &, < and > are then escaped, each run of ASCII whitespace (space, tab, line feed, form feed, carriage
+    return) is made 1 space and none is kept at either end, and an entry left empty is dropped. Only whitespace is
+    normalized, so any other character, a no-break space or a soft hyphen included, stays in its line."""
     lines = (re.sub("[ \t\n\f\r]+", " ", entry).strip(" ") for entry in licence_reader(page).main)
     return [line for line in lines if line]
 
 
-# The pin of the licence page's main text: licence_main_text() of the built license/index.html, compared whole, so
-# any change to the main element fails, naming the first line that differs: an added sentence in any wording, an
-# attribute value such as alt text, a character such as a soft hyphen, or markup that moves or hides text. To update
+# The pin of the licence page's main text: licence_main_text() of the built license/index.html, compared whole, from
+# the main start tag to the main end tag. A page whose main element differs from it in a start tag or an attribute,
+# the main start tag's own included, an end tag, a comment, a declaration, a processing instruction or a character of
+# a text fails, naming the first line that differs: an added sentence in any wording, an attribute such as alt text or
+# hidden, a character such as a soft hyphen, or a tag written as text. The pin does not refuse what it does not read:
+# whitespace beside a tag or at either end of a text, and the length of a run of whitespace, which licence_main_text()
+# drops or makes 1 space; a self-closing tag in place of an empty element, since each is read as a start tag and an
+# end tag; markup that a browser reads otherwise than Python's parser, where the parser's reading matches the pin; and
+# everything outside the main element, such as an attribute of html or body, the head with its stylesheets and
+# scripts, the header, the footer, and the files that the page loads, any of which can hide or change the main text
+# that a browser shows. To update
 # it, in the same commit as the change to the page: rebuild, read every line of licence_main_text() of the built
 # site/license/index.html, confirm that the page says only what the licence and the template owner's ruling allow,
 # with no clause that excepts the shared site template, write those lines here, and name the update and the reason
 # for it in the pull request description. The callout's 5 lines are read from LICENCE_CALLOUT, which holds the
 # owner's note whole, so the pin holds the note exactly as that constant does.
 LICENCE_PAGE_TEXT = (
+    '<main id="main-content">',
     '<div class="wrap">',
     '<div class="doc">',
     '<p class="lbl first">',
@@ -3777,11 +3792,11 @@ LICENCE_PAGE_TEXT = (
     'reproducing the content of the NOTICE file (section 6);',
     '</li>',
     '<li>',
-    'unless applicable law requires otherwise or it is agreed in writing, the work is provided as is, without '
-    'warranties or conditions of any kind, express or implied, including of title, non-infringement, '
-    'merchantability, or fitness for a particular purpose; you alone are responsible for deciding whether it is '
-    'appropriate to use or redistribute the work, and you take on every risk of using your permissions under the '
-    'licence (section 7);',
+    'unless applicable law requires otherwise or it is agreed in writing, the licensor provides the work, and each '
+    'contributor provides its contributions, as is, without warranties or conditions of any kind, express or '
+    'implied, including of title, non-infringement, merchantability, or fitness for a particular purpose; you alone '
+    'are responsible for deciding whether it is appropriate to use or redistribute the work, and you take on every '
+    'risk of using your permissions under the licence (section 7);',
     '</li>',
     '<li>',
     'unless applicable law requires it, such as for deliberate and grossly negligent acts, or it is agreed in '
@@ -3809,7 +3824,7 @@ LICENCE_PAGE_TEXT = (
     '<p class="lbl accent blk">',
     'Note',
     '</p>',
-    *licence_main_text("<main>" + LICENCE_CALLOUT + "</main>"),
+    *licence_main_text("<main>" + LICENCE_CALLOUT + "</main>")[1:-1],
     '<div class="next">',
     '<p class="lbl">',
     'Next',
@@ -3833,6 +3848,7 @@ LICENCE_PAGE_TEXT = (
     '</div>',
     '</div>',
     '</div>',
+    '</main>',
 )
 
 
@@ -3886,9 +3902,9 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     page's signature tile carries the lower-case visible text of the reference markup, with its spans and aria-label;
     license/index.html holds the owner's callout sentence, holds none of the fragments of LICENCE_CLAUSE as its
     comment states where they are looked for, holds none of LICENCE_ABSENT, and has the main text that
-    LICENCE_PAGE_TEXT pins, line for line. Each of 20 flips, made in a fresh scratch root and rebuilt before the
+    LICENCE_PAGE_TEXT pins, line for line. Each of 26 flips, made in a fresh scratch root and rebuilt before the
     assertions, must fail with each of its own messages and never with a build error: 1 capital restored in the
-    copied generator's signature; main's template item restored whole in the page source, which must also name both
+    copied generator's signature; the template item that #307 removed, restored whole in the page source, which must also name both
     of the LICENCE_ABSENT terms it holds, the first and the third; the first term of LICENCE_ABSENT added to the page
     source; the second term added there, outside the callout; the 17 callout bytes restored; main's template clause
     restored at the end of the scope sentence; 2 template exceptions worded otherwise added there, 1 naming the
@@ -3897,9 +3913,14 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     no fragment of LICENCE_CLAUSE, which only the pin refuses: the site design files that keep the terms that come
     with them, files licensed separately, the same said in an image's alt text, the site design under another
     licence, and a soft hyphen inside the word template; 2 that split "own licence" and "not covered" with a link that
-    has attributes; and 3 more that only the pin refuses: "own licence" split across 2 paragraphs, a template
-    exception added as the aria-label of an existing link, and a soft hyphen added inside an existing word. Each
-    flip that changes the page's main text must fail the pin. It counts as 1 case."""
+    has attributes; 3 more that only the pin refuses: "own licence" split across 2 paragraphs, a template
+    exception added as the aria-label of an existing link, and a soft hyphen added inside an existing word; 5 more
+    that only the pin refuses, each made in the licence page as the copied generator writes it, after it validates
+    the page: the hidden attribute added to the main element, the main element's id changed, a declaration added, a
+    CDATA section that hides text added, and the wrap element's tags written as text; and 1 that only the reading of
+    attribute values refuses: a template exception put in the card image's alt text in site-src/site.json, which the
+    head's attributes alone hold. Each flip that changes the page's main text must fail the pin. It counts as 1
+    case."""
     # The template clause as main's site-src/pages/license.html line 6 holds it, whole, less the full stop that ends
     # the sentence.
     clause = ("; the shared site template is not: its licence and its attribution notices travel with its files, "
@@ -3923,9 +3944,17 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     link = ' <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener noreferrer">'
     opens = '<span class="vh"> (opens in a new tab)</span></a>'
     pin, held = LICENCE_PIN_RULE, LICENCE_CLAUSE_RULE
+    card = '"card_image_alt": "CleanLanguage.ai: Precise, direct, natural AI writing.'
+    output = '        outputs[name] = document.encode("utf-8")'
 
     def paragraph(name: str, added: str, expected: tuple[str, ...]) -> tuple:
         return (name, page_source, summary, added + "\n" + summary, expected)
+
+    def written(name: str, *edits: tuple[str, str]) -> tuple:
+        # The licence page changed as the copied generator writes it, after validate() has read it.
+        changed = "document" + "".join(f".replace({old!r}, {new!r}, 1)" for old, new in edits)
+        return (name, "tools/build-site.py", output,
+                f'        outputs[name] = ({changed} if page["id"] == "license" else document).encode("utf-8")', (pin,))
 
     flips = [
         ("1 capital restored in the signature", "tools/build-site.py", "'jeff<span", "'Jeff<span",
@@ -3970,6 +3999,16 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
          link[1:-1] + ' aria-label="The site design files are licensed separately">', (pin,)),
         ("a soft hyphen inside a word of the page", page_source, "this page summarizes it.",
          "this page summa&shy;rizes it.", (pin,)),
+        written("the hidden attribute added to the main element",
+                ('<main id="main-content">', '<main id="main-content" hidden>')),
+        written("the main element's id changed", ('<main id="main-content">', '<main id="content">')),
+        written("a declaration added", (", Version 2.0. Read ", ", Version 2.0.<!DOCTYPE html> Read ")),
+        written("a CDATA section that hides text added",
+                (", Version 2.0. Read ", ", Version 2.0.<![CDATA[ x > <span hidden> ]]> Read ")),
+        written("the wrap element's tags written as text", ('<div class="wrap">', '&lt;div class="wrap"&gt;'),
+                ("</div>\n</main>", "&lt;/div&gt;\n</main>")),
+        ("a template exception only in the card image's alt text", "site-src/site.json", card,
+         card + ' Its site design files are not covered by its licence.', (held,)),
     ]
     for name, relative, old, new, expected in [(None, None, None, None, None)] + flips:
         with tempfile.TemporaryDirectory() as scratch:
