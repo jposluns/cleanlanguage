@@ -603,19 +603,27 @@ esac
 [ "${stamped}" = "${dry_date}" ] \
   || fail "could not set the dry-run Released date in SKILL.md (read ${stamped}, wanted ${dry_date})"
 
-# The plugin manifest carries the same version, and release-package.sh asserts the
-# 2 agree. A real release bumps both together, so the dry run must too, or it
-# would fail on a mismatch it created itself.
+# The 2 plugin manifests, the Claude Code manifest and the Agent Plugins
+# manifest, carry the same version, and release-package.sh asserts that each
+# agrees with SKILL.md. A real release bumps all 3 together, so the dry run
+# must too, or it would fail on a mismatch it created itself. A manifest that
+# is absent at HEAD is left absent, so the packager refuses it.
 python3 -I - "${dry_version}" <<'PYVER'
 import json, pathlib, sys
 v = sys.argv[1]
-p = pathlib.Path("cleanlanguage/.claude-plugin/plugin.json")
-d = json.loads(p.read_text(encoding="utf-8"))
-d["version"] = v
-p.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
+for name in ("cleanlanguage/.claude-plugin/plugin.json", "cleanlanguage/plugin.json"):
+    p = pathlib.Path(name)
+    if not p.exists():
+        continue
+    d = json.loads(p.read_text(encoding="utf-8"))
+    d["version"] = v
+    p.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
 PYVER
-python3 -I -c 'import json,sys; v=json.load(open("cleanlanguage/.claude-plugin/plugin.json"))["version"]; sys.exit(0 if v==sys.argv[1] else 1)' "${dry_version}" \
-  || fail "could not set the dry-run version in cleanlanguage/.claude-plugin/plugin.json"
+for manifest in cleanlanguage/.claude-plugin/plugin.json cleanlanguage/plugin.json; do
+  [ -e "${manifest}" ] || continue
+  python3 -I -c 'import json,sys; v=json.load(open(sys.argv[1]))["version"]; sys.exit(0 if v==sys.argv[2] else 1)' "${manifest}" "${dry_version}" \
+    || fail "could not set the dry-run version in ${manifest}"
+done
 # The dry-run commit, for the leak check of step 6. The script makes it with
 # git commit-tree, from the staged tree, on the commit the HEAD of this
 # worktree resolves to, with the dry run's identity, dates and message. git
@@ -698,23 +706,60 @@ grep -q "\"id\": \"install\", .*\"modified\": \"${seed_date}\"" site-src/site.js
 # 1. Validate, package, and verify the zip, exactly as the release does,
 #    including the release-date check the workflow runs with the UTC day.
 tools/release-package.sh --tag "${dry_tag}" --release-date "${dry_date}"
+# The build writes 7 outputs: the stable and version-named skill zips, the
+# version-named plugin zip, a .sha256 beside each, and SHA256SUMS.
+for output in cleanlanguage.zip "cleanlanguage-${dry_version}.zip" \
+  "cleanlanguage-plugin-${dry_version}.zip" cleanlanguage.zip.sha256 \
+  "cleanlanguage-${dry_version}.zip.sha256" "cleanlanguage-plugin-${dry_version}.zip.sha256" \
+  SHA256SUMS; do
+  [ -f "dist/${output}" ] \
+    || fail "the build did not write dist/${output}"
+done
 
 # 1a. Prove the build is REPRODUCIBLE: a second build under a different umask
-#     and a hostile ZIPOPT must yield the identical archive and checksum, so a
-#     third party who rebuilds the commit to verify the release gets our bytes.
+#     and a hostile ZIPOPT must yield the identical archives and checksums, the
+#     skill zip and the plugin zip alike, so a third party who rebuilds the
+#     commit to verify the release gets our bytes.
 first_sum="$(cut -d' ' -f1 < dist/cleanlanguage.zip.sha256)"
+first_plugin_sum="$(cut -d' ' -f1 < "dist/cleanlanguage-plugin-${dry_version}.zip.sha256")"
 ( umask 077; ZIPOPT="-0" ZIP="-1" tools/release-package.sh --tag "${dry_tag}" --release-date "${dry_date}" >/dev/null )
 second_sum="$(cut -d' ' -f1 < dist/cleanlanguage.zip.sha256)"
+second_plugin_sum="$(cut -d' ' -f1 < "dist/cleanlanguage-plugin-${dry_version}.zip.sha256")"
 [ "${first_sum}" = "${second_sum}" ] \
   || fail "the build is not reproducible: ${first_sum} vs ${second_sum} under a different umask/ZIPOPT"
-# The real checksum of the zip just built, for step 2. It is read here because
-# the refused build in 1b removes the packager's outputs from dist/.
+[ "${first_plugin_sum}" = "${second_plugin_sum}" ] \
+  || fail "the plugin zip build is not reproducible: ${first_plugin_sum} vs ${second_plugin_sum} under a different umask/ZIPOPT"
+# The real checksums of the skill zip and the plugin zip just built, for step
+# 2. They are read here because the refused build in 1b removes the packager's
+# outputs from dist/. For the same reason the plugin zip is copied into the
+# worktree's site/downloads/ here, where the post-release pull request commits
+# the published one, and dist/SHA256SUMS is held by its sha256 for step 4.
 checksum="$(cut -d' ' -f1 < "dist/cleanlanguage-${dry_version}.zip.sha256")"
+plugin_checksum="$(cut -d' ' -f1 < "dist/cleanlanguage-plugin-${dry_version}.zip.sha256")"
+sums_digest="$(sha256sum < dist/SHA256SUMS)" || fail "could not hash dist/SHA256SUMS"
+# A tree that already hosts a plugin zip (the published state after an earlier
+# release) holds the previous version's zip in site/downloads/. The release
+# pull request removes it in the same pull request as it commits the new one,
+# as the writer's refusal of any other plugin entry says, so the dry run
+# removes each previously hosted plugin zip here, as git rm would, before it
+# copies in the new one. An entry of that name that is not a regular file is
+# left in place, so the writer refuses it as it would in a real release.
+previous_zips=()
+for previous in site/downloads/cleanlanguage-plugin-*.zip; do
+  if [ -f "${previous}" ] && [ ! -L "${previous}" ]; then
+    previous_zips+=("${previous}")
+  fi
+done
+for previous in "${previous_zips[@]}"; do
+  rm -f -- "${previous}" || fail "could not remove the previously hosted ${previous}"
+done
+cp -- "dist/cleanlanguage-plugin-${dry_version}.zip" "site/downloads/cleanlanguage-plugin-${dry_version}.zip" \
+  || fail "could not copy dist/cleanlanguage-plugin-${dry_version}.zip into site/downloads/"
 
 # 1b. Prove the release-date check is live: the same commit, asked to release
 #     on the sentinel day its Released line does not name, must be refused for
-#     exactly that reason, before anything is built, and must leave no zip and
-#     no .sha256 in dist/.
+#     exactly that reason, before anything is built, and must leave no zip,
+#     no .sha256 and no SHA256SUMS in dist/.
 if date_err="$(tools/release-package.sh --tag "${dry_tag}" --release-date "${seed_date}" 2>&1 >/dev/null)"; then
   fail "the packager accepted a release date (${seed_date}) that the Released line does not name"
 fi
@@ -723,16 +768,20 @@ case "${date_err}" in
   *) fail "the packager refused the sentinel release date for another reason: ${date_err}" ;;
 esac
 for output in cleanlanguage.zip cleanlanguage.zip.sha256 \
-  "cleanlanguage-${dry_version}.zip" "cleanlanguage-${dry_version}.zip.sha256"; do
+  "cleanlanguage-${dry_version}.zip" "cleanlanguage-${dry_version}.zip.sha256" \
+  "cleanlanguage-plugin-${dry_version}.zip" "cleanlanguage-plugin-${dry_version}.zip.sha256" \
+  SHA256SUMS; do
   [ ! -e "dist/${output}" ] \
     || fail "the refused build left dist/${output} in place"
 done
 
 # 2. Point the site at the dry-run release, exactly as the orchestrator's
 #    post-release flip does,
-#    including the real checksum of the zip built in step 1, read after 1a.
+#    including the real checksum of the zip built in step 1, read after 1a,
+#    and flip the hosted plugin side to the plugin zip copied there, with its
+#    real checksum (--plugin-checksum), in the same pass.
 python3 -I tools/set-release-links.py --version "${dry_version}" --tag "${dry_tag}" \
-  --checksum "${checksum}" --date "${dry_date}"
+  --checksum "${checksum}" --plugin-checksum "${plugin_checksum}" --date "${dry_date}"
 
 # The sitemap is regenerated from the restamped pages, repairing the sentinel
 # dates seeded above. set-release-links no longer edits the sitemap; the
@@ -761,6 +810,9 @@ python3 -I tools/check-install-page.py
 python3 -I tools/build-site.py --check
 python3 -I tools/check-baseline-pin.py
 python3 -I tools/check-instructions-page.py
+# The headers gate, on the 2 site/_headers rules the writer owns for the
+# hosted plugin zip and SHA256SUMS.
+python3 -I tools/check-headers.py
 
 # 4. Assertions on the rewritten site. Because the dates were seeded old, a
 #    passing stamp assertion here proves the writer changed them.
@@ -820,6 +872,31 @@ assert_contains site/_redirects "^/privacy https://posluns.ca/privacy/ 301$"
 assert_contains site/_redirects "^/privacy/ https://posluns.ca/privacy/ 301$"
 assert_contains site/_redirects "^/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301$"
 assert_contains site/_redirects "^/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301$"
+# The hosted plugin side: the plugin latest line, and site/downloads/SHA256SUMS
+# byte for byte the dist/SHA256SUMS of the build, compared by the sha256 held
+# before 1b.
+grep -qxF "/downloads/cleanlanguage-plugin-latest.zip /downloads/cleanlanguage-plugin-${dry_version}.zip 302" site/_redirects \
+  || fail "expected site/_redirects to hold the plugin latest line for ${dry_version}"
+[ "$(sha256sum < site/downloads/SHA256SUMS)" = "${sums_digest}" ] \
+  || fail "site/downloads/SHA256SUMS is not byte-equal to the dist/SHA256SUMS of the build"
+# Each plugin zip the tree hosted before the flip is gone, and no header rule,
+# redirect or static entry names it any more. The search is grep with the
+# exit handling of assert_lacks, written out here rather than as a call of
+# assert_lacks: its list of words holds the zips the run removed, which only a
+# run knows, so it is not 1 of the searches that the call case of
+# tools/test-release-dry-run-refs.py holds to its 2 lists.
+for previous in "${previous_zips[@]}"; do
+  [ ! -e "${previous}" ] || fail "${previous} is still in place after the flip"
+  for file in site/_headers site/_redirects site-src/site.json; do
+    removed_rc=0
+    grep -qF -- "${previous#site/}" "${file}" || removed_rc=$?
+    case "${removed_rc}" in
+      0) fail "${file} still names the removed ${previous} after the flip" ;;
+      1) ;;
+      *) fail "could not search ${file} for the removed ${previous} (grep exit ${removed_rc})" ;;
+    esac
+  done
+done
 # grep -q exits on its first match, so the entry is captured first and read
 # from a here-string: a pipe into it would rest on the writer making only 1
 # write, and any later write would take a SIGPIPE that pipefail reports.
@@ -831,7 +908,7 @@ done
 
 # 5. A second run must find nothing left to change.
 python3 -I tools/set-release-links.py --version "${dry_version}" --tag "${dry_tag}" \
-  --checksum "${checksum}" --date "${dry_date}" --check
+  --checksum "${checksum}" --plugin-checksum "${plugin_checksum}" --date "${dry_date}" --check
 
 # 6. Prove that the dry run moved no tag, no note and not the HEAD of the
 #    script's worktree, and that no ref that git for-each-ref lists from it
