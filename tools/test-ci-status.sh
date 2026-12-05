@@ -1858,9 +1858,11 @@ run_err_case "every missing required check is named, in order" \
 # workflow that passes this check holds nothing that could skip the job. A step
 # skipped by an if: or allowed to fail leaves the job successful, so such a job
 # would read green without running its checks. The job display name is also the
-# only 4-space-indented name: line, it is a name of REQUIRED_ACTIONS_JOBS as the
-# gate holds it, and named_elsewhere (below) does not find it in another file of
-# the workflow folder. A renamed job, a filter that leaves a commit without the
+# only 4-space-indented name: line, written plain with nothing after it, so a
+# quoted name, a comment after the name or a second name: line indented 4 spaces
+# fails; it is a name of REQUIRED_ACTIONS_JOBS as the gate holds it; and
+# named_elsewhere (below) does not find it in another file of the workflow
+# folder. A renamed job, a filter that leaves a commit without the
 # check, or any key or line outside that shape fails here, instead of leaving a
 # required check that never registers, so that a commit whose other checks pass
 # reads pending at every reading and never green, or a reading that is green
@@ -2247,21 +2249,29 @@ else
   printf 'FAIL the shape loop names %s but the gate declares %s\n' "$looped_jobs" "$declared_jobs"; fails=$((fails + 1))
 fi
 # The pointer check. The comment above wf_shape is the one statement of the
-# shape check. This suite holds its line SHAPE_ANCHOR exactly once, so that a
-# pointer cannot name a statement that is gone. Each workflow of the shape loop
-# holds the comment line WF_POINTER exactly once, and ci-status.py holds the
-# docstring line PY_POINTER exactly once. No line of those 4 workflows and of
-# ci-status.py holds a phrase of RESTATED, in any letter case: each phrase names
-# a part of the statement of the check that the copies those files held before
-# restated, and no pointer needs one, so a copy put back beside a pointer fails
-# here. A file that grep cannot read fails, and so does a list that names no
-# file, such as a shape loop that names no workflow. Residual: a restatement in
-# other words, or in a file that holds no pointer, is not caught.
+# shape check: the block of comment lines that runs straight into the line
+# wf_shape() {. That block holds the line SHAPE_ANCHOR exactly once and a line
+# with each phrase of RESTATED, and the suite holds SHAPE_ANCHOR nowhere else,
+# so that a pointer cannot name a statement that is gone, that is cut to its
+# anchor line, or that is no longer on wf_shape. Each workflow of the shape loop
+# holds the comment line WF_POINTER exactly once, and the check reads 1 distinct
+# workflow for each job of the shape loop. ci-status.py holds the line
+# PY_POINTER exactly once, in its module docstring. No line of those 4
+# workflows or of ci-status.py holds a phrase of RESTATED, in any letter case.
+# Each phrase names a part of the statement that those files restated before
+# this change, and no pointer needs one, so a copy put back beside a pointer
+# fails here. The check reads every line, not only comments, so a step line
+# that holds a phrase, such as a run: line that names docker, fails too, though
+# wf_shape admits it, and must be reworded. A file that cannot be read fails,
+# and so does a list that names no file, such as a shape loop that names no
+# workflow. Residual: a restatement in other words, or in a file that holds no
+# pointer, is not caught, and a sentence of the statement can be removed while
+# each phrase of RESTATED stays on a line of the statement.
 WF_POINTER='# tools/test-ci-status.sh checks the shape of this workflow, as its wf_shape comment states.'
 PY_POINTER='The comment on its wf_shape function states that check, and nothing here restates it.'
 SHAPE_ANCHOR='# This comment is the one statement of the check.'
 RESTATED=('allow-list' 'permissions block' 'on: block' 'continue-on-error' 'named_elsewhere' '4 spaces' '4-space'
-  'docker')
+  'docker' 'own copy')
 pointer_gate="${here}/ci-status.py"
 # grep_count FILE ARG...: print the count that grep -c ARG... -- FILE prints,
 # or nothing when grep exits with a status other than 0 or 1, as it does when
@@ -2329,11 +2339,106 @@ restated_check() {
     fi
   done
 }
+# block_of KIND FILE: print the KIND block of FILE and succeed, or print
+# nothing and fail when FILE is not a file that can be read or holds no such
+# block. The statement block is the run of lines that start with # and end
+# straight above the line wf_shape() {. The docstring block is the module
+# docstring of a Python file: after any #! line, blank lines and comments, the
+# next line starts with """, which opens it, and the next """ closes it.
+block_of() {
+  local kind="$1" file="$2" line block="" open=0
+  if [ ! -f "$file" ] || [ ! -r "$file" ]; then return 1; fi
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$kind" in
+      statement)
+        case "$line" in
+          '#'*) block+="$line"$'\n' ;;
+          'wf_shape() {') printf '%s' "$block"; return 0 ;;
+          *) block="" ;;
+        esac ;;
+      docstring)
+        if [ "$open" = 0 ]; then
+          case "$line" in
+            '' | '#'*) continue ;;
+            '"""'*) open=1 line="${line#'"""'}" ;;
+            *) return 1 ;;
+          esac
+        fi
+        case "$line" in *'"""'*) printf '%s%s\n' "$block" "${line%%'"""'*}"; return 0 ;; esac
+        block+="$line"$'\n' ;;
+      *) return 1 ;;
+    esac
+  done 2>/dev/null < "$file"
+  return 1
+}
+# text_count TEXT ARG...: print the count that grep -c ARG... prints for the
+# lines of TEXT, or nothing when grep exits with a status other than 0 or 1.
+text_count() {
+  local text="$1" count status=0
+  shift
+  count="$(grep -c "$@" <<< "$text" 2>/dev/null)" || status=$?
+  case "$status" in 0 | 1) printf '%s' "$count" ;; esac
+}
+# placed_check NAME LINE KIND FILE: print an ok line when the KIND block of
+# FILE, as block_of prints it, holds LINE, which is named NAME, exactly once,
+# and otherwise a FAIL line, which adds 1 to fails.
+placed_check() {
+  local name="$1" line="$2" kind="$3" file="$4" block got=""
+  if block="$(block_of "$kind" "$file")"; then got="$(text_count "$block" -x -F -e "$line")"; fi
+  if [ "$got" = 1 ]; then
+    printf 'ok   the %s block of %s holds %s exactly once\n' "$kind" "${file##*/}" "$name"
+  else
+    printf 'FAIL the %s block of %s does not hold %s exactly once (count %s)\n' "$kind" "${file##*/}" "$name" \
+      "${got:-no block}"
+    fails=$((fails + 1))
+  fi
+}
+# stated_check FILE: print an ok line when the statement block of FILE holds a
+# line with each phrase of RESTATED, in any letter case, and otherwise a FAIL
+# line that names each phrase it lacks, which adds 1 to fails. A FILE with no
+# statement block, or an empty RESTATED, also prints a FAIL line, which adds 1
+# to fails.
+stated_check() {
+  local file="$1" block phrase got lacks=""
+  if ! block="$(block_of statement "$file")" || [ "${#RESTATED[@]}" -eq 0 ]; then
+    printf 'FAIL %s holds no statement block, or RESTATED names no phrase\n' "${file##*/}"; fails=$((fails + 1))
+    return
+  fi
+  for phrase in "${RESTATED[@]}"; do
+    got="$(text_count "$block" -i -F -e "$phrase")"
+    case "$got" in '' | 0) lacks="$lacks [$phrase]" ;; esac
+  done
+  if [ -z "$lacks" ]; then
+    printf 'ok   the statement block of %s holds each phrase of RESTATED\n' "${file##*/}"
+  else
+    printf 'FAIL the statement block of %s lacks the phrase%s\n' "${file##*/}" "$lacks"; fails=$((fails + 1))
+  fi
+}
+# wired_check COUNT FILE...: print an ok line when COUNT is above 0 and FILE...
+# names exactly COUNT files, none of them twice, and otherwise a FAIL line,
+# which adds 1 to fails.
+wired_check() {
+  local want="$1" file
+  local -A seen=()
+  shift
+  for file in "$@"; do seen["=$file"]=1; done
+  if [ "$want" -gt 0 ] 2>/dev/null && [ "$#" -eq "$want" ] && [ "${#seen[@]}" -eq "$want" ]; then
+    printf 'ok   the pointer check reads %s distinct workflows, 1 for each job of the shape loop\n' "$want"
+  else
+    printf 'FAIL the pointer check does not read 1 distinct workflow for each job (files %s, distinct %s, jobs %s)\n' \
+      "$#" "${#seen[@]}" "$want"
+    fails=$((fails + 1))
+  fi
+}
 pointed_wfs=()
 for pointer_wf in "${shaped_wfs[@]}"; do pointed_wfs+=("$wf_dir/$pointer_wf"); done
 pointer_check SHAPE_ANCHOR "$SHAPE_ANCHOR" "${here}/test-ci-status.sh"
+placed_check SHAPE_ANCHOR "$SHAPE_ANCHOR" statement "${here}/test-ci-status.sh"
+stated_check "${here}/test-ci-status.sh"
+wired_check "${#shaped_jobs[@]}" "${pointed_wfs[@]}"
 pointer_check WF_POINTER "$WF_POINTER" "${pointed_wfs[@]}"
 pointer_check PY_POINTER "$PY_POINTER" "$pointer_gate"
+placed_check PY_POINTER "$PY_POINTER" docstring "$pointer_gate"
 restated_check "${pointed_wfs[@]}" "$pointer_gate"
 # run_pointer_case NAME WANT [TEXT]: pointer_lines on a file holding TEXT, for
 # the line WF_POINTER, or on a path that names nothing when TEXT is not given,
@@ -2389,6 +2494,11 @@ run_check_case() {
   if [ "$got" = "$want" ]; then printf 'ok   %s\n' "$name"
   else printf 'FAIL %s (got %s, want %s)\n' "$name" "$got" "$want"; fails=$((fails + 1)); fi
 }
+# stated_without_phrases FILE: stated_check FILE with RESTATED empty.
+stated_without_phrases() {
+  local RESTATED=()
+  stated_check "$@"
+}
 if check_tmp="$(mktemp -d)" && [ -d "$check_tmp" ]; then
   printf '%s\n' "name: x" "$WF_POINTER" > "$check_tmp/once.yml"
   printf '%s\n' "$WF_POINTER" "$WF_POINTER" > "$check_tmp/twice.yml"
@@ -2424,6 +2534,56 @@ if check_tmp="$(mktemp -d)" && [ -d "$check_tmp" ]; then
   stub_got="$(pointer_lines "$check_tmp/folder.yml" "$WF_POINTER")"
   if [ -z "$stub_got" ]; then printf 'ok   a folder in place of a workflow prints no count\n'
   else printf 'FAIL a folder in place of a workflow prints %s, want nothing\n' "$stub_got"; fails=$((fails + 1)); fi
+  stub_got="$(grep() { printf '1\n'; return 2; }; text_count "$PY_POINTER" -x -F -e "$PY_POINTER")"
+  if [ -z "$stub_got" ]; then printf 'ok   a count that grep prints for a block with an error is not used\n'
+  else printf 'FAIL a count that grep prints for a block with an error is used (printed %s)\n' "$stub_got"; fails=$((fails + 1)); fi
+  printf '%s\n' "$WF_POINTER" "        run: echo Docker documentation" > "$check_tmp/run.yml"
+  run_check_case "a run line that holds a phrase of the statement fails" "FAIL |1" restated_check "$check_tmp/run.yml"
+  printf '%s\n' 'x=1' '# the statement' "# ${RESTATED[*]}" "$SHAPE_ANCHOR" 'wf_shape() {' > "$check_tmp/stated.sh"
+  printf '%s\n' "$SHAPE_ANCHOR" 'wf_shape() {' > "$check_tmp/anchor.sh"
+  printf '%s\n' "# ${RESTATED[*]:1}" "$SHAPE_ANCHOR" 'wf_shape() {' > "$check_tmp/short.sh"
+  printf '%s\n' "# ${RESTATED[*]}" "$SHAPE_ANCHOR" '' 'wf_shape() {' > "$check_tmp/apart.sh"
+  printf '%s\n' "# ${RESTATED[*]}" "$SHAPE_ANCHOR" 'shape_note=1' '# wf_shape FILE JOB' 'wf_shape() {' \
+    > "$check_tmp/above.sh"
+  printf '%s\n' "# ${RESTATED[*]}" "$SHAPE_ANCHOR" 'wf_form() {' > "$check_tmp/renamed.sh"
+  printf '%s\n' "# ${RESTATED[*]}" "$SHAPE_ANCHOR" "$SHAPE_ANCHOR" 'wf_shape() {' > "$check_tmp/doubled.sh"
+  run_check_case "a statement that holds the anchor once passes" "ok |0" \
+    placed_check SHAPE_ANCHOR "$SHAPE_ANCHOR" statement "$check_tmp/stated.sh"
+  run_check_case "an anchor parted from wf_shape by a blank line fails" "FAIL |1" \
+    placed_check SHAPE_ANCHOR "$SHAPE_ANCHOR" statement "$check_tmp/apart.sh"
+  run_check_case "an anchor parted from wf_shape by a line of code fails" "FAIL |1" \
+    placed_check SHAPE_ANCHOR "$SHAPE_ANCHOR" statement "$check_tmp/above.sh"
+  run_check_case "an anchor above a renamed wf_shape fails" "FAIL |1" \
+    placed_check SHAPE_ANCHOR "$SHAPE_ANCHOR" statement "$check_tmp/renamed.sh"
+  run_check_case "a statement that holds the anchor twice fails" "FAIL |1" \
+    placed_check SHAPE_ANCHOR "$SHAPE_ANCHOR" statement "$check_tmp/doubled.sh"
+  run_check_case "a folder in place of the suite fails the placement check" "FAIL |1" \
+    placed_check SHAPE_ANCHOR "$SHAPE_ANCHOR" statement "$check_tmp/folder.yml"
+  run_check_case "a path that names nothing fails the placement check" "FAIL |1" \
+    placed_check SHAPE_ANCHOR "$SHAPE_ANCHOR" statement "$check_tmp/absent.sh"
+  run_check_case "a statement that holds each phrase passes" "ok |0" stated_check "$check_tmp/stated.sh"
+  run_check_case "a statement cut to its anchor line fails" "FAIL |1" stated_check "$check_tmp/anchor.sh"
+  run_check_case "a statement that lacks 1 phrase fails" "FAIL |1" stated_check "$check_tmp/short.sh"
+  run_check_case "a file whose wf_shape is renamed fails the phrase check" "FAIL |1" \
+    stated_check "$check_tmp/renamed.sh"
+  run_check_case "a phrase check with no phrase fails" "FAIL |1" stated_without_phrases "$check_tmp/stated.sh"
+  printf '%s\n' '#!/bin/false' '"""Title.' '' "$PY_POINTER" '"""' 'x = 1' > "$check_tmp/doc-gate"
+  printf '%s\n' '#!/bin/false' '"""Title."""' 'x = """' "$PY_POINTER" '"""' > "$check_tmp/after-gate"
+  printf '%s\n' 'x = 1' '"""' "$PY_POINTER" '"""' > "$check_tmp/code-gate"
+  printf '%s\n' '"""Title.' "$PY_POINTER" > "$check_tmp/open-gate"
+  run_check_case "a module docstring that holds the pointer passes" "ok |0" \
+    placed_check PY_POINTER "$PY_POINTER" docstring "$check_tmp/doc-gate"
+  run_check_case "a pointer after the module docstring fails" "FAIL |1" \
+    placed_check PY_POINTER "$PY_POINTER" docstring "$check_tmp/after-gate"
+  run_check_case "a pointer in a file whose first statement is code fails" "FAIL |1" \
+    placed_check PY_POINTER "$PY_POINTER" docstring "$check_tmp/code-gate"
+  run_check_case "a pointer in a docstring that never closes fails" "FAIL |1" \
+    placed_check PY_POINTER "$PY_POINTER" docstring "$check_tmp/open-gate"
+  run_check_case "a check that reads 1 workflow for each job passes" "ok |0" wired_check 4 a.yml b.yml c.yml d.yml
+  run_check_case "a check that reads 1 workflow for 4 jobs fails" "FAIL |1" wired_check 4 a.yml
+  run_check_case "a check that reads a workflow twice fails" "FAIL |1" wired_check 4 a.yml b.yml c.yml c.yml
+  run_check_case "a check that reads no workflow fails" "FAIL |1" wired_check 4
+  run_check_case "a check for no job fails" "FAIL |1" wired_check 0
   rm -rf "$check_tmp"
 else
   setup_failed "the pointer check cases"
