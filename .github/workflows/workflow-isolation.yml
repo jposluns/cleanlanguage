@@ -33,7 +33,10 @@ name: Workflow launch isolation
 # whose branches-ignore holds a pattern that excludes main and one whose push
 # trigger holds only tags-ignore; its docstring names that class as a safe
 # failure where neither a pull request nor a push to main triggers such a
-# workflow. Each of those 3 files holds its gate's scope and residuals.
+# workflow. The eighth runs tools/test-affected-tests.py, which checks the
+# selector of the checks a change affects on fixture trees and on this tree:
+# each of its rules, its fail-closed whole-suite cases and its run in select
+# mode. Each of those 4 files holds its gate's scope and residuals.
 #
 # This workflow carries no paths filter on purpose, as sitemap.yml explains: a
 # path-filtered required check never reports on a pull request outside its
@@ -95,3 +98,7 @@ jobs:
       - name: Check that tools/run_all_checks.sh covers the workflow run text that its test reads and fails when a command line fails
         shell: bash
         run: python3 -I tools/test-run-all-checks.py
+
+      - name: Check that the selector picks the command lines of tools/run_all_checks.sh that a change affects, and fails closed
+        shell: bash
+        run: python3 -I tools/test-affected-tests.py

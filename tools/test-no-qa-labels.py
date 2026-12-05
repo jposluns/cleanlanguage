@@ -246,8 +246,9 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 
 # The files scanned with every pattern, repository-relative: the files the orchestration work owns,
-# every workflow, the 2 launch scans, and tools/check-release-checksum-live.py,
-# tools/test-release-checksum-live.py and tools/test-skill-release-date.py.
+# every workflow, the 2 launch scans, tools/check-release-checksum-live.py,
+# tools/test-release-checksum-live.py and tools/test-skill-release-date.py, and the selector of
+# the checks a change affects, its config and its test.
 SCANNED = (
     ".aiqt/config.md",
     ".claude/hooks/ask_mode_guard.py",
@@ -272,12 +273,15 @@ SCANNED = (
     ".github/workflows/sitemap.yml",
     ".github/workflows/skill-discovery.yml",
     ".github/workflows/workflow-isolation.yml",
+    "tools/affected-tests.json",
+    "tools/affected-tests.py",
     "tools/check-flow-mode.py",
     "tools/check-orchestration-registry.py",
     "tools/check-release-checksum-live.py",
     "tools/migrate-todo-aei.py",
     "tools/orch-enumerate-backlog.py",
     "tools/orch_doctor.py",
+    "tools/test-affected-tests.py",
     "tools/test-ask-mode-guard.py",
     "tools/test-check-flow-mode.py",
     "tools/test-orch-enumerate-backlog.py",
