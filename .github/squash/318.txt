@@ -1,0 +1,24 @@
+Move the skill and the site to the Apache License 2.0 (#318)
+
+Moves the Clean Language skill and cleanlanguage.ai to the Apache
+License 2.0: the skill, both plugin manifests, the licence page and
+the site text now state it.
+
+The licence page case in tools/test-build-site.py now expects the
+Apache text and pins the whole served page, site/license/index.html,
+by its sha256 (LICENCE_PAGE_SHA256), so any change to the served page
+fails until the pin is updated on purpose. The committed page and the
+page that the copied generator builds must both match it. The check
+for the clause that excepted the shared site template is removed,
+since a site under the Apache License 2.0 does not list the template.
+
+The verify page pin is updated in the same commit, as its update
+procedure requires: the licence URL in the page's structured data
+changes the rendering, so both pinned digests are replaced with the
+values the test prints, each accepted after reading its rendering.
+2 About block cases now name the home page's new licence link text.
+
+The markers of tools/licence-names-allowlist.tsv lose their ^ and $
+anchors, which the gate on main does not read; each marker is still
+the whole text of the line it claims. The whole-line marker form and
+the text normalizer follow in a later change.
