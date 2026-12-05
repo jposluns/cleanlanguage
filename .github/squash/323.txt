@@ -61,6 +61,11 @@ check-instructions-page.py. The test-sitemap.py suite passed all 41
 tests, and generate-sitemap.py verified the sitemap without
 regenerating it. Both exited 0.
 
+The offline suites test-headers.py, test-security-txt.py,
+test-inline-code.py, test-web-metadata.py, test-pages-build.py,
+test-check-pr-text.py, test-release-links.py and
+test-release-checksum-live.py each exited 0.
+
 Not run: the render checks at 1512x982 and 390x844, because starting
 Chrome was refused where this change was prepared, so they are still
 needed before publishing. Checks that need commit history, network
