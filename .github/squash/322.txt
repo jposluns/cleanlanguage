@@ -1,0 +1,34 @@
+Build the licence page from the owner's licence page library (#322)
+
+The licence page now follows the owner's licence page standard whole.
+Under the fixed title, Licence, and the opening section that the page
+already carries, it holds 1 library section for each part of the
+repository with its own terms: the project, Clean Language, under
+Apache-2.0 except the parts below; AIQT Guardrails and the Inter card
+fonts, each vendored; the shared site template, except the parts its
+notice lists; the fonts; the marks; then 1 licence section each for
+the Apache License 2.0 and the SIL Open Font License 1.1. Each fact
+comes from NOTICE.md, LICENSE, .baseline/pin.toml or the template's
+own notices. The page measures 79 words outside the opening section,
+inside the library's cap of 80, with the library's compact forms of
+the fonts section and the licence sections. The plain-language
+summary and the sentence before the Next link are removed, since the
+library restates no licence in its own words.
+
+The licence page's description is now the library's neutral one, and
+tools/build-site.py leaves the license member out of the licence
+page's structured data; the other pages keep it.
+
+In tools/test-build-site.py the licence page case now requires the
+fixed title before the callout, the library's sections in their order
+(LICENCE_SECTIONS), the neutral description (LICENCE_DESCRIPTION) and
+no license member, and LICENCE_PAGE_SHA256 pins the new page. The
+existing flips follow the new page, the flip that only the pin refuses
+now rewords the Next link, and 5 new flips each fail without 1
+change: the earlier title, the marks section moved before the fonts
+section, the summary's heading, the license member and the earlier
+description.
+
+tools/licence-names-allowlist.tsv is unchanged: the only lines of the
+page that the gate matches are the 2 callout lines, which are byte for
+byte as before.
