@@ -1,4 +1,4 @@
-Move the site to baseline 1.17.0 (#313)
+Move the site to baseline 1.17.0 (#323)
 
 Moves cleanlanguage.ai from baseline 1.16.0 to baseline 1.17.0 with
 tools/copy-baseline.py. The source markup stays the same.
