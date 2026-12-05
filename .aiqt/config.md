@@ -380,13 +380,13 @@ Form 1, dispatch capture read:
 - 18: a grep of a capture file behind the stdbuf wrapper
 - 19: a grep of a capture file behind nice with an attached number
 - 20: a grep of a capture file behind nice with a dash number
-- 21: a quoted env body reads a capture file with cat
+- 21: an env body with clustered options holds a cat of a capture file
 - 22: a cat of a capture file behind env with a bare dash
-- 23: a cat word and a capture file behind command with an option
+- 23: capture-shaped-word over-deny: a command -v lookup of a cat word and a capture path
 - 24: a head of a capture file with a line count
 - 25: a grep reads its patterns from a capture file
 - 26: a grep with a capture file before its other operands
-- 27: a cat of a capture file with an unknown option
+- 27: capture-shaped-word over-deny: a cat of a capture file with an option cat rejects
 - 28: a grep of a capture file with an abbreviated long option
 - 29: a grep with an expanded pattern of a capture file
 - 30: a head with an expanded count of a capture file
@@ -422,10 +422,10 @@ Form 2, pristine execution:
 - 155: unrun-pristine-word over-deny: a grep pattern with a separator and a pristine path
 - 156: unrun-pristine-word over-deny: an echo of a parenthesized pristine path
 - 157: unrun-pristine-word over-deny: a count grep for a quoted pristine path
-- 162: an interpreter loads a pristine module through a long option value
+- 162: unrun-pristine-word over-deny: a node require of a pristine path read as a package name
 - 163: an interpreter runs a script in a pristine folder below another folder
-- 169: an interpreter with a value option directly before a pristine script
-- 170: an interpreter with 2 value options before a pristine script
+- 169: unrun-pristine-word over-deny: a pristine path taken as the value of a -W option
+- 170: unrun-pristine-word over-deny: -W takes -W as its value, so x runs with a pristine argument
 - 179: an interpreter runs a script in a pristine folder below an assignment-shaped folder
 - 182: unrun-pristine-word over-deny: a pristine script in a branch that does not run
 - 183: unrun-pristine-word over-deny: a pristine script in a function body
@@ -451,7 +451,7 @@ Form 3, bundles Bash write:
 - 46: a redirect into a bundles file whose name holds an expansion
 - 47: a tee that appends to a bundles file
 - 48: an in-place sed edit of a bundles file
-- 90: bundles-text over-deny: a grep of a bundles file for a write token
+- 90: bundles-text over-deny: a grep of a bundles file for a write token, then python3 -V
 - 91: bundles-text over-deny: a quoted redirect into a bundles path in an echo
 - 117: a diff redirected into a bundles file
 - 124: a redirect into a bundles file that does not exist
@@ -461,7 +461,7 @@ Form 3, bundles Bash write:
 - 165: bundles-text over-deny: an echo of awk, a write token and a bundles path
 - 201: a redirect into a bundles path with a doubled slash
 - 226: a redirect and a tab before a bundles path
-- 241: an in-place perl edit with U+00E9 after its i on a bundles file
+- 241: bundles-text over-deny: a perl -i option with U+00E9 and a bundles file as its program
 - 242: a redirect inside a word before a bundles path
 - 243: a clobber redirect with a space before a bundles path
 
@@ -495,8 +495,8 @@ Form 4, console diff:
 - 125: a console diff of the null device with itself
 - 139: console-diff over-deny: a quoted diff phrase in a count grep
 - 171: a long run of value options, then a console diff, in the time bound
-- 172: a diff with a long unknown brief-shaped option, in the time bound
-- 175: a diff with a long run of redirect signs, in the time bound
+- 172: console-diff over-deny: a brief diff with a long q cluster and a digit, in the time bound
+- 175: console-diff over-deny: a run of redirect signs that bash rejects, in the time bound
 - 176: console-diff over-deny: a grep pattern with a separator and a diff phrase
 - 181: console-diff over-deny: a diff with a descriptor duplication to a file
 - 189: textual-path over-deny: a diff to a dev path that leaves dev by a parent step
@@ -504,13 +504,13 @@ Form 4, console diff:
 - 197: console-diff over-deny: a diff behind env in a branch that does not run
 - 198: console-diff over-deny: a diff to the null device by a doubled slash
 - 199: console-diff over-deny: a diff to the null device by a dot segment
-- 213: a diff with U+00E9 before the brief option letter
-- 214: a diff with U+00E9 after the brief option letter
-- 225: a diff after an assignment whose name holds U+00E9
-- 232: a diff with U+00A0 before a brief option
-- 233: a diff with U+3000 before a brief option
-- 234: a diff with U+000B before a brief option
-- 235: a diff with a brief option after each Unicode space but a space, tab or newline
+- 213: console-diff over-deny: a diff option with U+00E9 before q, which diff rejects
+- 214: console-diff over-deny: a diff option with U+00E9 after q, which diff rejects
+- 225: console-diff over-deny: a command word with U+00E9 before its =, so no diff runs
+- 232: a console diff of a file whose name holds U+00A0 before -q
+- 233: a console diff of a file whose name holds U+3000 before -q
+- 234: a console diff of a file whose name holds U+000B before -q
+- 235: a console diff of a file named a, a Python whitespace but space, tab or newline, then -q
 
 Payload and length-bound denies:
 
@@ -527,7 +527,7 @@ Known residuals, the cases labelled KNOWN_RESIDUAL (case number: description):
 
 - 92: expansion under-deny: a grep of a capture file named only by an expansion
 - 93: expansion under-deny: an interpreter runs a pristine script by an expansion
-- 94: name-or-position under-deny: a cat of a capture file by a name after cd
+- 94: name-or-position under-deny: a cat of a dispatch- file whose name has no .out
 - 95: name-or-position under-deny: an interpreter runs a pristine module
 - 96: unlisted-word under-deny: a copy into the bundles folder
 - 97: option-spelling under-deny: a diff behind timeout with a valued option

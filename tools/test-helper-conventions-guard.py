@@ -39,62 +39,52 @@ def deny_line(reason, banner):
 
 
 V1 = deny_line(
-    "Helper convention BLOCKED (dispatch capture read): this command's text holds a "
-    "capture-shaped word (dispatch-, then characters other than whitespace, a quote, /, ;, |, &, "
-    "<, >, (, and ), then .out at a word boundary or *) together with a reader word (grep, cat, "
-    "head, sed, awk, or less), and this project's convention withholds a capture's line 1 from "
-    "direct reads. Allowed alternative: feed the capture from tail -n +2, for example: tail -n +2 "
-    "/opt/cleanlanguage/tmp/dispatch-xyz.out | grep -n PATTERN.",
-    "Repository guard: denied a command whose text holds a capture-shaped word together with a "
-    "reader word (grep, cat, head, sed, awk, or less); feed the capture from tail -n +2.")
+    "Helper convention BLOCKED (dispatch capture read): this command was denied as a dispatch "
+    "capture read, under the dispatch capture read convention, 1 of the 4 helper conventions that "
+    "this guard checks. This command is allowed: tail -n +2 "
+    "/opt/cleanlanguage/tmp/dispatch-xyz.out | grep -n PATTERN. For the denied cases and the "
+    "known residuals, see the generated list in the module docstring of "
+    ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md.",
+    "Repository guard: denied a command as a dispatch capture read, under the dispatch capture "
+    "read helper convention. This command is allowed: tail -n +2 "
+    "/opt/cleanlanguage/tmp/dispatch-xyz.out | grep -n PATTERN. See the generated list in the "
+    "module docstring of .claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, "
+    "for the denied cases.")
 V2 = deny_line(
-    "Helper convention BLOCKED (pristine execution): this command's text, once runs of / and of "
-    "/./ are collapsed to 1 /, holds a word in which pristine/ starts the word past any quote, "
-    "follows a /, or follows an option-shaped name, "
-    "a branch that also matches a word holding no component named pristine; that word stands "
-    "after an interpreter or shell word, any option words, and any value a value option word "
-    "takes, first in a lexical segment after any "
-    "NAME=VALUE-shaped words, or after a match of the guard's BODY pattern "
-    "and an optional ./, and this project's convention never executes a pristine "
-    "copy in place. Allowed alternative: copy the script out of pristine before you run it.",
-    "Repository guard: denied a command whose text, once runs of / and of /./ are collapsed, "
-    "holds pristine/ at a word's start past any quote, after a /, or after an option-shaped name, "
-    "in a word after an interpreter or shell word, first in a segment after any "
-    "NAME=VALUE-shaped words, or after a match of the guard's BODY pattern and an optional ./; "
-    "copy the script out of pristine before you run it.")
+    "Helper convention BLOCKED (pristine execution): this command was denied as a pristine "
+    "execution, under the pristine execution convention, 1 of the 4 helper conventions that this "
+    "guard checks. This command is allowed: cp pristine/p.py work/p.py && python3 work/p.py. For "
+    "the denied cases and the known residuals, see the generated list in the module docstring of "
+    ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md.",
+    "Repository guard: denied a command as a pristine execution, under the pristine execution "
+    "helper convention. This command is allowed: cp pristine/p.py work/p.py && python3 "
+    "work/p.py. See the generated list in the module docstring of "
+    ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, for the denied "
+    "cases.")
 V3 = deny_line(
-    "Helper convention BLOCKED (bundles Bash write): this command's text, once runs of / and of "
-    "/./ are collapsed to 1 /, holds the sequence edit-scripts/bundles/ in a word after a > "
-    "character, in a lexical segment beside the word tee, in a segment beside sed or perl and an "
-    "in-place option word, or anywhere in a text that "
-    "also holds an interpreter or awk word and a write token, quoted strings included, and this "
-    "project's "
-    "convention authors bundle files only with the Write tool. Allowed alternative: write the "
-    "file with the Write tool, or update an existing file with the Edit tool.",
-    "Repository guard: denied a command whose text, once runs of / and of /./ are collapsed, "
-    "holds edit-scripts/bundles/ after a > character, beside tee, beside sed or perl and an "
-    "in-place option word, or with an interpreter or awk word and a write token; write the file "
-    "with the Write tool.")
+    "Helper convention BLOCKED (bundles Bash write): this command was denied as a bundles Bash "
+    "write, under the bundles Bash write convention, 1 of the 4 helper conventions that this "
+    "guard checks. This tool call is allowed: a Write call with file_path "
+    "dist/edit-scripts/bundles/x.md. For the denied cases and the known residuals, see the "
+    "generated list in the module docstring of .claude/hooks/helper_conventions_guard.py, also "
+    "held in .aiqt/config.md.",
+    "Repository guard: denied a command as a bundles Bash write, under the bundles Bash write "
+    "helper convention. This tool call is allowed: a Write call with file_path "
+    "dist/edit-scripts/bundles/x.md. See the generated list in the module docstring of "
+    ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, for the denied "
+    "cases.")
 V4 = deny_line(
-    "Helper convention BLOCKED (console diff): this command's text, once runs of / and of /./ "
-    "are collapsed to 1 /, holds the word diff, or a word ending in /diff, at a lexical segment's "
-    "start or after a match of the guard's BODY pattern, in either "
-    "place after any NAME=VALUE-shaped words and listed wrapper words, each with any dash option "
-    "words, number words, and NAME=VALUE-shaped "
-    "words, and from the form 4 match start to the end of its "
-    "segment holds no stdout redirect (>, >>, >|, 1>, &>, or &>>; a > followed by & is not read "
-    "as one, so >& counts as none) except one whose target, past any whitespace, quotes, |, or > "
-    "characters, starts with /dev or /proc followed by a /, a quote, whitespace, or the segment "
-    "end, and no form 4 exempting option word directly after whitespace, and "
-    "this project's convention sends every diff to a file; the "
-    "vendored cnsdif guard denies a console diff only from a git producer. Allowed alternative: "
-    "redirect the diff to a file, for example: diff -u FILE_A FILE_B > PATH.diff, or use diff -q "
-    "for a brief status.",
-    "Repository guard: denied a command whose text, once runs of / and of /./ are collapsed, "
-    "holds a diff word at a segment start or after a match of the guard's BODY pattern, after "
-    "any NAME=VALUE-shaped words and wrapper words with their dash option, "
-    "number, and NAME=VALUE-shaped words, with no exempting stdout redirect or option word after "
-    "it in its segment; redirect the diff output to a file.")
+    "Helper convention BLOCKED (console diff): this command was denied as a console diff, under "
+    "the console diff convention, 1 of the 4 helper conventions that this guard checks; the rule "
+    "in .claude/rules/aiqt/10-TRUST-no-console-diff-dumps.md asks that the full detail of a "
+    "change go through a channel such as a file rather than into the primary response. This "
+    "command is allowed: diff -u a b > ab.diff. For the denied cases and the known residuals, "
+    "see the generated list in the module docstring of "
+    ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md.",
+    "Repository guard: denied a command as a console diff, under the console diff helper "
+    "convention. This command is allowed: diff -u a b > ab.diff. See the generated list in the "
+    "module docstring of .claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, "
+    "for the denied cases.")
 ALLOW = ""
 # Every deny line that v6() has built.
 CAUSE_LINES = set()
@@ -454,7 +444,8 @@ DENIED = "DENIED"
 ALLOWED = "ALLOWED"
 CHECK = "CHECK"
 # The label of every case: (kind, form, KNOWN_RESIDUAL flag, description); the form of a DENIED
-# case is "1" to "4", or "cause" for a v6() line, and None for the other kinds.
+# case is "1" to "4", or "cause" for a v6() line, and None for the other kinds. The
+# description is empty for a label that render() does not print.
 LABELS = {
     1: (DENIED, "2", False, "an interpreter with option words runs a script on a pristine path"),
     2: (DENIED, "4", False, "a unified diff of 2 files with no redirect"),
@@ -476,13 +467,13 @@ LABELS = {
     18: (DENIED, "1", False, "a grep of a capture file behind the stdbuf wrapper"),
     19: (DENIED, "1", False, "a grep of a capture file behind nice with an attached number"),
     20: (DENIED, "1", False, "a grep of a capture file behind nice with a dash number"),
-    21: (DENIED, "1", False, "a quoted env body reads a capture file with cat"),
+    21: (DENIED, "1", False, "an env body with clustered options holds a cat of a capture file"),
     22: (DENIED, "1", False, "a cat of a capture file behind env with a bare dash"),
-    23: (DENIED, "1", False, "a cat word and a capture file behind command with an option"),
+    23: (DENIED, "1", False, "capture-shaped-word over-deny: a command -v lookup of a cat word and a capture path"),
     24: (DENIED, "1", False, "a head of a capture file with a line count"),
     25: (DENIED, "1", False, "a grep reads its patterns from a capture file"),
     26: (DENIED, "1", False, "a grep with a capture file before its other operands"),
-    27: (DENIED, "1", False, "a cat of a capture file with an unknown option"),
+    27: (DENIED, "1", False, "capture-shaped-word over-deny: a cat of a capture file with an option cat rejects"),
     28: (DENIED, "1", False, "a grep of a capture file with an abbreviated long option"),
     29: (DENIED, "1", False, "a grep with an expanded pattern of a capture file"),
     30: (DENIED, "1", False, "a head with an expanded count of a capture file"),
@@ -504,60 +495,60 @@ LABELS = {
     46: (DENIED, "3", False, "a redirect into a bundles file whose name holds an expansion"),
     47: (DENIED, "3", False, "a tee that appends to a bundles file"),
     48: (DENIED, "3", False, "an in-place sed edit of a bundles file"),
-    49: (ALLOWED, None, False, "the exact feed from the second line of a capture file into grep"),
+    49: (ALLOWED, None, False, ""),
     50: (DENIED, "1", False, "capture-shaped-word over-deny: a feed from a capture path with an expansion"),
-    51: (ALLOWED, None, False, "an interpreter runs a bundles filter script on a capture file"),
-    52: (ALLOWED, None, False, "a recursive grep for the capture path prefix as a pattern"),
-    53: (ALLOWED, None, False, "a recursive grep with context for the capture path prefix"),
-    54: (ALLOWED, None, False, "a grep by full path with an excluded folder for the capture path prefix"),
-    55: (ALLOWED, None, False, "a count of a capture name prefix in a notes file"),
-    56: (ALLOWED, None, False, "a context grep for a capture name prefix in a notes file"),
-    57: (ALLOWED, None, False, "a checksum of a capture file"),
-    58: (ALLOWED, None, False, "a line count of a capture file"),
-    59: (ALLOWED, None, False, "a find that lists capture names other than capture files"),
-    60: (ALLOWED, None, False, "a listing of a pristine folder"),
-    61: (ALLOWED, None, False, "a listing of a pristine folder by glob"),
-    62: (ALLOWED, None, False, "a listing joined to a second listing of a pristine folder"),
-    63: (ALLOWED, None, False, "a listing of bundles files by glob"),
-    64: (ALLOWED, None, False, "a listing of the bundles folder piped into grep"),
-    65: (ALLOWED, None, False, "an interpreter runs a work script on a pristine data file"),
-    66: (ALLOWED, None, False, "an interpreter runs a work script on pristine data files by glob"),
-    67: (ALLOWED, None, False, "a work script on a pristine path argument named by an expansion"),
-    68: (ALLOWED, None, False, "an interpreter runs a script on a pristine data file"),
-    69: (ALLOWED, None, False, "a slot wrapper script runs a test script from a work tree"),
-    70: (ALLOWED, None, False, "a diff redirected to an absolute file"),
-    71: (ALLOWED, None, False, "a diff of files named by expansions redirected to a file"),
-    72: (ALLOWED, None, False, "a diff redirected to a file through descriptor 1"),
-    73: (ALLOWED, None, False, "a recursive brief diff"),
-    74: (ALLOWED, None, False, "a diff with an abbreviated brief option"),
-    75: (ALLOWED, None, False, "an awk program reads a bundles file"),
-    76: (ALLOWED, None, False, "an awk program reads a bundles file into an output file"),
-    77: (ALLOWED, None, False, "an interpreter runs a bundles script with its output in a file"),
-    78: (ALLOWED, None, False, "a sed print of 1 line of a bundles file"),
-    79: (ALLOWED, None, False, "a fixed-string grep of a bundles file"),
-    80: (ALLOWED, None, False, "a patch applied in a tree"),
-    81: (ALLOWED, None, False, "a byte comparison of a pristine file and a tree file"),
-    82: (ALLOWED, None, False, "a copy of a pristine file out to a work folder"),
-    83: (ALLOWED, None, False, "an interpreter runs a work script whose name holds the word pristine"),
-    84: (ALLOWED, None, False, "an assignment of a pristine path and a listing of its expansion"),
+    51: (ALLOWED, None, False, ""),
+    52: (ALLOWED, None, False, ""),
+    53: (ALLOWED, None, False, ""),
+    54: (ALLOWED, None, False, ""),
+    55: (ALLOWED, None, False, ""),
+    56: (ALLOWED, None, False, ""),
+    57: (ALLOWED, None, False, ""),
+    58: (ALLOWED, None, False, ""),
+    59: (ALLOWED, None, False, ""),
+    60: (ALLOWED, None, False, ""),
+    61: (ALLOWED, None, False, ""),
+    62: (ALLOWED, None, False, ""),
+    63: (ALLOWED, None, False, ""),
+    64: (ALLOWED, None, False, ""),
+    65: (ALLOWED, None, False, ""),
+    66: (ALLOWED, None, False, ""),
+    67: (ALLOWED, None, False, ""),
+    68: (ALLOWED, None, False, ""),
+    69: (ALLOWED, None, False, ""),
+    70: (ALLOWED, None, False, ""),
+    71: (ALLOWED, None, False, ""),
+    72: (ALLOWED, None, False, ""),
+    73: (ALLOWED, None, False, ""),
+    74: (ALLOWED, None, False, ""),
+    75: (ALLOWED, None, False, ""),
+    76: (ALLOWED, None, False, ""),
+    77: (ALLOWED, None, False, ""),
+    78: (ALLOWED, None, False, ""),
+    79: (ALLOWED, None, False, ""),
+    80: (ALLOWED, None, False, ""),
+    81: (ALLOWED, None, False, ""),
+    82: (ALLOWED, None, False, ""),
+    83: (ALLOWED, None, False, ""),
+    84: (ALLOWED, None, False, ""),
     85: (DENIED, "1", False, "capture-shaped-word over-deny: a find for capture names piped into a count"),
     86: (DENIED, "1", False, "capture-shaped-word over-deny: a count of a capture file name in notes"),
     87: (DENIED, "2", False, "unrun-pristine-word over-deny: a shell syntax check of a pristine script"),
     88: (DENIED, "4", False, "console-diff over-deny: a diff piped into a line count"),
     89: (DENIED, "4", False, "a diff that an exemption allows, then a console diff in a later segment"),
-    90: (DENIED, "3", False, "bundles-text over-deny: a grep of a bundles file for a write token"),
+    90: (DENIED, "3", False, "bundles-text over-deny: a grep of a bundles file for a write token, then python3 -V"),
     91: (DENIED, "3", False, "bundles-text over-deny: a quoted redirect into a bundles path in an echo"),
     92: (ALLOWED, None, True, "expansion under-deny: a grep of a capture file named only by an expansion"),
     93: (ALLOWED, None, True, "expansion under-deny: an interpreter runs a pristine script by an expansion"),
-    94: (ALLOWED, None, True, "name-or-position under-deny: a cat of a capture file by a name after cd"),
+    94: (ALLOWED, None, True, "name-or-position under-deny: a cat of a dispatch- file whose name has no .out"),
     95: (ALLOWED, None, True, "name-or-position under-deny: an interpreter runs a pristine module"),
     96: (ALLOWED, None, True, "unlisted-word under-deny: a copy into the bundles folder"),
     97: (ALLOWED, None, True, "option-spelling under-deny: a diff behind timeout with a valued option"),
-    98: (ALLOWED, None, False, "a diff with an unknown long option that opens like brief"),
-    99: (ALLOWED, None, False, "a diff redirected with the both-streams redirect"),
-    100: (ALLOWED, None, False, "a diff appended with the both-streams append"),
-    101: (ALLOWED, None, False, "a diff redirected to a file with stderr joined to it"),
-    102: (ALLOWED, None, False, "a diff redirected with the clobber redirect"),
+    98: (ALLOWED, None, False, ""),
+    99: (ALLOWED, None, False, ""),
+    100: (ALLOWED, None, False, ""),
+    101: (ALLOWED, None, False, ""),
+    102: (ALLOWED, None, False, ""),
     103: (DENIED, "4", False, "a diff with stderr joined to stdout"),
     104: (DENIED, "4", False, "a diff with only stderr redirected to a file"),
     105: (DENIED, "4", False, "a diff in the background"),
@@ -571,17 +562,17 @@ LABELS = {
     113: (DENIED, "4", False, "a diff appended with the both-streams append to stderr"),
     114: (DENIED, "4", False, "console-diff over-deny: a diff redirected to the null device"),
     115: (DENIED, "4", False, "a diff redirected to its own standard output in the proc folder"),
-    116: (ALLOWED, None, False, "a diff redirected to a relative file whose name starts with dev"),
+    116: (ALLOWED, None, False, ""),
     117: (DENIED, "3", False, "a diff redirected into a bundles file"),
-    118: (ALLOWED, None, False, "a git diff"),
+    118: (ALLOWED, None, False, ""),
     119: (DENIED, "4", False, "a standalone diff of 2 files in a folder"),
     120: (DENIED, "4", False, "a standalone diff of a glob of files and a file"),
-    121: (ALLOWED, None, False, "a diff redirected to a relative file"),
+    121: (ALLOWED, None, False, ""),
     122: (DENIED, "1", False, "a grep of a capture file that does not exist"),
     123: (DENIED, "2", False, "an interpreter runs a pristine script that does not exist"),
     124: (DENIED, "3", False, "a redirect into a bundles file that does not exist"),
     125: (DENIED, "4", False, "a console diff of the null device with itself"),
-    126: (ALLOWED, None, False, "a diff of the null device with itself redirected to a file"),
+    126: (ALLOWED, None, False, ""),
     127: (DENIED, "1", False, "capture-shaped-word over-deny: a capture read in a here-document body"),
     128: (ALLOWED, None, True, "unlisted-word under-deny: a tail of a capture file from its first line"),
     129: (ALLOWED, None, True, "unlisted-word under-deny: a tail of a capture file"),
@@ -591,9 +582,9 @@ LABELS = {
     133: (DENIED, "cause", False, "a payload whose tool name is a number"),
     134: (DENIED, "cause", False, "a Bash payload with no command"),
     135: (ALLOWED, None, True, "non-Bash-tool under-deny: a Read call on a capture file"),
-    136: (ALLOWED, None, False, "a Write call into the bundles folder"),
-    137: (CHECK, None, False, "the registration of the guard in the settings file"),
-    138: (ALLOWED, None, False, "the exact feed from a capture path with a doubled leading slash"),
+    136: (ALLOWED, None, False, ""),
+    137: (CHECK, None, False, ""),
+    138: (ALLOWED, None, False, ""),
     139: (DENIED, "4", False, "console-diff over-deny: a quoted diff phrase in a count grep"),
     140: (ALLOWED, None, True, "name-or-position under-deny: a script by a relative name after cd"),
     141: (ALLOWED, None, True, "name-or-position under-deny: a bundles write by a relative path after cd"),
@@ -613,29 +604,29 @@ LABELS = {
     155: (DENIED, "2", False, "unrun-pristine-word over-deny: a grep pattern with a separator and a pristine path"),
     156: (DENIED, "2", False, "unrun-pristine-word over-deny: an echo of a parenthesized pristine path"),
     157: (DENIED, "2", False, "unrun-pristine-word over-deny: a count grep for a quoted pristine path"),
-    158: (ALLOWED, None, False, "a copy of a pristine file to a work folder"),
-    159: (ALLOWED, None, False, "an interpreter body copies a pristine file named in a quoted assignment"),
-    160: (ALLOWED, None, False, "an interpreter runs a script in a folder that ends in pristine after a plus"),
-    161: (ALLOWED, None, False, "an interpreter runs a script in a folder that ends in pristine after an at"),
-    162: (DENIED, "2", False, "an interpreter loads a pristine module through a long option value"),
+    158: (ALLOWED, None, False, ""),
+    159: (ALLOWED, None, False, ""),
+    160: (ALLOWED, None, False, ""),
+    161: (ALLOWED, None, False, ""),
+    162: (DENIED, "2", False, "unrun-pristine-word over-deny: a node require of a pristine path read as a package name"),
     163: (DENIED, "2", False, "an interpreter runs a script in a pristine folder below another folder"),
     164: (DENIED, "3", False, "bundles-text over-deny: a grep of a bundles file for the word tee"),
     165: (DENIED, "3", False, "bundles-text over-deny: an echo of awk, a write token and a bundles path"),
     166: (ALLOWED, None, True, "expansion under-deny: a diff whose command word is escaped"),
     167: (ALLOWED, None, True, "expansion under-deny: a diff whose command word is quoted"),
     168: (ALLOWED, None, True, "expansion under-deny: a grep of a capture file with a quoted name part"),
-    169: (DENIED, "2", False, "an interpreter with a value option directly before a pristine script"),
-    170: (DENIED, "2", False, "an interpreter with 2 value options before a pristine script"),
+    169: (DENIED, "2", False, "unrun-pristine-word over-deny: a pristine path taken as the value of a -W option"),
+    170: (DENIED, "2", False, "unrun-pristine-word over-deny: -W takes -W as its value, so x runs with a pristine argument"),
     171: (DENIED, "4", False, "a long run of value options, then a console diff, in the time bound"),
-    172: (DENIED, "4", False, "a diff with a long unknown brief-shaped option, in the time bound"),
-    173: (ALLOWED, None, False, "an echo of a long body-shaped option, in the time bound"),
-    174: (ALLOWED, None, False, "a shell body of a long run of spaces, in the time bound"),
-    175: (DENIED, "4", False, "a diff with a long run of redirect signs, in the time bound"),
+    172: (DENIED, "4", False, "console-diff over-deny: a brief diff with a long q cluster and a digit, in the time bound"),
+    173: (ALLOWED, None, False, ""),
+    174: (ALLOWED, None, False, ""),
+    175: (DENIED, "4", False, "console-diff over-deny: a run of redirect signs that bash rejects, in the time bound"),
     176: (DENIED, "4", False, "console-diff over-deny: a grep pattern with a separator and a diff phrase"),
-    177: (ALLOWED, None, False, "an interpreter runs a script below an assignment-shaped pristine folder"),
-    178: (ALLOWED, None, False, "an interpreter runs a script below a relative assignment-shaped folder"),
+    177: (ALLOWED, None, False, ""),
+    178: (ALLOWED, None, False, ""),
     179: (DENIED, "2", False, "an interpreter runs a script in a pristine folder below an assignment-shaped folder"),
-    180: (ALLOWED, None, False, "an echo of a long word and a long run of dot segments, in the time bound"),
+    180: (ALLOWED, None, False, ""),
     181: (DENIED, "4", False, "console-diff over-deny: a diff with a descriptor duplication to a file"),
     182: (DENIED, "2", False, "unrun-pristine-word over-deny: a pristine script in a branch that does not run"),
     183: (DENIED, "2", False, "unrun-pristine-word over-deny: a pristine script in a function body"),
@@ -650,56 +641,56 @@ LABELS = {
     192: (DENIED, "2", False, "option-shaped-word over-deny: an option-shaped name with U+00BC"),
     193: (DENIED, "2", False, "unrun-pristine-word over-deny: a quoted pristine path after a space"),
     194: (DENIED, "2", False, "unrun-pristine-word over-deny: a quoted pristine path after a dot slash"),
-    195: (ALLOWED, None, False, "a count grep for a quoted string whose second word is a pristine path"),
+    195: (ALLOWED, None, False, ""),
     196: (DENIED, "4", False, "console-diff over-deny: a quoted diff phrase after spaces in a count grep"),
     197: (DENIED, "4", False, "console-diff over-deny: a diff behind env in a branch that does not run"),
     198: (DENIED, "4", False, "console-diff over-deny: a diff to the null device by a doubled slash"),
     199: (DENIED, "4", False, "console-diff over-deny: a diff to the null device by a dot segment"),
     200: (DENIED, "2", False, "option-shaped-word over-deny: a shell body with a dot slash option path"),
     201: (DENIED, "3", False, "a redirect into a bundles path with a doubled slash"),
-    202: (ALLOWED, None, False, "a long count option before a quoted pristine path in a grep"),
-    203: (ALLOWED, None, False, "a count option with a digit before a quoted pristine path in a grep"),
-    204: (ALLOWED, None, False, "a body option that opens a segment before a quoted pristine path"),
-    205: (ALLOWED, None, False, "a long count option before a quoted diff phrase in a grep"),
-    206: (ALLOWED, None, False, "a count option with a digit before a quoted diff phrase in a grep"),
-    207: (ALLOWED, None, False, "a body option that opens a segment before a quoted diff phrase"),
-    208: (ALLOWED, None, False, "a count option with U+00E9 after it before a quoted pristine path"),
-    209: (ALLOWED, None, False, "a count option with U+00E9 before its letter before a quoted pristine path"),
-    210: (ALLOWED, None, False, "a count option with U+00E9 before a quoted diff phrase"),
-    211: (ALLOWED, None, False, "an interpreter with a value option with U+00E9 before a pristine script"),
-    212: (ALLOWED, None, False, "a perl option with U+00E9 before its i on a bundles file"),
-    213: (DENIED, "4", False, "a diff with U+00E9 before the brief option letter"),
-    214: (DENIED, "4", False, "a diff with U+00E9 after the brief option letter"),
-    215: (ALLOWED, None, False, "a count grep with a brief letter in its option before a quoted diff phrase"),
-    216: (ALLOWED, None, False, "a shell with a brief letter in an unknown body-shaped option before a quoted diff phrase"),
-    217: (CHECK, None, False, "the label table and the classes of the pattern rebuild"),
-    218: (CHECK, None, False, "every regex constant of the guard against its rebuild, with its flags"),
-    219: (CHECK, None, False, "the generated sections of the 2 files against the rendered labels"),
-    220: (CHECK, None, False, "the byte identity of the generated sections of the 2 files"),
-    221: (ALLOWED, None, False, "an echo of an underscore-prefixed tee word and a bundles path"),
-    222: (ALLOWED, None, False, "an echo of an underscore-prefixed sed word, an in-place option and a bundles path"),
-    223: (ALLOWED, None, False, "an echo of an underscore-prefixed awk word, a write token and a bundles path"),
-    224: (ALLOWED, None, False, "an assignment whose value holds U+00A0 and a pristine path"),
-    225: (DENIED, "4", False, "a diff after an assignment whose name holds U+00E9"),
+    202: (ALLOWED, None, False, ""),
+    203: (ALLOWED, None, False, ""),
+    204: (ALLOWED, None, False, ""),
+    205: (ALLOWED, None, False, ""),
+    206: (ALLOWED, None, False, ""),
+    207: (ALLOWED, None, False, ""),
+    208: (ALLOWED, None, False, ""),
+    209: (ALLOWED, None, False, ""),
+    210: (ALLOWED, None, False, ""),
+    211: (ALLOWED, None, False, ""),
+    212: (ALLOWED, None, False, ""),
+    213: (DENIED, "4", False, "console-diff over-deny: a diff option with U+00E9 before q, which diff rejects"),
+    214: (DENIED, "4", False, "console-diff over-deny: a diff option with U+00E9 after q, which diff rejects"),
+    215: (ALLOWED, None, False, ""),
+    216: (ALLOWED, None, False, ""),
+    217: (CHECK, None, False, ""),
+    218: (CHECK, None, False, ""),
+    219: (CHECK, None, False, ""),
+    220: (CHECK, None, False, ""),
+    221: (ALLOWED, None, False, ""),
+    222: (ALLOWED, None, False, ""),
+    223: (ALLOWED, None, False, ""),
+    224: (ALLOWED, None, False, ""),
+    225: (DENIED, "4", False, "console-diff over-deny: a command word with U+00E9 before its =, so no diff runs"),
     226: (DENIED, "3", False, "a redirect and a tab before a bundles path"),
-    227: (CHECK, None, False, "the imports and the regex and string calls of the guard's code"),
+    227: (CHECK, None, False, ""),
     228: (DENIED, "1", False, "a cat of a capture file through an input redirect, piped into grep"),
     229: (DENIED, "1", False, "a feed joined by a separator to a cat of a capture file"),
     230: (DENIED, "1", False, "a feed from a capture path that holds a quote"),
-    231: (ALLOWED, None, False, "the exact feed from a capture file into grep"),
-    232: (DENIED, "4", False, "a diff with U+00A0 before a brief option"),
-    233: (DENIED, "4", False, "a diff with U+3000 before a brief option"),
-    234: (DENIED, "4", False, "a diff with U+000B before a brief option"),
-    235: (DENIED, "4", False, "a diff with a brief option after each Unicode space but a space, tab or newline"),
+    231: (ALLOWED, None, False, ""),
+    232: (DENIED, "4", False, "a console diff of a file whose name holds U+00A0 before -q"),
+    233: (DENIED, "4", False, "a console diff of a file whose name holds U+3000 before -q"),
+    234: (DENIED, "4", False, "a console diff of a file whose name holds U+000B before -q"),
+    235: (DENIED, "4", False, "a console diff of a file named a, a Python whitespace but space, tab or newline, then -q"),
     236: (DENIED, "cause", False, "a Bash payload that holds a bare NaN"),
     237: (DENIED, "cause", False, "a Bash payload that holds a bare Infinity"),
     238: (DENIED, "cause", False, "a Bash payload that holds a bare negative Infinity"),
     239: (ALLOWED, None, True, "option-spelling under-deny: a diff to a file, then stdout joined to stderr"),
     240: (ALLOWED, None, True, "name-or-position under-deny: a diff word joined to an input redirect"),
-    241: (DENIED, "3", False, "an in-place perl edit with U+00E9 after its i on a bundles file"),
+    241: (DENIED, "3", False, "bundles-text over-deny: a perl -i option with U+00E9 and a bundles file as its program"),
     242: (DENIED, "3", False, "a redirect inside a word before a bundles path"),
     243: (DENIED, "3", False, "a clobber redirect with a space before a bundles path"),
-    244: (ALLOWED, None, False, "a command text at the length bound"),
+    244: (ALLOWED, None, False, ""),
     245: (DENIED, "cause", False, "a command text 1 character over the length bound"),
     246: (ALLOWED, None, True, "scope limit: a diff saved to a file, then printed by a second command"),
     247: (ALLOWED, None, True, "scope limit: an in-place sed edit of the guard file"),
@@ -709,6 +700,7 @@ LABELS = {
     251: (ALLOWED, None, True, "unlisted-word under-deny: an interpreter renames a file into bundles"),
     252: (ALLOWED, None, True, "script-content under-deny: a shell runs a work script whose actions the text does not show"),
     253: (ALLOWED, None, True, "scope limit: a redirect that replaces an untracked settings file"),
+    254: (CHECK, None, False, ""),
 }
 # The form titles of the generated section, in its order.
 FORMS = [("1", "Form 1, dispatch capture read"), ("2", "Form 2, pristine execution"),
@@ -743,12 +735,12 @@ def generated_files():
 def section(data):
     """The bytes of data from its start marker line through its end marker line, or None."""
     start = GENERATED_START.encode("utf-8")
-    end = GENERATED_END.encode("utf-8") + b"\n"
+    end = GENERATED_END.encode("utf-8")
     if data.count(start) != 1 or data.count(end) != 1:
         return None
     i = data.index(start)
-    j = data.index(end) + len(end)
-    if j <= i or (i and data[i - 1:i] != b"\n"):
+    j = data.index(end) + len(end) + 1
+    if j <= i or (i and data[i - 1:i] != b"\n") or data[j - 1:j] != b"\n":
         return None
     return data[i:j]
 
@@ -919,7 +911,11 @@ class Design(unittest.TestCase):
         for number, (kind, form, residual, description) in sorted(LABELS.items()):
             self.assertIn(kind, (DENIED, ALLOWED, CHECK), number)
             self.assertIsInstance(residual, bool, number)
-            self.assertTrue(DESCRIPTION.fullmatch(description), (number, description))
+            if kind == DENIED or residual:
+                self.assertNotEqual(description, "", number)
+                self.assertTrue(DESCRIPTION.fullmatch(description), (number, description))
+            else:
+                self.assertEqual(description, "", number)
             self.assertNotIn("  ", description, number)
             self.assertLessEqual(len("- {}: {}".format(number, description)), LINE_LIMIT, number)
             if kind == CHECK:
@@ -965,6 +961,12 @@ class Design(unittest.TestCase):
         self.assertIsNotNone(guard)
         self.assertEqual(guard, config)
         self.assertIn(guard.decode("utf-8"), self.guard.__doc__)
+
+    def test_case_254(self):
+        want = render().encode("utf-8")
+        data = b"text\n" + want + b"text\n"
+        self.assertEqual(section(data), want)
+        self.assertIsNone(section(data + GENERATED_END.encode("utf-8")))
 
     def test_case_227(self):
         tree = ast.parse(GUARD.read_text(encoding="utf-8"))
