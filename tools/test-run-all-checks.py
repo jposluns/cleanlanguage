@@ -37,53 +37,82 @@ case sets; a stub claude on PATH answers --version with the version the case set
 output goes to regular files, so a stub sees a pipe only when the script makes one. PATH holds only
 links to the commands the script and the stubs use, and to cat and tee, so a claude installed on
 this machine never takes part. In every case no stub's standard output or standard error is a pipe,
-apart from those of claude --version, whose output the script reads. The cases: the command lines
-each run once, in order, and the script exits 0; the same holds when the script is started by a
-relative path with CDPATH naming another folder that holds a tools folder, and in the first case the
-output is exactly 1 line "==> CMD" per run line, in order, and then "==> every command passed"; a
-stub exiting 1, 2 or 3 (the first, a middle and the last stub) leaves the later commands running
-and the script exiting 1, naming that command; a stub claude whose validation of the repository
-root, of ./cleanlanguage or of the staged skills folder exits 1 makes the script exit 1, naming
-plugin_manifests, while the other validations and the other commands each run once, in order; a
-claude that reports another version, or no claude, makes the script exit 1, naming
-plugin_manifests, without any validation, while the other commands each run once, in order. The
-cases read plugin-validate.yml once, for that copy and for the version that its
-CLAUDE_CODE_VERSION line pins, matched as the sed of plugin_manifests matches it, on each line
-between line feeds, so a line that ends in a carriage return is not such a line; when it cannot be
-read or holds no such line or more than 1, the test fails, naming it and the cause, and runs none
-of these cases, and 5 reading cases require that failure of a folder, of a file with no such line,
-of a file with carriage returns, of a version that starts with a dot and of a file with 2 such
-lines.
+apart from those of claude --version, whose output the script reads. A run line is a command line
+other than the claude validations of plugin_manifests. The cases: the command lines each run once,
+in order, and the script exits 0; the same holds when the script is started by a relative path with
+CDPATH naming another folder that holds a tools folder; a stub exiting 1, 2 or 3 (the first, a
+middle and the last stub) leaves the later commands running and the script exiting 1, naming that
+command; a stub claude whose validation of the repository root, of ./cleanlanguage or of the staged
+skills folder exits 1 makes the script exit 1, naming plugin_manifests, while the other validations
+and the other commands each run once, in order; a claude that reports another version, or no
+claude, makes the script exit 1, naming plugin_manifests, without any validation, while the other
+commands each run once, in order. In each of these cases the standard output is exactly what the
+script printed before select mode: 1 line "==> CMD" per run line, in order, after a failed one
+"==> exit RC: CMD", and then "==> every command passed" or the count of failed commands and 1 line
+"  CMD (exit RC)" for each; the standard error is empty, or exactly the 1 line of plugin_manifests
+that names the missing claude or the version it reports. The cases read plugin-validate.yml once,
+for that copy and for the version that its CLAUDE_CODE_VERSION line pins, matched as the sed of
+plugin_manifests matches it, on each line between line feeds, so a line that ends in a carriage
+return is not such a line; when it cannot be read or holds no such line or more than 1, the test
+fails, naming it and the cause, and runs none of these cases, and 5 reading cases require that
+failure of a folder, of a file with no such line, of a file with carriage returns, of a version
+that starts with a dot and of a file with 2 such lines.
 
 Select mode. The select-mode cases run the script in the same stub tree, from its folder, with
 RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS naming a select file and a status file there, and
-the status file holding a known text before the run. A run line is a command line other than the
-claude validations of plugin_manifests. In the cases that run, the stubs record exactly the calls of
-the selected run lines, in script order, with no pipe; the status file holds "mode select-v1",
-then for each run line in order "seen CMD" and, for a selected one, "result CMD RC SECONDS", its
-fields separated by tabs, with the exit status and, but in the clock cases below, a time of 6
-decimals; and the output is exactly "==> CMD" for each selected command and the summary. The
-cases: an empty select file runs nothing and exits 3; 1 line runs that command and exits 3, also
-when the environment presets the script's variables chosen and status_broken; every run line,
-listed in reverse order, runs each in script order and exits 3; 3 lines, 2 of whose stubs exit 1
-and 2, exit 1, naming both. 4 cases give the script a clock through a file that BASH_ENV names:
-with EPOCHREALTIME unset the time is whole seconds; with EPOCHREALTIME set by a DEBUG trap with a
-decimal comma it has 6 decimals; with EPOCHREALTIME running backwards it is whole seconds; and with
-SECONDS running backwards it is 0. A stub that replaces the status file with a folder makes the
-script exit 1, naming the status file, after the other selected command ran. A copy of the script
-with 2 spaces in 1 run line, whose select file names that line as written, which the command's
-"$*" never equals, exits 1 with no call, naming the line as never run, also when the environment
-presets ran with that line. Each of these refusals exits 2 before any call, with no output, a line
-on standard error that says select mode refused, the status file as it was and no shell text run:
-only 1 of the 2 variables set, an empty, relative or missing select path, a relative status path,
-a select path that is a folder, a status path that cannot be written, the script read from
-standard input, a select file with a NUL byte, an empty line, a repeated line, a last line with no
-line feed, an unknown line after a valid one, a claude validation line, a run line ending in a
-carriage return or a space or starting with the word run, lines of shell text, an unknown line
-that the environment presets in roster, and, for a user other than root, which reads any file, a
-select file of mode 000. A last case runs the script without select mode with select_mode,
-status_broken, status_file, chosen and ran preset in the environment, and requires every command
-once, in order, the output of a run without select mode and exit 0.
+the status file holding a known text before the run. Each run has a time limit, so a script that
+waits, as on a FIFO, fails its case. In the cases that run, the stubs record exactly the calls of
+the selected run lines, in script order, with no pipe; the status file holds exactly "mode
+select-v1", then for each run line in order "seen CMD" and, for a selected one, "result CMD RC
+SECONDS", then "never-run CMD" for each selected line that never ran, and last "exit CODE", the
+script's exit status, its fields separated by tabs, with the exit status of each command and a time
+of 6 decimals, or the exact time of a clock case below; the standard output is exactly "==> CMD"
+for each selected command, the lines that name what failed and the summary; and the standard error
+is empty. The cases: an empty select file runs nothing and exits 3; each run line alone runs that
+command and no other and exits 3, since select mode has no mandatory checks; 1 line runs that
+command and exits 3 also when the environment presets the script's variables select_chosen and
+select_broken; 2 lines run and exit 3 on a PATH that holds only bash and python3, since select mode
+itself runs bash builtins only; every run line, listed in reverse order, runs each in script order
+and exits 3; 3 lines, 2 of whose stubs exit 1 and 2, exit 1, naming both. 11 clock cases give the
+script a clock through a file that BASH_ENV names, whose DEBUG trap, inherited by functions under
+set -T, reads
+EPOCHREALTIME and SECONDS from a file that the selected stub rewrites, so each time is known: with
+EPOCHREALTIME, its microseconds 000009 and 000008 so that a reading as octal fails, the time is
+2.999999; with a decimal comma 0.750000; with the same reading at both ends 0.000000; with a failing
+command its exit status and 0.099999; and in whole seconds from SECONDS where EPOCHREALTIME is
+missing, runs backwards, is missing at the start only or at the end only, or has another form;
+where SECONDS also runs backwards, or neither clock can be read, the time is 0. In 2 cases a stub
+replaces the status file, with a folder or with an empty file, and the script exits 1, naming the
+status path as no longer the file of the records, after the other selected command ran; in another
+the file size limit stops the status records after 1000 bytes, and the script exits 1, naming a
+record that could not be written, with no exit record in the file. A copy of the script with 2
+spaces in 1 run line, whose select file names that line as written, which the command's "$*" never
+equals, exits 1 with no call, recording the line as never run and naming it, also when the
+environment presets select_ran with that line. 2 cases preset in the environment each variable of
+select mode, RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS aside, and an exported function of it:
+a run without select mode runs every command once, in order, with the exact output of a run
+without select mode, and exits 0; a select-mode run of 2 lines passes as above; and in both no
+Python stub inherits any of those names, RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS included,
+or any file descriptor above 2. Each of these refusals exits 2 before any call, with no output,
+exactly 1 line "run_all_checks: select mode refused: CAUSE" on standard error, its cause pinned,
+the status file as it was, or as the case leaves it, and no shell text run: only 1 of the 2
+variables set; an empty, relative or missing select path; a relative status path; a select path
+that is a folder or a FIFO; the 2 variables naming the same path, or the same file through a
+symbolic link, which leaves the select file as it was; a status path that is a folder, a FIFO or a
+symbolic link to /dev/null; a status path in a folder that does not exist; a status path that a
+DEBUG trap turns into a symbolic link to /dev/null just before the open; a file size limit of 0,
+under which the first record cannot be written; a cd that fails, given by a function in the file
+that BASH_ENV names; the script read from standard input; a copy of the script with no run line,
+and one with a tab in a run line; a select file that is a symbolic link to /proc/self/mem, whose
+read fails at its first byte; a read of the select file that fails after 5 bytes, and a read of the
+script's own file that fails, each given by a function read in the file that BASH_ENV names, which
+reads that many bytes, unsets the variable and returns 1, as the builtin was seen to do on a read
+error at the first byte; a select file with a NUL byte, an empty line, a repeated line, a last line
+with no line feed, an unknown line after a valid one, a claude validation line, a run line ending
+in a carriage return or a space or starting with the word run, or lines of shell text; an unknown
+line that the
+environment presets in select_roster; and, for a user other than root, which reads any file, a
+select file of mode 000.
 
 The cases pin the commands, not the script's other shell text, so the test also fails unless the
 sha256 of the committed script is SCRIPT_SHA256. To change the script, read the whole change,
@@ -105,10 +134,12 @@ of a workflow of that class must then be a command line, a safe failure where ne
 nor a push to main triggers it. A file that the test does not read, a step without run text, such as
 one that runs a gate through an action (uses: rather than run:), and a workflow that the selection
 above does not select, such as one that only another workflow's run triggers (workflow_run), are not
-compared, so the script is not required to run what they run. The select-mode cases do not reach a
-read error in the middle of a select file that opened, a run line whose text holds a tab, which
-would make its records ambiguous, or a time that EPOCHREALTIME and SECONDS both measure wrongly, and
-as root they do not reach a select file that cannot be read.
+compared, so the script is not required to run what they run. The select-mode cases reach a real
+read error only at the first byte of a select file; a read error after some bytes is given by a
+function that stands in for the builtin read, as described above. They do not reach a time that
+EPOCHREALTIME and SECONDS both measure wrongly, a path that changes between the script's check and
+its open but the status path above, or a run killed before its exit record, and as root they do
+not reach a select file that cannot be opened. The environment cases inspect only the Python stubs.
 
 Exit 0 when every case passes; 1 otherwise, naming each failing case. An error outside the reading
 of a workflow file, such as a missing tools/run_all_checks.sh, ends the test with a traceback and
@@ -120,11 +151,14 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import resource
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 try:
     import yaml
@@ -136,7 +170,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "025e7a70d42c05705df5512cbcd501f58e2e676df3eb392639dd312c07e9d371"
+SCRIPT_SHA256 = "8295a6a240b24ebfd85fcee79419f685bc78449fd0d7ae6b680ad79b71ed9f5e"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -322,8 +356,20 @@ def coverage(failures: list) -> tuple:
     return count, len(steps), lines
 
 
+# The Python stub. Before it opens a file it notes its open file descriptors above 2; with
+# RUN_ALL_CHECKS_PROBE set it appends to that file its name, those descriptors and which of the
+# names in RUN_ALL_CHECKS_PROBE_NAMES its environment holds; with RUN_ALL_CHECKS_CLOCK set it
+# writes RUN_ALL_CHECKS_CLOCK_AFTER to that file; with RUN_ALL_CHECKS_BREAK set to its name, a kind
+# and a path, it replaces the path with a folder or an empty file.
 PY_STUB = '''import os, stat, sys
 NAME = {name!r}
+fds = []
+for fd in range(3, 1024):
+    try:
+        os.fstat(fd)
+    except OSError:
+        continue
+    fds.append(fd)
 def pipe(fd):
     try:
         return stat.S_ISFIFO(os.fstat(fd).st_mode)
@@ -331,10 +377,22 @@ def pipe(fd):
         return False
 with open(os.environ["RUN_ALL_CHECKS_LOG"], "a") as log:
     log.write("%s|%s|%d%d\\n" % (NAME, " ".join(sys.argv[1:]), pipe(1), pipe(2)))
-broken = os.environ.get("RUN_ALL_CHECKS_BREAK", "").split("=", 1)
+probe = os.environ.get("RUN_ALL_CHECKS_PROBE")
+if probe:
+    names = os.environ.get("RUN_ALL_CHECKS_PROBE_NAMES", "").split()
+    with open(probe, "a") as out:
+        out.write("%s|%s|%s\\n" % (NAME, ",".join(map(str, fds)), ",".join(n for n in names if n in os.environ)))
+clock = os.environ.get("RUN_ALL_CHECKS_CLOCK")
+if clock:
+    with open(clock, "w") as out:
+        out.write(os.environ["RUN_ALL_CHECKS_CLOCK_AFTER"])
+broken = os.environ.get("RUN_ALL_CHECKS_BREAK", "").split("=", 2)
 if broken[0] == NAME:
-    os.remove(broken[1])
-    os.mkdir(broken[1])
+    os.remove(broken[2])
+    if broken[1] == "folder":
+        os.mkdir(broken[2])
+    else:
+        open(broken[2], "w").close()
 codes = dict(item.split("=", 1) for item in os.environ.get("RUN_ALL_CHECKS_CODES", "").split())
 sys.exit(int(codes.get(NAME, "0")))
 '''
@@ -449,12 +507,13 @@ def make_tree(tmp: Path, lines: list, claude: bool, pin_bytes: bytes, script=Non
 
 
 def run_case(lines: list, pinned: tuple, codes: str = "", version=None, claude: bool = True,
-             cdpath: bool = False, fail: str = "", extra=None):
-    """Run the script in a stub tree: (exit status, log lines, script output). With cdpath, the
-    script is started by a relative path from the tree, with CDPATH naming another folder that holds
-    a tools folder, where a cd that consulted CDPATH would land. With fail, the validation of the
-    stub claude whose folder argument matches that pattern exits 1. extra maps further variables
-    of the environment to their values."""
+             cdpath: bool = False, fail: str = "", extra=None, probe=()):
+    """Run the script in a stub tree: (exit status, log lines, standard output, standard error,
+    probe lines). With cdpath, the script is started by a relative path from the tree, with CDPATH
+    naming another folder that holds a tools folder, where a cd that consulted CDPATH would land.
+    With fail, the validation of the stub claude whose folder argument matches that pattern exits
+    1. extra maps further variables of the environment to their values; probe names the variables
+    whose presence each Python stub records, with its open file descriptors above 2."""
     with tempfile.TemporaryDirectory() as name:
         tmp = Path(name)
         env = make_tree(tmp, lines, claude, pinned[0])
@@ -462,6 +521,9 @@ def run_case(lines: list, pinned: tuple, codes: str = "", version=None, claude: 
         env["CLAUDE_STUB_VERSION"] = version if version is not None else pinned[1]
         env["CLAUDE_STUB_FAIL"] = fail
         env.update(extra or {})
+        if probe:
+            env["RUN_ALL_CHECKS_PROBE"] = str(tmp / "probe")
+            env["RUN_ALL_CHECKS_PROBE_NAMES"] = " ".join(probe)
         (tmp / "log").write_text("", encoding="utf-8")
         argv, cwd = ["bash", str(tmp / "tools" / "run_all_checks.sh")], "/"
         if cdpath:
@@ -472,9 +534,10 @@ def run_case(lines: list, pinned: tuple, codes: str = "", version=None, claude: 
             code = subprocess.run(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
                                   timeout=300).returncode
         log = (tmp / "log").read_text(encoding="utf-8").splitlines()
-        output = ((tmp / "out").read_bytes() + (tmp / "err").read_bytes()).decode("utf-8", "replace")
         log = [re.sub(r"plugin validate \S+/skills --strict", "plugin validate STAGED --strict", l) for l in log]
-        return code, log, output
+        probed = (tmp / "probe").read_text(encoding="utf-8").splitlines() if (tmp / "probe").exists() else []
+        return (code, log, (tmp / "out").read_bytes().decode("utf-8", "replace"),
+                (tmp / "err").read_bytes().decode("utf-8", "replace"), probed)
 
 
 def calls(log: list) -> list:
@@ -493,49 +556,129 @@ def script_units(path: Path = SCRIPT) -> list:
     return command_lines(path.read_bytes().decode("utf-8"), validations=False)
 
 
-def serial_output(run_lines: list) -> str:
-    """The output of a run with no select mode in which every command passes and prints nothing."""
-    return "".join(f"==> {line}\n" for line in run_lines) + "==> every command passed\n"
+def serial_output(run_lines: list, rcs: dict) -> str:
+    """The standard output of a run with no select mode in which each run line exits with its
+    status in rcs, or 0, and prints nothing: what the script printed before select mode."""
+    out, failed = [], []
+    for line in run_lines:
+        out.append(f"==> {line}\n")
+        if rcs.get(line, 0):
+            out.append(f"==> exit {rcs[line]}: {line}\n")
+            failed.append(f"  {line} (exit {rcs[line]})\n")
+    if failed:
+        return "".join(out) + f"==> {len(failed)} of the commands failed:\n" + "".join(failed)
+    return "".join(out) + "==> every command passed\n"
 
 
 # The bytes that a case writes to the status file before a select-mode run, so that a run that
 # refuses can be seen to leave it as it was.
 UNTOUCHED = b"untouched\n"
-# The time field of a result record: microseconds from EPOCHREALTIME, or whole seconds where the
-# shell lacks it.
+# The time field of a result record measured by the real EPOCHREALTIME.
 EPOCH_TIME = re.compile(r"[0-9]+\.[0-9]{6}")
-WHOLE_TIME = re.compile(r"[0-9]+")
-# Clocks that a file named by BASH_ENV, which bash reads before the script, gives the script: (label,
-# that file's text, the form of the time of a result record). Unset, EPOCHREALTIME is an ordinary
-# variable, which a DEBUG trap, inherited by functions under set -T, sets before each command.
-CLOCKS = (
-    ("where bash has no EPOCHREALTIME", "unset EPOCHREALTIME\n", WHOLE_TIME),
-    ("where EPOCHREALTIME has a decimal comma",
-     "unset EPOCHREALTIME\n_t=1000\nset -T\ntrap '_t=$((_t + 1)); EPOCHREALTIME=$_t,000000' DEBUG\n", EPOCH_TIME),
-    ("where EPOCHREALTIME runs backwards",
-     "unset EPOCHREALTIME\n_t=9000\nset -T\ntrap '_t=$((_t - 1)); EPOCHREALTIME=$_t.000000' DEBUG\n", WHOLE_TIME),
-    ("where SECONDS runs backwards and there is no EPOCHREALTIME",
-     "unset EPOCHREALTIME\n_s=9000\nset -T\ntrap '_s=$((_s - 10)); SECONDS=$_s' DEBUG\n", re.compile("0")),
+# The variables of the state of select mode, which the script unsets before it sets them, and the
+# environment name of an exported function of select mode.
+STATE_NAMES = ("select_mode", "select_file", "select_status", "select_fd", "select_broken", "select_roster",
+               "select_chosen", "select_ran", "select_text", "select_name", "select_entry", "select_rc",
+               "select_seconds", "select_start_us", "select_start_s", "select_clock_us", "select_clock_s")
+EXPORTED_FUNCTION = "BASH_FUNC_select_record%%"
+# The names that no command of the script may inherit.
+PROBED = (*STATE_NAMES, EXPORTED_FUNCTION, "RUN_ALL_CHECKS_SELECT", "RUN_ALL_CHECKS_STATUS")
+# The file that BASH_ENV names in a clock case: before each simple command, functions included under
+# set -T, a DEBUG trap reads EPOCHREALTIME and SECONDS, each unset when its line is empty, from the
+# file clock of the tree, which the selected stub rewrites while it runs.
+CLOCK_ENV = (
+    "_clock_file={tmp}/clock\n"
+    "unset EPOCHREALTIME SECONDS\n"
+    "set -T\n"
+    "trap '{ IFS= read -r EPOCHREALTIME; IFS= read -r SECONDS; } < \"$_clock_file\"; "
+    "[ -n \"$EPOCHREALTIME\" ] || unset EPOCHREALTIME; [ -n \"$SECONDS\" ] || unset SECONDS' DEBUG\n"
 )
+# The clock cases: (label, EPOCHREALTIME and SECONDS before the command, after it, the command's exit
+# status, the time of its result record).
+CLOCKS = (
+    ("with EPOCHREALTIME, whose microseconds are no octal number", "1000.000009\n0\n", "1003.000008\n0\n", 0,
+     "2.999999"),
+    ("with EPOCHREALTIME and a decimal comma", "1000,500000\n0\n", "1001,250000\n0\n", 0, "0.750000"),
+    ("with the same EPOCHREALTIME at the start and the end", "1000.000000\n5\n", "1000.000000\n9\n", 0, "0.000000"),
+    ("with EPOCHREALTIME and a command exiting 4", "1000.000001\n0\n", "1000.100000\n0\n", 4, "0.099999"),
+    ("where bash has no EPOCHREALTIME", "\n7\n", "\n12\n", 0, "5"),
+    ("where EPOCHREALTIME runs backwards", "1005.000000\n20\n", "1004.000000\n23\n", 0, "3"),
+    ("where EPOCHREALTIME is missing at the start only", "\n40\n", "1001.000000\n42\n", 0, "2"),
+    ("where EPOCHREALTIME is missing at the end only", "1000.000000\n50\n", "\n51\n", 0, "1"),
+    ("where EPOCHREALTIME has another form", "1000.5\n3\n", "1001.5\n4\n", 0, "1"),
+    ("where SECONDS runs backwards and there is no EPOCHREALTIME", "\n30\n", "\n25\n", 0, "0"),
+    ("where neither clock can be read", "\n\n", "\n\n", 0, "0"),
+)
+# A file that BASH_ENV names, whose function read stands in for the builtin on the WHICH-th read of
+# a whole file into select_text: it reads 5 bytes, unsets the variable and returns 1, as the builtin
+# does on a read error after it has read some bytes.
+READ_FAILS = (
+    "_reads=0\n"
+    "read() {\n"
+    "  if [ \"$#\" -eq 4 ] && [ \"$1\" = -r ] && [ \"$2\" = -d ] && [ -z \"$3\" ] && [ \"$4\" = select_text ]; then\n"
+    "    _reads=$((_reads + 1))\n"
+    "    if [ \"$_reads\" -eq WHICH ]; then\n"
+    "      builtin read -r -d '' -n 5 select_text\n"
+    "      unset -v select_text\n"
+    "      return 1\n"
+    "    fi\n"
+    "  fi\n"
+    "  builtin read \"$@\"\n"
+    "}\n"
+)
+# A file that BASH_ENV names, whose DEBUG trap replaces the status file with a symbolic link to
+# /dev/null just before the script opens it.
+SWAP_STATUS = (
+    "set -T\n"
+    "trap 'case $BASH_COMMAND in \"exec \"*select_status*) python3 -I -c \"import os, sys; "
+    "os.remove(sys.argv[1]); os.symlink(\\\"/dev/null\\\", sys.argv[1])\" {tmp}/status ;; esac' DEBUG\n"
+)
+# A file that BASH_ENV names, whose function cd fails.
+CD_FAILS = "cd() { return 1; }\n"
+
+
+def bash_q(text: str) -> str:
+    """text as bash's printf %q writes the select lines of these cases."""
+    if text == "":
+        return "''"
+    if any(ord(c) < 32 or ord(c) == 127 for c in text):
+        body = text.replace("\\", "\\\\").replace("'", "\\'")
+        body = body.replace("\t", "\\t").replace("\r", "\\r").replace("\n", "\\n")
+        return f"$'{body}'"
+    return "".join("\\" + c if c in " '\"\\|&;()<>!{}*[?]^$`," else c for c in text)
 
 
 def run_select(lines: list, pinned: tuple, select, codes: str = "", setting=None, script=None,
-               bash_env=None, break_after: str = "", from_stdin: bool = False, unreadable: bool = False,
-               extra=None):
-    """Run the script in select mode in a stub tree, from the tree's folder: (exit status, log
-    lines, standard output, standard error, status file bytes or None, whether a file named
-    injected appeared). select is the bytes of the file select in the tree, or None for no such
-    file. RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS name the files select and status in the
-    tree, unless setting maps either to another value, in which {tmp} stands for the tree, or to
-    None, which leaves it unset. The status file holds UNTOUCHED before the run. script is the
-    bytes to run in place of the script; bash_env is the text of a file that BASH_ENV names, which
-    bash reads before the script; with break_after, the stub of that name replaces the status file
-    with a folder, so that no later record can be written. With from_stdin, bash reads the script
-    from its standard input; with unreadable, the select file has mode 000. extra maps further
-    variables of the environment to their values."""
+               bash_env=None, break_spec=None, from_stdin: bool = False, unreadable: bool = False,
+               extra=None, nodes=(), fsize=None, pipes: bool = False, probe=(), clock=None,
+               timeout: int = 300, bare: bool = False):
+    """Run the script in select mode in a stub tree, from the tree's folder, and return its
+    result: code (the exit status, or "timed out"), log, out, err, status (the bytes of the
+    status file, or None when it is no regular file), select (the bytes of the select file, or
+    None), injected (whether a file named injected appeared) and probed (the probe lines).
+
+    select is the bytes of the file select in the tree, or None for no such file.
+    RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS name the files select and status in the tree,
+    unless setting maps either to another value, in which {tmp} stands for the tree, or to None,
+    which leaves it unset. The status file holds UNTOUCHED before the run. nodes then replace or add
+    paths of the tree: (name, "fifo") or (name, "symlink", target). script is the bytes to run in
+    place of the script; bash_env is the text of a file that BASH_ENV names, which bash reads
+    before the script, {tmp} standing for the tree; break_spec is (stub, kind): that stub replaces
+    the status file with a folder or an empty file. With from_stdin, bash reads the script from its
+    standard input; with unreadable, the select file has mode 000; fsize is a file size limit for
+    the run, under which a write past it fails; with pipes the script's output goes to pipes, not
+    files; clock is (before, after): the clock file of CLOCK_ENV holds before, and the first stub
+    rewrites it to after. extra maps further variables of the environment to their values; probe
+    is as for run_case; with bare, PATH holds only bash and python3. The run is stopped after
+    timeout seconds."""
     with tempfile.TemporaryDirectory() as name:
         tmp = Path(name)
         env = make_tree(tmp, lines, True, pinned[0], script)
+        if bare:
+            (tmp / "bare").mkdir()
+            for command in ("bash", "python3"):
+                (tmp / "bare" / command).symlink_to(os.path.realpath(tmp / "bin" / command))
+            env["PATH"] = str(tmp / "bare")
         env["RUN_ALL_CHECKS_CODES"] = codes
         env["CLAUDE_STUB_VERSION"] = pinned[1]
         env["CLAUDE_STUB_FAIL"] = ""
@@ -544,35 +687,76 @@ def run_select(lines: list, pinned: tuple, select, codes: str = "", setting=None
         if select is not None:
             (tmp / "select").write_bytes(select)
         (tmp / "status").write_bytes(UNTOUCHED)
+        for node in nodes:
+            path = tmp / node[0]
+            if path.is_symlink() or path.exists():
+                path.unlink()
+            if node[1] == "fifo":
+                os.mkfifo(path)
+            else:
+                path.symlink_to(node[2].replace("{tmp}", str(tmp)))
         values = {"RUN_ALL_CHECKS_SELECT": "{tmp}/select", "RUN_ALL_CHECKS_STATUS": "{tmp}/status"}
         values.update(setting or {})
         for key, value in values.items():
             if value is not None:
-                env[key] = value.format(tmp=tmp)
+                env[key] = value.replace("{tmp}", str(tmp))
+        if clock is not None:
+            (tmp / "clock").write_text(clock[0], encoding="utf-8")
+            env["RUN_ALL_CHECKS_CLOCK"] = str(tmp / "clock")
+            env["RUN_ALL_CHECKS_CLOCK_AFTER"] = clock[1]
+            bash_env = CLOCK_ENV
         if bash_env is not None:
-            (tmp / "bash-env").write_text(bash_env, encoding="utf-8")
+            (tmp / "bash-env").write_text(bash_env.replace("{tmp}", str(tmp)), encoding="utf-8")
             env["BASH_ENV"] = str(tmp / "bash-env")
-        if break_after:
-            env["RUN_ALL_CHECKS_BREAK"] = f"{break_after}={tmp / 'status'}"
+        if break_spec:
+            env["RUN_ALL_CHECKS_BREAK"] = f"{break_spec[0]}={break_spec[1]}={tmp / 'status'}"
+        if probe:
+            env["RUN_ALL_CHECKS_PROBE"] = str(tmp / "probe")
+            env["RUN_ALL_CHECKS_PROBE_NAMES"] = " ".join(probe)
         if unreadable:
             (tmp / "select").chmod(0)
+
+        def limit():
+            signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+            resource.setrlimit(resource.RLIMIT_FSIZE, (fsize, fsize))
+
         argv = ["bash"] if from_stdin else ["bash", str(tmp / "tools" / "run_all_checks.sh")]
+        preexec = limit if fsize is not None else None
         with open(tmp / "out", "wb") as out, open(tmp / "err", "wb") as err, \
                 open(tmp / "tools" / "run_all_checks.sh", "rb") if from_stdin else open(os.devnull, "rb") as stdin:
-            code = subprocess.run(argv, cwd=tmp, env=env, stdin=stdin, stdout=out, stderr=err,
-                                  timeout=300).returncode
+            try:
+                if pipes:
+                    done = subprocess.run(argv, cwd=tmp, env=env, stdin=stdin, capture_output=True,
+                                          timeout=timeout, preexec_fn=preexec)
+                    out.write(done.stdout)
+                    err.write(done.stderr)
+                else:
+                    done = subprocess.run(argv, cwd=tmp, env=env, stdin=stdin, stdout=out, stderr=err,
+                                          timeout=timeout, preexec_fn=preexec)
+                code = done.returncode
+            except subprocess.TimeoutExpired:
+                code = "timed out"
         log = (tmp / "log").read_text(encoding="utf-8").splitlines()
         log = [re.sub(r"plugin validate \S+/skills --strict", "plugin validate STAGED --strict", l) for l in log]
-        status = (tmp / "status").read_bytes() if (tmp / "status").is_file() else None
-        return (code, log, (tmp / "out").read_bytes().decode("utf-8", "replace"),
-                (tmp / "err").read_bytes().decode("utf-8", "replace"), status, (tmp / "injected").exists())
+        if unreadable:
+            (tmp / "select").chmod(0o644)
+        return SimpleNamespace(
+            code=code, log=log, tmp=str(tmp),
+            out=(tmp / "out").read_bytes().decode("utf-8", "replace"),
+            err=(tmp / "err").read_bytes().decode("utf-8", "replace"),
+            status=(tmp / "status").read_bytes() if (tmp / "status").is_file() else None,
+            select=(tmp / "select").read_bytes() if (tmp / "select").is_file() else None,
+            injected=(tmp / "injected").exists(),
+            probed=(tmp / "probe").read_text(encoding="utf-8").splitlines() if (tmp / "probe").exists() else [])
 
 
-def status_problems(status, run_lines: list, chosen: list, rcs: dict, form) -> list:
+def status_problems(status, run_lines: list, chosen: list, rcs: dict, code, times=None, never=()) -> list:
     """What is wrong with the bytes status of the status file of a select-mode run over run_lines,
-    in which the run lines of chosen ran, each exiting with its status in rcs, or 0: the records
-    must be the mode record, then for each run line in order its seen record and, when chosen,
-    its result record, whose time matches form."""
+    in which the run lines of chosen ran, each exiting with its status in rcs, or 0, the lines of
+    never were selected and never ran, and the script exited with code: the records must be the
+    mode record, then for each run line in order its seen record and, when chosen, its result
+    record, whose time is that in times or matches EPOCH_TIME, then a never-run record for each
+    line of never, and last the exit record."""
     if status is None:
         return ["there is no status file"]
     text = status.decode("utf-8", "replace")
@@ -584,6 +768,8 @@ def status_problems(status, run_lines: list, chosen: list, rcs: dict, form) -> l
         want.append(["seen", line])
         if line in chosen:
             want.append(["result", line, str(rcs.get(line, 0))])
+    want += [["never-run", line] for line in never]
+    want.append(["exit", str(code)])
     got = [record[:3] if record[0] == "result" else record for record in records]
     problems = []
     if got != want:
@@ -591,139 +777,135 @@ def status_problems(status, run_lines: list, chosen: list, rcs: dict, form) -> l
         problems.append(f"the status file holds {len(got)} records, {len(want)} wanted, and record {at + 1} is "
                         f"{records[at] if at < len(records) else None!r}, not {want[at] if at < len(want) else None!r}")
     for record in records:
-        if record[0] == "result" and (len(record) != 4 or not form.fullmatch(record[3])):
-            problems.append(f"the result record {record!r} has not 4 fields with a time matching {form.pattern}")
+        if record[0] != "result":
+            continue
+        wanted = (times or {}).get(record[1]) if len(record) > 1 else None
+        if len(record) != 4 or not (record[3] == wanted if wanted is not None else EPOCH_TIME.fullmatch(record[3])):
+            problems.append(f"the result record {record!r} has not 4 fields with the time "
+                            f"{wanted if wanted is not None else EPOCH_TIME.pattern}")
     return problems
 
 
-def select_output(chosen: list, rcs: dict) -> str:
+def select_output(chosen: list, rcs: dict, never=(), notes=(), more_failed=()) -> str:
     """The standard output of a select-mode run in which the run lines of chosen ran, in order,
-    each exiting with its status in rcs, or 0, and printing nothing."""
+    each exiting with its status in rcs, or 0, and printing nothing; the lines of never were
+    selected and never ran, notes are the further lines that name what failed, and more_failed
+    the further entries of the summary."""
     out, failed = [], []
     for line in chosen:
         out.append(f"==> {line}\n")
         if rcs.get(line, 0):
             out.append(f"==> exit {rcs[line]}: {line}\n")
             failed.append(f"  {line} (exit {rcs[line]})\n")
+    out += [f"==> never run: {line}\n" for line in never]
+    out += [f"==> {note}\n" for note in notes]
+    failed += [f"  {line} (selected, never run)\n" for line in never]
+    failed += [f"  {entry}\n" for entry in more_failed]
     if failed:
         return "".join(out) + f"==> {len(failed)} of the commands failed:\n" + "".join(failed)
     return "".join(out) + "==> every selected command passed\n"
 
 
-def behaviour(lines: list, failures: list, pinned: tuple) -> int:
-    cases = 0
-    stubs = [l for l in lines if stub_name(l) is not None]
-    if not stubs:
-        failures.append("tools/run_all_checks.sh has no command line to stub")
-        return 0
-    want = expected_calls(lines)
-
-    cases += 1
-    code, log, output = run_case(lines, pinned)
-    if code != 0:
-        failures.append(f"every command passing: the script exits {code}, not 0\n{output[-2000:]}")
-    if calls(log) != want:
-        failures.append(f"every command passing: the calls are {calls(log)!r}, not {want!r}")
-    if output != serial_output(script_units()):
-        failures.append(f"every command passing: the output is {output[-2000:]!r}, not 1 line '==> CMD' per run "
-                        "line and then '==> every command passed'")
-    if piped(log):
-        failures.append(f"every command passing: a pipe reached {piped(log)!r}")
-
-    cases += 1
-    code, log, output = run_case(lines, pinned, cdpath=True)
-    label = "a CDPATH naming another tools folder"
-    if code != 0 or calls(log) != want:
-        failures.append(f"{label}: the script exits {code} with the calls "
-                        f"{calls(log)!r}, not 0 with every command once in order\n{output[-2000:]}")
-    if piped(log):
-        failures.append(f"{label}: a pipe reached {piped(log)!r}")
-
-    for status, line in ((1, stubs[0]), (2, stubs[len(stubs) // 2]), (3, stubs[-1])):
-        cases += 1
-        name = stub_name(line)[0]
-        code, log, output = run_case(lines, pinned, codes=f"{name}={status}")
-        label = f"{name} exiting {status}"
-        if code != 1:
-            failures.append(f"{label}: the script exits {code}, not 1")
-        if calls(log) != want:
-            failures.append(f"{label}: the calls are {calls(log)!r}, not every command once in order")
-        if f"==> exit {status}: {line}" not in output or f"  {line} (exit {status})" not in output:
-            failures.append(f"{label}: the output does not name the failed command {line!r}")
-        if piped(log):
-            failures.append(f"{label}: a pipe reached {piped(log)!r}")
-
-    plugin = [l for l in lines if l == "plugin_manifests"]
-    for folder, pattern in VALIDATIONS:
-        cases += 1
-        code, log, output = run_case(lines, pinned, fail=pattern)
-        label = f"a validation of {folder} exiting 1"
-        if code != 1:
-            failures.append(f"{label}: the script exits {code}, not 1")
-        if calls(log) != want or not plugin:
-            failures.append(f"{label}: the calls are {calls(log)!r}, not every command and validation once in "
-                            "order, or no plugin_manifests runs")
-        if "==> exit 1: plugin_manifests" not in output or "  plugin_manifests (exit 1)" not in output:
-            failures.append(f"{label}: the output does not name plugin_manifests as failed")
-        if piped(log):
-            failures.append(f"{label}: a pipe reached {piped(log)!r}")
-
-    for label, kwargs in (("a claude reporting another version", {"version": pinned[1] + "1"}),
-                          ("no claude", {"claude": False})):
-        cases += 1
-        code, log, output = run_case(lines, pinned, **kwargs)
-        validations = [c for c in calls(log) if c.startswith("claude|plugin validate")]
-        if code != 1:
-            failures.append(f"{label}: the script exits {code}, not 1")
-        if validations or not plugin:
-            failures.append(f"{label}: the script ran {validations!r}, or runs no plugin_manifests")
-        if "==> exit 1: plugin_manifests" not in output:
-            failures.append(f"{label}: the output does not name plugin_manifests as failed")
-        others = [c for c in calls(log) if not c.startswith("claude|")]
-        if others != [c for c in want if not c.startswith("claude|")]:
-            failures.append(f"{label}: the other commands did not all run once in order")
-        if piped(log):
-            failures.append(f"{label}: a pipe reached {piped(log)!r}")
-    return cases
-
-
 def select_refusals(first: str, middle: str, claude_line: str) -> tuple:
     """The select-mode settings that the script must refuse before it runs anything: (label,
-    keyword arguments of run_select). Each selects the valid line middle, unless it sets the select
-    file to bytes of its own."""
+    keyword arguments of run_select, the cause it must give, the status bytes it must leave, or
+    UNTOUCHED when None is not given, and whether the select file must stay as given). Each selects
+    the valid line middle, unless it sets the select file to bytes of its own."""
     valid = f"{middle}\n".encode()
+    unknown = "python3 -I tools/no-such-check.py"
+    original = SCRIPT.read_bytes()
+    tabbed = original.replace(f"\nrun {first}\n".encode(), f"\nrun {first.replace(' ', chr(9), 1)}\n".encode(), 1)
+    no_run = original.replace(b"\nrun ", b"\n#run ")
+    cases = []
     # Root reads a file of mode 000, so this case runs only for another user.
-    unreadable = () if os.geteuid() == 0 else (
-        ("a select file that cannot be read", {"select": valid, "unreadable": True}),)
-    return unreadable + (
-        ("a script read from standard input, which has no file of its own", {"select": b"", "from_stdin": True}),
-        ("only RUN_ALL_CHECKS_SELECT set", {"select": valid, "setting": {"RUN_ALL_CHECKS_STATUS": None}}),
-        ("only RUN_ALL_CHECKS_STATUS set", {"select": valid, "setting": {"RUN_ALL_CHECKS_SELECT": None}}),
-        ("an empty RUN_ALL_CHECKS_SELECT", {"select": valid, "setting": {"RUN_ALL_CHECKS_SELECT": ""}}),
-        ("a relative RUN_ALL_CHECKS_SELECT", {"select": valid, "setting": {"RUN_ALL_CHECKS_SELECT": "select"}}),
-        ("a relative RUN_ALL_CHECKS_STATUS", {"select": valid, "setting": {"RUN_ALL_CHECKS_STATUS": "status"}}),
-        ("a select file that does not exist", {"select": None}),
-        ("a select file that is a folder", {"select": valid, "setting": {"RUN_ALL_CHECKS_SELECT": "{tmp}/tools"}}),
-        ("a status file that cannot be written",
-         {"select": valid, "setting": {"RUN_ALL_CHECKS_STATUS": "{tmp}/tools"}}),
-        ("a NUL byte in a line", {"select": f"{middle[:6]}\0{middle[6:]}\n".encode()}),
-        ("an empty line", {"select": f"{middle}\n\n".encode()}),
-        ("a line that repeats", {"select": f"{middle}\n{first}\n{middle}\n".encode()}),
-        ("a last line with no line feed", {"select": f"{first}\n{middle}".encode()}),
-        ("an unknown line after a valid one", {"select": f"{middle}\npython3 -I tools/no-such-check.py\n".encode()}),
-        ("a claude validation of plugin_manifests, which is no run line", {"select": f"{claude_line}\n".encode()}),
-        ("a run line ending in a carriage return", {"select": f"{middle}\r\n".encode()}),
-        ("a run line ending in a space", {"select": f"{middle} \n".encode()}),
-        ("a run line with its word run", {"select": f"run {middle}\n".encode()}),
-        ("lines that a shell would expand", {"select": b"$(: > injected)\n`: > injected`\n"}),
+    if os.geteuid() != 0:
+        cases.append(("a select file that cannot be opened", {"select": valid, "unreadable": True},
+                      "the select file cannot be read"))
+    cases += [
+        ("a select file whose read fails at its first byte",
+         {"select": valid, "nodes": (("mem", "symlink", "/proc/self/mem"),),
+          "setting": {"RUN_ALL_CHECKS_SELECT": "{tmp}/mem"}}, "the select file cannot be read"),
+        ("a read of the select file that fails after 5 bytes",
+         {"select": f"{first}\n{middle}\n".encode(), "bash_env": READ_FAILS.replace("WHICH", "2")},
+         "the select file cannot be read"),
+        ("a read of the script's own file that fails",
+         {"select": valid, "bash_env": READ_FAILS.replace("WHICH", "1")}, "it cannot read this script's own file"),
+        ("a script read from standard input, which has no file of its own", {"select": b"", "from_stdin": True},
+         "it cannot read this script's own file"),
+        ("a script with no run line", {"select": valid, "script": no_run},
+         "it read no run line from this script's own file"),
+        ("a script with a tab in a run line", {"select": valid, "script": tabbed},
+         "a run line of this script holds a tab, which a record cannot hold: "
+         + bash_q("run " + first.replace(" ", "\t", 1))),
+        ("only RUN_ALL_CHECKS_SELECT set", {"select": valid, "setting": {"RUN_ALL_CHECKS_STATUS": None}},
+         "it needs both RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS"),
+        ("only RUN_ALL_CHECKS_STATUS set", {"select": valid, "setting": {"RUN_ALL_CHECKS_SELECT": None}},
+         "it needs both RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS"),
+        ("an empty RUN_ALL_CHECKS_SELECT", {"select": valid, "setting": {"RUN_ALL_CHECKS_SELECT": ""}},
+         "RUN_ALL_CHECKS_SELECT is not an absolute path"),
+        ("a relative RUN_ALL_CHECKS_SELECT", {"select": valid, "setting": {"RUN_ALL_CHECKS_SELECT": "select"}},
+         "RUN_ALL_CHECKS_SELECT is not an absolute path"),
+        ("a relative RUN_ALL_CHECKS_STATUS", {"select": valid, "setting": {"RUN_ALL_CHECKS_STATUS": "status"}},
+         "RUN_ALL_CHECKS_STATUS is not an absolute path"),
+        ("a select file that does not exist", {"select": None}, "the select file is not a regular file"),
+        ("a select file that is a folder", {"select": valid, "setting": {"RUN_ALL_CHECKS_SELECT": "{tmp}/tools"}},
+         "the select file is not a regular file"),
+        ("a select file that is a FIFO", {"select": None, "nodes": (("select", "fifo"),), "timeout": 30},
+         "the select file is not a regular file"),
+        ("the 2 variables naming the same path",
+         {"select": valid, "setting": {"RUN_ALL_CHECKS_STATUS": "{tmp}/select"}},
+         "RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS name the same file", None, True),
+        ("the 2 variables naming the same file through a symbolic link",
+         {"select": valid, "nodes": (("alias", "symlink", "{tmp}/select"),),
+          "setting": {"RUN_ALL_CHECKS_STATUS": "{tmp}/alias"}},
+         "RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS name the same file", None, True),
+        ("a status path that is a folder", {"select": valid, "setting": {"RUN_ALL_CHECKS_STATUS": "{tmp}/tools"}},
+         "RUN_ALL_CHECKS_STATUS names something other than a regular file"),
+        ("a status path that is a symbolic link to /dev/null",
+         {"select": valid, "nodes": (("null", "symlink", "/dev/null"),),
+          "setting": {"RUN_ALL_CHECKS_STATUS": "{tmp}/null"}},
+         "RUN_ALL_CHECKS_STATUS names something other than a regular file"),
+        ("a status path that is a FIFO", {"select": valid, "nodes": (("status", "fifo"),), "timeout": 30},
+         "RUN_ALL_CHECKS_STATUS names something other than a regular file", "none"),
+        ("a status path in a folder that does not exist",
+         {"select": valid, "setting": {"RUN_ALL_CHECKS_STATUS": "{tmp}/no-such-folder/status"}},
+         "it cannot open the status file"),
+        ("a status path that becomes a symbolic link to /dev/null just before the open",
+         {"select": valid, "bash_env": SWAP_STATUS},
+         "RUN_ALL_CHECKS_STATUS names something other than a regular file", "none"),
+        ("a first status record that cannot be written", {"select": valid, "fsize": 0, "pipes": True},
+         "it cannot write the status file", b""),
+        ("a cd that fails", {"select": valid, "bash_env": CD_FAILS}, "it cannot enter the repository root"),
+        ("a NUL byte in a line", {"select": f"{middle[:6]}\0{middle[6:]}\n".encode()},
+         "the select file holds a NUL byte"),
+        ("an empty line", {"select": f"{middle}\n\n".encode()},
+         "line 2 of the select file is no run line of this script: ''"),
+        ("a line that repeats", {"select": f"{middle}\n{first}\n{middle}\n".encode()},
+         f"line 3 of the select file repeats an earlier line: {bash_q(middle)}"),
+        ("a last line with no line feed", {"select": f"{first}\n{middle}".encode()},
+         "the last line of the select file ends in no line feed"),
+        ("an unknown line after a valid one", {"select": f"{middle}\n{unknown}\n".encode()},
+         f"line 2 of the select file is no run line of this script: {bash_q(unknown)}"),
+        ("a claude validation of plugin_manifests, which is no run line", {"select": f"{claude_line}\n".encode()},
+         f"line 1 of the select file is no run line of this script: {bash_q(claude_line)}"),
+        ("a run line ending in a carriage return", {"select": f"{middle}\r\n".encode()},
+         f"line 1 of the select file is no run line of this script: {bash_q(middle + chr(13))}"),
+        ("a run line ending in a space", {"select": f"{middle} \n".encode()},
+         f"line 1 of the select file is no run line of this script: {bash_q(middle + ' ')}"),
+        ("a run line with its word run", {"select": f"run {middle}\n".encode()},
+         f"line 1 of the select file is no run line of this script: {bash_q('run ' + middle)}"),
+        ("lines that a shell would expand", {"select": b"$(: > injected)\n`: > injected`\n"},
+         f"line 1 of the select file is no run line of this script: {bash_q('$(: > injected)')}"),
         ("an unknown line that the environment presets as a run line",
-         {"select": b"python3 -I tools/no-such-check.py\n", "extra": {"roster": "python3 -I tools/no-such-check.py"}}),
-    )
+         {"select": f"{unknown}\n".encode(), "extra": {"select_roster": unknown}},
+         f"line 1 of the select file is no run line of this script: {bash_q(unknown)}"),
+    ]
+    return tuple(case + (None, False)[len(case) - 3:] for case in cases)
 
 
 def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
-    """The select-mode cases, and 1 case of variables of select mode preset in the environment of a
-    run without it; the count of cases run."""
+    """The select-mode cases, and the cases of variables of select mode preset in the environment;
+    the count of cases run."""
     run_lines = script_units()
     stubs = [line for line in run_lines if stub_name(line) is not None]
     claude = [line for line in lines if line.startswith("claude ")]
@@ -734,30 +916,43 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
     first, middle, last = stubs[0], stubs[len(stubs) // 2], stubs[-1]
     cases = 0
 
-    def check(label, result, chosen, rcs=None, form=EPOCH_TIME, exit_code=3):
+    def check(label, result, chosen, rcs=None, times=None, exit_code=3, never=(), notes=(), more_failed=(),
+              status=True):
         rcs = rcs or {}
-        code, log, out, err, status, _ = result
-        want = expected_calls([line for line in run_lines if line in chosen])
-        if code != exit_code:
-            failures.append(f"{label}: the script exits {code}, not {exit_code}\n{(out + err)[-2000:]}")
-        if calls(log) != want:
-            failures.append(f"{label}: the calls are {calls(log)!r}, not {want!r}")
-        if piped(log):
-            failures.append(f"{label}: a pipe reached {piped(log)!r}")
-        failures.extend(f"{label}: {problem}" for problem in status_problems(status, run_lines, chosen, rcs, form))
-        wanted = select_output([line for line in run_lines if line in chosen], rcs)
-        if out != wanted:
-            failures.append(f"{label}: the output is {out[-2000:]!r}, not {wanted[-2000:]!r}")
+        ordered = [line for line in run_lines if line in chosen]
+        want = expected_calls(ordered)
+        if result.code != exit_code:
+            failures.append(f"{label}: the script exits {result.code}, not {exit_code}\n"
+                            f"{(result.out + result.err)[-2000:]}")
+        if calls(result.log) != want:
+            failures.append(f"{label}: the calls are {calls(result.log)!r}, not {want!r}")
+        if piped(result.log):
+            failures.append(f"{label}: a pipe reached {piped(result.log)!r}")
+        if status:
+            failures.extend(f"{label}: {problem}" for problem in
+                            status_problems(result.status, run_lines, chosen, rcs, exit_code, times, never))
+        wanted = select_output(ordered, rcs, never, notes, more_failed)
+        if result.out != wanted:
+            failures.append(f"{label}: the standard output is {result.out[-2000:]!r}, not {wanted[-2000:]!r}")
+        if result.err:
+            failures.append(f"{label}: the standard error is {result.err[-2000:]!r}, not empty")
 
     cases += 1
     check("select mode with an empty select file", run_select(lines, pinned, b""), [])
 
-    cases += 1
-    check("select mode with 1 line", run_select(lines, pinned, f"{middle}\n".encode()), [middle])
+    # Select mode has no mandatory checks: each run line alone runs that command and no other.
+    for line in run_lines:
+        cases += 1
+        check(f"select mode with only {line!r}", run_select(lines, pinned, f"{line}\n".encode()), [line])
 
     cases += 1
     check("select mode with 1 line and its state preset in the environment",
-          run_select(lines, pinned, f"{middle}\n".encode(), extra={"chosen": first, "status_broken": "1"}), [middle])
+          run_select(lines, pinned, f"{middle}\n".encode(), extra={"select_chosen": first, "select_broken": "1"}),
+          [middle])
+
+    cases += 1
+    check("select mode on a PATH that holds only bash and python3, as select mode runs builtins only",
+          run_select(lines, pinned, f"{first}\n{last}\n".encode(), bare=True), [first, last])
 
     cases += 1
     every = "".join(f"{line}\n" for line in reversed(run_lines)).encode()
@@ -769,21 +964,32 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
                         codes=f"{stub_name(first)[0]}=1 {stub_name(last)[0]}=2")
     check("select mode with 3 lines, 2 of them failing", result, chosen, {first: 1, last: 2}, exit_code=1)
 
-    for label, bash_env, form in CLOCKS:
+    for label, before, after, rc, time in CLOCKS:
         cases += 1
-        check(f"select mode {label}", run_select(lines, pinned, f"{middle}\n".encode(), bash_env=bash_env),
-              [middle], form=form)
+        result = run_select(lines, pinned, f"{first}\n".encode(), clock=(before, after),
+                            codes=f"{stub_name(first)[0]}={rc}" if rc else "")
+        check(f"select mode {label}", result, [first], {first: rc}, {first: time}, exit_code=1 if rc else 3)
+
+    replaced = "the status path no longer names the file that the records went to"
+    for kind in ("folder", "file"):
+        cases += 1
+        label = f"select mode where a stub replaces the status file with an empty {kind}"
+        result = run_select(lines, pinned, f"{first}\n{middle}\n".encode(), break_spec=(stub_name(first)[0], kind))
+        check(label, result, [first, middle], exit_code=1, notes=(replaced,),
+              more_failed=(f"the status file {result.tmp}/status (replaced during the run)",), status=False)
+        wanted = None if kind == "folder" else b""
+        if result.status != wanted:
+            failures.append(f"{label}: the status path holds {result.status!r}, not {wanted!r}")
 
     cases += 1
-    label = "select mode where a status record cannot be written"
-    code, log, out, err, status, _ = run_select(lines, pinned, f"{first}\n{middle}\n".encode(),
-                                                break_after=stub_name(first)[0])
-    want = expected_calls([first, middle])
-    if code != 1 or calls(log) != want or piped(log):
-        failures.append(f"{label}: the script exits {code} with the calls {calls(log)!r}, not 1 with {want!r} "
-                        f"and no pipe\n{(out + err)[-2000:]}")
-    if "/status (a record could not be written)\n" not in out:
-        failures.append(f"{label}: the output does not name the status file as failed\n{out[-2000:]}")
+    label = "select mode where the file size limit stops the status records"
+    result = run_select(lines, pinned, f"{first}\n{middle}\n".encode(), fsize=1000)
+    check(label, result, [first, middle], exit_code=1, notes=("a record could not be written to the status file",),
+          more_failed=(f"the status file {result.tmp}/status (a record could not be written)",), status=False)
+    if result.status is None or len(result.status) != 1000 or b"\nexit\t" in result.status \
+            or not result.status.startswith(b"mode\tselect-v1\nseen\t"):
+        failures.append(f"{label}: the status file holds {result.status!r}, not the first 1000 bytes of the "
+                        "records with no exit record")
 
     cases += 1
     label = "select mode where a selected line never runs"
@@ -793,36 +999,136 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
     if script == original:
         failures.append(f"{label}: the run line {first!r} is not in the script, so the case cannot run")
     else:
-        # A preset ran naming the line would hide that it never ran.
-        code, log, out, err, status, _ = run_select(lines, pinned, f"{spaced}\n".encode(), script=script,
-                                                    extra={"ran": spaced})
-        if code != 1 or calls(log) or piped(log):
-            failures.append(f"{label}: the script exits {code} with the calls {calls(log)!r}, not 1 with none")
-        if f"==> never run: {spaced}\n" not in out or f"  {spaced} (selected, never run)\n" not in out:
-            failures.append(f"{label}: the output does not name {spaced!r} as never run\n{out[-2000:]}")
-        failures.extend(f"{label}: {problem}" for problem in status_problems(status, run_lines, [], {}, EPOCH_TIME))
+        # A preset select_ran naming the line would hide that it never ran.
+        result = run_select(lines, pinned, f"{spaced}\n".encode(), script=script, extra={"select_ran": spaced})
+        check(label, result, [], exit_code=1, never=(spaced,))
 
-    for label, kwargs in select_refusals(first, middle, claude[0]):
-        cases += 1
-        label = f"select mode refusing {label}"
-        code, log, out, err, status, injected = run_select(lines, pinned, **kwargs)
-        if code != 2 or calls(log) or out:
-            failures.append(f"{label}: the script exits {code} with the calls {calls(log)!r} and the output "
-                            f"{out[-500:]!r}, not 2 with neither\n{err[-2000:]}")
-        if "run_all_checks: select mode refused: " not in err:
-            failures.append(f"{label}: no line of standard error says that select mode refused\n{err[-2000:]}")
-        if status != UNTOUCHED:
-            failures.append(f"{label}: the status file holds {status!r}, not {UNTOUCHED!r} as before the run")
-        if injected:
-            failures.append(f"{label}: a line of the select file was run as shell text")
+    preset = {name: "preset" for name in STATE_NAMES}
+    preset.update({"select_mode": "1", "select_broken": "1", "select_chosen": first, "select_ran": first,
+                   EXPORTED_FUNCTION: "() { :; }"})
+
+    def inherited(label, probed, ran):
+        python = [l for l in ran if stub_name(l) is not None and stub_name(l)[0].endswith(".py")]
+        leaks = [e for e in probed if e.split("|")[1:] != ["", ""]]
+        if len(probed) != len(python) or leaks:
+            failures.append(f"{label}: the Python stubs inherited {leaks!r} of the file descriptors above 2 and the "
+                            f"names {PROBED!r}, or {len(probed)} probe lines, not {len(python)}, were written")
 
     cases += 1
     label = "variables of select mode preset in the environment of a run without it"
-    preset = {"select_mode": "1", "status_broken": "1", "status_file": "/", "chosen": first, "ran": first}
-    code, log, output = run_case(lines, pinned, extra=preset)
-    if code != 0 or calls(log) != expected_calls(lines) or output != serial_output(run_lines) or piped(log):
+    code, log, out, err, probed = run_case(lines, pinned, extra=preset, probe=PROBED)
+    if code != 0 or calls(log) != expected_calls(lines) or out != serial_output(run_lines, {}) or err or piped(log):
         failures.append(f"{label}: the script exits {code} with the calls {calls(log)!r}, not 0 with every command "
-                        f"once in order and the output of a run without select mode\n{output[-2000:]}")
+                        f"once in order and the output of a run without select mode\n{(out + err)[-2000:]}")
+    inherited(label, probed, run_lines)
+
+    cases += 1
+    label = "variables of select mode preset in the environment of a select-mode run"
+    result = run_select(lines, pinned, f"{first}\n{last}\n".encode(), extra=preset, probe=PROBED)
+    check(label, result, [first, last])
+    inherited(label, result.probed, [first, last])
+
+    for label, kwargs, cause, status, keep in select_refusals(first, middle, claude[0]):
+        cases += 1
+        label = f"select mode refusing {label}"
+        result = run_select(lines, pinned, **kwargs)
+        wanted_status = UNTOUCHED if status is None else (None if status == "none" else status)
+        if result.code != 2 or calls(result.log) or result.out:
+            failures.append(f"{label}: the script exits {result.code} with the calls {calls(result.log)!r} and the "
+                            f"output {result.out[-500:]!r}, not 2 with neither\n{result.err[-2000:]}")
+        wanted_err = f"run_all_checks: select mode refused: {cause}\n"
+        if result.err != wanted_err:
+            failures.append(f"{label}: the standard error is {result.err[-2000:]!r}, not {wanted_err!r}")
+        if result.status != wanted_status:
+            failures.append(f"{label}: the status file holds {result.status!r}, not {wanted_status!r}")
+        if keep and result.select != kwargs["select"]:
+            failures.append(f"{label}: the select file holds {result.select!r}, not {kwargs['select']!r} as before")
+        if result.injected:
+            failures.append(f"{label}: a line of the select file was run as shell text")
+    return cases
+
+
+def behaviour(lines: list, failures: list, pinned: tuple) -> int:
+    cases = 0
+    stubs = [l for l in lines if stub_name(l) is not None]
+    if not stubs:
+        failures.append("tools/run_all_checks.sh has no command line to stub")
+        return 0
+    want = expected_calls(lines)
+    run_lines = script_units()
+
+    def exact(label, out, err, rcs, wanted_err=""):
+        wanted = serial_output(run_lines, rcs)
+        if out != wanted:
+            failures.append(f"{label}: the standard output is {out[-2000:]!r}, not {wanted[-2000:]!r}")
+        if err != wanted_err:
+            failures.append(f"{label}: the standard error is {err[-2000:]!r}, not {wanted_err!r}")
+
+    cases += 1
+    code, log, out, err, _ = run_case(lines, pinned)
+    if code != 0:
+        failures.append(f"every command passing: the script exits {code}, not 0\n{(out + err)[-2000:]}")
+    if calls(log) != want:
+        failures.append(f"every command passing: the calls are {calls(log)!r}, not {want!r}")
+    exact("every command passing", out, err, {})
+    if piped(log):
+        failures.append(f"every command passing: a pipe reached {piped(log)!r}")
+
+    cases += 1
+    code, log, out, err, _ = run_case(lines, pinned, cdpath=True)
+    label = "a CDPATH naming another tools folder"
+    if code != 0 or calls(log) != want:
+        failures.append(f"{label}: the script exits {code} with the calls "
+                        f"{calls(log)!r}, not 0 with every command once in order\n{(out + err)[-2000:]}")
+    exact(label, out, err, {})
+    if piped(log):
+        failures.append(f"{label}: a pipe reached {piped(log)!r}")
+
+    for status, line in ((1, stubs[0]), (2, stubs[len(stubs) // 2]), (3, stubs[-1])):
+        cases += 1
+        name = stub_name(line)[0]
+        code, log, out, err, _ = run_case(lines, pinned, codes=f"{name}={status}")
+        label = f"{name} exiting {status}"
+        if code != 1:
+            failures.append(f"{label}: the script exits {code}, not 1")
+        if calls(log) != want:
+            failures.append(f"{label}: the calls are {calls(log)!r}, not every command once in order")
+        exact(label, out, err, {line: status})
+        if piped(log):
+            failures.append(f"{label}: a pipe reached {piped(log)!r}")
+
+    plugin = [l for l in lines if l == "plugin_manifests"]
+    for folder, pattern in VALIDATIONS:
+        cases += 1
+        code, log, out, err, _ = run_case(lines, pinned, fail=pattern)
+        label = f"a validation of {folder} exiting 1"
+        if code != 1:
+            failures.append(f"{label}: the script exits {code}, not 1")
+        if calls(log) != want or not plugin:
+            failures.append(f"{label}: the calls are {calls(log)!r}, not every command and validation once in "
+                            "order, or no plugin_manifests runs")
+        exact(label, out, err, {"plugin_manifests": 1})
+        if piped(log):
+            failures.append(f"{label}: a pipe reached {piped(log)!r}")
+
+    for label, kwargs, wanted_err in (
+            ("a claude reporting another version", {"version": pinned[1] + "1"},
+             f"run_all_checks: claude --version reports {pinned[1]}1 (Claude Code), not the pinned {pinned[1]}\n"),
+            ("no claude", {"claude": False},
+             f"run_all_checks: claude is not installed; install @anthropic-ai/claude-code@{pinned[1]}\n")):
+        cases += 1
+        code, log, out, err, _ = run_case(lines, pinned, **kwargs)
+        validations = [c for c in calls(log) if c.startswith("claude|plugin validate")]
+        if code != 1:
+            failures.append(f"{label}: the script exits {code}, not 1")
+        if validations or not plugin:
+            failures.append(f"{label}: the script ran {validations!r}, or runs no plugin_manifests")
+        exact(label, out, err, {"plugin_manifests": 1}, wanted_err)
+        others = [c for c in calls(log) if not c.startswith("claude|")]
+        if others != [c for c in want if not c.startswith("claude|")]:
+            failures.append(f"{label}: the other commands did not all run once in order")
+        if piped(log):
+            failures.append(f"{label}: a pipe reached {piped(log)!r}")
     return cases
 
 
