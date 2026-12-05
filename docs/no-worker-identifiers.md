@@ -79,7 +79,7 @@ These 6 places are not read, each pinned by the case or cases named in brackets 
 - each stage of an unmerged entry but the highest that the index holds
   (test_each_stage_of_an_unmerged_entry_but_the_highest_is_not_read);
 - the file that a stored pointer names, for a file kept outside git, for example by Git LFS,
-  whose blob is that pointer, which is all that the scan reads
+  whose blob is that pointer, since the scan reads only that pointer
   (test_a_file_kept_outside_git_is_scanned_only_as_its_stored_pointer).
 
 Since the scan reads what the index holds, 2 of these places matter to a local run only: an edit

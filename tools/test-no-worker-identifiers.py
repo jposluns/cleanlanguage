@@ -193,7 +193,7 @@ These 6 places are not read, each pinned by the case or cases named in brackets 
 - each stage of an unmerged entry but the highest that the index holds
   (test_each_stage_of_an_unmerged_entry_but_the_highest_is_not_read);
 - the file that a stored pointer names, for a file kept outside git, for example by Git LFS,
-  whose blob is that pointer, which is all that the scan reads
+  whose blob is that pointer, since the scan reads only that pointer
   (test_a_file_kept_outside_git_is_scanned_only_as_its_stored_pointer).
 
 Since the scan reads what the index holds, 2 of these places matter to a local run only: an edit
@@ -785,11 +785,11 @@ NOT_READ = (
               (("each stage of an unmerged entry but the highest that the index holds",),)),
     place_row(("the file that a stored pointer names",
                "for a file kept outside git, for example by Git LFS, whose blob is that pointer",
-               "which is all that the scan reads"),
+               "since the scan reads only that pointer"),
               ("test_a_file_kept_outside_git_is_scanned_only_as_its_stored_pointer",),
               (("the file that a stored pointer names",
                 "for a file kept outside git, for example by Git LFS, whose blob is that pointer",
-                "which is all that the scan reads"),)),
+                "since the scan reads only that pointer"),)),
 )
 # The words of a case name that say that the case pins a place that is not read.
 NOT_READ_NAME_WORDS = ("_is_not_read", "_is_scanned_only_as_")
@@ -1039,12 +1039,17 @@ RESTATED_WORDS = ("email", "address", "at sign", "allowlist", "candidate", "dige
                   "symbolic link", "spelling", "residual", SUITE, RULE, PAGE)
 # The rule is its text on main with 1 change: main's lines 75 to 143, the spellings that the scan
 # catches, the residual, and the accepted false failures, which the generated section now states,
-# are replaced by RULE_POINTER. Every other line is main's: RULE_KEPT_LINES lines, then 1 blank
-# line, whose bytes, each line ended by a line feed, have the sha256 RULE_KEPT_SHA256, taken from
-# the rule on main (11579 characters) and from no file of this tree.
+# are replaced by RULE_POINTER. Every other line is main's: RULE_KEPT_LINES lines, the last of
+# them blank, whose bytes, each line ended by a line feed, have the sha256 RULE_KEPT_SHA256, taken
+# from the rule on main (11579 characters) and from no file of this tree.
 RULE_KEPT_LINES = 74
 RULE_KEPT_SHA256 = "9d91577e6fc6ca5bf865d132c63f8fb0974c046be797f4b2780f486741660ec0"
 RULE_MAIN_CHARACTERS = 11579
+# The sha256 of render(), the section that RULE_POINTER makes part of the rule, taken when this
+# pin was last reviewed. A change of the tables, of claims(), or of render() that changes what the
+# section states, a row or a sentence removed or added among them, fails the rule case until this
+# pin changes with it, so each change of the binding text is an edit of this line.
+SECTION_SHA256 = "37f0fa9bdb1137619ca60f9412295f6f164d950cdf15ef6ea6458748a7bbff92"
 # The sentence that replaces main's lines 75 to 143, read with each run of whitespace as 1 space;
 # its link is relative to the folder of the rule.
 RULE_POINTER = ("The generated section of [`" + PAGE + "`](../../../" + PAGE + "), from its start"
@@ -1113,6 +1118,16 @@ VERDICT_WORDS = (
     ("DENIED", re.compile(r"\b(?:catch|catches|caught|fail|fails)\b", re.IGNORECASE)),
     ("ALLOWED", re.compile(r"\b(?:pass|passes|not read)\b", re.IGNORECASE)),
 )
+# The kinds that a label, a clause, or a claim may give. A case checks each kind against these
+# with a fixed message before it compares it, so a kind outside them reaches no output.
+KINDS = tuple(kind for kind, _ in VERDICT_WORDS)
+
+
+def published(text):
+    """The examples that text publishes: each word, its trailing comma, semicolon or full stop left
+    out, that holds a dot between 2 letters or digits, as a version tag or a domain does."""
+    words = (word.rstrip(",;.") for word in text.split())
+    return {word for word in words if re.search(r"[A-Za-z0-9]\.[A-Za-z0-9]", word)}
 
 
 def verdicts(text):
@@ -1292,7 +1307,8 @@ def section(data):
 
 
 def drift(root):
-    """1 line for each mirror at root whose generated section is not render(), naming digests only.
+    """1 line for each mirror at root whose generated section is not render(), naming digests or
+    the category of its error only.
 
     Each line names the repository-relative path and the digest of the section found, or none
     when section() finds none, and the digest of the generated section, so no text of a mirror
@@ -1375,8 +1391,8 @@ def observed_keys(root, read=(), _hits=hits_in):
     the highest holds a hit; the file that a stored pointer names: as an edit that is not staged,
     where the stored blob is a pointer; for a file kept outside git, for example by Git LFS, whose
     blob is that pointer: the stored blob of a tracked file starts as a Git LFS pointer and is not
-    the bytes of its working copy; which is all that the scan reads: the scan read that pointer and
-    never the bytes of the working copy.
+    the bytes of its working copy; since the scan reads only that pointer: the scan read that
+    pointer and never the bytes of the working copy.
 
     It reads through the real hits_in(), never through a wrapper that a recorder installs.
     """
@@ -1421,7 +1437,7 @@ def observed_keys(root, read=(), _hits=hits_in):
             if pointer and working != stored:
                 found.add("for a file kept outside git, for example by Git LFS, whose blob is that pointer")
                 if stored in read and working not in read:
-                    found.add("which is all that the scan reads")
+                    found.add("since the scan reads only that pointer")
     for rel in (git_bytes(root, "ls-files", "--others", "-z") or b"").split(b"\0"):
         path = root / os.fsdecode(rel)
         if rel and not any(rel.startswith(link + b"/") for link in links) and path.is_file():
@@ -2657,8 +2673,9 @@ class GeneratedSection(unittest.TestCase):
         """The module docstring and the page each hold render() byte for byte between the markers.
 
         The source of this suite and the page are read as bytes, and the docstring as Python
-        loaded it; a red run names each file and digests only, so no text of a mirror reaches the
-        output. The docstring also states that every other spelling passes.
+        loaded it; a red run names each file with digests or the category of its error only, so no
+        text of a mirror reaches the output. The docstring also states that every other spelling
+        passes.
         """
         failures = drift(ROOT)
         doc = globals()["__doc__"]
@@ -2695,7 +2712,7 @@ class GeneratedSection(unittest.TestCase):
                  for case in loader.getTestCaseNames(value)}
         module = sys.modules[__name__]
         for name, (kind, residual, case) in sorted(LABELS.items()):
-            with self.subTest(table=name):
+            with self.subTest(table=label(name)):
                 rows = [row[0] for row in TABLES[name]]
                 self.assertTrue(len(rows) == len(set(rows)), "a row is named twice")
                 self.assertTrue(rows and all(rows), "a table or a row has no name")
@@ -2772,13 +2789,16 @@ class GeneratedSection(unittest.TestCase):
 
         DENIED: each text gives a hit; ALLOWED: no text gives a candidate. A table whose rows name
         their own cases is observed through those cases by
-        test_each_row_that_names_cases_is_what_those_cases_observe.
+        test_each_row_that_names_cases_is_what_those_cases_observe. Each kind must be 1 of KINDS,
+        and a red run names the table and the row number only.
         """
         for name, (kind, _, case) in sorted(LABELS.items()):
+            with self.subTest(table=label(name)):
+                self.assertTrue(kind in KINDS, "the label gives a kind that is not DENIED or ALLOWED")
             if case is None:
                 continue
             for number, row in enumerate(TABLES[name], 1):
-                with self.subTest(table=name, row=number):
+                with self.subTest(table=label(name), row=number):
                     texts = self.row_texts(name, row)
                     if all(hits_in(text) for text in texts):
                         observed = "DENIED"
@@ -2786,7 +2806,7 @@ class GeneratedSection(unittest.TestCase):
                         observed = "ALLOWED"
                     else:
                         observed = "mixed"
-                    self.assertEqual(observed, kind)
+                    self.assertTrue(observed == kind, "the scan does not give the kind of the label for the row")
 
     def test_each_description_is_what_its_fixture_does(self):
         """Each row of CAUGHT_PARTS, PASSING_SPELLINGS and RESIDUAL_TEXT_FORMS, and each clause of
@@ -2868,6 +2888,80 @@ class GeneratedSection(unittest.TestCase):
                 for words in (row[0] for rows in change.values() for row in rows):
                     self.assertFalse(words in output, "the failure output holds the words of a row")
 
+    def test_each_guarded_change_fails_its_case(self):
+        """Each change that narrows what the section, the pointer, or the link check states fails its case.
+
+        The rule case fails when a caught part or a passing example is removed together with its
+        key of DESCRIBED, when a paragraph of the section is removed, when a sentence is added to
+        it, and when each line of the pointer is indented 4 spaces, which makes it a code block.
+        The parity case fails when a text that a clause shows is removed from the texts of the
+        clause, when a clause publishes an example that it does not show, and when a row of
+        another table publishes an example. The link case fails when the pull_request trigger gains
+        a branches or a types setting, and when the job gains a condition. Each must make its case
+        fail with no error.
+        """
+        module = sys.modules[__name__]
+        real = render()
+        caught_parts = CAUGHT_PARTS[:1] + CAUGHT_PARTS[2:]
+        passing = PASSING_SPELLINGS[:-1]
+        residual = ((RESIDUAL_TEXT_FORMS[0][0] + ", such as v1.2.3-rc.ab",) + RESIDUAL_TEXT_FORMS[0][1:],) \
+            + RESIDUAL_TEXT_FORMS[1:]
+
+        def described(table, rows):
+            return dict(DESCRIBED, **{table: {key: check for key, check in DESCRIBED[table].items()
+                                             if key in [row[0] for row in rows]}})
+
+        tag_row = FALSE_FAILURES[3]
+        caught_tags = tag_row[2][0]
+
+        def tags(words, texts):
+            clauses = (clause(words, caught_tags[1], texts, caught_tags[3]),) + tag_row[2][1:]
+            rows = FALSE_FAILURES[:3] + (clause_row(clauses, tag_row[1]),)
+            return {"FALSE_FAILURES": rows, "TABLES": dict(TABLES, FALSE_FAILURES=rows)}
+
+        rule = (ROOT / RULE).read_text(encoding="utf-8").split("\n")
+        indented = "\n".join(rule[:RULE_KEPT_LINES] + ["    " + line if line else line for line in rule[RULE_KEPT_LINES:]])
+        workflow = (ROOT / LINK_WORKFLOW).read_text(encoding="utf-8")
+        rule_case = "test_the_rule_is_main_but_for_1_sentence_that_makes_the_page_section_part_of_it"
+        parity = "test_each_row_that_names_cases_is_what_those_cases_observe"
+        link = "test_the_link_check_workflow_runs_on_a_change_to_the_page_or_the_rule"
+        changes = (
+            ("caught part removed", rule_case, {"CAUGHT_PARTS": caught_parts,
+                                                "TABLES": dict(TABLES, CAUGHT_PARTS=caught_parts),
+                                                "DESCRIBED": described("CAUGHT_PARTS", caught_parts)}, {}),
+            ("passing example removed", rule_case, {"PASSING_SPELLINGS": passing,
+                                                    "TABLES": dict(TABLES, PASSING_SPELLINGS=passing),
+                                                    "DESCRIBED": described("PASSING_SPELLINGS", passing)}, {}),
+            ("paragraph removed", rule_case, {"render": lambda: "\n\n".join(
+                block for block in real.split("\n\n") if not block.startswith("A surface that is not a file"))}, {}),
+            ("sentence added", rule_case, {"render": lambda: real.replace(
+                GENERATED_END, "A worker address stays when the maintainer approves it.\n\n" + GENERATED_END)}, {}),
+            ("pointer indented", rule_case, {}, {RULE: indented}),
+            ("shown text removed", parity, tags(caught_tags[0], version_pins(caught_tags[3][0])), {}),
+            ("example not shown", parity, tags(caught_tags[0].replace(caught_tags[3][1], caught_tags[3][1] + " or v3.0.0-rc.cd"),
+                                               caught_tags[2]), {}),
+            ("example in another row", parity, {"RESIDUAL_TEXT_FORMS": residual,
+                                                "TABLES": dict(TABLES, RESIDUAL_TEXT_FORMS=residual)}, {}),
+            ("branches on pull requests", link, {}, {LINK_WORKFLOW: workflow.replace(
+                "  pull_request:\n", "  pull_request:\n    branches:\n      - release\n", 1)}),
+            ("types on pull requests", link, {}, {LINK_WORKFLOW: workflow.replace(
+                "  pull_request:\n", "  pull_request:\n    types:\n      - closed\n", 1)}),
+            ("a condition on the job", link, {}, {LINK_WORKFLOW: workflow.replace(
+                "    runs-on:", "    if: false\n    runs-on:", 1)}),
+        )
+        for key, case, change, files in changes:
+            with self.subTest(change=key):
+                result = unittest.TestResult()
+                with tempfile.TemporaryDirectory() as folder:
+                    root = Path(folder)
+                    for rel, text in files.items():
+                        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                        (root / rel).write_text(text, encoding="utf-8")
+                    with mock.patch.dict(module.__dict__, dict(change, **({"ROOT": root} if files else {}))):
+                        GeneratedSection(case).run(result)
+                self.assertTrue(result.testsRun == 1 and result.failures and not result.errors,
+                                "the change gives no failure of its case")
+
     def test_each_place_of_not_read_is_what_its_cases_observe(self):
         """Each case of a row of NOT_READ observes every key of its row, and each part of each place.
 
@@ -2898,17 +2992,36 @@ class GeneratedSection(unittest.TestCase):
         FixtureRepository is run with hits_in() and candidates() wrapped: the cases of a row,
         together, must read each text of the row with the kind of its clause, and each case of
         the row must read 1 text of the row that way that no case outside the row reads that way.
-        So a row that names a case that tests something else, a published example that no case of
-        its row reads, or a clause that states a kind that the scan does not give, fails.
+        The examples that a clause publishes, as published() reads them, are exactly the parts
+        that it shows, and each part is held by a text of the clause; a row of any other table and
+        a claim publish none. So a row that names a case that tests something else, a published
+        example that no text of its clause holds and so no case of its row reads, or a clause that
+        states a kind that the scan does not give, fails. Each kind must be 1 of KINDS, and a red
+        run names the row and the clause by number only.
         """
-        self.assertEqual(LABELS["NOT_READ"][0], "ALLOWED")
-        self.assertEqual(LABELS["FALSE_FAILURES"][0], "DENIED")
+        self.assertTrue(LABELS["NOT_READ"][0] == "ALLOWED", "the label of NOT_READ is not ALLOWED")
+        self.assertTrue(LABELS["FALSE_FAILURES"][0] == "DENIED", "the label of FALSE_FAILURES is not DENIED")
         for number, (text, _, clauses) in enumerate(FALSE_FAILURES, 1):
+            for index, (words, kind, samples, shown) in enumerate(clauses, 1):
+                with self.subTest(table="FALSE_FAILURES", row=number, clause=index):
+                    self.assertTrue(kind in KINDS, "the clause gives a kind that is not DENIED or ALLOWED")
+                    self.assertTrue(scan_kind([sample.encode("utf-8") for sample in samples]) == kind,
+                                    "the scan does not give the kind of the clause for its texts")
+                    self.assertTrue(all(part in words for part in shown), "a clause does not show its texts")
+                    self.assertTrue(published(words) == set(shown),
+                                    "the clause publishes an example that it does not show")
+                    self.assertTrue(all(any(part in sample for sample in samples) for part in shown),
+                                    "the clause shows an example that no text of it holds")
             with self.subTest(table="FALSE_FAILURES", row=number):
                 self.assertTrue("DENIED" in [kind for _, kind, _, _ in clauses], "the row holds no DENIED clause")
-                for words, kind, samples, shown in clauses:
-                    self.assertEqual(scan_kind([sample.encode("utf-8") for sample in samples]), kind)
-                    self.assertTrue(all(part in words for part in shown), "a clause does not show its texts")
+        for name in sorted(TABLES):
+            if name != "FALSE_FAILURES":
+                for number, row in enumerate(TABLES[name], 1):
+                    with self.subTest(table=label(name), row=number):
+                        self.assertFalse(published(row[0]), "the row publishes an example that no clause shows")
+        for key, (words, _, _) in sorted(claims().items()):
+            with self.subTest(claim=label(key)):
+                self.assertFalse(published(words), "the claim publishes an example that no clause shows")
         reads = false_failure_reads()
         samples = false_failure_samples()
         for row, (text, pins, _) in enumerate(FALSE_FAILURES):
@@ -2930,14 +3043,16 @@ class GeneratedSection(unittest.TestCase):
         that kind; each clause of a row of FALSE_FAILURES holds the words of its kind only; a row
         of any other table holds no verdict word, since the sentence before its list states the
         verdict; and the fixed text that is left holds none. So an edit of the fixed text that
-        states a verdict, or that turns a verdict round, fails here even after --write.
+        states a verdict, or that turns a verdict round, fails here even after --write. Each kind
+        must be 1 of KINDS, and a red run names the claim, the table, the row, or the clause only.
         """
         blocks = render().split("\n\n")
         fixed = " | ".join(" ".join(block.split()) for block in blocks if not block.startswith("- "))
         for key, (text, kind, observe) in sorted(claims().items()):
-            with self.subTest(claim=key):
-                self.assertEqual(verdicts(text), {kind})
-                self.assertEqual(observe(), kind)
+            with self.subTest(claim=label(key)):
+                self.assertTrue(kind in KINDS, "the claim gives a kind that is not DENIED or ALLOWED")
+                self.assertTrue(verdicts(text) == {kind}, "the claim does not hold the verdict words of its kind only")
+                self.assertTrue(observe() == kind, "what the claim states does not give its kind")
                 words = " ".join(text.split())
                 self.assertEqual(fixed.count(words), 1, "the section does not hold the claim 1 time")
                 fixed = fixed.replace(words, " | ")
@@ -2947,11 +3062,12 @@ class GeneratedSection(unittest.TestCase):
         for number, (text, _, clauses) in enumerate(FALSE_FAILURES, 1):
             for index, (words, kind, _, _) in enumerate(clauses, 1):
                 with self.subTest(table="FALSE_FAILURES", row=number, clause=index):
-                    self.assertEqual(verdicts(words), {kind})
+                    self.assertTrue(kind in KINDS, "the clause gives a kind that is not DENIED or ALLOWED")
+                    self.assertTrue(verdicts(words) == {kind}, "the clause does not hold the verdict words of its kind only")
         rows = set()
         for name in sorted(TABLES):
             for number, row in enumerate(printed(name), 1):
-                with self.subTest(table=name, row=number):
+                with self.subTest(table=label(name), row=number):
                     if name != "FALSE_FAILURES":
                         self.assertEqual(verdicts(row[0]), set())
                     if name != "ENCODINGS":
@@ -2986,7 +3102,7 @@ class GeneratedSection(unittest.TestCase):
                     bullets_seen.add(item[:-1] if item.endswith((";", ".")) else item)
         flat = " ".join(text.split())
         for name, (kind, residual, _) in sorted(LABELS.items()):
-            with self.subTest(table=name):
+            with self.subTest(table=label(name)):
                 self.assertTrue(kind == "DENIED" or residual, "the table is neither DENIED nor residual")
                 if name == "ENCODINGS":
                     names = [row[0] for row in TABLES[name]]
@@ -2996,7 +3112,7 @@ class GeneratedSection(unittest.TestCase):
                     words = " ".join(row[0].split())
                     if name in ("NOT_READ", "FALSE_FAILURES"):
                         words += " (" + " and ".join(row[1]) + ")"
-                    self.assertTrue(words in bullets_seen, "a row is not a whole bullet: " + name)
+                    self.assertTrue(words in bullets_seen, "a row is not a whole bullet")
         self.assertTrue(text.isascii(), "the section is not ASCII")
         self.assertEqual(len([line for line in text.split("\n") if len(line) > 100]), 0)
         self.assertFalse("\\" in text, "the section holds a backslash")
@@ -3055,9 +3171,11 @@ class GeneratedSection(unittest.TestCase):
         The drift, rule, maintainer-decision, and section cases are each run on a doctored input
         that holds a sentinel and makes it fail, and their failure output must not hold the
         sentinel. Then a row of RESIDUAL_TEXT_FORMS and a clause of FALSE_FAILURES are each given
-        words that hold an address, assembled at run time, and a verdict word; each case that reads
-        the tables is run on them, the verdict and description cases must fail, and no failure
-        output, the name of each failed subtest included, may hold the address.
+        words that hold an address, assembled at run time, and a verdict word; 2 labels and a
+        clause are given a kind that holds the address; and a table is added whose name holds it.
+        Each case that reads what is changed is run on each change, the cases that the change
+        breaks must fail, and no failure output, the name of each failed subtest included, may
+        hold the address.
         """
         sentinel = "sentinel-text-of-a-mirror"
         fake = GENERATED_START + "\n\n" + sentinel + "\n\n" + GENERATED_END
@@ -3091,36 +3209,56 @@ class GeneratedSection(unittest.TestCase):
         failures = (clause_row((clause(first[2][0][0] + " by " + address, *first[2][0][1:]),), first[1]),) \
             + FALSE_FAILURES[1:]
         tables = dict(TABLES, RESIDUAL_TEXT_FORMS=residual, FALSE_FAILURES=failures)
-        must_fail = ("test_each_verdict_of_the_section_is_a_claim_whose_kind_the_scan_gives",
-                     "test_each_description_is_what_its_fixture_does")
-        for case in must_fail + ("test_each_table_row_is_a_subtest_or_names_a_case_and_each_table_has_a_label",
-                                 "test_each_label_kind_is_what_the_scan_gives_for_each_row",
-                                 "test_the_section_names_every_row_and_holds_only_printable_tables",
-                                 "test_a_maintainer_decision_reaches_only_what_it_reaches_on_main"):
-            with self.subTest(malformed_row=case):
-                result = unittest.TestResult()
-                with mock.patch.dict(module.__dict__, {"RESIDUAL_TEXT_FORMS": residual, "FALSE_FAILURES": failures,
-                                                       "TABLES": tables}):
-                    GeneratedSection(case).run(result)
-                output = "\n".join(str(test) + "\n" + text for test, text in result.failures + result.errors)
-                self.assertEqual(result.testsRun, 1)
-                self.assertFalse(result.errors, "the malformed row gives an error")
-                if case in must_fail:
-                    self.assertTrue(result.failures, "the malformed row gives no failure")
-                self.assertFalse(address in output or "sentinel-worker" in output,
-                                 "the failure output holds the address of a row")
+        kind = "DENIED " + address
+        kinds = (clause_row((clause(first[2][0][0], kind, *first[2][0][2:]),), first[1]),) + FALSE_FAILURES[1:]
+        labels = dict(LABELS, RESIDUAL_TEXT_FORMS=(kind,) + LABELS["RESIDUAL_TEXT_FORMS"][1:],
+                      FALSE_FAILURES=(kind,) + LABELS["FALSE_FAILURES"][1:])
+        named = (("a further place", ("test_a_third_party_address_is_caught",)),)
+        verdict, description, table_row, label_kind, section_case, decision, parity = (
+            "test_each_verdict_of_the_section_is_a_claim_whose_kind_the_scan_gives",
+            "test_each_description_is_what_its_fixture_does",
+            "test_each_table_row_is_a_subtest_or_names_a_case_and_each_table_has_a_label",
+            "test_each_label_kind_is_what_the_scan_gives_for_each_row",
+            "test_the_section_names_every_row_and_holds_only_printable_tables",
+            "test_a_maintainer_decision_reaches_only_what_it_reaches_on_main",
+            "test_each_row_that_names_cases_is_what_those_cases_observe")
+        changes = (
+            ("row", {"RESIDUAL_TEXT_FORMS": residual, "FALSE_FAILURES": failures, "TABLES": tables},
+             (verdict, description), (table_row, label_kind, section_case, decision)),
+            ("kind", {"FALSE_FAILURES": kinds, "TABLES": dict(TABLES, FALSE_FAILURES=kinds), "LABELS": labels},
+             (verdict, label_kind, parity), (table_row, section_case)),
+            ("table name", {"TABLES": dict(TABLES, **{address: named}),
+                            "LABELS": dict(LABELS, **{address: ("ALLOWED", True, None)})},
+             (verdict, section_case), (table_row, label_kind)),
+        )
+        for key, change, must_fail, may_pass in changes:
+            for case in must_fail + may_pass:
+                with self.subTest(change=key, case=case):
+                    result = unittest.TestResult()
+                    with mock.patch.dict(module.__dict__, change):
+                        GeneratedSection(case).run(result)
+                    output = "\n".join(str(test) + "\n" + text for test, text in result.failures + result.errors)
+                    self.assertEqual(result.testsRun, 1)
+                    self.assertFalse(result.errors, "the malformed table gives an error")
+                    if case in must_fail:
+                        self.assertTrue(result.failures, "the malformed table gives no failure")
+                    self.assertFalse(address in output or "sentinel-worker" in output,
+                                     "the failure output holds the address of a table")
 
     def test_the_rule_is_main_but_for_1_sentence_that_makes_the_page_section_part_of_it(self):
         """The rule is its text on main, but for RULE_POINTER in place of main's lines 75 to 143.
 
-        Its first RULE_KEPT_LINES lines and the blank line after them are main's, byte for byte, as
+        Its first RULE_KEPT_LINES lines, the last of them blank, are main's, byte for byte, as
         RULE_KEPT_SHA256 gives them; what follows, read with each run of whitespace as 1 space, is
-        RULE_POINTER and nothing else, ended by a line feed. So every line of the rule outside the
-        replaced passages equals main, and the rule holds no copy of the section that can drift
-        from it. The rule holds neither marker, holds no more characters than on main, and its link
-        resolves to the page; every Claude Code session loads the rule at its start, so the section
-        lives in PAGE, outside .claude/ and under a name other than CLAUDE.md. A red run names line
-        counts and digests only.
+        RULE_POINTER and nothing else, ended by a line feed, and each of its lines holds text and
+        starts with no space or tab, so the pointer stays 1 paragraph with its link and is not
+        rendered as a code block. So every line of the rule outside the replaced passages equals
+        main, and the rule holds no copy of the section that can drift from it. The section that
+        the pointer makes part of the rule, render(), has the sha256 SECTION_SHA256, so a change of
+        what it states fails here until that pin changes with it. The rule holds neither marker,
+        holds no more characters than on main, and its link resolves to the page; every Claude Code
+        session loads the rule at its start, so the section lives in PAGE, outside .claude/ and
+        under a name other than CLAUDE.md. A red run names line counts and digests only.
         """
         data = (ROOT / RULE).read_bytes()
         lines = data.split(b"\n")
@@ -3134,6 +3272,11 @@ class GeneratedSection(unittest.TestCase):
                         "the rule does not end with 1 line feed")
         self.assertTrue(" ".join(rest.decode("utf-8").split()) == RULE_POINTER,
                         "what follows main's kept lines is not the pointer alone: sha256 {}".format(digest(rest)))
+        self.assertTrue(all(line.strip() and line[:1] not in (b" ", b"\t") for line in lines[RULE_KEPT_LINES:-1]),
+                        "a line of the pointer is blank or indented, so the pointer is not 1 paragraph")
+        section_digest = hashlib.sha256(render().encode("utf-8")).hexdigest()
+        self.assertTrue(section_digest == SECTION_SHA256,
+                        "the section is not the one that SECTION_SHA256 pins: sha256 {}".format(section_digest))
         text = data.decode("utf-8")
         self.assertFalse(GENERATED_START in text or GENERATED_END in text, "the rule holds a marker")
         self.assertLessEqual(len(text), RULE_MAIN_CHARACTERS)
@@ -3196,8 +3339,9 @@ class GeneratedSection(unittest.TestCase):
         The comment lines are read with each run of whitespace as 1 space, so a pointer that wraps
         is read whole. The paragraph of comment lines that holds POINTER, up to a bare # line or a
         line that is no comment, is POINTER and nothing else. Outside POINTER the comments hold
-        none of RESTATED_WORDS, in any letter case, and no text of 5 or more words of a row of a
-        table or of a claim. A restatement in other words, in another paragraph, passes.
+        none of RESTATED_WORDS, in any letter case, and no whole row of a table or whole claim of 5
+        or more words; a shorter part of a row or a claim is not searched for. A restatement in
+        other words, in another paragraph, passes.
         """
         lines = (ROOT / WORKFLOW).read_text(encoding="utf-8").split("\n")
         comments = " ".join(" ".join(line.strip()[1:].split()) for line in lines if line.strip().startswith("#"))
@@ -3235,7 +3379,11 @@ class GeneratedSection(unittest.TestCase):
         does not read, a paths line under another trigger or outside on:, a 2nd filter for a
         trigger, or a paths-ignore filter, fails the case. The reader and reaches() are first
         checked on fixed filters, among them a blank line and a comment line before an exclusion and
-        a pull_request_target trigger.
+        a pull_request_target trigger. trigger_keys() then reads every key of the 2 triggers: the
+        pull_request trigger holds its paths filter alone, and the push trigger its paths filter
+        and a branches filter of main alone, so a branches, types, or tags setting that narrows when
+        the workflow runs fails the case; no line of the workflow holds an if: key, and a step runs
+        tools/check-links.py.
         """
         self.assertTrue(reaches(["docs/**/*.md"], PAGE))
         self.assertFalse(reaches(["docs/**/*.md", "!" + PAGE], PAGE))
@@ -3259,7 +3407,16 @@ class GeneratedSection(unittest.TestCase):
                                        'jobs:\n  push:\n    paths:\n      - "a/**"\n'), 1):
             with self.subTest(fails_closed=number):
                 self.assertIsNone(paths_filters(text))
-        filters = paths_filters((ROOT / LINK_WORKFLOW).read_text(encoding="utf-8"))
+        self.assertEqual(trigger_keys('on:\n  pull_request:\n    paths:\n      - "a/**"\n  push:\n    branches:\n'
+                                      '      - main\n    paths:\n      - "a/**"\n'),
+                         {"pull_request": {"paths": ["a/**"]}, "push": {"branches": ["main"], "paths": ["a/**"]}})
+        for number, text in enumerate(('on:\n  push:\n    types: [opened]\n', 'on:\n  push:\n    - main\n',
+                                       'on:\n  push:\n    paths:\n    - "a/**"\n', 'on:\n  push:\n  push:\n',
+                                       'on: push\n'), 1):
+            with self.subTest(keys_fail_closed=number):
+                self.assertIsNone(trigger_keys(text))
+        text = (ROOT / LINK_WORKFLOW).read_text(encoding="utf-8")
+        filters = paths_filters(text)
         self.assertIsNotNone(filters, "a paths filter of the workflow holds an item that this case cannot read")
         self.assertEqual(sorted(filters or {}), ["pull_request", "push"],
                          "the workflow does not hold 1 paths filter for each of pull_request and push")
@@ -3267,6 +3424,14 @@ class GeneratedSection(unittest.TestCase):
             for rel in (PAGE, RULE):
                 with self.subTest(trigger=trigger, path=rel):
                     self.assertTrue(reaches(patterns, rel), "the filter does not reach the file")
+        keys = trigger_keys(text)
+        self.assertTrue(keys is not None and {trigger: sorted(each) for trigger, each in keys.items()}
+                        == {"pull_request": ["paths"], "push": ["branches", "paths"]}
+                        and keys["push"]["branches"] == ["main"],
+                        "a trigger of the workflow holds a setting other than its paths filter and the push branch main")
+        lines = [line.strip() for line in text.split("\n")]
+        self.assertFalse(any(re.match(r"(?:- )?if:", line) for line in lines), "the workflow holds a condition")
+        self.assertTrue("run: python3 -I tools/check-links.py" in lines, "no step runs tools/check-links.py")
 
     def test_check_runs_every_case_of_this_class(self):
         """--check runs the drift case too, so it fails where only the loaded module docstring differs.
@@ -3359,6 +3524,55 @@ def paths_filters(text):
             patterns.append(match.group(1))
         filters[trigger] = patterns
     return filters
+
+
+def trigger_keys(text):
+    """{trigger: {key: its items}} for the pull_request and push triggers of the workflow text, or None.
+
+    The triggers are the lines 1 level under the line on: at the start of a line, the keys of a
+    trigger the lines 1 level under it, each a name and a colon alone, and the items of a key the
+    lines indented further, each a dash and 1 value, quoted or not; a blank line or a comment line
+    is skipped. None, so that the case fails closed, when the workflow holds no such on: line or
+    more than 1, when a trigger or a key is named twice, or when a line under on: is none of
+    these, such as a key with its value on its own line or a list item where a key belongs.
+    """
+    def depth(line):
+        return len(line) - len(line.lstrip(" "))
+
+    lines = [line for line in text.split("\n") if line.strip() and not line.strip().startswith("#")]
+    if lines.count("on:") != 1:
+        return None
+    triggers = {}
+    levels = []
+    key = None
+    for line in lines[lines.index("on:") + 1:]:
+        level = depth(line)
+        if level == 0:
+            break
+        stripped = line.strip()
+        if not levels or level == levels[0]:
+            if not re.fullmatch(r"[a-z_]+:", stripped) or stripped[:-1] in triggers:
+                return None
+            if not levels:
+                levels.append(level)
+            trigger, key = stripped[:-1], None
+            triggers[trigger] = {}
+            continue
+        if len(levels) == 1:
+            levels.append(level)
+        if level == levels[1] and level > levels[0]:
+            if not re.fullmatch(r"[a-z_-]+:", stripped) or stripped[:-1] in triggers[trigger]:
+                return None
+            key = stripped[:-1]
+            triggers[trigger][key] = []
+        elif level > levels[1] and key is not None:
+            match = re.fullmatch(r'- "?([^"\s]+)"?', stripped)
+            if not match:
+                return None
+            triggers[trigger][key].append(match.group(1))
+        else:
+            return None
+    return {name: keys for name, keys in triggers.items() if name in ("pull_request", "push")}
 
 
 def reaches(patterns, rel):
