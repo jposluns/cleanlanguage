@@ -59,7 +59,7 @@ select_ and a word, and the 2 select variables once read, so no
 command inherits them. No workflow changes, so no CI check name
 changes.
 
-tools/test-run-all-checks.py gains 174 select-mode cases, 173 as root,
+tools/test-run-all-checks.py gains 175 select-mode cases, 174 as root,
 among them 2 runs started at once that both reach the create and a
 umask of 777 in a folder with a default ACL that holds a named user
 and a named group entry, as on a host whose temporary folders carry
@@ -70,6 +70,6 @@ records the new digest of the script in SCRIPT_SHA256.
 
 python3 -I tools/test-run-all-checks.py exits 0 and prints:
 
-    OK: 19 workflows, 87 run steps, 76 command lines in
-    tools/run_all_checks.sh, 10 behaviour cases, 174 select-mode cases,
+    OK: 19 workflows, 88 run steps, 77 command lines in
+    tools/run_all_checks.sh, 10 behaviour cases, 175 select-mode cases,
     17 reading cases

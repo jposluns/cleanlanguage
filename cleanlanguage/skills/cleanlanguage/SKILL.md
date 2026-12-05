@@ -10,7 +10,7 @@ Released: 2026-11-08
 Author: Jeff Posluns  
 Website: https://cleanlanguage.ai/  
 GitHub: https://github.com/jposluns/cleanlanguage  
-Licence: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
+Licence: Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0)
 
 Produce writing that reads as deliberate, technically competent, and written by a capable practitioner rather than generated from a generic communications template.
 
