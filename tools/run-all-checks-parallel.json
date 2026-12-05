@@ -1,0 +1,17 @@
+{
+  "exclusive": [
+    {
+      "unit": "python3 -I tools/check-release-checksum-live.py",
+      "reason": "It reads the published release over the network through gh api, so it runs alone and never adds to the load of a concurrent gh call."
+    },
+    {
+      "unit": "python3 -I tools/test-skill-version-consumers.py",
+      "reason": "It adds and removes temporary git worktrees of the shared checkout with git worktree add, which a concurrent git call in the same checkout can see."
+    },
+    {
+      "unit": "tools/release-dry-run.sh",
+      "reason": "It makes a temporary git worktree of the shared checkout, and a ref that another worktree writes while it runs can fail its proof."
+    }
+  ],
+  "serial_groups": []
+}

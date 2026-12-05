@@ -182,6 +182,7 @@ run python3 -I tools/test-shell-launch-isolation.py
 run python3 -I tools/test-tools-sys-path.py
 run python3 -I tools/test-action-pins.py
 run python3 -I tools/test-run-all-checks.py
+run python3 -I tools/test-gate-roster.py
 
 if [ "${#failed[@]}" -gt 0 ]; then
   printf '==> %s of the commands failed:\n' "${#failed[@]}"

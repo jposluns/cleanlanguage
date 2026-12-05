@@ -33,7 +33,12 @@ name: Workflow launch isolation
 # whose branches-ignore holds a pattern that excludes main and one whose push
 # trigger holds only tags-ignore; its docstring names that class as a safe
 # failure where neither a pull request nor a push to main triggers such a
-# workflow. Each of those 3 files holds its gate's scope and residuals.
+# workflow. The eighth runs tools/test-gate-roster.py, which checks that
+# tools/gate_roster.py reads from tools/run_all_checks.sh the same command
+# lines as tools/test-run-all-checks.py, that the policy in
+# tools/run-all-checks-parallel.json names only units of that roster, each
+# once, and that the weighted partition places every unit exactly once. Each
+# of those 4 files holds its gate's scope and residuals.
 #
 # This workflow carries no paths filter on purpose, as sitemap.yml explains: a
 # path-filtered required check never reports on a pull request outside its
@@ -95,3 +100,7 @@ jobs:
       - name: Check that tools/run_all_checks.sh covers the workflow run text that its test reads and fails when a command line fails
         shell: bash
         run: python3 -I tools/test-run-all-checks.py
+
+      - name: Check that the check roster reads the command lines of tools/run_all_checks.sh, that its policy names only roster units, each once, and that its partition places every unit exactly once
+        shell: bash
+        run: python3 -I tools/test-gate-roster.py
