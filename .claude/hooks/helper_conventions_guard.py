@@ -1,0 +1,507 @@
+#!/usr/bin/env python3
+r"""A Bash guard for 4 helper conventions: dispatch capture read, pristine execution, bundles Bash
+write and console diff.
+
+The check is best-effort and lexical, so it over-denies and under-denies.
+
+The case labels of tools/test-helper-conventions-guard.py are the authority for what the guard
+denies and allows; the generated section below is rendered from them.
+
+Residual classes, with the categories left open: the under-deny classes include the expansion,
+name-or-position, unlisted-word, option-spelling, script-content and non-Bash-tool under-denies; the
+over-deny classes include the capture-shaped-word, unrun-pristine-word, bundles-text, console-diff,
+textual-path and option-shaped-word over-denies; the scope-limit classes include a diff shown by a
+later command, sessions, checkouts and worker families outside this registration, in-session
+helpers, edits of the guard or its registration, untracked or user settings files, hook start, exit
+and output failures, and the hook timeout.
+
+dist/ is ignored by .gitignore, so the bundles folder exists only in a working checkout, and the
+guard matches its path as text.
+
+The suite runs in tools/run_all_checks.sh and the orchestration-registry workflow.
+
+<!-- generated from the case labels of tools/test-helper-conventions-guard.py: start -->
+
+Denied cases, by form (case number: description):
+
+Form 1, dispatch capture read:
+
+- 4: a grep of a capture file
+- 5: a grep with a quoted pattern of a second capture file
+- 6: a shell body with clustered options reads a capture file with head
+- 7: a shell body after separate option words reads a capture file with head
+- 8: a shell body with clustered options greps a capture file
+- 18: a grep of a capture file behind the stdbuf wrapper
+- 19: a grep of a capture file behind nice with an attached number
+- 20: a grep of a capture file behind nice with a dash number
+- 21: an env body with clustered options holds a cat of a capture file
+- 22: a cat of a capture file behind env with a bare dash
+- 23: capture-shaped-word over-deny: a command -v lookup of a cat word and a capture path
+- 24: a head of a capture file with a line count
+- 25: a grep reads its patterns from a capture file
+- 26: a grep with a capture file before its other operands
+- 27: capture-shaped-word over-deny: a cat of a capture file with an option cat rejects
+- 28: a grep of a capture file with an abbreviated long option
+- 29: a grep with an expanded pattern of a capture file
+- 30: a head with an expanded count of a capture file
+- 31: a cat of a capture file inside a process substitution
+- 32: a cat of a capture path with a doubled slash and a dot segment
+- 33: a grep of a capture file whose name holds an expansion
+- 34: a cat of capture files named by a glob
+- 50: capture-shaped-word over-deny: a feed from a capture path with an expansion
+- 85: capture-shaped-word over-deny: a find for capture names piped into a count
+- 86: capture-shaped-word over-deny: a count of a capture file name in notes
+- 122: a grep of a capture file that does not exist
+- 127: capture-shaped-word over-deny: a capture read in a here-document body
+- 228: a cat of a capture file through an input redirect, piped into grep
+- 229: a feed joined by a separator to a cat of a capture file
+- 230: capture-shaped-word over-deny: a feed from a capture path that holds a quote
+
+Form 2, pristine execution:
+
+- 1: an interpreter with option words runs a script on a pristine path
+- 9: a shell body with clustered options runs a pristine script
+- 10: a login shell body runs a pristine script with an interpreter
+- 11: a zsh body with clustered options runs a pristine script
+- 35: an interpreter with a clustered value option and its value runs a pristine script
+- 36: an interpreter with a value option and its value runs a pristine script
+- 37: a shell with a plus option word runs a pristine script
+- 38: a shell with a plus option and its value runs a pristine script
+- 39: an interpreter runs a pristine path whose file name is an expansion
+- 40: a pristine script by a relative path as the command word
+- 87: unrun-pristine-word over-deny: a shell syntax check of a pristine script
+- 123: an interpreter runs a pristine script that does not exist
+- 130: a shell with a plus option word with an expansion runs a pristine script
+- 154: unrun-pristine-word over-deny: an interpreter body copies a pristine file out
+- 155: unrun-pristine-word over-deny: a grep pattern with a separator and a pristine path
+- 156: unrun-pristine-word over-deny: an echo of a parenthesized pristine path
+- 157: unrun-pristine-word over-deny: a count grep for a quoted pristine path
+- 162: unrun-pristine-word over-deny: a node require of a pristine path read as a package name
+- 163: an interpreter runs a script in a pristine folder below another folder
+- 169: unrun-pristine-word over-deny: a pristine path taken as the value of a -W option
+- 170: unrun-pristine-word over-deny: -W takes -W as its value, so x runs with a pristine argument
+- 179: an interpreter runs a script in a pristine folder below an assignment-shaped folder
+- 182: unrun-pristine-word over-deny: a pristine script in a branch that does not run
+- 183: unrun-pristine-word over-deny: a pristine script in a function body
+- 184: unrun-pristine-word over-deny: a pristine path in an array assignment
+- 185: unrun-pristine-word over-deny: a pristine word in an arithmetic expansion
+- 186: unrun-pristine-word over-deny: a pristine script in a comment
+- 187: unrun-pristine-word over-deny: a pristine script after a non-assignment
+- 188: textual-path over-deny: a path that leaves pristine by a parent step
+- 190: option-shaped-word over-deny: a plus-signed assignment-shaped path
+- 191: option-shaped-word over-deny: a dash-signed assignment-shaped command word
+- 192: option-shaped-word over-deny: an option-shaped name with U+00BC
+- 193: unrun-pristine-word over-deny: a quoted pristine path after a space
+- 194: unrun-pristine-word over-deny: a quoted pristine path after a dot slash
+- 200: option-shaped-word over-deny: a shell body with a dot slash option path
+
+Form 3, bundles Bash write:
+
+- 3: an interpreter body writes a bundles file with a write token
+- 14: a shell body redirects output into the bundles folder
+- 15: an interpreter with a clustered body option writes a bundles file
+- 16: a perl body opens a bundles file for writing
+- 17: an awk program prints into a bundles file
+- 46: a redirect into a bundles file whose name holds an expansion
+- 47: a tee that appends to a bundles file
+- 48: an in-place sed edit of a bundles file
+- 90: bundles-text over-deny: a grep of a bundles file for a write token, then python3 -V
+- 91: bundles-text over-deny: a quoted redirect into a bundles path in an echo
+- 117: a diff redirected into a bundles file
+- 124: a redirect into a bundles file that does not exist
+- 142: bundles-text over-deny: a perl read of a bundles file, an option with i
+- 143: bundles-text over-deny: a case-blind grep of the bundles folder for perl
+- 164: bundles-text over-deny: a grep of a bundles file for the word tee
+- 165: bundles-text over-deny: an echo of awk, a write token and a bundles path
+- 201: a redirect into a bundles path with a doubled slash
+- 226: a redirect and a tab before a bundles path
+- 241: bundles-text over-deny: a perl -i option with U+00E9 and a bundles file as its program
+- 242: an echo with an output redirect, written with no space on either side, into a bundles file
+- 243: a clobber redirect with a space before a bundles path
+
+Form 4, console diff:
+
+- 2: a unified diff of 2 files with no redirect
+- 12: a shell body with clustered options runs a console diff
+- 13: a login shell body runs a console diff
+- 41: a console diff of 2 process substitutions
+- 42: a console diff of a pristine file and a work file named by expansions
+- 43: a console diff of 2 files named by expansions
+- 44: a diff piped into a pager
+- 45: a diff behind the timeout wrapper with a duration
+- 88: console-diff over-deny: a diff piped into a line count
+- 89: a diff that an exemption allows, then a console diff in a later segment
+- 103: a diff with stderr joined to stdout
+- 104: a diff with only stderr redirected to a file
+- 105: a diff in the background
+- 106: a diff redirected to standard output in the dev folder
+- 107: a diff redirected with no space to standard output in the dev folder
+- 108: a diff redirected to a quoted standard output path
+- 109: a diff redirected with the clobber redirect to standard output
+- 110: a diff appended to standard output
+- 111: a diff redirected through descriptor 1 to the terminal
+- 112: a diff redirected with the both-streams redirect to stderr
+- 113: a diff appended with the both-streams append to stderr
+- 114: console-diff over-deny: a diff redirected to the null device
+- 115: a diff redirected to its own standard output in the proc folder
+- 119: a standalone diff of 2 files in a folder
+- 120: a standalone diff of a glob of files and a file
+- 125: a console diff of the null device with itself
+- 139: console-diff over-deny: a quoted diff phrase in a count grep
+- 171: a long run of value options, then a console diff, in the time bound
+- 172: console-diff over-deny: a brief diff with a long q cluster and a digit, in the time bound
+- 175: console-diff over-deny: a run of redirect signs that bash rejects, in the time bound
+- 176: console-diff over-deny: a grep pattern with a separator and a diff phrase
+- 181: console-diff over-deny: a diff with both stdout and stderr redirected to a file
+- 189: textual-path over-deny: a diff to a dev path that leaves dev by a parent step
+- 196: console-diff over-deny: a quoted diff phrase after spaces in a count grep
+- 197: console-diff over-deny: a diff behind env in a branch that does not run
+- 198: console-diff over-deny: a diff to the null device by a doubled slash
+- 199: console-diff over-deny: a diff to the null device by a dot segment
+- 213: console-diff over-deny: a diff option with U+00E9 before q, which diff rejects
+- 214: console-diff over-deny: a diff option with U+00E9 after q, which diff rejects
+- 225: console-diff over-deny: a command word with U+00E9 before its =, so no diff runs
+- 232: a console diff of a file whose name holds U+00A0 before -q
+- 233: a console diff of a file whose name holds U+3000 before -q
+- 234: a console diff of a file whose name holds U+000B before -q
+- 235: a console diff of a file named a, a Python whitespace but space, tab or newline, then -q
+
+Payload and length-bound denies:
+
+- 131: a payload that is not JSON
+- 132: a payload that is a JSON array
+- 133: a payload whose tool name is a number
+- 134: a Bash payload with no command
+- 236: a Bash payload that holds a bare NaN
+- 237: a Bash payload that holds a bare Infinity
+- 238: a Bash payload that holds a bare negative Infinity
+- 245: a command text 1 character over the length bound
+
+Known residuals, the cases labelled KNOWN_RESIDUAL (case number: description):
+
+- 92: expansion under-deny: a grep of a capture file named only by an expansion
+- 93: expansion under-deny: an interpreter runs a pristine script by an expansion
+- 94: name-or-position under-deny: a cat of a dispatch- file whose name has no .out
+- 95: name-or-position under-deny: an interpreter runs a pristine module
+- 96: unlisted-word under-deny: a copy into the bundles folder
+- 97: option-spelling under-deny: a diff behind timeout with a valued option
+- 128: unlisted-word under-deny: a tail of a capture file from its first line
+- 129: unlisted-word under-deny: a tail of a capture file
+- 135: non-Bash-tool under-deny: a Read call on a capture file
+- 140: name-or-position under-deny: a script by a relative name after cd
+- 141: name-or-position under-deny: a bundles write by a relative path after cd
+- 144: option-spelling under-deny: a diff behind timeout with its verbose option
+- 145: option-spelling under-deny: a diff behind env with its verbose option
+- 146: option-spelling under-deny: a diff with a redirect sign in a quoted operand
+- 147: option-spelling under-deny: a diff with descriptor 0 redirected to a file
+- 148: option-spelling under-deny: a diff with descriptor 10 redirected to a file
+- 149: option-spelling under-deny: a diff redirected into a process substitution
+- 150: option-spelling under-deny: a diff with a read-write redirect
+- 151: option-spelling under-deny: a diff with a named descriptor redirect
+- 152: option-spelling under-deny: a diff with an escaped redirect sign
+- 153: option-spelling under-deny: a diff with a brief option in a quoted operand
+- 166: expansion under-deny: a diff whose command word is escaped
+- 167: expansion under-deny: a diff whose command word is quoted
+- 168: expansion under-deny: a grep of a capture file with a quoted name part
+- 239: option-spelling under-deny: a diff to a file, then stdout joined to stderr
+- 240: name-or-position under-deny: a diff word joined to an input redirect
+- 246: scope limit: a diff saved to a file, then printed by a second command
+- 247: scope limit: an in-place sed edit of the guard file
+- 248: scope limit: a redirect that replaces the settings file
+- 249: unlisted-word under-deny: an unlisted interpreter runs a pristine script
+- 250: unlisted-word under-deny: a diff behind an unlisted wrapper
+- 251: unlisted-word under-deny: an interpreter renames a file into bundles
+- 252: script-content under-deny: a shell runs a work script whose actions the text does not show
+- 253: scope limit: a redirect that replaces an untracked settings file
+
+<!-- generated from the case labels: end -->
+"""
+import json
+import re
+import sys
+
+CAP = r"dispatch-[^ \t\n'\"/;|&<>()]*(?:\.out\b|\*)"
+READER = r"(?<![\w.-])(?:grep|cat|head|sed|awk|less)(?![\w.-])"
+FEEDWORD = r"[^ \t\n;&|<>()`$'\"\\]+"
+FEED = re.compile(r"^[ \t\n]*tail -n \+2 (" + FEEDWORD + r") \| (.*)$", re.S)
+INTERP = r"(?<![\w.-])(?:python[0-9.]*|bash|sh|dash|zsh|ksh|perl|ruby|node|source)(?![\w.-])"
+VOPT = r"[-+][A-Za-z]*[WXoO](?![^ \t\n])"
+OPTS = (r"(?:[ \t\n]+(?:" + VOPT + r"(?:[ \t\n]+(?![-+][^ \t\n])[^ \t\n]+)?|(?!" + VOPT
+        + r")[-+][^ \t\n]+))*")
+PWORD = r"['\"]?(?:[-+][-\w]*=|[^ \t\n'\"]*/)?pristine/[^ \t\n'\"]*"
+BODY = r"[ \t\n]-(?=[A-Za-z]*[cS])[A-Za-z]*[ \t\n]+['\"][ \t\n]*"
+BUN = r"edit-scripts/bundles/"
+INPLACE = r"[ \t\n](?:-[A-Za-z]*i[^ \t\n]*|--in-place[^ \t\n]*)(?:[ \t\n]|$)"
+WRITE = (r"(?:write_text|write_bytes|(?<![\w.])open[ \t\n]*\(|\.write[ \t\n]*\(|shutil\.|copyfile"
+         r"|printf?[ \t\n]*>)")
+WRAP = (r"(?:(?:env|nice|nohup|stdbuf|timeout|command|time|exec|xargs|sudo)"
+        r"(?:[ \t\n]+(?:-[^ \t\n]+|[0-9][\w.]*|\w+=[^ \t\n]*))*[ \t\n]+)")
+DIFFSTART = re.compile(
+    r"(?:^[ \t\n]*|" + BODY + r")(?:\w+=[^ \t\n]*[ \t\n]+)*" + WRAP
+    + r"*(?:[^ \t\n]*/)?diff(?:[ \t\n]|$)")
+DIFFOPT = re.compile(
+    r"[ \t\n]-(?=[A-Za-z]*q)[A-Za-z]*(?:[ \t\n]|$)|[ \t\n]--br\w*|[ \t\n]--help"
+    r"|[ \t\n]--version|[ \t\n]-v(?:[ \t\n]|$)")
+BUNREDIR = r">{1,2}\|?[ \t\n]*['\"]?[^ \t\n'\"]*" + BUN
+CAPRUN = re.compile(r"[^ \t\n'\"/;|&<>()]+")
+CAPTAIL = re.compile(r"\.out\b|\*")
+WORD = re.compile(r"[^ \t\n]+")
+BUNRUN = re.compile(r"[^ \t\n'\"]+")
+RUN = re.compile(r"[ \t\n'\"|>]+")
+DEVPROC = re.compile(r"/(?:dev|proc)(?:/|['\" \t\n]|$)")
+SPLIT = r"\|\||&&|(?<![>&])&(?![>&])|(?<!>)\||[;\n(`]|\$\("
+SLASHES = r"/+"
+DOTSLASHES = r"/(?:\./)+"
+OPTWORD = r"[-+][^ \t\n]+"
+HEADPWORD = r"[ \t\n]*(?:\w+=[^ \t\n]*[ \t\n]+)*(?!\w+=)" + PWORD
+BODYPWORD = BODY + r"(?:\./)?" + PWORD
+TEE = r"(?<![\w.-])(?:tee)(?![\w.-])"
+SEDPERL = r"(?<![\w.-])(?:sed|perl)(?![\w.-])"
+AWK = r"(?<![\w.-])(?:awk)(?![\w.-])"
+SPACECHAR = re.compile(r"[ \t\n]")
+QUOTECHAR = re.compile(r"['\"]")
+NOREDIR = re.compile(r"[2-9&>]")
+GTCHAR = re.compile(r">")
+AMPCHAR = re.compile(r"&")
+PIPECHAR = re.compile(r"\|")
+MAX_COMMAND = 1000000
+
+V1_REASON = (
+    "Helper convention BLOCKED (dispatch capture read): this command was denied as a dispatch "
+    "capture read, under the dispatch capture read convention, 1 of the 4 helper conventions that "
+    "this guard checks. Use the existing example instead: tail -n +2 "
+    "/opt/cleanlanguage/tmp/dispatch-xyz.out | grep -n PATTERN. For the denied cases and the "
+    "known residuals, see the generated list in the module docstring of "
+    ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md.")
+V1_BANNER = (
+    "Repository guard: denied a command as a dispatch capture read, under the dispatch capture "
+    "read helper convention. Use the existing example instead: tail -n +2 "
+    "/opt/cleanlanguage/tmp/dispatch-xyz.out | grep -n PATTERN. See the generated list in the "
+    "module docstring of .claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, "
+    "for the denied cases.")
+V2_REASON = (
+    "Helper convention BLOCKED (pristine execution): this command was denied as a pristine "
+    "execution, under the pristine execution convention, 1 of the 4 helper conventions that this "
+    "guard checks. Use the existing example instead: cp pristine/p.py work/p.py && python3 "
+    "work/p.py. For the denied cases and the known residuals, see the generated list in the "
+    "module docstring of .claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md.")
+V2_BANNER = (
+    "Repository guard: denied a command as a pristine execution, under the pristine execution "
+    "helper convention. Use the existing example instead: cp pristine/p.py work/p.py && python3 "
+    "work/p.py. See the generated list in the module docstring of "
+    ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, for the denied "
+    "cases.")
+V3_REASON = (
+    "Helper convention BLOCKED (bundles Bash write): this command was denied as a bundles Bash "
+    "write, under the bundles Bash write convention, 1 of the 4 helper conventions that this "
+    "guard checks. Use the existing example instead: a Write call with file_path "
+    "dist/edit-scripts/bundles/x.md. For the denied cases and the known residuals, see the "
+    "generated list in the module docstring of .claude/hooks/helper_conventions_guard.py, also "
+    "held in .aiqt/config.md.")
+V3_BANNER = (
+    "Repository guard: denied a command as a bundles Bash write, under the bundles Bash write "
+    "helper convention. Use the existing example instead: a Write call with file_path "
+    "dist/edit-scripts/bundles/x.md. See the generated list in the module docstring of "
+    ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, for the denied "
+    "cases.")
+V4_REASON = (
+    "Helper convention BLOCKED (console diff): this command was denied as a console diff, under "
+    "the console diff convention, 1 of the 4 helper conventions that this guard checks; the rule "
+    "in .claude/rules/aiqt/10-TRUST-no-console-diff-dumps.md asks that the full detail of a "
+    "change go through a channel such as a file rather than into the primary response. Use "
+    "the existing example instead: diff -u a b > ab.diff. For the denied cases and the known "
+    "residuals, see the generated list in the module docstring of "
+    ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md.")
+V4_BANNER = (
+    "Repository guard: denied a command as a console diff, under the console diff helper "
+    "convention. Use the existing example instead: diff -u a b > ab.diff. See the generated list "
+    "in the module docstring of .claude/hooks/helper_conventions_guard.py, also held in "
+    ".aiqt/config.md, for the denied cases.")
+
+
+def deny(reason, banner):
+    """The hook output object of a deny, built from its reason and banner."""
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                   "permissionDecision": "deny",
+                                   "permissionDecisionReason": reason},
+            "systemMessage": banner}
+
+
+def deny_cause(cause):
+    return deny("Helper conventions guard BLOCKED: {}. Fix the hook payload or the registration "
+                "and re-issue the call.".format(cause),
+                "Repository guard: the helper conventions guard could not verify this call: "
+                "{}.".format(cause))
+
+
+VERDICTS = {
+    "V1": deny(V1_REASON, V1_BANNER),
+    "V2": deny(V2_REASON, V2_BANNER),
+    "V3": deny(V3_REASON, V3_BANNER),
+    "V4": deny(V4_REASON, V4_BANNER),
+}
+
+
+def normalize(command):
+    """The command text in the normal form that the form checks read."""
+    return re.sub(DOTSLASHES, "/", re.sub(SLASHES, "/", command))
+
+
+def segments(m):
+    """The lexical segments of the normalized text, for the form checks."""
+    return re.split(SPLIT, m)
+
+
+def redirect_exempts(t):
+    """The redirect test of the form 4 exemption, for exempt()."""
+    end = list(range(len(t) + 1))
+    for r in RUN.finditer(t):
+        for i in range(r.start(), r.end()):
+            end[i] = r.end()
+    for p in range(len(t)):
+        if GTCHAR.match(t, p) and (p == 0 or not NOREDIR.match(t, p - 1)):
+            start = p
+        elif AMPCHAR.match(t, p) and GTCHAR.match(t, p + 1):
+            start = p + 1
+        else:
+            continue
+        for e in (start + 1, start + 2):
+            if not GTCHAR.match(t, e - 1) or AMPCHAR.match(t, e):
+                continue
+            if not DEVPROC.match(t, end[e]):
+                return True
+    return False
+
+
+def exempt(t):
+    """The exemption test of form 4."""
+    return bool(DIFFOPT.search(t)) or redirect_exempts(t)
+
+
+def has_cap(t):
+    """The single-pass capture word test of form 1."""
+    for r in CAPRUN.finditer(t):
+        i = t.find("dispatch-", r.start(), r.end())
+        if i >= 0 and CAPTAIL.search(t, i + len("dispatch-"), r.end()):
+            return True
+    return False
+
+
+def interp_pword(m):
+    """The single-pass interpreter test of form 2."""
+    words = [(w.start(), w.group()) for w in WORD.finditer(m)]
+    ends = {start + len(word): k for k, (start, word) in enumerate(words)}
+    todo = [ends[i.end()] + 1 for i in re.finditer(INTERP, m) if i.end() in ends]
+    seen = set()
+    while todo:
+        j = todo.pop()
+        if j >= len(words) or j in seen:
+            continue
+        seen.add(j)
+        start, word = words[j]
+        if re.match(PWORD, m[start:start + len(word)]):
+            return True
+        if re.fullmatch(VOPT, word):
+            todo.append(j + 1)
+            if j + 1 < len(words) and not re.fullmatch(OPTWORD, words[j + 1][1]):
+                todo.append(j + 2)
+        elif re.fullmatch(OPTWORD, word):
+            todo.append(j + 1)
+    return False
+
+
+def bundles_redirect(m):
+    """The single-pass redirect test of form 3."""
+    for r in BUNRUN.finditer(m):
+        last = m.rfind(BUN, r.start(), r.end())
+        if last < 0:
+            continue
+        if GTCHAR.search(m, r.start(), last):
+            return True
+        k = r.start()
+        if k and QUOTECHAR.match(m, k - 1):
+            k -= 1
+        while k and SPACECHAR.match(m, k - 1):
+            k -= 1
+        if k and PIPECHAR.match(m, k - 1):
+            k -= 1
+        if k and GTCHAR.match(m, k - 1):
+            return True
+    return False
+
+
+def form(command):
+    """The VERDICTS key for the command text, or None."""
+    m = normalize(command)
+    # Form 1, dispatch capture read.
+    if has_cap(m) and re.search(READER, m):
+        f = FEED.match(m)
+        if not (f and f.group(1).startswith("/opt/cleanlanguage/tmp/")
+                and re.fullmatch(CAP, f.group(1).split("/")[-1])
+                and not has_cap(f.group(2))):
+            return "V1"
+    # Form 2, pristine execution.
+    if interp_pword(m):
+        return "V2"
+    for s in segments(m):
+        if re.match(HEADPWORD, s) or re.search(BODYPWORD, s):
+            return "V2"
+    # Form 3, bundles Bash write.
+    if bundles_redirect(m):
+        return "V3"
+    for s in segments(m):
+        if re.search(TEE, s) and BUN in s:
+            return "V3"
+        if (re.search(SEDPERL, s) and BUN in s
+                and re.search(INPLACE, s)):
+            return "V3"
+    if ((re.search(INTERP, m) or re.search(AWK, m))
+            and BUN in m and re.search(WRITE, m)):
+        return "V3"
+    # Form 4, console diff.
+    for s in segments(m):
+        d = DIFFSTART.search(s)
+        if d and not exempt(s[d.start():]):
+            return "V4"
+    return None
+
+
+def decide(payload):
+    """The verdict for 1 parsed payload."""
+    if not isinstance(payload, dict):
+        return deny_cause("malformed hook payload: not a JSON object")
+    tool = payload.get("tool_name")
+    if not isinstance(tool, str):
+        return deny_cause('malformed hook payload: no string "tool_name"')
+    if tool != "Bash":
+        return None
+    tool_input = payload.get("tool_input")
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if not isinstance(command, str):
+        return deny_cause('malformed hook payload: no string "command" in "tool_input"')
+    if len(command) > MAX_COMMAND:
+        return deny_cause("command text longer than {} characters".format(MAX_COMMAND))
+    found = form(command)
+    return VERDICTS[found] if found else None
+
+
+def no_constant(name):
+    """The parse_constant hook of the payload parse."""
+    raise ValueError("not JSON: {}".format(name))
+
+
+def main(argv):
+    try:
+        if argv:
+            raise ValueError("unknown argument {!r}".format(argv[0]))
+        payload = json.loads(sys.stdin.buffer.read().decode("utf-8"), parse_constant=no_constant)
+        verdict = decide(payload)
+    except Exception as exc:  # an internal error of the guard
+        verdict = deny_cause("guard internal error: {}".format(type(exc).__name__))
+    if verdict is not None:
+        sys.stdout.write(json.dumps(verdict) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
