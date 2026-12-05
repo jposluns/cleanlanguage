@@ -3279,8 +3279,8 @@ PIN_VERSION = "9.8.7"
 PIN_CHECKSUM = "0123456789abcdef" * 4
 PIN_DATE = "2000-01-02"
 VERIFY_PAGE_PIN = {
-    "placeholder": "be8649475d2b70681e9640c5ac00faab4e03b48e3437af1b7ed2c728b0868808",
-    "published": "d1d2764af5b8b524877203bf59b8fb31cde64c7f17a4d5864eee249ee268c055",
+    "placeholder": "0a62b74dcacd63bf36048eb36ba0ad7a11d0551d3d460a027dacf547f431e948",
+    "published": "4a6dd9a71c831b0e4902ffb95d4232b9868c2f03971480e5d06f32eab2078435",
 }
 SITE_CSS_PIN = None
 PIN_PROCEDURE = ("if the change is intended, follow the update procedure at VERIFY_PAGE_PIN in tools/test-build-site.py: "
@@ -3536,7 +3536,7 @@ def check_committed_render(failures: list[str]) -> int:
     return len(cases)
 
 
-# The footer signature of baseline 1.16.0 and the licence page in the owner's form, which departs from baseline 1.16.0
+# The footer signature of baseline 1.17.0 and the licence page in the owner's form, which departs from baseline 1.17.0
 # section 7.16, as check_licence_page_and_signature reads them.
 # The generator holds the signature as 3 whole literals. LICENCE_SIGNATURE holds the second of them whole, then the
 # third, less its closing </a></div> tags, split into 3 adjacent literals around the at sign; it leaves out the
@@ -3582,8 +3582,8 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
 
 
 def check_licence_page_and_signature(failures: list[str]) -> int:
-    """The footer signature of baseline 1.16.0 and the licence page in the owner's form, which departs from baseline
-    1.16.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
+    """The footer signature of baseline 1.17.0 and the licence page in the owner's form, which departs from baseline
+    1.17.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
     page's signature tile carries the lower-case visible text of the reference markup, with its spans and aria-label;
     license/index.html holds the owner's callout sentence and the clause that excepts the shared site template, and
     holds none of LICENCE_ABSENT. Each of 6 flips, made in a fresh scratch root and rebuilt before the assertions, must
