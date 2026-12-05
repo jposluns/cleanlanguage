@@ -28,12 +28,41 @@
 # --version reports another version, and otherwise runs the 3 validations of
 # that job, the staged skills directory included.
 #
+# Select mode. With RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS both set,
+# each to an absolute path, the script runs only the run lines that the select
+# file names, and records what it reached and ran in the status file. Each line
+# of the select file is the text after "run " of 1 run line of this script, and
+# ends in a line feed; an empty file selects no run line. Before it runs any
+# command, the script refuses with exit 2, and writes no status record, when
+# only 1 of the 2 variables is set, when either is not an absolute path, when
+# it reads no run line from its own file, as when bash reads the script from
+# its standard input, when the select file is not a regular file or cannot be
+# read, when it holds a NUL byte, a line that repeats an earlier one or a last
+# line that ends in no line feed, when a line of it, an empty line included, is
+# no run line of this script, and when it cannot write the status file. An
+# unknown line is an error, never a skip. Otherwise it writes the status file
+# anew, 1 record per line and its fields separated by tabs: first
+# "mode select-v1"; then "seen CMD" for each run line it reaches, in order,
+# selected or not; and after each selected command "result CMD RC SECONDS",
+# where RC is the exit status and SECONDS the time the command took. That time
+# comes from EPOCHREALTIME, to 6 decimals; where bash lacks it, or it runs
+# backwards, the time comes from SECONDS, in whole seconds and never below 0.
+# A run line that is not selected prints nothing and runs nothing. Select mode
+# uses bash builtins only and puts no pipe on a command. It exits 3 when every
+# selected command passed, so that a selected run never reads as the full pass
+# of exit 0, and it exits 1, naming what failed, when a selected command failed,
+# when a selected line was never run, or when a status record could not be
+# written. With neither variable set, the script runs every run line, as
+# described above.
+#
 # tools/test-run-all-checks.py fails when a run text that it reads is neither a
 # command line here nor one of its listed exceptions, when a command line here
 # is not such a run text, or when the sha256 of this script is not the one it
 # records, so a change here records the new digest there.
 #
-# Residual: the script runs all of its commands whatever a change touches, and
+# Residual: the script runs all of its commands whatever a change touches, or in
+# select mode those that the select file names, which nothing here derives from
+# a change, so a select file that leaves out an affected command passes; and
 # it needs what CI provides, including the pinned CLI, PyYAML, the full git
 # history, and network access with gh signed in for the live release checksum
 # check, whose step in CI takes GH_TOKEN from the workflow. Each run text runs
@@ -43,13 +72,181 @@
 # write temporary files or temporary git worktrees, as in CI.
 set -uo pipefail
 
+# The state of select mode that is read before select mode sets it, set here so
+# that no variable of the environment presets it.
+select_mode=0
+status_broken=0
+roster=()
+chosen=()
+ran=()
+
+# refuse MESSAGE: report a select-mode setting that the script refuses.
+refuse() {
+  printf 'run_all_checks: select mode refused: %s\n' "$1" >&2
+}
+
+# select_setup SCRIPT: read the run lines of SCRIPT and the select file, refuse
+# a malformed or unknown line of it, and write the mode record.
+select_setup() {
+  local line entry known shown count=0
+  if [ -z "${RUN_ALL_CHECKS_SELECT+x}" ] || [ -z "${RUN_ALL_CHECKS_STATUS+x}" ]; then
+    refuse "it needs both RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS"
+    return 1
+  fi
+  select_file=$RUN_ALL_CHECKS_SELECT
+  status_file=$RUN_ALL_CHECKS_STATUS
+  case $select_file in
+    /*) ;;
+    *) refuse "RUN_ALL_CHECKS_SELECT is not an absolute path"; return 1 ;;
+  esac
+  case $status_file in
+    /*) ;;
+    *) refuse "RUN_ALL_CHECKS_STATUS is not an absolute path"; return 1 ;;
+  esac
+  while IFS= read -r line || [ -n "$line" ]; do
+    case $line in
+      "run "?*) roster+=("${line#run }") ;;
+    esac
+  done < "$1"
+  if [ "${#roster[@]}" -eq 0 ]; then
+    refuse "it read no run line from this script's own file"
+    return 1
+  fi
+  if [ ! -f "$select_file" ]; then
+    refuse "the select file is not a regular file"
+    return 1
+  fi
+  if IFS= read -r -d '' line < "$select_file"; then
+    refuse "the select file holds a NUL byte"
+    return 1
+  fi
+  while IFS= read -r line; do
+    count=$((count + 1))
+    printf -v shown '%q' "$line"
+    for entry in ${chosen[@]+"${chosen[@]}"}; do
+      if [ "$entry" = "$line" ]; then
+        refuse "line ${count} of the select file repeats an earlier line: ${shown}"
+        return 1
+      fi
+    done
+    known=0
+    for entry in "${roster[@]}"; do
+      if [ "$entry" = "$line" ]; then
+        known=1
+        break
+      fi
+    done
+    if [ "$known" -eq 0 ]; then
+      refuse "line ${count} of the select file is no run line of this script: ${shown}"
+      return 1
+    fi
+    chosen+=("$line")
+  done < "$select_file" || {
+    refuse "the select file cannot be read"
+    return 1
+  }
+  if [ -n "$line" ]; then
+    refuse "the last line of the select file ends in no line feed"
+    return 1
+  fi
+  if ! printf 'mode\tselect-v1\n' > "$status_file"; then
+    refuse "it cannot write the status file"
+    return 1
+  fi
+}
+
+# record FIELD...: append 1 status record, its fields separated by tabs, and
+# note a record that could not be written.
+record() {
+  local IFS=$'\t'
+  printf '%s\n' "$*" >> "$status_file" || status_broken=1
+}
+
+# clock: set clock_us to EPOCHREALTIME in microseconds, or to nothing where bash
+# lacks it or it has another form, and clock_s to SECONDS.
+clock() {
+  local form='^([0-9]+)[.,]([0-9]{6})$'
+  clock_s=${SECONDS-0}
+  clock_us=
+  if [[ ${EPOCHREALTIME-} =~ $form ]]; then
+    clock_us=$((10#${BASH_REMATCH[1]} * 1000000 + 10#${BASH_REMATCH[2]}))
+  fi
+}
+
+# run_selected COMMAND...: record that select mode reached the run line, and
+# run the command, unpiped, only when the select file names it, recording its
+# result and its time.
+run_selected() {
+  local name="$*" entry start_us start_s status seconds
+  record seen "$name"
+  for entry in ${chosen[@]+"${chosen[@]}"}; do
+    if [ "$entry" = "$name" ]; then
+      printf '==> %s\n' "$name"
+      clock
+      start_us=$clock_us
+      start_s=$clock_s
+      "$@"
+      status=$?
+      clock
+      if [ -n "$start_us" ] && [ -n "$clock_us" ] && [ "$clock_us" -ge "$start_us" ]; then
+        printf -v seconds '%d.%06d' $(((clock_us - start_us) / 1000000)) $(((clock_us - start_us) % 1000000))
+      else
+        seconds=$((clock_s - start_s))
+        if [ "$seconds" -lt 0 ]; then
+          seconds=0
+        fi
+      fi
+      ran+=("$name")
+      record result "$name" "$status" "$seconds"
+      if [ "$status" -ne 0 ]; then
+        printf '==> exit %s: %s\n' "$status" "$name"
+        failed+=("$name (exit $status)")
+      fi
+      return 0
+    fi
+  done
+}
+
+# select_finish: count as failed each selected line that never ran, and the
+# status file when a record could not be written to it.
+select_finish() {
+  local entry item found
+  for entry in ${chosen[@]+"${chosen[@]}"}; do
+    found=0
+    for item in ${ran[@]+"${ran[@]}"}; do
+      if [ "$item" = "$entry" ]; then
+        found=1
+        break
+      fi
+    done
+    if [ "$found" -eq 0 ]; then
+      printf '==> never run: %s\n' "$entry"
+      failed+=("$entry (selected, never run)")
+    fi
+  done
+  if [ "$status_broken" -ne 0 ]; then
+    printf '==> a record could not be written to the status file\n'
+    failed+=("the status file ${status_file} (a record could not be written)")
+  fi
+}
+
+if [ -n "${RUN_ALL_CHECKS_SELECT+x}" ] || [ -n "${RUN_ALL_CHECKS_STATUS+x}" ]; then
+  select_mode=1
+  select_setup "$0" || exit 2
+fi
+
 unset CDPATH
 cd "$(dirname "$0")/.." || exit 1
 
 failed=()
 
-# run COMMAND...: print the command, run it unpiped, and record a nonzero exit.
+# run COMMAND...: print the command, run it unpiped, and record a nonzero exit;
+# in select mode, hand the command to run_selected.
 run() {
+  if [ "$select_mode" -eq 1 ]; then
+    run_selected "$@"
+    return 0
+  fi
   printf '==> %s\n' "$*"
   "$@"
   local status=$?
@@ -183,10 +380,17 @@ run python3 -I tools/test-tools-sys-path.py
 run python3 -I tools/test-action-pins.py
 run python3 -I tools/test-run-all-checks.py
 
+if [ "$select_mode" -eq 1 ]; then
+  select_finish
+fi
 if [ "${#failed[@]}" -gt 0 ]; then
   printf '==> %s of the commands failed:\n' "${#failed[@]}"
   printf '  %s\n' "${failed[@]}"
   exit 1
+fi
+if [ "$select_mode" -eq 1 ]; then
+  printf '==> every selected command passed\n'
+  exit 3
 fi
 printf '==> every command passed\n'
 exit 0
