@@ -65,7 +65,9 @@ What it updates
   window) and no ``--plugin-checksum``, a committed ``SHA256SUMS`` that names
   ``--version`` or a later version is refused (exit 2) before any write, in
   ``--check`` mode as in a write: check 9 and the live gate hold the hosted
-  version below the SKILL.md version in that window. In that window the
+  version below the SKILL.md version in that window; a committed version
+  with a component of more digits than ``int()`` reads cannot be shown below,
+  so it is refused there too (version_key). In that window the
   hosted plugin zip and ``SHA256SUMS`` are bound only to each other and to
   that bound: no gate binds them to a published release, since no gh call
   is made.
@@ -90,12 +92,20 @@ the SHA-256 of ``cleanlanguage-plugin-<version>.zip``, is validated as
 ``--checksum`` is; it is refused (exit 2) while ``--checksum`` is the zero
 placeholder, since the plugin side keeps the previously hosted version until
 the release is published, and when the hosted plugin zip for the version is
-missing, is not a regular file, or hashes to another value. A committed
+missing, is not a regular file, or hashes to another value. Without
+``--plugin-checksum`` the run keeps the committed ``SHA256SUMS``, and the
+plugin zip it names is held to its plugin line: a zip there that is a
+regular file and hashes to another value is refused (exit 2), in
+``--check`` mode as in a write, before any write. A committed
 ``site/downloads/SHA256SUMS`` that cannot be read or is not 2 well-formed
 lines naming 1 version is refused (exit 2), with ``--plugin-checksum`` as
-without it, and so is a ``site/_headers`` that holds a carriage return or
-is not in the layout the writer keeps (blocks separated by 1 blank line,
-ending with 1 LF). Before any write, in ``--check`` mode as in a write, the
+without it, and so is a ``site/_headers`` that holds a carriage return,
+that is not in the layout the writer keeps (blocks separated by 1 blank
+line, ending with 1 LF), or that holds a block a header line opens (an
+indented line that is not a comment, before any URL pattern of its block,
+such as a header line of a rule after a blank line inside it); each of
+these is refused with the writer's own message, naming the line where it has
+one, before check 7 runs. Before any write, in ``--check`` mode as in a write, the
 writer runs check 7's own code (``parse``, ``hosted_files`` and ``check``
 of ``tools/check-headers.py`` beside it, loaded fresh from its source) on the
 ``site/_headers`` the run leaves, with the hosted files the run leaves: the
@@ -201,11 +211,18 @@ def die(message: str) -> None:
 
 
 def version_key(version: str) -> tuple[int, int, int] | None:
-    """The X.Y.Z version as a tuple of 3 ints, so versions compare in 1 way, or None when it is not X.Y.Z.
-    tools/set-release-links.py, tools/check-release-links.py and tools/check-release-checksum-live.py carry this
-    function with the same text; tools/test-release-links.py holds the 3 equal."""
+    """The X.Y.Z version as a tuple of 3 ints, so versions compare in 1 way, or None when it is not X.Y.Z or when a
+    component has more digits than int() reads (the interpreter's digit limit, 4,300 by default), so no caller can
+    raise there; every caller treats None as a version it cannot compare. tools/set-release-links.py,
+    tools/check-release-links.py and tools/check-release-checksum-live.py carry this function with the same text;
+    tools/test-release-links.py holds the 3 equal."""
     match = re.fullmatch(r"([0-9]+)\.([0-9]+)\.([0-9]+)", version)
-    return None if match is None else (int(match.group(1)), int(match.group(2)), int(match.group(3)))
+    if match is None:
+        return None
+    try:
+        return int(match.group(1)), int(match.group(2)), int(match.group(3))
+    except ValueError:
+        return None
 
 
 def flip_steps() -> str:
@@ -369,6 +386,33 @@ def check_hosted_plugin(version: str, plugin_checksum: str) -> None:
     digest = hashlib.sha256(data).hexdigest()
     if digest != plugin_checksum:
         die(f"{name} hashes to {digest}, not to the --plugin-checksum {plugin_checksum}")
+
+
+def check_kept_plugin(version: str, recorded: str) -> None:
+    """Refuse (exit 2) when site/downloads/cleanlanguage-plugin-<version>.zip, the plugin zip that the committed
+    site/downloads/SHA256SUMS names and that a run keeping that file keeps, is a regular file that does not hash to
+    recorded, the digest its line gives: check 9 of tools/check-release-links.py fails such a zip. A zip that is
+    absent, or that is not a regular file, is left to check 7 (header_check_problems), which refuses the run for it."""
+    name = f"site/downloads/cleanlanguage-plugin-{version}.zip"
+    path = REPO_ROOT / name
+    if not folders_present(path):
+        return
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return
+    except OSError as error:
+        die(f"{name} could not be read: {error}")
+    if not stat.S_ISREG(info.st_mode):
+        return
+    try:
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError as error:
+        die(f"{name} could not be read: {error}")
+    if digest != recorded:
+        die(f"{name} hashes to {digest}, but site/downloads/SHA256SUMS, which this run keeps, gives {recorded}, so "
+            f"check 9 of tools/check-release-links.py would fail; commit the plugin zip that SHA256SUMS records, or "
+            f"pass {flip_steps()}")
 
 
 def plugin_entries() -> list[str]:
@@ -602,12 +646,17 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
         # The pre-tag window: while release.json holds the zero placeholder, the hosted plugin side is the previous
         # release's, so check 9 and the live gate hold the hosted version below the SKILL.md version (this run's
         # version). A committed SHA256SUMS that names this version or a later one is refused. A --version that is not
-        # X.Y.Z is not compared here.
+        # X.Y.Z is not compared here; a committed version that version_key cannot read (a component longer than int()
+        # reads) cannot be shown below it, so it is refused.
         if (sums is not None and checksum == PLACEHOLDER and version_key(version) is not None
-                and version_key(committed) >= version_key(version)):
+                and (version_key(committed) is None or version_key(committed) >= version_key(version))):
             die(f"site/downloads/SHA256SUMS names the plugin zip of version {sums.group(4)}, but this run writes the "
                 f"zero placeholder for version {version}; while release.json holds the zero placeholder, the hosted "
                 f"version must be below the release version, so SHA256SUMS can name no unpublished release")
+        # The kept zip is held to the digest its kept line gives, in --check mode as in a write, before any write, as
+        # --plugin-checksum holds the zip it names.
+        if sums is not None:
+            check_kept_plugin(committed, sums.group(3))
     planned: dict[Path, str | bytes] = {SITE / "_redirects": redirects_body(zip_url, sum_url, hosted)}
     release = {"version": version, "tag": tag, "checksum": checksum}
     planned[REPO_ROOT / "site-src" / "release.json"] = json.dumps(release, indent=2) + "\n"

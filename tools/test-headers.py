@@ -12,8 +12,8 @@ the file with no line feed after it; a trailing space; an indented URL or path;
 a first-column line that is not a URL pattern, such as a header written without
 its indent; a header name that is not an HTTP token; a header line after a
 blank line inside a rule, which a blank line ends; invalid UTF-8; and an
-unreadable file. The test of HeadersGateTest that runs the gate on the
-repository's own ``site/_headers`` comes last in that class. OwnedRulesTest
+unreadable file. HeadersGateTest also runs the gate on the repository's own
+``site/_headers`` (test_repository_headers_pass). OwnedRulesTest
 pins check 7 in both directions, each owned rule required while its file is
 hosted under ``site/downloads/`` and refused while it is not, and the state
 with nothing hosted. The tests run offline with the standard library.
@@ -749,7 +749,8 @@ class OwnedRulesTest(unittest.TestCase):
         # 1 blank line inside either owned rule, between its pattern line and its first header line or between 2 of its
         # header lines, in an otherwise consistent hosted tree: a blank line ends a rule, so the header line after it
         # sits under no URL pattern and check 7 refuses the file (exit 3), naming that line. tools/set-release-links.py
-        # splits rules at blank lines and would leave the header lines after it on the rule before.
+        # reads a blank line as the end of a rule too, and refuses such a block itself (exit 2), naming the header line
+        # that opens it, before check 7 runs.
         self.host(PLUGIN, "SHA256SUMS")
         for rule in (PLUGIN_LINES, SUMS_LINES):
             for index in (2, 3):

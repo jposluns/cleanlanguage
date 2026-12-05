@@ -111,6 +111,37 @@ def make_root(scratch: Path) -> Path:
     return root
 
 
+def unhost(root: Path) -> None:
+    """Put the copy under ``root`` into the unhosted state, whatever state the committed tree is in, so a case that
+    needs that state builds it: no site/downloads/SHA256SUMS and no cleanlanguage-plugin* entry under site/downloads/,
+    none of their site/_headers rules (the blocks whose URL pattern is 1 of the 2 that tools/set-release-links.py
+    owns), no line of site/_redirects naming cleanlanguage-plugin, and no static_files entry of either in
+    site-src/site.json. site-src/release.json names no hosted file, so it is kept. tools/test-release-links.py
+    carries the same helper for its fixtures."""
+    downloads = root / "site/downloads"
+    if downloads.is_dir():
+        for entry in downloads.iterdir():
+            if re.fullmatch(r"cleanlanguage-plugin.*|SHA256SUMS", entry.name):
+                if entry.is_dir() and not entry.is_symlink():
+                    shutil.rmtree(entry)
+                else:
+                    entry.unlink()
+    redirects = root / "site/_redirects"
+    lines = redirects.read_bytes().decode("utf-8").split("\n")
+    redirects.write_bytes("\n".join(line for line in lines if "cleanlanguage-plugin" not in line).encode("utf-8"))
+    headers = root / "site/_headers"
+    text = headers.read_bytes().decode("utf-8")
+    if text.endswith("\n"):
+        kept = [block for block in text[:-1].split("\n\n")
+                if not re.fullmatch(r"/downloads/(cleanlanguage-plugin-[^/\s]*\.zip|SHA256SUMS)",
+                                    next((line for line in block.split("\n")
+                                          if line.strip() and not line.strip().startswith("#")), ""))]
+        headers.write_bytes(("\n\n".join(kept) + "\n").encode("utf-8"))
+    site = root / "site-src/site.json"
+    site.write_bytes(re.sub(r',\n    "downloads/(cleanlanguage-plugin-[^"]*\.zip|SHA256SUMS)"', "",
+                            site.read_bytes().decode("utf-8")).encode("utf-8"))
+
+
 def run(root: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, "-I", str(GENERATOR), "--root", str(root), *args],
@@ -3830,7 +3861,8 @@ def check_unsearchable_input_folder(failures: list[str]) -> int:
 
 
 def check_hosted_static_missing(failures: list[str]) -> int:
-    """In the unhosted state, with no site/downloads/SHA256SUMS hosted, a static_files entry for the plugin zip of the
+    """In the unhosted state, which the case builds in its copy (unhost), with no site/downloads/SHA256SUMS hosted, a
+    static_files entry for the plugin zip of the
     release, or for SHA256SUMS, added alone fails --check (exit 1) with the message for a listed file that is
     missing."""
     ran = 0
@@ -3838,6 +3870,8 @@ def check_hosted_static_missing(failures: list[str]) -> int:
     for entry in (f"downloads/cleanlanguage-plugin-{version}.zip", "downloads/SHA256SUMS"):
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))
+            # The case builds the unhosted state, so it holds whether or not the committed tree hosts a plugin zip.
+            unhost(root)
             if (root / "site/downloads/SHA256SUMS").exists() or (root / "site" / entry).exists():
                 failures.append(f"hosted static '{entry}': the copy is not in the unhosted state")
                 continue

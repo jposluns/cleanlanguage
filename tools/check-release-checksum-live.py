@@ -197,9 +197,11 @@ Behaviour:
     release's ``cleanlanguage-plugin-<v>.zip.sha256`` and ``SHA256SUMS``
     through the same release-asset route as the zip above
     (published_plugin_assets), and requires the plugin line of the committed
-    ``SHA256SUMS`` to name that version and give the published digest, the
-    committed hosted zip to hash to it, and the committed ``SHA256SUMS`` to be
-    byte-equal to the published one.
+    ``SHA256SUMS`` to name that version and give the published digest, its
+    skill line to give the skill digest verified above (the published skill
+    zip hashing to its own manifest), the committed hosted zip to hash to the
+    plugin digest, and the committed ``SHA256SUMS`` to be byte-equal to the
+    published one.
     A published asset the gate cannot download or read, or that is malformed,
     stops only this comparison. Every check that needs only the committed
     ``SHA256SUMS``, the hosted zip, SKILL.md and the verify page runs before
@@ -833,11 +835,18 @@ def report_plugin_problems() -> None:
 
 
 def version_key(version: str) -> tuple[int, int, int] | None:
-    """The X.Y.Z version as a tuple of 3 ints, so versions compare in 1 way, or None when it is not X.Y.Z.
-    tools/set-release-links.py, tools/check-release-links.py and tools/check-release-checksum-live.py carry this
-    function with the same text; tools/test-release-links.py holds the 3 equal."""
+    """The X.Y.Z version as a tuple of 3 ints, so versions compare in 1 way, or None when it is not X.Y.Z or when a
+    component has more digits than int() reads (the interpreter's digit limit, 4,300 by default), so no caller can
+    raise there; every caller treats None as a version it cannot compare. tools/set-release-links.py,
+    tools/check-release-links.py and tools/check-release-checksum-live.py carry this function with the same text;
+    tools/test-release-links.py holds the 3 equal."""
     match = re.fullmatch(r"([0-9]+)\.([0-9]+)\.([0-9]+)", version)
-    return None if match is None else (int(match.group(1)), int(match.group(2)), int(match.group(3)))
+    if match is None:
+        return None
+    try:
+        return int(match.group(1)), int(match.group(2)), int(match.group(3))
+    except ValueError:
+        return None
 
 
 def die(message: str) -> None:
@@ -1205,17 +1214,19 @@ def published_digest(tag: str, zip_name: str, manifest_name: str) -> str:
             if not present:
                 cannot_verify(f"release {tag} is missing {zip_name} or {manifest_name}")
 
-        # The manifest must be exactly 1 line: a 64-hex digest, 2 spaces, and
-        # the expected basename. A crafted path inside it cannot redirect the check.
+        # The manifest must be exactly a 64-hex digest, 2 spaces, the expected
+        # basename and 1 LF, read as bytes, the line tools/release-package.sh
+        # writes and the bytes the release workflow's verify_published_asset
+        # compares: a manifest without its final LF, with a CR or with any other
+        # byte is refused. A crafted path inside it cannot redirect the check.
         try:
-            lines = manifest_path.read_text(encoding="utf-8").splitlines()
-        except (OSError, UnicodeError) as error:
+            data = manifest_path.read_bytes()
+        except OSError as error:
             cannot_verify(f"could not read {manifest_name} from {tag}: {error!r}")
-        if len(lines) != 1:
-            cannot_verify(f"{manifest_name} is not exactly 1 line")
-        claimed = lines[0].split("  ")[0]
-        if not SHA256.match(claimed) or lines[0] != f"{claimed}  {zip_name}":
-            cannot_verify(f"{manifest_name} is not '<digest>  {zip_name}'")
+        manifest = re.fullmatch(rb"([0-9a-f]{64})  " + re.escape(zip_name.encode("ascii")) + rb"\n", data)
+        if manifest is None:
+            cannot_verify(f"{manifest_name} is not '<digest>  {zip_name}' and 1 LF")
+        claimed = manifest.group(1).decode("ascii")
 
         computed = hashlib.sha256(zip_path.read_bytes()).hexdigest()
         if computed != claimed:
@@ -1267,11 +1278,13 @@ def published_plugin_assets(tag: str, version: str) -> tuple[str, bytes]:
 
 
 def check_plugin_side(version: str, redirects: str, pending: bool, current: str | None = None,
-                      released: bool = False) -> int:
+                      released: bool = False, skill_digest: str | None = None) -> int:
     """Check the hosted plugin side in the state the committed site/downloads/SHA256SUMS records (see the module
     docstring): the unhosted state with no gh call, the pre-tag state (``pending``, the page carrying the
     not-yet-published note) with no gh call, and the published state against the plugin ``.sha256`` and
-    ``SHA256SUMS`` of release ``v<version>``, which the caller has found published. ``released`` says the caller has
+    ``SHA256SUMS`` of release ``v<version>``, which the caller has found published; there the skill line of the
+    committed ``SHA256SUMS`` is also held to ``skill_digest``, the skill digest the caller has verified, when given.
+    ``released`` says the caller has
     found release ``v<version>`` published while the page still carries the note (the site has not yet moved to it),
     so the pre-tag report says the hosted version waits for the site to move to that release, never that the release
     is not yet out. In the pre-tag state the hosted
@@ -1345,7 +1358,8 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
             if pending:
                 # The pre-tag state: the hosted version is below the SKILL.md version (current), with no gh call.
                 current = skill_version() if current is None else current
-                if version_key(current) is None or not version_key(hosted) < version_key(current):
+                if (version_key(current) is None or version_key(hosted) is None
+                        or not version_key(hosted) < version_key(current)):
                     problems.append(f"site/downloads/SHA256SUMS names the plugin zip of version {hosted}, but SKILL.md "
                                     f"says {current} and the verify page carries the not-yet-published note; in the "
                                     f"pre-tag window the hosted version must be below the SKILL.md version")
@@ -1373,6 +1387,12 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
                 if committed != published_sums:
                     problems.append(f"site/downloads/SHA256SUMS is not byte-equal to the published SHA256SUMS of "
                                     f"release {tag}")
+                # The skill line is held to the skill digest the caller has verified (the published skill zip
+                # hashing to its own manifest), as the plugin line is held to the published plugin manifest.
+                skill_sum = match.group(1).decode("ascii")
+                if skill_digest is not None and skill_sum != skill_digest:
+                    problems.append(f"the skill line of site/downloads/SHA256SUMS gives {skill_sum}, but the "
+                                    f"published cleanlanguage-{version}.zip.sha256 gives {skill_digest}")
                 if not problems:
                     print(f"The hosted site/downloads/{zip_name} and site/downloads/SHA256SUMS match the published "
                           f"{manifest_name} and SHA256SUMS of release {tag}.")
@@ -1383,12 +1403,12 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
 
 
 def plugin_side_code(version: str, redirects: str, pending: bool, current: str | None = None,
-                     released: bool = False) -> int:
+                     released: bool = False, skill_digest: str | None = None) -> int:
     """Run check_plugin_side and return its code (0 or 1), or the code (2 or 3) it stopped with, after its own
     report, so the caller can still report every other check. A download directory, a gh run or a read that fails
     at the operating-system level is a comparison that cannot run (2), never an uncaught traceback."""
     try:
-        return check_plugin_side(version, redirects, pending, current, released)
+        return check_plugin_side(version, redirects, pending, current, released, skill_digest)
     except SystemExit as stop:
         if stop.code in (2, 3):
             return stop.code
@@ -1678,9 +1698,14 @@ def check_site_checksum(load_code: int = 0) -> int:
     # that breaks it is in neither state the generator writes.
     require_regular_file(REDIRECTS, str(REDIRECTS.relative_to(REPO_ROOT)))
     try:
-        redirects = REDIRECTS.read_text(encoding="utf-8")
+        redirects = REDIRECTS.read_bytes().decode("utf-8", errors="strict")
     except (OSError, UnicodeError) as error:
         die(f"{REDIRECTS.relative_to(REPO_ROOT)} could not be read: {type(error).__name__}: {error}")
+    # Read as bytes, not as text, which would translate a CR into an LF: a CR anywhere is refused, as check 9 of
+    # tools/check-release-links.py and tools/check-install-page.py refuse it.
+    if "\r" in redirects:
+        line = redirects[:redirects.index("\r")].count("\n") + 1
+        die(f"{REDIRECTS.relative_to(REPO_ROOT)} line {line} holds a carriage return; save it with LF line ends only")
     try:
         block = download_block(version, site_sum)
         rendered = rendered_verify_page(version, site_sum)
@@ -1871,8 +1896,10 @@ def check_site_checksum(load_code: int = 0) -> int:
         checksum_code = 0
     # The hosted plugin side of this published release: the unhosted state makes no gh call, the pre-tag state (the
     # page still carries the note) keeps the previously hosted version, and the published state is held to the
-    # release's plugin .sha256 and SHA256SUMS. A failure here hides neither report above, nor they it.
-    plugin_code = plugin_side_code(version, redirects, pending=pending is not None, released=True)
+    # release's plugin .sha256 and SHA256SUMS, with its skill line held to claimed, the skill digest verified above.
+    # A failure here hides neither report above, nor they it.
+    plugin_code = plugin_side_code(version, redirects, pending=pending is not None, released=True,
+                                   skill_digest=claimed)
     return max(date_code, checksum_code, plugin_code)
 
 

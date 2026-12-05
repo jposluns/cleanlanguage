@@ -139,7 +139,7 @@ reference digest. The cases, all in that clone:
    .sha256 in dist/.
 4. After a good build, a build whose move of the .sha256 files into dist/
    fails, through a stand-in mv that refuses each move of a .sha256 file,
-   leaves no zip and no .sha256 in dist/, including the 2 zips it had
+   leaves no zip and no .sha256 in dist/, including the 3 zips it had
    already moved.
 5. In a good build, a stand-in mv records each of the 7 moves into dist/:
    each is `mv -fT -- <work>/<name> <work>/../<name>`, where <work> is a
@@ -498,13 +498,15 @@ reference digest. The cases, all in that clone:
     entry against its git blob, once for SHA256SUMS less its NUL bytes
     against SHA256SUMS, once per plugin zip entry against its git blob, and
     once more per skill zip entry, against its plugin zip entry, for the
-    comparison of the 2 archives. Each call is matched to its comparison
-    by the shape of its arguments and the bytes of its operands, in the
-    order of the packager's loops, so a missing, extra or misplaced call
-    fails the case with each comparison named beside the number of calls
-    it was given and the number it needs. A swap of the skill zip's blob
-    comparison and the cross-archive comparison passes: both compare the
-    bytes of each skill file, in the same order.
+    comparison of the 2 archives. A stand-in unzip tags each operand that
+    it extracts with the name of its archive, and each call is matched to
+    its comparison by the shape of its arguments and the archive and bytes
+    of each operand, in the order of the packager's loops, so a missing,
+    extra or misplaced call fails the case with each comparison named
+    beside the number of calls it was given and the number it needs. A
+    cross-archive comparison whose plugin operand is read from the skill
+    zip fails it, and so does a swap of the skill zip's blob comparison and
+    the cross-archive comparison.
 32. In a 2nd clone, a commit that brings the skill zip to SKILL_FILE_LIMIT
     (200) files builds the 7 outputs, and a commit that adds 1 more
     reference is refused with the skill-only limit's message and leaves no
@@ -528,6 +530,19 @@ reference digest. The cases, all in that clone:
     .claude-plugin/ check; 38, the removal of the root plugin.json and its
     expected-list filter dropped, refused by the Agent Plugins manifest
     check.
+39. In a 2nd clone, with a byte appended to cleanlanguage/LICENSE in the
+    plugin layout folder and the plugin zip's blob comparison, the lines
+    that shadow it, made to compare each entry with itself, the build is
+    refused by the cross-archive check with its own message and leaves no
+    output in dist/.
+40. In a 2nd clone, a SHA256SUMS of 2 otherwise canonical lines whose 1st
+    digest starts with a character that is not lower-case hexadecimal (G,
+    or an upper-case A) is refused by the digest grammar of the SHA256SUMS
+    check and leaves no output in dist/.
+41. In a 2nd clone each, a commit that leaves the Claude Code manifest or
+    the Agent Plugins manifest at a version other than the SKILL.md version
+    is refused with a message that names that manifest and leaves no output
+    in dist/.
 
 Each case starts with no dist/ in the clone.
 
@@ -1532,16 +1547,20 @@ class DistTests(unittest.TestCase):
         the packager's loops (the entries in LC_ALL=C name order): a skill
         zip entry and the git blob it comes from; SHA256SUMS less its NUL
         bytes and SHA256SUMS; a plugin zip entry and its git blob; a skill
-        zip entry and its plugin zip entry. The calls are given to the
+        zip entry and its plugin zip entry. A stand-in unzip writes 1 tag
+        line naming the archive before the bytes of each unzip -p, and the
+        stand-in cmp removes it and records that archive for the operand, or
+        none for a git blob or SHA256SUMS, so each operand is bound to its
+        archive as well as to its bytes. The calls are given to the
         comparisons in the order of the build, each taking at most its
-        number of calls, while each call's shape and operands are those of
-        its comparison; a comparison with a number other than its own, or a
-        call left over, fails the case with each comparison named beside the
-        number it was given and the number it needs. So a comparison that is
-        missing, extra or moved fails the case, except a swap of the skill
-        zip's blob comparison and the cross-archive comparison: both compare
-        the bytes of each skill file twice over, in the same order, so their
-        calls look the same to a stand-in cmp."""
+        number of calls, while each call's shape, archives and operands are
+        those of its comparison; a comparison with a number other than its
+        own, or a call left over, fails the case with each comparison named
+        beside the number it was given and the number it needs. So a
+        comparison that is missing, extra or moved fails the case, and so
+        does a cross-archive comparison whose plugin operand is read from the
+        skill zip (the same bytes, from the wrong archive), and a swap of the
+        skill zip's blob comparison and the cross-archive comparison."""
         real = self.real("cmp")
         bin_dir = Path(self.tmp.name) / "record-cmp-operands"
         bin_dir.mkdir(exist_ok=True)
@@ -1549,15 +1568,37 @@ class DistTests(unittest.TestCase):
         if log.exists():
             log.unlink()
         first, second = bin_dir / "operand-1", bin_dir / "operand-2"
+        # The stand-in unzip writes, before the bytes of each unzip -p
+        # ARCHIVE ENTRY, 1 tag line that names the last component of ARCHIVE,
+        # so each operand that cmp reads names the archive it comes from. The
+        # stand-in cmp removes that line from its copy of each operand and
+        # records the archive it names, or - for an operand with no tag line
+        # (a git blob, or SHA256SUMS), before it hashes and compares the
+        # copies; every unzip -p of the packager is a cmp operand.
+        self.write_script(bin_dir / "unzip",
+                          "if [ \"$#\" = 3 ] && [ \"$1\" = -p ]; then printf 'unzip-archive %%s\\n' \"${2##*/}\"; fi\n"
+                          "exec %s \"$@\"\n" % sh_word(self.real("unzip")))
         self.write_script(bin_dir / "cmp", self.recorder(log) +
-                          "if [ \"$#\" != 3 ]; then record - - \"$@\"; exec %s \"$@\"; fi\n"
+                          "source_of() {\n"
+                          "  if [ \"$(head -c 14 -- \"$1\")\" = 'unzip-archive ' ]; then\n"
+                          "    sed -n '1s/^unzip-archive //p' -- \"$1\"\n"
+                          "    tail -n +2 -- \"$1\" > \"$1.body\" && mv -- \"$1.body\" \"$1\"\n"
+                          "  else\n"
+                          "    printf '%%s\\n' -\n"
+                          "  fi\n"
+                          "}\n"
+                          "if [ \"$#\" != 3 ]; then record - - - - \"$@\"; exec %s \"$@\"; fi\n"
                           "if [ \"$2\" = - ]; then cat > %s; else cat -- \"$2\" > %s; fi\n"
                           "cat -- \"$3\" > %s\n"
-                          "record \"$(sha256sum < %s)\" \"$(sha256sum < %s)\" \"$@\"\n"
+                          "source_1=\"$(source_of %s)\"\n"
+                          "source_2=\"$(source_of %s)\"\n"
+                          "record \"$source_1\" \"$(sha256sum < %s)\" \"$source_2\" \"$(sha256sum < %s)\" \"$@\"\n"
                           "exec %s \"$1\" %s %s\n"
                           % (sh_word(real), sh_word(first), sh_word(first), sh_word(second), sh_word(first),
-                             sh_word(second), sh_word(real), sh_word(first), sh_word(second)))
+                             sh_word(second), sh_word(first), sh_word(second), sh_word(real), sh_word(first),
+                             sh_word(second)))
         self.good_build(path_prefix=str(bin_dir))
+        skill_zip, plugin_zip = "cleanlanguage.zip", self.plugin_name
 
         def digest(data: bytes) -> str:
             return hashlib.sha256(data).hexdigest() + "  -"
@@ -1570,22 +1611,26 @@ class DistTests(unittest.TestCase):
                 zipfile.ZipFile(self.dist / self.plugin_name) as plugin:
             skill_entries = sorted((n for n in skill.namelist() if not n.endswith("/")), key=os.fsencode)
             plugin_entries = sorted((n for n in plugin.namelist() if not n.endswith("/")), key=os.fsencode)
+            # Each pair of operands as (the archive of the 1st, its digest, the
+            # archive of the 2nd, its digest), - standing for no archive.
             operands = {
-                "skill blobs": [(digest(skill.read(entry)), digest(blob(self.plugin_entry(entry))))
+                "skill blobs": [(skill_zip, digest(skill.read(entry)), "-", digest(blob(self.plugin_entry(entry))))
                                 for entry in skill_entries],
-                "sums": [(digest(sums.replace(b"\0", b"")), digest(sums))],
-                "plugin blobs": [(digest(plugin.read(entry)), digest(blob(entry))) for entry in plugin_entries],
-                "cross": [(digest(skill.read(entry)), digest(plugin.read(self.plugin_entry(entry))))
-                          for entry in skill_entries],
+                "sums": [("-", digest(sums.replace(b"\0", b"")), "-", digest(sums))],
+                "plugin blobs": [(plugin_zip, digest(plugin.read(entry)), "-", digest(blob(entry)))
+                                 for entry in plugin_entries],
+                "cross": [(skill_zip, digest(skill.read(entry)), plugin_zip,
+                           digest(plugin.read(self.plugin_entry(entry)))) for entry in skill_entries],
             }
         calls = []
-        for one, two, *args in self.records(log):
+        for source_one, one, source_two, two, *args in self.records(log):
+            pair = (source_one, one, source_two, two)
             if len(args) == 3 and args[0] == "-s" and all(arg.startswith("/dev/fd/") for arg in args[1:]):
-                calls.append(("2 pipes", one, two))
+                calls.append(("2 pipes",) + pair)
             elif len(args) == 3 and args[:2] == ["-s", "-"] and args[2].rsplit("/", 1)[-1] == "SHA256SUMS":
-                calls.append(("standard input and SHA256SUMS", one, two))
+                calls.append(("standard input and SHA256SUMS",) + pair)
             else:
-                calls.append(("other operands %r" % (args,), one, two))
+                calls.append(("other operands %r" % (args,),) + pair)
         index, given, needed = 0, [], []
         for name, count, shape, key in self.cmp_comparisons:
             self.assertEqual(len(operands[key]), count, "the build's outputs give %s %d pairs of operands, not %d"
@@ -1596,7 +1641,7 @@ class DistTests(unittest.TestCase):
                 index += 1
             given.append((name, index - start))
             needed.append((name, count))
-        left = [shape for shape, _, _ in calls[index:]]
+        left = [call[0] for call in calls[index:]]
         given.append(("calls of no comparison: %r" % (left,), len(calls) - index))
         needed.append(("calls of no comparison: %r" % (left,), 0))
         self.assertEqual(given, needed,
@@ -1806,6 +1851,58 @@ class DistTests(unittest.TestCase):
                                                  "release-package: SHA256SUMS must be exactly 2 LF-ended lines in "
                                                  "sha256sum form naming the 2 versioned zips")
 
+    def test_sums_malformed_digest_refusal(self):
+        """A SHA256SUMS of 2 otherwise canonical LF-ended lines naming the 2
+        versioned zips, whose 1st digest has a character that is not
+        lower-case hexadecimal in its 1st place, is refused by the digest
+        grammar of the SHA256SUMS check and leaves no output in dist/."""
+        joined = '  done <<< "${sums_order}" > SHA256SUMS\n'
+        for label, change in (("an upper-case G", "  sed -i '1s/^./G/' SHA256SUMS\n"),
+                              ("an upper-case hexadecimal A", "  sed -i '1s/^./A/' SHA256SUMS\n")):
+            with self.subTest(label):
+                self.assert_refusal_after_revert("sums-digest-clone", ((joined, joined + change),),
+                                                 "release-package: SHA256SUMS must be exactly 2 LF-ended lines in "
+                                                 "sha256sum form naming the 2 versioned zips")
+
+    PLUGIN_BLOB_CMP = 'cmp -s <(unzip -p "${plugin_zip}" "${entry}") <(git cat-file blob "HEAD:${entry}")'
+
+    def test_cross_archive_refusal_after_revert(self):
+        """With a byte appended to cleanlanguage/LICENSE in the plugin layout
+        folder and the plugin zip's blob comparison made to compare each
+        entry with itself, the lines that shadow it, the skill zip and the
+        plugin zip differ in a shared file and the build is refused by the cross-archive check."""
+        self.assert_refusal_after_revert("cross-archive-clone", (
+            (self.PLUGIN_EXTRACT, self.PLUGIN_EXTRACT + "printf x >> \"${work}/plugin/cleanlanguage/LICENSE\"\n"),
+            (self.PLUGIN_BLOB_CMP, 'cmp -s <(unzip -p "${plugin_zip}" "${entry}") <(unzip -p "${plugin_zip}" '
+                                   '"${entry}")'),
+        ), "release-package: LICENSE in the skill zip differs from cleanlanguage/LICENSE in the plugin zip")
+
+    def test_stale_manifest_version_refusal(self):
+        """In a 2nd clone of its own, a commit that leaves 1 plugin manifest,
+        the Claude Code manifest or the Agent Plugins manifest, at a version
+        other than the SKILL.md version is refused with a message that names
+        that manifest, and leaves no output in dist/."""
+        for manifest in ("cleanlanguage/.claude-plugin/plugin.json", "cleanlanguage/plugin.json"):
+            with self.subTest(manifest):
+                clone = Path(self.tmp.name) / "stale-manifest-clone"
+                if clone.exists():
+                    shutil.rmtree(clone)
+                git("clone", "-q", "--no-local", "--no-hardlinks", str(self.clone), str(clone))
+                for name in TOOLS:
+                    shutil.copyfile(self.clone / "tools" / name, clone / "tools" / name)
+                path = clone / manifest
+                path.write_text(path.read_text(encoding="utf-8").replace(
+                    '"version": "%s"' % self.version, '"version": "0.0.1"', 1), encoding="utf-8")
+                git("-C", str(clone), "-c", "user.name=Test Maintainer", "-c", "user.email=", "commit", "-q",
+                    "-am", "stale manifest case: %s" % manifest)
+                proc = subprocess.run(["bash", str(clone / "tools" / "release-package.sh")], cwd=str(clone),
+                                      env=self.packager_env(), stdin=subprocess.DEVNULL, capture_output=True,
+                                      text=True, timeout=BUILD_TIMEOUT, start_new_session=True)
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                self.assertIn("release-package: %s version (0.0.1) does not match SKILL.md (%s)"
+                              % (manifest, self.version), proc.stderr)
+                self.assertEqual(outputs(clone / "dist"), [], "a refused build left output in dist/")
+
     def test_refused_tag_leaves_nothing(self):
         self.assert_refused_leaves_nothing("--tag", "v0.0.0", reason="does not match the tag (v0.0.0)")
 
@@ -1822,7 +1919,7 @@ class DistTests(unittest.TestCase):
     def refusing_mv(self, folder: str, code: int) -> str:
         """Write a stand-in mv that refuses any move of a .sha256 file with
         exit code, and runs the real mv for every other, so the build fails
-        after it has moved the 2 zips into dist/. Return its folder."""
+        after it has moved the 3 zips into dist/. Return its folder."""
         bin_dir = self.bin_dir(folder)
         self.write_script(bin_dir / "mv",
                           "for a in \"$@\"; do\n"
@@ -2645,7 +2742,7 @@ class DistTests(unittest.TestCase):
         """A good build started as `bash tools/release-package.sh` in the
         root of the clone, with CDPATH naming a folder outside the clone
         that holds tools/ and dist/cleanlanguage.zip, exits 0 and writes the
-        4 outputs in the dist/ of the clone; the outside folder is
+        7 outputs in the dist/ of the clone; the outside folder is
         unchanged. A cd to tools/.. that followed CDPATH would enter the
         outside folder, and the first removal would remove its zip."""
         decoy = self.outside("cdpath-decoy")
@@ -4596,6 +4693,8 @@ class TraceReaderTests(unittest.TestCase):
                       "test_agent_plugins_manifest_refusal_after_revert", "PLUGIN_EXTRACT", "PLUGIN_EXPECTED",
                       "test_plugin_entry_list_refusal", "test_plugin_top_level_refusal_after_revert",
                       "test_plugin_required_entry_refusal_after_revert", "test_sums_grammar_refusal",
+                      "test_sums_malformed_digest_refusal", "PLUGIN_BLOB_CMP",
+                      "test_cross_archive_refusal_after_revert", "test_stale_manifest_version_refusal",
                       "test_refused_tag_leaves_nothing",
                       "test_refused_release_date_leaves_nothing", "test_refused_unknown_argument_leaves_nothing",
                       "test_autocrlf_build_leaves_nothing", "refusing_mv", "test_failed_move_leaves_nothing",

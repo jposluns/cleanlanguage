@@ -603,19 +603,27 @@ esac
 [ "${stamped}" = "${dry_date}" ] \
   || fail "could not set the dry-run Released date in SKILL.md (read ${stamped}, wanted ${dry_date})"
 
-# The plugin manifest carries the same version, and release-package.sh asserts the
-# 2 agree. A real release bumps both together, so the dry run must too, or it
-# would fail on a mismatch it created itself.
+# The 2 plugin manifests, the Claude Code manifest and the Agent Plugins
+# manifest, carry the same version, and release-package.sh asserts that each
+# agrees with SKILL.md. A real release bumps all 3 together, so the dry run
+# must too, or it would fail on a mismatch it created itself. A manifest that
+# is absent at HEAD is left absent, so the packager refuses it.
 python3 -I - "${dry_version}" <<'PYVER'
 import json, pathlib, sys
 v = sys.argv[1]
-p = pathlib.Path("cleanlanguage/.claude-plugin/plugin.json")
-d = json.loads(p.read_text(encoding="utf-8"))
-d["version"] = v
-p.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
+for name in ("cleanlanguage/.claude-plugin/plugin.json", "cleanlanguage/plugin.json"):
+    p = pathlib.Path(name)
+    if not p.exists():
+        continue
+    d = json.loads(p.read_text(encoding="utf-8"))
+    d["version"] = v
+    p.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
 PYVER
-python3 -I -c 'import json,sys; v=json.load(open("cleanlanguage/.claude-plugin/plugin.json"))["version"]; sys.exit(0 if v==sys.argv[1] else 1)' "${dry_version}" \
-  || fail "could not set the dry-run version in cleanlanguage/.claude-plugin/plugin.json"
+for manifest in cleanlanguage/.claude-plugin/plugin.json cleanlanguage/plugin.json; do
+  [ -e "${manifest}" ] || continue
+  python3 -I -c 'import json,sys; v=json.load(open(sys.argv[1]))["version"]; sys.exit(0 if v==sys.argv[2] else 1)' "${manifest}" "${dry_version}" \
+    || fail "could not set the dry-run version in ${manifest}"
+done
 # The dry-run commit, for the leak check of step 6. The script makes it with
 # git commit-tree, from the staged tree, on the commit the HEAD of this
 # worktree resolves to, with the dry run's identity, dates and message. git
@@ -729,6 +737,22 @@ second_plugin_sum="$(cut -d' ' -f1 < "dist/cleanlanguage-plugin-${dry_version}.z
 checksum="$(cut -d' ' -f1 < "dist/cleanlanguage-${dry_version}.zip.sha256")"
 plugin_checksum="$(cut -d' ' -f1 < "dist/cleanlanguage-plugin-${dry_version}.zip.sha256")"
 sums_digest="$(sha256sum < dist/SHA256SUMS)" || fail "could not hash dist/SHA256SUMS"
+# A tree that already hosts a plugin zip (the published state after an earlier
+# release) holds the previous version's zip in site/downloads/. The release
+# pull request removes it in the same pull request as it commits the new one,
+# as the writer's refusal of any other plugin entry says, so the dry run
+# removes each previously hosted plugin zip here, as git rm would, before it
+# copies in the new one. An entry of that name that is not a regular file is
+# left in place, so the writer refuses it as it would in a real release.
+previous_zips=()
+for previous in site/downloads/cleanlanguage-plugin-*.zip; do
+  if [ -f "${previous}" ] && [ ! -L "${previous}" ]; then
+    previous_zips+=("${previous}")
+  fi
+done
+for previous in "${previous_zips[@]}"; do
+  rm -f -- "${previous}" || fail "could not remove the previously hosted ${previous}"
+done
 cp -- "dist/cleanlanguage-plugin-${dry_version}.zip" "site/downloads/cleanlanguage-plugin-${dry_version}.zip" \
   || fail "could not copy dist/cleanlanguage-plugin-${dry_version}.zip into site/downloads/"
 
@@ -855,6 +879,24 @@ grep -qxF "/downloads/cleanlanguage-plugin-latest.zip /downloads/cleanlanguage-p
   || fail "expected site/_redirects to hold the plugin latest line for ${dry_version}"
 [ "$(sha256sum < site/downloads/SHA256SUMS)" = "${sums_digest}" ] \
   || fail "site/downloads/SHA256SUMS is not byte-equal to the dist/SHA256SUMS of the build"
+# Each plugin zip the tree hosted before the flip is gone, and no header rule,
+# redirect or static entry names it any more. The search is grep with the
+# exit handling of assert_lacks, written out here rather than as a call of
+# assert_lacks: its list of words holds the zips the run removed, which only a
+# run knows, so it is not 1 of the searches that the call case of
+# tools/test-release-dry-run-refs.py holds to its 2 lists.
+for previous in "${previous_zips[@]}"; do
+  [ ! -e "${previous}" ] || fail "${previous} is still in place after the flip"
+  for file in site/_headers site/_redirects site-src/site.json; do
+    removed_rc=0
+    grep -qF -- "${previous#site/}" "${file}" || removed_rc=$?
+    case "${removed_rc}" in
+      0) fail "${file} still names the removed ${previous} after the flip" ;;
+      1) ;;
+      *) fail "could not search ${file} for the removed ${previous} (grep exit ${removed_rc})" ;;
+    esac
+  done
+done
 # grep -q exits on its first match, so the entry is captured first and read
 # from a here-string: a pipe into it would rest on the writer making only 1
 # write, and any later write would take a SIGPIPE that pipefail reports.

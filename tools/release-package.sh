@@ -537,10 +537,20 @@ git cat-file -e HEAD:cleanlanguage/.claude-plugin/plugin.json 2>/dev/null \
 git cat-file -e HEAD:.claude-plugin/marketplace.json 2>/dev/null \
   || fail ".claude-plugin/marketplace.json is missing at HEAD"
 
-plugin_version="$(git show HEAD:cleanlanguage/.claude-plugin/plugin.json \
-  | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("version",""))')"
-[ "${plugin_version}" = "${version}" ] \
-  || fail "plugin.json version (${plugin_version}) does not match SKILL.md (${version})"
+# The plugin zip carries 2 manifests that name a version, the Claude Code
+# manifest and the Agent Plugins manifest; no other packaged file names one.
+# Each must name the SKILL.md version, so a build whose manifests a version
+# bump left behind is refused, naming the file. A manifest that is missing,
+# cannot be read as JSON, or whose version is not a string is refused too.
+for manifest in cleanlanguage/.claude-plugin/plugin.json cleanlanguage/plugin.json; do
+  git cat-file -e "HEAD:${manifest}" 2>/dev/null \
+    || fail "${manifest} is missing at HEAD"
+  manifest_version="$(git show "HEAD:${manifest}" \
+    | python3 -I -c 'import json,sys; v=json.load(sys.stdin).get("version",""); print(v if isinstance(v,str) else repr(v))')" \
+    || fail "could not read the version of ${manifest} at HEAD"
+  [ "${manifest_version}" = "${version}" ] \
+    || fail "${manifest} version (${manifest_version}) does not match SKILL.md (${version})"
+done
 
 plugin_name="$(git show HEAD:cleanlanguage/.claude-plugin/plugin.json \
   | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("name",""))')"

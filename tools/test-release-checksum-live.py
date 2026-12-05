@@ -62,6 +62,7 @@ import json
 import locale
 import os
 import py_compile
+import re
 import resource
 import shutil
 import signal
@@ -170,6 +171,41 @@ def copy_generator_inputs(root: Path) -> None:
             shutil.copytree(source, target)
         else:
             shutil.copyfile(source, target)
+
+
+def unhost(root: Path) -> None:
+    """Put the copy under ``root`` into the unhosted state, whatever state the committed tree is in, so a fixture that
+    needs that state builds it: no site/downloads/SHA256SUMS and no cleanlanguage-plugin* entry under site/downloads/,
+    none of their site/_headers rules (the blocks whose URL pattern is 1 of the 2 that tools/set-release-links.py
+    owns), no line of site/_redirects naming cleanlanguage-plugin, and no static_files entry of either in
+    site-src/site.json. site-src/release.json names no hosted file, so it is kept. tools/test-build-site.py and
+    tools/test-release-links.py carry the same helper for their fixtures. On a committed tree in the unhosted state
+    this changes nothing."""
+    downloads = root / "site/downloads"
+    if downloads.is_dir():
+        for entry in downloads.iterdir():
+            if re.fullmatch(r"cleanlanguage-plugin.*|SHA256SUMS", entry.name):
+                if entry.is_dir() and not entry.is_symlink():
+                    shutil.rmtree(entry)
+                else:
+                    entry.unlink()
+    redirects = root / "site/_redirects"
+    if redirects.exists():
+        lines = redirects.read_bytes().decode("utf-8").split("\n")
+        redirects.write_bytes("\n".join(line for line in lines if "cleanlanguage-plugin" not in line).encode("utf-8"))
+    headers = root / "site/_headers"
+    if headers.exists():
+        text = headers.read_bytes().decode("utf-8")
+        if text.endswith("\n"):
+            kept = [block for block in text[:-1].split("\n\n")
+                    if not re.fullmatch(r"/downloads/(cleanlanguage-plugin-[^/\s]*\.zip|SHA256SUMS)",
+                                        next((line for line in block.split("\n")
+                                              if line.strip() and not line.strip().startswith("#")), ""))]
+            headers.write_bytes(("\n\n".join(kept) + "\n").encode("utf-8"))
+    site = root / "site-src/site.json"
+    if site.exists():
+        site.write_bytes(re.sub(r',\n    "downloads/(cleanlanguage-plugin-[^"]*\.zip|SHA256SUMS)"', "",
+                                site.read_bytes().decode("utf-8")).encode("utf-8"))
 
 
 def exclude_draft_home(root: Path) -> None:
@@ -1077,7 +1113,7 @@ class ConditionalPassTest(unittest.TestCase):
              "Release date inconsistency found", "could not download"),
             ("malformed manifest, malformed Released line", two_line_manifest, "Released: soon", 3,
              "Released line in cleanlanguage/skills/cleanlanguage/SKILL.md is malformed",
-             "is not exactly 1 line"),
+             f"is not '<digest>  cleanlanguage-{AHEAD}.zip' and 1 LF"),
         ):
             with self.subTest(label):
                 self.fixtures(AHEAD, OTHER_SUM, AHEAD, released)
@@ -1231,7 +1267,9 @@ class ConditionalPassTest(unittest.TestCase):
         gate.gh = undecodable_manifest
         code, out, err = self.main_reports()
         self.assertEqual(code, 2, (out, err))
-        self.assertIn(f"could not verify: could not read cleanlanguage-{AHEAD}.zip.sha256 from v{AHEAD}", err)
+        # The manifest is read as bytes, so a byte that is not UTF-8 fails its exact form.
+        self.assertIn(f"could not verify: cleanlanguage-{AHEAD}.zip.sha256 is not '<digest>  cleanlanguage-{AHEAD}.zip' "
+                      f"and 1 LF", err)
         self.assertIn("Release date inconsistency found", out)
         self.assertNotIn("Release checksum drift found", out)
 
@@ -2678,10 +2716,11 @@ class ConditionalPassTest(unittest.TestCase):
                 gate.release_status = unexpected_call
                 self.assertEqual(self.main_reports(), (3, "", f"{shown}{report}\n"))
 
-    def test_a_manifest_with_or_without_a_final_newline_is_one_line(self):
-        # The manifest is read as lines, so a final newline, which a real
-        # manifest ends in, ends its 1 line rather than starting a second,
-        # empty one.
+    def test_a_manifest_without_its_final_newline_is_refused(self):
+        # The manifest is read as bytes and must end in exactly 1 LF, as a
+        # real manifest does and as the release workflow's
+        # verify_published_asset compares it, so one without its final
+        # newline is unverifiable (exit 2).
         for label, ending in (("with a final newline", "\n"), ("without a final newline", "")):
             with self.subTest(label):
                 def manifest(*args, check=True):
@@ -2695,15 +2734,21 @@ class ConditionalPassTest(unittest.TestCase):
                 gate.gh = manifest
                 err = io.StringIO()
                 with contextlib.redirect_stderr(err):
-                    digest = gate.published_digest(
-                        f"v{AHEAD}", f"cleanlanguage-{AHEAD}.zip", f"cleanlanguage-{AHEAD}.zip.sha256"
-                    )
-                self.assertEqual((digest, err.getvalue()), (ZIP_SUM, ""))
+                    try:
+                        digest = gate.published_digest(
+                            f"v{AHEAD}", f"cleanlanguage-{AHEAD}.zip", f"cleanlanguage-{AHEAD}.zip.sha256"
+                        )
+                    except SystemExit as stop:
+                        digest = stop.code
+                if ending:
+                    self.assertEqual((digest, err.getvalue()), (ZIP_SUM, ""))
+                else:
+                    self.assertEqual((digest, err.getvalue()), (2, self.CV + (
+                        f"cleanlanguage-{AHEAD}.zip.sha256 is not '<digest>  cleanlanguage-{AHEAD}.zip' and 1 LF\n")))
 
     def test_a_manifest_ending_in_a_blank_line_is_not_one_line(self):
-        # The final newline ends the 1 line, but a second newline starts a
-        # second, empty one, so a manifest ending in a blank line is not
-        # exactly 1 line and is unverifiable, before its form is read.
+        # A manifest ending in a blank line ends in 2 LFs, not exactly 1, so
+        # it fails its exact form and is unverifiable.
         def manifest(*args, check=True):
             self.fake_download(*args, check=check)
             target = Path(args[args.index("--dir") + 1])
@@ -2717,7 +2762,8 @@ class ConditionalPassTest(unittest.TestCase):
         with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as stop:
             gate.published_digest(f"v{AHEAD}", f"cleanlanguage-{AHEAD}.zip", f"cleanlanguage-{AHEAD}.zip.sha256")
         self.assertEqual(stop.exception.code, 2)
-        self.assertEqual(err.getvalue(), self.CV + f"cleanlanguage-{AHEAD}.zip.sha256 is not exactly 1 line\n")
+        self.assertEqual(err.getvalue(), self.CV + (
+            f"cleanlanguage-{AHEAD}.zip.sha256 is not '<digest>  cleanlanguage-{AHEAD}.zip' and 1 LF\n"))
 
     def test_a_manifest_digest_one_digit_short_is_unverifiable(self):
         # The digest of the manifest has exactly 64 hex digits; 1 digit short
@@ -2738,7 +2784,7 @@ class ConditionalPassTest(unittest.TestCase):
             gate.published_digest(f"v{AHEAD}", f"cleanlanguage-{AHEAD}.zip", f"cleanlanguage-{AHEAD}.zip.sha256")
         self.assertEqual(stop.exception.code, 2)
         self.assertEqual(err.getvalue(), self.CV + (
-            f"cleanlanguage-{AHEAD}.zip.sha256 is not '<digest>  cleanlanguage-{AHEAD}.zip'\n"
+            f"cleanlanguage-{AHEAD}.zip.sha256 is not '<digest>  cleanlanguage-{AHEAD}.zip' and 1 LF\n"
         ))
 
     def test_a_refused_stdout_relays_the_stderr(self):
@@ -4368,6 +4414,58 @@ class ConditionalPassTest(unittest.TestCase):
                              f"site/downloads/SHA256SUMS; the plugin side stays at version {CURRENT} until release "
                              f"v{AHEAD} ", out)
 
+    def test_published_state_a_wrong_skill_line_in_both_sums_fails(self):
+        # The committed and the published SHA256SUMS agree byte for byte, and both give the skill zip a digest other
+        # than the one its own published manifest gives (the skill digest the gate has verified); every other asset
+        # is correct. The gate holds the skill line to that digest, as it holds the plugin line.
+        self.published_state_page()
+        wrong = plugin_sums(CURRENT, skill_sum=OTHER_SUM)
+        self.host_plugin(CURRENT, sums=wrong)
+        self.publish_plugin(CURRENT, sums=wrong)
+        code, out, err = self.main_reports()
+        self.assertEqual(out.split("Hosted plugin inconsistency found:\n", 1)[-1],
+                         f"  - the skill line of site/downloads/SHA256SUMS gives {OTHER_SUM}, but the published "
+                         f"cleanlanguage-{CURRENT}.zip.sha256 gives {ZIP_SUM}\n")
+        self.assertEqual(code, 1, (out, err))
+
+    def test_published_state_a_skill_manifest_not_ended_by_1_lf_is_refused(self):
+        # The published skill manifest is read as bytes and must be exactly '<digest>  <zip>' and 1 LF, the bytes the
+        # release workflow's verify_published_asset compares: without its final LF, or with a CR LF end, it is
+        # refused (exit 2), with the plugin side correct; the LF control passes.
+        name = f"cleanlanguage-{CURRENT}.zip.sha256"
+        line = f"{ZIP_SUM}  cleanlanguage-{CURRENT}.zip".encode()
+        for label, data, expected in (("1 LF", line + b"\n", 0), ("no final LF", line, 2), ("CR LF", line + b"\r\n", 2),
+                                      ("2 LFs", line + b"\n\n", 2)):
+            with self.subTest(label):
+                self.published_state_page()
+
+                def download(*args, check=True, data=data):
+                    result = self.fake_download(*args, check=check)
+                    manifest = Path(args[args.index("--dir") + 1]) / name
+                    if manifest.exists():
+                        manifest.write_bytes(data)
+                    return result
+
+                gate.gh = download
+                self.host_plugin(CURRENT)
+                self.publish_plugin(CURRENT)
+                code, out, err = self.main_reports()
+                self.assertEqual(code, expected, (out, err))
+                if expected:
+                    self.assertIn(f"{self.CV}{name} is not '<digest>  cleanlanguage-{CURRENT}.zip' and 1 LF\n", err)
+
+    def test_a_carriage_return_in_the_redirects_is_refused(self):
+        # site/_redirects is read as bytes, so a CR, which a text read would translate into an LF, is refused, as
+        # check 9 and tools/check-install-page.py refuse it.
+        self.published_state_page()
+        self.host_plugin(CURRENT)
+        self.publish_plugin(CURRENT)
+        gate.REDIRECTS.write_bytes(gate.REDIRECTS.read_bytes().replace(b"\n", b"\r\n", 1))
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 3, (out, err))
+        self.assertIn(f"{gate.REDIRECTS.relative_to(gate.REPO_ROOT)} line 1 holds a carriage return; save it with LF "
+                      f"line ends only\n", err)
+
     def test_published_state_an_unreadable_or_malformed_published_asset_is_a_named_refusal(self):
         manifest = f"cleanlanguage-plugin-{CURRENT}.zip.sha256"
         good = f"{PLUGIN_SUM}  cleanlanguage-plugin-{CURRENT}.zip\n".encode()
@@ -5649,8 +5747,8 @@ class WholePageTest(unittest.TestCase):
     instead, which compares only when the gate can download and read that release's zip and .sha256, with a
     well-formed manifest that the zip hashes to; these tests do not run it."""
 
-    NAMES = ("REPO_ROOT", "VERIFY_PAGE", "SKILL", "REDIRECTS", "GENERATOR", "release_status", "tag_status", "gh",
-             "release_published_at", "release_immutable")
+    NAMES = ("REPO_ROOT", "VERIFY_PAGE", "SKILL", "REDIRECTS", "DOWNLOADS", "GENERATOR", "release_status",
+             "tag_status", "gh", "release_published_at", "release_immutable")
     SUM = "0123456789abcdef" * 4
     OTHER = "fedcba9876543210" * 4
 
@@ -5658,6 +5756,10 @@ class WholePageTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
         copy_generator_inputs(self.root)
+        # The cases read the verify page and the plugin side of the unhosted state, so the copy is put into it,
+        # whatever state the committed tree is in; a hosted plugin zip at the SKILL.md version would fail the
+        # pre-tag bound of the placeholder render.
+        unhost(self.root)
         (self.root / "tools").mkdir(exist_ok=True)
         shutil.copyfile(MODULE_PATH.parent / "build-site.py", self.root / "tools" / "build-site.py")
         self.page = self.root / "site/verify/index.html"
@@ -5675,6 +5777,8 @@ class WholePageTest(unittest.TestCase):
         gate.REPO_ROOT, gate.VERIFY_PAGE = self.root, self.page
         gate.SKILL = self.root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
         gate.REDIRECTS = self.root / "site/_redirects"
+        # The plugin side is read from the copy too, which setUp puts into the unhosted state.
+        gate.DOWNLOADS = self.root / "site/downloads"
         gate.GENERATOR = self.root / "tools/build-site.py"
         gate.release_status = gate.tag_status = lambda tag: 404
         gate.gh = gate.release_published_at = gate.release_immutable = unexpected_call

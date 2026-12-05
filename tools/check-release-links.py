@@ -150,7 +150,11 @@ What it verifies
    hosted plugin zip and ``SHA256SUMS`` are bound only to each other and to
    that bound: no gate binds them to a published release, since no gh call is
    made. Otherwise (the published state) it also names the SKILL.md version and
-   gives the checksum ``release.json`` holds. The ``static_files`` entries of
+   gives the checksum ``release.json`` holds. ``site/_redirects`` is read as
+   bytes, as ``SHA256SUMS`` is, and a carriage return anywhere in it is a
+   failure that names its line, so no CR can hide in the plugin latest line;
+   a version whose component has more digits than ``int()`` reads is never
+   below the SKILL.md version (version_key). The ``static_files`` entries of
    the hosted files are held to the files by ``tools/build-site.py --check``,
    and their ``site/_headers`` rules by ``tools/check-headers.py``.
 
@@ -289,11 +293,18 @@ def die(message: str) -> NoReturn:
 
 
 def version_key(version: str) -> tuple[int, int, int] | None:
-    """The X.Y.Z version as a tuple of 3 ints, so versions compare in 1 way, or None when it is not X.Y.Z.
-    tools/set-release-links.py, tools/check-release-links.py and tools/check-release-checksum-live.py carry this
-    function with the same text; tools/test-release-links.py holds the 3 equal."""
+    """The X.Y.Z version as a tuple of 3 ints, so versions compare in 1 way, or None when it is not X.Y.Z or when a
+    component has more digits than int() reads (the interpreter's digit limit, 4,300 by default), so no caller can
+    raise there; every caller treats None as a version it cannot compare. tools/set-release-links.py,
+    tools/check-release-links.py and tools/check-release-checksum-live.py carry this function with the same text;
+    tools/test-release-links.py holds the 3 equal."""
     match = re.fullmatch(r"([0-9]+)\.([0-9]+)\.([0-9]+)", version)
-    return None if match is None else (int(match.group(1)), int(match.group(2)), int(match.group(3)))
+    if match is None:
+        return None
+    try:
+        return int(match.group(1)), int(match.group(2)), int(match.group(3))
+    except ValueError:
+        return None
 
 
 def flip_steps() -> str:
@@ -444,10 +455,17 @@ def main() -> int:
     if not found:
         die(f"no release-asset URLs found under {SITE_ROOT.relative_to(REPO_ROOT)}")
 
+    # Read as bytes, not as text, as SHA256SUMS is read in check 9: a text read translates a CR, alone or before an
+    # LF, into an LF, so a CR in the plugin latest line would pass here, though Cloudflare Pages and
+    # tools/check-install-page.py read it as part of the line. A CR anywhere is refused.
     try:
-        redirects = REDIRECTS.read_text(encoding="utf-8")
+        redirects = REDIRECTS.read_bytes().decode("utf-8", errors="strict")
     except (OSError, UnicodeError) as error:
         die(f"site/_redirects could not be read: {error}")
+    if "\r" in redirects:
+        line = redirects[:redirects.index("\r")].count("\n") + 1
+        problems.append(f"site/_redirects line {line} holds a carriage return; save it with LF line ends only, so "
+                        f"every line, the plugin latest line included, is read as Cloudflare Pages reads it")
     if not RELEASE_URL.search(redirects):
         problems.append("site/_redirects contains no release-asset URL")
 
@@ -660,7 +678,9 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
                         f"zip of version {hosted}; both lines must name the hosted version")
     # The pre-tag state: the hosted plugin side is the previous release's, so the hosted version is below the SKILL.md
     # version. Only that bound and the zip's hash to its line tie the hosted side to anything here: no gh call is made.
-    below = version_key(expected) is not None and version_key(hosted) < version_key(expected)
+    # A version that version_key cannot read (a component longer than int() reads) is never below.
+    below = (version_key(expected) is not None and version_key(hosted) is not None
+             and version_key(hosted) < version_key(expected))
     if placeholder and not below:
         problems.append(f"site/downloads/SHA256SUMS names the plugin zip of version {hosted}, but SKILL.md says "
                         f"{expected} and site-src/release.json holds the zero placeholder; in the pre-tag window the "

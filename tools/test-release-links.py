@@ -866,8 +866,59 @@ def exclude_draft_home(root: Path) -> None:
     path.write_text(json.dumps(data), encoding="utf-8")
 
 
+HOSTED_ENTRY = re.compile(r"cleanlanguage-plugin.*|SHA256SUMS")
+HOSTED_RULE = re.compile(r"/downloads/(cleanlanguage-plugin-[^/\s]*\.zip|SHA256SUMS)")
+HOSTED_STATIC_LINE = re.compile(r',\n    "downloads/(cleanlanguage-plugin-[^"]*\.zip|SHA256SUMS)"')
+
+
+def unhost(root: Path) -> None:
+    """Put the copy of the committed tree under ``root`` into the unhosted state, whatever state the committed tree
+    is in, so a fixture that needs that state builds it and never inherits a hosted plugin zip: no
+    ``site/downloads/SHA256SUMS`` and no ``cleanlanguage-plugin*`` entry under ``site/downloads/``, none of their
+    ``site/_headers`` rules (the blocks whose URL pattern is 1 of the 2 the writer owns), no line of
+    ``site/_redirects`` naming ``cleanlanguage-plugin``, and no ``static_files`` entry of either in
+    ``site-src/site.json``. ``site-src/release.json`` names no hosted file, so it is kept. On a committed tree in the
+    unhosted state this changes nothing."""
+    downloads = root / "site/downloads"
+    if downloads.is_dir():
+        for entry in downloads.iterdir():
+            if HOSTED_ENTRY.fullmatch(entry.name):
+                if entry.is_dir() and not entry.is_symlink():
+                    shutil.rmtree(entry)
+                else:
+                    entry.unlink()
+    redirects = root / "site/_redirects"
+    if redirects.exists():
+        lines = redirects.read_bytes().decode("utf-8").split("\n")
+        redirects.write_bytes("\n".join(line for line in lines if "cleanlanguage-plugin" not in line).encode("utf-8"))
+    headers = root / "site/_headers"
+    if headers.exists():
+        text = headers.read_bytes().decode("utf-8")
+        if text.endswith("\n"):
+            blocks = text[:-1].split("\n\n")
+            kept = [block for block in blocks
+                    if not HOSTED_RULE.fullmatch(next((line for line in block.split("\n")
+                                                       if line.strip() and not line.strip().startswith("#")), ""))]
+            headers.write_bytes(("\n\n".join(kept) + "\n").encode("utf-8"))
+    site = root / "site-src/site.json"
+    if site.exists():
+        site.write_bytes(HOSTED_STATIC_LINE.sub("", site.read_bytes().decode("utf-8")).encode("utf-8"))
+
+
+def committed_hosted_version(repo: Path) -> str | None:
+    """The plugin version that the committed ``site/downloads/SHA256SUMS`` of ``repo`` names, or None while that file
+    is absent (the unhosted state)."""
+    sums = repo / "site/downloads/SHA256SUMS"
+    if not sums.exists():
+        return None
+    match = gate.SUMS_LINES.fullmatch(sums.read_bytes().decode("utf-8"))
+    return None if match is None else match.group(4)
+
+
 class WriterTest(unittest.TestCase):
-    """set-release-links.py regenerates the pages it owns, restamps them and keeps every redirect."""
+    """set-release-links.py regenerates the pages it owns, restamps them and keeps every redirect. setUp builds the
+    unhosted state in the copy (unhost), whatever state the committed tree is in; a case that needs the hosted state
+    builds it."""
 
     REPO = Path(__file__).resolve().parent.parent
     INPUTS = (
@@ -892,8 +943,10 @@ class WriterTest(unittest.TestCase):
                 shutil.copytree(source, target)
             else:
                 shutil.copyfile(source, target)
-        # The committed site/ is copied whole, so the writer can tell which pages a release changes.
-        skill =root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
+        # The committed site/ is copied whole, so the writer can tell which pages a release changes, and then put
+        # into the unhosted state, so no case inherits a plugin zip the committed tree hosts.
+        unhost(root)
+        skill = root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
         text = skill.read_text(encoding="utf-8")
         # The release under test is the next patch version after the copied SKILL.md's, the target
         # tools/release-dry-run.sh chooses, so the test holds at every version, the bump included.
@@ -1141,10 +1194,12 @@ class WriterTest(unittest.TestCase):
         self.assertEqual(len(redirects.splitlines()), 14 + 22)
 
     def test_the_committed_redirects_match_the_writer(self):
-        # The committed file is exactly what the writer writes for the current release, so a release keeps it.
+        # The committed file is exactly what the writer writes for the current release and the plugin version the
+        # committed SHA256SUMS names (none in the unhosted state), so a release keeps it.
         release = json.loads((self.REPO / "site-src/release.json").read_text(encoding="utf-8"))
         url = f"https://github.com/jposluns/cleanlanguage/releases/download/{release['tag']}/cleanlanguage-{release['version']}.zip"
-        self.assertEqual((self.REPO / "site/_redirects").read_text(encoding="utf-8"), writer.redirects_body(url, url + ".sha256"))
+        self.assertEqual((self.REPO / "site/_redirects").read_bytes().decode("utf-8"),
+                         writer.redirects_body(url, url + ".sha256", committed_hosted_version(self.REPO)))
 
     def test_a_release_that_changes_nothing_restamps_nothing(self):
         (self.root / "cleanlanguage/skills/cleanlanguage/SKILL.md").write_text(
@@ -2548,6 +2603,8 @@ class WholePageTest(unittest.TestCase):
                 shutil.copytree(source, target)
             else:
                 shutil.copyfile(source, target)
+        # The unhosted state, whatever state the committed tree is in (unhost).
+        unhost(root)
         self.root = root
         self.page = root / "site/verify/index.html"
         generator_spec = importlib.util.spec_from_file_location("build_site_for_whole_page", gate.GENERATOR)
@@ -3304,6 +3361,10 @@ class FlipAdviceTest(unittest.TestCase):
     NOT_ADVICE = (
         ("tools/set-release-links.py", "Point the site at a release:",
          "the module docstring, which describes the writer and gives no step to a user"),
+        ("tools/set-release-links.py", "Refuse (exit 2) when site/downloads/cleanlanguage-plugin-<version>.zip, the "
+         "plugin zip that the committed",
+         "the docstring of check_kept_plugin, which describes a refusal and gives no step; its refusal calls "
+         "flip_steps()"),
         ("tools/set-release-links.py", "{name} hashes to {digest}, not to the --plugin-checksum",
          "a refusal reason: the committed zip has other bytes; it gives no flip, publish or pin step"),
         ("tools/set-release-links.py", "SHA-256 of the version-named plugin zip, once it is committed",
@@ -3547,6 +3608,94 @@ class WriterGuardTest(unittest.TestCase):
     def later(self) -> str:
         major_minor, patch = self.next.rsplit(".", 1)
         return f"{major_minor}.{int(patch) + 1}"
+
+    def gate_run(self) -> tuple[int, str]:
+        """Run check 9 (gate_code's run) on the copy, returning its exit code and its standard output."""
+        saved = {name: getattr(gate, name) for name in ReleaseSourceTest.NAMES}
+        gate.REPO_ROOT, gate.SITE_ROOT = self.root, self.root / "site"
+        gate.SKILL = self.root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
+        gate.REDIRECTS = self.root / "site/_redirects"
+        gate.INSTALL_PAGE = self.root / "site/install/index.html"
+        gate.VERIFY_PAGE = self.root / "site/verify/index.html"
+        gate.RELEASE_JSON = self.root / "site-src/release.json"
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                code = gate.main()
+        finally:
+            for name, value in saved.items():
+                setattr(gate, name, value)
+        return code, out.getvalue()
+
+    def test_a_kept_zip_that_disagrees_with_its_sums_line_is_refused(self):
+        # A run without --plugin-checksum keeps the committed SHA256SUMS, so the zip it names is held to its plugin
+        # line, in the published state (the flip done) and in the pre-tag window (the previous version hosted), in
+        # --check mode as in a write, before any write; check 9 fails the same tree.
+        for state in ("published", "pre-tag"):
+            for check in (False, True):
+                with self.subTest(state, check=check):
+                    self.tearDown()
+                    self.setUp()
+                    if state == "published":
+                        plugin = self.host_zip(self.next)
+                        code, err = self.main_code(*self.flip_args(plugin))
+                        self.assertEqual(code, 0, err)
+                        args, version = ["--version", self.next, "--checksum", "a" * 64, "--date", "2026-11-04"], self.next
+                    else:
+                        self.host_sums(self.current)
+                        args, version = self.placeholder_args(), self.current
+                    self.assertEqual(self.main_code(*args)[0], 0)
+                    self.assertEqual(self.main_code(*args, "--check")[0], 0)
+                    zip_path = self.root / f"site/downloads/cleanlanguage-plugin-{version}.zip"
+                    recorded = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+                    zip_path.write_bytes(zip_path.read_bytes() + b"X")
+                    before = self.tree_bytes()
+                    code, err = self.main_code(*args, *(["--check"] if check else []))
+                    self.assertEqual(code, 2, err)
+                    self.assertIn(f"set-release-links: site/downloads/cleanlanguage-plugin-{version}.zip hashes to "
+                                  f"{hashlib.sha256(zip_path.read_bytes()).hexdigest()}, but "
+                                  f"site/downloads/SHA256SUMS, which this run keeps, gives {recorded}", err)
+                    self.assertEqual(self.tree_bytes(), before, "a refused run changed the tree")
+                    if state == "published":
+                        self.assertEqual(self.gate_code(), 1)
+
+    def test_a_version_component_too_long_for_int_is_refused(self):
+        # A committed SHA256SUMS naming a version with a component of 4,301 digits: the writer's pre-tag run refuses
+        # it with its own message (exit 2), and check 9 reports a problem (exit 1); neither raises from int().
+        huge = "1." + "9" * 4301 + ".0"
+        (self.root / "site/downloads/SHA256SUMS").write_text(
+            f"{'b' * 64}  cleanlanguage-{huge}.zip\n{'c' * 64}  cleanlanguage-plugin-{huge}.zip\n", encoding="utf-8")
+        self.assertIsNone(writer.version_key(huge))
+        code, err = self.main_code(*self.placeholder_args(check=True))
+        self.assertEqual(code, 2, err)
+        self.assertIn("while release.json holds the zero placeholder, the hosted version must be below the release "
+                      "version", err)
+        self.assertEqual(self.gate_code(), 1)
+
+    def test_a_carriage_return_in_the_redirects_fails_check_9(self):
+        # The published hosted state, then the plugin latest line of site/_redirects rewritten: a comment line ended
+        # by a lone CR before it, a CR then a token after it, and a CR LF end each fail check 9, naming the line; the
+        # LF control passes.
+        plugin = self.host_zip(self.next)
+        code, err = self.main_code(*self.flip_args(plugin))
+        self.assertEqual(code, 0, err)
+        redirects = self.root / "site/_redirects"
+        good = redirects.read_bytes()
+        latest = f"/downloads/cleanlanguage-plugin-latest.zip /downloads/cleanlanguage-plugin-{self.next}.zip 302"
+        old = latest.encode() + b"\n"
+        self.assertEqual(good.count(old), 1)
+        line = good[:good.index(old)].count(b"\n") + 1
+        for label, new, expected, at in (("control-lf", old, 0, None),
+                                          ("comment-cr", b"# comment\r" + old, 1, line),
+                                          ("trailing-cr-token", latest.encode() + b"\r 404\n", 1, line),
+                                          ("crlf", latest.encode() + b"\r\n", 1, line)):
+            with self.subTest(label):
+                redirects.write_bytes(good.replace(old, new))
+                code, out = self.gate_run()
+                self.assertEqual(code, expected, out)
+                if at is not None:
+                    self.assertIn(f"site/_redirects line {at} holds a carriage return", out)
+        redirects.write_bytes(good)
 
     def test_a_placeholder_run_with_sums_naming_its_version_or_later_is_refused(self):
         for label, hosted, expected in (("its version", "next", 2), ("a later version", "later", 2),
