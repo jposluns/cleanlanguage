@@ -75,6 +75,16 @@ readback per success path. Residual: the wording check is a list of known
 strings, so a new wording that offers a republish in other words is not
 caught; the behavioural cases are the guard that does not depend on wording.
 
+The public release notes are the committed file ``release-notes/<version>.md``,
+which the create call passes with ``--notes-file``; the workflow never asks
+GitHub to generate notes. The validate step refuses a notes file that is
+missing, holds nothing or only white space, or is not a regular file, before
+any tag operation or release creation. ValidateStepTest pins that refusal for
+each of those forms, and a witness case shows that every one of them passes
+the step once the check is replaced by a no-op. Residual: the step checks that
+the file has text, not what the text says; its content is reviewed with the
+version bump.
+
 They run offline: nothing reaches GitHub or any network.
 """
 
@@ -174,6 +184,12 @@ WORKFLOW_MENTIONS = ()
 VCS = "git"
 COMMIT = "c" * 40
 OTHER_COMMIT = "d" * 40
+# The release notes of the fixture release, kept as release-notes/1.0.15.md
+# in the working directory of every step run.
+NOTES_TEXT = "- Updated the skill.\n"
+# The refusal line of the validate step for a release notes file that is
+# missing, empty or not a regular file, with the fixture version and tag.
+NOTES_REFUSAL = "The release notes file release-notes/1.0.15.md for v1.0.15 is missing, empty or not a regular file."
 
 # The variables the runner itself sets for every step, which a step may read
 # without declaring them.
@@ -571,7 +587,7 @@ CALL_FORMS = (
     ("create", "gh", ("release", "create", "<TAG>", "--verify-tag", "dist/cleanlanguage.zip",
                       "dist/cleanlanguage.zip.sha256", "dist/cleanlanguage-<VERSION>.zip",
                       "dist/cleanlanguage-<VERSION>.zip.sha256", "--title", "Clean Language <TAG>",
-                      "--generate-notes"), "create"),
+                      "--notes-file", "release-notes/<VERSION>.md"), "create"),
 )
 # The slots of the templates. No slot pattern matches a text that starts
 # with -, so no slot takes an option. Each character that a pattern names,
@@ -722,6 +738,13 @@ if ROW == "create":
     # holds, so a no-change assertion can read the fake's own state.
     with open(os.path.join(STATE, "gh_writes"), "a", encoding="utf-8") as writes:
         writes.write(json.dumps(ARGS) + "\\n")
+    # The text of the notes file the call names, read from the working
+    # directory as gh reads it, is kept in the state file "notes", so a case
+    # can read the notes the release was created with.
+    notes = ARGS[ARGS.index("--notes-file") + 1]
+    if os.path.isfile(notes):
+        with open(notes, encoding="utf-8") as source, open(os.path.join(STATE, "notes"), "w", encoding="utf-8") as kept:
+            kept.write(source.read())
 sys.exit(0)
 """
 
@@ -833,6 +856,7 @@ class WorkflowStepTest(unittest.TestCase):
         self.set_state(commit=COMMIT, clock="2026-11-15T12:00:00Z",
                        published_at="2026-11-15T12:00:03Z", immutable="true")
         self.skill("Version: 1.0.15  \nReleased: 2026-11-15  \n")
+        self.notes("1.0.15", NOTES_TEXT)
         # The runner, the dispatch inputs, and the values earlier steps wrote
         # to GITHUB_ENV; no step variable is supplied directly.
         self.runner = {
@@ -861,6 +885,15 @@ class WorkflowStepTest(unittest.TestCase):
 
     def skill(self, text: str):
         (self.work / "cleanlanguage" / "skills" / "cleanlanguage" / "SKILL.md").write_text(text, encoding="utf-8")
+
+    def notes(self, version: str, text: str | None):
+        """Write the release notes file of version, or remove it when text is None."""
+        path = self.work / "release-notes" / f"{version}.md"
+        if text is None:
+            path.unlink(missing_ok=True)
+            return
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text, encoding="utf-8")
 
     def crash_extractor(self):
         target = self.work / "tools" / "skill-release-date.py"
@@ -1694,6 +1727,20 @@ class PublishStepTest(WorkflowStepTest):
         self.assertLess(create, immutable)
         self.assertIn("First-publication readback: release v1.0.15 published_at 2026-11-15T12:00:03Z", out)
 
+    def test_the_release_is_created_with_the_notes_file_of_its_version(self):
+        # The public release notes are the committed file, passed with
+        # --notes-file; the create call never asks GitHub to generate notes
+        # from the pull request titles, and the workflow names no such option.
+        code, _out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 0, err)
+        creates = [c for c in self.calls() if is_create(c)]
+        self.assertEqual(len(creates), 1, self.calls())
+        args = creates[0][1]
+        self.assertEqual(args[args.index("--notes-file") + 1:], ["release-notes/1.0.15.md"], args)
+        self.assertNotIn("--generate-notes", args)
+        self.assertEqual((self.state / "notes").read_text(encoding="utf-8"), NOTES_TEXT)
+        self.assertNotIn("generate-notes", WORKFLOW_TEXT)
+
     def test_rollover_during_the_tag_push_is_refused_before_create(self):
         self.set_state(clock="2026-11-15T23:45:00Z 2026-11-16T00:00:05Z")
         code, _out, err = self.run_step(PUBLISH)
@@ -2037,6 +2084,18 @@ TAG_PUSH_CHECK = (
     "if [ \"${remote_tag_sha}\" != \"${built_commit}\" ]; then",
     "echo \"Tag ${RELEASE_TAG} resolves to ${remote_tag_sha:-nothing} on origin, not the built commit"
     " ${built_commit}; refusing to publish mismatched bytes.\" >" + chr(38) + "2",
+    "exit 1",
+    "fi",
+)
+
+# The release notes check of the validate step, each line stripped of its
+# indentation, which the witness of the notes case replaces with :.
+NOTES_CHECK = (
+    "if [ -L \"${notes}\" ] || [ ! -f \"${notes}\" ] || ! grep -q '[^[:space:]]' \"${notes}\"; then",
+    "echo \"The release notes file ${notes} for ${RELEASE_TAG} is missing, empty or not a regular file.\" >"
+    + chr(38) + "2",
+    "echo \"Commit the high-level notes for version ${version} as ${notes}, then release again. No release was"
+    " created.\" >" + chr(38) + "2",
     "exit 1",
     "fi",
 )
@@ -2934,6 +2993,94 @@ class ValidateStepTest(WorkflowStepTest):
         self.assertEqual(code, 1, err)
         self.assertIn("main names version 1.0.14, older than the release 1.0.15.", err)
         self.assertEqual([row_of_call(c) for c in self.calls() if c[0] == VCS], ["fetch", "show"], self.calls())
+
+    # The release notes files the validate step refuses, each made by a
+    # function of the case and the path of the notes file: none, an empty
+    # file, a file of white space alone, a folder, a symbolic link to a file
+    # with notes, and a symbolic link that leads nowhere.
+    NOTES_REFUSED = (
+        ("missing", lambda case, path: case.notes("1.0.15", None)),
+        ("empty", lambda case, path: case.notes("1.0.15", "")),
+        ("white space alone", lambda case, path: case.notes("1.0.15", " \n\t\n\n")),
+        ("a folder", lambda case, path: (case.notes("1.0.15", None), path.mkdir())),
+        ("a link to notes", lambda case, path: (case.notes("1.0.15", None),
+                                                (path.parent / "elsewhere.md").write_text(NOTES_TEXT, encoding="utf-8"),
+                                                path.symlink_to("elsewhere.md"))),
+        ("a link to nothing", lambda case, path: (case.notes("1.0.15", None), path.symlink_to("absent.md"))),
+    )
+
+    def refuse_notes(self, script_text=None):
+        """Run the validate step, or script_text in its place, once for each
+        form of NOTES_REFUSED, and return (form, code, out, err) for each."""
+        shutil.copy2(REPO / "tools" / "skill-version.py", self.work / "tools" / "skill-version.py")
+        self.set_state(main_skill="Version: 1.0.15  \n")
+        path = self.work / "release-notes" / "1.0.15.md"
+        results = []
+        for form, make in self.NOTES_REFUSED:
+            self.reset_calls()
+            if path.is_dir() and not path.is_symlink():
+                path.rmdir()
+            make(self, path)
+            code, out, err = self.run_step(VALIDATE, script_text)
+            results.append((form, code, out, err))
+            if path.is_symlink():
+                path.unlink()
+        return results
+
+    def test_a_missing_or_empty_notes_file_stops_the_run_before_any_publish(self):
+        # The validate step is the first step after the checkout, so its
+        # refusal comes before any tag operation or release creation. It
+        # writes no VERSION, so no later step of the job can run on its
+        # values, and it makes no gh call.
+        for form, code, _out, err in self.refuse_notes():
+            with self.subTest(form=form):
+                self.assertEqual(code, 1, err)
+                self.assertIn(NOTES_REFUSAL, err)
+                self.assertIn("Commit the high-level notes for version 1.0.15 as release-notes/1.0.15.md, then"
+                              " release again. No release was created.", err)
+                self.assertEqual(self.env_file.read_text(encoding="utf-8"), "", err)
+                self.assertFalse(any(c[0] == "gh" for c in self.calls()), self.calls())
+                self.assertEqual(self.fake_write_state(), self.state_before_run)
+
+    def test_without_its_notes_check_the_validate_step_passes_every_refused_form(self):
+        # The witness for the case above: with the notes check replaced by
+        # the no-op :, the validate step exits 0 and writes VERSION for every
+        # form that case refuses, which shows that the case fails whenever
+        # the check is dropped. The check is found by its refusal line, which
+        # must occur on exactly 1 line, and its 5 lines, stripped of
+        # indentation, must equal NOTES_CHECK, so a changed check fails this
+        # test rather than letting it pass on a script it no longer changes.
+        lines = step_script(VALIDATE).splitlines(keepends=True)
+        hits = [i for i, line in enumerate(lines) if "is missing, empty or not a regular file." in line]
+        self.assertEqual(len(hits), 1, hits)
+        start = hits[0] - 1
+        block = [line.strip() for line in lines[start:start + 5]]
+        self.assertEqual(block, list(NOTES_CHECK), block)
+        mutant = "".join(lines[:start]) + ":\n" + "".join(lines[start + 5:])
+        for form, code, _out, err in self.refuse_notes(mutant):
+            with self.subTest(form=form):
+                self.assertEqual(code, 0, err)
+                self.assertNotIn(NOTES_REFUSAL, err)
+                self.assertEqual(self.env_values(), {"VERSION": "1.0.15"}, err)
+
+    def test_a_notes_file_with_text_passes(self):
+        shutil.copy2(REPO / "tools" / "skill-version.py", self.work / "tools" / "skill-version.py")
+        self.set_state(main_skill="Version: 1.0.15  \n")
+        code, _out, err = self.run_step(VALIDATE)
+        self.assertEqual(code, 0, err)
+        self.assertNotIn(NOTES_REFUSAL, err)
+        self.assertEqual(self.env_values(), {"VERSION": "1.0.15"}, err)
+
+    def test_the_notes_file_is_named_by_the_version_of_the_tag(self):
+        # The notes of another version do not stand in for the notes of the
+        # version the tag names.
+        shutil.copy2(REPO / "tools" / "skill-version.py", self.work / "tools" / "skill-version.py")
+        self.set_state(main_skill="Version: 1.0.15  \n")
+        self.notes("1.0.15", None)
+        self.notes("1.0.14", NOTES_TEXT)
+        code, _out, err = self.run_step(VALIDATE)
+        self.assertEqual(code, 1, err)
+        self.assertIn(NOTES_REFUSAL, err)
 
 
 class DetermineStepTest(WorkflowStepTest):

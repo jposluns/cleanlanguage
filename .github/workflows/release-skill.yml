@@ -89,6 +89,19 @@ jobs:
             echo "If it is, do not change the Version line: this workflow never republishes a published release. See the description of the force input of this workflow." >&2
             exit 1
           fi
+          # The public release notes are the file release-notes/<version>.md,
+          # kept in the repository and reviewed with the version bump. The
+          # publish step passes it to the create call with --notes-file, so
+          # no generated list of pull request titles reaches the release. A
+          # missing file, a file that holds only white space or nothing, and a
+          # path that is not a regular file stop the run here, before this
+          # run pushes or moves a tag or creates a release.
+          notes="release-notes/${version}.md"
+          if [ -L "${notes}" ] || [ ! -f "${notes}" ] || ! grep -q '[^[:space:]]' "${notes}"; then
+            echo "The release notes file ${notes} for ${RELEASE_TAG} is missing, empty or not a regular file." >&2
+            echo "Commit the high-level notes for version ${version} as ${notes}, then release again. No release was created." >&2
+            exit 1
+          fi
           # The orchestrator flips the site to name this version after the release,
           # reading main's SKILL.md as authoritative. Require the version bump to
           # be on main ALREADY (main at or ahead of this version), so a release
@@ -560,7 +573,7 @@ jobs:
             "dist/cleanlanguage-${VERSION}.zip" \
             "dist/cleanlanguage-${VERSION}.zip.sha256" \
             --title "Clean Language ${RELEASE_TAG}" \
-            --generate-notes
+            --notes-file "release-notes/${VERSION}.md"
           # Item 26, item 57: the first-publication readback, dated or not.
           confirm_published_release "First-publication readback"
 
