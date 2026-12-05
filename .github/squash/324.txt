@@ -1,4 +1,4 @@
-Add a select mode to the check battery (#314)
+Add a select mode to the check battery (#324)
 
 tools/run_all_checks.sh gains an opt-in select mode. With
 RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS both set, each to an
