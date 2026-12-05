@@ -1,195 +1,220 @@
 #!/usr/bin/env python3
-r"""Deny Bash commands whose text matches 1 of 4 helper-convention patterns.
+r"""A Bash guard for 4 helper conventions: dispatch capture read, pristine execution, bundles Bash
+write and console diff.
 
-Claude Code runs this script as a PreToolUse hook that .claude/settings.json registers for Bash,
-with python3 -I and a 10-second timeout. It reads only the hook payload from stdin, rejects any
-command-line argument, opens no file named in any command, and runs nothing. It is a purely
-lexical check over the Bash command string: it denies a command whose text matches 1 of the
-patterns below, whatever bash would do with it. A Bash command gets 1 of 2 verdicts, a deny or
-a silent allow. The design states no shell model: no option table, no option parse, no operand
-role, no rescan of a body, and no wrapper strip.
+The check is best-effort and lexical, so it over-denies and under-denies.
 
-The 4 conventions, each with its allowed alternative:
+The case labels of tools/test-helper-conventions-guard.py are the authority for what the guard
+denies and allows; the generated section below is rendered from them.
 
-- form 1, dispatch capture read: a capture's line 1 is withheld from direct reads; feed the
-  capture from tail -n +2 instead;
-- form 2, pristine execution: a pristine copy is never executed in place; copy the script out of
-  pristine before you run it;
-- form 3, bundles Bash write: bundle files under dist/edit-scripts/bundles/ are authored only with
-  the Write tool (or updated with the Edit tool);
-- form 4, console diff: every diff goes to a file; redirect the diff to a file, or use diff -q for
-  a brief status. The vendored cnsdif guard (diff_source_pretool) covers only git producers, so a
-  standalone diff passes it; this form covers that gap and leaves the vendored hook unedited.
+Residual classes, with the categories left open: the under-deny classes include the expansion,
+name-or-position, unlisted-word, option-spelling, script-content and non-Bash-tool under-denies; the
+over-deny classes include the capture-shaped-word, unrun-pristine-word, bundles-text, console-diff,
+textual-path and option-shaped-word over-denies; the scope-limit classes include a diff shown by a
+later command, sessions, checkouts and worker families outside this registration, in-session
+helpers, edits of the guard or its registration, untracked or user settings files, hook start, exit
+and output failures, and the hook timeout.
 
-Decisions, in the order the guard makes them:
+dist/ is ignored by .gitignore, so the bundles folder exists only in a working checkout, and the
+guard matches its path as text.
 
-- a command-line argument, stdin that is not UTF-8 JSON, or any other exception before the
-  verdict: deny, with the cause "guard internal error: <TypeName>"; a bare NaN, Infinity, or
-  -Infinity is not JSON, so a payload that holds one denies;
-- a payload that is not a JSON object: deny ("malformed hook payload: not a JSON object");
-- a "tool_name" that is missing or not a string: deny ("malformed hook payload: no string
-  "tool_name"");
-- a tool other than Bash: allow, silently;
-- on a Bash call, a "tool_input" that is not an object, or a "tool_input.command" that is not a
-  string: deny ("malformed hook payload: no string "command" in "tool_input"");
-- on a Bash call, a command text longer than MAX_COMMAND, 1,000,000 characters: deny ("command
-  text longer than 1000000 characters"), before any pattern is read;
-- otherwise the command text is normalized, split into lexical segments, and matched against
-  forms 1 to 4 in that order; the first match decides; no match allows, silently.
+The suite runs in tools/run_all_checks.sh and the orchestration-registry workflow.
 
-A deny prints 1 json.dumps line, {"hookSpecificOutput": {"hookEventName": "PreToolUse",
-"permissionDecision": "deny", "permissionDecisionReason": <reason>}, "systemMessage": <banner>},
-and exits 0; an allow exits 0 with no output. Every reason and banner is a fixed sentence, so no
-command text is echoed into them.
+<!-- generated from the case labels of tools/test-helper-conventions-guard.py: start -->
 
-Normalization and the lexical split: each run of / is collapsed to 1, then each / followed by 1 or
-more ./ is collapsed to / (so /././ becomes /), each step in 1 regex pass; then the text is split
-at each SPLIT match. Quotes are not honoured, by design: a SPLIT match inside a quoted string or a
-here-document cuts the text there too, and no backslash or quote is removed from a word.
+Denied cases, by form (case number: description):
 
-Terms:
+Form 1, dispatch capture read:
 
-- an ASCII letter: a character from A to Z or from a to z, the class [A-Za-z]; no other
-  character, U+00E9 included, is an ASCII letter;
-- an ASCII digit: a character from 0 to 9, the class [0-9];
-- a word character: a character of Python's Unicode \w class, that is, _ or a character for
-  which str.isalnum() is true, U+00E9 and numeric characters such as U+00BC included;
-- whitespace: a space, a tab, or a newline, the characters bash splits words on, the class
-  [ \t\n]; no other character is whitespace, U+000B, U+00A0, U+3000, and the other characters
-  of Python's Unicode \s class included;
-- a sign: a + or a -, the class [-+];
-- a quote: a ' or a ", the class ['"];
-- a word: a run of characters other than whitespace;
-- a feed word: a word of 1 or more characters, none of them whitespace, a quote, a backslash,
-  or 1 of ;, &, |, <, >, (, ), `, and $, the class [^ \t\n;&|<>()`$'\"\\];
-- a named word: 1 of the names a pattern lists, with no word character, ., or - directly before
-  or after it; the reader words, the interpreter or shell words, and the words tee, sed, perl,
-  and awk below are named words;
-- a NAME=VALUE-shaped word: a word that matches \w+=[^ \t\n]*, that is, 1 or more word
-  characters, an =, and any characters other than whitespace (a NAME of ASCII digits included);
-- an option-shaped name: a sign, then any run of - and word characters, then an =;
-- an option word: a word of a sign and 1 or more characters other than whitespace, such as
-  -x or +x; each option word term below names a subset of these words;
-- a dash option word: an option word whose sign is a -;
-- a number word: a word of an ASCII digit and any word characters and .;
-- a body option word: a word of a - and 1 or more ASCII letters, at least 1 of them a c or an S;
-- a value option word: a word of a sign, any ASCII letters, and a final W, X, o, or O;
-- an in-place option word: a word of a - and a run of ASCII letters that holds an i, then any
-  characters other than whitespace (such as -ri, -Mstrict, or -i.bak), or a word of --in-place
-  and any characters other than whitespace;
-- a brief option word: a word of a - and 1 or more ASCII letters, at least 1 of them a q;
-- a form 4 exempting option word: a brief option word, a word opening with --br, --help, or
-  --version, or the word -v;
-- the form 4 match start: the start of the leftmost DIFFSTART match in a segment, that is, the
-  segment start, or the whitespace character directly before the body option word of a BODY
-  match.
+- 4: a grep of a capture file
+- 5: a grep with a quoted pattern of a second capture file
+- 6: a shell body with clustered options reads a capture file with head
+- 7: a shell body after separate option words reads a capture file with head
+- 8: a shell body with clustered options greps a capture file
+- 18: a grep of a capture file behind the stdbuf wrapper
+- 19: a grep of a capture file behind nice with an attached number
+- 20: a grep of a capture file behind nice with a dash number
+- 21: a quoted env body reads a capture file with cat
+- 22: a cat of a capture file behind env with a bare dash
+- 23: a cat word and a capture file behind command with an option
+- 24: a head of a capture file with a line count
+- 25: a grep reads its patterns from a capture file
+- 26: a grep with a capture file before its other operands
+- 27: a cat of a capture file with an unknown option
+- 28: a grep of a capture file with an abbreviated long option
+- 29: a grep with an expanded pattern of a capture file
+- 30: a head with an expanded count of a capture file
+- 31: a cat of a capture file inside a process substitution
+- 32: a cat of a capture path with a doubled slash and a dot segment
+- 33: a grep of a capture file whose name holds an expansion
+- 34: a cat of capture files named by a glob
+- 50: capture-shaped-word over-deny: a feed from a capture path with an expansion
+- 85: capture-shaped-word over-deny: a find for capture names piped into a count
+- 86: capture-shaped-word over-deny: a count of a capture file name in notes
+- 122: a grep of a capture file that does not exist
+- 127: capture-shaped-word over-deny: a capture read in a here-document body
+- 228: a cat of a capture file through an input redirect, piped into grep
+- 229: a feed joined by a separator to a cat of a capture file
+- 230: a feed from a capture path that holds a quote
 
-The patterns, exactly as the code below holds them, in the terms above:
+Form 2, pristine execution:
 
-- CAP: dispatch-, then any characters other than whitespace, a quote, /, ;, |, &, <, >, (, and ),
-  then .out at a word boundary, or *; CAPRUN is a run of those characters, and CAPTAIL is the
-  .out at a word boundary or the *;
-- READER: the named words grep, cat, head, sed, awk, and less;
-- FEEDWORD: a feed word; FEED: the whole text is any whitespace, tail -n +2, a space, a
-  FEEDWORD match, a space, a |, a space, and the rest;
-- INTERP: the named words python followed by any ASCII digits and ., bash, sh, dash, zsh, ksh,
-  perl, ruby, node, and source;
-- VOPT: a value option word;
-- OPTS: any run of option words, each after whitespace, each read in 1 way: a VOPT word may take
-  the next word as its value unless that word is an option word; any other option word takes no
-  value (cases 35, 169, and 170); OPTWORD is an option word, WORD is a word, and interp_pword()
-  reads the words 1 at a time;
-- PWORD: an optional quote, then a run of characters other than whitespace and quotes in which
-  pristine/ starts the run, follows a /, or follows an option-shaped name, as in
-  --require=pristine/a.js. Outside that option-shaped branch, the path holds a component named
-  exactly pristine (not+pristine/, data@pristine/, data=pristine/, and ./data=pristine/ do not
-  match; cases 160 to 163 and 177 to 179); where the option-shaped branch matches a path with no
-  component named pristine is stated once, in the option-shaped-word over-deny below;
-- BODY: whitespace, a body option word, whitespace, a quote, and any whitespace;
-- BUN: the sequence edit-scripts/bundles/; BUNREDIR: a > or >> (>| included), an optional |, any
-  whitespace, an optional quote, then any characters other than whitespace and quotes, then BUN;
-  BUNRUN is a run of characters other than whitespace and quotes;
-- INPLACE: whitespace, an in-place option word, then whitespace or the segment end;
-- WRITE: a write token, that is, write_text, write_bytes, open( with no word character or .
-  directly before the open, .write(, shutil., copyfile, or print or printf followed by >, with any
-  whitespace allowed before each ( and before the >;
-- WRAP: 1 of the wrapper words env, nice, nohup, stdbuf, timeout, command, time, exec, xargs, and
-  sudo, then any words, each after whitespace, each a dash option word, a number word, or a
-  NAME=VALUE-shaped word, then whitespace;
-- DIFFSTART: the segment start and any whitespace, or a BODY match; then any NAME=VALUE-shaped
-  words, each followed by whitespace, then any WRAP matches, then diff or a word ending in /diff,
-  followed by whitespace or the segment end;
-- DIFFOPT: whitespace, then a form 4 exempting option word;
-- RUN: a run of whitespace, quotes, |, and > characters; DEVPROC: /dev or /proc followed by a /, a
-  quote, whitespace, or the end;
-- SPLIT: the pattern of the lexical split, as the code below holds it;
-- SLASHES: a run of /; DOTSLASHES: a / and 1 or more ./; the 2 normalization steps;
-- HEADPWORD: any whitespace, any NAME=VALUE-shaped words, each followed by whitespace, then,
-  where no NAME=VALUE-shaped word starts, PWORD; BODYPWORD: BODY, an optional ./, then PWORD;
-- TEE: the named word tee; SEDPERL: the named words sed and perl; AWK: the named word awk;
-- SPACECHAR: a whitespace character; QUOTECHAR: a quote; NOREDIR: 1 of 2 to 9, &, and >, the
-  characters that bar a > directly after them from starting a redirect in redirect_exempts();
-  GTCHAR: a >, AMPCHAR: an &, and PIPECHAR: a |, the other characters that redirect_exempts()
-  and bundles_redirect() test for.
+- 1: an interpreter with option words runs a script on a pristine path
+- 9: a shell body with clustered options runs a pristine script
+- 10: a login shell body runs a pristine script with an interpreter
+- 11: a zsh body with clustered options runs a pristine script
+- 35: an interpreter with a clustered value option and its value runs a pristine script
+- 36: an interpreter with a value option and its value runs a pristine script
+- 37: a shell with a plus option word runs a pristine script
+- 38: a shell with a plus option and its value runs a pristine script
+- 39: an interpreter runs a pristine path whose file name is an expansion
+- 40: a pristine script by a relative path as the command word
+- 87: unrun-pristine-word over-deny: a shell syntax check of a pristine script
+- 123: an interpreter runs a pristine script that does not exist
+- 130: a shell with a plus option word with an expansion runs a pristine script
+- 154: unrun-pristine-word over-deny: an interpreter body copies a pristine file out
+- 155: unrun-pristine-word over-deny: a grep pattern with a separator and a pristine path
+- 156: unrun-pristine-word over-deny: an echo of a parenthesized pristine path
+- 157: unrun-pristine-word over-deny: a count grep for a quoted pristine path
+- 162: an interpreter loads a pristine module through a long option value
+- 163: an interpreter runs a script in a pristine folder below another folder
+- 169: an interpreter with a value option directly before a pristine script
+- 170: an interpreter with 2 value options before a pristine script
+- 179: an interpreter runs a script in a pristine folder below an assignment-shaped folder
+- 182: unrun-pristine-word over-deny: a pristine script in a branch that does not run
+- 183: unrun-pristine-word over-deny: a pristine script in a function body
+- 184: unrun-pristine-word over-deny: a pristine path in an array assignment
+- 185: unrun-pristine-word over-deny: a pristine word in an arithmetic expansion
+- 186: unrun-pristine-word over-deny: a pristine script in a comment
+- 187: unrun-pristine-word over-deny: a pristine script after a non-assignment
+- 188: textual-path over-deny: a path that leaves pristine by a parent step
+- 190: option-shaped-word over-deny: a plus-signed assignment-shaped path
+- 191: option-shaped-word over-deny: a dash-signed assignment-shaped command word
+- 192: option-shaped-word over-deny: an option-shaped name with U+00BC
+- 193: unrun-pristine-word over-deny: a quoted pristine path after a space
+- 194: unrun-pristine-word over-deny: a quoted pristine path after a dot slash
+- 200: option-shaped-word over-deny: a shell body with a dot slash option path
 
-The forms, in those patterns:
+Form 3, bundles Bash write:
 
-- form 1: the text holds a CAP match and a READER match, unless the whole text is the exact feed:
-  FEED matches it, its feed word starts with /opt/cleanlanguage/tmp/, the feed word's basename
-  fullmatches CAP, and the rest after the | holds no CAP match;
-- form 2: INTERP + OPTS + whitespace + PWORD anywhere in the text; or a segment whose command
-  word, after any NAME=VALUE-shaped words, matches PWORD; or a BODY match, an optional ./, then
-  PWORD in a segment;
-- form 3: a BUNREDIR match anywhere in the text; or a segment holding the named word tee and BUN;
-  or a segment holding the named word sed or perl, BUN, and an INPLACE match; or a text holding
-  an INTERP match or the named word awk, BUN, and a WRITE match;
-- form 4: in a segment, DIFFSTART matches and exempt() finds no exempting token from the form 4
-  match start to the end of the segment: no DIFFOPT match, and no stdout redirect that
-  redirect_exempts() accepts.
+- 3: an interpreter body writes a bundles file with a write token
+- 14: a shell body redirects output into the bundles folder
+- 15: an interpreter with a clustered body option writes a bundles file
+- 16: a perl body opens a bundles file for writing
+- 17: an awk program prints into a bundles file
+- 46: a redirect into a bundles file whose name holds an expansion
+- 47: a tee that appends to a bundles file
+- 48: an in-place sed edit of a bundles file
+- 90: bundles-text over-deny: a grep of a bundles file for a write token
+- 91: bundles-text over-deny: a quoted redirect into a bundles path in an echo
+- 117: a diff redirected into a bundles file
+- 124: a redirect into a bundles file that does not exist
+- 142: bundles-text over-deny: a perl read of a bundles file, an option with i
+- 143: bundles-text over-deny: a case-blind grep of the bundles folder for perl
+- 164: bundles-text over-deny: a grep of a bundles file for the word tee
+- 165: bundles-text over-deny: an echo of awk, a write token and a bundles path
+- 201: a redirect into a bundles path with a doubled slash
+- 226: a redirect and a tab before a bundles path
+- 241: an in-place perl edit with U+00E9 after its i on a bundles file
+- 242: a redirect inside a word before a bundles path
+- 243: a clobber redirect with a space before a bundles path
 
-Running time: the guard has no timer of its own; the MAX_COMMAND deny above bounds the length of
-the text.
+Form 4, console diff:
 
-Accepted gaps of the lexical check, stated by mechanism. The check is lexical and does not honour
-quotes, so its verdict follows the text, not what bash runs. Over-denies it accepts: the check
-denies wherever a form matches, whether or not bash runs the guarded action there: the
-capture-shaped-word over-deny, a CAP match and a READER match in a text that is no exact feed; the
-unrun-pristine-word over-deny, a PWORD match in a position that a form 2 branch reads; the
-bundles-text over-deny, a form 3 match where bash writes no bundle file; the console-diff
-over-deny, a form 4 match where bash runs no diff, or runs one whose output does not reach the
-console; the textual-path over-deny, a path read as text, with no .. resolved and no link followed,
-where a .. or a link leads out of the folder the text names; and the option-shaped-word over-deny,
-a PWORD match through its option-shaped-name branch on a word that bash or the interpreter takes as
-a path with no component named pristine. Under-denies it accepts: a guarded action is allowed
-whenever its command text matches no form and neither a malformed payload nor the length bound
-denies the call; the categories include these: the expansion under-deny, a guarded literal that
-bash or a program produces only when the command runs, so that the text does not hold the literal
-where a pattern reads it, and a guarded word that bash forms by quote removal; the name-or-position
-under-deny, a guarded file named by another name or path, or a guarded word in a position that no
-pattern reads; the unlisted-word under-deny, a reader, interpreter, wrapper, writing command, or
-write token outside the word lists of the patterns; the option-spelling under-deny, an option or
-redirect spelling that no pattern reads, or a text that the form 4 exemption accepts, while the
-diff output still reaches the console; and the non-Bash-tool under-deny, a guarded action through a
-tool other than Bash, or through a script or on-disk program whose guarded action the command text
-does not name. Scope limits, not pattern gaps, none of them tested by the case table: a diff
-redirected to a file and then printed by a second command (diff -u a b > x.diff; cat x.diff) passes
-form 4 and lands the diff in the tool result; the guard covers only Bash calls in sessions that
-load this checkout's .claude/settings.json, not other checkouts, other repositories, or non-Claude
-worker families; whether it covers an in-session helper rests on the assumption, which nothing in
-this repository tests, that the helper's Bash calls run this checkout's PreToolUse hooks; a session
-that can edit the guard or .claude/settings.json can disarm it, and the edit shows in review only
-once committed; an untracked settings file such as .claude/settings.local.json, which .gitignore
-ignores, or a user settings file outside the checkout, never shows in review, and nothing in this
-repository tests whether such a file can disable or override this hook; before main() runs, if
-python3 -I cannot open the script it exits 2, which blocks every Bash call, while a start failure
-or a failure while writing the verdict that ends with a status other than 0 or 2 is a non-blocking
-error that lets the command through; and the tests do not show what Claude Code does with the call
-when the hook passes its 10-second timeout: if Claude Code treats a timeout like a non-blocking
-error, the command runs, so a timeout is a possible fail-open path,
-which the length bound does not rule out.
+- 2: a unified diff of 2 files with no redirect
+- 12: a shell body with clustered options runs a console diff
+- 13: a login shell body runs a console diff
+- 41: a console diff of 2 process substitutions
+- 42: a console diff of a pristine file and a work file named by expansions
+- 43: a console diff of 2 files named by expansions
+- 44: a diff piped into a pager
+- 45: a diff behind the timeout wrapper with a duration
+- 88: console-diff over-deny: a diff piped into a line count
+- 89: a diff that an exemption allows, then a console diff in a later segment
+- 103: a diff with stderr joined to stdout
+- 104: a diff with only stderr redirected to a file
+- 105: a diff in the background
+- 106: a diff redirected to standard output in the dev folder
+- 107: a diff redirected with no space to standard output in the dev folder
+- 108: a diff redirected to a quoted standard output path
+- 109: a diff redirected with the clobber redirect to standard output
+- 110: a diff appended to standard output
+- 111: a diff redirected through descriptor 1 to the terminal
+- 112: a diff redirected with the both-streams redirect to stderr
+- 113: a diff appended with the both-streams append to stderr
+- 114: console-diff over-deny: a diff redirected to the null device
+- 115: a diff redirected to its own standard output in the proc folder
+- 119: a standalone diff of 2 files in a folder
+- 120: a standalone diff of a glob of files and a file
+- 125: a console diff of the null device with itself
+- 139: console-diff over-deny: a quoted diff phrase in a count grep
+- 171: a long run of value options, then a console diff, in the time bound
+- 172: a diff with a long unknown brief-shaped option, in the time bound
+- 175: a diff with a long run of redirect signs, in the time bound
+- 176: console-diff over-deny: a grep pattern with a separator and a diff phrase
+- 181: console-diff over-deny: a diff with a descriptor duplication to a file
+- 189: textual-path over-deny: a diff to a dev path that leaves dev by a parent step
+- 196: console-diff over-deny: a quoted diff phrase after spaces in a count grep
+- 197: console-diff over-deny: a diff behind env in a branch that does not run
+- 198: console-diff over-deny: a diff to the null device by a doubled slash
+- 199: console-diff over-deny: a diff to the null device by a dot segment
+- 213: a diff with U+00E9 before the brief option letter
+- 214: a diff with U+00E9 after the brief option letter
+- 225: a diff after an assignment whose name holds U+00E9
+- 232: a diff with U+00A0 before a brief option
+- 233: a diff with U+3000 before a brief option
+- 234: a diff with U+000B before a brief option
+- 235: a diff with a brief option after each Unicode space but a space, tab or newline
 
-Tests: tools/test-helper-conventions-guard.py, run by tools/run_all_checks.sh and the
-orchestration-registry workflow.
+Payload and length-bound denies:
+
+- 131: a payload that is not JSON
+- 132: a payload that is a JSON array
+- 133: a payload whose tool name is a number
+- 134: a Bash payload with no command
+- 236: a Bash payload that holds a bare NaN
+- 237: a Bash payload that holds a bare Infinity
+- 238: a Bash payload that holds a bare negative Infinity
+- 245: a command text 1 character over the length bound
+
+Known residuals, the cases labelled KNOWN_RESIDUAL (case number: description):
+
+- 92: expansion under-deny: a grep of a capture file named only by an expansion
+- 93: expansion under-deny: an interpreter runs a pristine script by an expansion
+- 94: name-or-position under-deny: a cat of a capture file by a name after cd
+- 95: name-or-position under-deny: an interpreter runs a pristine module
+- 96: unlisted-word under-deny: a copy into the bundles folder
+- 97: option-spelling under-deny: a diff behind timeout with a valued option
+- 128: unlisted-word under-deny: a tail of a capture file from its first line
+- 129: unlisted-word under-deny: a tail of a capture file
+- 135: non-Bash-tool under-deny: a Read call on a capture file
+- 140: name-or-position under-deny: a script by a relative name after cd
+- 141: name-or-position under-deny: a bundles write by a relative path after cd
+- 144: option-spelling under-deny: a diff behind timeout with its verbose option
+- 145: option-spelling under-deny: a diff behind env with its verbose option
+- 146: option-spelling under-deny: a diff with a redirect sign in a quoted operand
+- 147: option-spelling under-deny: a diff with descriptor 0 redirected to a file
+- 148: option-spelling under-deny: a diff with descriptor 10 redirected to a file
+- 149: option-spelling under-deny: a diff redirected into a process substitution
+- 150: option-spelling under-deny: a diff with a read-write redirect
+- 151: option-spelling under-deny: a diff with a named descriptor redirect
+- 152: option-spelling under-deny: a diff with an escaped redirect sign
+- 153: option-spelling under-deny: a diff with a brief option in a quoted operand
+- 166: expansion under-deny: a diff whose command word is escaped
+- 167: expansion under-deny: a diff whose command word is quoted
+- 168: expansion under-deny: a grep of a capture file with a quoted name part
+- 239: option-spelling under-deny: a diff to a file, then stdout joined to stderr
+- 240: name-or-position under-deny: a diff word joined to an input redirect
+- 246: scope limit: a diff saved to a file, then printed by a second command
+- 247: scope limit: an in-place sed edit of the guard file
+- 248: scope limit: a redirect that replaces the settings file
+- 249: unlisted-word under-deny: an unlisted interpreter runs a pristine script
+- 250: unlisted-word under-deny: a diff behind an unlisted wrapper
+- 251: unlisted-word under-deny: an interpreter renames a file into bundles
+- 252: script-content under-deny: a shell runs a work script whose actions the text does not show
+- 253: scope limit: a redirect that replaces an untracked settings file
+
+<!-- generated from the case labels: end -->
 """
 import json
 import re
@@ -254,12 +279,12 @@ V1_BANNER = (
 V2_REASON = (
     "Helper convention BLOCKED (pristine execution): this command's text, once runs of / and of "
     "/./ are collapsed to 1 /, holds a word in which pristine/ starts the word past any quote, "
-    "follows a /, or follows an option-shaped name, a term that the guard's docstring defines, "
+    "follows a /, or follows an option-shaped name, "
     "a branch that also matches a word holding no component named pristine; that word stands "
     "after an interpreter or shell word, any option words, and any value a value option word "
-    "takes (the guard's docstring defines both terms), first in a lexical segment after any "
-    "NAME=VALUE-shaped words, or after a match of BODY, the pattern that the guard's docstring "
-    "defines, and an optional ./, and this project's convention never executes a pristine "
+    "takes, first in a lexical segment after any "
+    "NAME=VALUE-shaped words, or after a match of the guard's BODY pattern "
+    "and an optional ./, and this project's convention never executes a pristine "
     "copy in place. Allowed alternative: copy the script out of pristine before you run it.")
 V2_BANNER = (
     "Repository guard: denied a command whose text, once runs of / and of /./ are collapsed, "
@@ -271,7 +296,7 @@ V3_REASON = (
     "Helper convention BLOCKED (bundles Bash write): this command's text, once runs of / and of "
     "/./ are collapsed to 1 /, holds the sequence edit-scripts/bundles/ in a word after a > "
     "character, in a lexical segment beside the word tee, in a segment beside sed or perl and an "
-    "in-place option word, a term that the guard's docstring defines, or anywhere in a text that "
+    "in-place option word, or anywhere in a text that "
     "also holds an interpreter or awk word and a write token, quoted strings included, and this "
     "project's "
     "convention authors bundle files only with the Write tool. Allowed alternative: write the "
@@ -284,18 +309,18 @@ V3_BANNER = (
 V4_REASON = (
     "Helper convention BLOCKED (console diff): this command's text, once runs of / and of /./ "
     "are collapsed to 1 /, holds the word diff, or a word ending in /diff, at a lexical segment's "
-    "start or after a match of BODY, the pattern that the guard's docstring defines, in either "
+    "start or after a match of the guard's BODY pattern, in either "
     "place after any NAME=VALUE-shaped words and listed wrapper words, each with any dash option "
-    "words, number words (terms that the guard's docstring defines), and NAME=VALUE-shaped "
+    "words, number words, and NAME=VALUE-shaped "
     "words, and from the form 4 match start to the end of its "
     "segment holds no stdout redirect (>, >>, >|, 1>, &>, or &>>; a > followed by & is not read "
     "as one, so >& counts as none) except one whose target, past any whitespace, quotes, |, or > "
     "characters, starts with /dev or /proc followed by a /, a quote, whitespace, or the segment "
-    "end, and no form 4 exempting option word directly after whitespace (the guard's "
-    "docstring defines both terms), and "
+    "end, and no form 4 exempting option word directly after whitespace, and "
     "this project's convention sends every diff to a file; the "
-    "vendored cnsdif guard covers only git producers. Allowed alternative: redirect the diff to "
-    "a file, for example: diff -u FILE_A FILE_B > PATH.diff, or use diff -q for a brief status.")
+    "vendored cnsdif guard denies a console diff only from a git producer. Allowed alternative: "
+    "redirect the diff to a file, for example: diff -u FILE_A FILE_B > PATH.diff, or use diff -q "
+    "for a brief status.")
 V4_BANNER = (
     "Repository guard: denied a command whose text, once runs of / and of /./ are collapsed, "
     "holds a diff word at a segment start or after a match of the guard's BODY pattern, after "
@@ -348,7 +373,7 @@ def redirect_exempts(t):
     not followed by &; its target is the text after the run of whitespace, quotes, | and >
     characters
     that follows it. Each redirect is tried with 1 and with 2 > characters. The run ends come from
-    1 pass of RUN, so the scan is linear in the length of t.
+    1 pass of RUN.
     """
     end = list(range(len(t) + 1))
     for r in RUN.finditer(t):
@@ -509,7 +534,7 @@ def main(argv):
             raise ValueError("unknown argument {!r}".format(argv[0]))
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8"), parse_constant=no_constant)
         verdict = decide(payload)
-    except Exception as exc:  # fail closed: any error before the verdict denies the call
+    except Exception as exc:  # fail closed: an Exception raised in this try block denies the call
         verdict = deny_cause("guard internal error: {}".format(type(exc).__name__))
     if verdict is not None:
         sys.stdout.write(json.dumps(verdict) + "\n")

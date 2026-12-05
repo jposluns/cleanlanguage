@@ -1,25 +1,18 @@
 Add a lexical Bash guard for 4 helper conventions (#308)
 
-Add .claude/hooks/helper_conventions_guard.py, a PreToolUse hook that
-.claude/settings.json registers for Bash with python3 -I and a timeout
-of 10 seconds. It denies a Bash command whose text matches 1 of 4
-stated patterns (a dispatch capture read without the tail -n +2 feed, a
-pristine script run in place, a Bash write into
-dist/edit-scripts/bundles/, and a diff that reaches the console). A
-malformed payload (a bare NaN, Infinity or -Infinity included), a
-command text longer than 1,000,000 characters, or an internal error
-denies, fail closed. The console-diff form covers a gap of the vendored
-cnsdif rule, which covers git producers only; the vendored hook is
-unchanged.
+Add .claude/hooks/helper_conventions_guard.py, a PreToolUse guard for 4
+helper conventions: dispatch capture read, pristine execution, bundles
+Bash write and console diff. Register it for Bash in
+.claude/settings.json.
 
-The guard's docstring states its patterns, the over-denies and
-under-denies it accepts, and its scope limits; a new paragraph in
-.aiqt/config.md mirrors that disclosure.
+Add tools/test-helper-conventions-guard.py, the suite of the guard. The
+guard's docstring and a new paragraph of .aiqt/config.md each hold the
+section that the suite generates from its case labels; that generated
+section is the account of what the guard denies and of its known
+residuals.
 
-Add tools/test-helper-conventions-guard.py, whose cases run the guard on
-Bash command texts and hook payloads, check its registration in
-.claude/settings.json, and read the guard's source and .aiqt/config.md.
-Wire the test into tools/run_all_checks.sh and the
-orchestration-registry workflow, re-record the run_all_checks.sh digest
-in tools/test-run-all-checks.py, and add both new files to SCANNED in
-tools/test-no-qa-labels.py.
+Wire the suite into tools/run_all_checks.sh and
+.github/workflows/orchestration-registry.yml, re-record the
+run_all_checks.sh digest in tools/test-run-all-checks.py, add the guard
+and the suite to SCANNED in tools/test-no-qa-labels.py, and add this
+text as .github/squash/308.txt.
