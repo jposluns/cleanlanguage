@@ -6,7 +6,7 @@ of this repository, and `tools/test-no-worker-identifiers.py` enforces its email
 section below, from its start marker to its end marker, is part of the rule and binds as the
 rule does. It is generated from the case tables of that suite, and it is kept here, not in the
 rule, since every Claude Code session loads the rule at its start and no session loads this
-page then; the rule states its own requirements as well. Do not edit the section by hand:
+page then. Do not edit the section by hand:
 `python3 -I tools/test-no-worker-identifiers.py --write` rewrites it.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: start -->
@@ -82,10 +82,10 @@ These 6 places are not read, each pinned by the case or cases named in brackets 
   whose blob is that pointer, which is all that the scan reads
   (test_a_file_kept_outside_git_is_scanned_only_as_its_stored_pointer).
 
-Since the scan reads what the index holds, the 2 places of the index in this list, an edit that
-is not staged and a stage below the highest, matter to a local run only: CI checks out a clean
-commit and is not affected. An address inside compressed or encoded binary content passes, since
-the scan neither decompresses nor decodes; the case
+Since the scan reads what the index holds, 2 of these places matter to a local run only: an edit
+that is not staged, which lies in the working copy, and a stage below the highest, which lies in
+the index. CI checks out a clean commit and is not affected. An address inside compressed or
+encoded binary content passes, since the scan neither decompresses nor decodes; the case
 test_compressed_or_encoded_content_gives_no_candidate pins this with 1 subtest for each of these
 9 compressions and encodings: zlib, gzip, bz2, lzma, base64, hex, utf-16, utf-16-be, and utf-32.
 The scan still catches content that holds the address as it is, such as the 8 lines of that case
@@ -127,9 +127,9 @@ Accepted false failures, each pinned by the case or cases named in brackets afte
 The suite tools/test-no-worker-identifiers.py renders this section from its case tables. Its
 module docstring and docs/no-worker-identifiers.md each hold the section byte for byte, from its
 start marker to its end marker, and test_each_mirror_holds_the_generated_section fails, naming
-only each file and digests, when either differs. Run with --check, the suite reports each such
-file by digest, and names each case of GeneratedSection that does not hold; run with --write, it
-reads both and writes the section into both only when each can be read and written and holds 1
-start marker before 1 end marker.
+only each file with digests or the category of its error, when either differs or cannot be read.
+Run with --check, the suite reports each such file in the same way, and names each case of
+GeneratedSection that does not hold; run with --write, it reads both and writes the section into
+both only when each can be read and written and holds 1 start marker before 1 end marker.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->

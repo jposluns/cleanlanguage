@@ -74,32 +74,5 @@ environment text holds.
 
 The generated section of
 [`docs/no-worker-identifiers.md`](../../../docs/no-worker-identifiers.md), from its start
-marker to its end marker, is part of this rule and binds as this rule does. It states the
-spellings that the scan catches, the examples of spellings that pass, the residual, the places
-that are not read, and the accepted false failures; the suite generates it from its case
-tables, and `test_each_mirror_holds_the_generated_section` checks it byte for byte.
-
-This rule also states these requirements itself, so that a session that loads only the rule
-holds them:
-
-- A legitimate new third-party address that the scan catches, in a vendored file too, needs a
-  maintainer decision; a vendored file is never edited to pass.
-- Accepted false failures: a legitimate new third-party address is caught and needs a
-  maintainer decision; email-shaped text that is no address is caught and is reworded to a
-  reserved documentation domain, or is added to `ALLOWLIST` after review; a fixture address
-  at a reserved domain that also holds a shorter domain that is not reserved, such as 1 at
-  `mail.corp.example.com` or 1 that appends the label `example` to an ordinary domain, is
-  caught, since that shorter candidate is not exempt, and is reworded to a reserved domain with
-  no such shorter domain; and an action pinned to a version tag in which a dot is followed
-  directly by 2 or more letters, such as `v1.2.3-alpha.beta.1` or `v2.0.0-rc.ab`, is caught,
-  since a domain then ends after those letters, unless every domain that the tag ends is
-  exempt, as in `v1.2.3-pre.test.1`, whose letters form a reserved last label, or
-  `v1.0.0-rc.example.com`, while a tag whose every dot is followed by a digit, such as
-  `v1.2.3-rc.1`, passes.
-- A seat label, a bare account handle, or a numeric account identifier passes the scan and is
-  still barred; those forms rest on this rule, on the standing line that every QA and drafting
-  brief carries, and on any scan the maintainer keeps outside the repository.
-- A surface that is not a file in this tree, such as a pull request title, description, or
-  comment, lies outside the scan and is still bound by this rule.
-- A label that leaked into the history of an older pull request and was removed later is held
-  for the maintainer and is out of scope for this rule's enforcement.
+marker to its end marker, states the spellings that the scan catches, the residual, and the
+accepted false failures, and it is part of this rule and binds as this rule does.
