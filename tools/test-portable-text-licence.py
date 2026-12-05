@@ -2,18 +2,25 @@
 """Test that the served portable text and the instructions page name no licence.
 
 Under owner ruling D-2622 the site must not show a wrong licence, and it may
-omit one, so the portable renderings name none: tools/build-portable-text.py
+omit it, so the portable renderings name none: tools/build-portable-text.py
 omits the skill's 1 "Licence:" metadata line, and the hand-maintained 11k and
 8k renderings carry no such line. This test fails if any of TERMS appears, in
 any ASCII letter case and on word boundaries, in a served file of FILES or in
-the text the generator renders in memory. The terms are split in this source,
-as the licence-names gate needs, so this file names no licence term itself.
+the text the generator renders in memory, or if a line of those starts with a
+licence-like key and its colon (KEY): a key whose first word starts with licen
+followed by c or s, in any letter case and with any suffix, after optional
+spaces, tabs, the Markdown marks > # * + - _ | ` ~, a list number such as "1."
+and, for the HTML page, tags and &gt;. The terms are split in this source, as
+the licence-names gate needs, so this file names no licence term itself.
 
 It also holds the generator to failing closed: in a scratch copy of the
-generator and the skill, each of FAULTS changes the skill's Licence line, and
-the generator's --check must exit 1 with its refusal, never emit the line.
-Each term is first matched against 1 line that holds it, so a term that can
-match nothing fails here. Exit 0 when every case passes; 1 otherwise.
+generator and the skill, each of the 10 FAULTS changes the skill's Licence line
+or adds a line after it, and the generator's --check must exit 1 with the
+refusal the fault names, never emit the line. Each of the 9 terms is first
+matched against 1 line that holds it, and KEY against each of its 10 samples,
+so a term or a pattern that can match nothing fails here. 35 cases in all: 9
+terms, 10 key samples, 5 files, the rendering and 10 faults. Exit 0 when every
+case passes; 1 otherwise.
 """
 import importlib.util
 import re
@@ -45,15 +52,38 @@ TERMS = (
     ("MIT License", "the mit license"),
     ("GPL", "under the gpl"),
 )
+# A line that starts with a licence-like key and its colon, as the docstring says.
+KEY = re.compile(r"^(?:[ \t>#*+_|`~-]|\d+[.)]|&gt;|<[^>\n]*>)*licen[cs][A-Za-z0-9_-]*(?:[ \t]+[A-Za-z0-9_-]+)*"
+                 r"[ \t]*[*_`]*[ \t]*:", re.IGNORECASE)
+# Each sample line, and whether KEY must match it.
+KEY_SAMPLES = (
+    ("Licences: x", True),
+    ("Licensing: x", True),
+    ("Licensed under: x", True),
+    ("LICENSE: x", True),
+    ("License-Id: x", True),
+    ("  > **Licence:** x", True),
+    ("<li>1. licence : x", True),
+    ("The licence terms are in LICENSE: see NOTICE.md.", False),
+    ("Licence is shown as the noun; the verb is spelled license.", False),
+    ("Version: 1.0.15", False),
+)
 REFUSAL = "build-portable-text: SKILL.md metadata must hold exactly 1 'Licence: ' line to omit"
+KEYED = "build-portable-text: the rendering must hold no line that starts with a licence-like key"
 LICENCE_LINE = re.compile(r"^Licence: [^\n]*\n", re.MULTILINE)
-# Each fault rewrites the skill's Licence line; the generator must refuse every one.
+# Each fault rewrites the skill's Licence line, or keeps it and adds a line; the generator must refuse every one
+# with the refusal named.
 FAULTS = (
-    ("the Licence line removed", ""),
-    ("the key spelt License", "License: x\n"),
-    ("the key in lower case", "licence: x\n"),
-    ("the value empty", "Licence: \n"),
-    ("the line twice", "Licence: x  \nLicence: x\n"),
+    ("the Licence line removed", "", REFUSAL),
+    ("the key spelt License", "License: x\n", REFUSAL),
+    ("the key in lower case", "licence: x\n", REFUSAL),
+    ("the value empty", "Licence: \n", REFUSAL),
+    ("2 Licence lines", "Licence: x  \nLicence: x\n", REFUSAL),
+    ("a Licences line added", "Licence: x  \nLicences: x\n", REFUSAL),
+    ("a Licensing line added", "Licence: x  \nLicensing: x\n", REFUSAL),
+    ("a Licensed under line added", "Licence: x  \nLicensed under: x\n", REFUSAL),
+    ("a LICENSE line added after the metadata block", "Licence: x\n\nLICENSE: x\n", KEYED),
+    ("a hyphenated License-Id line added", "Licence: x  \nLicense-Id: x\n", KEYED),
 )
 
 
@@ -67,6 +97,8 @@ def hits(text: str) -> list[str]:
         for term, _sample in TERMS:
             if pattern(term).search(line):
                 found.append(f"line {number} names {term!r}: {line[:120]!r}")
+        if KEY.match(line):
+            found.append(f"line {number} starts with a licence-like key: {line[:120]!r}")
     return found
 
 
@@ -77,7 +109,7 @@ def rendered() -> str:
     return module.generate()
 
 
-def fault_problem(name: str, replacement: str) -> str | None:
+def fault_problem(name: str, replacement: str, refusal: str) -> str | None:
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
         (root / "tools").mkdir()
@@ -90,8 +122,9 @@ def fault_problem(name: str, replacement: str) -> str | None:
         skill.write_text(LICENCE_LINE.sub(lambda _m: replacement, text, count=1), encoding="utf-8", newline="\n")
         result = subprocess.run([sys.executable, "-I", str(root / "tools" / GENERATOR.name), "--check"],
                                 capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
-        if result.returncode != 1 or REFUSAL not in result.stderr:
-            return f"fault '{name}': exit {result.returncode}, expected 1 with the refusal; stderr {result.stderr[:200]!r}"
+        if result.returncode != 1 or refusal not in result.stderr:
+            return (f"fault '{name}': exit {result.returncode}, expected 1 with the refusal {refusal!r}; "
+                    f"stderr {result.stderr[:200]!r}")
     return None
 
 
@@ -102,6 +135,10 @@ def main() -> int:
         ran += 1
         if not pattern(term).search(sample):
             failures.append(f"the term {term!r} does not match its sample line {sample!r}")
+    for sample, expected in KEY_SAMPLES:
+        ran += 1
+        if bool(KEY.match(sample)) != expected:
+            failures.append(f"the key pattern {'does not match' if expected else 'matches'} its sample line {sample!r}")
     for relative in FILES:
         ran += 1
         try:
@@ -112,9 +149,9 @@ def main() -> int:
         failures += [f"{relative}: {hit}" for hit in hits(text)]
     ran += 1
     failures += [f"the generator's rendering: {hit}" for hit in hits(rendered())]
-    for name, replacement in FAULTS:
+    for name, replacement, refusal in FAULTS:
         ran += 1
-        problem = fault_problem(name, replacement)
+        problem = fault_problem(name, replacement, refusal)
         if problem:
             failures.append(problem)
     if failures:

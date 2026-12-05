@@ -3537,8 +3537,9 @@ def check_committed_render(failures: list[str]) -> int:
 
 # The footer signature of baseline 1.16.0 and the licence page in the owner's form, which departs from baseline 1.16.0
 # section 7.16, as check_licence_page_and_signature reads them. Under owner ruling D-2622 the licence page names no
-# licence: LICENCE_LEAD, its 1 lead, points to the repository's LICENSE and NOTICE.md files and to each release's
-# SKILL.md, and LICENCE_ABSENT holds the licence names it must not hold, each split as the licence-names gate needs.
+# licence: LICENCE_LEAD, its 1 lead, points only to the repository's LICENSE and NOTICE.md files, and LICENCE_ABSENT
+# holds the licence names and the address host it must not hold, each split as the licence-names gate needs and
+# matched with both sides folded to 1 letter case, so a lower-case form such as the one in a licence address counts.
 # The generator holds the signature as 3 whole literals. LICENCE_SIGNATURE holds the second of them whole, then the
 # third, less its closing </a></div> tags, split into 3 adjacent literals around the at sign; it leaves out the
 # first, which opens the tile and the link.
@@ -3551,11 +3552,10 @@ LICENCE_LEAD = (
     '<a href="https://github.com/jposluns/cleanlanguage/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">'
     'LICENSE<span class="vh"> (opens in a new tab)</span></a> and '
     '<a href="https://github.com/jposluns/cleanlanguage/blob/main/NOTICE.md" target="_blank" rel="noopener noreferrer">'
-    'NOTICE.md<span class="vh"> (opens in a new tab)</span></a> files. '
-    'Each release of the skill states its own licence in its SKILL.md.</p>'
+    'NOTICE.md<span class="vh"> (opens in a new tab)</span></a> files.</p>'
 )
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files", "BY-" "SA", "Creative " "Commons",
-                  "Apache")
+                  "Apache", "creativecommons" ".org")
 LICENCE_BUILD = "the build of the copied generator"
 
 
@@ -3577,7 +3577,8 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
     page = (out / "license" / "index.html").read_text(encoding="utf-8")
     if LICENCE_LEAD not in page:
         problems.append("the licence page does not hold the lead that names the LICENSE and NOTICE.md files")
-    held = [term for term in LICENCE_ABSENT if term in page]
+    folded = page.casefold()
+    held = [term for term in LICENCE_ABSENT if term.casefold() in folded]
     if held:
         problems.append(f"the licence page holds {', '.join(held)}")
     return problems
@@ -3587,16 +3588,20 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     """The footer signature of baseline 1.16.0 and the licence page in the owner's form, which departs from baseline
     1.16.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
     page's signature tile carries the lower-case visible text of the reference markup, with its spans and aria-label;
-    license/index.html holds LICENCE_LEAD and none of LICENCE_ABSENT. Each of 7 flips, made in a fresh scratch root and
-    rebuilt before the assertions, must fail with this case's own message and never with a build error: 1 capital
-    restored in the copied generator's signature; the old template item restored whole in the page source, before its
-    Next block, which must fail naming both of the LICENCE_ABSENT terms it holds, the first and the third; the first
-    term of LICENCE_ABSENT added to the lead; the second term added there; the old heading restored, which must fail
-    naming the fourth and fifth terms; the sixth term added to the lead; and the lead's NOTICE.md link removed. It
-    counts as 1 case."""
-    tail = "in its SKILL.md.</p>"
+    license/index.html holds LICENCE_LEAD and none of LICENCE_ABSENT, in any letter case. Each of 8 flips, made in a
+    fresh scratch root and rebuilt before the assertions, must fail with this case's own message and never with a
+    build error: 1 capital restored in the copied generator's signature; the old template item restored whole in the
+    page source, before its Next block, which must fail naming the 3 LICENCE_ABSENT terms it holds, the first, the
+    third and the seventh; the first term of LICENCE_ABSENT added to the lead; the second term added there; the old
+    heading restored, which must fail naming the fourth and fifth terms; the sixth term added to the lead; the lead's
+    NOTICE.md link removed; and the JSON-LD license member restored in the copied generator's promotion_metadata, as
+    base commit 5421fc80 held it, whose lower-case value must fail naming the fourth and seventh terms. It counts as 1
+    case."""
+    tail = "files.</p>"
     notice = (' and <a href="https://github.com/jposluns/cleanlanguage/blob/main/NOTICE.md" target="_blank" '
               'rel="noopener noreferrer">NOTICE.md<span class="vh"> (opens in a new tab)</span></a>')
+    # The line of promotion_metadata in tools/build-site.py after which base commit 5421fc80 held the license member.
+    member = '        "description": description,\n'
     # The heading of the licence page before ruling D-2622, with its terms split as LICENCE_ABSENT splits them.
     heading = ("<h1>Creative " "Commons Attribution-Share" "Alike 4.0 International (CC BY-" "SA 4.0)</h1>")
     # The second item of the Parts list of an earlier site-src/pages/license.html, line 9, whole, as a change removed
@@ -3615,17 +3620,21 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
         ("1 capital restored in the signature", "tools/build-site.py", "'jeff<span", "'Jeff<span",
          "the footer signature"),
         ("the old template item restored whole", "site-src/pages/license.html", '<div class="next">',
-         "<ul>" + item + '</ul><div class="next">', "the licence page holds " "CC" "0, The shared site template files"),
+         "<ul>" + item + '</ul><div class="next">',
+         "the licence page holds " "CC" "0, The shared site template files, creativecommons" ".org"),
         ("the first term of LICENCE_ABSENT added", "site-src/pages/license.html", tail,
-         "in its SKILL.md, or " "CC" "0 1.0.</p>", "the licence page holds " "CC" "0"),
+         "files, or " "CC" "0 1.0.</p>", "the licence page holds " "CC" "0"),
         ("the second term of LICENCE_ABSENT added", "site-src/pages/license.html", tail,
-         "in its SKILL.md, or " "public " "domain.</p>", "the licence page holds " "public " "domain"),
+         "files, or " "public " "domain.</p>", "the licence page holds " "public " "domain"),
         ("the old heading restored", "site-src/pages/license.html", "<h1>Licence</h1>", heading,
          "the licence page holds BY-" "SA, Creative " "Commons"),
         ("the sixth term of LICENCE_ABSENT added", "site-src/pages/license.html", tail,
-         "in its SKILL.md, under the Apache License 2.0.</p>", "the licence page holds Apache"),
+         "files, under the Apache License 2.0.</p>", "the licence page holds Apache"),
         ("the lead's NOTICE.md link removed", "site-src/pages/license.html", notice, "",
          "the lead that names the LICENSE and NOTICE.md files"),
+        ("the JSON-LD license member restored", "tools/build-site.py", member,
+         member + '        "license": "https://creativecommons' '.org/licenses/by-' 'sa/4.0/",\n',
+         "the licence page holds BY-" "SA, creativecommons" ".org"),
     ]
     for name, relative, old, new, expected in [(None, None, None, None, None)] + flips:
         with tempfile.TemporaryDirectory() as scratch:

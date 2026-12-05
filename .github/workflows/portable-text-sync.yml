@@ -1,6 +1,6 @@
 name: Portable text sync
 
-# Four related checks on the portable instructions text.
+# 4 related checks on the portable instructions text.
 #
 # The first flags when the packaged skill changes without the portable text at
 # the size-labelled portable renderings (generated cleanlanguage-instructions.md and its

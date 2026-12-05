@@ -10,40 +10,48 @@ Apache License 2.0, replaces this hotfix's wording when it lands.
 
 The page now holds its label, the title "Licence" and 1 lead: the
 licence terms are in the repository's LICENSE and NOTICE.md files,
-each linked, and each release of the skill states its own licence in
-its SKILL.md. The old heading, lead, body, "Parts" section,
+each linked. The old heading, lead, body, "Parts" section,
 plain-language summary, suggested attribution line and owner's note
 are removed. The rail marker and the Next block stay.
 
 Other served copies: the generator drops the JSON-LD licence member
 from every page; the home page link reads "free to use"; the install
-page assurance item says that each release states its own licence in
-its SKILL.md; the licence page description names no licence; the
-licence, home, install and instructions pages are dated 2026-12-05;
-and the licence page entry of site/README.md no longer says it
-summarizes the licence.
+page assurance item says that the licence terms are in the
+repository's LICENSE and NOTICE.md files, each linked; the licence
+page description names no licence; the licence, home, install and
+instructions pages are dated 2026-12-05; and the licence page entry
+of site/README.md no longer says it summarizes the licence.
 
 The served instruction files: tools/build-portable-text.py omits the
-"Licence:" line of the SKILL.md metadata, and fails rather than emit
-a licence line when that line is missing, repeated, spelt another way
-or empty. The 4 downloads and the instructions page are rendered from
-the current SKILL.md, not the released 1.0.15 text, so that line was
-wrong for them. Regenerated: cleanlanguage-instructions.md and its 29k
-twin (28851 characters) and the instructions page; the hand-maintained
-11k and 8k files lose only that line. SKILL.md and the recorded
-skill-source hash are unchanged.
+"Licence:" line of the SKILL.md metadata. A licence-like key is 1
+whose first word starts with licen and then c or s, in any letter
+case and with any suffix. The tool fails rather than emit a licence
+line when the metadata holds no line with such a key, more than 1, 1
+not written "Licence: " or 1 with an empty value, and when any
+rendered line starts with such a key and a colon, as a hyphenated key
+does once it ends the metadata block. It matches the key and the
+form, not the licence named. The 4 downloads and the instructions
+page are rendered from the current SKILL.md, not the released 1.0.15
+text, so that line was wrong for them. Regenerated:
+cleanlanguage-instructions.md and its 29k twin (28851 characters) and
+the instructions page; the hand-maintained 11k and 8k files lose only
+that line. SKILL.md and the recorded skill-source hash are unchanged.
 
-Generated: the 17 indexed pages under site/, site/sitemap.xml, the 2
-generated downloads and the instructions page.
+Generated: the 17 indexed pages under site/, the instructions page
+among them, site/sitemap.xml and the 2 generated downloads.
 
-Tests: tools/test-build-site.py pins the new lead (LICENCE_LEAD), holds
-the page to naming no licence (LICENCE_ABSENT), has 7 flips in its
-licence page case, matches "free to use" in 2 home page cases, and
-updates VERIFY_PAGE_PIN, whose only render change is the removed
-JSON-LD licence line. tools/licence-names-allowlist.tsv loses 34 rows.
+Tests: tools/test-build-site.py pins the new lead (LICENCE_LEAD),
+holds the page to naming no licence in any letter case
+(LICENCE_ABSENT, now with the CC licence's address host), has 8 flips
+in its licence page case, the last the JSON-LD licence member
+restored, matches "free to use" in 2 home page cases, and updates
+VERIFY_PAGE_PIN, whose only render change is the removed JSON-LD
+licence line. tools/licence-names-allowlist.tsv loses 34 rows.
 The new tools/test-portable-text-licence.py, run by run_all_checks.sh
-and portable-text-sync.yml, fails if a licence name appears in the 4
-downloads, the instructions page or the generator's rendering, and
-holds the generator to refusing a changed Licence line; it failed on
-the old line and passes now. tools/test-run-all-checks.py records the
-new digest of run_all_checks.sh.
+and portable-text-sync.yml, fails if a licence name, or a line that
+starts with a licence-like key, appears in the 4 downloads, the
+instructions page or the generator's rendering, and holds the
+generator to refusing 10 faults in or beside the Licence line; it
+failed on the old line and on the earlier generator, and passes now.
+tools/test-run-all-checks.py records the new digest of
+run_all_checks.sh.
