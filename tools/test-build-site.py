@@ -3281,7 +3281,7 @@ PIN_CHECKSUM = "0123456789abcdef" * 4
 PIN_DATE = "2000-01-02"
 VERIFY_PAGE_PIN = {
     "placeholder": "137f79ea77ed5e354941ff3520bcad91defec0df706c9d7749519f868b11e660",
-    "published": "bbe8c573418192853a765369c8347909ff3fe0d8ce8b03499a8b05a3fcdaeb96",
+    "published": "c7ef33701394e47259306e882e7e7ddf4aa0fff4e9e608cfce2a55d40d2363a4",
 }
 SITE_CSS_PIN = None
 PIN_PROCEDURE = ("if the change is intended, follow the update procedure at VERIFY_PAGE_PIN in tools/test-build-site.py: "
@@ -3556,7 +3556,7 @@ LICENCE_CALLOUT = (
 # fails until the pin is updated on purpose. To update it: read the whole page, confirm that it states the licence and
 # summarizes it as the licence text reads, replace the digest in the same commit as the change, and name the update in
 # the pull request description.
-LICENCE_PAGE_SHA256 = "121a4d4ab7dbc652a40ae399ad61ffc56995416feef1eb169b2eecebd97ad164"
+LICENCE_PAGE_SHA256 = "d5ffd2e8b69f481e89bde75f39fb47270613d024a92e28d28309a041ecb5177e"
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
 LICENCE_BUILD = "the build of the copied generator"
 

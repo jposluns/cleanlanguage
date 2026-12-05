@@ -1031,7 +1031,7 @@ def sum_tokens(version: str, checksum: str, sum_url: str) -> dict:
             "<p>Compare the value your computer prints with the published checksum shown in step 1. Letter case does "
             "not matter: PowerShell prints the hash in upper case, while the published value is lower case, so compare "
             "the letters and digits and ignore the case. A match means your copy matches the published release.</p>\n"
-            "<p>If the values differ, delete the file, download it again, and check once more. If the values still differ "
+            "<p>If the two differ, delete the file, download it again, and check once more. If the values still differ "
             "after a fresh download, do not install the file and "
             f"{external('https://github.com/jposluns/cleanlanguage/issues', 'report it on GitHub')}.</p>\n"
         ),
