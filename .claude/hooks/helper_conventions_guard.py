@@ -55,7 +55,7 @@ Form 1, dispatch capture read:
 - 127: capture-shaped-word over-deny: a capture read in a here-document body
 - 228: a cat of a capture file through an input redirect, piped into grep
 - 229: a feed joined by a separator to a cat of a capture file
-- 230: a feed from a capture path that holds a quote
+- 230: capture-shaped-word over-deny: a feed from a capture path that holds a quote
 
 Form 2, pristine execution:
 
@@ -116,7 +116,7 @@ Form 3, bundles Bash write:
 - 201: a redirect into a bundles path with a doubled slash
 - 226: a redirect and a tab before a bundles path
 - 241: bundles-text over-deny: a perl -i option with U+00E9 and a bundles file as its program
-- 242: a redirect inside a word before a bundles path
+- 242: an echo with an output redirect, written with no space on either side, into a bundles file
 - 243: a clobber redirect with a space before a bundles path
 
 Form 4, console diff:
@@ -152,7 +152,7 @@ Form 4, console diff:
 - 172: console-diff over-deny: a brief diff with a long q cluster and a digit, in the time bound
 - 175: console-diff over-deny: a run of redirect signs that bash rejects, in the time bound
 - 176: console-diff over-deny: a grep pattern with a separator and a diff phrase
-- 181: console-diff over-deny: a diff with a descriptor duplication to a file
+- 181: console-diff over-deny: a diff with both stdout and stderr redirected to a file
 - 189: textual-path over-deny: a diff to a dev path that leaves dev by a parent step
 - 196: console-diff over-deny: a quoted diff phrase after spaces in a count grep
 - 197: console-diff over-deny: a diff behind env in a branch that does not run
@@ -269,38 +269,38 @@ MAX_COMMAND = 1000000
 V1_REASON = (
     "Helper convention BLOCKED (dispatch capture read): this command was denied as a dispatch "
     "capture read, under the dispatch capture read convention, 1 of the 4 helper conventions that "
-    "this guard checks. This command is allowed: tail -n +2 "
+    "this guard checks. An allowed form is: tail -n +2 "
     "/opt/cleanlanguage/tmp/dispatch-xyz.out | grep -n PATTERN. For the denied cases and the "
     "known residuals, see the generated list in the module docstring of "
     ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md.")
 V1_BANNER = (
     "Repository guard: denied a command as a dispatch capture read, under the dispatch capture "
-    "read helper convention. This command is allowed: tail -n +2 "
+    "read helper convention. An allowed form is: tail -n +2 "
     "/opt/cleanlanguage/tmp/dispatch-xyz.out | grep -n PATTERN. See the generated list in the "
     "module docstring of .claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, "
     "for the denied cases.")
 V2_REASON = (
     "Helper convention BLOCKED (pristine execution): this command was denied as a pristine "
     "execution, under the pristine execution convention, 1 of the 4 helper conventions that this "
-    "guard checks. This command is allowed: cp pristine/p.py work/p.py && python3 work/p.py. For "
+    "guard checks. An allowed form is: cp pristine/p.py work/p.py && python3 work/p.py. For "
     "the denied cases and the known residuals, see the generated list in the module docstring of "
     ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md.")
 V2_BANNER = (
     "Repository guard: denied a command as a pristine execution, under the pristine execution "
-    "helper convention. This command is allowed: cp pristine/p.py work/p.py && python3 "
+    "helper convention. An allowed form is: cp pristine/p.py work/p.py && python3 "
     "work/p.py. See the generated list in the module docstring of "
     ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, for the denied "
     "cases.")
 V3_REASON = (
     "Helper convention BLOCKED (bundles Bash write): this command was denied as a bundles Bash "
     "write, under the bundles Bash write convention, 1 of the 4 helper conventions that this "
-    "guard checks. This tool call is allowed: a Write call with file_path "
+    "guard checks. An allowed form is: a Write call with file_path "
     "dist/edit-scripts/bundles/x.md. For the denied cases and the known residuals, see the "
     "generated list in the module docstring of .claude/hooks/helper_conventions_guard.py, also "
     "held in .aiqt/config.md.")
 V3_BANNER = (
     "Repository guard: denied a command as a bundles Bash write, under the bundles Bash write "
-    "helper convention. This tool call is allowed: a Write call with file_path "
+    "helper convention. An allowed form is: a Write call with file_path "
     "dist/edit-scripts/bundles/x.md. See the generated list in the module docstring of "
     ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, for the denied "
     "cases.")
@@ -308,13 +308,13 @@ V4_REASON = (
     "Helper convention BLOCKED (console diff): this command was denied as a console diff, under "
     "the console diff convention, 1 of the 4 helper conventions that this guard checks; the rule "
     "in .claude/rules/aiqt/10-TRUST-no-console-diff-dumps.md asks that the full detail of a "
-    "change go through a channel such as a file rather than into the primary response. This "
-    "command is allowed: diff -u a b > ab.diff. For the denied cases and the known residuals, "
+    "change go through a channel such as a file rather than into the primary response. An "
+    "allowed form is: diff -u a b > ab.diff. For the denied cases and the known residuals, "
     "see the generated list in the module docstring of "
     ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md.")
 V4_BANNER = (
     "Repository guard: denied a command as a console diff, under the console diff helper "
-    "convention. This command is allowed: diff -u a b > ab.diff. See the generated list in the "
+    "convention. An allowed form is: diff -u a b > ab.diff. See the generated list in the "
     "module docstring of .claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, "
     "for the denied cases.")
 

@@ -401,7 +401,7 @@ Form 1, dispatch capture read:
 - 127: capture-shaped-word over-deny: a capture read in a here-document body
 - 228: a cat of a capture file through an input redirect, piped into grep
 - 229: a feed joined by a separator to a cat of a capture file
-- 230: a feed from a capture path that holds a quote
+- 230: capture-shaped-word over-deny: a feed from a capture path that holds a quote
 
 Form 2, pristine execution:
 
@@ -462,7 +462,7 @@ Form 3, bundles Bash write:
 - 201: a redirect into a bundles path with a doubled slash
 - 226: a redirect and a tab before a bundles path
 - 241: bundles-text over-deny: a perl -i option with U+00E9 and a bundles file as its program
-- 242: a redirect inside a word before a bundles path
+- 242: an echo with an output redirect, written with no space on either side, into a bundles file
 - 243: a clobber redirect with a space before a bundles path
 
 Form 4, console diff:
@@ -498,7 +498,7 @@ Form 4, console diff:
 - 172: console-diff over-deny: a brief diff with a long q cluster and a digit, in the time bound
 - 175: console-diff over-deny: a run of redirect signs that bash rejects, in the time bound
 - 176: console-diff over-deny: a grep pattern with a separator and a diff phrase
-- 181: console-diff over-deny: a diff with a descriptor duplication to a file
+- 181: console-diff over-deny: a diff with both stdout and stderr redirected to a file
 - 189: textual-path over-deny: a diff to a dev path that leaves dev by a parent step
 - 196: console-diff over-deny: a quoted diff phrase after spaces in a count grep
 - 197: console-diff over-deny: a diff behind env in a branch that does not run

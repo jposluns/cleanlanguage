@@ -41,35 +41,35 @@ def deny_line(reason, banner):
 V1 = deny_line(
     "Helper convention BLOCKED (dispatch capture read): this command was denied as a dispatch "
     "capture read, under the dispatch capture read convention, 1 of the 4 helper conventions that "
-    "this guard checks. This command is allowed: tail -n +2 "
+    "this guard checks. An allowed form is: tail -n +2 "
     "/opt/cleanlanguage/tmp/dispatch-xyz.out | grep -n PATTERN. For the denied cases and the "
     "known residuals, see the generated list in the module docstring of "
     ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md.",
     "Repository guard: denied a command as a dispatch capture read, under the dispatch capture "
-    "read helper convention. This command is allowed: tail -n +2 "
+    "read helper convention. An allowed form is: tail -n +2 "
     "/opt/cleanlanguage/tmp/dispatch-xyz.out | grep -n PATTERN. See the generated list in the "
     "module docstring of .claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, "
     "for the denied cases.")
 V2 = deny_line(
     "Helper convention BLOCKED (pristine execution): this command was denied as a pristine "
     "execution, under the pristine execution convention, 1 of the 4 helper conventions that this "
-    "guard checks. This command is allowed: cp pristine/p.py work/p.py && python3 work/p.py. For "
+    "guard checks. An allowed form is: cp pristine/p.py work/p.py && python3 work/p.py. For "
     "the denied cases and the known residuals, see the generated list in the module docstring of "
     ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md.",
     "Repository guard: denied a command as a pristine execution, under the pristine execution "
-    "helper convention. This command is allowed: cp pristine/p.py work/p.py && python3 "
+    "helper convention. An allowed form is: cp pristine/p.py work/p.py && python3 "
     "work/p.py. See the generated list in the module docstring of "
     ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, for the denied "
     "cases.")
 V3 = deny_line(
     "Helper convention BLOCKED (bundles Bash write): this command was denied as a bundles Bash "
     "write, under the bundles Bash write convention, 1 of the 4 helper conventions that this "
-    "guard checks. This tool call is allowed: a Write call with file_path "
+    "guard checks. An allowed form is: a Write call with file_path "
     "dist/edit-scripts/bundles/x.md. For the denied cases and the known residuals, see the "
     "generated list in the module docstring of .claude/hooks/helper_conventions_guard.py, also "
     "held in .aiqt/config.md.",
     "Repository guard: denied a command as a bundles Bash write, under the bundles Bash write "
-    "helper convention. This tool call is allowed: a Write call with file_path "
+    "helper convention. An allowed form is: a Write call with file_path "
     "dist/edit-scripts/bundles/x.md. See the generated list in the module docstring of "
     ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, for the denied "
     "cases.")
@@ -77,12 +77,12 @@ V4 = deny_line(
     "Helper convention BLOCKED (console diff): this command was denied as a console diff, under "
     "the console diff convention, 1 of the 4 helper conventions that this guard checks; the rule "
     "in .claude/rules/aiqt/10-TRUST-no-console-diff-dumps.md asks that the full detail of a "
-    "change go through a channel such as a file rather than into the primary response. This "
-    "command is allowed: diff -u a b > ab.diff. For the denied cases and the known residuals, "
+    "change go through a channel such as a file rather than into the primary response. An "
+    "allowed form is: diff -u a b > ab.diff. For the denied cases and the known residuals, "
     "see the generated list in the module docstring of "
     ".claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md.",
     "Repository guard: denied a command as a console diff, under the console diff helper "
-    "convention. This command is allowed: diff -u a b > ab.diff. See the generated list in the "
+    "convention. An allowed form is: diff -u a b > ab.diff. See the generated list in the "
     "module docstring of .claude/hooks/helper_conventions_guard.py, also held in .aiqt/config.md, "
     "for the denied cases.")
 ALLOW = ""
@@ -397,10 +397,14 @@ class Behaviour(unittest.TestCase):
 
     def test_case_235(self):
         self.assertTrue({chr(0xA0), chr(0x3000), chr(0x0B)} <= set(NON_SEPARATORS))
-        for char in NON_SEPARATORS + [" ", "\t"]:
+        for char in NON_SEPARATORS:
             with self.subTest(char="U+{:04X}".format(ord(char))):
-                self.check(bash_payload("diff -u a" + char + "-q b"),
-                           ALLOW if char in SEPARATORS else V4)
+                self.check(bash_payload("diff -u a" + char + "-q b"), V4)
+
+    def test_case_255(self):
+        for char in [" ", "\t"]:
+            with self.subTest(char="U+{:04X}".format(ord(char))):
+                self.check(bash_payload("diff -u a" + char + "-q b"), ALLOW)
 
 
 def add_case(number, stdin, expected):
@@ -627,7 +631,7 @@ LABELS = {
     178: (ALLOWED, None, False, ""),
     179: (DENIED, "2", False, "an interpreter runs a script in a pristine folder below an assignment-shaped folder"),
     180: (ALLOWED, None, False, ""),
-    181: (DENIED, "4", False, "console-diff over-deny: a diff with a descriptor duplication to a file"),
+    181: (DENIED, "4", False, "console-diff over-deny: a diff with both stdout and stderr redirected to a file"),
     182: (DENIED, "2", False, "unrun-pristine-word over-deny: a pristine script in a branch that does not run"),
     183: (DENIED, "2", False, "unrun-pristine-word over-deny: a pristine script in a function body"),
     184: (DENIED, "2", False, "unrun-pristine-word over-deny: a pristine path in an array assignment"),
@@ -676,7 +680,7 @@ LABELS = {
     227: (CHECK, None, False, ""),
     228: (DENIED, "1", False, "a cat of a capture file through an input redirect, piped into grep"),
     229: (DENIED, "1", False, "a feed joined by a separator to a cat of a capture file"),
-    230: (DENIED, "1", False, "a feed from a capture path that holds a quote"),
+    230: (DENIED, "1", False, "capture-shaped-word over-deny: a feed from a capture path that holds a quote"),
     231: (ALLOWED, None, False, ""),
     232: (DENIED, "4", False, "a console diff of a file whose name holds U+00A0 before -q"),
     233: (DENIED, "4", False, "a console diff of a file whose name holds U+3000 before -q"),
@@ -688,7 +692,7 @@ LABELS = {
     239: (ALLOWED, None, True, "option-spelling under-deny: a diff to a file, then stdout joined to stderr"),
     240: (ALLOWED, None, True, "name-or-position under-deny: a diff word joined to an input redirect"),
     241: (DENIED, "3", False, "bundles-text over-deny: a perl -i option with U+00E9 and a bundles file as its program"),
-    242: (DENIED, "3", False, "a redirect inside a word before a bundles path"),
+    242: (DENIED, "3", False, "an echo with an output redirect, written with no space on either side, into a bundles file"),
     243: (DENIED, "3", False, "a clobber redirect with a space before a bundles path"),
     244: (ALLOWED, None, False, ""),
     245: (DENIED, "cause", False, "a command text 1 character over the length bound"),
@@ -701,6 +705,7 @@ LABELS = {
     252: (ALLOWED, None, True, "script-content under-deny: a shell runs a work script whose actions the text does not show"),
     253: (ALLOWED, None, True, "scope limit: a redirect that replaces an untracked settings file"),
     254: (CHECK, None, False, ""),
+    255: (ALLOWED, None, False, ""),
 }
 # The form titles of the generated section, in its order.
 FORMS = [("1", "Form 1, dispatch capture read"), ("2", "Form 2, pristine execution"),
@@ -887,6 +892,8 @@ def expected_stdout():
     expected = {n: e for n, _, e in COMMAND_CASES + TIMED_CASES + PAYLOAD_CASES}
     # The stdout case 235 expects for each character of NON_SEPARATORS.
     expected[235] = V4
+    # The stdout case 255 expects for a space and for a tab.
+    expected[255] = ALLOW
     return expected
 
 
