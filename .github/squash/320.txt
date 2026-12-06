@@ -35,13 +35,15 @@ The comment above wf_shape is now the one statement of the check:
   pull request whose merge with main has conflicts.
   tools/ci-status.sh insists on the job. The other 3 workflows keep
   their own facts, and their trigger comments now say what the
-  triggers ask GitHub for, and that they do not guarantee a run, in
-  place of a gate that reports on every pull request and push.
+  triggers ask GitHub for, and that they do not guarantee a run, where
+  agent-plugin-manifest.yml and skill-discovery.yml said that the gate
+  reports on every pull request and push, and plugin-validate.yml said
+  that the push trigger runs on every push to main.
 - plugin-distribution.yml, whose check is not one that ci-status.py
   insists on, said that the check reports on every pull request and on
   every push to main. Its trigger comment now says the same as those 3,
-  in their words, so all 4 headers that described the runs as
-  unconditional are corrected.
+  in their words, so none of the 5 workflows that this change edits
+  still describes the runs as unconditional.
 - The docstring of tools/ci-status.py drops both of its passages on
   the check, including where the check runs in CI and that the job
   runs the pull request's own copy of the suite, and holds the line
@@ -51,7 +53,11 @@ The comment above wf_shape is now the one statement of the check:
   can name a job in a form that the check does not read. It no longer
   describes the runs of the 5 checks as unconditional, and nor does the
   comment above _actions_job, which said that the repository runs them
-  on every pull request and every push to main. Only that docstring
+  on every pull request and every push to main. Its sentence on --repo
+  now names a repository whose triggers do not ask GitHub for a run of
+  all 5 on each pull request and each push to main, such as one that
+  filters a check by paths, so it keeps the case that "does not run
+  all 5 unconditionally" covered on main. Only that docstring
   and that comment of tools/ci-status.py change, and the message that
   the tool prints for a missing check stays as it is.
 
@@ -80,7 +86,9 @@ style that the workflows use, in Python with the standard library
 only. A # inside a quoted value, such as a quoted step name, and a
 shell comment in a run: | block are value text and are not read; a
 comment after a value, a block scalar indicator, a flow list or the
-end of a block scalar is read. A quoted value or a flow collection
+end of a block scalar is read. A line ends at LF, CRLF or CR, as in
+YAML, so a carriage return at the end of run: | does not hide the
+block scalar indicator. A quoted value or a flow collection
 that does not close on its line gives no count and fails. The phrase
 docker:// takes the place of docker, so a comment that names Docker
 without docker:// passes. A file that cannot be read fails, even when
@@ -97,9 +105,13 @@ fixture files: 1 with no fault, which every row passes, and 1 for
 each row with a fault that only that row reads, which only that row
 fails. So a row whose function, line, kind or files change, or that
 is dropped or moved, fails a case. A malformed row and an empty table
-fail.
+fail. pointer_checks counts each row that it runs on the suite itself
+in live_rows, and live_check, the last check of the suite, fails
+unless that count equals the rows of POINTER_CHECKS, so the line that
+runs pointer_checks on the live files, removed, turned into a comment,
+run twice or run on another suite, fails the suite.
 
-154 cases cover the check, among them the workflow of the CI status
+160 cases cover the check, among them the workflow of the CI status
 tests job with a step added whose quoted name holds a # and a phrase
 and whose run: | block holds a shell comment with a phrase, which
 passes wf_shape, the pointer check and the restatement check, and a
@@ -118,23 +130,33 @@ comment, or in a file that holds no pointer, is not caught, and a
 sentence of the statement can be removed while each phrase of
 RESTATED stays on a line of it. A quoted value or a flow collection
 that spans lines fails the restatement check, a safe failure, as
-wf_shape refuses such a line too. The cases do not read the 1 line
-that runs pointer_checks on the live files, so that line removed or
-turned into a comment is not caught.
+wf_shape refuses such a line too. The line that runs live_check can
+be removed, but that stops no pointer check unless the line that runs
+pointer_checks on the live files goes too.
 .github/workflows/pr-text.yml still names 4 features of its own
-workflow that the check refuses. Comments of manifest-icon.yml,
-portable-text-sync.yml and release-dry-run.yml, the docstrings of 6
-files under tools/ and a comment in tools/release-dry-run.sh still say
-that a gate runs or reports on every pull request.
+workflow that the check refuses. Comments outside the 5 workflows
+that this change edits still say that a gate runs or reports on every
+pull request, among them those of manifest-icon.yml,
+orchestration-registry.yml, portable-text-sync.yml,
+release-dry-run.yml, site-hardening.yml and sitemap.yml, the
+docstrings of 6 files under tools/ and a comment in
+tools/release-dry-run.sh.
 
 wf_shape and the code of tools/ci-status.py do not change. No step,
 run line or digest changes, so SCRIPT_SHA256 in
 tools/test-run-all-checks.py keeps its value.
 
 Checks, each run on a copy of the tree. With the whole change, bash
-tools/test-ci-status.sh exits 0, prints 1367 ok lines, and ends with:
+tools/test-ci-status.sh exits 0, prints 1374 ok lines, and ends with:
 
     all ci-status github-actions fail-safe tests pass
+
+With the line that runs pointer_checks on the live files removed and
+the pointer line removed from plugin-validate.yml, the suite exited 0
+on the revision before this one; it now exits 1, as live_check fails.
+It also exits 1 when comment_lines keeps a carriage return on its
+line again, which fails the 2 cases for a run: | block with CRLF line
+ends.
 
 The suite exits 1 when the restatement check reads a workflow with the
 grep pattern of the revision before this one, which fails 21 cases,

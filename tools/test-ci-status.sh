@@ -2297,10 +2297,11 @@ fi
 # restatement in other words, in a workflow key or value outside a comment, or
 # in a file that holds no pointer, is not caught; a sentence of the statement
 # can be removed while each phrase of RESTATED stays on a line of the statement;
-# and the cases do not read the 1 line that runs pointer_checks on the live
-# files, so that line removed or turned into a comment is not caught, though an
-# argument of it changed is, as wired_check, the pointer lines or the statement
-# then fail.
+# and the line that runs live_check at the end of the suite can be removed,
+# but that stops no pointer check unless the 1 line that runs pointer_checks on
+# the live files goes too: live_check fails when that line is removed, turned
+# into a comment, run twice or run on another suite, and wired_check, the
+# pointer lines or the statement fail when another argument of it changes.
 WF_POINTER='# tools/test-ci-status.sh checks the shape of this workflow, as its wf_shape comment states.'
 PY_POINTER='The wf_shape comment in tools/test-ci-status.sh states the shape check; nothing here restates it.'
 SHAPE_ANCHOR='# This comment is the one statement of the check.'
@@ -2335,11 +2336,12 @@ pointer_lines() {
 # such as a quoted step name, is value text, and so is each line of a block
 # scalar (| or >), such as a shell comment in a run: | block; a comment after a
 # value, after the indicator of a block scalar or after the block scalar ends is
-# read. The content of a block scalar is every following line that is blank or
-# indented more than the column of the key that opens it, so for "- run: |"
-# the column of run, or of the dash when no key opens it. A tag or an anchor
-# before a value is passed over. The restated_lines cases below hold each of
-# these forms.
+# read. A line ends at LF, CRLF or CR, as in YAML, so a carriage return never
+# hides the indicator of a block scalar. The content of a block scalar is every
+# following line that is blank or indented more than the column of the key
+# that opens it, so for "- run: |" the column of run, or of the dash when no
+# key opens it. A tag or an anchor before a value is passed over. The
+# restated_lines cases below hold each of these forms.
 comment_lines() {
   python3 -I - "$@" 2>/dev/null <<'PY'
 import re
@@ -2349,7 +2351,7 @@ path, phrases = sys.argv[1], [p.lower() for p in sys.argv[2:]]
 if not phrases:
     sys.exit(1)
 try:
-    with open(path, encoding="utf-8", newline="") as fh:
+    with open(path, encoding="utf-8") as fh:
         lines = fh.read().split("\n")
 except (OSError, UnicodeDecodeError):
     sys.exit(1)
@@ -2696,8 +2698,27 @@ pointer_checks() {
       wired_check) wired_check "$jobs" "${files[@]}" ;;
       restated_check) restated_check "$kind" "${files[@]}" ;;
     esac
+    if [ "$suite" = "${here}/test-ci-status.sh" ]; then live_rows=$((live_rows + 1)); fi
   done
 }
+# live_check ROWS: print an ok line when ROWS, the count of rows of
+# POINTER_CHECKS that pointer_checks ran on this suite, is the count of rows of
+# POINTER_CHECKS and above 0, and otherwise a FAIL line, which adds 1 to fails.
+# The suite calls it last, on live_rows, which only pointer_checks raises and
+# only for a row it runs with this suite as SUITE; each case runs pointer_checks
+# in a subshell on fixture files. So the 1 line that runs pointer_checks on the
+# live files, removed, turned into a comment, run twice or run on another suite,
+# fails here.
+live_check() {
+  if [ "${#POINTER_CHECKS[@]}" -gt 0 ] && [ "$1" = "${#POINTER_CHECKS[@]}" ]; then
+    printf 'ok   the pointer checks ran once on the live files, %s rows\n' "$1"
+  else
+    printf 'FAIL the pointer checks did not run once on the live files (rows %s, want %s)\n' "$1" \
+      "${#POINTER_CHECKS[@]}"
+    fails=$((fails + 1))
+  fi
+}
+live_rows=0
 pointed_wfs=()
 for pointer_wf in "${shaped_wfs[@]}"; do pointed_wfs+=("$wf_dir/$pointer_wf"); done
 pointer_checks "${#shaped_jobs[@]}" "${here}/test-ci-status.sh" "$pointer_gate" "${pointed_wfs[@]}"
@@ -2777,6 +2798,10 @@ run_restated_case "with comments, a shell comment in a run: | block is not read"
         run: |
           # check the allow-list
           docker version"
+run_restated_case "with comments, a shell comment in a run: | block whose lines end in CRLF is not read" 0 comments \
+  $'      - shell: bash\r\n        run: |\r\n          # check the allow-list\r\n          docker version\r'
+run_restated_case "with comments, a shell comment in a run: | block opened by a line that ends in CRLF is not read" 0 \
+  comments $'      - shell: bash\n        run: |\r\n          # check the allow-list\n          docker version'
 run_restated_case "with lines, a shell comment in a run: | block counts 1" 1 lines "      - shell: bash
         run: |
           # check the allow-list
@@ -2851,6 +2876,13 @@ pointer_checks_with() {
   local POINTER_CHECKS=("$@")
   pointer_checks 2 "$check_tmp/table/suite.sh" "$check_tmp/table/gate" "$check_tmp/table/a.yml" \
     "$check_tmp/table/b.yml"
+}
+# live_rows_after_fixture: pointer_checks on the fixture files of the folder
+# check_tmp/table, with its lines hidden, then print live_rows.
+live_rows_after_fixture() {
+  pointer_checks 2 "$check_tmp/table/suite.sh" "$check_tmp/table/gate" "$check_tmp/table/a.yml" \
+    "$check_tmp/table/b.yml" > /dev/null
+  printf '%s\n' "$live_rows"
 }
 if check_tmp="$(mktemp -d)" && [ -d "$check_tmp" ]; then
   printf '%s\n' "name: x" "$WF_POINTER" > "$check_tmp/once.yml"
@@ -3084,6 +3116,11 @@ if check_tmp="$(mktemp -d)" && [ -d "$check_tmp" ]; then
     pointer_checks_with 'pointer_check WF_POINTER lines workflows'
   run_check_case "a row with a word after its files fails" "FAIL |1" \
     pointer_checks_with 'pointer_check WF_POINTER - workflows x'
+  run_check_case "the live check passes 1 run of each row" "ok |0" live_check "${#POINTER_CHECKS[@]}"
+  run_check_case "the live check fails when pointer_checks never ran on the live files" "FAIL |1" live_check 0
+  run_check_case "the live check fails when pointer_checks ran twice on the live files" "FAIL |1" \
+    live_check "$((2 * ${#POINTER_CHECKS[@]}))"
+  run_check_case "the pointer checks on fixture files add no live row" "$live_rows |0" live_rows_after_fixture
   rm -rf "$check_tmp"
 else
   setup_failed "the pointer check cases"
@@ -4348,6 +4385,9 @@ else
     "${got:-nothing}"
   fails=$((fails + 1))
 fi
+
+# The live pointer check ran once on each row; live_check says why this is last.
+live_check "$live_rows"
 
 # A skipped case is not verified, so any skip makes the suite incomplete and
 # nonzero; the final line then names the count.
