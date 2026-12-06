@@ -81,8 +81,14 @@
 # open create nothing; and python3 -I, given that descriptor, checks
 # that the path and the descriptor both name the file that the create made,
 # takes an exclusive flock on the descriptor, which holds until the script
-# closes it at its end, and writes the first record in 1 write, truncating and
-# removing the file when that write is short or fails. So 2 runs on 1 status
+# closes it at its end, sets the descriptor to append, so that each write goes
+# at the end of the file and none goes over a byte that another process wrote,
+# and writes the first record in 1 write, truncating and removing the file
+# when the descriptor cannot be set to append or that write is short or fails.
+# The child closes its standard streams but the descriptor of the file, which
+# is 0 when the script was started with its standard input closed and bash
+# leaves descriptor 0 closed in a command substitution, so that case runs as
+# any other. So 2 runs on 1 status
 # path never share a file: the second fails at the create, and a run that
 # reaches the file of another fails at the check or at the lock. The script
 # writes every later record
@@ -91,7 +97,9 @@
 # "seen CMD" for each run line it reaches, in order, selected or not; after each selected command "result CMD RC SECONDS",
 # where RC is the exit status and SECONDS the time the command took; "never-run
 # CMD" for each selected line that never ran, which is a failure; and last
-# "exit CODE", the exit status of the script. Once a record cannot be written,
+# "exit CODE", the exit status of the script, written after the summary, the
+# last line of output, so that a run killed while it prints, as by a closed
+# standard output, leaves no exit record. Once a record cannot be written,
 # the script writes no further record, and it cuts off any part of that record
 # that the write left at the end of the file, so the file ends in a line feed
 # unless another process wrote there; a status file whose last record is not
@@ -117,10 +125,13 @@
 # that the records went to, or when that file, read anew through its
 # descriptor before the exit record, cannot be read or holds anything other
 # than the records that the run wrote to it, a NUL byte included, as when
-# another process wrote to it. In those last 2 cases the exit record goes at
-# the end of the file, after anything that another process wrote there, on a
-# line of its own: when those bytes end in no line feed, a line feed goes
-# before it.
+# another process wrote to it. Since every record goes at the end of the file,
+# bytes that another process adds, few or many, stay there, before the later
+# records, and the read back finds them, as it finds a file cut short or
+# written over. In those last 2 cases the exit record goes on a line of its
+# own: when the file ends in no line feed, a line feed goes before it. When
+# the exit record itself cannot be written, the script names that in 1 line
+# after the summary and exits 1.
 #
 # Select mode first unsets each variable and function of select mode, all
 # named select_ and a word, and it unsets RUN_ALL_CHECKS_SELECT and
@@ -130,7 +141,9 @@
 # unsets no variable or function that it did not before select mode, so each
 # command inherits what it inherited before, a variable or function named
 # select_ and a word included. The mode is kept in the positional parameters,
-# which no command inherits: 1 parameter in select mode, none without it.
+# which no command inherits: 1 parameter in select mode, none without it, so a
+# run without select mode drops any argument that it was given, which the
+# script ignored before select mode.
 #
 # tools/test-run-all-checks.py fails when a run text that it reads is neither a
 # command line here nor one of its listed exceptions, when a command line here
@@ -180,14 +193,18 @@ if [ -n "${RUN_ALL_CHECKS_SELECT+x}" ] || [ -n "${RUN_ALL_CHECKS_STATUS+x}" ]; t
   # following a symbolic link or waiting, asking for the mode 600, set the mode
   # 600 on the open file, whatever the umask or a default ACL gave it, start a
   # child process that keeps the file open until the file holds a byte, the
-  # process PID ends or 60 seconds pass, and print the device and inode of the
+  # process PID ends or 60 seconds pass, closing its standard streams but the
+  # descriptor of the file, which can be 0 when standard input was closed, and
+  # print the device and inode of the
   # file, a space and the path under /proc of the child's descriptor of it;
   # exit 3 when PATH names a regular file or a symbolic link that names no
   # file, 4 when it names anything else, 1 when the create fails otherwise, the
   # mode cannot be set or the child cannot be started. discard PATH ID: remove
   # PATH when it names the file ID. claim FD PATH ID HEAD: exit 5 unless FD and
   # PATH, not through a symbolic link, both name the file ID, take an exclusive
-  # flock on FD without waiting, or exit 6, and write HEAD in 1 write, or
+  # flock on FD without waiting, or exit 6, set FD to append, so that every
+  # later write through it goes at the end of the file, and write HEAD in 1
+  # write, or, when FD cannot be set to append or that write is short or fails,
   # truncate FD and remove PATH when it names the file ID, and exit 7. end FD:
   # move the offset of FD to the end of its file and, when the file then ends
   # in a byte other than a line feed, write a line feed there, or exit 1. cut
@@ -244,6 +261,8 @@ elif act == "create":
         sys.exit(1)
     if child == 0:
         for stream in (0, 1, 2):
+            if stream == fd:
+                continue
             try:
                 os.close(stream)
             except OSError:
@@ -269,7 +288,8 @@ elif act == "claim":
     except OSError:
         sys.exit(6)
     try:
-        done = os.write(fd, head)
+        fcntl.fcntl(fd, fcntl.F_SETFL, fcntl.fcntl(fd, fcntl.F_GETFL) | os.O_APPEND)
+        done = os.write(fd, head) if fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_APPEND else -1
     except OSError:
         done = -1
     if done != len(head):
@@ -538,11 +558,12 @@ else:
   # select_finish: record and count as failed each selected line that never ran,
   # count as failed a status path that no longer names the file of the records,
   # a status file that cannot be read back or holds what this run did not write,
-  # after which the exit record goes at the end of the file, and a record that
-  # could not be written, write the exit record, name what failed, and exit 1,
-  # or 3 when nothing failed.
+  # after which the exit record goes on a line of its own, and a record that
+  # could not be written, name what failed, then write the exit record, after
+  # the last line of the summary, and exit 1, or 3 when nothing failed; when the
+  # exit record cannot be written, name that in 1 more line and exit 1.
   select_finish() {
-    local entry item found code=3 foreign=0
+    local entry item found code=3 foreign=0 broken
     for entry in ${select_chosen[@]+"${select_chosen[@]}"}; do
       found=0
       for item in ${select_ran[@]+"${select_ran[@]}"}; do
@@ -583,22 +604,28 @@ else:
         select_broken=1
       fi
     fi
-    if [ "${#failed[@]}" -gt 0 ]; then
-      code=1
-    fi
-    select_record exit "$code"
     if [ "$select_broken" -ne 0 ]; then
       printf '==> a record could not be written to the status file\n'
       failed+=("the status file ${select_status} (a record could not be written)")
     fi
-    exec {select_fd}>&-
     if [ "${#failed[@]}" -gt 0 ]; then
+      code=1
       printf '==> %s of the commands failed:\n' "${#failed[@]}"
       printf '  %s\n' "${failed[@]}"
-      exit 1
+    else
+      printf '==> every selected command passed\n'
     fi
-    printf '==> every selected command passed\n'
-    exit 3
+    # The exit record goes after the last line of the summary, so that a run
+    # killed while it prints the summary, as by a closed standard output, leaves
+    # no exit record that it did not live to give as its exit status.
+    broken=$select_broken
+    select_record exit "$code"
+    if [ "$select_broken" -ne "$broken" ]; then
+      printf '==> the exit record could not be written to the status file\n'
+      code=1
+    fi
+    exec {select_fd}>&-
+    exit "$code"
   }
 
   select_setup "$0" || exit 2

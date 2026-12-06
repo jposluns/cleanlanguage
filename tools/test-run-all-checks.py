@@ -91,11 +91,17 @@ replaces the status file, with a folder or with an empty file, and the script ex
 status path as no longer the file of the records, after the other selected command ran; in 1 a stub
 writes 1 byte over the first byte of the status file, and the script exits 1, naming the status file
 as written to by another process, its records being otherwise those above, with an exit record of
-1; in 1 a stub adds at the end of the status file more bytes than the later records, ending in an
-exit record of 3, and the script exits 1, naming the status file as written to by another process,
-the file ending in those bytes and then an exit record of 1, since the script then writes its exit
-record at the end of the file; in 1 the stub adds the same bytes without their last line feed, and
-the file must end in them, a line feed and then an exit record of 1, a line of its own; in 1 a stub
+1; in 1 it writes over the last byte, the line feed before the run's next record, with the same
+result; in 3 a stub adds at the end of the status file 8 bytes, fewer than the run's next record,
+more bytes than the later records, ending in an exit record of 3, and those bytes without their
+last line feed, and in each the script exits 1, naming the status file as written to by another
+process, the file holding the added bytes whole where the stub added them and then the run's later
+records, with an exit record of 1, since every record goes at the end of the file; in 1 a stub cuts
+the status file short, to its mode record, and the script exits 1 in the same way, the file holding
+the mode record and then the run's later records, with no gap of NUL bytes; in 1 a DEBUG trap in
+the file that BASH_ENV names adds bytes with no line feed at the end of the status file just
+before its read back, and the file must end in them, a line feed and then an exit record of 1, a
+line of its own; in 1 a stub
 writes a NUL byte over the first byte of the status file, and the script exits 1, naming the status
 file as written to by another process, with the records above; in 1 a stub writes over the first
 byte and a function python3 in the file that BASH_ENV names fails the move to the end of the file,
@@ -110,19 +116,32 @@ runs under a umask of 777 in a tree whose folder has the default ACL DEFAULT_ACL
 named group entry with read and write, as the temporary folders of the project host have, and passes
 as above, its status file having the mode 600, an access ACL that holds those 2 named entries, so
 the case reproduced the default ACL, and an ACL mask that grants nothing, so those entries grant
-nothing; where setfacl is missing or fails, or the file inherits no ACL, that case does not run and
-the test prints "SKIP:", the case and the reason; in 2 the file size limit stops the status
+nothing; where setfacl is missing or fails, or the file inherits no ACL, that case does not run,
+and the test prints a "SKIP:" line, with the case and the reason, only as described at the end of
+this docstring; in 2 the file size limit stops the status
 records after 1000 bytes, with SIGXFSZ ignored and at its default, and
 the script exits 1, naming a record that could not be written, with no exit record in the file and
 no part of the record that the limit cut short, so the file ends in a line feed; in 1, with a clock
-as above, the limit cuts the exit record short after 6 bytes, and the script exits 1, naming a
-record that could not be written, the file ending in the record before the exit record; in
+as above, the limit cuts the exit record short after 6 bytes, and the script exits 1, its summary
+being that of a pass and then 1 line naming the exit record as not written, since it writes the
+exit record after its summary, the file ending in the record before the exit record; in
 1 a function printf in the
 file that BASH_ENV names fails the write of the first result record and no other, and the script
 exits 1, naming a record that could not be written, with exactly the records before that one in the
 file, since it writes no record after 1 that failed; in 1 that function fails the write of the exit
-record and no other, and the script exits 1, naming a record that could not be written, with every
-record above but the exit record in the file; and in 2 a shell stub notes from /proc/self/status
+record and no other, and the script exits 1, its summary being that of a pass and then 1 line
+naming the exit record as not written, with every record above but the exit record in the file; in
+1 a stub adds the bytes result, the start of the run's next record, and that function fails the
+write of that record, and in 1 a stub adds bytes with no line feed and the file size limit lets
+only 3 bytes of the run's next record through, and in each the script exits 1, naming a record
+that could not be written, the file ending in the added bytes, and in the second those 3 bytes,
+since the script cuts off only a part of its own record, at its own offset; in 1 the script is
+started with its standard input closed and passes as above, and in 1 a function python3 in the
+file that BASH_ENV names also runs the create of the status file with its standard input closed,
+as a bash whose command substitution leaves descriptor 0 closed does, so that the created file
+gets the descriptor 0, and the script passes as above; in 1, with an empty select file, its standard output is a pipe that nothing
+reads, with SIGPIPE at its default, and the script is killed by SIGPIPE at its summary with no
+error and every seen record but no exit record in the file; and in 2 a shell stub notes from /proc/self/status
 that it was started with SIGXFSZ at its default, or ignored, as the script was given it, since the
 script ignores SIGXFSZ only while it writes a record. In 1 case 2 runs share the status path: the
 first creates the status file, and while its first stub waits, a new descriptor of the status file
@@ -143,7 +162,9 @@ each Python stub inherits each of those names with the value that a Python stub 
 the same environment inherits, as a command did before select mode; a select-mode run of 2 lines
 passes as above, and no Python stub inherits a variable of that state, the exported function,
 RUN_ALL_CHECKS_SELECT or RUN_ALL_CHECKS_STATUS; and in both no Python stub inherits any file
-descriptor above 2. Each of these refusals exits 2 before any call, with no output, exactly 1 line
+descriptor above 2. A run without select mode given the 2 arguments select and more runs every
+command once, in order, with the exact output of a run without select mode, empty standard error
+and exit 0, as before select mode, which ignored its arguments. Each of these refusals exits 2 before any call, with no output, exactly 1 line
 "run_all_checks: select mode refused: CAUSE" on standard error, its cause pinned, the status file as
 it was, or as the case leaves it, each file that the case keeps as it was, and no shell text run:
 only 1 of the 2 variables set; an empty select path with no status path, and an empty status path
@@ -165,7 +186,12 @@ an empty regular file, or into a symbolic link that names no file, which leaves 
 points, since the script opens the created file through the descriptor of the child that holds it,
 each refused as no longer the file that the run created; an open of the created file
 that fails, given by a function exec in the file that BASH_ENV names, after which no status file is
-left; another process that holds an exclusive flock on the created file, taken by a DEBUG trap just
+left; an open of the created file that a DEBUG trap points, just before it, at another file of the
+tree, which is kept, as when the child that held the created file has ended and another process
+took its process ID, refused as no longer the file that the run created and leaving the empty
+created file; a descriptor of the created file that cannot be set to append, given by a function
+python3 in the file that BASH_ENV names, which runs the claim with an fcntl.fcntl that does nothing
+for F_SETFL, after which no status file is left; another process that holds an exclusive flock on the created file, taken by a DEBUG trap just
 before the claim, which leaves the empty file; a file size limit of 0, under which the first record
 cannot be written, with SIGXFSZ ignored and at its default, and of 5, under which only 5 bytes of
 it can be written, each leaving no status file; a cd that fails, given by a function in the file
@@ -205,7 +231,8 @@ compared, so the script is not required to run what they run. The select-mode ca
 read error only at the first byte of a select file; a read error after some bytes is given by a
 function that stands in for python3, as described above. They do not reach a time that
 EPOCHREALTIME and SECONDS both measure wrongly, a path that changes between the script's steps but
-those above, or a run killed before its exit record, and as root they do not reach a select file
+those above, or a run killed before its exit record other than by SIGPIPE at its summary, and as
+root they do not reach a select file
 that cannot be opened. That an open of a FIFO for reading and writing, and an open for reading told
 not to wait, return at once holds on Linux, where these cases run; POSIX leaves the first
 undefined. The environment cases inspect only the Python stubs, apart
@@ -214,8 +241,15 @@ from the SIGXFSZ cases, which inspect a shell stub.
 Exit 0 when every case passes, printing 1 summary line of the form that it had on main, which
 counts the workflows, run steps, command lines, behaviour cases and reading cases and no select-mode
 case, since the run without select mode prints it through its last run line; 1 otherwise, naming
-each failing case. An error outside the reading of a workflow file, such as a missing tools/run_all_checks.sh, ends the test with a traceback and
-exit 1, after the failures found before it are printed.
+each failing case. A "SKIP:" line for each case that did not run, with the reason, comes before
+the "FAIL:" lines when the test fails, or before the summary line when the test is given the
+argument --skips; a test that passes without that argument prints only its summary line, so
+where the default ACL case cannot run, its output, and the output of the run without select mode,
+are those on main. 1 case of this output gives report, through which main prints, the skip that
+default_acl_skip gives where setfacl is missing, and requires exactly the summary line for a pass,
+the SKIP line and then the summary line with --skips, and the SKIP line and then the FAIL line for
+a failure. An error outside the reading of a workflow file, such as a missing tools/run_all_checks.sh, ends the test with a traceback and
+exit 1, after the cases that did not run and the failures found before it are printed.
 """
 
 from __future__ import annotations
@@ -247,7 +281,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "a8b4945910c2055de646b821049284d44ccff2d6ce1f543929c510ed4e1c6009"
+SCRIPT_SHA256 = "46706d0351a50f4794a42c74e1ea7550016b2de883c2c83a1dc28eeb5df620b8"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -439,13 +473,15 @@ def coverage(failures: list) -> tuple:
 # with RUN_ALL_CHECKS_CLOCK set it writes RUN_ALL_CHECKS_CLOCK_AFTER to that file; with
 # RUN_ALL_CHECKS_BREAK set to its name, a kind and a path, it replaces the path with a folder or an
 # empty file, or, for the kind overwrite, writes 1 byte X over the first byte of the file there, for
-# the kind nul, 1 NUL byte there, or, for the kind append, adds FOREIGN_TAIL at the end of the file
-# there, and for the kind unterminated, FOREIGN_TAIL without its last line feed; with
-# RUN_ALL_CHECKS_HOLD set to its name and a path, it creates the path with .held added and waits up
-# to 120 seconds for the path with .release added.
+# overwrite-last, over its last byte, for the kind nul, 1 NUL byte over its first byte, or, for the
+# kind append, adds FOREIGN_TAIL at the end of the file there, for the kind unterminated,
+# FOREIGN_TAIL without its last line feed, for the kind add, the bytes whose hex is
+# RUN_ALL_CHECKS_BREAK_ARG, and for the kind truncate, cuts the file to the size
+# RUN_ALL_CHECKS_BREAK_ARG; with RUN_ALL_CHECKS_HOLD set to its name and a path, it creates the path
+# with .held added and waits up to 120 seconds for the path with .release added.
 # What the kind append adds: more bytes than the records that a run writes after it, ending in an exit
-# record of a pass, so that an exit record written where the run's own records end would leave it
-# last in the file.
+# record of a pass, so that a run that wrote its later records over them would leave only their end,
+# and an exit record written where the run's own records end would leave theirs last in the file.
 FOREIGN_TAIL = b"foreign\n" * 2000 + b"exit\t3\n"
 PY_STUB = '''import os, stat, sys, time
 NAME = {name!r}
@@ -481,6 +517,15 @@ if broken[0] == NAME:
     elif broken[1] in ("append", "unterminated"):
         with open(broken[2], "ab") as out:
             out.write({tail!r} if broken[1] == "append" else {tail!r}[:-1])
+    elif broken[1] == "add":
+        with open(broken[2], "ab") as out:
+            out.write(bytes.fromhex(os.environ["RUN_ALL_CHECKS_BREAK_ARG"]))
+    elif broken[1] == "truncate":
+        os.truncate(broken[2], int(os.environ["RUN_ALL_CHECKS_BREAK_ARG"]))
+    elif broken[1] == "overwrite-last":
+        with open(broken[2], "r+b") as out:
+            out.seek(-1, 2)
+            out.write(b"X")
     else:
         os.remove(broken[2])
         if broken[1] == "folder":
@@ -618,10 +663,11 @@ def make_tree(tmp: Path, lines: list, claude: bool, pin_bytes: bytes, script=Non
 
 
 def run_case(lines: list, pinned: tuple, codes: str = "", version=None, claude: bool = True,
-             cdpath: bool = False, fail: str = "", extra=None, probe=()):
+             cdpath: bool = False, fail: str = "", extra=None, probe=(), args=()):
     """Run the script in a stub tree: (exit status, log lines, standard output, standard error,
-    probe lines). With cdpath, the script is started by a relative path from the tree, with CDPATH
-    naming another folder that holds a tools folder, where a cd that consulted CDPATH would land.
+    probe lines). args are the arguments that the script is given. With cdpath, the script is
+    started by a relative path from the tree, with CDPATH naming another folder that holds a tools
+    folder, where a cd that consulted CDPATH would land.
     With fail, the validation of the stub claude whose folder argument matches that pattern exits
     1. extra maps further variables of the environment to their values; probe names the variables
     whose presence each Python stub records, with its open file descriptors above 2."""
@@ -642,7 +688,7 @@ def run_case(lines: list, pinned: tuple, codes: str = "", version=None, claude: 
             env["CDPATH"] = str(tmp / "elsewhere")
             argv, cwd = ["bash", "tools/run_all_checks.sh"], str(tmp)
         with open(tmp / "out", "wb") as out, open(tmp / "err", "wb") as err:
-            code = subprocess.run(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+            code = subprocess.run([*argv, *args], cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
                                   timeout=300).returncode
         log = (tmp / "log").read_text(encoding="utf-8").splitlines()
         log = [re.sub(r"plugin validate \S+/skills --strict", "plugin validate STAGED --strict", l) for l in log]
@@ -778,6 +824,33 @@ FCHMOD_FAILS = (
     "  command python3 \"$@\"\n"
     "}\n"
 )
+# A file that BASH_ENV names, whose function python3 runs the program of the exclusive create of the
+# status file with its standard input closed, as a bash whose command substitution leaves descriptor
+# 0 closed when the script's standard input is closed does, so that the created file gets the
+# descriptor 0; it runs python3 otherwise.
+CREATE_STDIN_CLOSED = (
+    "python3() {\n"
+    "  case ${1-}:${2-}:${4-} in\n"
+    "    -I:-c:create) command python3 \"$@\" 0<&-; return ;;\n"
+    "  esac\n"
+    "  command python3 \"$@\"\n"
+    "}\n"
+)
+# A file that BASH_ENV names, whose function python3 runs the program of the claim of the status file
+# with an fcntl.fcntl that does nothing for F_SETFL, as a descriptor that cannot be set to append,
+# which raises no error; it runs python3 otherwise.
+APPEND_IGNORED = (
+    "python3() {\n"
+    "  case ${1-}:${2-}:${4-} in\n"
+    "    -I:-c:claim)\n"
+    "      command python3 -I -c \"import fcntl\"$'\\n'\"_fcntl = fcntl.fcntl\"$'\\n'"
+    "\"fcntl.fcntl = lambda fd, cmd, arg=0: 0 if cmd == fcntl.F_SETFL else _fcntl(fd, cmd, arg)\"$'\\n'"
+    "\"$3\" \"${@:4}\"\n"
+    "      return ;;\n"
+    "  esac\n"
+    "  command python3 \"$@\"\n"
+    "}\n"
+)
 # The simple commands of the script before which a swap case changes a path: the exclusive create
 # of the status file, the open of the created file through the descriptor of the child that holds
 # it, the claim of the opened file, the read of the select file and the read of the script's own
@@ -808,6 +881,21 @@ def swap(command: str, target: str, path: str = "{tmp}/status") -> dict:
             "files": {"swap.py": code.encode()}}
 
 
+# A file that BASH_ENV names, whose DEBUG trap, just before the open of the created file, points the
+# open at the file other of the tree, as when the child that held the created file has ended and its
+# process ID, and so the path under /proc, now belongs to a process that holds another file.
+RETARGET = f"set -T\ntrap 'case $BASH_COMMAND in {OPEN_STATUS}) select_holder={{tmp}}/other ;; esac' DEBUG\n"
+# A file that BASH_ENV names, whose DEBUG trap, just before the script reads the status file back,
+# runs a Python file of the tree that adds the bytes foreign, with no line feed, at the end of the
+# status file, once, as another process that writes after the run's last record; bash can run the
+# trap more than once for that command, so a file added beside the status file notes that it ran.
+ADD_BEFORE_READ_BACK = ("set -T\ntrap 'case $BASH_COMMAND in \"select_read read-fd\"*) python3 -I {tmp}/add.py "
+                        "{tmp}/status ;; esac' DEBUG\n")
+ADD_PY = (b"import os, sys\n"
+          b"if not os.path.exists(sys.argv[1] + '.added'):\n"
+          b"    open(sys.argv[1] + '.added', 'x').close()\n"
+          b"    with open(sys.argv[1], 'ab') as out:\n"
+          b"        out.write(b'foreign')\n")
 # A file that BASH_ENV names, whose function cd fails.
 CD_FAILS = "cd() { return 1; }\n"
 # A file that BASH_ENV names, whose function exec fails, as an open of the status path that fails.
@@ -874,8 +962,11 @@ def bash_q(text: str) -> str:
 # them and has group bits whatever the umask, as in a temporary folder of the project host.
 DEFAULT_ACL = "u:65534:rw,g:65534:rw"
 ACL_TAGS = {0x01: "user_obj", 0x02: "user", 0x04: "group_obj", 0x08: "group", 0x10: "mask", 0x20: "other"}
-# The cases that did not run, each with the reason, printed by main.
+# The cases that did not run, each with the reason, which main prints as report says.
 SKIPS = []
+# The default ACL case, and the reason that it cannot run where setfacl is missing.
+ACL_LABEL = "select mode under a umask that removes every permission, in a folder with a default ACL"
+NO_SETFACL = "setfacl is not installed, so no folder with a default ACL can be made"
 # The form of the summary line that this test printed on main before select mode. The run without
 # select mode prints this test's output through its last run line, so a summary of another form, such
 # as one that counts the select-mode cases, changes the output of that run.
@@ -902,13 +993,14 @@ def acl_entries(path: Path):
     return tuple(entries)
 
 
-def default_acl_skip():
+def default_acl_skip(which=shutil.which):
     """None when a folder can be given DEFAULT_ACL here and a file created in it inherits it, or
-    the reason why the ACL case cannot run: no setfacl, no os.getxattr, a setfacl that fails, as
-    on a file system without ACLs, or a file that inherits no ACL."""
-    setfacl = shutil.which("setfacl")
+    the reason why the ACL case cannot run: no setfacl, which finds commands as shutil.which does,
+    no os.getxattr, a setfacl that fails, as on a file system without ACLs, or a file that inherits
+    no ACL."""
+    setfacl = which("setfacl")
     if setfacl is None:
-        return "setfacl is not installed, so no folder with a default ACL can be made"
+        return NO_SETFACL
     if not hasattr(os, "getxattr"):
         return "this Python has no os.getxattr, so the ACL of the status file cannot be read"
     with tempfile.TemporaryDirectory() as name:
@@ -929,7 +1021,8 @@ def run_select(lines: list, pinned: tuple, select, codes: str = "", setting=None
                bash_env=None, break_spec=None, from_stdin: bool = False, unreadable: bool = False,
                extra=None, nodes=(), fsize=None, pipes: bool = False, probe=(), clock=None,
                timeout: int = 300, bare=(), status_before=None, files=None, kept=(),
-               start: str = "root", xfsz: str = "default", umask=None, default_acl: bool = False):
+               start: str = "root", xfsz: str = "default", umask=None, default_acl: bool = False,
+               stdin_closed: bool = False, stdout_closed: bool = False):
     """Run the script in select mode in a stub tree, from the tree's folder, and return its
     result: code (the exit status, or "timed out"), log, out, err, status (the bytes of the
     status file, or None when it is no regular file), select (the bytes of the select file, or
@@ -948,9 +1041,11 @@ def run_select(lines: list, pinned: tuple, select, codes: str = "", setting=None
     "symlink", target). kept names paths of the tree, relative to it, whose bytes, or None where no
     regular file is, are noted before the run and after it. script is the bytes to run in place of
     the script; bash_env is the text of a file that BASH_ENV names, which bash reads before the
-    script, {tmp} standing for the tree; break_spec is (stub, kind): that stub replaces the status
-    file with a folder or an empty file, writes over its first byte, or adds FOREIGN_TAIL at its
-    end. With from_stdin, bash reads
+    script, {tmp} standing for the tree; break_spec is (stub, kind) or (stub, kind, argument): that
+    stub replaces the status file with a folder or an empty file, writes over its first or last
+    byte, adds bytes at its end or cuts it short, as PY_STUB describes. With stdin_closed, the
+    script is started with its standard input closed; with stdout_closed, its standard output is a
+    pipe whose reading end is closed, and SIGPIPE is at its default. With from_stdin, bash reads
     the script from its standard input; with unreadable, the select file has mode 000; fsize is a
     file size limit for the run, under which a write past it fails; xfsz is the disposition of
     SIGXFSZ that the script is given, default or ignore; with pipes the script's output goes to
@@ -1008,6 +1103,8 @@ def run_select(lines: list, pinned: tuple, select, codes: str = "", setting=None
             env["BASH_ENV"] = str(tmp / "bash-env")
         if break_spec:
             env["RUN_ALL_CHECKS_BREAK"] = f"{break_spec[0]}={break_spec[1]}={tmp / 'status'}"
+            if len(break_spec) > 2:
+                env["RUN_ALL_CHECKS_BREAK_ARG"] = break_spec[2]
         if probe:
             env["RUN_ALL_CHECKS_PROBE"] = str(tmp / "probe")
             env["RUN_ALL_CHECKS_PROBE_NAMES"] = " ".join(probe)
@@ -1028,6 +1125,8 @@ def run_select(lines: list, pinned: tuple, select, codes: str = "", setting=None
                 resource.setrlimit(resource.RLIMIT_FSIZE, (fsize, fsize))
             if umask is not None:
                 os.umask(umask)
+            if stdin_closed:
+                os.close(0)
 
         argv, cwd = ["bash", str(tmp / "tools" / "run_all_checks.sh")], tmp
         if from_stdin:
@@ -1048,6 +1147,14 @@ def run_select(lines: list, pinned: tuple, select, codes: str = "", setting=None
                                           timeout=timeout, preexec_fn=limit)
                     out.write(done.stdout)
                     err.write(done.stderr)
+                elif stdout_closed:
+                    reader, writer = os.pipe()
+                    os.close(reader)
+                    try:
+                        done = subprocess.run(argv, cwd=cwd, env=env, stdin=stdin, stdout=writer, stderr=err,
+                                              timeout=timeout, preexec_fn=limit)
+                    finally:
+                        os.close(writer)
                 else:
                     done = subprocess.run(argv, cwd=cwd, env=env, stdin=stdin, stdout=out, stderr=err,
                                           timeout=timeout, preexec_fn=limit)
@@ -1236,11 +1343,16 @@ def status_problems(status, run_lines: list, chosen: list, rcs: dict, code, time
     return problems
 
 
-def select_output(chosen: list, rcs: dict, never=(), notes=(), more_failed=()) -> str:
+def select_output(chosen: list, rcs: dict, never=(), notes=(), more_failed=(), after=()) -> str:
     """The standard output of a select-mode run in which the run lines of chosen ran, in order,
     each exiting with its status in rcs, or 0, and printing nothing; the lines of never were
-    selected and never ran, notes are the further lines that name what failed, and more_failed
-    the further entries of the summary."""
+    selected and never ran, notes are the further lines that name what failed, more_failed
+    the further entries of the summary, and after the lines after the summary."""
+    return _select_output(chosen, rcs, never, notes, more_failed) + "".join(f"==> {line}\n" for line in after)
+
+
+def _select_output(chosen: list, rcs: dict, never, notes, more_failed) -> str:
+    """select_output up to the end of its summary."""
     out, failed = [], []
     for line in chosen:
         out.append(f"==> {line}\n")
@@ -1387,6 +1499,13 @@ def select_refusals(first: str, middle: str, claude_line: str) -> tuple:
          replaced, "none"),
         ("an open of the created status file that fails, after which the created file is removed",
          {"select": valid, "status_before": None, "bash_env": EXEC_FAILS}, "it cannot open the status file", "none"),
+        ("an open of the created status file that reaches another file, as through the path under /proc of a "
+         "child that has ended and whose process ID another process took, which is kept",
+         {"select": valid, "status_before": None, "bash_env": RETARGET, "files": {"other": b"other\n"},
+          "kept": ("other",)}, replaced, b""),
+        ("a status file whose descriptor cannot be set to append, after which the created file is removed",
+         {"select": valid, "status_before": None, "bash_env": APPEND_IGNORED}, "it cannot write the status file",
+         "none"),
         ("another process that holds the lock on the created status file",
          {"select": valid, "status_before": None, "bash_env": LOCK_HELD, "files": {"lock.py": LOCK_PY}},
          "another process holds the lock on the status file", b""),
@@ -1464,7 +1583,7 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
     cases = 0
 
     def check(label, result, chosen, rcs=None, times=None, exit_code=3, never=(), notes=(), more_failed=(),
-              status=True):
+              status=True, after=()):
         rcs = rcs or {}
         ordered = [line for line in run_lines if line in chosen]
         want = expected_calls(ordered)
@@ -1478,7 +1597,7 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
         if status:
             failures.extend(f"{label}: {problem}" for problem in
                             status_problems(result.status, run_lines, chosen, rcs, exit_code, times, never))
-        wanted = select_output(ordered, rcs, never, notes, more_failed)
+        wanted = select_output(ordered, rcs, never, notes, more_failed, after)
         if result.out != wanted:
             failures.append(f"{label}: the standard output is {result.out[-2000:]!r}, not {wanted[-2000:]!r}")
         if result.err:
@@ -1540,28 +1659,75 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
         failures.extend(f"{label}: {problem}" for problem in
                         status_problems(b"m" + result.status[1:], run_lines, [first, middle], {}, 1))
 
-    cases += 1
-    label = "select mode where a stub adds bytes at the end of the status file"
-    result = run_select(lines, pinned, f"{first}\n{middle}\n".encode(), break_spec=(stub_name(first)[0], "append"))
-    check(label, result, [first, middle], exit_code=1,
-          notes=("the status file holds what this run did not write to it",),
-          more_failed=(f"the status file {result.tmp}/status (written to by another process)",), status=False)
-    # The run's later records go over the start of the added bytes, so only their end is still there.
-    if result.status is None or not result.status.endswith(FOREIGN_TAIL[-100:] + b"exit\t1\n"):
-        failures.append(f"{label}: the status file ends in {(result.status or b'')[-100:]!r}, not in the end of "
-                        "the added bytes and then the exit record exit 1")
+    # The records that the run wrote before the stub of first runs; what the stub adds goes after them.
+    before_first = status_records(run_lines, first)
+    at = len(before_first)
+    foreign_note = "the status file holds what this run did not write to it"
+
+    def written_to(result):
+        return (f"the status file {result.tmp}/status (written to by another process)",)
+
+    # Every record goes at the end of the file, so the added bytes, few or many, stay whole where the
+    # stub added them, and the run's later records follow them.
+    for kind, added, how in (
+            ("add", b"foreign\n", "fewer bytes than the run's next record"),
+            ("append", FOREIGN_TAIL, "more bytes than the run's later records, ending in an exit record of 3"),
+            ("unterminated", FOREIGN_TAIL[:-1], "those bytes without their last line feed")):
+        cases += 1
+        label = f"select mode where a stub adds at the end of the status file {how}"
+        spec = (stub_name(first)[0], kind, added.hex()) if kind == "add" else (stub_name(first)[0], kind)
+        result = run_select(lines, pinned, f"{first}\n{middle}\n".encode(), break_spec=spec)
+        check(label, result, [first, middle], exit_code=1, notes=(foreign_note,), more_failed=written_to(result),
+              status=False)
+        status = result.status or b""
+        if result.status is None or status[at:at + len(added)] != added:
+            failures.append(f"{label}: the status file holds {status[at:at + 60]!r} at byte {at}, not the added "
+                            f"bytes {added[:40]!r}, whole, and then the run's next record")
+        else:
+            failures.extend(f"{label}: {problem}" for problem in
+                            status_problems(status[:at] + status[at + len(added):], run_lines, [first, middle], {}, 1))
 
     cases += 1
-    label = "select mode where a stub adds bytes that end in no line feed at the end of the status file"
+    label = "select mode where a stub cuts the status file short, to its mode record"
+    head = len(b"mode\tselect-v1\n")
     result = run_select(lines, pinned, f"{first}\n{middle}\n".encode(),
-                        break_spec=(stub_name(first)[0], "unterminated"))
-    check(label, result, [first, middle], exit_code=1,
-          notes=("the status file holds what this run did not write to it",),
-          more_failed=(f"the status file {result.tmp}/status (written to by another process)",), status=False)
+                        break_spec=(stub_name(first)[0], "truncate", str(head)))
+    check(label, result, [first, middle], exit_code=1, notes=(foreign_note,), more_failed=written_to(result),
+          status=False)
+    # The run's later records go at the new end of the file, so no gap of NUL bytes is left.
+    status = result.status or b""
+    if result.status is None or status[:head] != before_first[:head] or b"\0" in status:
+        failures.append(f"{label}: the status file holds {status[:300]!r}, not the mode record and then the run's "
+                        "later records")
+    else:
+        failures.extend(f"{label}: {problem}" for problem in
+                        status_problems(before_first + status[head:], run_lines, [first, middle], {}, 1))
+
+    cases += 1
+    label = "select mode where a stub writes over the last byte of the status file"
+    result = run_select(lines, pinned, f"{first}\n{middle}\n".encode(),
+                        break_spec=(stub_name(first)[0], "overwrite-last"))
+    check(label, result, [first, middle], exit_code=1, notes=(foreign_note,), more_failed=written_to(result),
+          status=False)
+    status = result.status or b""
+    if result.status is None or status[at - 1:at] != b"X":
+        failures.append(f"{label}: the status file holds {status[at - 20:at + 20]!r} at byte {at - 1}, not X")
+    else:
+        failures.extend(f"{label}: {problem}" for problem in
+                        status_problems(status[:at - 1] + b"\n" + status[at:], run_lines, [first, middle], {}, 1))
+
+    cases += 1
+    label = "select mode where bytes with no line feed are added at the end of the status file before its read back"
+    result = run_select(lines, pinned, f"{first}\n".encode(), bash_env=ADD_BEFORE_READ_BACK, files={"add.py": ADD_PY})
+    check(label, result, [first], exit_code=1, notes=(foreign_note,), more_failed=written_to(result), status=False)
     # A line feed ends the added bytes, so that the exit record is a line of its own.
-    if result.status is None or not result.status.endswith(FOREIGN_TAIL[-100:] + b"exit\t1\n"):
-        failures.append(f"{label}: the status file ends in {(result.status or b'')[-100:]!r}, not in the end of "
-                        "the added bytes, a line feed and then the exit record exit 1 on a line of its own")
+    tail = b"\nforeign\nexit\t1\n"
+    if result.status is None or not result.status.endswith(tail):
+        failures.append(f"{label}: the status file ends in {(result.status or b'')[-100:]!r}, not in the added "
+                        "bytes, a line feed and then the exit record exit 1 on a line of its own")
+    else:
+        failures.extend(f"{label}: {problem}" for problem in
+                        status_problems(result.status[:1 - len(tail)] + b"exit\t1\n", run_lines, [first], {}, 1))
 
     cases += 1
     label = "select mode where a stub writes a NUL byte over the first byte of the status file"
@@ -1611,7 +1777,7 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
     if result.status_mode != 0o600:
         failures.append(f"{label}: the status file has the mode {result.status_mode!r}, not 0o600")
 
-    label = "select mode under a umask that removes every permission, in a folder with a default ACL"
+    label = ACL_LABEL
     reason = default_acl_skip()
     if reason is not None:
         SKIPS.append((label, reason))
@@ -1652,8 +1818,9 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
                                          for line in run_lines)).encode()
     result = run_select(lines, pinned, f"{first}\n".encode(), clock=("1000.000000\n0\n", "1001.000000\n0\n"),
                         fsize=len(full) + len(b"exit\t3"))
-    check(label, result, [first], exit_code=1, notes=(unwritten,),
-          more_failed=(f"the status file {result.tmp}/status (a record could not be written)",), status=False)
+    # The exit record goes after the summary, so its failure is named in 1 line after it.
+    no_exit = "the exit record could not be written to the status file"
+    check(label, result, [first], exit_code=1, after=(no_exit,), status=False)
     if result.status != full:
         failures.append(f"{label}: the status file ends in {(result.status or b'')[-100:]!r}, not in the record "
                         "before the exit record, with no part of the exit record")
@@ -1671,13 +1838,60 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
     cases += 1
     label = "select mode where only the exit record cannot be written"
     result = run_select(lines, pinned, f"{first}\n{middle}\n".encode(), bash_env=PRINTF_FAILS.replace("WHAT", "exit"))
-    check(label, result, [first, middle], exit_code=1, notes=(unwritten,),
-          more_failed=(f"the status file {result.tmp}/status (a record could not be written)",), status=False)
+    check(label, result, [first, middle], exit_code=1, after=(no_exit,), status=False)
     if result.status is None or b"\nexit\t" in result.status:
         failures.append(f"{label}: the status file holds {result.status!r:.300}, not the records with no exit record")
     else:
         failures.extend(f"{label}: {problem}" for problem in
                         status_problems(result.status + b"exit\t1\n", run_lines, [first, middle], {}, 1))
+
+    # cut removes only a part of the run's own record: added bytes stay when the run's offset is not
+    # at the end of the file, even when they look like the start of the record that failed, and when
+    # the file ends in a part that is not the start of that record.
+    cases += 1
+    label = "select mode where a stub adds the start of the next record and that record cannot be written"
+    result = run_select(lines, pinned, f"{first}\n{middle}\n".encode(),
+                        break_spec=(stub_name(first)[0], "add", b"result".hex()),
+                        bash_env=PRINTF_FAILS.replace("WHAT", "result"))
+    check(label, result, [first, middle], exit_code=1, notes=(unwritten,),
+          more_failed=(f"the status file {result.tmp}/status (a record could not be written)",), status=False)
+    if result.status != before_first + b"result":
+        failures.append(f"{label}: the status file holds {result.status!r:.300}, not the records before the stub "
+                        "ran and then the bytes that it added")
+
+    cases += 1
+    label = "select mode where a stub adds bytes with no line feed and the file size limit cuts the next record short"
+    # The limit binds every file of the run, so the stub of middle, after many records, adds the bytes,
+    # and the limit stays far above the size of the output and of the log.
+    before_middle = status_records(run_lines, middle)
+    result = run_select(lines, pinned, f"{middle}\n".encode(),
+                        break_spec=(stub_name(middle)[0], "add", b"foreign".hex()),
+                        fsize=len(before_middle) + len(b"foreign") + 3)
+    check(label, result, [middle], exit_code=1, notes=(unwritten,),
+          more_failed=(f"the status file {result.tmp}/status (a record could not be written)",), status=False)
+    if result.status != before_middle + b"foreignres":
+        failures.append(f"{label}: the status file holds {result.status!r:.300}, not the records before the stub "
+                        "ran, the bytes that it added and the 3 bytes of the record that the limit let through")
+
+    cases += 1
+    check("select mode with its standard input closed",
+          run_select(lines, pinned, f"{first}\n".encode(), stdin_closed=True), [first])
+
+    # bash 5.3 gives a command substitution a descriptor 0 of its own, so the create gets the
+    # descriptor 0 only where a function stands in for a bash that does not.
+    cases += 1
+    check("select mode with its standard input closed and a create that gets the descriptor 0",
+          run_select(lines, pinned, f"{first}\n".encode(), stdin_closed=True, bash_env=CREATE_STDIN_CLOSED), [first])
+
+    cases += 1
+    label = "select mode whose standard output is a pipe that nothing reads, with SIGPIPE at its default"
+    result = run_select(lines, pinned, b"", stdout_closed=True)
+    # The summary is the first line printed here, and the exit record goes after it.
+    wanted = status_records(run_lines, run_lines[-1])
+    if result.code != -signal.SIGPIPE or result.err or result.status != wanted:
+        failures.append(f"{label}: the script exits {result.code} with the error {result.err[-500:]!r} and the "
+                        f"status file ending in {(result.status or b'')[-100:]!r}, not killed by SIGPIPE with "
+                        "no error and every seen record but no exit record")
 
     shell = next((l for l in run_lines if stub_name(l) is not None and stub_name(l)[0].endswith(".sh")), None)
     if shell is None:
@@ -1793,6 +2007,15 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
         changed = [e for e in probed if e.split("|", 1)[1] != seen]
         failures.append(f"{label}: the Python stubs inherited {changed[:3]!r:.1000}, or {len(probed)} probe lines, "
                         f"not {len(python)}, were written, where a stub run by bash -c inherits {seen!r:.500}")
+
+    # The run without select mode drops its arguments, which it ignored before select mode, so that
+    # no argument puts it in select mode at its end.
+    cases += 1
+    label = "a run without select mode given 2 arguments, the first of them select"
+    code, log, out, err, _ = run_case(lines, pinned, args=("select", "more"))
+    if code != 0 or calls(log) != expected_calls(lines) or out != serial_output(run_lines, {}) or err or piped(log):
+        failures.append(f"{label}: the script exits {code} with the calls {calls(log)!r}, not 0 with every command "
+                        f"once in order and the output of a run without select mode\n{(out + err)[-2000:]}")
 
     cases += 1
     label = "variables of select mode preset in the environment of a select-mode run"
@@ -2004,8 +2227,52 @@ def reading(failures: list) -> int:
     return READING_CASES
 
 
+def report(failures: list, skips: list, summary, ran: bool, shown: bool) -> tuple:
+    """The lines that main prints, in order, and its exit status. A SKIP line for each case of skips
+    that did not run, with its reason, comes first only when the test fails, when summary is None,
+    as when an error ends the test, or when shown, which the argument --skips gives; then a FAIL line
+    for each failure. With no failure, the summary line follows, of the form that it had on main, and
+    the status is 0, unless the line has another form or no select-mode case ran (ran false). So
+    where a case cannot run, as the default ACL case where setfacl is missing, a test that passes
+    prints exactly what it printed on main, and the run without select mode, which prints this
+    test's output through its last run line, prints what it printed on main."""
+    bad = bool(failures) or summary is None or not MAIN_SUMMARY.fullmatch(summary) or not ran
+    printed = [f"SKIP: {label}: {reason}" for label, reason in skips] if bad or shown else []
+    printed += [f"FAIL: {failure}" for failure in failures]
+    if failures or summary is None:
+        return printed, 1
+    if bad:
+        return printed + [f"FAIL: the summary {summary!r} does not have the form of the summary on main, or no "
+                          "select-mode case ran"], 1
+    return printed + [summary], 0
+
+
+def output_cases(failures: list) -> int:
+    """The case of this test's own output on a host where the default ACL case cannot run: the
+    reason that default_acl_skip gives where setfacl is missing, and the lines and status that
+    report gives with that skip, for a pass, a pass with --skips and a failure. The count of cases
+    run."""
+    reason = default_acl_skip(which=lambda name: None)
+    if reason != NO_SETFACL:
+        failures.append(f"this test's output where setfacl is missing: default_acl_skip gives {reason!r}, not "
+                        f"{NO_SETFACL!r}")
+    skipped = f"SKIP: {ACL_LABEL}: {reason}"
+    summary = ("OK: 19 workflows, 88 run steps, 77 command lines in tools/run_all_checks.sh, 10 behaviour cases, "
+               "17 reading cases")
+    for what, given, wanted in (
+            ("a pass, which prints only the summary line, as on main", ([], summary, True, False), ([summary], 0)),
+            ("a pass with --skips", ([], summary, True, True), ([skipped, summary], 0)),
+            ("a failure", (["a case"], summary, True, False), ([skipped, "FAIL: a case"], 1))):
+        got = report(given[0], [(ACL_LABEL, reason)], *given[1:])
+        if got != wanted:
+            failures.append(f"this test's output where setfacl is missing, for {what}: report gives {got!r}, not "
+                            f"{wanted!r}")
+    return 1
+
+
 def main() -> int:
-    failures = []
+    failures, summary, ran = [], None, False
+    shown = "--skips" in sys.argv[1:]
     try:
         digest = hashlib.sha256(SCRIPT.read_bytes()).hexdigest()
         if digest != SCRIPT_SHA256:
@@ -2015,25 +2282,21 @@ def main() -> int:
         pinned = read_pin(failures)
         cases = behaviour(lines, failures, pinned) if pinned is not None else 0
         selects = select_behaviour(lines, failures, pinned) if pinned is not None else 0
+        ran = bool(selects) and bool(output_cases(failures))
+        # The line has the form of the line of this test on main, since the run without select mode
+        # prints it through its last run line, so it counts no select-mode case.
+        summary = (f"OK: {count} workflows, {steps} run steps, {len(lines)} command lines in "
+                   f"tools/run_all_checks.sh, {cases} behaviour cases, {reads} reading cases")
     finally:
         # The cases that did not run, and the failures found so far, print also when an error ends the
         # test, so none is lost.
-        for label, reason in SKIPS:
-            print(f"SKIP: {label}: {reason}", flush=True)
-        for failure in failures:
-            print(f"FAIL: {failure}", flush=True)
-    if failures:
-        return 1
-    # The line has the form of the line of this test on main, since the run without select mode
-    # prints it through its last run line, so it counts no select-mode case.
-    summary = (f"OK: {count} workflows, {steps} run steps, {len(lines)} command lines in tools/run_all_checks.sh, "
-               f"{cases} behaviour cases, {reads} reading cases")
-    if not MAIN_SUMMARY.fullmatch(summary) or not selects:
-        print(f"FAIL: the summary {summary!r} does not have the form of the summary on main, or no select-mode "
-              "case ran", flush=True)
-        return 1
-    print(summary)
-    return 0
+        if summary is None:
+            for line in report(failures, SKIPS, None, ran, True)[0]:
+                print(line, flush=True)
+    printed, code = report(failures, SKIPS, summary, ran, shown)
+    for line in printed:
+        print(line, flush=True)
+    return code
 
 
 if __name__ == "__main__":
