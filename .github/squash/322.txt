@@ -51,20 +51,24 @@ the site to baseline 1.16.0, the installed baseline, whose notice the
 page states. The repository's history shows that at that commit the
 pin file is the same blob, and the logo folder the same tree, as at
 the head, so each link shows the files the page is built from. Before,
-the logo files link named a commit of the baseline 1.13.0 move, which
-holds the same logo files, but the template's notice keeps 1.13.0 and
-earlier under their earlier terms. The test suite does not check the
-linked commit, because a CI checkout may hold no history.
+the logo files link named a commit of the baseline 1.13.0 move, but
+the template's notice keeps 1.13.0 and earlier under their earlier
+terms. The test suite does not check the linked commit, because a CI
+checkout may hold no history.
 
 The headings, the withheld statement, the item 2 sentence and the
 section 6 limit are not library sentences. The page measures 173 words
 outside the opening section, over the library's cap of 80, and the
 library's compact cascade cannot bring it under the cap. The SIL Open
-Font License 1.1 link keeps the library's URL. The owner confirmed
-this URL by message on 2026-12-06, and the orchestrator checked that
-it returns HTTP 200. The library row is to be marked confirmed in the
-next owner library revision; the library still marks it unverified.
-The HTTP check is not the library's snapshot step.
+Font License 1.1 link keeps the library's URL, which the library now
+marks confirmed, so the owner's fix for that link is done against the
+library's OFL-1.1 row (part 1, line 75): the owner marked it CONFIRMED
+on 2026-12-06, and the row records that the URL returns 200 and that
+the former OFL address of SIL redirects to openfontlicense.org. The
+library file has the sha256
+7215e2f2369efbea73c0aa0873205980c6f0761d9aaa295ee43670176e86c461
+and no version line. That confirmation is not the dated snapshot that
+the library requires before first publication.
 
 The library does not yet let the rendered sections render. It
 withholds them until the build verifies a licence manifest, an install
