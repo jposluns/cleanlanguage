@@ -94,8 +94,14 @@ as written to by another process, its records being otherwise those above, with 
 1; in 1 a stub adds at the end of the status file more bytes than the later records, ending in an
 exit record of 3, and the script exits 1, naming the status file as written to by another process,
 the file ending in those bytes and then an exit record of 1, since the script then writes its exit
-record at the end of the file; in 1 a function python3 in the file that BASH_ENV names fails the
-read of the status file before the exit record, and the script exits 1, naming the status file as
+record at the end of the file; in 1 the stub adds the same bytes without their last line feed, and
+the file must end in them, a line feed and then an exit record of 1, a line of its own; in 1 a stub
+writes a NUL byte over the first byte of the status file, and the script exits 1, naming the status
+file as written to by another process, with the records above; in 1 a stub writes over the first
+byte and a function python3 in the file that BASH_ENV names fails the move to the end of the file,
+and the script exits 1, naming the status file as written to by another process and a record that
+could not be written, with no exit record in the file; in 1 a function python3 in the file that
+BASH_ENV names fails the read of the status file before the exit record, and the script exits 1, naming the status file as
 one that cannot be read back, with the records above; in 1 the script runs under a umask of 777 and
 in 1 under a umask of 022, and each passes as above, its status file having the mode 600, since the
 create sets that mode whatever the umask and the file is read back through its descriptor; in 1,
@@ -105,9 +111,12 @@ named group entry with read and write, as the temporary folders of the project h
 as above, its status file having the mode 600, an access ACL that holds those 2 named entries, so
 the case reproduced the default ACL, and an ACL mask that grants nothing, so those entries grant
 nothing; where setfacl is missing or fails, or the file inherits no ACL, that case does not run and
-the test prints "SKIP:", the case and the reason, and names the skip in its summary; in 2 the file
-size limit stops the status records after 1000 bytes, with SIGXFSZ ignored and at its default, and
-the script exits 1, naming a record that could not be written, with no exit record in the file; in
+the test prints "SKIP:", the case and the reason; in 2 the file size limit stops the status
+records after 1000 bytes, with SIGXFSZ ignored and at its default, and
+the script exits 1, naming a record that could not be written, with no exit record in the file and
+no part of the record that the limit cut short, so the file ends in a line feed; in 1, with a clock
+as above, the limit cuts the exit record short after 6 bytes, and the script exits 1, naming a
+record that could not be written, the file ending in the record before the exit record; in
 1 a function printf in the
 file that BASH_ENV names fails the write of the first result record and no other, and the script
 exits 1, naming a record that could not be written, with exactly the records before that one in the
@@ -116,9 +125,11 @@ record and no other, and the script exits 1, naming a record that could not be w
 record above but the exit record in the file; and in 2 a shell stub notes from /proc/self/status
 that it was started with SIGXFSZ at its default, or ignored, as the script was given it, since the
 script ignores SIGXFSZ only while it writes a record. In 1 case 2 runs share the status path: the
-first creates the status file, and while its first stub waits, the second exits 2 with no call, no
-output and the cause that the status path exists already, leaving the status file as it was; then
-the first exits 3 with its records as above. In 1 case 2 runs start at once on 1 status path that
+first creates the status file, and while its first stub waits, a new descriptor of the status file
+cannot take an exclusive flock at once, so the first run holds its lock while its checks run, and
+the second exits 2 with no call, no output and the cause that the status path exists already,
+leaving the status file as it was; then the first exits 3 with its records as above, and after it
+ends a new descriptor takes that flock. In 1 case 2 runs start at once on 1 status path that
 names nothing, and a DEBUG trap in the file that BASH_ENV names stops each just before its exclusive
 create of the status file, after every check before it, until both have stopped, then releases both
 together: 1 run exits 3 with its records and output as above, and the other exits 2 with no call, no
@@ -143,13 +154,16 @@ select file as it was; a status path that is a folder, a FIFO or a symbolic link
 status path that names a regular file, an empty regular file, this script, the selected check or
 plugin-validate.yml, which the run reads, each kept; a status path that is a symbolic link that
 names no file, which leaves no file where it points; a status path in a folder that does not exist;
-a status path that names nothing and that a DEBUG trap turns, just before the exclusive create,
+a mode that cannot be set on the created status file, given by a function python3 in the file that
+BASH_ENV names, which runs the create with an os.fchmod that fails, after which no status file is
+left; a status path that names nothing and that a DEBUG trap turns, just before the exclusive create,
 into an empty regular file, into a FIFO, into a hard link to this script, which is kept, or into a
 symbolic link that names no file, which leaves no file where it points; a status path that names
 nothing and that a DEBUG trap turns, just before the open of the created file, into a symbolic link
 to /dev/null, into a FIFO, into a symbolic link or a hard link to this script, which is kept, into
-an empty regular file, or into a symbolic link that names no file, where the open then creates an
-empty file, each refused as no longer the file that the run created; an open of the created file
+an empty regular file, or into a symbolic link that names no file, which leaves no file where it
+points, since the script opens the created file through the descriptor of the child that holds it,
+each refused as no longer the file that the run created; an open of the created file
 that fails, given by a function exec in the file that BASH_ENV names, after which no status file is
 left; another process that holds an exclusive flock on the created file, taken by a DEBUG trap just
 before the claim, which leaves the empty file; a file size limit of 0, under which the first record
@@ -197,14 +211,17 @@ not to wait, return at once holds on Linux, where these cases run; POSIX leaves 
 undefined. The environment cases inspect only the Python stubs, apart
 from the SIGXFSZ cases, which inspect a shell stub.
 
-Exit 0 when every case passes; 1 otherwise, naming each failing case. An error outside the reading
-of a workflow file, such as a missing tools/run_all_checks.sh, ends the test with a traceback and
+Exit 0 when every case passes, printing 1 summary line of the form that it had on main, which
+counts the workflows, run steps, command lines, behaviour cases and reading cases and no select-mode
+case, since the run without select mode prints it through its last run line; 1 otherwise, naming
+each failing case. An error outside the reading of a workflow file, such as a missing tools/run_all_checks.sh, ends the test with a traceback and
 exit 1, after the failures found before it are printed.
 """
 
 from __future__ import annotations
 
 import errno
+import fcntl
 import hashlib
 import os
 import re
@@ -230,7 +247,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "12cf7400355af5379a745567f944179b121879729e7096ac9ee752dd9f4f9d21"
+SCRIPT_SHA256 = "a8b4945910c2055de646b821049284d44ccff2d6ce1f543929c510ed4e1c6009"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -421,8 +438,9 @@ def coverage(failures: list) -> tuple:
 # names in RUN_ALL_CHECKS_PROBE_NAMES that its environment holds, the name and its value in hex;
 # with RUN_ALL_CHECKS_CLOCK set it writes RUN_ALL_CHECKS_CLOCK_AFTER to that file; with
 # RUN_ALL_CHECKS_BREAK set to its name, a kind and a path, it replaces the path with a folder or an
-# empty file, or, for the kind overwrite, writes 1 byte X over the first byte of the file there, or,
-# for the kind append, adds FOREIGN_TAIL at the end of the file there; with
+# empty file, or, for the kind overwrite, writes 1 byte X over the first byte of the file there, for
+# the kind nul, 1 NUL byte there, or, for the kind append, adds FOREIGN_TAIL at the end of the file
+# there, and for the kind unterminated, FOREIGN_TAIL without its last line feed; with
 # RUN_ALL_CHECKS_HOLD set to its name and a path, it creates the path with .held added and waits up
 # to 120 seconds for the path with .release added.
 # What the kind append adds: more bytes than the records that a run writes after it, ending in an exit
@@ -457,12 +475,12 @@ if clock:
         out.write(os.environ["RUN_ALL_CHECKS_CLOCK_AFTER"])
 broken = os.environ.get("RUN_ALL_CHECKS_BREAK", "").split("=", 2)
 if broken[0] == NAME:
-    if broken[1] == "overwrite":
+    if broken[1] in ("overwrite", "nul"):
         with open(broken[2], "r+b") as out:
-            out.write(b"X")
-    elif broken[1] == "append":
+            out.write(b"X" if broken[1] == "overwrite" else b"\\0")
+    elif broken[1] in ("append", "unterminated"):
         with open(broken[2], "ab") as out:
-            out.write({tail!r})
+            out.write({tail!r} if broken[1] == "append" else {tail!r}[:-1])
     else:
         os.remove(broken[2])
         if broken[1] == "folder":
@@ -690,7 +708,7 @@ EPOCH_TIME = re.compile(r"[0-9]+\.[0-9]{6}")
 STATE_NAMES = ("select_file", "select_status", "select_fd", "select_broken", "select_written", "select_roster",
                "select_chosen", "select_ran", "select_text", "select_name", "select_entry", "select_rc",
                "select_seconds", "select_start_us", "select_start_s", "select_clock_us", "select_clock_s",
-               "select_py", "select_made", "select_head")
+               "select_py", "select_made", "select_head", "select_holder")
 EXPORTED_FUNCTION = "BASH_FUNC_select_record%%"
 # The names that no command of the script may inherit in select mode.
 PROBED = (*STATE_NAMES, EXPORTED_FUNCTION, "RUN_ALL_CHECKS_SELECT", "RUN_ALL_CHECKS_STATUS")
@@ -736,11 +754,36 @@ READ_FAILS = (
     "  command python3 \"$@\"\n"
     "}\n"
 )
+# A file that BASH_ENV names, whose function python3 stands in for the command when the script runs
+# python3 -I -c with the action that the case pattern WHICH matches, as "end": it prints nothing and
+# returns 1, as a failure of that action does; it runs python3 otherwise.
+ACTION_FAILS = (
+    "python3() {\n"
+    "  case ${1-}:${2-}:${4-} in\n"
+    "    -I:-c:WHICH) return 1 ;;\n"
+    "  esac\n"
+    "  command python3 \"$@\"\n"
+    "}\n"
+)
+# A file that BASH_ENV names, whose function python3 runs the program of the exclusive create of the
+# status file with an os.fchmod that fails, as a mode that cannot be set; it runs python3 otherwise.
+FCHMOD_FAILS = (
+    "python3() {\n"
+    "  case ${1-}:${2-}:${4-} in\n"
+    "    -I:-c:create)\n"
+    "      command python3 -I -c \"import os\"$'\\n'\"def _refused(*args):\"$'\\n'\"    raise OSError(1, 'refused')\"$'\\n'"
+    "\"os.fchmod = _refused\"$'\\n'\"$3\" \"${@:4}\"\n"
+    "      return ;;\n"
+    "  esac\n"
+    "  command python3 \"$@\"\n"
+    "}\n"
+)
 # The simple commands of the script before which a swap case changes a path: the exclusive create
-# of the status file, the open of the status path, the claim of the opened file, the read of the
-# select file and the read of the script's own file.
+# of the status file, the open of the created file through the descriptor of the child that holds
+# it, the claim of the opened file, the read of the select file and the read of the script's own
+# file.
 CREATE_STATUS = "python3*create*select_status*"
-OPEN_STATUS = '"exec "*select_status*'
+OPEN_STATUS = '"exec "*select_holder*'
 CLAIM_STATUS = "python3*claim*select_status*"
 READ_SELECT = "select_read*select_file*"
 READ_SCRIPT = "select_read*\\$1*"
@@ -833,6 +876,11 @@ DEFAULT_ACL = "u:65534:rw,g:65534:rw"
 ACL_TAGS = {0x01: "user_obj", 0x02: "user", 0x04: "group_obj", 0x08: "group", 0x10: "mask", 0x20: "other"}
 # The cases that did not run, each with the reason, printed by main.
 SKIPS = []
+# The form of the summary line that this test printed on main before select mode. The run without
+# select mode prints this test's output through its last run line, so a summary of another form, such
+# as one that counts the select-mode cases, changes the output of that run.
+MAIN_SUMMARY = re.compile(r"OK: [0-9]+ workflows, [0-9]+ run steps, [0-9]+ command lines in "
+                          r"tools/run_all_checks\.sh, [0-9]+ behaviour cases, [0-9]+ reading cases")
 
 
 def acl_entries(path: Path):
@@ -1036,7 +1084,10 @@ def run_overlapping(lines: list, pinned: tuple, select: bytes, holder: str) -> S
     released, and, while it waits, run B, to its end; then release A. Return held (whether A's stub
     began to wait), the exit status, standard output and standard error of each run (code_a, out_a,
     err_a, code_b, out_b, err_b), the bytes of the status file just before B, just after it and at
-    the end (status_mid, status_b, status), the log of both runs and tmp."""
+    the end (status_mid, status_b, status), whether a new descriptor of the status file failed at
+    once to take an exclusive flock while A's stub waited and after A ended (locked_mid,
+    locked_end: True, False, or None when the file could not be opened), the log of both runs and
+    tmp."""
     with tempfile.TemporaryDirectory() as name:
         tmp = Path(name)
         env = make_tree(tmp, lines, True, pinned[0])
@@ -1049,6 +1100,22 @@ def run_overlapping(lines: list, pinned: tuple, select: bytes, holder: str) -> S
         def status():
             return (tmp / "status").read_bytes() if (tmp / "status").is_file() else None
 
+        def locked():
+            try:
+                fd = os.open(tmp / "status", os.O_RDONLY | os.O_NONBLOCK)
+            except OSError:
+                return None
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+            else:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+                return False
+            finally:
+                os.close(fd)
+
+        locked_mid = None
         with open(tmp / "out-a", "wb") as out, open(tmp / "err-a", "wb") as err:
             first = subprocess.Popen(argv, cwd=tmp, env={**env, "RUN_ALL_CHECKS_HOLD": f"{holder}={tmp / 'hold'}"},
                                      stdin=subprocess.DEVNULL, stdout=out, stderr=err)
@@ -1059,6 +1126,7 @@ def run_overlapping(lines: list, pinned: tuple, select: bytes, holder: str) -> S
                     time.sleep(0.02)
                 held = (tmp / "hold.held").exists()
                 status_mid = status()
+                locked_mid = locked()
                 second = subprocess.run(argv, cwd=tmp, env=env, stdin=subprocess.DEVNULL, capture_output=True,
                                         timeout=300)
                 status_b = status()
@@ -1070,10 +1138,12 @@ def run_overlapping(lines: list, pinned: tuple, select: bytes, holder: str) -> S
                     first.kill()
                     first.wait()
                     code_a = "timed out"
+        locked_end = locked()
         log = (tmp / "log").read_text(encoding="utf-8").splitlines()
         log = [re.sub(r"plugin validate \S+/skills --strict", "plugin validate STAGED --strict", l) for l in log]
         return SimpleNamespace(
             held=held, code_a=code_a, code_b=second.returncode, tmp=str(tmp), log=log,
+            locked_mid=locked_mid, locked_end=locked_end,
             out_a=(tmp / "out-a").read_bytes().decode("utf-8", "replace"),
             err_a=(tmp / "err-a").read_bytes().decode("utf-8", "replace"),
             out_b=second.stdout.decode("utf-8", "replace"), err_b=second.stderr.decode("utf-8", "replace"),
@@ -1285,6 +1355,9 @@ def select_refusals(first: str, middle: str, claude_line: str) -> tuple:
         ("a status path in a folder that does not exist",
          {"select": valid, "setting": {"RUN_ALL_CHECKS_STATUS": "{tmp}/no-such-folder/status"}},
          "it cannot create the status file"),
+        ("a mode that cannot be set on the created status file, after which the created file is removed",
+         {"select": valid, "status_before": None, "bash_env": FCHMOD_FAILS},
+         "it cannot create the status file", "none"),
         ("a status path that becomes an empty regular file just before the create",
          {"select": valid, "status_before": None, **swap(CREATE_STATUS, "empty")}, exists, b""),
         ("a status path that becomes a FIFO just before the create",
@@ -1308,8 +1381,10 @@ def select_refusals(first: str, middle: str, claude_line: str) -> tuple:
          replaced, original),
         ("a status path that becomes an empty regular file just before the open",
          {"select": valid, "status_before": None, **swap(OPEN_STATUS, "empty")}, replaced, b""),
-        ("a status path that becomes a symbolic link that names no file just before the open, which the open "
-         "creates empty", {"select": valid, "status_before": None, **swap(OPEN_STATUS, "nowhere")}, replaced, b""),
+        ("a status path that becomes a symbolic link that names no file just before the open, which creates "
+         "nothing where it points",
+         {"select": valid, "status_before": None, "kept": ("nowhere",), **swap(OPEN_STATUS, "nowhere")},
+         replaced, "none"),
         ("an open of the created status file that fails, after which the created file is removed",
          {"select": valid, "status_before": None, "bash_env": EXEC_FAILS}, "it cannot open the status file", "none"),
         ("another process that holds the lock on the created status file",
@@ -1477,6 +1552,46 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
                         "the added bytes and then the exit record exit 1")
 
     cases += 1
+    label = "select mode where a stub adds bytes that end in no line feed at the end of the status file"
+    result = run_select(lines, pinned, f"{first}\n{middle}\n".encode(),
+                        break_spec=(stub_name(first)[0], "unterminated"))
+    check(label, result, [first, middle], exit_code=1,
+          notes=("the status file holds what this run did not write to it",),
+          more_failed=(f"the status file {result.tmp}/status (written to by another process)",), status=False)
+    # A line feed ends the added bytes, so that the exit record is a line of its own.
+    if result.status is None or not result.status.endswith(FOREIGN_TAIL[-100:] + b"exit\t1\n"):
+        failures.append(f"{label}: the status file ends in {(result.status or b'')[-100:]!r}, not in the end of "
+                        "the added bytes, a line feed and then the exit record exit 1 on a line of its own")
+
+    cases += 1
+    label = "select mode where a stub writes a NUL byte over the first byte of the status file"
+    result = run_select(lines, pinned, f"{first}\n{middle}\n".encode(), break_spec=(stub_name(first)[0], "nul"))
+    check(label, result, [first, middle], exit_code=1,
+          notes=("the status file holds what this run did not write to it",),
+          more_failed=(f"the status file {result.tmp}/status (written to by another process)",), status=False)
+    if result.status is None or result.status[:1] != b"\0":
+        failures.append(f"{label}: the status file holds {result.status!r:.200}, not 1 that starts with a NUL byte")
+    else:
+        failures.extend(f"{label}: {problem}" for problem in
+                        status_problems(b"m" + result.status[1:], run_lines, [first, middle], {}, 1))
+
+    cases += 1
+    label = "select mode where a stub writes over the first byte of the status file and the move to its end fails"
+    unwritten = "a record could not be written to the status file"
+    result = run_select(lines, pinned, f"{first}\n{middle}\n".encode(), break_spec=(stub_name(first)[0], "overwrite"),
+                        bash_env=ACTION_FAILS.replace("WHICH", "end"))
+    check(label, result, [first, middle], exit_code=1,
+          notes=("the status file holds what this run did not write to it", unwritten),
+          more_failed=(f"the status file {result.tmp}/status (written to by another process)",
+                       f"the status file {result.tmp}/status (a record could not be written)"), status=False)
+    if result.status is None or result.status[:1] != b"X" or b"\nexit\t" in result.status:
+        failures.append(f"{label}: the status file holds {result.status!r:.300}, not 1 that starts with X and holds "
+                        "no exit record")
+    else:
+        failures.extend(f"{label}: {problem}" for problem in
+                        status_problems(b"m" + result.status[1:] + b"exit\t1\n", run_lines, [first, middle], {}, 1))
+
+    cases += 1
     label = "select mode where the status file cannot be read back"
     result = run_select(lines, pinned, f"{first}\n".encode(), bash_env=READ_FAILS.replace("WHICH", "read-fd:*"))
     check(label, result, [first], exit_code=1, notes=("the status file cannot be read back",),
@@ -1515,17 +1630,33 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
             failures.append(f"{label}: the status file has the ACL masks {masks!r}, not 1 mask that grants "
                             "nothing, so its named entries still grant access")
 
-    unwritten = "a record could not be written to the status file"
+    # The longest seen record: a record cut off at a limit of 1000 bytes leaves the file with fewer bytes
+    # than the limit, but never fewer by this or more.
+    longest = max(len(f"seen\t{line}\n".encode()) for line in run_lines)
     for xfsz in ("ignore", "default"):
         cases += 1
         label = f"select mode where the file size limit stops the status records, SIGXFSZ {xfsz}"
         result = run_select(lines, pinned, f"{first}\n{middle}\n".encode(), fsize=1000, xfsz=xfsz)
         check(label, result, [first, middle], exit_code=1, notes=(unwritten,),
               more_failed=(f"the status file {result.tmp}/status (a record could not be written)",), status=False)
-        if result.status is None or len(result.status) != 1000 or b"\nexit\t" in result.status \
+        if result.status is None or not 1000 - longest < len(result.status) <= 1000 \
+                or not result.status.endswith(b"\n") or b"\nexit\t" in result.status \
                 or not result.status.startswith(b"mode\tselect-v1\nseen\t"):
-            failures.append(f"{label}: the status file holds {result.status!r}, not the first 1000 bytes of the "
-                            "records with no exit record")
+            failures.append(f"{label}: the status file holds {result.status!r}, not the whole records that fit in "
+                            "its first 1000 bytes, ending in a line feed, with no part of the next record and no "
+                            "exit record")
+
+    cases += 1
+    label = "select mode where the file size limit cuts the exit record short"
+    full = ("mode\tselect-v1\n" + "".join(f"seen\t{line}\n" + (f"result\t{line}\t0\t1.000000\n" if line == first else "")
+                                         for line in run_lines)).encode()
+    result = run_select(lines, pinned, f"{first}\n".encode(), clock=("1000.000000\n0\n", "1001.000000\n0\n"),
+                        fsize=len(full) + len(b"exit\t3"))
+    check(label, result, [first], exit_code=1, notes=(unwritten,),
+          more_failed=(f"the status file {result.tmp}/status (a record could not be written)",), status=False)
+    if result.status != full:
+        failures.append(f"{label}: the status file ends in {(result.status or b'')[-100:]!r}, not in the record "
+                        "before the exit record, with no part of the exit record")
 
     cases += 1
     label = "select mode where 1 record cannot be written and later writes could be"
@@ -1578,6 +1709,13 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
     wanted_err = "run_all_checks: select mode refused: RUN_ALL_CHECKS_STATUS names a path that exists already\n"
     if not both.held:
         failures.append(f"{label}: the stub of the first run never waited\n{(both.out_a + both.err_a)[-2000:]}")
+    if both.locked_mid is not True:
+        failures.append(f"{label}: while the first run's check ran, a new descriptor of the status file "
+                        f"{'could not be opened' if both.locked_mid is None else 'took its lock'}, so the first "
+                        "run did not hold the lock through its checks")
+    if both.locked_end is not False:
+        failures.append(f"{label}: after the first run ended, a new descriptor of the status file "
+                        f"{'could not be opened' if both.locked_end is None else 'still could not take its lock'}")
     if both.code_b != 2 or both.out_b or both.err_b != wanted_err:
         failures.append(f"{label}: the second run exits {both.code_b} with the output {both.out_b[-500:]!r} and "
                         f"the error {both.err_b[-500:]!r}, not 2 with only {wanted_err!r}")
@@ -1886,9 +2024,15 @@ def main() -> int:
             print(f"FAIL: {failure}", flush=True)
     if failures:
         return 1
-    skipped = f", {len(SKIPS)} select-mode cases skipped" if SKIPS else ""
-    print(f"OK: {count} workflows, {steps} run steps, {len(lines)} command lines in tools/run_all_checks.sh, "
-          f"{cases} behaviour cases, {selects} select-mode cases, {reads} reading cases{skipped}")
+    # The line has the form of the line of this test on main, since the run without select mode
+    # prints it through its last run line, so it counts no select-mode case.
+    summary = (f"OK: {count} workflows, {steps} run steps, {len(lines)} command lines in tools/run_all_checks.sh, "
+               f"{cases} behaviour cases, {reads} reading cases")
+    if not MAIN_SUMMARY.fullmatch(summary) or not selects:
+        print(f"FAIL: the summary {summary!r} does not have the form of the summary on main, or no select-mode "
+              "case ran", flush=True)
+        return 1
+    print(summary)
     return 0
 
 

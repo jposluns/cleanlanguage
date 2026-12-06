@@ -73,8 +73,12 @@
 # default ACL of its folder gave it: on a file with an ACL, that mode also sets
 # the ACL mask to grant nothing, so a named user or group entry that the file
 # inherited grants nothing. A failure to set the mode removes the file when the
-# status path still names it, and is a refusal. The script then opens the path
-# once, for reading and writing, and python3 -I, given that descriptor, checks
+# status path still names it, and is a refusal. The create leaves a child
+# process holding the file open until the file holds a byte, the script ends or
+# 60 seconds pass. The script then opens the created file once, for reading and
+# writing, through that child's descriptor under /proc, never through the
+# status path, so a symbolic link put in place of the status path makes the
+# open create nothing; and python3 -I, given that descriptor, checks
 # that the path and the descriptor both name the file that the create made,
 # takes an exclusive flock on the descriptor, which holds until the script
 # closes it at its end, and writes the first record in 1 write, truncating and
@@ -88,9 +92,12 @@
 # where RC is the exit status and SECONDS the time the command took; "never-run
 # CMD" for each selected line that never ran, which is a failure; and last
 # "exit CODE", the exit status of the script. Once a record cannot be written,
-# the script writes no further record, so a status file whose last record is
-# not that exit record, as when the run is killed or a record could not be
-# written, is incomplete.
+# the script writes no further record, and it cuts off any part of that record
+# that the write left at the end of the file, so the file ends in a line feed
+# unless another process wrote there; a status file whose last record is not
+# that exit record, as when the run is killed or a record could not be
+# written, is incomplete, and a last line that ends in no line feed is no
+# record.
 # The script ignores SIGXFSZ only while it writes a record, so that a file size
 # limit makes that write fail rather than end the script, and every command
 # inherits the disposition of SIGXFSZ that the script was given. The time comes
@@ -99,7 +106,8 @@
 # from SECONDS, in whole seconds and never below 0. A run line that is not
 # selected prints nothing and runs nothing. Select mode itself runs no command
 # but bash builtins and python3 -I, which reads the 2 files, creates, claims and
-# reads back the status file and moves to its end; it finds the repository root
+# reads back the status file, moves to its end and cuts off a part of a record
+# there; it finds the repository root
 # by parameter expansion, not dirname, puts no pipe on the command of a run
 # line, and reads what python3 -I prints through a command substitution. It
 # exits 3 when every selected command passed, so that a selected run never
@@ -108,9 +116,11 @@
 # record could not be written, when the status path no longer names the file
 # that the records went to, or when that file, read anew through its
 # descriptor before the exit record, cannot be read or holds anything other
-# than the records that the run wrote to it, as when another process wrote to
-# it. In those last 2 cases the exit record goes at the end of the file, after
-# anything that another process wrote there.
+# than the records that the run wrote to it, a NUL byte included, as when
+# another process wrote to it. In those last 2 cases the exit record goes at
+# the end of the file, after anything that another process wrote there, on a
+# line of its own: when those bytes end in no line feed, a line feed goes
+# before it.
 #
 # Select mode first unsets each variable and function of select mode, all
 # named select_ and a word, and it unsets RUN_ALL_CHECKS_SELECT and
@@ -139,12 +149,10 @@
 # write temporary files or temporary git worktrees, as in CI. In select mode,
 # the flock binds only processes that take it, so a process other than a run of
 # this script can still write to the status file; the check at the end of the
-# run then fails the run, but a write after that check is not seen. A symbolic
-# link that takes the place of the status path between its create and its open
-# and names no file makes the open create an empty file where the link points,
-# and the script then refuses. That an open of a FIFO for reading and writing,
-# and an open for reading that is told not to wait, return at once holds on
-# Linux.
+# run then fails the run, but a write after that check is not seen. The open of
+# the created file needs /proc, which Linux provides; without it the script
+# refuses. That an open of a FIFO for reading and writing, and an open for
+# reading that is told not to wait, return at once holds on Linux.
 set -uo pipefail
 
 if [ -n "${RUN_ALL_CHECKS_SELECT+x}" ] || [ -n "${RUN_ALL_CHECKS_STATUS+x}" ]; then
@@ -153,7 +161,7 @@ if [ -n "${RUN_ALL_CHECKS_SELECT+x}" ] || [ -n "${RUN_ALL_CHECKS_STATUS+x}" ]; t
   unset -v select_file select_status select_fd select_broken select_written \
     select_roster select_chosen select_ran select_text select_name select_entry \
     select_rc select_seconds select_start_us select_start_s select_clock_us \
-    select_clock_s select_py select_made select_head
+    select_clock_s select_py select_made select_head select_holder
   unset -f select_refuse select_read select_setup select_enter select_record \
     select_clock select_run select_finish
   set -- select
@@ -168,18 +176,26 @@ if [ -n "${RUN_ALL_CHECKS_SELECT+x}" ] || [ -n "${RUN_ALL_CHECKS_STATUS+x}" ]; t
   # print the whole file and a full stop; read-fd FD: the same for the open file
   # FD, read from its start without moving its offset; each exits 1 when the
   # file cannot be opened or read, 2 when it holds a NUL byte and 3 when it is
-  # not a regular file. create PATH: create PATH exclusively, never following a
-  # symbolic link or waiting, asking for the mode 600, set the mode 600 on the
-  # open file, whatever the umask or a default ACL gave it, and print the device
-  # and inode of the file; exit 3 when PATH names a regular file or a symbolic
-  # link that names no file, 4 when it names anything else, 1 when the create
-  # fails otherwise or the mode cannot be set. discard PATH ID: remove
+  # not a regular file. create PATH PID: create PATH exclusively, never
+  # following a symbolic link or waiting, asking for the mode 600, set the mode
+  # 600 on the open file, whatever the umask or a default ACL gave it, start a
+  # child process that keeps the file open until the file holds a byte, the
+  # process PID ends or 60 seconds pass, and print the device and inode of the
+  # file, a space and the path under /proc of the child's descriptor of it;
+  # exit 3 when PATH names a regular file or a symbolic link that names no
+  # file, 4 when it names anything else, 1 when the create fails otherwise, the
+  # mode cannot be set or the child cannot be started. discard PATH ID: remove
   # PATH when it names the file ID. claim FD PATH ID HEAD: exit 5 unless FD and
   # PATH, not through a symbolic link, both name the file ID, take an exclusive
   # flock on FD without waiting, or exit 6, and write HEAD in 1 write, or
   # truncate FD and remove PATH when it names the file ID, and exit 7. end FD:
-  # move the offset of FD to the end of its file.
-  select_py='import fcntl, os, stat, sys
+  # move the offset of FD to the end of its file and, when the file then ends
+  # in a byte other than a line feed, write a line feed there, or exit 1. cut
+  # FD RECORD: when the offset of FD is at the end of its file and the file
+  # ends in a part of RECORD that holds no line feed, cut that part off; exit 1
+  # when the offset is elsewhere or the file ends in anything else after its
+  # last line feed.
+  select_py='import fcntl, os, stat, sys, time
 act, arg = sys.argv[1], sys.argv[2]
 def ident(st):
     return "%d:%d" % (st.st_dev, st.st_ino)
@@ -218,12 +234,29 @@ elif act == "create":
     made = ident(os.fstat(fd))
     try:
         os.fchmod(fd, 0o600)
-        sys.stdout.write(made)
-        sys.stdout.flush()
+        child = os.fork()
+        if child:
+            sys.stdout.write("%s /proc/%d/fd/%d" % (made, child, fd))
+            sys.stdout.flush()
     except OSError:
         if names(arg, made):
             os.unlink(arg)
         sys.exit(1)
+    if child == 0:
+        for stream in (0, 1, 2):
+            try:
+                os.close(stream)
+            except OSError:
+                pass
+        for _ in range(6000):
+            try:
+                if os.fstat(fd).st_size:
+                    break
+                os.kill(int(sys.argv[3]), 0)
+            except (OSError, ValueError):
+                break
+            time.sleep(0.01)
+        os._exit(0)
 elif act == "discard":
     if names(arg, sys.argv[3]):
         os.unlink(arg)
@@ -247,7 +280,28 @@ elif act == "claim":
                 os.unlink(path)
         sys.exit(7)
 elif act == "end":
-    os.lseek(int(arg), 0, os.SEEK_END)
+    fd = int(arg)
+    try:
+        size = os.lseek(fd, 0, os.SEEK_END)
+        if size and os.pread(fd, 1, size - 1) != b"\n" and os.write(fd, b"\n") != 1:
+            sys.exit(1)
+    except OSError:
+        sys.exit(1)
+elif act == "cut":
+    fd, record = int(arg), os.fsencode(sys.argv[3])
+    try:
+        size = os.fstat(fd).st_size
+        if os.lseek(fd, 0, os.SEEK_CUR) != size:
+            sys.exit(1)
+        tail = os.pread(fd, min(size, len(record)), size - min(size, len(record)))
+        part = tail[tail.rfind(b"\n") + 1:]
+        if part:
+            if len(part) >= len(record) or not record.startswith(part):
+                sys.exit(1)
+            os.ftruncate(fd, size - len(part))
+            os.lseek(fd, size - len(part), os.SEEK_SET)
+    except OSError:
+        sys.exit(1)
 else:
     sys.exit(1)
 '
@@ -377,9 +431,10 @@ else:
 
   # select_enter SCRIPT: enter the repository root, the parent of the folder of
   # SCRIPT, found by parameter expansion; create the status file exclusively;
-  # open the status path once, for reading and writing; and claim the file
-  # through that descriptor, which checks that the path and the descriptor name
-  # the created file, takes the lock and writes the mode record.
+  # open it once, for reading and writing, through the descriptor of the child
+  # that the create leaves holding it, never through the status path; and claim
+  # the file through that descriptor, which checks that the path and the
+  # descriptor name the created file, takes the lock and writes the mode record.
   select_enter() {
     local dir=.
     case $1 in
@@ -389,14 +444,16 @@ else:
       select_refuse "it cannot enter the repository root"
       return 1
     fi
-    select_made=$(python3 -I -c "$select_py" create "$select_status" 2>/dev/null)
+    select_made=$(python3 -I -c "$select_py" create "$select_status" "$$" 2>/dev/null)
     case $? in
       0) ;;
       3) select_refuse "RUN_ALL_CHECKS_STATUS names a path that exists already"; return 1 ;;
       4) select_refuse "RUN_ALL_CHECKS_STATUS names something other than a regular file"; return 1 ;;
       *) select_refuse "it cannot create the status file"; return 1 ;;
     esac
-    if ! { exec {select_fd}<> "$select_status"; } 2>/dev/null; then
+    select_holder=/proc/${select_made#* /proc/}
+    select_made=${select_made%% *}
+    if ! { exec {select_fd}<> "$select_holder"; } 2>/dev/null; then
       python3 -I -c "$select_py" discard "$select_status" "$select_made" 2>/dev/null
       select_refuse "it cannot open the status file"
       return 1
@@ -412,7 +469,8 @@ else:
 
   # select_record FIELD...: write 1 status record, its fields separated by tabs,
   # with SIGXFSZ ignored during the write only, and add it to select_written;
-  # note a record that could not be written, after which it writes none.
+  # note a record that could not be written, after which it writes none, and
+  # cut off any part of it that the write left at the end of the file.
   select_record() {
     local IFS=$'\t' record
     [ "$select_broken" -eq 0 ] || return 0
@@ -422,6 +480,7 @@ else:
       select_written+=$record
     else
       select_broken=1
+      python3 -I -c "$select_py" cut "$select_fd" "$record" 2>/dev/null
     fi
     trap - XFSZ
   }
@@ -503,15 +562,23 @@ else:
       failed+=("the status file ${select_status} (replaced during the run)")
     fi
     if [ "$select_broken" -eq 0 ]; then
-      if ! select_read read-fd "$select_fd"; then
-        printf '==> the status file cannot be read back\n'
-        failed+=("the status file ${select_status} (cannot be read back)")
-        foreign=1
-      elif [ "$select_text" != "$select_written" ]; then
-        printf '==> the status file holds what this run did not write to it\n'
-        failed+=("the status file ${select_status} (written to by another process)")
-        foreign=1
-      fi
+      # A NUL byte, which no record can hold, is a write of another process.
+      select_read read-fd "$select_fd"
+      case $? in
+        0) [ "$select_text" = "$select_written" ] || foreign=1 ;;
+        2) foreign=1 ;;
+        *) foreign=2 ;;
+      esac
+      case $foreign in
+        1)
+          printf '==> the status file holds what this run did not write to it\n'
+          failed+=("the status file ${select_status} (written to by another process)")
+          ;;
+        2)
+          printf '==> the status file cannot be read back\n'
+          failed+=("the status file ${select_status} (cannot be read back)")
+          ;;
+      esac
       if [ "$foreign" -ne 0 ] && ! python3 -I -c "$select_py" end "$select_fd" 2>/dev/null; then
         select_broken=1
       fi

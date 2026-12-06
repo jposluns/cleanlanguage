@@ -29,26 +29,31 @@ never follows a symbolic link or waits, and then sets the mode 600 on
 the open file, owner only, whatever the umask or a default ACL of its
 folder gave it. On a file with an ACL, that mode sets the ACL mask to
 grant nothing, so an inherited named user or group entry grants
-nothing. The script opens it once, for reading and writing, and python3
--I checks that the path and that descriptor name the created file,
-takes an exclusive flock on the descriptor for the whole run and
-writes the first record in 1 write, removing the file when that write
-is short or fails. So 2 runs on 1 status path never share a file. The
-script writes every later record through that descriptor, which no
-command inherits: "mode select-v1", then "seen CMD" for every run line
-it reaches, "result CMD RC SECONDS" after each selected command,
-"never-run CMD" for a selected line that never ran, and last "exit
-CODE", the script's exit status. After a record that cannot be
-written, it writes none. It ignores SIGXFSZ only while it writes a
-record. The time comes from EPOCHREALTIME, or from SECONDS in whole
-seconds, never below 0, where EPOCHREALTIME is missing, has another
-form or runs backwards. A selected run exits 3 when every selected
-command passed, and 1, naming what failed, when a command failed, a
-selected line never ran, a record could not be written, the status
-path was replaced, or the status file cannot be read back or holds
-what the run did not write to it; in those last 2 cases the exit
-record goes at the end of the file. Select mode itself runs only bash
-builtins and python3 -I and puts no pipe on the command of a run line.
+nothing. A child process holds the created file open while the run
+opens it, and the script opens it once, for reading and writing,
+through that child's descriptor under /proc, never through the status
+path, so a symbolic link put in its place makes the open create
+nothing. python3 -I checks that the path and that descriptor name the
+created file, takes an exclusive flock on the descriptor for the whole
+run and writes the first record in 1 write, removing the file when
+that write is short or fails. So 2 runs on 1 status path never share a
+file. The script writes every later record through that descriptor,
+which no command inherits: "mode select-v1", then "seen CMD" for every
+run line it reaches, "result CMD RC SECONDS" after each selected
+command, "never-run CMD" for a selected line that never ran, and last
+"exit CODE", the script's exit status. After a record that cannot be
+written, it writes none, and it cuts off any part of that record that
+the write left at the end of the file. It ignores SIGXFSZ only while
+it writes a record. The time comes from EPOCHREALTIME, or from SECONDS
+in whole seconds, never below 0, where EPOCHREALTIME is missing, has
+another form or runs backwards. A selected run exits 3 when every
+selected command passed, and 1, naming what failed, when a command
+failed, a selected line never ran, a record could not be written, the
+status path was replaced, or the status file cannot be read back or
+holds what the run did not write to it, a NUL byte included; in those
+last 2 cases the exit record goes at the end of the file, on a line of
+its own. Select mode itself runs only bash builtins and python3 -I and
+puts no pipe on the command of a run line.
 
 With neither variable set, the script runs the same commands in the
 same order, with the same output and exit status as before, and it
@@ -59,17 +64,19 @@ select_ and a word, and the 2 select variables once read, so no
 command inherits them. No workflow changes, so no CI check name
 changes.
 
-tools/test-run-all-checks.py gains 175 select-mode cases, 174 as root,
-among them 2 runs started at once that both reach the create and a
+tools/test-run-all-checks.py gains 180 select-mode cases, 179 as root,
+among them 2 runs started at once that both reach the create, a check
+that the first of 2 runs holds its lock while its checks run, and a
 umask of 777 in a folder with a default ACL that holds a named user
 and a named group entry, as on a host whose temporary folders carry
 such ACLs. That case needs setfacl; where it cannot run, the test
-prints the case and the reason and names the skip in its summary. The
-test pins the whole output of its 10 cases without select mode, and
-records the new digest of the script in SCRIPT_SHA256.
+prints the case and the reason. The test pins the whole output of its
+10 cases without select mode, keeps the form of its summary line on
+main, which counts no select-mode case, since the run without select
+mode prints that line, and records the new digest of the script in
+SCRIPT_SHA256.
 
 python3 -I tools/test-run-all-checks.py exits 0 and prints:
 
     OK: 19 workflows, 88 run steps, 77 command lines in
-    tools/run_all_checks.sh, 10 behaviour cases, 175 select-mode cases,
-    17 reading cases
+    tools/run_all_checks.sh, 10 behaviour cases, 17 reading cases
