@@ -6,7 +6,7 @@ Version: 1.0.15
 Released: 2026-11-08
 Author: Jeff Posluns
 Website: https://cleanlanguage.ai/
-Licence: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
+Licence: Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0)
 
 These instructions are normative, not advisory. When a habit or reflex conflicts with them, they govern, unless applying them would change factual, legal, contractual, quoted, technical, or semantic meaning.
 
