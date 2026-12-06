@@ -84,7 +84,8 @@ the release notes checker, ``tools/release-notes-text.py``, which refuses a
 file that is missing, is not a regular file, lies behind a symbolic link, or
 does not follow the release notes format: a first line that names its
 version, then empty lines and bullet lines of plain text from a closed set
-of characters, each with a letter. NotesStepTest pins that refusal for
+of characters, each with a letter and no version number other than the
+version of the file. NotesStepTest pins that refusal for
 each form in NOTES_REFUSED, checking each run before the next one starts and
 starting each from the same state; a witness case shows that every form
 passes the step once the check is replaced by a no-op, and another shows that
@@ -96,21 +97,26 @@ shows that each way they name publishes a new commit from the state a
 refused tag push leaves, and that a dispatch from main without the force
 input does not. NotesVersionTest runs the publish step at SECOND_VERSION, so
 a notes path written out for the fixture version 1.0.15 fails there, and the
-notes of 1.0.15 copied under the name of SECOND_VERSION are refused.
+notes of 1.0.15 copied under the name of SECOND_VERSION are refused, with
+their own version line or with the version line of SECOND_VERSION.
 ChainedRunTest shows that a dispatch at the tag of a published release
-verifies it with no notes file, and NotesTextTest pins the checker on its
-own, each refusal with its reason, on NOTES_REFUSED_CHARACTERS too.
+verifies it with no notes file, and that a re-run of a refused run on a
+later UTC day stops at an earlier check. NotesTextTest pins the checker on
+its own, each refusal with its reason, on NOTES_REFUSED_CHARACTERS too, and
+the whole set of characters a bullet line may hold (NOTES_TEXT_CHARACTERS).
 tools/check-portable-text-sync.sh runs the same checker on the notes of the
 SKILL.md version on every pull request and push to main. Residual: the
 checker reads the shape of the notes, not what the text says, and binds the
-file to its version only through its name and first line; its content is
-reviewed with the version bump.
+file to its version only through its name, its first line and the version
+numbers its bullet lines may name; its content is reviewed with the version
+bump.
 
 They run offline: nothing reaches GitHub or any network.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import inspect
 import json
 import os
@@ -238,18 +244,21 @@ def notes_recovery(version: str, remote_tag: str = "", released: str = "2026-11-
     version that built COMMIT, with the tag on origin at remote_tag (empty
     when it is not on origin) and the Released date released (empty for an
     undated release). Each way it names works from that state: a re-run of
-    the refused run builds the same commit and cannot publish, stopping at
-    the notes check or, for a dated release on a later UTC day, at the
-    Released date check before it, so each way releases a new commit on main
-    under the same tag, and a tag that is on origin is first deleted or
-    moved with the force input."""
+    the refused run builds the same commit and cannot publish. It stops at
+    the notes check unless an earlier check stops it first, and for a dated
+    release on a later UTC day an earlier check stops it: the Released date
+    check, or, once the release is published on its Released day, the check
+    of the published release (ChainedRunTest runs these cases). So each way
+    releases a new commit on main under the same tag, and a tag that is on
+    origin is first deleted or moved with the force input."""
     tag, notes = f"v{version}", f"release-notes/{version}.md"
     recover = (" To recover, first land a commit on main that adds the high-level notes for version"
                f" {version} as {notes}.")
     if released:
-        lines = [f"A re-run of this run builds the same commit {COMMIT} and cannot publish: on {released} (UTC) it"
-                 " stops at this notes check again unless an earlier check stops it first, and on a later UTC day"
-                 " the Released date check stops it before this one." + recover,
+        lines = [f"A re-run of this run builds the same commit {COMMIT} and cannot publish. On {released} (UTC) it"
+                 " stops at this notes check again unless an earlier check stops it first. On a later UTC day an"
+                 " earlier check stops it before this one: the Released date check, or, once the release is"
+                 f" published on {released}, the check of the published release." + recover,
                  f"If you will publish on a UTC day other than {released}, re-stamp the Released line (and"
                  " the renderings) for that day in the same commit."]
     else:
@@ -3090,9 +3099,11 @@ def fixture_notes(body: str) -> bytes:
 # line (none, another version's, one after another line, one after a byte
 # order mark, and one ended by a carriage return), the line feed at the end
 # of every line, a line that is neither empty nor a bullet line, the single
-# space after the bullet marker, a bullet line with no letter, a file with
-# no bullet line, and bytes that are not UTF-8, on the first line and after
-# it.
+# space after the bullet marker, a bullet line with no letter, a bullet line
+# that names another version, a file with no bullet line, and bytes that are
+# not UTF-8, on the first line and after it. 2 forms break the first line and
+# also a later line, so the reason must name line 1, the first line that
+# breaks a rule.
 NOTES_REFUSED_TEXTS = (
     ("empty", b"", "line 1 is not '<!-- Release notes of version 1.0.15 -->'"),
     ("no version line", b"- Updated the skill.\n", "line 1 is not"),
@@ -3105,6 +3116,10 @@ NOTES_REFUSED_TEXTS = (
     ("carriage return line ends", fixture_notes("- Updated the skill.\n").replace(b"\n", b"\r"),
      "line 1 has no line feed at its end"),
     ("no line feed at the end", fixture_notes("- Updated the skill."), "line 2 has no line feed at its end"),
+    ("no version line and no line feed at the end", b"- Updated the skill.\n- Fixed 2 links.",
+     "line 1 is not '<!-- Release notes of version 1.0.15 -->'"),
+    ("no version line and bytes that are not UTF-8 after it", b"- Updated the skill.\n- Fixed \xff\n",
+     "line 1 is not '<!-- Release notes of version 1.0.15 -->'"),
     ("the version line alone", fixture_notes(""), "has no bullet line"),
     ("empty lines alone", fixture_notes("\n\n"), "has no bullet line"),
     ("white space alone", fixture_notes(" \n\t\n"), "line 2 is neither empty nor a bullet line"),
@@ -3121,6 +3136,8 @@ NOTES_REFUSED_TEXTS = (
     ("a bullet marker alone", fixture_notes("- \n"), "line 2 is a bullet line with no letter"),
     ("a bullet line with no letter", fixture_notes("- Updated the skill.\n- 1.0.16\n"),
      "line 3 is a bullet line with no letter"),
+    ("a bullet line that names another version", fixture_notes("- Updated the skill.\n- Release 1.0.14.\n"),
+     "line 3 names version 1.0.14, but the file holds the notes of version 1.0.15"),
     ("a bullet line of Hangul fillers", fixture_notes("- ㅤﾠᅟᅠ\n"),
      "line 2 holds 'ㅤ' (U+3164)"),
     ("not UTF-8 after the version line", fixture_notes("- Updated the skill.\n- Fixed ") + b"\xff\n",
@@ -3128,11 +3145,12 @@ NOTES_REFUSED_TEXTS = (
     ("not UTF-8", b"\xff\xfe- Updated the skill.\n", "line 1 is not valid UTF-8"),
 )
 
-# Bullet lines that hold a letter a reader sees and also a character that is
-# not in the closed set of the format, each refused for that character
-# alone: the forms that hid text from the earlier checker, and white space,
-# format characters and letters outside ASCII. NotesTextTest runs the
-# checker on each, after the line that names 1.0.15.
+# Bullet lines that hold a letter a reader sees and also at least 1
+# character that is not in the closed set of the format, each refused for
+# the first such character, which its row names: the forms that hid text
+# from the earlier checker, and white space, format characters and letters
+# outside ASCII. NotesTextTest runs the checker on each, after the line that
+# names 1.0.15, and NOTES_TEXT_CHARACTERS pins the whole set.
 NOTES_REFUSED_CHARACTERS = (
     ("an HTML comment", "- Updated <!-- the skill. -->\n", "<"),
     ("an HTML element", "- Updated <span hidden>the skill.</span>\n", "<"),
@@ -3140,7 +3158,7 @@ NOTES_REFUSED_CHARACTERS = (
     ("inline math", "- Updated $\\phantom{the skill}$\n", "$"),
     ("display math", "- Updated $$\\phantom{the skill}$$\n", "$"),
     ("a code span", "- Updated `the skill`\n", "`"),
-    ("a link", "- Updated (the skill)[https://example.com/a]\n", "["),
+    ("a link", "- Updated [the skill](https://example.com/a)\n", "["),
     ("an empty link", "- Updated [](https://example.com/a(b)the)\n", "["),
     ("a backslash", "- Updated \\the skill\n", "\\"),
     ("emphasis", "- Updated *the* skill\n", "*"),
@@ -3157,6 +3175,12 @@ NOTES_REFUSED_CHARACTERS = (
     ("a carriage return in a bullet line", "- Updated the skill.\r\n", "\r"),
 )
 
+# The characters that a bullet line may hold, written out here apart from
+# TEXT_CHARACTERS of the checker, so a checker that adds or drops 1
+# character fails NotesTextTest: the ASCII letters and digits, the space and
+# 13 punctuation marks.
+NOTES_TEXT_CHARACTERS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,;'\"()-/?!%+")
+
 # The contents that the checker accepts: the version line, then empty lines
 # and bullet lines of the format.
 NOTES_ACCEPTED_TEXTS = (
@@ -3164,8 +3188,9 @@ NOTES_ACCEPTED_TEXTS = (
     ("2 bullet lines with an empty line between", notes_text("1.0.15", "- Fixed 2 links.\n\n- Updated the guide.\n")),
     ("empty lines after the version line and at the end", notes_text("1.0.15", "\n- Updated the skill.\n\n")),
     ("every punctuation mark of the format",
-     notes_text("1.0.15", "- Version 1.0.16 updated 4 guides (QA, examples); 100% new? Yes! A/B +1 \"it's\".\n")),
-    ("a version number after a word", notes_text("1.0.15", "- Version 1.0.16\n")),
+     notes_text("1.0.15", "- Version 1.0.15 updated 4 guides (QA, examples); 100% new? Yes! A/B +1 \"it's\".\n")),
+    ("the version of the file after a word", notes_text("1.0.15", "- Version 1.0.15\n")),
+    ("a bullet line whose letters are all capitals", notes_text("1.0.15", "- QA\n")),
     ("a list marker at the start of the text", notes_text("1.0.15", "- - Fixed 2 links.\n")),
 )
 
@@ -3458,6 +3483,20 @@ class NotesVersionTest(WorkflowStepTest):
                 self.assertEqual(problems, [], err)
                 self.assertIn(f"does not name version {SECOND_VERSION} as its own", err)
 
+    def test_a_bullet_line_that_names_another_version_is_refused(self):
+        # The file of the run's version, with its own version line, holding
+        # the words of the notes of 1.0.15: the bullet line names 1.0.15, so
+        # the run is refused on that line, naming the run's version.
+        self.notes(SECOND_VERSION, notes_text(SECOND_VERSION, "- Release 1.0.15.\n"))
+        for event, remote_tag in self.EVENTS:
+            with self.subTest(event):
+                code, _out, err = self.run_at(event, remote_tag)
+                problems = NotesStepTest.refusal_problems(self, code, err, version=SECOND_VERSION,
+                                                          remote_tag=remote_tag or "")
+                self.assertEqual(problems, [], err)
+                self.assertIn(f"release-notes/{SECOND_VERSION}.md line 2 names version 1.0.15, but the file holds"
+                              f" the notes of version {SECOND_VERSION}", err)
+
 
 class NotesTextTest(unittest.TestCase):
     """The release notes checker on its own, run as the workflow runs it."""
@@ -3498,6 +3537,25 @@ class NotesTextTest(unittest.TestCase):
                 self.assertEqual(code, 1, err)
                 self.assertIn(f"release-notes/1.0.15.md line 2 holds {character!r} (U+{ord(character):04X}), which"
                               " is not one of the characters release notes may hold", err)
+
+    def test_exactly_the_characters_of_the_format_pass(self):
+        # Every code point that UTF-8 can encode, between 2 letters of a
+        # bullet line: the checker's format_problem, read from its file,
+        # accepts exactly NOTES_TEXT_CHARACTERS, so a set that adds or drops
+        # 1 character fails here.
+        spec = importlib.util.spec_from_file_location("release_notes_text", NOTES_CHECKER)
+        checker = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(checker)
+        head = notes_text("1.0.15", "")
+        accepted = set()
+        for point in range(0x110000):
+            if 0xD800 <= point <= 0xDFFF:
+                continue
+            data = (head + "- a" + chr(point) + "b\n").encode("utf-8")
+            if checker.format_problem("release-notes/1.0.15.md", "1.0.15", data) is None:
+                accepted.add(chr(point))
+        self.assertEqual(accepted, set(NOTES_TEXT_CHARACTERS),
+                         (sorted(accepted - NOTES_TEXT_CHARACTERS), sorted(NOTES_TEXT_CHARACTERS - accepted)))
 
     def test_each_accepted_text_exits_0_in_silence(self):
         for form, text in NOTES_ACCEPTED_TEXTS:
@@ -3919,6 +3977,39 @@ class ChainedRunTest(WorkflowStepTest):
         self.assertEqual([r[1] for r in results], [0, 0, 1], results)
         self.assertIn("immutable field reads false", results[-1][3])
         self.assertEqual(results[-1][3].count(SUPERSEDED_RELEASE_ADVICE), 1, results)
+
+    def test_a_later_day_rerun_of_a_refused_run_stops_before_the_notes_check(self):
+        # The first line of the notes recovery: a re-run, on a later UTC day,
+        # of a run that the notes check refused (Released 2026-11-15, built
+        # COMMIT, no notes file) stops at an earlier check. While the release
+        # is not published, the determine step expects the later day, and
+        # the packager is asked to check the Released line against it (the
+        # real packager refuses a line that names another day; the fake here
+        # records the call). Once the recovery has published the release on
+        # the Released day from a new commit, the published-release branch of
+        # the publish step stops it; published on another day, the determine
+        # step does (test_rerun_in_sequence_stops_before_the_packager_on_another_day).
+        self.notes("1.0.15", None)
+        self.set_state(status="404", clock="2026-11-16T12:00:00Z")
+        results = []
+        for name in (DETERMINE, PACKAGE):
+            code, out, err = self.run_step(name)
+            results.append((name, code, out, err))
+        self.assertEqual([r[1] for r in results], [0, 0], results)
+        self.assertEqual(self.carried["RELEASE_DATE"], "2026-11-16")
+        calls = self.calls()
+        package = self.index_of(calls, lambda c: c[0] == "release-package.sh")
+        self.assertEqual(calls[package][1], ["--tag", "v1.0.15", "--release-date", "2026-11-16"])
+        self.reset_calls()
+        self.carried = {"VERSION": "1.0.15"}
+        self.set_state(status="200", remote_tag=OTHER_COMMIT, published_at="2026-11-15T12:00:03Z",
+                       clock="2026-11-16T12:00:00Z")
+        results = self.chain()
+        self.assertEqual([r[1] for r in results], [0, 0, 1], results)
+        self.assertIn(f"Release v1.0.15 is already published, but its tag now resolves to {OTHER_COMMIT}, not"
+                      f" {COMMIT}.", results[-1][3])
+        self.assertNotIn(NOTES_REFUSAL, results[-1][3])
+        self.assertFalse(any(is_mutation(c) for c in self.calls()), self.calls())
 
     def test_verifying_a_published_release_needs_no_notes_file(self):
         # A dispatch at the tag of a published release, or a re-run of its

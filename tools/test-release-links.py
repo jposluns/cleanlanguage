@@ -378,6 +378,8 @@ class ReleaseSourceTest(unittest.TestCase):
             ("a second note", NOTE.format(v="1.0.14"), "carries the not-yet-published note outside the download block"),
             ("a second note for another version", NOTE.format(v="1.0.13"),
              "carries the not-yet-published note outside the download block"),
+            ("the earlier note", "<p>The checksum for version 1.0.14 appears here once that version is published.</p>",
+             "carries the not-yet-published note outside the download block"),
         ):
             with self.subTest(label):
                 code, output = self.pending(outside(PENDING.format(v="1.0.14"), extra))
@@ -435,6 +437,10 @@ class ReleaseSourceTest(unittest.TestCase):
              "<p>It appears <b>here</b> after that version is published, once a separate site update adds it.</p>",
              "carries the not-yet-published note outside the download block"),
             ("the note in a comment", "<!-- " + NOTE.format(v="1.0.14") + " -->",
+             "carries the not-yet-published note outside the download block"),
+            ("the earlier note split by markup", "<p>It appears <b>here</b> once that\nversion is published.</p>",
+             "carries the not-yet-published note outside the download block"),
+            ("the earlier note in a comment", "<!-- It appears here once that version is published. -->",
              "carries the not-yet-published note outside the download block"),
         ):
             with self.subTest(label):
@@ -520,6 +526,9 @@ class ReleaseSourceTest(unittest.TestCase):
             ("a stray html start tag", outside(page, "<html hidden>"), self.PLACED),
             ("the wrap div with another attribute", page.replace('<div class="wrap">', '<div class="wrap" hidden>'),
              self.PLACED),
+            ("the earlier note after the block",
+             outside(page, "<p>The checksum for version 1.0.14 appears here once that version is published.</p>"),
+             "carries the not-yet-published note outside the download block"),
         ):
             with self.subTest(label):
                 self.assertNotEqual(changed, page)

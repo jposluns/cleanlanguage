@@ -13,13 +13,12 @@ handling are preserved. The page a version bump builds from the zero
 placeholder, which says that the checksum appears after the version is
 published, once a separate site update adds it, passes in the pre-tag window
 and fails as drift once the release is published and the gate can download
-and read its zip and .sha256, with a
-well-formed manifest that the zip hashes to; a page in neither state
-exits 3, with 1 case for each part of the
-rule that holds the page to the download block tools/build-site.py renders for
-it, including markup that a browser shows the same way, comments and hidden
-elements, and that rule is pinned to the copy that check-release-links.py
-carries. The page must also be the generator's whole render for the version
+and read its zip and .sha256, with a well-formed manifest that the zip
+hashes to; a page in neither state exits 3, with 1 case for each part of the
+rule that holds the page to the download block tools/build-site.py renders
+for it, including markup that a browser shows the same way, comments, hidden
+elements and the earlier note outside the block, and that rule is pinned to
+the copy that check-release-links.py carries. The page must also be the generator's whole render for the version
 and checksum it shows: elsewhere the fixture page stands in for that render,
 and WholePageTest runs the real generator on a copy of its inputs, on each
 page form that its cases list. Once the release SKILL.md names is published, its
@@ -1346,6 +1345,11 @@ class ConditionalPassTest(unittest.TestCase):
              mixed + hexadecimal),
             ("2 notes", outside(pending, note), mixed + noted),
             ("a second note for another version", outside(pending, note.replace(CURRENT, BOGUS)), mixed + noted),
+            ("the earlier note beside the note",
+             outside(pending, f"<p>The checksum for version {CURRENT} appears here once that version is published.</p>\n"),
+             mixed + noted),
+            ("the earlier note split by markup in a comment",
+             outside(pending, "<!-- It appears <b>here</b> once that\nversion is published. -->\n"), mixed + noted),
             ("the note only in a comment", pending.replace(note.strip(), f"<!-- {note.strip()} -->"),
              mixed + block + " (found 0)"),
             ("the block hidden", pending[:start] + "<div hidden>" + pending[start:end] + "</div>" + pending[end:],
@@ -1415,6 +1419,9 @@ class ConditionalPassTest(unittest.TestCase):
             ("the note split by markup after the block",
              outside(page, "<p>It appears <b>here</b> after that version is published, once a separate site update "
                            "adds it.</p>"),
+             "carries the not-yet-published note outside the download block"),
+            ("the earlier note after the block",
+             outside(page, f"<p>The checksum for version {CURRENT} appears here once that version is published.</p>"),
              "carries the not-yet-published note outside the download block"),
             ("the whole block hidden", page[:start] + "<div hidden>" + page[start:end] + "</div>" + page[end:], placed),
             ("the whole block in a comment", page[:start] + "<!--" + page[start:end] + "-->" + page[end:], placed),

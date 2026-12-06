@@ -528,24 +528,29 @@ jobs:
           # missing, is not a regular file, lies behind a symbolic link, or
           # does not follow the release notes format: a first line that
           # names its version, then bullet lines of plain text from a closed
-          # set of characters. It checks that shape only; what the notes say
-          # is checked by review with the version bump.
+          # set of characters, none of which names another version number.
+          # It checks that shape only; what the notes say is checked by
+          # review with the version bump.
           #
           # The recovery it prints works from the state this run read. The
           # commit this run built has no usable notes, so a re-run of this
-          # run, which builds the same commit, cannot publish: on the same
+          # run, which builds the same commit, cannot publish. On the same
           # UTC day it stops at this notes check again unless an earlier
-          # check stops it first, and for a dated release on a later UTC day
-          # the Released date check of an earlier step stops it before this
-          # one. The fix is a new commit on main, released
-          # under the same tag. When the tag is already on origin (a tag push
-          # started this run, or an earlier run pushed it), a dispatch from
-          # main without the force input refuses to move it and a plain push
-          # of it is rejected, so the recovery first deletes it or moves it
-          # with the force input.
+          # check stops it first. For a dated release on a later UTC day an
+          # earlier check stops it before this one: while the release is not
+          # published, the Released date check of the package step; once it
+          # is published on another day, the Released date check of the
+          # determine step; and once it is published on the Released day,
+          # the published-release branch above, since the tag no longer
+          # resolves to the commit this run built. The fix is a new commit on
+          # main, released under the same tag. When the tag is already on
+          # origin (a tag push started this run, or an earlier run pushed
+          # it), a dispatch from main without the force input refuses to move
+          # it and a plain push of it is rejected, so the recovery first
+          # deletes it or moves it with the force input.
           notes_recovery() {
             if [ "${RELEASE_DATED}" = "1" ]; then
-              echo "A re-run of this run builds the same commit ${built_commit} and cannot publish: on ${RELEASE_DATE} (UTC) it stops at this notes check again unless an earlier check stops it first, and on a later UTC day the Released date check stops it before this one. To recover, first land a commit on main that adds the high-level notes for version ${VERSION} as ${notes}." >&2
+              echo "A re-run of this run builds the same commit ${built_commit} and cannot publish. On ${RELEASE_DATE} (UTC) it stops at this notes check again unless an earlier check stops it first. On a later UTC day an earlier check stops it before this one: the Released date check, or, once the release is published on ${RELEASE_DATE}, the check of the published release. To recover, first land a commit on main that adds the high-level notes for version ${VERSION} as ${notes}." >&2
               echo "If you will publish on a UTC day other than ${RELEASE_DATE}, re-stamp the Released line (and the renderings) for that day in the same commit." >&2
             else
               echo "A re-run of this run builds the same commit ${built_commit} and stops at this notes check again unless an earlier check stops it first. To recover, first land a commit on main that adds the high-level notes for version ${VERSION} as ${notes}." >&2

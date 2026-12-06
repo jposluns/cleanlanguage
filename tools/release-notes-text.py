@@ -4,9 +4,13 @@
 This check guarantees only the shape of the notes: a fixed first line that
 names the version of the file, then bullet lines of plain text, each with at
 least 1 letter, from a closed set of characters that holds none of the
-characters that start Markdown or HTML markup able to hide text. What the
-notes say, and whether they describe this release, is checked by human
-review of the notes with the version bump, not by this tool.
+characters that start Markdown or HTML markup able to hide text, and with
+no version number other than the version of the file. What the notes say,
+and whether they describe this release, is checked by human review of the
+notes with the version bump, not by this tool. The rule on version numbers
+reads only their shape, 3 or more numbers joined by dots: it refuses a
+bullet line such as ``- Release 1.0.15.`` in the notes of 1.0.16, and it
+does not judge what any other words mean.
 
 The release workflow passes ``release-notes/<version>.md`` to the create call
 with ``--notes-file``, and GitHub renders it as Markdown on the release page.
@@ -17,8 +21,11 @@ it on the notes of the version in SKILL.md on every pull request and push to
 pushed. In both places the version is the one SKILL.md names, which the
 workflow also requires the tag to name.
 
-The format is an allowlist: the file passes only when all of these hold, and
-the reason for a refusal names the first line that breaks a rule.
+The format is an allowlist: the file passes only when all of these hold.
+The checker reads the lines in order and, on each line, its rules in the
+order of rules 3 to 5, so the reason for a refusal under those rules names
+the first line that breaks one; a refusal under rule 1, 2 or 6 is about the
+file as a whole and names no line.
 
 1. No part of its path is a symbolic link, the folder ``release-notes``
    included, and the file itself is a regular file.
@@ -31,21 +38,23 @@ the reason for a refusal names the first line that breaks a rule.
    binds the file to its version without showing on the release page.
 5. Every other line is either empty or a bullet line: ``- `` (a hyphen and
    1 space), then text that does not start with a space, holds only
-   characters of ``TEXT_CHARACTERS`` and holds at least 1 ASCII letter.
+   characters of ``TEXT_CHARACTERS``, holds at least 1 ASCII letter and
+   holds no version number (``VERSION_NUMBER``: 3 or more numbers joined by
+   dots, read as the longest such run) other than the version of the file.
 6. It has at least 1 bullet line.
 
 ``TEXT_CHARACTERS`` is the ASCII letters and digits, the space and the
 punctuation ``. , ; ' " ( ) - / ? ! % +``. It leaves out the characters that
 start markup able to hide text, such as ``<``, ``>``, ``&``, ``$``, a
-backtick, brackets, a backslash and ``:``, other markup characters such as
-``*``, ``_``, ``~``, ``|``, ``#`` and ``@``, and every character outside
-ASCII, so no white space other than the space, no format character and no
-filler can stand in for a word. The format refuses
-much plain Markdown that a renderer shows, such as links, emphasis, code
-spans, accented letters and lines that continue a bullet; the author then
-writes the notes as plain bullet lines. It accepts a bullet line whose text
-starts with another list marker, such as ``- - Fixed``, which a renderer
-shows as a list inside a list, with its text.
+backtick, square brackets, a backslash and ``:``, other markup characters
+such as ``*``, ``_``, ``~``, ``|``, ``#`` and ``@``, and every character
+outside ASCII, so no white space other than the space, no format character
+and no filler can stand in for a word. The format refuses much plain
+Markdown that a renderer shows, such as links, emphasis, code spans,
+accented letters and lines that continue a bullet; the author then writes
+the notes as plain bullet lines. It accepts a bullet line whose text starts
+with another list marker, such as ``- - Fixed``, which a renderer shows as a
+list inside a list, with its text.
 
 Usage: ``release-notes-text.py FILE``. Exit 0 when the file passes, 1 with
 the reason on standard error when it does not, and 2 on a usage error.
@@ -67,6 +76,9 @@ VERSION = re.compile(r"[0-9]+(?:\.[0-9]+)+")
 BULLET = "- "
 TEXT_CHARACTERS = frozenset(string.ascii_letters + string.digits + " .,;'\"()-/?!%+")
 LETTERS = frozenset(string.ascii_letters)
+# A version number in a bullet line: 3 or more numbers joined by dots. Each
+# match is the longest such run, so the 1.0.15 of "1.0.15." is read whole.
+VERSION_NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+){2,}")
 
 
 def version_line(version: str) -> str:
@@ -81,22 +93,34 @@ def refuse(message: str) -> int:
 
 def format_problem(name: str, version: str, data: bytes) -> str | None:
     """The reason data, the bytes of the notes file name of version, breaks
-    rules 3 to 6 of the module docstring, or None when it follows them."""
-    try:
-        text = data.decode("utf-8")
-    except UnicodeDecodeError as error:
-        line = data.count(b"\n", 0, error.start) + 1
-        return f"{name} line {line} is not valid UTF-8"
-    lines = text.split("\n")
-    # The text after the last line feed, empty when the file ends with one.
-    if lines.pop() != "":
-        return (f"{name} line {len(lines) + 1} has no line feed at its end, and every line, the last included,"
-                " must end with one")
-    if not lines or lines[0] != version_line(version):
-        return (f"{name} line 1 is not {version_line(version)!r}, so the file does not name version {version}"
-                " as its own")
+    rules 3 to 6 of the module docstring, or None when it follows them. The
+    lines are read in order, and each line against rules 3, 4 and 5 in that
+    order, so the reason names the first line that breaks one of them."""
+    first = (f"{name} line 1 is not {version_line(version)!r}, so the file does not name version {version}"
+             " as its own")
+    chunks = data.split(b"\n")
+    # The bytes after the last line feed: empty when the file ends with one,
+    # and otherwise a last line with no line feed at its end. A line feed
+    # byte is never part of a longer UTF-8 sequence, so each line decodes on
+    # its own exactly as it does within the whole file.
+    unended = chunks.pop()
+    if unended:
+        chunks.append(unended)
+    if not chunks:
+        return first
     bullets = 0
-    for number, line in enumerate(lines[1:], start=2):
+    for number, chunk in enumerate(chunks, start=1):
+        try:
+            line = chunk.decode("utf-8")
+        except UnicodeDecodeError:
+            return f"{name} line {number} is not valid UTF-8"
+        if unended and number == len(chunks):
+            return (f"{name} line {number} has no line feed at its end, and every line, the last included,"
+                    " must end with one")
+        if number == 1:
+            if line != version_line(version):
+                return first
+            continue
         if line == "":
             continue
         if not line.startswith(BULLET):
@@ -110,6 +134,10 @@ def format_problem(name: str, version: str, data: bytes) -> str | None:
             return f"{name} line {number} has more than 1 space after its bullet marker"
         if not any(character in LETTERS for character in body):
             return f"{name} line {number} is a bullet line with no letter"
+        for match in VERSION_NUMBER.finditer(body):
+            if match.group() != version:
+                return (f"{name} line {number} names version {match.group()}, but the file holds the notes of"
+                        f" version {version}")
         bullets += 1
     if bullets == 0:
         return f"{name} has no bullet line, so a reader of the release would see no notes"

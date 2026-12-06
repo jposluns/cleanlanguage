@@ -3,16 +3,17 @@ Release 1.0.16 (#321)
 Bumps the skill to version 1.0.16, its first release since #318 moved
 the skill and the site to the Apache License 2.0, and replaces the
 generated release notes with a notes file kept in the repository. This
-tree names 2026-12-06 as the Released date. Before it creates the
-release, the release workflow checks the Released date against the UTC
-day on the runner's clock and refuses to create the release with less
-than 10 minutes of that day left; after it creates the release, it
-reads back the day GitHub recorded, and a mismatch found then is
-reported on a release that already exists. So the v1.0.16 tag must be
-pushed on 2026-12-06 (UTC), which ends at 19:00 Toronto time on 6
-December, early enough for the run to reach its create call before
-23:50 UTC. A tag pushed on a later UTC day needs a re-stamp first (see
-the last paragraph).
+tree names 2026-12-06 as the Released date. On a dispatch and on a tag
+push alike, the publish step checks the Released date against the UTC
+day on the runner's clock immediately before the create call, and also
+before any tag operation; each check passes up to 23:50:00 UTC on that
+day and refuses from 23:50:01 UTC. After it creates the release, the
+workflow reads back the day GitHub recorded, and a mismatch found then
+is reported on a release that already exists. So the v1.0.16 tag must
+be pushed on 2026-12-06 (UTC), which ends at 19:00 Toronto time on 6
+December, early enough for the run to reach its create call by
+23:50:00 UTC. A tag pushed on a later UTC day needs a re-stamp first
+(see the last paragraph).
 
 - Version and date. SKILL.md names version 1.0.16 with the Released
   date 2026-12-06. Both plugin manifests name 1.0.16, so the plugin
@@ -45,26 +46,28 @@ the last paragraph).
   sitemap lastmod carry 2026-12-06; the install page keeps 2026-12-05.
   With the old phrase back in the generator, 3 release links tests,
   the release links check, the site build check and 2 site test checks
-  failed.
+  failed. Outside the download block, both gates refuse the old
+  sentence as well as the new one: PENDING_NOTE, which both carry
+  verbatim, also matches "appears here once that version is
+  published", and new cases of both gates' tests pin it in the
+  placeholder and the published state.
 - Generated files. tools/check-portable-text-sync.sh --update records
   the new skill-source hash, and tools/generate-sitemap.py --write
   moves the lastmod of the restamped pages.
 - Release notes. .github/workflows/release-skill.yml created each
-  release with --generate-notes, which lists the title of every pull
-  request merged since the previous release. The public notes of a
-  release are now a short, high-level summary for readers, kept as
-  release-notes/<version>.md, in place of those GitHub-generated
-  notes. The create call passes that file with --notes-file, and
-  release-notes/1.0.16.md holds the 2 notes of this release: the skill
-  and the 4 guides were updated, and the release is under the Apache
-  License 2.0. Its first line, an HTML comment that GitHub does not
-  show, names version 1.0.16. The first note rests on a diff of
-  cleanlanguage/skills/cleanlanguage/ from v1.0.15, run on the
-  repository, which lists SKILL.md and the 4 guides (anti-patterns,
-  context modes, examples and QA checklist) as changed, 5 files with 12
-  insertions and 12 deletions. This pull request itself changes none of
-  the 4 guides, and a copy of the tree without its history cannot
-  re-run that diff.
+  release with --generate-notes, so GitHub generated its notes. The
+  public notes of a release are now a short, high-level summary for
+  readers, kept as release-notes/<version>.md, in place of those
+  GitHub-generated notes. The create call passes that file with
+  --notes-file, and release-notes/1.0.16.md holds the 2 notes of this
+  release: the skill version is set to 1.0.16, and the release is under
+  the Apache License 2.0. Its first line, an HTML comment that GitHub
+  does not show, names version 1.0.16. An earlier first note said that
+  the skill and its 4 guides were updated; that rests on a comparison
+  with v1.0.15 that could not be checked in a copy of the tree without
+  that tag's tree or the history, and this change edits none of the 4
+  guides, so the note now says only what this change does to the
+  skill.
 - Notes check. The publish step checks the notes only where it would
   publish: after its published-release branch, which ends every run on
   a release that is already published, and before it pushes or moves a
@@ -81,38 +84,46 @@ the last paragraph).
   name; then only empty lines and bullet lines, each a hyphen and 1
   space and then text that does not start with a space, holds only
   ASCII letters, digits, spaces and the 13 punctuation marks
-  . , ; ' " ( ) - / ? ! % + and holds at least 1 letter; and at least 1
-  bullet line. Its reason names the first line that breaks a rule.
-  release-notes/1.0.16.md passes as written.
+  . , ; ' " ( ) - / ? ! % +, holds at least 1 letter and names no
+  version number (3 or more numbers joined by dots) other than the
+  version of the file; and at least 1 bullet line. It reads the lines
+  in order, so a reason about a line names the first line that breaks
+  a rule; a refusal for the path, the name or no bullet line names no
+  line. release-notes/1.0.16.md passes as written.
 - What the check guarantees. The check guarantees the shape of the
   notes only: a first line that names the version of the file, which
   is the version that SKILL.md and the tag name, then bullet lines of
   plain text, each with a letter, from a closed set of characters that
   holds none of the characters that start Markdown or HTML markup able
-  to hide text. What the notes say, and whether they describe this
-  release, is checked by human review with the version bump, not by the
-  tool. The format refuses much Markdown that a renderer shows, such as
-  links, emphasis, code spans and accented letters; the author then
-  writes the notes as plain bullet lines. The earlier checker removed a
-  list of forms that can hide text, and each review found a new form,
-  so that list and its parser are gone.
+  to hide text, and with no version number other than that version.
+  What the notes say, and whether they describe this release, is
+  checked by human review with the version bump, not by the tool. The
+  version number rule refuses a bullet line such as "- Release 1.0.15."
+  in the notes of 1.0.16 by its shape alone; it does not judge what any
+  other words mean. The format refuses much Markdown that a renderer
+  shows, such as links, emphasis, code spans and accented letters; the
+  author then writes the notes as plain bullet lines. The earlier
+  checker removed a list of forms that can hide text, and each review
+  found a new form, so that list and its parser are gone.
 - Recovery. A refused run says that no release was created and gives
   a recovery that works from the state it read. A re-run of it builds
   the same commit and cannot publish, and its first line states the
   order: for a dated release, a re-run on the Released day stops at
   the notes check again unless an earlier check stops it first, and on
-  a later UTC day the Released date check of an earlier step stops it
-  before the notes check; an undated release is told only that a
-  re-run stops at the notes check again unless an earlier check stops
-  it first. Each way it names releases a new commit on main that adds
-  the notes (and re-stamps the Released line if the UTC day of
-  publication will differ) under the same tag. With the tag not on
-  origin, that is a dispatch from main or a push of the tag at the new
-  commit. With the tag on origin, as after a tag push, the run names
-  the commit it is at and gives 2 ways: delete the remote tag and then
-  push it at the new commit or dispatch from main, or dispatch from
-  main with the force input, since a dispatch without it refuses to
-  move the tag.
+  a later UTC day an earlier check stops it before the notes check:
+  the Released date check, or, once the recovery has published the
+  release on the Released day, the check of the published release,
+  since the tag no longer resolves to the commit the re-run builds. An
+  undated release is told only that a re-run stops at the notes check
+  again unless an earlier check stops it first. Each way it names
+  releases a new commit on main that adds the notes (and re-stamps the
+  Released line if the UTC day of publication will differ) under the
+  same tag. With the tag not on origin, that is a dispatch from main or
+  a push of the tag at the new commit. With the tag on origin, as after
+  a tag push, the run names the commit it is at and gives 2 ways:
+  delete the remote tag and then push it at the new commit or dispatch
+  from main, or dispatch from main with the force input, since a
+  dispatch without it refuses to move the tag.
 - Pull request check. tools/check-portable-text-sync.sh, which the
   check job of portable-text-sync.yml runs on every pull request and
   push to main and tools/run_all_checks.sh runs too, ends by running
@@ -127,13 +138,13 @@ the last paragraph).
 - Tests. In tools/test-release-skill-workflow.py the create row of
   CALL_FORMS names --notes-file release-notes/<VERSION>.md, and every
   step run has the notes checker and a notes file for its fixture
-  version. The publish step refuses each of 27 forms of notes with no
+  version. The publish step refuses each of 30 forms of notes with no
   tag operation, no release creation and no change to the fake state,
   each form started from the same state and checked right after its
   own run; a witness replaces the check with a no-op and shows that
   every form then publishes; a second witness writes and pushes the tag
   before the check for the folder form only, which is not the last
-  form, and shows that the case sees it there and nowhere else; 6 texts
+  form, and shows that the case sees it there and nowhere else; 7 texts
   in the format are published as the notes, and the notes of another
   version do not count; a refused run ends with exactly the recovery
   lines for the 3 states of the tag it can read, and an undated one
@@ -142,12 +153,19 @@ the last paragraph).
   publishes a new commit, and a dispatch from main without the force
   input refuses to move the tag; NotesVersionTest runs the publish step
   at a second version, 2.3.7, on both events, and refuses the notes of
-  1.0.15 copied to release-notes/2.3.7.md; a chained run of the
-  validate, determine, package and publish steps verifies a published
-  release with no notes file; and NotesTextTest runs the checker on its
-  own, each refused text with the part of its reason that names its
-  rule and line, and 21 bullet lines that each hold 1 character outside
-  the set, among them each form that hid text from the earlier checker.
+  1.0.15 copied to release-notes/2.3.7.md and, under the version line
+  of 2.3.7, a bullet line "- Release 1.0.15." on line 2; a chained run
+  of the validate, determine, package and publish steps verifies a
+  published release with no notes file, and a re-run of a refused run
+  on the next UTC day stops before the notes check, with the release
+  not published and with it published on the Released day at another
+  commit; and NotesTextTest runs the checker on its own: each refused
+  text with the part of its reason that names its rule and line; 21
+  bullet lines that each hold at least 1 character outside the set,
+  each refused for the first of them, among them each form that hid
+  text from the earlier checker; and every code point between 2
+  letters of a bullet line, of which exactly the characters of a set
+  that the test writes out apart from the checker pass.
   In tools/test-portable-text-release-date.sh every recorded fixture
   has the notes of its version, and 9 cases check the gate's notes
   check, which fails on missing notes, lines of white space, the notes
@@ -156,16 +174,19 @@ the last paragraph).
   missing checker; each case but the missing checker also pins the
   checker's reason as the line before the gate's message.
 - Cases that fail without the fixes. In a scratch copy, each rule was
-  undone on its own, and each time a case failed: the UTF-8 refusal,
-  the line feed at the end of every line, the version line, empty or
-  bullet lines only, the closed set of characters, 1 space after the
-  marker, a letter in each bullet line, at least 1 bullet line and a
-  version as the name; with the recovery line of the previous revision
-  restored, 37 subtests failed, the undated case among them; and with
-  the gate sending the checker's reason to /dev/null, the 6 reason
-  checks of the gate cases failed. With the checker of the previous
-  revision in place, the 3 notes test classes ended with 58 failures,
-  and 10 of the 27 forms passed it and published in the publish step.
+  undone on its own, and each time a case failed: the version number
+  rule, the UTF-8 refusal, the line feed at the end of every line, the
+  order of the lines, the version line, empty or bullet lines only, the
+  closed set of characters, 1 space after the marker, a letter in each
+  bullet line, at least 1 bullet line and a version as the name. Each
+  of >, ], _, =, {}^, and a vertical tab and a form feed, added to the
+  set on its own, failed the case of every code point, and letters
+  read as lowercase only failed the bullet line of capitals. With the
+  dated recovery line of the previous revision restored, 41 subtests
+  failed; with both gates matching the new checksum sentence alone,
+  their cases of the old sentence failed. With the checker of the
+  previous revision of this change in place, the 3 notes test classes
+  ended with 7 failures.
 - README and HANDOFF. README.md called the releases page the full
   changelog, which high-level notes no longer make it. It now calls
   the page the release history and says where the notes are kept, and

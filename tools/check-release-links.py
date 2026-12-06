@@ -86,17 +86,19 @@ What it verifies
    gates carry (download_block_problems): ``tools/build-site.py`` renders the
    page's download block, steps 1 to 3, for the SKILL.md version and the
    checksum in ``release.json`` (download_block, verify_download_block), and
-   the page must
-   carry that block exactly once, byte for byte, as a start tag that the parsed
-   page opens inside exactly the elements build() writes around it
-   (BLOCK_ANCESTORS), with 1 html and 1 body start tag. With a published
-   checksum, the block holds the checksum element with that checksum, the
-   sentence that names its version, the step 1 lead, the link to the checksum
-   file and step 3; with the zero placeholder a version bump writes, it holds
-   the note that the checksum appears after that version is published, once a
-   separate site update adds it, and none of those. No other part of the page, comments, scripts and hidden elements
-   included, may carry the checksum element's id, the class ``sum``, the
-   not-yet-published note, "published checksum" wording, a 64 digit
+   the page must carry that block exactly once, byte for byte, as a start tag
+   that the parsed page opens inside exactly the elements build() writes
+   around it (BLOCK_ANCESTORS), with 1 html and 1 body start tag. With a
+   published checksum, the block holds the checksum element with that
+   checksum, the sentence that names its version, the step 1 lead, the link to
+   the checksum file and step 3; with the zero placeholder a version bump
+   writes, it holds the note that the checksum appears after that version is
+   published, once a separate site update adds it, and none of those. No
+   other part of the page, comments, scripts and hidden elements included,
+   may carry the checksum element's id, the class ``sum``, the
+   not-yet-published note or the earlier note it replaced (that the checksum
+   "appears here once that version is published"), "published checksum"
+   wording, a 64 digit
    hexadecimal value (in its text, also in groups split by whitespace,
    hyphens or colons), a link to a ``.sha256`` file or to a path that
    ``site/_redirects`` sends there (a run of slashes read as 1), or a step
@@ -209,8 +211,10 @@ NEAR_PLACEHOLDER_ZEROS = 56
 # What download_block_problems refuses outside the download block: the note in any version and any letter case, the
 # "published checksum" wording, a step that tells the reader not to install the file, a 64 digit hexadecimal value,
 # and the id of the checksum element; and the address of the verify page, against which it resolves a relative link.
-PENDING_NOTE = re.compile(r"appears\s+here\s+after\s+that\s+version\s+is\s+published,\s+once\s+a\s+separate\s+site\s+"
-                          r"update\s+adds\s+it", re.I)
+# PENDING_NOTE matches the note and the earlier note it replaced, which said that the checksum "appears here once that
+# version is published".
+PENDING_NOTE = re.compile(r"appears\s+here\s+(?:after\s+that\s+version\s+is\s+published,\s+once\s+a\s+separate\s+"
+                          r"site\s+update\s+adds\s+it|once\s+that\s+version\s+is\s+published)", re.I)
 PUBLISHED_WORDING = re.compile(r"published\s+checksum", re.I)
 REJECTING_STEP = re.compile(r"\bdo\s+not\s+install\b|\bdon['’]t\s+install\b", re.I)
 HEX64 = re.compile(r"[0-9a-fA-F]{64}")

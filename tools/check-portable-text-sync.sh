@@ -37,13 +37,15 @@
 # format: valid UTF-8 with a line feed at the end of every line, a first
 # line that is exactly "<!-- Release notes of version <version> -->" for the
 # version in its name, then empty lines and at least 1 bullet line of plain
-# text from a closed set of characters with at least 1 letter. The checker
-# prints its reason, naming the line, before the message of this gate. It
-# checks the shape of the notes only; what they say is checked by review
-# with the version bump. The workflow refuses only at release time, after a tag
-# push has put the tag on origin, so a version bump without its notes fails
-# here, on its pull request, instead. --update does not check the notes, so
-# a bump can be recorded before its notes are written.
+# text from a closed set of characters with at least 1 letter and no version
+# number other than the version of the file. The checker prints its reason
+# before the message of this gate; a reason about a line names the first
+# line that breaks a rule. It checks the shape of the notes only; what they
+# say is checked by review with the version bump. The workflow refuses only
+# at release time, after a tag push has put the tag on origin, so a version
+# bump without its notes fails here, on its pull request, instead. --update
+# does not check the notes, so a bump can be recorded before its notes are
+# written.
 #
 # Usage:
 #   tools/check-portable-text-sync.sh            Check; exit non-zero on drift.

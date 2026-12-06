@@ -28,9 +28,10 @@ Behaviour:
     While ``site-src/release.json`` holds the zero placeholder of a version
     bump, the page shows no checksum and says that it appears after the
     version is published, once a separate site update adds it; the version is
-    read from that note and the site checksum is taken as the placeholder. When that version has a published
-    release whose zip and ``.sha256`` the gate can download and read, with a
-    well-formed manifest that the zip hashes to, the page fails as drift.
+    read from that note and the site checksum is taken as the placeholder.
+    When that version has a published release whose zip and ``.sha256`` the
+    gate can download and read, with a well-formed manifest that the zip
+    hashes to, the page fails as drift.
     When the release is published but the gate cannot download or read those
     assets, the manifest is malformed or the zip does not hash to it, or
     when the release status cannot be read or is neither 200 nor 404, the
@@ -74,8 +75,10 @@ Behaviour:
     renders for that version and checksum (download_block) exactly once, byte
     for byte, where build() writes it, and no other part of the page,
     comments, scripts and hidden elements included, carries the checksum
-    element's id, the class ``sum``, the not-yet-published note, "published
-    checksum" wording, a 64 digit hexadecimal value (in its text, also in
+    element's id, the class ``sum``, the not-yet-published note or the
+    earlier note it replaced (that the checksum "appears here once that
+    version is published"), "published checksum" wording, a 64 digit
+    hexadecimal value (in its text, also in
     groups split by whitespace, hyphens or colons), a link to a ``.sha256``
     file or to a path that ``site/_redirects`` sends there, or a step that
     tells the reader not to install the file. A page whose comments nest too
@@ -348,9 +351,10 @@ PENDING_VERSION = re.compile(r"The checksum for version ([0-9][0-9.]*) appears h
                              r"once a separate site update adds it; compare the checksum of your file with it then\.")
 PLACEHOLDER = "0" * 64
 # What download_block_problems refuses outside the download block, as tools/check-release-links.py reads it, and the
-# address of the verify page, against which it resolves a relative link.
-PENDING_NOTE = re.compile(r"appears\s+here\s+after\s+that\s+version\s+is\s+published,\s+once\s+a\s+separate\s+site\s+"
-                          r"update\s+adds\s+it", re.I)
+# address of the verify page, against which it resolves a relative link. PENDING_NOTE matches the note and the
+# earlier note it replaced, which said that the checksum "appears here once that version is published".
+PENDING_NOTE = re.compile(r"appears\s+here\s+(?:after\s+that\s+version\s+is\s+published,\s+once\s+a\s+separate\s+"
+                          r"site\s+update\s+adds\s+it|once\s+that\s+version\s+is\s+published)", re.I)
 PUBLISHED_WORDING = re.compile(r"published\s+checksum", re.I)
 REJECTING_STEP = re.compile(r"\bdo\s+not\s+install\b|\bdon['’]t\s+install\b", re.I)
 HEX64 = re.compile(r"[0-9a-fA-F]{64}")
