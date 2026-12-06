@@ -33,7 +33,11 @@ name: Workflow launch isolation
 # whose branches-ignore holds a pattern that excludes main and one whose push
 # trigger holds only tags-ignore; its docstring names that class as a safe
 # failure where neither a pull request nor a push to main triggers such a
-# workflow. Each of those 3 files holds its gate's scope and residuals.
+# workflow. The step gives the test --require-select, under which it also fails
+# when its select-mode cases cannot run here or run none; the test requires
+# that this step gives that flag and carries no key but name, shell: bash and
+# run, in a job with no key but name, runs-on and steps. Each of those 3 files
+# holds its gate's scope and residuals.
 #
 # This workflow carries no paths filter on purpose, as sitemap.yml explains: a
 # path-filtered required check never reports on a pull request outside its
@@ -44,7 +48,9 @@ name: Workflow launch isolation
 # but a bare pull_request and a push on main, so a paths or paths-ignore
 # filter on either fails, and fails unless each of those 2 workflows holds
 # exactly 1 step that runs the test, with no key but name, shell and run,
-# in a job with no if:. It also fails unless the triggers of
+# in a job with no key but name, runs-on and steps, and unless this workflow
+# holds exactly 1 such step that runs tools/test-run-all-checks.py
+# --require-select. It also fails unless the triggers of
 # release-dry-run.yml are exactly a bare pull_request, a push on main and a
 # bare workflow_dispatch, and that workflow has exactly 1 job, dry-run,
 # whose timeout-minutes is the integer 30, with no if: or continue-on-error
@@ -94,4 +100,4 @@ jobs:
 
       - name: Check that tools/run_all_checks.sh covers the workflow run text that its test reads and fails when a command line fails
         shell: bash
-        run: python3 -I tools/test-run-all-checks.py
+        run: python3 -I tools/test-run-all-checks.py --require-select

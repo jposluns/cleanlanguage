@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests the triggers of 3 workflows, the steps that run this test, and the dry run's limits and conditions.
+"""Tests the triggers of 3 workflows, the steps that run this test and the flagged run-all-checks test, and the dry run's limits and conditions.
 
 The steps of .github/workflows/portable-text-sync.yml read files across the
 repository, and a path list cannot be kept complete against those reads, so
@@ -61,17 +61,26 @@ the following hold, and for release-dry-run.yml unless the first holds:
 - the value of on: is exactly a bare pull_request trigger and a push trigger
   on main. So a filter in any form fails, and so does any other change to the
   triggers, which is then made in this test and the workflow together;
-- exactly 1 step under the steps: of a job with no if: holds, apart from
-  its name, exactly shell: bash and a run of the Usage line below. So a
-  condition on that step or its job, continue-on-error or any other key on
-  that step, and launch lines outside steps: each fail.
+- exactly 1 step under the steps: of a job that carries no key but name,
+  runs-on and steps holds, apart from its name, exactly shell: bash and a
+  run of the Usage line below. So a condition, continue-on-error or any
+  other key on that step, a key on its job such as if:, continue-on-error,
+  needs:, timeout-minutes or environment, and launch lines outside steps:
+  each fail.
 
-The last 2 checks read the structure after PyYAML applies any merge key, and
+For workflow-isolation.yml it also fails unless exactly 1 step under the
+steps: of such a job holds, apart from its name, exactly shell: bash and a
+run of "python3 -I tools/test-run-all-checks.py --require-select", the step
+whose flag makes that test require its select-mode cases. So an if:,
+continue-on-error or any other key on that step or on its job, another
+shell, and a dropped flag each fail.
+
+The last 3 checks read the structure after PyYAML applies any merge key, and
 so does DryRunTests for release-dry-run.yml, so a merge key is not itself a
 key they see: they compare a merge by its effect on the parsed structure, and
 a merge fails them only if it changes what they compare. A merge that adds a
-filter, an if: to the guard step or its job, or an if: to the dry-run job or
-one of its steps, fails them. One that the explicit keys override, such as a
+filter, a key to either guarded step or its job, or an if: to the dry-run job
+or one of its steps, fails them. One that the explicit keys override, such as a
 push: that merges branches: [dev] and sets branches: [main], or one that
 brings in no key, leaves the parsed structure unchanged, so they do not fail
 it. A merge key among the top-level keys fails the first check. How GitHub
@@ -87,12 +96,14 @@ portable-text-sync.yml is in it as written: "name: Portable", "on:",
 "pull_request:", "- main", "permissions:", "contents: read", "jobs:",
 "runs-on:", and the 2 lines of the step that runs this test, "shell: bash"
 and, straight after it, "run:" with the Usage line. It also fails unless the
-text of each of these 5 lines of workflow-isolation.yml is in it as written:
-"runs-on:", "steps:", and the 3 lines of the step that runs this test, its
+text of each of these 7 lines of workflow-isolation.yml is in it as written:
+"runs-on:", "steps:", the 3 lines of the step that runs this test, its
 "- name:" line with the name in full, "shell: bash", and "run:" with the Usage
-line, each straight after the one before. Only the text quoted is needed from
-the first line of portable-text-sync.yml and from the runs-on: line of these 2
-workflows, so "runs-on: ubuntu-24.04" passes there. As for
+line, each straight after the one before, and the 2 lines of the flagged
+step, "shell: bash" and, straight after it, "run:" with its run text. Only
+the text quoted is needed from the first line of portable-text-sync.yml and
+from the runs-on: line of these 2 workflows, so "runs-on: ubuntu-24.04"
+passes there. As for
 release-dry-run.yml, these lines change only together with this test, and an
 earlier place in the file that holds the whole text an edit looks for changes
 where that edit lands, so what the suite then does is not defined and depends
@@ -102,15 +113,14 @@ since edited() then finds it nowhere in the file, even "pull_request: ~" or
 rules. That GitHub Actions reads them the same way as the lines they replace
 is an inference, not checked.
 
-Apart from those lines, the test checks no other key of a job that runs it,
-such as needs: or continue-on-error, no condition on any other job or step of
-the 2 workflows that run it, and nothing that GitHub Actions reads differently
-from PyYAML. A deliberate edit that defeats this test is caught only by
-review: a pull request can edit both workflows and this test, and no check
-inside them can stop it. Such edits include, for example, a filter on both
-workflows that the pull request's own files fall outside, which starts neither
-run of this test; a needs: on a job that is skipped; a step before this one
-that changes the files this test reads; and an edit to this test.
+Apart from those lines, the test checks no condition on any other job or step
+of the 2 workflows that run it, and nothing that GitHub Actions reads
+differently from PyYAML. A deliberate edit that defeats this test is caught
+only by review: a pull request can edit both workflows and this test, and no
+check inside them can stop it. Such edits include, for example, a filter on
+both workflows that the pull request's own files fall outside, which starts
+neither run of this test; a step before this one that changes the files this
+test reads; and an edit to this test.
 
 Usage:
   python3 -I tools/test-portable-text-sync-workflow.py
@@ -140,6 +150,14 @@ TOP_KEYS = ["name", "on", "permissions", "jobs"]
 TRIGGERS = {"pull_request": None, "push": {"branches": ["main"]}}
 LAUNCH = {"shell": "bash", "run": "python3 -I tools/test-portable-text-sync-workflow.py"}
 STEP = "        shell: bash\n        run: python3 -I tools/test-portable-text-sync-workflow.py"
+# The step of workflow-isolation.yml that runs the run-all-checks test with the flag under which its
+# select-mode cases are required, and its text.
+FLAGGED = {"shell": "bash", "run": "python3 -I tools/test-run-all-checks.py --require-select"}
+FLAGGED_STEP = "        shell: bash\n        run: python3 -I tools/test-run-all-checks.py --require-select"
+# The keys that the job of a step that launches() counts may carry. Any other key, such as if,
+# continue-on-error, needs, timeout-minutes or environment, can stop the step running or hide its
+# failure.
+JOB_KEYS = {"name", "runs-on", "steps"}
 DRY_RUN_TRIGGERS = {"pull_request": None, "push": {"branches": ["main"]}, "workflow_dispatch": None}
 # The time limit of the dry-run job in minutes. The comment above timeout-minutes in release-dry-run.yml
 # says why the job has a limit and that the value is an estimate.
@@ -184,13 +202,14 @@ def triggers(doc: dict):
     return doc.get(True)
 
 
-def launches(doc: dict) -> int:
-    """How many steps under the steps: of a job with no if: hold LAUNCH and, apart from a name, nothing else."""
+def launches(doc: dict, launch: dict = LAUNCH) -> int:
+    """How many steps under the steps: of a job with no key outside JOB_KEYS hold launch and, apart from a name,
+    nothing else."""
     jobs = doc["jobs"] if isinstance(doc["jobs"], dict) else {}
     count = 0
     for job in jobs.values():
-        if isinstance(job, dict) and "if" not in job and isinstance(job.get("steps"), list):
-            count += sum(isinstance(step, dict) and {k: v for k, v in step.items() if k != "name"} == LAUNCH
+        if isinstance(job, dict) and set(job) <= JOB_KEYS and isinstance(job.get("steps"), list):
+            count += sum(isinstance(step, dict) and {k: v for k, v in step.items() if k != "name"} == launch
                          for step in job["steps"])
     return count
 
@@ -215,6 +234,11 @@ def unconditional(doc: dict) -> bool:
         return False
     return not {"if", "continue-on-error"} & set(job) and not any(
         {"if", "continue-on-error", "timeout-minutes"} & set(step) for step in steps)
+
+
+# Edits that each put on the job of a launch a key outside JOB_KEYS, before its runs-on: line.
+JOB_KEY_EDITS = tuple(("    runs-on:", f"    {key}\n    runs-on:") for key in (
+    "continue-on-error: true", "needs: other", "timeout-minutes: 1", "environment: release"))
 
 
 def edited(text: str, old: str, new: str) -> str:
@@ -275,11 +299,16 @@ class TriggerTests(unittest.TestCase):
                     parse(read(path))
 
 
+# The checks of the flagged step sit inside 2 tests of main, as subtests, so the suite keeps main's
+# count of tests and its standard error on a pass, as the run with no argument of
+# tools/run_all_checks.sh prints it, differs from main's only in the time that unittest reports.
 class LaunchTests(unittest.TestCase):
     def test_both_workflows_launch_this_test(self):
         for path in (WORKFLOW, ISOLATION):
             with self.subTest(path.name):
                 self.assertEqual(launches(parse(read(path))), 1)
+        with self.subTest("the flagged step of workflow-isolation.yml"):
+            self.assertEqual(launches(parse(read(ISOLATION)), FLAGGED), 1)
 
     def test_workflow_isolation_carries_no_filter(self):
         self.assertEqual(triggers(parse(read(ISOLATION))), TRIGGERS)
@@ -291,9 +320,24 @@ class LaunchTests(unittest.TestCase):
             for old, new in ((run + "\n", ""), (STEP, "#" + STEP), (run, run.replace(" -I", "")),
                              (STEP, "        if: false\n" + STEP),
                              (STEP, STEP + "\n        continue-on-error: true"),
-                             ("    runs-on:", "    if: false\n    runs-on:")):
+                             ("    runs-on:", "    if: false\n    runs-on:"),
+                             *JOB_KEY_EDITS):
                 with self.subTest(path=path.name, new=new):
                     self.assertEqual(launches(parse(edited(text, old, new))), 0)
+        # A disabled or altered flagged step fails too.
+        run = FLAGGED_STEP.split("\n")[1]
+        text = read(ISOLATION)
+        for old, new in ((run + "\n", ""), (FLAGGED_STEP, "#" + FLAGGED_STEP),
+                         (run, run.replace(" --require-select", "")),
+                         (FLAGGED_STEP, "        if: ${{ false }}\n" + FLAGGED_STEP),
+                         (FLAGGED_STEP, FLAGGED_STEP + "\n        continue-on-error: true"),
+                         (FLAGGED_STEP, FLAGGED_STEP + "\n        timeout-minutes: 1"),
+                         (FLAGGED_STEP, FLAGGED_STEP + "\n        env:\n          PYTHONWARNINGS: ignore"),
+                         (FLAGGED_STEP, FLAGGED_STEP.replace("shell: bash", 'shell: "true {0}"')),
+                         ("    runs-on:", "    if: ${{ false }}\n    runs-on:"),
+                         *JOB_KEY_EDITS):
+            with self.subTest(flagged=True, new=new):
+                self.assertEqual(launches(parse(edited(text, old, new)), FLAGGED), 0)
 
     def test_launch_lines_outside_the_steps_fail(self):
         name = ("\n      - name: Check the portable text sync, release dry run and this workflow's triggers, "
