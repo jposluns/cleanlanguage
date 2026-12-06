@@ -3698,8 +3698,8 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
             'LinkedIn, and ORCID marks, which are their owners&rsquo; trademarks, used under their owners&rsquo; '
             'terms; and the project names that the logos carry and the projects&rsquo; domain names, the '
             'projects&rsquo; own names and marks, which ' 'CC' '0 1.0 does not license.</li>')
-    # The fonts section and the marks section of the page source, each its whole line, and the compact form of the
-    # fonts section that the earlier page carried.
+    # The fonts section and the marks section of the page source, each its whole line, and a compact form of the
+    # fonts section, which main's page never carried, that a flip puts in place of the fonts section.
     fonts = ('<p>The fonts <a href="{{base}}assets/baseline/fonts/newsreader-LICENSE.txt">Newsreader</a>, <a '
              'href="{{base}}assets/baseline/fonts/public-sans-LICENSE.txt">Public Sans</a>, <a '
              'href="{{base}}assets/baseline/fonts/jetbrains-mono-LICENSE.txt">JetBrains Mono</a> and <a '

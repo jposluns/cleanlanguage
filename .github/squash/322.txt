@@ -1,15 +1,20 @@
 Build the licence page from the owner's licence page library (#322)
 
+This change is a preview for the owner: it is not merged, and nothing
+from it goes live, before the owner reviews it.
+
 The licence page now follows the owner's licence page library in its
-page assembly and its opening section, and in its head as far as the
-site's metadata gate allows; it keeps the site's own markup and link
-rules in place of the library's render markup. Under the fixed title,
-Licence, it opens with the library's opening section: the owner's
-callout sentence, unchanged, and a new second line that names this
-project's licences and terms, which replaces the callout's earlier
-second sentence. Both lines are the library's text byte for byte,
-plain apostrophes included. Then come the library's sections for
-the shared site template, the fonts and the marks, and 1 licence
+page assembly and its opening section. Its head follows the library's
+neutral head in its title, its description and the name, url and
+description of its structured data, with the departures listed below,
+and the page keeps the site's own markup, link rules and chrome in
+place of the library's render markup and minimal chrome. Under the
+fixed title, Licence, it opens with the library's opening section:
+the owner's callout sentence, unchanged, and a new second line that
+names this project's licences and terms, which replaces the callout's
+earlier second sentence. Both lines are the library's text byte for
+byte, plain apostrophes included. Then come the library's sections
+for the shared site template, the fonts and the marks, and 1 licence
 section each for the Apache License 2.0 and the SIL Open Font License
 1.1, in their standard forms: the page measures 47 words outside the
 opening section, inside the library's cap of 80.
@@ -25,18 +30,21 @@ sentence against the installed template's notices and licence files.
 The project, AIQT Guardrails and Inter sections are withheld, as the
 library also requires. The owner has closed the library's
 known-conflict gate on the project grant with a resolution record
-that this repository does not hold, and the repository LICENSE is the
-Apache License 2.0 text. The project section still needs records
-that do not exist: a name register row for Inter, without which the
-Inter font files have no section and a project section would place
-them under the Apache License 2.0; a resolution record for the
-difference between the licence field of .aiqt/pin.toml and NOTICE.md,
-with a manifest source for AIQT Guardrails that passes the library's
-source and binding rules; and a machine-readable statement of the
-grant for the whole repository, which NOTICE.md gives only in prose.
-It also needs the records that the 5 rendered sections lack. Until
-the owner adds them, the page does not state the licence of Clean
-Language itself.
+that the library holds, which selects the Apache License 2.0 that the
+repository LICENSE states. Closing the gate removes that gate only.
+The project section still needs records that do not exist: a name
+register row for Inter, without which the Inter font files have no
+section and a project section would place them under the Apache
+License 2.0; a resolution record for the difference between the
+licence field of .aiqt/pin.toml and NOTICE.md, with a manifest source
+for AIQT Guardrails that passes the library's source and binding
+rules; and a machine-readable statement of the grant for the whole
+repository, which NOTICE.md gives only in prose. The owner has asked
+for the first 2 records to be drafted for review, and accepts a
+REUSE.toml in its own PR as the source of the third. The project
+section also needs the records that the 5 rendered sections lack.
+Until the owner adds them, the page does not state the licence of
+Clean Language itself.
 
 The page no longer carries what the library's page assembly leaves
 out: the earlier scope statement, the summary of the licence and the
@@ -46,11 +54,22 @@ label and the Next block with its repository link.
 In the head, the description is "Licence information for
 CleanLanguage.ai.", and tools/build-site.py gives the licence page's
 structured data only the members name, url, description and author,
-with no license member, no dates and no publisher;
-tools/check-page-metadata.py requires the author. The page's modified
-date is 2026-12-05 in site-src/site.json, the built page and the
-sitemap, and site/README.md describes the page as built to the
-owner's standard, no longer as a plain-language summary.
+with no license member, no dates and no publisher. The head departs
+from the library's neutral head in these ways. The structured data
+keeps author, and the head keeps the author tag and the 3 article
+tags, because tools/check-page-metadata.py requires them. It also
+keeps og:type, og:site_name, og:image, og:image:alt, twitter:card,
+twitter:image and twitter:image:alt, which that gate does not require
+and the library's head does not hold, and og:url, which mirrors the
+canonical URL but which the library's render contract does not list.
+These tags break the library's field order. The site's skip link,
+header, navigation, footer and status paragraph, and the icon,
+stylesheet and script elements in the head, stay in place of the
+library's minimal chrome, since the library holds no chrome record
+for this site. The page's modified date is 2026-12-05 in
+site-src/site.json, the built page and the sitemap, and
+site/README.md describes the page as built to the owner's standard,
+no longer as a plain-language summary.
 
 tools/licence-names-allowlist.tsv now claims the callout's new second
 line in the page source and in the built page.
@@ -63,12 +82,15 @@ and the pin of the new page, and refuses the withheld sections, the
 typographic apostrophe, the rail and the Next block. It makes 24
 flips, and each fails the case. Of main's 6 flips, 2 stay as they
 were, 3 now edit the new page text, and the 1 that shortened the
-summary goes with the summary. The 19 new flips each restore or
-alter 1 part of the new page, its generator or site.json: the title,
-the label, the rail, a paragraph before the callout, the typographic
+summary goes with the summary. The 19 new flips each add, alter or
+restore 1 part of the new page, its generator or site.json: main's
+title, label, rail and summary heading, main's Next block without its
+repository link, a paragraph before the callout, the typographic
 apostrophe in the callout and in the marks section, the order of the
-marks and fonts sections, the compact fonts and licence sections, the
-3 withheld sections, the summary's heading, the Next block, the
-license member, a date member, the description, the modified date and
-the scope link's path. No flip restores the publisher member or the
-published date, and the case does not read the sitemap.
+marks and fonts sections, a compact fonts section and the compact
+licence line, the 3 withheld sections, the license member, a date
+member, main's description, main's modified date and the scope link's
+path. Main's page never carried the compact fonts section, the
+compact licence line or the 3 withheld sections. No flip restores the
+publisher member or the published date, and the case does not read
+the sitemap.
