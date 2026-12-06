@@ -53,44 +53,47 @@ label and the Next block with its repository link.
 
 In the head, the description is "Licence information for
 CleanLanguage.ai.", and tools/build-site.py gives the licence page's
-structured data only the members name, url, description and author,
-with no license member, no dates and no publisher. The head departs
-from the library's neutral head in these ways. The structured data
-keeps author, and the head keeps the author tag and the 3 article
-tags, because tools/check-page-metadata.py requires them. It also
-keeps og:type, og:site_name, og:image, og:image:alt, twitter:card,
-twitter:image and twitter:image:alt, which that gate does not require
-and the library's head does not hold, and og:url, which mirrors the
-canonical URL but which the library's render contract does not list.
-These tags break the library's field order. The site's skip link,
-header, navigation, footer and status paragraph, and the icon,
-stylesheet and script elements in the head, stay in place of the
-library's minimal chrome, since the library holds no chrome record
-for this site. The page's modified date is 2026-12-05 in
-site-src/site.json, the built page and the sitemap, and
-site/README.md describes the page as built to the owner's standard,
-no longer as a plain-language summary.
+structured data only the members @context, @type, name, url,
+description and author, with no license member, no dates and no
+publisher. The head departs from the library's neutral head in these
+ways. The structured data keeps author, and the head keeps the author
+tag and the 3 article tags, because tools/check-page-metadata.py
+requires them. It also keeps og:type, og:site_name, og:image,
+og:image:alt, twitter:card, twitter:image and twitter:image:alt, which
+that gate does not require and the library's head does not hold, and
+og:url, which mirrors the canonical URL but which the library's render
+contract does not list. These tags break the library's field order.
+The site's skip link, header, navigation, footer and status paragraph,
+and the icon, stylesheet and script elements in the head, stay in
+place of the library's minimal chrome, since the library holds no
+chrome record for this site. The page's modified date is 2026-12-05 in
+site-src/site.json, the built page and the sitemap, and site/README.md
+describes the page as built to the owner's standard, no longer as a
+plain-language summary.
 
 tools/licence-names-allowlist.tsv now claims the callout's new second
 line in the page source and in the built page.
 
 In tools/test-build-site.py the licence page case requires the title
 and then the callout at the start of the main element's content, the
-library's sections in their order with nothing after them, the
-neutral description, the structured data members, the modified date
-and the pin of the new page, and refuses the withheld sections, the
+library's sections in their order with nothing after them, the neutral
+description, the structured data members, the modified date and the
+pin of the new page, and refuses the withheld sections, the
 typographic apostrophe, the rail and the Next block. It makes 24
 flips, and each fails the case. Of main's 6 flips, 2 stay as they
 were, 3 now edit the new page text, and the 1 that shortened the
-summary goes with the summary. The 19 new flips each add, alter or
-restore 1 part of the new page, its generator or site.json: main's
-title, label, rail and summary heading, main's Next block without its
-repository link, a paragraph before the callout, the typographic
-apostrophe in the callout and in the marks section, the order of the
-marks and fonts sections, a compact fonts section and the compact
-licence line, the 3 withheld sections, the license member, a date
-member, main's description, main's modified date and the scope link's
-path. Main's page never carried the compact fonts section, the
-compact licence line or the 3 withheld sections. No flip restores the
-publisher member or the published date, and the case does not read
-the sitemap.
+summary goes with the summary. The 19 new flips each make 1 change to
+the new page, its generator or site.json: main's title, label, rail
+and summary heading, main's Next block without its repository link, a
+paragraph before the callout, the typographic apostrophe in the
+callout and in the marks section, the order of the marks and fonts
+sections, a compact fonts section and the compact licence line, the 3
+withheld sections, the removal of the generator's filter for the
+licence page's structured data, dateModified added to that filter,
+main's description, main's modified date and the scope link's path.
+Main's page never carried the compact fonts section, the compact
+licence line or the 3 withheld sections. Removing the filter restores
+the license, datePublished, dateModified and publisher members
+together, and adding dateModified to it restores that member alone. No
+flip restores the publisher or datePublished member on its own, and
+the case does not read the sitemap.
