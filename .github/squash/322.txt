@@ -37,14 +37,15 @@ template's sentence, which excepts the parts its notice lists, could
 be read as leaving the logo artwork out of the Apache License 2.0,
 while item 3 of the template's notice offers the logo artwork under
 the Apache License 2.0 as artwork, to the extent that any rights exist
-in it. The sentence says so and links the logo files at the reviewed
-commit. The section 6 limit for the project names and the domain names
-stays in the marks section. The owner also asked for the scope link to
-name the commit the page is built from. A page cannot name its own
-commit, so the link names the commit that last changed
-.baseline/pin.toml, and it shows the same file the page is built from.
-The test suite does not check that, because a CI checkout may hold no
-history.
+in it. The sentence says so. The section 6 limit for the project names
+and the domain names stays in the marks section. The owner also asked
+for the scope link to name the commit the page is built from. A page
+cannot name its own commit, so the scope link names the commit that
+last changed .baseline/pin.toml, and the sentence's link to the logo
+files names the commit that last changed site/assets/baseline/logos,
+in place of a commit only this branch holds; each link shows the same
+files the page is built from. The test suite does not check that,
+because a CI checkout may hold no history.
 
 The headings, the withheld statement, the item 2 sentence and the
 section 6 limit are not library sentences. The page measures 173 words
@@ -132,7 +133,8 @@ line in the page source and in the built page.
 In tools/test-build-site.py the licence page case requires the title
 and then the callout at the start of the main element's content, the
 withheld statement directly after the callout, the headed licence
-sections, the logo artwork sentence among them, and the headed marks
+sections, the logo artwork sentence among them with its link at the
+commit that last changed the logo folder, and the headed marks
 section in their order with nothing after the names sentence, the
 scope link at the commit that last changed the pin file, the neutral
 description, the structured data members, the modified date and the

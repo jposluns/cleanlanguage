@@ -3573,8 +3573,11 @@ LICENCE_SCOPE = "https://github.com/jposluns/cleanlanguage/blob/5421fc8/.baselin
 # The library's logo artwork row, T4a, in the Apache License 2.0 section after the scope line: the template notice's
 # item 3 offers the logo artwork under the Apache License 2.0 to the extent that any rights exist in it, so the page
 # says so, and the template's sentence does not read as leaving the artwork out of the Apache grant. Its link to the
-# logo files targets site/assets/baseline/logos at the commit the owner reviewed, ac32795.
-LICENCE_ARTWORK = ('<p>The logo artwork in <a href="https://github.com/jposluns/cleanlanguage/tree/ac32795/site/'
+# logo files targets site/assets/baseline/logos at the commit that last changed that folder, 4fa2c92, so the link
+# shows the same logo files the page is built from, never at main or at a commit only this branch holds. As with
+# LICENCE_SCOPE, this case does not check that the linked commit is the one that last changed the folder, because a
+# CI checkout may hold no history; whoever changes site/assets/baseline/logos must move this link with it.
+LICENCE_ARTWORK = ('<p>The logo artwork in <a href="https://github.com/jposluns/cleanlanguage/tree/4fa2c92/site/'
                    'assets/baseline/logos" target="_blank" rel="noopener noreferrer">the logo files<span class="vh"> '
                    '(opens in a new tab)</span></a> is offered as artwork under Apache-2.0, to the extent that any '
                    'rights exist in it (<a href="/assets/baseline/NOTICE.md">the template notice</a>).</p>\n')
@@ -3616,7 +3619,7 @@ LICENCE_MODIFIED = '<meta property="article:modified_time" content="2026-12-06">
 # To update it: read the whole page, confirm that it carries the owner's licence page library sections in their order
 # and that each states only what the repository's notices state, replace the digest in the same commit as the change,
 # and name the update in the pull request description.
-LICENCE_PAGE_SHA256 = "482d82a3e01c02389194fcc45e6f3e0c54ae70f10427e661a1adac1e02eb1eab"
+LICENCE_PAGE_SHA256 = "4cf1e03463268f28baceeaae3b049c9cc48c2810cf74844ea4a4de3d2e7a50d7"
 # The terms the page must not hold: the shared site template's earlier terms, main's template item, the license member
 # of the structured data (the library's head carries no licence claim), the heading of the summary that the library
 # replaces (it restates no licence in its own words), the 3 withheld sections, the typographic apostrophe (the
@@ -3845,7 +3848,7 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
         ("the logo artwork sentence's qualification removed", "site-src/pages/license.html",
          ", to the extent that any rights exist in it", "", "the library's sections in their order"),
         ("the logo files link pointed at main", "site-src/pages/license.html",
-         "/cleanlanguage/tree/ac32795/site/assets/baseline/logos",
+         "/cleanlanguage/tree/4fa2c92/site/assets/baseline/logos",
          "/cleanlanguage/tree/main/site/assets/baseline/logos", "the library's sections in their order"),
     ]
     for name, relative, old, new, expected in [(None, None, None, None, None)] + flips:
