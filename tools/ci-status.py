@@ -87,9 +87,10 @@ workflow can name a job after one of the 4 display names in a form that the shap
 not read. The tool reads the check runs the API returns under its default filter, the latest
 runs, so whether such a job can take the place of a failed run of the real job in a reading
 depends on how the API selects the latest runs, which this tool does not control. Pointing
---repo at a repository whose triggers do not ask GitHub for a run of all 5 on each pull
-request and each push to main, such as one that filters a check by paths, would downgrade a
-legitimate green to pending. For the 4 GitHub Actions jobs, any conclusion other than success reads as a
+--repo at a repository that has no build from the pinned Cloudflare app, or whose triggers
+do not ask GitHub for a run of all 4 GitHub Actions jobs on each pull request and each push
+to main, such as one that filters a check by paths, would downgrade a legitimate green to
+pending. For the 4 GitHub Actions jobs, any conclusion other than success reads as a
 failure (exit 1), skipped and neutral included, because either can mean that the job's steps
 did not run; the statement of the shape check, named below, says why nothing in the workflow
 of such a job can skip it. For the Cloudflare build, skipped and neutral count as passed, as

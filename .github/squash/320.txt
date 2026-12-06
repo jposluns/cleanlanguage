@@ -54,9 +54,10 @@ The comment above wf_shape is now the one statement of the check:
   describes the runs of the 5 checks as unconditional, and nor does the
   comment above _actions_job, which said that the repository runs them
   on every pull request and every push to main. Its sentence on --repo
-  now names a repository whose triggers do not ask GitHub for a run of
-  all 5 on each pull request and each push to main, such as one that
-  filters a check by paths, so it keeps the case that "does not run
+  now names a repository that has no build from the pinned Cloudflare
+  app, or whose triggers do not ask GitHub for a run of all 4 GitHub
+  Actions jobs on each pull request and each push to main, such as one
+  that filters a check by paths, so it keeps the case that "does not run
   all 5 unconditionally" covered on main. Only that docstring
   and that comment of tools/ci-status.py change, and the message that
   the tool prints for a missing check stays as it is.
@@ -158,10 +159,12 @@ It also exits 1 when comment_lines keeps a carriage return on its
 line again, which fails the 2 cases for a run: | block with CRLF line
 ends.
 
-The suite exits 1 when the restatement check reads a workflow with the
-grep pattern of the revision before this one, which fails 21 cases,
-among them each valid form that comment_lines does not read and the
-CI status tests workflow with a quoted step name and a shell comment;
+The suite exits 1 when the restatement check reads a workflow with a
+grep pattern in place of comment_lines, counting a line where a phrase
+follows a # that starts the line or follows white space, which fails
+24 cases, among them each valid form that comment_lines does not read,
+the 2 cases for a run: | block with CRLF line ends and the CI status
+tests workflow with a quoted step name and a shell comment;
 when it reads every line of a workflow; when it reads nothing in a
 workflow; when docker:// gives way to docker, which fails the case
 for a comment that names Docker; and when block_of succeeds on an
