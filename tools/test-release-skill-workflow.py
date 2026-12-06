@@ -3098,10 +3098,16 @@ def fixture_notes(body: str) -> bytes:
 # so each rule of the format refuses at least 1 form on its own: the first
 # line (none, another version's, one after another line, one after a byte
 # order mark, and one ended by a carriage return), the line feed at the end
-# of every line, a line that is neither empty nor a bullet line, the single
-# space after the bullet marker, a bullet line with no letter, a bullet line
-# that names another version, a file with no bullet line, and bytes that are
-# not UTF-8, on the first line and after it. 2 forms break the first line and
+# of every line, a line that is neither empty nor a bullet line (among them
+# a hyphen with no space after it), the single space after the bullet
+# marker, a bullet line with no letter, a bullet line that names another
+# version, a file with no bullet line, and bytes that are not UTF-8, on the
+# first line and after it. The version number rule has 5 forms: another
+# version alone, after the version of the file, right after a letter, as a
+# longer number that starts with the version of the file, and as 4 numbers
+# that start with it, so a rule that reads only the first version number,
+# needs a word boundary, compares by prefix or reads 3 numbers only fails a
+# form; the reason names the whole number. 2 forms break the first line and
 # also a later line, so the reason must name line 1, the first line that
 # breaks a rule.
 NOTES_REFUSED_TEXTS = (
@@ -3131,6 +3137,8 @@ NOTES_REFUSED_TEXTS = (
      "line 3 is neither empty nor a bullet line"),
     ("an HTML comment line", fixture_notes("<!-- - Updated the skill. -->\n"),
      "line 2 is neither empty nor a bullet line"),
+    ("a hyphen with no space after it", fixture_notes("-Updated the skill.\n"),
+     "line 2 is neither empty nor a bullet line"),
     ("2 spaces after the bullet marker", fixture_notes("-  Updated the skill.\n"),
      "line 2 has more than 1 space after its bullet marker"),
     ("a bullet marker alone", fixture_notes("- \n"), "line 2 is a bullet line with no letter"),
@@ -3138,6 +3146,14 @@ NOTES_REFUSED_TEXTS = (
      "line 3 is a bullet line with no letter"),
     ("a bullet line that names another version", fixture_notes("- Updated the skill.\n- Release 1.0.14.\n"),
      "line 3 names version 1.0.14, but the file holds the notes of version 1.0.15"),
+    ("another version after the version of the file", fixture_notes("- Version 1.0.15 replaces 1.0.14.\n"),
+     "line 2 names version 1.0.14, but the file holds the notes of version 1.0.15"),
+    ("another version right after a letter", fixture_notes("- See v1.0.14 for details.\n"),
+     "line 2 names version 1.0.14, but the file holds the notes of version 1.0.15"),
+    ("a longer version that starts with the version of the file", fixture_notes("- Built from 1.0.150.\n"),
+     "line 2 names version 1.0.150, but the file holds the notes of version 1.0.15"),
+    ("a version of 4 numbers that starts with the version of the file", fixture_notes("- Built from 1.0.15.1.\n"),
+     "line 2 names version 1.0.15.1, but the file holds the notes of version 1.0.15"),
     ("a bullet line of Hangul fillers", fixture_notes("- ㅤﾠᅟᅠ\n"),
      "line 2 holds 'ㅤ' (U+3164)"),
     ("not UTF-8 after the version line", fixture_notes("- Updated the skill.\n- Fixed ") + b"\xff\n",
@@ -3182,7 +3198,9 @@ NOTES_REFUSED_CHARACTERS = (
 NOTES_TEXT_CHARACTERS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,;'\"()-/?!%+")
 
 # The contents that the checker accepts: the version line, then empty lines
-# and bullet lines of the format.
+# and bullet lines of the format, among them a bullet line that names the
+# version of the file twice and one with a number of 2 parts, which is not a
+# version number.
 NOTES_ACCEPTED_TEXTS = (
     ("a line of notes", NOTES_TEXT),
     ("2 bullet lines with an empty line between", notes_text("1.0.15", "- Fixed 2 links.\n\n- Updated the guide.\n")),
@@ -3190,6 +3208,8 @@ NOTES_ACCEPTED_TEXTS = (
     ("every punctuation mark of the format",
      notes_text("1.0.15", "- Version 1.0.15 updated 4 guides (QA, examples); 100% new? Yes! A/B +1 \"it's\".\n")),
     ("the version of the file after a word", notes_text("1.0.15", "- Version 1.0.15\n")),
+    ("the version of the file twice", notes_text("1.0.15", "- Version 1.0.15 sets the skill to 1.0.15.\n")),
+    ("a number of 2 parts", notes_text("1.0.15", "- Fixed section 4.2 of the guide.\n")),
     ("a bullet line whose letters are all capitals", notes_text("1.0.15", "- QA\n")),
     ("a list marker at the start of the text", notes_text("1.0.15", "- - Fixed 2 links.\n")),
 )

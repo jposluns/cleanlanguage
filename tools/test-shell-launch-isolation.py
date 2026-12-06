@@ -424,8 +424,8 @@ EXCEPTIONS = (
      ),
      (),
      'names the extractor, the client, the release notes checker or the files a for loop copies with cp, as an '
-     'expected message, a loop word, '
-     'an operand of cp, rm, mv, grep or a redirection, or a grep pattern; no .py token on the line is a launch'),
+     'expected message, a loop word, an operand of cp, rm, mv, grep or a redirection, or a grep pattern; no .py '
+     'token on the line is a launch'),
     ('tools/test-portable-text-release-date.sh',
      literal(
          'python3 -I - "${work}/tools/skill-release-date.py" "$1" "$2" <<"PYBREAK"',

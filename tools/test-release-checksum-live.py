@@ -5,40 +5,41 @@ The gate must not pass unconditionally when the release the verify page names
 is not published. It passes on a 404 only in the pre-tag window: the site
 names the current skill version and carries the not-yet-published note, and
 the tag does not exist yet; a checksum shown as published there fails. Even
-then the Released line is checked with no further network call, so
-a malformed line exits 3 and a line missing above the baseline fails. A
-mismatched unreleased version fails, a tag with no published release is
-unverifiable, and the published-release comparison and the transient-error
-handling are preserved. The page a version bump builds from the zero
-placeholder, which says that the checksum appears after the version is
-published, once a separate site update adds it, passes in the pre-tag window
-and fails as drift once the release is published and the gate can download
-and read its zip and .sha256, with a well-formed manifest that the zip
-hashes to; a page in neither state exits 3, with 1 case for each part of the
-rule that holds the page to the download block tools/build-site.py renders
-for it, including markup that a browser shows the same way, comments, hidden
-elements and the earlier note outside the block, and that rule is pinned to
-the copy that check-release-links.py carries. The page must also be the generator's whole render for the version
-and checksum it shows: elsewhere the fixture page stands in for that render,
-and WholePageTest runs the real generator on a copy of its inputs, on each
-page form that its cases list. Once the release SKILL.md names is published, its
-Released line (item 26) must name the UTC day of the release published_at
-record, checked for the release SKILL.md names whatever version the site
-names, and that release must be immutable; an unpublished release SKILL.md
-names counts as not yet published only when its tag is confirmed absent, and an
-undated release at or below the baseline makes no network call for the date
-check. A date failure never hides checksum drift: both are reported and the
-more severe code wins. A release state that cannot be verified never hides the
-Released line check, and an unreadable verify page or downloaded asset is
-reported as such, never read as drift. The gate runs the extractor as a separate python3 -I
-child for each call, reads only a bounded part of what the child prints, and
-accepts only one JSON reply that matches the contract. The network reads of that record are replaced
-by injected fixtures. These tests pin all of that offline: the
-fixtures
-patch the module's file paths and network readers, so no gh CLI and no
-network access are needed. The CI workflow invokes this file before the gate
-itself runs against the real pages, so the regression proof runs even when
-the network gate cannot.
+then the Released line is checked with no further network call, so a malformed
+line exits 3 and a line missing above the baseline fails. A mismatched
+unreleased version fails, a tag with no published release is unverifiable, and
+the published-release comparison and the transient-error handling are
+preserved. The page a version bump builds from the zero placeholder, which
+says that the checksum appears after the version is published, once a separate
+site update adds it, passes in the pre-tag window and fails as drift once the
+release is published and the gate can download and read its zip and .sha256,
+with a well-formed manifest that the zip hashes to; a page in neither state
+exits 3, with 1 case for each part of the rule that holds the page to the
+download block tools/build-site.py renders for it, including markup that a
+browser shows the same way, comments, hidden elements, the earlier note
+outside the block and either note in a decoded attribute value, and that rule
+is pinned to the copy that check-release-links.py carries. The page must also
+be the generator's whole render for the version and checksum it shows:
+elsewhere the fixture page stands in for that render, and WholePageTest runs
+the real generator on a copy of its inputs, on each page form that its cases
+list and on a page source that carries the earlier note in an attribute. Once
+the release SKILL.md names is published, its Released line (item 26) must name
+the UTC day of the release published_at record, checked for the release
+SKILL.md names whatever version the site names, and that release must be
+immutable; an unpublished release SKILL.md names counts as not yet published
+only when its tag is confirmed absent, and an undated release at or below the
+baseline makes no network call for the date check. A date failure never hides
+checksum drift: both are reported and the more severe code wins. A release
+state that cannot be verified never hides the Released line check, and an
+unreadable verify page or downloaded asset is reported as such, never read as
+drift. The gate runs the extractor as a separate python3 -I child for each
+call, reads only a bounded part of what the child prints, and accepts only one
+JSON reply that matches the contract. The network reads of that record are
+replaced by injected fixtures. These tests pin all of that offline: the
+fixtures patch the module's file paths and network readers, so no gh CLI and
+no network access are needed. The CI workflow invokes this file before the
+gate itself runs against the real pages, so the regression proof runs even
+when the network gate cannot.
 """
 
 from __future__ import annotations
@@ -1286,7 +1287,8 @@ class ConditionalPassTest(unittest.TestCase):
         gate.gh = self.fake_download
         code, out, err = self.main_reports()
         self.assertEqual(code, 1, (out, err))
-        self.assertIn(f"  - the verify page says the checksum for version {CURRENT} is not yet published\n", out)
+        self.assertIn(f"  - the verify page says the checksum for version {CURRENT} appears after that version is "
+                      "published, once a separate site update adds it\n", out)
         self.assertIn(f"  - the published cleanlanguage-{CURRENT}.zip is {ZIP_SUM}\n", out)
 
     def test_a_page_in_neither_state_exits_3(self):
@@ -1350,6 +1352,19 @@ class ConditionalPassTest(unittest.TestCase):
              mixed + noted),
             ("the earlier note split by markup in a comment",
              outside(pending, "<!-- It appears <b>here</b> once that\nversion is published. -->\n"), mixed + noted),
+            # In an attribute value, decoded: a character reference in the value hides the sentence from the page
+            # as written, and no attribute value is part of the text.
+            ("the earlier note in an aria-label with a character reference",
+             outside(pending, '<h2 aria-label="It appears h&#101;re once that version is published.">Check</h2>\n'),
+             mixed + noted),
+            ("the earlier note in a title with a character reference",
+             outside(pending, '<p title="It &#x61;ppears here once that version is published.">x</p>\n'), mixed + noted),
+            ("the earlier note in an attribute in a comment",
+             outside(pending, '<!-- <i title="It appears h&#101;re once that version is published."></i> -->\n'),
+             mixed + noted),
+            ("the note in an aria-label with a character reference",
+             outside(pending, '<h2 aria-label="It appears h&#101;re after that version is published, once a separate '
+                              'site update adds it.">Check</h2>\n'), mixed + noted),
             ("the note only in a comment", pending.replace(note.strip(), f"<!-- {note.strip()} -->"),
              mixed + block + " (found 0)"),
             ("the block hidden", pending[:start] + "<div hidden>" + pending[start:end] + "</div>" + pending[end:],
@@ -1422,6 +1437,9 @@ class ConditionalPassTest(unittest.TestCase):
              "carries the not-yet-published note outside the download block"),
             ("the earlier note after the block",
              outside(page, f"<p>The checksum for version {CURRENT} appears here once that version is published.</p>"),
+             "carries the not-yet-published note outside the download block"),
+            ("the earlier note in an aria-label after the block",
+             outside(page, '<h2 aria-label="It appears h&#101;re once that version is published.">Check</h2>'),
              "carries the not-yet-published note outside the download block"),
             ("the whole block hidden", page[:start] + "<div hidden>" + page[start:end] + "</div>" + page[end:], placed),
             ("the whole block in a comment", page[:start] + "<!--" + page[start:end] + "-->" + page[end:], placed),
@@ -5142,6 +5160,28 @@ class WholePageTest(unittest.TestCase):
                     self.assertEqual(code, 3, output)
                     self.assertIn(report, output)
             self.page.write_text(page, encoding="utf-8")
+
+    def test_the_earlier_note_in_a_regenerated_attribute_exits_3(self):
+        # The earlier note in an aria-label of a heading, written in the page source with a decimal and then a
+        # hexadecimal character reference and regenerated: the page is the render, and only the rule's reading of
+        # decoded attribute values refuses it, in either state, before any release is read. A page source carries no
+        # title attribute (SOURCE_ATTRIBUTES of tools/build-site.py).
+        source = self.root / "site-src/pages/verify.html"
+        original = source.read_text(encoding="utf-8")
+        heading = '<h2 id="checksum">'
+        self.assertEqual(original.count(heading), 1)
+        for attribute in ('aria-label="It appears h&#101;re once that version is published."',
+                          'aria-label="It &#x61;ppears here once that version is published."'):
+            source.write_text(original.replace(heading, f'<h2 id="checksum" {attribute}>'), encoding="utf-8")
+            for checksum, state in (("0" * 64, "placeholder"), (self.SUM, "published")):
+                with self.subTest(f"{attribute}, {state}"):
+                    page = self.publish(checksum)
+                    self.assertIn(attribute, page)
+                    code, output = self.gate_run()
+                    self.assertEqual(code, 3, output)
+                    self.assertIn("carries the not-yet-published note outside the download block", output)
+                    self.assertNotIn("is not the page tools/build-site.py renders", output)
+        source.write_text(original, encoding="utf-8")
 
     def test_a_staged_draft_names_promotion_as_the_remedy(self):
         # With a draft staged under /draft/ and one nav label changed, tools/build-site.py

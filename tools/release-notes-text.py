@@ -6,11 +6,12 @@ names the version of the file, then bullet lines of plain text, each with at
 least 1 letter, from a closed set of characters that holds none of the
 characters that start Markdown or HTML markup able to hide text, and with
 no version number other than the version of the file. What the notes say,
-and whether they describe this release, is checked by human review of the
-notes with the version bump, not by this tool. The rule on version numbers
-reads only their shape, 3 or more numbers joined by dots: it refuses a
-bullet line such as ``- Release 1.0.15.`` in the notes of 1.0.16, and it
-does not judge what any other words mean.
+and whether they describe this release, is checked by human review, in the
+reviewed pull request that adds the notes and in the maintainer's merge of
+it, not by this tool. The rule on version numbers reads only their shape, 3
+or more numbers joined by dots: it refuses a bullet line such as
+``- Release 1.0.15.`` in the notes of 1.0.16, and it does not judge what any
+other words mean.
 
 The release workflow passes ``release-notes/<version>.md`` to the create call
 with ``--notes-file``, and GitHub renders it as Markdown on the release page.

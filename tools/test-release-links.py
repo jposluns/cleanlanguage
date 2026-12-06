@@ -442,6 +442,21 @@ class ReleaseSourceTest(unittest.TestCase):
              "carries the not-yet-published note outside the download block"),
             ("the earlier note in a comment", "<!-- It appears here once that version is published. -->",
              "carries the not-yet-published note outside the download block"),
+            # In an attribute value, decoded: a character reference in the value hides the sentence from the page
+            # as written, and no attribute value is part of the text.
+            ("the earlier note in an aria-label with a character reference",
+             '<h2 aria-label="It appears h&#101;re once that version is published.">Check</h2>',
+             "carries the not-yet-published note outside the download block"),
+            ("the earlier note in a title with a character reference",
+             '<p title="It &#x61;ppears here once that version is published.">x</p>',
+             "carries the not-yet-published note outside the download block"),
+            ("the earlier note in an attribute in a comment",
+             '<!-- <i title="It appears h&#101;re once that version is published."></i> -->',
+             "carries the not-yet-published note outside the download block"),
+            ("the note in an aria-label with a character reference",
+             '<h2 aria-label="It appears h&#101;re after that version is published, once a separate site update adds '
+             'it.">Check</h2>',
+             "carries the not-yet-published note outside the download block"),
         ):
             with self.subTest(label):
                 code, output = self.pending(outside(PENDING.format(v="1.0.14"), extra))
@@ -529,6 +544,9 @@ class ReleaseSourceTest(unittest.TestCase):
             ("the earlier note after the block",
              outside(page, "<p>The checksum for version 1.0.14 appears here once that version is published.</p>"),
              "carries the not-yet-published note outside the download block"),
+            ("the earlier note in an aria-label after the block",
+             outside(page, '<h2 aria-label="It appears h&#101;re once that version is published.">Check</h2>'),
+             "carries the not-yet-published note outside the download block"),
         ):
             with self.subTest(label):
                 self.assertNotEqual(changed, page)
@@ -568,8 +586,9 @@ class ReleaseSourceTest(unittest.TestCase):
                 self.write(gate.VERIFY_PAGE, page)
                 code, output = self.run_gate()
                 self.assertEqual(code, 1, output)
-                self.assertIn("site/verify/index.html says the checksum is not yet published, but "
-                              "site-src/release.json holds a published checksum", output)
+                self.assertIn("site/verify/index.html says the checksum appears after that version is published, once a "
+                              "separate site update adds it, but site-src/release.json holds a published checksum",
+                              output)
 
     def test_missing_install_page_fails_closed(self):
         gate.INSTALL_PAGE.unlink()
@@ -1889,6 +1908,29 @@ class WholePageTest(unittest.TestCase):
                     self.assertIn("site/verify/index.html is not the page tools/build-site.py renders for it from the "
                                   f"committed sources, while site-src/release.json {state} (first at line ", output)
             self.page.write_text(page, encoding="utf-8")
+
+    def test_the_earlier_note_in_a_regenerated_attribute_fails(self):
+        # The earlier note in an aria-label of a heading, written in the page source with a decimal and then a
+        # hexadecimal character reference and regenerated: the page is the render, and only the rule's reading of
+        # decoded attribute values refuses it, in either state. A page source carries no title attribute
+        # (SOURCE_ATTRIBUTES of tools/build-site.py).
+        source = self.root / "site-src/pages/verify.html"
+        original = source.read_text(encoding="utf-8")
+        heading = '<h2 id="checksum">'
+        self.assertEqual(original.count(heading), 1)
+        for attribute in ('aria-label="It appears h&#101;re once that version is published."',
+                          'aria-label="It &#x61;ppears here once that version is published."'):
+            source.write_text(original.replace(heading, f'<h2 id="checksum" {attribute}>'), encoding="utf-8")
+            for checksum, state in ((ZEROS, "holds the zero placeholder"), (SUM, "holds a published checksum")):
+                with self.subTest(f"{attribute}, {state}"):
+                    page = self.publish(checksum)
+                    self.assertIn(attribute, page)
+                    code, output = self.gate_run()
+                    self.assertEqual(code, 1, output)
+                    self.assertIn("site/verify/index.html carries the not-yet-published note outside the download "
+                                  f"block, but site-src/release.json {state}", output)
+                    self.assertNotIn("is not the page tools/build-site.py renders", output)
+        source.write_text(original, encoding="utf-8")
 
     def test_a_staged_draft_names_promotion_as_the_remedy(self):
         # With a draft staged under /draft/ and one nav label changed, tools/build-site.py
