@@ -98,140 +98,22 @@ already holds a guess of the address confirm the guess; it does not reveal the a
 suite holds a path name back only from its own output, and the scan cannot keep a name out of
 the output of Git or any other tool.
 
-Run as a script, as CI and tools/run_all_checks.sh run it, the suite prints each failed case or
-subtest through its own runner. For the whole run, the runner points file descriptors 1 and 2 at
-a private temporary file, and unittest buffers sys.stdout and sys.stderr for each case; what
-reaches those descriptors while they are held, or those buffers, stays in the file or the
-buffer, and the record of a failed case that wrote there gains the sha256 of what it wrote. What
-a red run prints is stated here as it is observed, not as it is meant:
-test_each_route_prints_only_what_the_section_states runs the case of PlantedFailure named in
-brackets for each of these 20 routes as CI runs the suite, in a child process, with a planted
-text that is a path inside a temporary folder and ends in an address, sorts each line of its
-standard error and of its standard output that is not blank into a kind, and does not hold when
-the kinds that it sees for a route differ from those stated for it here. The frame is the mark
-of the outcome of the case, F or E; rules of equals signs or hyphens; the count of cases run and
-the time that they took; and the outcome line, FAILED and the count of failures or errors. Each
-route, and the kinds of item that reach each stream:
-
-- a bare assert statement (test_an_assert_statement). Standard error: the frame; the category of
-  the failure and the id of the case; a fixed phrase and the name of the type of the exception,
-  which builtins holds. Standard output: nothing.
-- an AssertionError that the case raises (test_an_assertion_error_raised). Standard error: the
-  frame; the category of the failure and the id of the case; a fixed phrase and the name of the
-  type of the exception, which builtins holds. Standard output: nothing.
-- assertEqual() of unittest (test_an_assert_equal). Standard error: the frame; the category of
-  the failure and the id of the case; a fixed phrase and the name of the type of the exception,
-  which builtins holds. Standard output: nothing.
-- an uncaught exception of a library call that reads the planted text as a path
-  (test_an_uncaught_exception_of_a_library_call). Standard error: the frame; the category of the
-  failure and the id of the case; a fixed phrase and the name of the type of the exception,
-  which builtins holds. Standard output: nothing.
-- a raw subTest() of unittest whose parameters hold an integer, a truth value, None, and the
-  planted text (test_a_failing_subtest). Standard error: the frame; the category of the failure
-  and the id of the case, with each parameter of its subtest shown as it is where it is an
-  integer, a truth value, or None, and as its sha256 where it is a text; a fixed phrase and the
-  name of the type of the exception, which builtins holds. Standard output: nothing.
-- an error in setUp() (test_an_error_in_set_up). Standard error: the frame; the category of the
-  failure and the id of the case; a fixed phrase and the name of the type of the exception,
-  which builtins holds. Standard output: nothing.
-- a failing verify() call that compares the planted text
-  (test_a_failing_verify_that_compares_a_value). Standard error: the frame; the category of the
-  failure and the id of the case; the words that the case gave verify(), a literal of the source
-  that is printable ASCII and gives no candidate; the sha256 of the value that verify()
-  compared. Standard output: nothing.
-- a report given lines that no producer returned
-  (test_a_report_given_lines_that_no_producer_returned). Standard error: the frame; the category
-  of the failure and the id of the case; the count line of the report; a fixed phrase and the
-  sha256 of each line of the words of verify() that is no literal and that no producer returned.
-  Standard output: nothing.
-- a report of the scan of a repository whose file holds the planted text
-  (test_a_report_of_the_scan). Standard error: the frame; the category of the failure and the id
-  of the case; the count line of the report; each line that the scan returned, which names a
-  path inside the scanned repository, a line number, and the digest of a hit. Standard output:
-  nothing.
-- a report of the drift check of mirrors whose section holds the planted text
-  (test_a_report_of_the_drift_check). Standard error: the frame; the category of the failure and
-  the id of the case; the count line of the report; each line that the drift check returned,
-  which names the repository-relative path of a mirror and digests. Standard output: nothing.
-- words of verify() that are no literal (test_words_that_are_no_literal). Standard error: the
-  frame; the category of the failure and the id of the case; a fixed phrase and the sha256 of
-  each line of the words of verify() that is no literal and that no producer returned. Standard
-  output: nothing.
-- words of verify() that adjacent literals assemble into an address
-  (test_words_assembled_from_adjacent_literals). Standard error: the frame; the category of the
-  failure and the id of the case; a fixed phrase and the sha256 of each line of the words of
-  verify() that is no literal and that no producer returned. Standard output: nothing.
-- output that the case writes to sys.stdout and sys.stderr while unittest buffers them
-  (test_output_that_a_failing_case_writes). Standard error: the frame; the category of the
-  failure and the id of the case; the words that the case gave verify(), a literal of the source
-  that is printable ASCII and gives no candidate; the sha256 of what the case wrote, held back.
-  Standard output: nothing.
-- a write to file descriptor 1 (test_a_write_to_file_descriptor_1). Standard error: the frame;
-  the category of the failure and the id of the case; the words that the case gave verify(), a
-  literal of the source that is printable ASCII and gives no candidate; the sha256 of what the
-  case wrote, held back. Standard output: nothing.
-- a write to file descriptor 2 (test_a_write_to_file_descriptor_2). Standard error: the frame;
-  the category of the failure and the id of the case; the words that the case gave verify(), a
-  literal of the source that is printable ASCII and gives no candidate; the sha256 of what the
-  case wrote, held back. Standard output: nothing.
-- output of a child process that inherits descriptors 1 and 2 (test_output_of_a_child_process).
-  Standard error: the frame; the category of the failure and the id of the case; the words that
-  the case gave verify(), a literal of the source that is printable ASCII and gives no
-  candidate; the sha256 of what the case wrote, held back. Standard output: nothing.
-- a print to the 2 streams that Python started with
-  (test_a_print_to_the_streams_that_python_started_with). Standard error: the frame; the
-  category of the failure and the id of the case; the words that the case gave verify(), a
-  literal of the source that is printable ASCII and gives no candidate; the sha256 of what the
-  case wrote, held back. Standard output: nothing.
-- an exception of a type that builtins does not hold
-  (test_an_exception_of_a_type_that_builtins_does_not_hold). Standard error: the frame; the
-  category of the failure and the id of the case; a fixed phrase that says that builtins does
-  not hold the type of the exception. Standard output: nothing.
-- a KeyboardInterrupt that escapes the runner (test_an_exception_that_escapes_the_runner).
-  Standard error: 1 fixed line with the name of the type of the exception that escaped the run.
-  Standard output: nothing.
-- writes to sys.stdout and sys.stderr after the case binds them to streams on 2 descriptors that
-  it inherited from the process that started the suite, open on its output from before the hold
-  (test_writes_to_streams_bound_from_before_the_hold). Standard error: the frame; the category
-  of the failure and the id of the case; the words that the case gave verify(), a literal of the
-  source that is printable ASCII and gives no candidate; a line of other text; the planted text,
-  a path inside a temporary folder that ends in an address. Standard output: a line of other
-  text; the planted text, a path inside a temporary folder that ends in an address.
-
-Of these routes, by the case that runs each, other text reaches the output only through
-test_writes_to_streams_bound_from_before_the_hold, the planted text only through
-test_writes_to_streams_bound_from_before_the_hold, and the path of the checkout through none.
-
-Routes that bypass the hold lie outside what the runner holds back, and what they write reaches
-the output as it is written, a traceback, the message of an exception, a checkout path, a
-temporary folder path, or an address that such a path holds included; of them, only the last
-route above, which binds sys.stdout and sys.stderr to such streams, is observed. Each is a way
-that a byte can reach the output that descriptors 1 and 2 name, or the terminal, other than
-through those 2 descriptors while they are held or the buffers of unittest: text written before
-the runner holds the descriptors, as the interpreter starts, while the suite loads, or while
-unittest reads its arguments and loads the cases, such as a traceback of an error at import or a
-usage message; text written after the runner points them back, by any code, such as a thread
-that a case started, a finalizer, a function run at exit, or a warning at interpreter exit, and
-text that a case left in a buffer that the runner does not flush, such as a stream that the case
-opened on descriptor 1 or 2 or the output buffer of the C library, which reaches the output when
-it is flushed after that; a case that writes to the output other than through descriptors 1 and
-2, itself or through a child process that it starts: through a descriptor or a stream open on
-that output from before the hold, such as 1 that code opened at import, 1 inherited from the
-process that started the suite, descriptor 0 where it is open for writing on the terminal, the
-copies of descriptors 1 and 2 that the runner keeps, or the stream that the runner prints
-through, each of which the case can also bind to sys.stdout or sys.stderr, or through a file
-that it opens by name, such as /dev/tty or a path under /proc that names a descriptor of another
-process; a process that holds that output from before the hold, such as a child process that
-code started at import, which writes to it whenever it writes; a case that undoes the hold, by
-pointing descriptor 1 or 2 elsewhere, or that changes what the runner prints, by changing the
-runner, its result, or what record_lines() reads, such as PRODUCED; and a run that does not go
-through the runner: through another runner, such as python3 -m unittest, or with --check or
---write, where what a case of GeneratedSection that --check runs writes, and a traceback of an
-error, are printed as Python prints them. There a traceback or a message can hold a checkout
-path or a temporary folder path, and an address that such a path holds. A crash of the
-interpreter while the descriptors are held prints none of what the run wrote, since the held
-file goes with the process. A label that leaked into the history of an older pull request and
-was removed later is held for the maintainer and is out of scope for the rule's enforcement.
+Run as a script, as CI and tools/run_all_checks.sh run it, the suite prints through unittest.
+Every failure line that the suite composes from repository data, the content of a stored blob,
+the stored target text of a symbolic link, the text of a mirror, the name of a tracked path, or
+a reply of Git, holds only a repository-relative path that the scan passed, a line number, a
+count, a sha256 digest, or a fixed category, with every control character escaped, and a subtest
+over such data is named by a number, a fixed word, or a digest. Output that the suite does not
+compose is not filtered: unittest prints a traceback for each failure, which holds the absolute
+path of the suite in the checkout, a case that writes prints as it writes, and the interpreter,
+the framework, a tool, or a crash prints as it does. Unfiltered output holds a worker identifier
+only where an environment path, such as the checkout or a temporary folder, or a value that a
+case hands the framework holds one: each address that a fixture of this suite assembles is at a
+reserved documentation domain, at the maintainer's own domain, or made of placeholder words that
+name no worker, and a hosted CI checkout path names no account. A local run can print a local
+path that holds more; the rule binds public and potentially public surfaces, and a local
+terminal is neither. A label that leaked into the history of an older pull request and was
+removed later is held for the maintainer and is out of scope for the rule's enforcement.
 
 Accepted false failures, each pinned by the case or cases named in brackets after it:
 

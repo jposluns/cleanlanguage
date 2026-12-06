@@ -94,59 +94,17 @@ control character of a path name reaches the CI log. On a red run, the tree case
 failure in full, 1 to a line after a count, and never through a list comparison, which unittest
 shortens when it is long, so no failure is dropped from the CI log.
 
-Output of a red run. Run as a script, as CI and tools/run_all_checks.sh run it, the suite gives
-unittest.main() its own runner, RedactingRunner, whose result, RedactedResult, decides at the
-point of output what a failure prints, whatever raised it. For each failed case or subtest it
-prints only the name of the case, each parameter of a subtest that is an int, a bool, or None,
-the category FAIL or ERROR, and the lines that record_lines() gives: for a failure of verify(),
-its words where they are a literal that this source gives verify() and, as ast decodes it, is
-printable ASCII that gives no candidate, each line that scan(), drift(), or docstring_drift()
-returned in the run, the count line of a report, and the sha256 of each other line and of each
-value compared; for any other exception, a bare assert statement, an AssertionError however
-raised, an assertion method of unittest, or an error of a library call among them, a fixed
-phrase and the name of its type where builtins holds that type. It never prints a traceback, the
-message of an exception, or a value that a case compared. It buffers sys.stdout and sys.stderr
-for each case, and for the whole run it points file descriptors 1 and 2 at a private temporary
-file and prints through a copy of the descriptor of its own stream, so what a case, a fixture, a
-child process that inherits the descriptors, a finalizer, or a warning writes during the run to
-those 2 descriptors while they are held, or to the buffers of unittest, is not printed; the
-record of a failed case that wrote there gains 1 line with the sha256 of that output. A write to
-sys.stdout or sys.stderr after a case binds either to another stream does not reach those
-buffers, and is printed where that stream leads. The generated section below states, for each
-case of PlantedFailure, the kinds of item that its red run prints on each stream, and
-test_each_route_prints_only_what_the_section_states runs each of them and compares what it
-sees. An exception that escapes the run, such as a KeyboardInterrupt, which unittest
-does not catch, prints 1 fixed line, with the name of its type where builtins holds that type,
-and makes the process exit with status 1. Each subtest is named through named_subtest(), which
-names a text as label() gives it, but the runner prints a text parameter only as its sha256.
-What this does not cover, found by following each way that a byte can reach the output that
-descriptors 1 and 2 name, or the terminal, other than through those 2 descriptors while run()
-holds them: by time, before the hold and after it; during the hold, by what a byte is written
-to, another descriptor or stream open on that output, a file opened by name, another process,
-or the runner's own printing; and by runs that do not go through run(). Text written before
-run() holds the descriptors, as the interpreter starts, while the suite loads, or while
-unittest.main() reads its arguments and loads the cases, such as a traceback of an error at
-import or a usage message. Text written after run() points them back, by any code, such as a
-thread that a case started, a finalizer, a function that atexit runs, or a warning at
-interpreter exit, and text that a case left in a buffer that run() does not flush, such as a
-stream that the case opened on descriptor 1 or 2 or the output buffer of the C library, which
-reaches the output when it is flushed after that. A case that writes to the output other than
-through descriptors 1 and 2, itself or through a child process that it starts: through a
-descriptor or a stream open on that output from before the hold, such as 1 that code opened at
-import, 1 inherited from the process that started the suite, descriptor 0 where it is open for
-writing on the terminal, the copies of descriptors 1 and 2 that the runner keeps, or the stream
-that the runner prints through, each of which the case can also bind to sys.stdout or
-sys.stderr, or through a file that it opens by name, such as /dev/tty or a
-path under /proc that names a descriptor of another process. A process that holds that output
-from before the hold, such as a child process that code started at import, which writes to it
-whenever it writes. A case that undoes the hold, by pointing descriptor 1 or 2 elsewhere, or
-that changes what the runner prints, by changing RedactingRunner, RedactedResult, or what
-record_lines() reads, such as PRODUCED or VERIFY_WORDS. And a run that does not go through
-run(): through another runner, such as python3 -m unittest or an in-process
-unittest.TestResult, which prints or holds tracebacks and messages as unittest does, or with
---check or --write, where what a case of GeneratedSection that --check runs writes, and a
-traceback of an error, are printed as Python prints them. A crash of the interpreter during the
-run prints none of what the run wrote, since the held file goes with the process.
+Output of a red run. Run as a script, as CI and tools/run_all_checks.sh run it, the suite runs
+through unittest.main() and its stock runner, which prints a traceback and the message of each
+failure. So the suite redacts where it composes failure text from repository data: scan() and
+tree_report(), drift(), docstring_drift(), and mirror_report() each name a path, a line number,
+a count, a digest, or a fixed category, never the text of a file, of a hit, or of the section.
+No case hands unittest repository text as a compared value, a message, or a subtest parameter:
+a case asserts through assertTrue() with fixed words, fails with a report of tree_report() or
+mirror_report(), or compares digests, and names each subtest through named_subtest(), which
+names a text as label() gives it. The generated section below states the residual, the output
+that the suite does not compose; RedRunOutput runs planted cases as CI runs the suite and checks
+that what they compose holds no planted text.
 
 It fails closed: a git ls-files that fails, that cannot be started, or that lists no path, a git
 cat-file that fails or that cannot be started, a reply of either that scan() cannot read, and a
@@ -266,140 +224,22 @@ already holds a guess of the address confirm the guess; it does not reveal the a
 suite holds a path name back only from its own output, and the scan cannot keep a name out of
 the output of Git or any other tool.
 
-Run as a script, as CI and tools/run_all_checks.sh run it, the suite prints each failed case or
-subtest through its own runner. For the whole run, the runner points file descriptors 1 and 2 at
-a private temporary file, and unittest buffers sys.stdout and sys.stderr for each case; what
-reaches those descriptors while they are held, or those buffers, stays in the file or the
-buffer, and the record of a failed case that wrote there gains the sha256 of what it wrote. What
-a red run prints is stated here as it is observed, not as it is meant:
-test_each_route_prints_only_what_the_section_states runs the case of PlantedFailure named in
-brackets for each of these 20 routes as CI runs the suite, in a child process, with a planted
-text that is a path inside a temporary folder and ends in an address, sorts each line of its
-standard error and of its standard output that is not blank into a kind, and does not hold when
-the kinds that it sees for a route differ from those stated for it here. The frame is the mark
-of the outcome of the case, F or E; rules of equals signs or hyphens; the count of cases run and
-the time that they took; and the outcome line, FAILED and the count of failures or errors. Each
-route, and the kinds of item that reach each stream:
-
-- a bare assert statement (test_an_assert_statement). Standard error: the frame; the category of
-  the failure and the id of the case; a fixed phrase and the name of the type of the exception,
-  which builtins holds. Standard output: nothing.
-- an AssertionError that the case raises (test_an_assertion_error_raised). Standard error: the
-  frame; the category of the failure and the id of the case; a fixed phrase and the name of the
-  type of the exception, which builtins holds. Standard output: nothing.
-- assertEqual() of unittest (test_an_assert_equal). Standard error: the frame; the category of
-  the failure and the id of the case; a fixed phrase and the name of the type of the exception,
-  which builtins holds. Standard output: nothing.
-- an uncaught exception of a library call that reads the planted text as a path
-  (test_an_uncaught_exception_of_a_library_call). Standard error: the frame; the category of the
-  failure and the id of the case; a fixed phrase and the name of the type of the exception,
-  which builtins holds. Standard output: nothing.
-- a raw subTest() of unittest whose parameters hold an integer, a truth value, None, and the
-  planted text (test_a_failing_subtest). Standard error: the frame; the category of the failure
-  and the id of the case, with each parameter of its subtest shown as it is where it is an
-  integer, a truth value, or None, and as its sha256 where it is a text; a fixed phrase and the
-  name of the type of the exception, which builtins holds. Standard output: nothing.
-- an error in setUp() (test_an_error_in_set_up). Standard error: the frame; the category of the
-  failure and the id of the case; a fixed phrase and the name of the type of the exception,
-  which builtins holds. Standard output: nothing.
-- a failing verify() call that compares the planted text
-  (test_a_failing_verify_that_compares_a_value). Standard error: the frame; the category of the
-  failure and the id of the case; the words that the case gave verify(), a literal of the source
-  that is printable ASCII and gives no candidate; the sha256 of the value that verify()
-  compared. Standard output: nothing.
-- a report given lines that no producer returned
-  (test_a_report_given_lines_that_no_producer_returned). Standard error: the frame; the category
-  of the failure and the id of the case; the count line of the report; a fixed phrase and the
-  sha256 of each line of the words of verify() that is no literal and that no producer returned.
-  Standard output: nothing.
-- a report of the scan of a repository whose file holds the planted text
-  (test_a_report_of_the_scan). Standard error: the frame; the category of the failure and the id
-  of the case; the count line of the report; each line that the scan returned, which names a
-  path inside the scanned repository, a line number, and the digest of a hit. Standard output:
-  nothing.
-- a report of the drift check of mirrors whose section holds the planted text
-  (test_a_report_of_the_drift_check). Standard error: the frame; the category of the failure and
-  the id of the case; the count line of the report; each line that the drift check returned,
-  which names the repository-relative path of a mirror and digests. Standard output: nothing.
-- words of verify() that are no literal (test_words_that_are_no_literal). Standard error: the
-  frame; the category of the failure and the id of the case; a fixed phrase and the sha256 of
-  each line of the words of verify() that is no literal and that no producer returned. Standard
-  output: nothing.
-- words of verify() that adjacent literals assemble into an address
-  (test_words_assembled_from_adjacent_literals). Standard error: the frame; the category of the
-  failure and the id of the case; a fixed phrase and the sha256 of each line of the words of
-  verify() that is no literal and that no producer returned. Standard output: nothing.
-- output that the case writes to sys.stdout and sys.stderr while unittest buffers them
-  (test_output_that_a_failing_case_writes). Standard error: the frame; the category of the
-  failure and the id of the case; the words that the case gave verify(), a literal of the source
-  that is printable ASCII and gives no candidate; the sha256 of what the case wrote, held back.
-  Standard output: nothing.
-- a write to file descriptor 1 (test_a_write_to_file_descriptor_1). Standard error: the frame;
-  the category of the failure and the id of the case; the words that the case gave verify(), a
-  literal of the source that is printable ASCII and gives no candidate; the sha256 of what the
-  case wrote, held back. Standard output: nothing.
-- a write to file descriptor 2 (test_a_write_to_file_descriptor_2). Standard error: the frame;
-  the category of the failure and the id of the case; the words that the case gave verify(), a
-  literal of the source that is printable ASCII and gives no candidate; the sha256 of what the
-  case wrote, held back. Standard output: nothing.
-- output of a child process that inherits descriptors 1 and 2 (test_output_of_a_child_process).
-  Standard error: the frame; the category of the failure and the id of the case; the words that
-  the case gave verify(), a literal of the source that is printable ASCII and gives no
-  candidate; the sha256 of what the case wrote, held back. Standard output: nothing.
-- a print to the 2 streams that Python started with
-  (test_a_print_to_the_streams_that_python_started_with). Standard error: the frame; the
-  category of the failure and the id of the case; the words that the case gave verify(), a
-  literal of the source that is printable ASCII and gives no candidate; the sha256 of what the
-  case wrote, held back. Standard output: nothing.
-- an exception of a type that builtins does not hold
-  (test_an_exception_of_a_type_that_builtins_does_not_hold). Standard error: the frame; the
-  category of the failure and the id of the case; a fixed phrase that says that builtins does
-  not hold the type of the exception. Standard output: nothing.
-- a KeyboardInterrupt that escapes the runner (test_an_exception_that_escapes_the_runner).
-  Standard error: 1 fixed line with the name of the type of the exception that escaped the run.
-  Standard output: nothing.
-- writes to sys.stdout and sys.stderr after the case binds them to streams on 2 descriptors that
-  it inherited from the process that started the suite, open on its output from before the hold
-  (test_writes_to_streams_bound_from_before_the_hold). Standard error: the frame; the category
-  of the failure and the id of the case; the words that the case gave verify(), a literal of the
-  source that is printable ASCII and gives no candidate; a line of other text; the planted text,
-  a path inside a temporary folder that ends in an address. Standard output: a line of other
-  text; the planted text, a path inside a temporary folder that ends in an address.
-
-Of these routes, by the case that runs each, other text reaches the output only through
-test_writes_to_streams_bound_from_before_the_hold, the planted text only through
-test_writes_to_streams_bound_from_before_the_hold, and the path of the checkout through none.
-
-Routes that bypass the hold lie outside what the runner holds back, and what they write reaches
-the output as it is written, a traceback, the message of an exception, a checkout path, a
-temporary folder path, or an address that such a path holds included; of them, only the last
-route above, which binds sys.stdout and sys.stderr to such streams, is observed. Each is a way
-that a byte can reach the output that descriptors 1 and 2 name, or the terminal, other than
-through those 2 descriptors while they are held or the buffers of unittest: text written before
-the runner holds the descriptors, as the interpreter starts, while the suite loads, or while
-unittest reads its arguments and loads the cases, such as a traceback of an error at import or a
-usage message; text written after the runner points them back, by any code, such as a thread
-that a case started, a finalizer, a function run at exit, or a warning at interpreter exit, and
-text that a case left in a buffer that the runner does not flush, such as a stream that the case
-opened on descriptor 1 or 2 or the output buffer of the C library, which reaches the output when
-it is flushed after that; a case that writes to the output other than through descriptors 1 and
-2, itself or through a child process that it starts: through a descriptor or a stream open on
-that output from before the hold, such as 1 that code opened at import, 1 inherited from the
-process that started the suite, descriptor 0 where it is open for writing on the terminal, the
-copies of descriptors 1 and 2 that the runner keeps, or the stream that the runner prints
-through, each of which the case can also bind to sys.stdout or sys.stderr, or through a file
-that it opens by name, such as /dev/tty or a path under /proc that names a descriptor of another
-process; a process that holds that output from before the hold, such as a child process that
-code started at import, which writes to it whenever it writes; a case that undoes the hold, by
-pointing descriptor 1 or 2 elsewhere, or that changes what the runner prints, by changing the
-runner, its result, or what record_lines() reads, such as PRODUCED; and a run that does not go
-through the runner: through another runner, such as python3 -m unittest, or with --check or
---write, where what a case of GeneratedSection that --check runs writes, and a traceback of an
-error, are printed as Python prints them. There a traceback or a message can hold a checkout
-path or a temporary folder path, and an address that such a path holds. A crash of the
-interpreter while the descriptors are held prints none of what the run wrote, since the held
-file goes with the process. A label that leaked into the history of an older pull request and
-was removed later is held for the maintainer and is out of scope for the rule's enforcement.
+Run as a script, as CI and tools/run_all_checks.sh run it, the suite prints through unittest.
+Every failure line that the suite composes from repository data, the content of a stored blob,
+the stored target text of a symbolic link, the text of a mirror, the name of a tracked path, or
+a reply of Git, holds only a repository-relative path that the scan passed, a line number, a
+count, a sha256 digest, or a fixed category, with every control character escaped, and a subtest
+over such data is named by a number, a fixed word, or a digest. Output that the suite does not
+compose is not filtered: unittest prints a traceback for each failure, which holds the absolute
+path of the suite in the checkout, a case that writes prints as it writes, and the interpreter,
+the framework, a tool, or a crash prints as it does. Unfiltered output holds a worker identifier
+only where an environment path, such as the checkout or a temporary folder, or a value that a
+case hands the framework holds one: each address that a fixture of this suite assembles is at a
+reserved documentation domain, at the maintainer's own domain, or made of placeholder words that
+name no worker, and a hosted CI checkout path names no account. A local run can print a local
+path that holds more; the rule binds public and potentially public surfaces, and a local
+terminal is neither. A label that leaked into the history of an older pull request and was
+removed later is held for the maintainer and is out of scope for the rule's enforcement.
 
 Accepted false failures, each pinned by the case or cases named in brackets after it:
 
@@ -439,9 +279,7 @@ category of its error. Any other exception in a write, such as a KeyboardInterru
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->
 """
-import ast
 import base64
-import builtins
 import bz2
 import contextlib
 import errno
@@ -1243,7 +1081,7 @@ RULE_MAIN_CHARACTERS = 11579
 # pin was last reviewed. A change of the tables, of claims(), or of render() that changes what the
 # section states, a row or a sentence removed or added among them, fails the rule case until this
 # pin changes with it, so each change of the binding text is an edit of this line.
-SECTION_SHA256 = "dc5daeaaa305242721e23a229f0cbfe99148e6fc3547c30f28a9089fc6ea1f0f"
+SECTION_SHA256 = "4eca90c72f500bc85746b9b1e992c4771c2640c1a00e97cc06c8cdd5224b16a1"
 # The sentence that replaces main's lines 75 to 143, read with each run of whitespace as 1 space;
 # its link is relative to the folder of the rule.
 RULE_POINTER = ("The generated section of [`" + PAGE + "`](../../../" + PAGE + "), from its start"
@@ -1348,43 +1186,6 @@ def label(text, _candidates=candidates):
     return "sha256 " + digest(data)
 
 
-class Failed(AssertionError):
-    """The failure that verify() raises: its words and the full sha256 of each value it compared.
-
-    Its text, as an in-process unittest result holds it, is the words and then each digest;
-    RedactingRunner prints neither that text nor the words as given, only what record_lines()
-    gives for it.
-    """
-
-    def __init__(self, words, digests):
-        self.words = words if isinstance(words, str) else repr(words)
-        self.digests = tuple(digests)
-        super().__init__(" ".join([self.words] + ["sha256 " + value for value in self.digests]))
-
-
-def verify(case, holds, words, *values):
-    """The way that an assertion of this suite fails: unless holds, raise Failed for case.
-
-    Its record is words, then, for each of values, the full sha256 of that value, its bytes, its
-    text in UTF-8, or the UTF-8 of its repr(). words is a text written in the call, or a report of
-    tree_report() or mirror_report(). What a failure prints is decided by RedactedResult and
-    record_lines(), not here: a text that the call gives as its words reaches the output only
-    where it is a literal of verify() in this source or a line that a producer returned.
-    """
-    if holds:
-        return
-    shown = []
-    for value in values:
-        if isinstance(value, bytes):
-            data = value
-        elif isinstance(value, str):
-            data = value.encode("utf-8", "backslashreplace")
-        else:
-            data = repr(value).encode("utf-8", "backslashreplace")
-        shown.append(hashlib.sha256(data).hexdigest())
-    raise Failed(words, shown)
-
-
 def named_subtest(case, /, **params):
     """The subtest of case named by params, each value an int, None, or a text as label() gives it.
 
@@ -1400,525 +1201,6 @@ def named_subtest(case, /, **params):
         else:
             named[key] = label(repr(value))
     return case.subTest(**named)
-
-
-VERIFY_WORDS = []
-
-
-def literal_words(source):
-    """The texts that the Python source text source gives verify() as its words, each a literal
-    that is printable ASCII and gives no candidate.
-
-    Each is the 3rd argument of a call of verify() where that argument is a text written in the
-    source, as ast decodes it. The tree case reads the bytes of the file, not that decoded text,
-    so a literal assembled from adjacent literals, or 1 that writes a character as an escape, can
-    give a candidate that the file bytes do not hold; each decoded text is therefore checked
-    again, as label() checks a text, and a text that gives a candidate, or that holds a character
-    that is not printable ASCII, is left out, so record_lines() prints it only as its sha256.
-    Empty when source cannot be parsed.
-    """
-    try:
-        tree = ast.parse(source)
-    except (SyntaxError, ValueError):
-        return frozenset()
-    return frozenset(
-        node.args[2].value for node in ast.walk(tree)
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "verify"
-        and len(node.args) > 2 and isinstance(node.args[2], ast.Constant) and isinstance(node.args[2].value, str)
-        and label(node.args[2].value) == node.args[2].value)
-
-
-def verify_words():
-    """The texts that the source of this suite gives verify() as its words, as literal_words()
-    gives them.
-
-    Read with ast from the file of this suite, never run; that file is tracked and scanned as
-    every other file is. Empty when the file cannot be read or parsed.
-    """
-    if not VERIFY_WORDS:
-        try:
-            source = Path(__file__).read_text(encoding="utf-8")
-        except (OSError, UnicodeError, ValueError):
-            source = ""
-        VERIFY_WORDS.append(literal_words(source))
-    return VERIFY_WORDS[0]
-
-
-# Each line that scan(), drift(), or docstring_drift() has returned in this process, which
-# record_lines() prints as it is. Each such line names a path, a line number, a digest, or a fixed
-# category, as each of those functions states, never the text of a file, of a hit, or of the
-# section. Only producing() adds to it, around those 3 functions.
-PRODUCED = set()
-# The count line that starts a report of tree_report() or of mirror_report(): fixed words and counts.
-REPORT_HEADS = (re.compile(r"[0-9]+ failure\(s\) in [0-9]+ files read:"),
-                re.compile(r"[0-9]+ mirror\(s\) differ from the generated section:"))
-DIGEST_TEXT = re.compile(r"[0-9a-f]{64}")
-DOTTED_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
-HOLDER_NAME = re.compile(r"(?:setUpClass|tearDownClass|setUpModule|tearDownModule) \(" + DOTTED_NAME.pattern + r"\)")
-
-
-def producing(function, lines):
-    """function, with each text line that lines() takes from what it returns added to PRODUCED."""
-    def produced(*args, **kwargs):
-        result = function(*args, **kwargs)
-        PRODUCED.update(line for line in lines(result) if type(line) is str)
-        return result
-    produced.__name__, produced.__doc__, produced.__wrapped__ = function.__name__, function.__doc__, function
-    return produced
-
-
-def text_digest(value):
-    """sha256 and the full sha256 of value: of its UTF-8 when it is a text, else of its repr()."""
-    try:
-        text = str.__str__(value) if isinstance(value, str) else repr(value)
-    except Exception:
-        text = ""
-    return "sha256 " + hashlib.sha256(text.encode("utf-8", "backslashreplace")).hexdigest()
-
-
-def record_lines(error):
-    """The lines that RedactedResult prints for the exception error of a failed case or subtest.
-
-    For Failed, raised by verify(): its words where they are 1 of verify_words(); else each line
-    of them that PRODUCED holds or that is the count line of a report, and, in place of each other
-    line, a fixed phrase and its sha256; then each digest of a value compared, as sha256 and 64
-    hexadecimal digits, or, for a value of a Failed that verify() did not raise that is no such
-    digest, the sha256 that text_digest() gives for it. For any other
-    exception: a fixed phrase, with the name of its type where builtins holds that type. So no
-    message of an exception, no traceback, and no value that a case compared reaches the output.
-    """
-    if isinstance(error, Failed):
-        words = error.words if type(error.words) is str else ""
-        if words in verify_words():
-            lines = [words]
-        else:
-            lines = [line if line in PRODUCED or any(head.fullmatch(line) for head in REPORT_HEADS)
-                     else "a line that is no literal of verify() and that no producer returned, "
-                     + text_digest(line) for line in words.split("\n")]
-        return lines + ["sha256 " + value if type(value) is str and DIGEST_TEXT.fullmatch(value)
-                        else text_digest(value) for value in error.digests]
-    kind = type(error)
-    if getattr(builtins, kind.__name__, None) is kind:
-        return ["an exception that is no failure of verify(), its message and traceback held back: "
-                + kind.__name__]
-    return ["an exception that is no failure of verify(), of a type that builtins does not hold, its"
-            " message and traceback held back"]
-
-
-def dotted(text):
-    """text as it is when it is ASCII identifiers joined by dots, or a class or module fixture
-    name of unittest, else as text_digest() gives it."""
-    if type(text) is str and (DOTTED_NAME.fullmatch(text) or HOLDER_NAME.fullmatch(text)):
-        return text
-    return text_digest(text)
-
-
-def case_name(test):
-    """The name under which RedactedResult prints test: its id, and for a subtest its parameters.
-
-    An id, and a parameter name, that is not ASCII identifiers joined by dots is printed as its
-    sha256. A parameter value is printed as it is when its type is int or bool, or when it is
-    None, and as its sha256 otherwise, a text included; the message of a subtest is printed as its
-    sha256 too.
-    """
-    case = getattr(test, "test_case", None)
-    if not isinstance(case, unittest.TestCase):
-        return dotted(test.id())
-    parts = [dotted(case.id())]
-    message = getattr(test, "_message", None)
-    if message is not None and message is not getattr(unittest.case, "_subtest_msg_sentinel", None):
-        parts.append("[" + text_digest(message) + "]")
-    params = getattr(test, "params", None)
-    for key, value in (params.items() if hasattr(params, "items") else ()):
-        if value is None or type(value) is bool:
-            shown = "None" if value is None else ("True" if value else "False")
-        elif type(value) is int:
-            shown = int.__repr__(value)
-        else:
-            shown = text_digest(value)
-        parts.append(dotted(key) + "=" + shown)
-    return " ".join(parts)
-
-
-def flush_streams(*streams):
-    """Flush each of streams and the 2 streams that Python started with, sys.__stdout__ and
-    sys.__stderr__, so that text they still buffer reaches their file descriptors now. A stream
-    that is None, or whose flush fails, is passed over."""
-    for stream in streams + (sys.__stdout__, sys.__stderr__):
-        try:
-            if stream is not None:
-                stream.flush()
-        except Exception:
-            pass
-
-
-def held_digest(texts, held, start):
-    """The full sha256 of the texts that a case wrote to its buffers, each in UTF-8, and then of
-    the bytes of the file held from the offset start to its end."""
-    sha = hashlib.sha256()
-    for text in texts:
-        sha.update(text.encode("utf-8", "backslashreplace"))
-    end = os.fstat(held.fileno()).st_size
-    while start < end:
-        chunk = os.pread(held.fileno(), min(1 << 20, end - start), start)
-        if not chunk:
-            break
-        sha.update(chunk)
-        start += len(chunk)
-    return sha.hexdigest()
-
-
-# The words of the line that RedactedResult adds to the record of a failed case or subtest that
-# wrote output, before the sha256 of that output.
-HELD_OUTPUT = "what the case wrote, held back: sha256 "
-# The words of the 1 line that RedactingRunner prints when an exception escapes the run, then a
-# colon and the name of its type where builtins holds that type, or fixed words where it does not.
-ESCAPED_RUN = "the run stopped on an exception that escaped the runner, its message and traceback held back"
-# The kinds of item that a red run of 1 case of PlantedFailure was observed to print, by key: the
-# words that the section gives the kind, and the pattern of a whole line of that kind, or None for
-# a kind that output_kinds() finds another way. A line of none of these kinds is other text; blank
-# lines are no item. The section names a kind only where a row of OUTPUT_ROUTES states it, and
-# test_each_route_prints_only_what_the_section_states runs each route and compares what it sees.
-OUTPUT_KINDS = (
-    ("mark", "the mark of the outcome of the case, F or E", r"[FE]"),
-    ("rule", "rules of equals signs or hyphens", r"=+|-+"),
-    ("ran", "the count of cases run and the time that they took", r"Ran [0-9]+ tests? in [0-9]+\.[0-9]+s"),
-    ("outcome", "the outcome line, FAILED and the count of failures or errors",
-     r"FAILED \((?:failures|errors)=[0-9]+\)"),
-    ("case", "the category of the failure and the id of the case",
-     r"(?:FAIL|ERROR): __main__\.PlantedFailure\.[A-Za-z0-9_]+"),
-    ("subtest", "the category of the failure and the id of the case, with each parameter of its"
-     " subtest shown as it is where it is an integer, a truth value, or None, and as its sha256 where"
-     " it is a text", r"(?:FAIL|ERROR): __main__\.PlantedFailure\.[A-Za-z0-9_]+"
-     r"(?: [A-Za-z_][A-Za-z0-9_]*=(?:-?[0-9]+|True|False|None|sha256 [0-9a-f]{64}))+"),
-    ("words", "the words that the case gave verify(), a literal of the source that is printable ASCII"
-     " and gives no candidate", None),
-    ("value", "the sha256 of the value that verify() compared", r"sha256 [0-9a-f]{64}"),
-    ("head", "the count line of the report", "|".join(head.pattern for head in REPORT_HEADS)),
-    ("scan", "each line that the scan returned, which names a path inside the scanned repository, a"
-     " line number, and the digest of a hit",
-     r"[A-Za-z0-9_.-][A-Za-z0-9_./-]*:[0-9]+: email-shaped text, sha256 [0-9a-f]{16}"),
-    ("drift", "each line that the drift check returned, which names the repository-relative path of a"
-     " mirror and digests", "(?:" + "|".join(re.escape(rel) for rel in MIRRORS) + ")"
-     r": section sha256 [0-9a-f]{16}, not the generated sha256 [0-9a-f]{16}"),
-    ("unproduced", "a fixed phrase and the sha256 of each line of the words of verify() that is no"
-     " literal and that no producer returned",
-     r"a line that is no literal of verify\(\) and that no producer returned, sha256 [0-9a-f]{64}"),
-    ("builtin", "a fixed phrase and the name of the type of the exception, which builtins holds",
-     r"an exception that is no failure of verify\(\), its message and traceback held back: [A-Za-z_][A-Za-z0-9_]*"),
-    ("foreign", "a fixed phrase that says that builtins does not hold the type of the exception",
-     re.escape("an exception that is no failure of verify(), of a type that builtins does not hold, its"
-               " message and traceback held back")),
-    ("held", "the sha256 of what the case wrote, held back", re.escape(HELD_OUTPUT) + r"[0-9a-f]{64}"),
-    ("escaped", "1 fixed line with the name of the type of the exception that escaped the run",
-     re.escape(ESCAPED_RUN) + r": [A-Za-z_][A-Za-z0-9_]*"),
-    ("other", "a line of other text", None),
-    ("planted", "the planted text, a path inside a temporary folder that ends in an address", None),
-    ("checkout", "the path of the checkout", None),
-)
-# The kinds of the frame that unittest prints around the record of a failed case, and FRAME, the
-# short name under which the rows of OUTPUT_ROUTES give them.
-FRAME_KINDS = ("mark", "rule", "ran", "outcome")
-FRAME = FRAME_KINDS
-# Each route by which a case of this suite can go red, as observed through its case of
-# PlantedFailure run as CI runs the suite: (the words that the section gives it, the name of that
-# case, the kinds of OUTPUT_KINDS that reach standard error, the kinds that reach standard output).
-# The section states these kinds and no other, and
-# test_each_route_prints_only_what_the_section_states does not hold when what a run prints differs.
-OUTPUT_ROUTES = (
-    ("a bare assert statement", "test_an_assert_statement", FRAME + ("case", "builtin"), ()),
-    ("an AssertionError that the case raises", "test_an_assertion_error_raised", FRAME + ("case", "builtin"), ()),
-    ("assertEqual() of unittest", "test_an_assert_equal", FRAME + ("case", "builtin"), ()),
-    ("an uncaught exception of a library call that reads the planted text as a path",
-     "test_an_uncaught_exception_of_a_library_call", FRAME + ("case", "builtin"), ()),
-    ("a raw subTest() of unittest whose parameters hold an integer, a truth value, None, and the"
-     " planted text", "test_a_failing_subtest", FRAME + ("subtest", "builtin"), ()),
-    ("an error in setUp()", "test_an_error_in_set_up", FRAME + ("case", "builtin"), ()),
-    ("a failing verify() call that compares the planted text", "test_a_failing_verify_that_compares_a_value",
-     FRAME + ("case", "words", "value"), ()),
-    ("a report given lines that no producer returned", "test_a_report_given_lines_that_no_producer_returned",
-     FRAME + ("case", "head", "unproduced"), ()),
-    ("a report of the scan of a repository whose file holds the planted text",
-     "test_a_report_of_the_scan", FRAME + ("case", "head", "scan"), ()),
-    ("a report of the drift check of mirrors whose section holds the planted text",
-     "test_a_report_of_the_drift_check", FRAME + ("case", "head", "drift"), ()),
-    ("words of verify() that are no literal", "test_words_that_are_no_literal", FRAME + ("case", "unproduced"), ()),
-    ("words of verify() that adjacent literals assemble into an address",
-     "test_words_assembled_from_adjacent_literals", FRAME + ("case", "unproduced"), ()),
-    ("output that the case writes to sys.stdout and sys.stderr while unittest buffers them",
-     "test_output_that_a_failing_case_writes", FRAME + ("case", "words", "held"), ()),
-    ("a write to file descriptor 1", "test_a_write_to_file_descriptor_1", FRAME + ("case", "words", "held"), ()),
-    ("a write to file descriptor 2", "test_a_write_to_file_descriptor_2", FRAME + ("case", "words", "held"), ()),
-    ("output of a child process that inherits descriptors 1 and 2", "test_output_of_a_child_process",
-     FRAME + ("case", "words", "held"), ()),
-    ("a print to the 2 streams that Python started with",
-     "test_a_print_to_the_streams_that_python_started_with", FRAME + ("case", "words", "held"), ()),
-    ("an exception of a type that builtins does not hold", "test_an_exception_of_a_type_that_builtins_does_not_hold",
-     FRAME + ("case", "foreign"), ()),
-    ("a KeyboardInterrupt that escapes the runner", "test_an_exception_that_escapes_the_runner", ("escaped",), ()),
-    ("writes to sys.stdout and sys.stderr after the case binds them to streams on 2 descriptors that it"
-     " inherited from the process that started the suite, open on its output from before the hold",
-     "test_writes_to_streams_bound_from_before_the_hold", FRAME + ("case", "words", "other", "planted"),
-     ("other", "planted")),
-)
-
-
-def output_kinds(data, token):
-    """The keys of OUTPUT_KINDS for what the bytes data, 1 stream of a planted run, holds.
-
-    Each line that is not blank gives the first kind whose pattern matches the whole line, or
-    words where it is 1 of verify_words(), or other; then planted where data holds token, the
-    random token of the planted text, and checkout where it holds the path of this checkout.
-    """
-    patterns = [(key, re.compile(pattern)) for key, _, pattern in OUTPUT_KINDS if pattern is not None]
-    found = set()
-    text = data.decode("utf-8", "backslashreplace")
-    for line in text.split("\n"):
-        line = line.rstrip("\r")
-        if not line:
-            continue
-        key = next((key for key, pattern in patterns if pattern.fullmatch(line)), None)
-        if key is None:
-            key = "words" if line in verify_words() else "other"
-        found.add(key)
-    if token.encode("ascii") in data:
-        found.add("planted")
-    if os.fsencode(str(ROOT)) in data:
-        found.add("checkout")
-    return found
-
-
-def route_items(keys):
-    """The words of the kinds keys, in the order of OUTPUT_KINDS, the frame as 1 item, or nothing."""
-    keys = set(keys)
-    items = []
-    if set(FRAME_KINDS) <= keys:
-        items.append("the frame")
-        keys -= set(FRAME_KINDS)
-    items += [words for key, words, _ in OUTPUT_KINDS if key in keys]
-    return "; ".join(items) if items else "nothing"
-
-
-def route_bullets():
-    """1 bullet for each row of OUTPUT_ROUTES: its words and case, then what reaches each stream."""
-    return "\n".join(textwrap.fill("{} ({}). Standard error: {}. Standard output: {}.".format(
-        words, name, route_items(error), route_items(output)), SECTION_WIDTH, initial_indent="- ",
-        subsequent_indent="  ", break_long_words=False, break_on_hyphens=False)
-        for words, name, error, output in OUTPUT_ROUTES)
-
-
-def routes_holding(key):
-    """The name of the case of each row of OUTPUT_ROUTES that states the kind key on either stream."""
-    return [name for _, name, error, output in OUTPUT_ROUTES if key in error or key in output]
-
-
-def listed(items):
-    """items as a list in words: none, 1 item, 2 joined by and, or more as series() gives them."""
-    items = list(items)
-    if not items:
-        return "none"
-    if len(items) == 1:
-        return items[0]
-    if len(items) == 2:
-        return items[0] + " and " + items[1]
-    return series(items)
-
-
-# The case that runs each row of OUTPUT_ROUTES and compares what it sees with what the row states.
-ROUTES_CASE = "test_each_route_prints_only_what_the_section_states"
-
-
-def reached(key):
-    """How the kind key reaches the output on the rows of OUTPUT_ROUTES, in words."""
-    routes = routes_holding(key)
-    return "only through " + listed(routes) if routes else "through none"
-
-
-def frame_words():
-    """The words of the kinds of the frame, in the order of OUTPUT_KINDS, joined by semicolons."""
-    items = [words for key, words, _ in OUTPUT_KINDS if key in FRAME_KINDS]
-    return "; ".join(items[:-1]) + "; and " + items[-1]
-
-
-class RedactedResult(unittest.TextTestResult):
-    """The result of RedactingRunner, which decides at the point of output what a failure prints.
-
-    addFailure(), addError(), and addSubTest() each record a failed case or subtest by
-    case_name() and the lines of record_lines() alone, whatever the exception, and printErrors()
-    prints only those, under FAIL or ERROR; the message of the exception, its traceback, and the
-    values that the case compared are never formatted. None of them asks unittest to mirror what
-    the case wrote, so, with the buffer that RedactingRunner sets, that output is dropped. While
-    RedactingRunner runs, held is the file that file descriptors 1 and 2 point to, and for each
-    case, and each class or module fixture, that writes output and fails, the record gains 1 line,
-    HELD_OUTPUT and the sha256 of what it wrote to sys.stdout, sys.stderr, and the 2 descriptors;
-    that output itself is never printed. A skip and an expected failure are recorded with fixed
-    words, and each duration by case_name().
-    """
-
-    held = None
-
-    def getDescription(self, test):
-        return case_name(test)
-
-    def _setupStdout(self):
-        super()._setupStdout()
-        if self.held is not None and self.buffer:
-            flush_streams(self._original_stdout, self._original_stderr)
-            self.held_from = (os.fstat(self.held.fileno()).st_size, len(self.failures), len(self.errors))
-
-    def _restoreStdout(self):
-        if self.held is not None and self.buffer and getattr(self, "held_from", None) is not None:
-            flush_streams(self._original_stdout, self._original_stderr)
-            start, failures, errors = self.held_from
-            self.held_from = None
-            texts = [buffer.getvalue() for buffer in (self._stdout_buffer, self._stderr_buffer)
-                     if buffer is not None]
-            if any(texts) or os.fstat(self.held.fileno()).st_size > start:
-                line = HELD_OUTPUT + held_digest(texts, self.held, start)
-                for records, first in ((self.failures, failures), (self.errors, errors)):
-                    for index in range(first, len(records)):
-                        records[index] = (records[index][0], records[index][1] + "\n" + line)
-        super()._restoreStdout()
-
-    def failed(self, shown, test, err):
-        if getattr(self, "failfast", False):
-            self.stop()
-        failure_type = getattr(test, "failureException", None)
-        if not (isinstance(failure_type, type) and issubclass(failure_type, BaseException)):
-            failure_type = AssertionError
-        failure = isinstance(err[0], type) and issubclass(err[0], failure_type)
-        (self.failures if failure else self.errors).append((shown, "\n".join(record_lines(err[1]))))
-        word = "FAIL" if failure else "ERROR"
-        if self.showAll:
-            self.stream.writeln(("\n  " + case_name(shown) + " ... " if shown is not test else "") + word)
-        elif self.dots:
-            self.stream.write(word[0])
-        self.stream.flush()
-
-    def addFailure(self, test, err):
-        self.failed(test, test, err)
-
-    def addError(self, test, err):
-        self.failed(test, test, err)
-
-    def addSubTest(self, test, subtest, err):
-        if err is not None:
-            self.failed(subtest, test, err)
-
-    def addSkip(self, test, reason):
-        self.skipped.append((test, "skipped, its reason held back"))
-        if self.showAll:
-            self.stream.writeln("skipped")
-        elif self.dots:
-            self.stream.write("s")
-        self.stream.flush()
-
-    def addExpectedFailure(self, test, err):
-        self.expectedFailures.append((test, "an expected failure, its record held back"))
-        if self.showAll:
-            self.stream.writeln("expected failure")
-        elif self.dots:
-            self.stream.write("x")
-        self.stream.flush()
-
-    def addDuration(self, test, elapsed):
-        if hasattr(self, "collectedDurations"):
-            self.collectedDurations.append((case_name(test), elapsed))
-
-
-class RedactingRunner(unittest.TextTestRunner):
-    """The runner that this suite gives unittest.main(): RedactedResult, with each case buffered
-    and file descriptors 1 and 2 held for the whole run.
-
-    run() flushes the streams, points descriptors 1 and 2 at 1 private temporary file, and only
-    then runs the cases; when the run ends, by any route, it flushes them again and points both
-    back. So what a case, a fixture, a child process that inherits the descriptors, a finalizer,
-    or a warning writes to either descriptor during the run lands in that file, which is never
-    printed and is removed when the run ends. The runner prints through a copy of the descriptor
-    of its own stream, taken before the descriptors are held, when that stream is the standard
-    output or the standard error. An exception that escapes the run, such as a KeyboardInterrupt
-    that a case raises, which unittest does not catch, is printed as 1 line, ESCAPED_RUN and the
-    name of its type where builtins holds that type, never its message or traceback, and the
-    process exits with status 1.
-    """
-
-    resultclass = RedactedResult
-
-    def __init__(self, *args, **kwargs):
-        kwargs.pop("resultclass", None)
-        kwargs.update(buffer=True, tb_locals=False)
-        super().__init__(*args, **kwargs)
-        self.held = None
-
-    def _makeResult(self):
-        result = super()._makeResult()
-        result.held = self.held
-        return result
-
-    def run(self, test):
-        shown = self.stream
-        saved = []
-        copy = None
-        try:
-            try:
-                own = shown.fileno()
-            except (AttributeError, OSError, ValueError):
-                own = None
-            flush_streams(shown)
-            self.held = tempfile.TemporaryFile()
-            for descriptor in (1, 2):
-                saved.append((descriptor, os.dup(descriptor)))
-            if own in (1, 2):
-                copy = open(os.dup(dict(saved)[own]), "w", encoding=getattr(shown, "encoding", None) or "utf-8",
-                            errors="backslashreplace", closefd=True)
-                self.stream = unittest.runner._WritelnDecorator(copy)
-            for descriptor in (1, 2):
-                os.dup2(self.held.fileno(), descriptor)
-            return super().run(test)
-        except BaseException as error:
-            kind = type(error)
-            line = ESCAPED_RUN + (": " + kind.__name__ if getattr(builtins, kind.__name__, None) is kind
-                                  else ", of a type that builtins does not hold")
-            try:
-                self.stream.writeln(line)
-                self.stream.flush()
-            except Exception:
-                pass
-            raise SystemExit(1) from None
-        finally:
-            flush_streams(shown)
-            for descriptor, kept in saved:
-                os.dup2(kept, descriptor)
-                os.close(kept)
-            if copy is not None:
-                try:
-                    copy.close()
-                except OSError:
-                    pass
-            self.stream = shown
-            if self.held is not None:
-                self.held.close()
-                self.held = None
-
-
-class Lines(io.StringIO):
-    """A text stream that a RedactedResult run in process writes to, as a runner's stream is."""
-
-    def writeln(self, text=""):
-        self.write(text + "\n")
-
-
-def redacted_run(test):
-    """(result, output) of the case test run under RedactedResult in process.
-
-    output is what RedactingRunner would print for its failures and errors: each name and its
-    lines, as printErrors() writes them.
-    """
-    stream = Lines()
-    result = RedactedResult(stream, False, 0)
-    test.run(result)
-    result.printErrors()
-    return result, stream.getvalue()
 
 
 # What a line of drift() names besides its mirror, by the words that the drift claim states for it:
@@ -2042,60 +1324,26 @@ def render():
                   " the guess; it does not reveal the address. The suite holds a path name back only"
                   " from its own output, and the scan cannot keep a name out of the output of Git or"
                   " any other tool."),
-        paragraph("Run as a script, as CI and tools/run_all_checks.sh run it, the suite prints each"
-                  " failed case or subtest through its own runner. For the whole run, the runner points"
-                  " file descriptors 1 and 2 at a private temporary file, and unittest buffers"
-                  " sys.stdout and sys.stderr for each case; what reaches those descriptors while they"
-                  " are held, or those buffers, stays in the file or the buffer, and the record of a"
-                  " failed case that wrote there gains the sha256 of what it wrote. What a red run"
-                  " prints is stated here as it is observed, not as it is meant: " + ROUTES_CASE
-                  + " runs the case of PlantedFailure named in brackets for each of these {} routes as"
-                  " CI runs the suite, in a child process, with a planted text that is a path inside a"
-                  " temporary folder and ends in an address, sorts each line of its standard error and"
-                  " of its standard output that is not blank into a kind, and does not hold when the"
-                  " kinds that it sees for a route differ from those stated for it here. The frame is"
-                  " {}. Each route, and the kinds of item that reach each stream:".format(
-                      len(OUTPUT_ROUTES), frame_words())),
-        route_bullets(),
-        paragraph("Of these routes, by the case that runs each, other text reaches the output {}, the"
-                  " planted text {}, and the path of the checkout {}.".format(
-                      *(reached(key) for key in ("other", "planted", "checkout")))),
-        paragraph("Routes that bypass the hold lie outside what the runner holds back, and what they"
-                  " write reaches the output as it is written, a traceback, the message of an"
-                  " exception, a checkout path, a temporary folder path, or an address that such a path"
-                  " holds included; of them, only the last route above, which binds sys.stdout and"
-                  " sys.stderr to such streams, is observed. Each is a way that a byte can reach the"
-                  " output that descriptors 1 and 2 name, or the terminal, other than through those 2"
-                  " descriptors while they are held or the buffers of unittest:"
-                  " text written before the runner holds the descriptors, as the interpreter starts,"
-                  " while the suite loads, or while unittest reads its arguments and loads the cases,"
-                  " such as a traceback of an error at import or a usage message; text written after"
-                  " the runner points them back, by any code, such as a thread that a case started, a"
-                  " finalizer, a function run at exit, or a warning at interpreter exit, and text that"
-                  " a case left in a buffer that the runner does not flush, such as a stream that the"
-                  " case opened on descriptor 1 or 2 or the output buffer of the C library, which"
-                  " reaches the output when it is flushed after that; a case that writes to the output"
-                  " other than through descriptors 1 and 2, itself or through a child process that it"
-                  " starts: through a descriptor or a stream open on that output from before the hold,"
-                  " such as 1 that code opened at import, 1 inherited from the process that started"
-                  " the suite, descriptor 0 where it is open for writing on the terminal, the copies of"
-                  " descriptors 1 and 2 that the runner keeps, or the stream that the runner prints"
-                  " through, each of which the case can also bind to sys.stdout or sys.stderr,"
-                  " or through a file that it opens by name, such as /dev/tty or a path under"
-                  " /proc that names a descriptor of another process; a process that holds that output"
-                  " from before the hold, such as a child process that code started at import, which"
-                  " writes to it whenever it writes; a case that undoes the hold, by pointing"
-                  " descriptor 1 or 2 elsewhere, or that changes what the runner prints, by changing"
-                  " the runner, its result, or what record_lines() reads, such as PRODUCED; and a run"
-                  " that does not go through the runner: through another runner, such as python3 -m"
-                  " unittest, or with --check or --write, where what a case of GeneratedSection that"
-                  " --check runs writes, and a traceback of an error, are printed as Python prints"
-                  " them. There a traceback or a message can hold a checkout path or a temporary folder"
-                  " path, and an address that such a path holds. A crash of the interpreter"
-                  " while the descriptors are held prints none of what the run wrote, since the held"
-                  " file goes with the process. A label that leaked into the history of an older pull"
-                  " request and was removed later is held for the maintainer and is out of scope for"
-                  " the rule's enforcement."),
+        paragraph("Run as a script, as CI and tools/run_all_checks.sh run it, the suite prints through"
+                  " unittest. Every failure line that the suite composes from repository data, the"
+                  " content of a stored blob, the stored target text of a symbolic link, the text of a"
+                  " mirror, the name of a tracked path, or a reply of Git, holds only a"
+                  " repository-relative path that the scan passed, a line number, a count, a sha256"
+                  " digest, or a fixed category, with every control character escaped, and a subtest"
+                  " over such data is named by a number, a fixed word, or a digest. Output that the suite"
+                  " does not"
+                  " compose is not filtered: unittest prints a traceback for each failure, which holds"
+                  " the absolute path of the suite in the checkout, a case that writes prints as it"
+                  " writes, and the interpreter, the framework, a tool, or a crash prints as it does."
+                  " Unfiltered output holds a worker identifier only where an environment path, such"
+                  " as the checkout or a temporary folder, or a value that a case hands the framework"
+                  " holds one: each address that a fixture of this suite assembles is at a reserved"
+                  " documentation domain, at the maintainer's own domain, or made of placeholder words"
+                  " that name no worker, and a hosted CI checkout path names no account. A local run"
+                  " can print a local path that holds more; the rule binds public and potentially"
+                  " public surfaces, and a local terminal is neither. A label that leaked into the"
+                  " history of an older pull request and was removed later is held for the maintainer"
+                  " and is out of scope for the rule's enforcement."),
         paragraph("Accepted false failures, each pinned by the case or cases named in brackets after"
                   " it:"),
         bullets(pinned(printed("FALSE_FAILURES"))),
@@ -2510,19 +1758,19 @@ class PatternSelfCheck(unittest.TestCase):
 
     def test_a_third_party_address_is_caught(self):
         address = caught("worker-label-example", self.PLACEHOLDER_DOMAIN)
-        verify(self, self.texts("contact " + address + " today") == [address], "the 2 values differ")
+        self.assertTrue(self.texts("contact " + address + " today") == [address], "the 2 values differ")
         line = "by " + address
-        verify(self, hits_in(("x\n" + line + "\n").encode("ascii"))
-               == [(2, 2, 2 + len(line), sha256_prefix(address.encode("ascii")))], "the 2 values differ")
+        self.assertTrue(hits_in(("x\n" + line + "\n").encode("ascii"))
+                        == [(2, 2, 2 + len(line), sha256_prefix(address.encode("ascii")))], "the 2 values differ")
 
     def test_the_digest_is_the_first_16_hexadecimal_digits_of_the_sha256(self):
         # A known value pins hashlib and the length apart from both helpers; then the digest of a
         # hit is computed in the case with hashlib directly.
-        verify(self, sha256_prefix(b"abc") == "ba7816bf8f01cfea", "the 2 values differ")
-        verify(self, digest(b"abc") == "ba7816bf8f01cfea", "the 2 values differ")
+        self.assertTrue(sha256_prefix(b"abc") == "ba7816bf8f01cfea", "the 2 values differ")
+        self.assertTrue(digest(b"abc") == "ba7816bf8f01cfea", "the 2 values differ")
         address = caught("worker-label-example", self.PLACEHOLDER_DOMAIN).encode("ascii")
-        verify(self, self.digests(address.decode("ascii")) == [hashlib.sha256(address).hexdigest()[:16]],
-               "the 2 values differ")
+        self.assertTrue(self.digests(address.decode("ascii")) == [hashlib.sha256(address).hexdigest()[:16]],
+                        "the 2 values differ")
 
     def test_each_residual_text_form_gives_no_candidate(self):
         """Each of the 3 forms that name no address and that the residual states pass gives no candidate.
@@ -2531,12 +1779,12 @@ class PatternSelfCheck(unittest.TestCase):
         every text of that form, each assembled at run time; it fails when any of those texts gives
         a candidate. The control, an address written plainly, is caught.
         """
-        verify(self, len(hits_in(caught(EXAMPLE_LOCAL, self.PLACEHOLDER_DOMAIN).encode("ascii"))) == 1,
-               "the 2 values differ")
+        self.assertTrue(len(hits_in(caught(EXAMPLE_LOCAL, self.PLACEHOLDER_DOMAIN).encode("ascii"))) == 1,
+                        "the 2 values differ")
         for form, texts in RESIDUAL_TEXT_FORMS:
             with named_subtest(self, form=label(form)):
-                verify(self, [candidates(text.encode("utf-8")) for text in texts] == [[] for _ in texts],
-                       "the 2 values differ")
+                self.assertTrue([candidates(text.encode("utf-8")) for text in texts] == [[] for _ in texts],
+                                "the 2 values differ")
 
     def test_each_caught_spelling_is_caught(self):
         """Each of the 4 parts of the caught spellings, in its own subtest: every text is caught.
@@ -2548,9 +1796,9 @@ class PatternSelfCheck(unittest.TestCase):
         for part, texts in CAUGHT_PARTS:
             with named_subtest(self, part=label(part)):
                 for text, address in texts:
-                    verify(self, text.encode("ascii")[text.index("@")] == 0x40, "the 2 values differ")
-                    verify(self, self.texts(text)[-1] == address, "the 2 values differ")
-                    verify(self, self.digests(text) == [sha256_prefix(address.encode("ascii"))], "the 2 values differ")
+                    self.assertTrue(text.encode("ascii")[text.index("@")] == 0x40, "the 2 values differ")
+                    self.assertTrue(self.texts(text)[-1] == address, "the 2 values differ")
+                    self.assertTrue(self.digests(text) == [sha256_prefix(address.encode("ascii"))], "the 2 values differ")
 
     def test_each_example_of_a_spelling_that_passes_gives_no_candidate(self):
         """Each example of a spelling that passes gives no candidate, in its own subtest.
@@ -2559,12 +1807,12 @@ class PatternSelfCheck(unittest.TestCase):
         every text of that example; it fails when any of those texts gives a candidate. The
         control, the same address written plainly, is caught.
         """
-        verify(self, len(hits_in(caught(EXAMPLE_LOCAL, self.PLACEHOLDER_DOMAIN).encode("ascii"))) == 1,
-               "the 2 values differ")
+        self.assertTrue(len(hits_in(caught(EXAMPLE_LOCAL, self.PLACEHOLDER_DOMAIN).encode("ascii"))) == 1,
+                        "the 2 values differ")
         for form, texts in PASSING_SPELLINGS:
             with named_subtest(self, form=label(form)):
-                verify(self, [candidates(text.encode("utf-8")) for text in texts] == [[] for _ in texts],
-                       "the 2 values differ")
+                self.assertTrue([candidates(text.encode("utf-8")) for text in texts] == [[] for _ in texts],
+                                "the 2 values differ")
 
     def test_compressed_or_encoded_content_gives_no_candidate(self):
         """An address inside compressed or encoded binary content gives no candidate.
@@ -2578,45 +1826,45 @@ class PatternSelfCheck(unittest.TestCase):
         a block that lzma stores uncompressed when it cannot shrink it, is caught; the lines
         repeat so that each compressor shrinks them.
         """
-        verify(self, len(hits_in(ENCODED_PLAIN)) == 8, "the 2 values differ")
+        self.assertTrue(len(hits_in(ENCODED_PLAIN)) == 8, "the 2 values differ")
         for name, encode in ENCODINGS:
             with named_subtest(self, form=label(name)):
                 data = encode(ENCODED_PLAIN)
-                verify(self, ENCODED_LINE not in data, "the value is held")
-                verify(self, candidates(data) == [], "the 2 values differ")
+                self.assertTrue(ENCODED_LINE not in data, "the value is held")
+                self.assertTrue(candidates(data) == [], "the 2 values differ")
 
     def test_an_exempt_candidate_hides_no_other(self):
         # A prefix, an at sign, a dotted local part that ends in a reserved label, a 2nd at sign,
         # and a non-reserved domain: the 2nd at sign gives its own candidate, which is caught.
         address = caught("w." + "example", self.PLACEHOLDER_DOMAIN)
-        verify(self, self.digests(address) == [sha256_prefix(address.encode("ascii"))], "the 2 values differ")
+        self.assertTrue(self.digests(address) == [sha256_prefix(address.encode("ascii"))], "the 2 values differ")
         masked = "p" + "@" + address
-        verify(self, self.texts(masked) == [caught("p", "w." + "example"), address], "the 2 values differ")
-        verify(self, self.digests(masked) == [sha256_prefix(address.encode("ascii"))], "the 2 values differ")
+        self.assertTrue(self.texts(masked) == [caught("p", "w." + "example"), address], "the 2 values differ")
+        self.assertTrue(self.digests(masked) == [sha256_prefix(address.encode("ascii"))], "the 2 values differ")
         # The maintainer's address in front of a 2nd at sign hides nothing either.
         behind = MAINTAINER + "@" + self.PLACEHOLDER_DOMAIN
-        verify(self, self.texts(behind) == [MAINTAINER, caught("posluns.ca", self.PLACEHOLDER_DOMAIN)],
-               "the 2 values differ")
-        verify(self, len(self.digests(behind)) == 1, "the 2 values differ")
+        self.assertTrue(self.texts(behind) == [MAINTAINER, caught("posluns.ca", self.PLACEHOLDER_DOMAIN)],
+                        "the 2 values differ")
+        self.assertTrue(len(self.digests(behind)) == 1, "the 2 values differ")
         # A reserved last label after the domain hides nothing: the shorter domain is caught.
         plain = caught("worker", self.PLACEHOLDER_DOMAIN)
         suffixed = plain + "." + "example"
-        verify(self, self.texts(suffixed) == [plain, suffixed], "the 2 values differ")
-        verify(self, self.digests(suffixed) == [sha256_prefix(plain.encode("ascii"))], "the 2 values differ")
+        self.assertTrue(self.texts(suffixed) == [plain, suffixed], "the 2 values differ")
+        self.assertTrue(self.digests(suffixed) == [sha256_prefix(plain.encode("ascii"))], "the 2 values differ")
 
     def test_the_maintainer_address_in_any_case_is_exempt(self):
         for text in (MAINTAINER, MAINTAINER.upper(), "Jeff" + "@" + "Posluns.ca"):
             with named_subtest(self, text=text):
                 line = "Contact: mailto:" + text + "\n"
-                verify(self, self.texts(line) == [text], "the 2 values differ")
-                verify(self, hits_in(line.encode("ascii")) == [], "the 2 values differ")
+                self.assertTrue(self.texts(line) == [text], "the 2 values differ")
+                self.assertTrue(hits_in(line.encode("ascii")) == [], "the 2 values differ")
 
     def test_a_longer_address_at_the_maintainer_domain_is_caught(self):
         for address in (caught("other", "posluns" + "." + "ca"), "worker." + MAINTAINER, "x" + MAINTAINER,
                         MAINTAINER + "x", MAINTAINER + "." + "co"):
             with named_subtest(self, address=address):
-                verify(self, address in self.texts(address), "the value is not held")
-                verify(self, len(hits_in(address.encode("ascii"))) == 1, "the 2 values differ")
+                self.assertTrue(address in self.texts(address), "the value is not held")
+                self.assertTrue(len(hits_in(address.encode("ascii"))) == 1, "the 2 values differ")
 
     def test_each_byte_value_extends_the_local_part_only_when_the_docstring_names_it(self):
         # Every byte value between a prefix and the maintainer's address. A byte that the docstring
@@ -2626,10 +1874,10 @@ class PatternSelfCheck(unittest.TestCase):
             text = b"x" + bytes([value]) + MAINTAINER_BYTES
             with named_subtest(self, byte=value):
                 if value in self.DOCUMENTED_LOCAL_BYTES:
-                    verify(self, self.byte_texts(text) == [text], "the 2 values differ")
-                    verify(self, len(hits_in(text)) == 1, "the 2 values differ")
+                    self.assertTrue(self.byte_texts(text) == [text], "the 2 values differ")
+                    self.assertTrue(len(hits_in(text)) == 1, "the 2 values differ")
                 else:
-                    verify(self, hits_in(text) == [], "the 2 values differ")
+                    self.assertTrue(hits_in(text) == [], "the 2 values differ")
 
     def test_each_byte_value_extends_the_domain_run_only_when_the_docstring_names_it(self):
         # Every byte value inside a domain. A byte that the docstring puts in the domain run keeps the
@@ -2643,8 +1891,8 @@ class PatternSelfCheck(unittest.TestCase):
                     expected = [b"h" + b"@" + b"x.com"]
                 else:
                     expected = []
-                verify(self, self.byte_texts(text) == expected, "the 2 values differ")
-                verify(self, len(hits_in(text)) == len(expected), "the 2 values differ")
+                self.assertTrue(self.byte_texts(text) == expected, "the 2 values differ")
+                self.assertTrue(len(hits_in(text)) == len(expected), "the 2 values differ")
 
     def test_reserved_documentation_domains_are_exempt(self):
         for domain in ("example" + "." + "invalid", "x" + "." + "test", "host" + "." + "example",
@@ -2653,8 +1901,8 @@ class PatternSelfCheck(unittest.TestCase):
                        "a.EXAMPLE" + "." + "NET", "b.Example" + "." + "com"):
             with named_subtest(self, domain=domain):
                 address = caught("fixture", domain)
-                verify(self, address in self.texts(address), "the value is not held")
-                verify(self, hits_in(address.encode("ascii")) == [], "the 2 values differ")
+                self.assertTrue(address in self.texts(address), "the value is not held")
+                self.assertTrue(hits_in(address.encode("ascii")) == [], "the 2 values differ")
 
     def test_a_domain_that_only_contains_a_reserved_name_is_caught(self):
         for domain in ("notexample" + "." + "com", "example.com" + "." + "co", "testing" + "." + "io",
@@ -2662,8 +1910,8 @@ class PatternSelfCheck(unittest.TestCase):
                        "host" + "." + "mytest", "host" + "." + "notexample", "host" + "." + "texample"):
             with named_subtest(self, domain=domain):
                 address = caught("worker", domain)
-                verify(self, address in self.texts(address), "the value is not held")
-                verify(self, len(hits_in(address.encode("ascii"))) == 1, "the 2 values differ")
+                self.assertTrue(address in self.texts(address), "the value is not held")
+                self.assertTrue(len(hits_in(address.encode("ascii"))) == 1, "the 2 values differ")
 
     def test_a_reserved_domain_address_passes_only_when_every_candidate_is_exempt(self):
         # The accepted false failure that the rule states: a whole domain that is reserved, whose
@@ -2673,14 +1921,14 @@ class PatternSelfCheck(unittest.TestCase):
                                 ("host.co" + "." + "test", "host.co")):
             with named_subtest(self, domain=domain):
                 address = caught("fixture", domain)
-                verify(self, self.texts(address)[-1] == address, "the 2 values differ")
-                verify(self, self.digests(address) == [sha256_prefix(caught("fixture", shorter).encode("ascii"))],
-                       "the 2 values differ")
+                self.assertTrue(self.texts(address)[-1] == address, "the 2 values differ")
+                self.assertTrue(self.digests(address) == [sha256_prefix(caught("fixture", shorter).encode("ascii"))],
+                                "the 2 values differ")
         for domain in ("mail.example" + "." + "org", "a.b.example" + "." + "com"):
             with named_subtest(self, domain=domain):
                 address = caught("fixture", domain)
-                verify(self, self.texts(address)[-1] == address, "the 2 values differ")
-                verify(self, hits_in(address.encode("ascii")) == [], "the 2 values differ")
+                self.assertTrue(self.texts(address)[-1] == address, "the 2 values differ")
+                self.assertTrue(hits_in(address.encode("ascii")) == [], "the 2 values differ")
 
     def test_non_addresses_are_not_matched(self):
         pin = "actions/checkout" + "@" + "v4.4.0"
@@ -2688,7 +1936,7 @@ class PatternSelfCheck(unittest.TestCase):
         for text in (pin, commit, "the maintainer, Jeff Posluns", "a @ b . co", "user" + "@" + "host",
                      "a" + "@" + "b.c", "a" + "@" + ".com", "@" + "host.com", "x" + "@" + "host.c1"):
             with named_subtest(self, text=text):
-                verify(self, self.texts(text) == [], "the 2 values differ")
+                self.assertTrue(self.texts(text) == [], "the 2 values differ")
 
     def test_a_version_tag_is_caught_only_where_a_dot_is_followed_by_2_letters(self):
         # The accepted false failure that the residual states: a domain ends after those letters,
@@ -2697,11 +1945,11 @@ class PatternSelfCheck(unittest.TestCase):
                             ("v1.2.3.beta", "v1.2.3.beta"), ("v3.0.0-rc.beta2", "v3.0.0-rc.beta")):
             with named_subtest(self, tag=tag):
                 pin = "actions/checkout" + "@" + tag
-                verify(self, self.texts(pin) == ["checkout" + "@" + domain], "the 2 values differ")
-                verify(self, len(hits_in(pin.encode("ascii"))) == 1, "the 2 values differ")
+                self.assertTrue(self.texts(pin) == ["checkout" + "@" + domain], "the 2 values differ")
+                self.assertTrue(len(hits_in(pin.encode("ascii"))) == 1, "the 2 values differ")
         for tag in ("v1.2.3-rc.1", "v1.0.0-beta.2", "v1.2.3-alpha.1", "v1.10.0-rc.12"):
             with named_subtest(self, tag=tag):
-                verify(self, self.texts("actions/checkout" + "@" + tag) == [], "the 2 values differ")
+                self.assertTrue(self.texts("actions/checkout" + "@" + tag) == [], "the 2 values differ")
 
     def test_a_version_tag_passes_where_every_domain_it_ends_is_exempt(self):
         # The exception that the residual states: the letters after a dot form a reserved last
@@ -2713,21 +1961,21 @@ class PatternSelfCheck(unittest.TestCase):
                              ("v1.0.0-rc.example.com", ("v1.0.0-rc.example", "v1.0.0-rc.example.com"))):
             with named_subtest(self, tag=tag):
                 pin = "actions/checkout" + "@" + tag
-                verify(self, self.texts(pin) == ["checkout" + "@" + domain for domain in domains],
-                       "the 2 values differ")
-                verify(self, hits_in(pin.encode("ascii")) == [], "the 2 values differ")
+                self.assertTrue(self.texts(pin) == ["checkout" + "@" + domain for domain in domains],
+                                "the 2 values differ")
+                self.assertTrue(hits_in(pin.encode("ascii")) == [], "the 2 values differ")
         caught_part = "checkout" + "@" + "v1.2.3-alpha.test.beta"
         pin = "actions/" + caught_part
-        verify(self, self.texts(pin) == ["checkout" + "@" + "v1.2.3-alpha.test", caught_part], "the 2 values differ")
-        verify(self, self.digests(pin) == [sha256_prefix(caught_part.encode("ascii"))], "the 2 values differ")
+        self.assertTrue(self.texts(pin) == ["checkout" + "@" + "v1.2.3-alpha.test", caught_part], "the 2 values differ")
+        self.assertTrue(self.digests(pin) == [sha256_prefix(caught_part.encode("ascii"))], "the 2 values differ")
 
     def test_the_digest_is_that_of_the_longest_candidate_that_is_not_exempt(self):
         # 1 domain run that ends 3 domains: 2 that are not exempt and, after them, a reserved one.
         shorter = caught("worker", "host" + "." + "co")
         longer = shorter + "." + "uk"
         text = longer + "." + "example"
-        verify(self, self.texts(text) == [shorter, longer, text], "the 2 values differ")
-        verify(self, self.digests(text) == [sha256_prefix(longer.encode("ascii"))], "the 2 values differ")
+        self.assertTrue(self.texts(text) == [shorter, longer, text], "the 2 values differ")
+        self.assertTrue(self.digests(text) == [sha256_prefix(longer.encode("ascii"))], "the 2 values differ")
 
     def test_long_address_free_text_costs_bounded_work(self):
         # About 150000 bytes each, with no candidate: a run with no at sign, a long local part
@@ -2737,11 +1985,11 @@ class PatternSelfCheck(unittest.TestCase):
                      b"x" + b"@" + b"a1." * 50000):
             with named_subtest(self, size=len(data), head=data[:8]):
                 began = time.monotonic()
-                verify(self, hits_in(data) == [], "the 2 values differ")
-                verify(self, (time.monotonic() - began) < 2.0, "the value is not less")
+                self.assertTrue(hits_in(data) == [], "the 2 values differ")
+                self.assertTrue((time.monotonic() - began) < 2.0, "the value is not less")
 
     def test_this_source_holds_no_matchable_text(self):
-        verify(self, candidates(Path(__file__).read_bytes()) == [], "the 2 values differ")
+        self.assertTrue(candidates(Path(__file__).read_bytes()) == [], "the 2 values differ")
 
 
 class FixtureRepository(unittest.TestCase):
@@ -2785,25 +2033,25 @@ class FixtureRepository(unittest.TestCase):
 
     def test_a_clean_repository_passes(self):
         text = "Contact: mailto:" + MAINTAINER + "\n" + caught("t", "x" + "." + "invalid") + "\n"
-        verify(self, len(candidates(text.encode("ascii"))) == 2, "the 2 values differ")
+        self.assertTrue(len(candidates(text.encode("ascii"))) == 2, "the 2 values differ")
         self.add("a.txt", text)
-        verify(self, scan(self.root, {}) == ([], 1), "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == ([], 1), "the 2 values differ")
 
     def test_a_planted_address_fails_naming_path_line_and_digest_only(self):
         address = caught("worker-label-example", "placeholder-mail" + "." + "com")
         self.add("docs/note.md", "first\nsecond " + address + "\n")
         failures, _ = scan(self.root, {})
-        verify(self, failures == ["docs/note.md:2: email-shaped text, sha256 "
-                                + sha256_prefix(address.encode("ascii"))], "the 2 values differ")
-        verify(self, "worker-label-example" not in failures[0], "the value is held")
-        verify(self, "second" not in failures[0], "the value is held")
+        self.assertTrue(failures == ["docs/note.md:2: email-shaped text, sha256 "
+                                   + sha256_prefix(address.encode("ascii"))], "the 2 values differ")
+        self.assertTrue("worker-label-example" not in failures[0], "the value is held")
+        self.assertTrue("second" not in failures[0], "the value is held")
 
     def test_a_masked_address_fails(self):
         address = caught("w." + "example", "placeholder-mail" + "." + "com")
         self.add("m.txt", "p" + "@" + address + "\n")
         failures, _ = scan(self.root, {})
-        verify(self, failures == ["m.txt:1: email-shaped text, sha256 " + sha256_prefix(address.encode("ascii"))],
-               "the 2 values differ")
+        self.assertTrue(failures == ["m.txt:1: email-shaped text, sha256 " + sha256_prefix(address.encode("ascii"))],
+                        "the 2 values differ")
 
     def test_an_address_in_a_path_name_fails_naming_the_path_by_its_digest_only(self):
         # A regular file whose name and content each hold an address, and a symbolic link whose name
@@ -2816,16 +2064,16 @@ class FixtureRepository(unittest.TestCase):
         os.symlink("docs", self.root / link)
         self.git("add", "--", link)
         failures, read = scan(self.root, {})
-        verify(self, read == 2, "the 2 values differ")
+        self.assertTrue(read == 2, "the 2 values differ")
         named = "path sha256 " + sha256_prefix(rel.encode("ascii"))
-        verify(self, failures == [
+        self.assertTrue(failures == [
         named + ": email-shaped text in the path name, sha256 " + sha256_prefix((address + ".md").encode("ascii")),
         named + ":2: email-shaped text, sha256 " + sha256_prefix(address.encode("ascii")),
         "path sha256 " + sha256_prefix(link.encode("ascii")) + ": email-shaped text in the path name, sha256 "
         + sha256_prefix(link.encode("ascii"))], "the 2 values differ")
         for failure in failures:
-            verify(self, "worker-label-example" not in failure, "the value is held")
-            verify(self, "placeholder-mail" not in failure, "the value is held")
+            self.assertTrue("worker-label-example" not in failure, "the value is held")
+            self.assertTrue("placeholder-mail" not in failure, "the value is held")
 
     def test_an_address_in_a_folder_name_names_every_failure_of_the_path_by_its_digest(self):
         # The address in the first folder of 1 path and in a middle folder of another, never in the
@@ -2836,7 +2084,7 @@ class FixtureRepository(unittest.TestCase):
         for rel in (first, middle):
             self.add(rel, "first\nsecond " + address + "\n")
         failures, read = scan(self.root, {first: ("gone",)})
-        verify(self, read == 2, "the 2 values differ")
+        self.assertTrue(read == 2, "the 2 values differ")
         hit = sha256_prefix(address.encode("ascii"))
         expected = []
         for rel in (middle, first):
@@ -2845,10 +2093,10 @@ class FixtureRepository(unittest.TestCase):
                          named + ":2: email-shaped text, sha256 " + hit]
         expected.append("path sha256 " + sha256_prefix(first.encode("ascii"))
                         + ": stale allowlist entry 1, no line that holds a hit, sha256 " + sha256_prefix(b"gone"))
-        verify(self, failures == expected, "the 2 values differ")
+        self.assertTrue(failures == expected, "the 2 values differ")
         for failure in failures:
-            verify(self, "worker-label-example" not in failure, "the value is held")
-            verify(self, "placeholder-mail" not in failure, "the value is held")
+            self.assertTrue("worker-label-example" not in failure, "the value is held")
+            self.assertTrue("placeholder-mail" not in failure, "the value is held")
 
     def test_a_submodule_whose_name_holds_an_address_fails_unread_naming_its_digest(self):
         # A submodule entry with no checkout behind it: its name is scanned, and it is not read.
@@ -2856,9 +2104,9 @@ class FixtureRepository(unittest.TestCase):
         sub = "mods/" + address
         self.add("real.txt", "text\n")
         self.git("update-index", "--add", "--cacheinfo", "160000," + "1" * 40 + "," + sub)
-        verify(self, scan(self.root, {}) == (["path sha256 " + sha256_prefix(sub.encode("ascii"))
-                                            + ": email-shaped text in the path name, sha256 "
-                                            + sha256_prefix(address.encode("ascii"))], 1), "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == (["path sha256 " + sha256_prefix(sub.encode("ascii"))
+                                               + ": email-shaped text in the path name, sha256 "
+                                               + sha256_prefix(address.encode("ascii"))], 1), "the 2 values differ")
 
     def test_a_path_name_with_a_space_or_a_byte_outside_ascii_is_read_and_scanned(self):
         # Names that git quotes, or that hold a separator, when it lists paths without -z. Each
@@ -2875,7 +2123,7 @@ class FixtureRepository(unittest.TestCase):
                  "back\\slash.txt", "caf" + chr(233) + ".txt") + ((raw,) if raw_names else ())
         for rel in clean:
             self.add(rel, "text\n")
-        verify(self, scan(self.root, {}) == ([], len(clean)), "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == ([], len(clean)), "the 2 values differ")
         address = caught("worker-label-example", "placeholder-mail" + "." + "com")
         hit = sha256_prefix(address.encode("ascii"))
         marked = (("my notes/" + address + " copy.md", hit),
@@ -2885,16 +2133,16 @@ class FixtureRepository(unittest.TestCase):
         for rel, _ in marked:
             self.add(rel, "x " + address + "\n")
         failures, read = scan(self.root, {})
-        verify(self, read == (len(clean) + len(marked)), "the 2 values differ")
+        self.assertTrue(read == (len(clean) + len(marked)), "the 2 values differ")
         expected = []
         for rel, name_hit in sorted(marked):
             named = "path sha256 " + sha256_prefix(os.fsencode(rel))
             expected += [named + ": email-shaped text in the path name, sha256 " + name_hit,
                          named + ":1: email-shaped text, sha256 " + hit]
-        verify(self, failures == expected, "the 2 values differ")
+        self.assertTrue(failures == expected, "the 2 values differ")
         for failure in failures:
-            verify(self, "placeholder-mail" not in failure, "the value is held")
-            verify(self, failure.isascii(), "the condition does not hold")
+            self.assertTrue("placeholder-mail" not in failure, "the value is held")
+            self.assertTrue(failure.isascii(), "the condition does not hold")
 
     def address_folder(self):
         """A new folder in the temporary folder whose name is an address assembled at run time."""
@@ -2904,8 +2152,8 @@ class FixtureRepository(unittest.TestCase):
 
     def check_no_address(self, failures):
         for failure in failures:
-            verify(self, "worker-label-example" not in failure, "the value is held")
-            verify(self, "placeholder-mail" not in failure, "the value is held")
+            self.assertTrue("worker-label-example" not in failure, "the value is held")
+            self.assertTrue("placeholder-mail" not in failure, "the value is held")
 
     def test_an_unreadable_blob_is_named_by_a_fixed_category_only(self):
         # Entries whose stored object is missing or is no blob, 1 of them at a path that holds an
@@ -2915,7 +2163,7 @@ class FixtureRepository(unittest.TestCase):
         self.add_entry("100644", self.missing_object(), rel)
         self.add_entry("100644", self.missing_object(), "plain.txt")
         self.add_entry("100644", self.tree_object(), "tree.txt")
-        verify(self, scan(self.root, {}) == ([
+        self.assertTrue(scan(self.root, {}) == ([
         "plain.txt: unreadable: missing",
         "tree.txt: unreadable: not a blob",
         named + ": email-shaped text in the path name, sha256 " + sha256_prefix(rel.encode("ascii")),
@@ -2928,7 +2176,7 @@ class FixtureRepository(unittest.TestCase):
         # listing before it runs as usual.
         self.add("a.txt", "text\n")
         program = str(self.address_folder() / "no-such-git")
-        verify(self, (1 << 20) not in errno.errorcode, "the value is held")
+        self.assertTrue((1 << 20) not in errno.errorcode, "the value is held")
         run = subprocess.run
         for error, text in ((subprocess.CalledProcessError(128, [GIT], output=b"", stderr=program.encode()),
                              "exit 128"),
@@ -2944,7 +2192,7 @@ class FixtureRepository(unittest.TestCase):
                     return run(args, **kwargs)
                 with mock.patch.object(subprocess, "run", side_effect=blob_read_fails):
                     failures, read = scan(self.root, {})
-                verify(self, (failures, read) == (["git cat-file failed: " + text], 0), "the 2 values differ")
+                self.assertTrue((failures, read) == (["git cat-file failed: " + text], 0), "the 2 values differ")
 
     def test_a_failed_listing_names_only_its_exit_code(self):
         # A real git that fails in a folder whose path holds an address, so that its diagnostic
@@ -2953,16 +2201,16 @@ class FixtureRepository(unittest.TestCase):
         missing = self.address_folder() / "missing-folder"
         stderr = subprocess.run([GIT, "-C", str(missing), "ls-files"], capture_output=True,
                                 stdin=subprocess.DEVNULL).stderr
-        verify(self, b"placeholder-mail" in stderr, "the value is not held")
+        self.assertTrue(b"placeholder-mail" in stderr, "the value is not held")
         failures, read = scan(missing, {})
-        verify(self, read == 0, "the 2 values differ")
-        verify(self, len(failures) == 1, "the 2 values differ")
-        verify(self, re.search(r"\Agit ls-files failed: exit [0-9]+\Z", failures[0]) is not None,
-               "the text does not match")
+        self.assertTrue(read == 0, "the 2 values differ")
+        self.assertTrue(len(failures) == 1, "the 2 values differ")
+        self.assertTrue(re.search(r"\Agit ls-files failed: exit [0-9]+\Z", failures[0]) is not None,
+                        "the text does not match")
         self.check_no_address(failures)
         error = subprocess.CalledProcessError(128, [GIT], output=b"", stderr=stderr)
         with mock.patch.object(subprocess, "run", side_effect=error):
-            verify(self, scan(self.root, {}) == (["git ls-files failed: exit 128"], 0), "the 2 values differ")
+            self.assertTrue(scan(self.root, {}) == (["git ls-files failed: exit 128"], 0), "the 2 values differ")
 
     def test_a_git_that_cannot_start_names_only_its_errno_name_or_error_type(self):
         # A real program path that holds an address, then start errors whose text holds it: each
@@ -2971,18 +2219,18 @@ class FixtureRepository(unittest.TestCase):
         self.add("a.txt", "text\n")
         program = str(self.address_folder() / "no-such-git")
         failures, read = scan(self.root, {}, git=program)
-        verify(self, (failures, read) == (["git ls-files failed: git could not be started: ENOENT"], 0),
-               "the 2 values differ")
-        verify(self, (1 << 20) not in errno.errorcode, "the value is held")
+        self.assertTrue((failures, read) == (["git ls-files failed: git could not be started: ENOENT"], 0),
+                        "the 2 values differ")
+        self.assertTrue((1 << 20) not in errno.errorcode, "the value is held")
         for error, text in ((OSError(errno.EACCES, "denied for " + program, program), "EACCES"),
                             (OSError(program), "OSError"),
                             (OSError(1 << 20, "no errno name for " + program, program), "OSError")):
             with named_subtest(self, text=text, errno=error.errno):
-                verify(self, "placeholder-mail" in str(error), "the value is not held")
+                self.assertTrue("placeholder-mail" in str(error), "the value is not held")
                 with mock.patch.object(subprocess, "run", side_effect=error):
                     failures, read = scan(self.root, {})
-                verify(self, (failures, read) == (["git ls-files failed: git could not be started: " + text], 0),
-                       "the 2 values differ")
+                self.assertTrue((failures, read) == (["git ls-files failed: git could not be started: " + text], 0),
+                                "the 2 values differ")
 
     def test_an_empty_listing_names_no_path(self):
         # An empty repository whose path holds an address: the failure names no path.
@@ -2990,44 +2238,44 @@ class FixtureRepository(unittest.TestCase):
         repo.mkdir()
         subprocess.run([GIT, "-C", str(repo), "init", "-q"], check=True, capture_output=True,
                        stdin=subprocess.DEVNULL, env=dict(os.environ, GIT_CEILING_DIRECTORIES=self.tmp.name))
-        verify(self, scan(repo, {}) == (["git ls-files listed no file"], 0), "the 2 values differ")
+        self.assertTrue(scan(repo, {}) == (["git ls-files listed no file"], 0), "the 2 values differ")
 
     def test_an_unreadable_file_or_stale_entry_of_such_a_path_names_only_its_digest(self):
         rel = caught("worker", "placeholder-mail" + "." + "com")
         named = "path sha256 " + sha256_prefix(rel.encode("ascii"))
         self.add_entry("100644", self.missing_object(), rel)
         failures, _ = scan(self.root, {rel: ("gone",)})
-        verify(self, len(failures) == 3, "the 2 values differ")
-        verify(self, failures[0] == (named + ": email-shaped text in the path name, sha256 "
-                     + sha256_prefix(rel.encode("ascii"))), "the 2 values differ")
-        verify(self, failures[1] == (named + ": unreadable: missing"), "the 2 values differ")
-        verify(self, failures[2] == (named + ": stale allowlist entry 1, no line that holds a hit, sha256 "
-                     + sha256_prefix(b"gone")), "the 2 values differ")
+        self.assertTrue(len(failures) == 3, "the 2 values differ")
+        self.assertTrue(failures[0] == (named + ": email-shaped text in the path name, sha256 "
+                        + sha256_prefix(rel.encode("ascii"))), "the 2 values differ")
+        self.assertTrue(failures[1] == (named + ": unreadable: missing"), "the 2 values differ")
+        self.assertTrue(failures[2] == (named + ": stale allowlist entry 1, no line that holds a hit, sha256 "
+                        + sha256_prefix(b"gone")), "the 2 values differ")
         for failure in failures:
-            verify(self, "placeholder-mail" not in failure, "the value is held")
+            self.assertTrue("placeholder-mail" not in failure, "the value is held")
 
     def test_an_allowlisted_line_passes_and_a_stale_entry_fails(self):
         # The line is this case's own, so that the row of FALSE_FAILURES that names this case
         # reads a text that no other case reads.
         line = "url https://" + caught("user", "project" + "." + "ai") + "/reviewed"
-        verify(self, len(hits_in(line.encode("ascii"))) == 1, "the 2 values differ")
+        self.assertTrue(len(hits_in(line.encode("ascii"))) == 1, "the 2 values differ")
         self.add("t.py", line + "\n")
-        verify(self, scan(self.root, {"t.py": (line,)}) == ([], 1), "the 2 values differ")
+        self.assertTrue(scan(self.root, {"t.py": (line,)}) == ([], 1), "the 2 values differ")
         moved = line + " moved"
         failures, _ = scan(self.root, {"t.py": (moved,)})
-        verify(self, len(failures) == 2, "the 2 values differ")
-        verify(self, failures[0].startswith("t.py:1: email-shaped text, sha256 "), "the condition does not hold")
-        verify(self, failures[1] == ("t.py: stale allowlist entry 1, no line that holds a hit, sha256 "
-                     + sha256_prefix(moved.encode("ascii"))), "the 2 values differ")
+        self.assertTrue(len(failures) == 2, "the 2 values differ")
+        self.assertTrue(failures[0].startswith("t.py:1: email-shaped text, sha256 "), "the condition does not hold")
+        self.assertTrue(failures[1] == ("t.py: stale allowlist entry 1, no line that holds a hit, sha256 "
+                        + sha256_prefix(moved.encode("ascii"))), "the 2 values differ")
 
     def test_an_allowlist_entry_covers_only_its_exact_line(self):
         line = "url https://" + caught("user", "project" + "." + "ai") + "/a"
         longer = line + " " + caught("worker-label-example", "placeholder-mail" + "." + "com")
         self.add("t.py", line + "\n" + longer + "\n" + " " + line + "\n")
         failures, _ = scan(self.root, {"t.py": (line,)})
-        verify(self, len(failures) == 3, "the 2 values differ")
-        verify(self, [failure.split(" ")[0] for failure in failures] == ["t.py:2:", "t.py:2:", "t.py:3:"],
-               "the 2 values differ")
+        self.assertTrue(len(failures) == 3, "the 2 values differ")
+        self.assertTrue([failure.split(" ")[0] for failure in failures] == ["t.py:2:", "t.py:2:", "t.py:3:"],
+                        "the 2 values differ")
 
     def test_an_empty_allowlist_passes_no_hit(self):
         line = "url https://" + caught("user", "project" + "." + "ai") + "/a"
@@ -3035,7 +2283,7 @@ class FixtureRepository(unittest.TestCase):
         for allowlist in ({}, {"t.py": ()}):
             with named_subtest(self, allowlist=allowlist):
                 failures, _ = scan(self.root, allowlist)
-                verify(self, len(failures) == 1, "the 2 values differ")
+                self.assertTrue(len(failures) == 1, "the 2 values differ")
 
     def test_an_allowlist_entry_applies_only_to_its_own_file(self):
         # The same line in 2 files, with an entry for 1 of them: the line in the other file fails.
@@ -3043,9 +2291,9 @@ class FixtureRepository(unittest.TestCase):
         line = "url https://" + address + "/a"
         self.add("t.py", line + "\n")
         self.add("u.py", line + "\n")
-        verify(self, scan(self.root, {"t.py": (line,)})
-               == (["u.py:1: email-shaped text, sha256 " + sha256_prefix(address.encode("ascii"))], 2),
-               "the 2 values differ")
+        self.assertTrue(scan(self.root, {"t.py": (line,)})
+                        == (["u.py:1: email-shaped text, sha256 " + sha256_prefix(address.encode("ascii"))], 2),
+                        "the 2 values differ")
 
     def test_an_allowlist_entry_whose_line_holds_no_hit_is_stale(self):
         # 3 lines, each present exactly as an entry: 1 with no at sign, 1 whose only candidate is
@@ -3053,10 +2301,10 @@ class FixtureRepository(unittest.TestCase):
         plain = "url https://project.ai/a"
         exempt_only = "url https://" + caught("user", "example" + "." + "com") + "/a"
         held = "url https://" + caught("user", "project" + "." + "ai") + "/a"
-        verify(self, len(candidates(exempt_only.encode("ascii"))) == 1, "the 2 values differ")
-        verify(self, hits_in(exempt_only.encode("ascii")) == [], "the 2 values differ")
+        self.assertTrue(len(candidates(exempt_only.encode("ascii"))) == 1, "the 2 values differ")
+        self.assertTrue(hits_in(exempt_only.encode("ascii")) == [], "the 2 values differ")
         self.add("t.py", plain + "\n" + exempt_only + "\n" + held + "\n")
-        verify(self, scan(self.root, {"t.py": (plain, exempt_only, held)}) == ([
+        self.assertTrue(scan(self.root, {"t.py": (plain, exempt_only, held)}) == ([
         "t.py: stale allowlist entry 1, no line that holds a hit, sha256 "
         + sha256_prefix(plain.encode("ascii")),
         "t.py: stale allowlist entry 2, no line that holds a hit, sha256 "
@@ -3064,11 +2312,11 @@ class FixtureRepository(unittest.TestCase):
 
     def test_a_missing_stored_blob_fails_naming_it(self):
         self.add_entry("100644", self.missing_object(), "gone.txt")
-        verify(self, scan(self.root, {}) == (["gone.txt: unreadable: missing"], 0), "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == (["gone.txt: unreadable: missing"], 0), "the 2 values differ")
 
     def test_a_stored_object_that_is_no_blob_fails_naming_it(self):
         self.add_entry("100644", self.tree_object(), "odd.txt")
-        verify(self, scan(self.root, {}) == (["odd.txt: unreadable: not a blob"], 0), "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == (["odd.txt: unreadable: not a blob"], 0), "the 2 values differ")
 
     def listing_reply(self, reply):
         """A patch of subprocess.run under which git ls-files gives reply as its output.
@@ -3105,7 +2353,7 @@ class FixtureRepository(unittest.TestCase):
         good = (b"100644 " + short + b" 0\tdocs/a b\tc.txt\0" + b"120000 " + long + b" 0\tl\xc3\xa9\0"
                 + b"100644 " + short + b" 0\traw\xff.txt\0")
         with self.listing_reply(good):
-            verify(self, tracked_files(self.root) == [
+            self.assertTrue(tracked_files(self.root) == [
             ("docs/a b\tc.txt", "100644", short.decode("ascii")),
             ("l" + chr(0xE9), "120000", long.decode("ascii")),
             (os.fsdecode(b"raw\xff.txt"), "100644", short.decode("ascii"))], "the 2 values differ")
@@ -3138,9 +2386,9 @@ class FixtureRepository(unittest.TestCase):
             with named_subtest(self, malformation=malformation):
                 decoder = mock.patch.object(os, "fsdecode", side_effect=decode or os.fsdecode)
                 with self.listing_reply(reply), decoder:
-                    verify(self, tracked_files(self.root) == "unexpected reply", "the 2 values differ")
-                    verify(self, scan(self.root, {}) == (["git ls-files gave an unexpected reply"], 0),
-                           "the 2 values differ")
+                    self.assertTrue(tracked_files(self.root) == "unexpected reply", "the 2 values differ")
+                    self.assertTrue(scan(self.root, {}) == (["git ls-files gave an unexpected reply"], 0),
+                                    "the 2 values differ")
 
     def batch_reply(self, reply):
         """A patch of subprocess.run under which git cat-file --batch gives reply as its output.
@@ -3214,7 +2462,7 @@ class FixtureRepository(unittest.TestCase):
                  {first: "unexpected reply", second: "unexpected reply"})):
             with named_subtest(self, path=path):
                 with self.batch_reply(reply):
-                    verify(self, stored_blobs(self.root, [first, second]) == expected, "the 2 values differ")
+                    self.assertTrue(stored_blobs(self.root, [first, second]) == expected, "the 2 values differ")
 
     def test_an_error_inside_a_reader_gives_the_fixed_line_of_its_step(self):
         """scan() turns an error that a reader raises while it reads a reply into 1 fixed line.
@@ -3249,8 +2497,8 @@ class FixtureRepository(unittest.TestCase):
                     return run(args, **kwargs)
                 with mock.patch.object(subprocess, "run", side_effect=reply_with):
                     failures, read = scan(self.root, {})
-                verify(self, (failures, read) == (["git " + step + " gave an unexpected reply"], 0),
-                       "the 2 values differ")
+                self.assertTrue((failures, read) == (["git " + step + " gave an unexpected reply"], 0),
+                                "the 2 values differ")
                 self.check_no_address(failures)
 
     def test_a_short_batch_reply_fails_naming_the_file_it_leaves_unanswered(self):
@@ -3260,7 +2508,7 @@ class FixtureRepository(unittest.TestCase):
         self.add("b.txt", "more\n")
         name = self.git_out("rev-parse", ":a.txt")
         with self.batch_reply(name.encode("ascii") + b" blob 5\ntext\n\n"):
-            verify(self, scan(self.root, {}) == (["b.txt: unreadable: unexpected reply"], 1), "the 2 values differ")
+            self.assertTrue(scan(self.root, {}) == (["b.txt: unreadable: unexpected reply"], 1), "the 2 values differ")
 
     def test_a_replace_ref_does_not_change_what_is_scanned(self):
         """A stored blob that holds an address fails though a replace ref names a clean blob for it.
@@ -3273,38 +2521,38 @@ class FixtureRepository(unittest.TestCase):
         stored = self.git_out("rev-parse", ":note.txt")
         clean = self.git_out("hash-object", "-w", "--stdin", data=b"text\n")
         self.git("replace", stored, clean)
-        verify(self, self.git_out("cat-file", "blob", stored) == "text", "the 2 values differ")
-        verify(self, scan(self.root, {}) == (["note.txt:1: email-shaped text, sha256 " + hit], 1),
-               "the 2 values differ")
+        self.assertTrue(self.git_out("cat-file", "blob", stored) == "text", "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == (["note.txt:1: email-shaped text, sha256 " + hit], 1),
+                        "the 2 values differ")
 
     def test_a_failed_git_call_fails(self):
         # A folder that does not exist, so git -C fails wherever the temporary folder lies.
         failures, read = scan(Path(self.tmp.name) / "missing-folder", {})
-        verify(self, read == 0, "the 2 values differ")
-        verify(self, len(failures) == 1, "the 2 values differ")
-        verify(self, failures[0].startswith("git ls-files failed: exit "), "the condition does not hold")
+        self.assertTrue(read == 0, "the 2 values differ")
+        self.assertTrue(len(failures) == 1, "the 2 values differ")
+        self.assertTrue(failures[0].startswith("git ls-files failed: exit "), "the condition does not hold")
 
     def test_a_git_that_cannot_start_fails(self):
         # A clean repository, so only the missing program can make the scan fail.
         self.add("a.txt", "text\n")
-        verify(self, scan(self.root, {}) == ([], 1), "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == ([], 1), "the 2 values differ")
         failures, read = scan(self.root, {}, git=str(Path(self.tmp.name) / "no-such-git"))
-        verify(self, read == 0, "the 2 values differ")
-        verify(self, len(failures) == 1, "the 2 values differ")
-        verify(self, failures[0].startswith("git ls-files failed: git could not be started: "),
-               "the condition does not hold")
+        self.assertTrue(read == 0, "the 2 values differ")
+        self.assertTrue(len(failures) == 1, "the 2 values differ")
+        self.assertTrue(failures[0].startswith("git ls-files failed: git could not be started: "),
+                        "the condition does not hold")
 
     def test_an_empty_listing_fails(self):
         failures, _ = scan(self.root, {})
-        verify(self, len(failures) == 1, "the 2 values differ")
-        verify(self, failures[0].startswith("git ls-files listed no file"), "the condition does not hold")
+        self.assertTrue(len(failures) == 1, "the 2 values differ")
+        self.assertTrue(failures[0].startswith("git ls-files listed no file"), "the condition does not hold")
 
     def test_a_symbolic_link_is_read_as_its_own_target_text(self):
         # A link whose target text holds no address passes, and its blob is read.
         self.add("real.txt", "text\n")
         os.symlink("real.txt", self.root / "link.txt")
         self.git("add", "--", "link.txt")
-        verify(self, scan(self.root, {}) == ([], 2), "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == ([], 2), "the 2 values differ")
 
     def test_a_symbolic_link_whose_own_target_text_holds_an_address_fails(self):
         # The target text is the stored blob of the link; the file it names does not exist, so a
@@ -3312,9 +2560,9 @@ class FixtureRepository(unittest.TestCase):
         address = caught("worker-label-example", "placeholder-mail" + "." + "com")
         os.symlink(address, self.root / "link.txt")
         self.git("add", "--", "link.txt")
-        verify(self, not (self.root / "link.txt").exists(), "the condition holds")
-        verify(self, scan(self.root, {}) == (["link.txt:1: email-shaped text, sha256 "
-                                            + sha256_prefix(address.encode("ascii"))], 1), "the 2 values differ")
+        self.assertTrue(not (self.root / "link.txt").exists(), "the condition holds")
+        self.assertTrue(scan(self.root, {}) == (["link.txt:1: email-shaped text, sha256 "
+                                               + sha256_prefix(address.encode("ascii"))], 1), "the 2 values differ")
 
     def test_a_working_tree_encoding_file_whose_blob_holds_an_address_fails(self):
         """A file that git turns into UTF-16LE in the working copy is scanned as its stored blob.
@@ -3328,10 +2576,10 @@ class FixtureRepository(unittest.TestCase):
         working = line.decode("ascii").encode("utf-16-le")
         (self.root / "enc.txt").write_bytes(working)
         self.git("add", "--", "enc.txt")
-        verify(self, candidates((self.root / "enc.txt").read_bytes()) == [], "the 2 values differ")
-        verify(self, (self.git_out("cat-file", "blob", ":enc.txt").encode("ascii") + b"\n") == line,
-               "the 2 values differ")
-        verify(self, scan(self.root, {}) == (["enc.txt:1: email-shaped text, sha256 " + hit], 2), "the 2 values differ")
+        self.assertTrue(candidates((self.root / "enc.txt").read_bytes()) == [], "the 2 values differ")
+        self.assertTrue((self.git_out("cat-file", "blob", ":enc.txt").encode("ascii") + b"\n") == line,
+                        "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == (["enc.txt:1: email-shaped text, sha256 " + hit], 2), "the 2 values differ")
 
     def test_the_state_of_the_working_copy_does_not_change_what_is_scanned(self):
         """A stored blob that holds an address fails whatever the working copy holds at its path.
@@ -3342,26 +2590,26 @@ class FixtureRepository(unittest.TestCase):
         line, hit = self.address_line()
         self.add("note.txt", line.decode("ascii"))
         expected = (["note.txt:1: email-shaped text, sha256 " + hit], 1)
-        verify(self, scan(self.root, {}) == expected, "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == expected, "the 2 values differ")
         path = self.root / "note.txt"
         path.write_bytes(b"text\n")
-        verify(self, scan(self.root, {}) == expected, "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == expected, "the 2 values differ")
         path.unlink()
-        verify(self, scan(self.root, {}) == expected, "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == expected, "the 2 values differ")
         path.mkdir()
-        verify(self, scan(self.root, {}) == expected, "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == expected, "the 2 values differ")
 
     def test_a_submodule_is_not_read(self):
         # A submodule entry with no checkout behind it, which a read would report as missing.
         self.add("real.txt", "text\n")
         self.git("update-index", "--add", "--cacheinfo", "160000," + "1" * 40 + ",sub")
-        verify(self, scan(self.root, {}) == ([], 1), "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == ([], 1), "the 2 values differ")
 
     def address_line(self):
         """A line that holds an address assembled at run time, and the expected digest of its hit."""
         address = caught("worker-label-example", "placeholder-mail" + "." + "com")
         line = ("x " + address + "\n").encode("ascii")
-        verify(self, len(hits_in(line)) == 1, "the 2 values differ")
+        self.assertTrue(len(hits_in(line)) == 1, "the 2 values differ")
         return line, sha256_prefix(address.encode("ascii"))
 
     def test_an_untracked_file_is_not_read(self):
@@ -3369,20 +2617,20 @@ class FixtureRepository(unittest.TestCase):
         line, hit = self.address_line()
         self.add("tracked.txt", "text\n")
         (self.root / "untracked.txt").write_bytes(line)
-        verify(self, scan(self.root, {}) == ([], 1), "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == ([], 1), "the 2 values differ")
         self.git("add", "--", "untracked.txt")
-        verify(self, scan(self.root, {}) == (["untracked.txt:1: email-shaped text, sha256 " + hit], 2),
-               "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == (["untracked.txt:1: email-shaped text, sha256 " + hit], 2),
+                        "the 2 values differ")
 
     def test_an_edit_of_a_tracked_file_that_is_not_staged_is_not_read(self):
         """An address in an edit of a tracked file that is not staged passes; the control: staged, it fails."""
         line, hit = self.address_line()
         self.add("note.txt", "text\n")
         (self.root / "note.txt").write_bytes(line)
-        verify(self, scan(self.root, {}) == ([], 1), "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == ([], 1), "the 2 values differ")
         self.git("add", "--", "note.txt")
-        verify(self, scan(self.root, {}) == (["note.txt:1: email-shaped text, sha256 " + hit], 1),
-               "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == (["note.txt:1: email-shaped text, sha256 " + hit], 1),
+                        "the 2 values differ")
 
     def test_each_stage_of_an_unmerged_entry_but_the_highest_is_not_read(self):
         """An unmerged entry is read only as the highest stage that the index holds for its path.
@@ -3398,12 +2646,12 @@ class FixtureRepository(unittest.TestCase):
             info = "".join("100644 {} {}\tnote.txt\n".format(name, stage)
                            for stage, name in ((1, held), (2, held), (3, third)))
             self.git_out("update-index", "--index-info", data=info.encode("ascii"))
-            verify(self, len(self.git_out("ls-files", "--stage").splitlines()) == 3, "the 2 values differ")
+            self.assertTrue(len(self.git_out("ls-files", "--stage").splitlines()) == 3, "the 2 values differ")
         unmerged(clean)
-        verify(self, scan(self.root, {}) == ([], 1), "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == ([], 1), "the 2 values differ")
         unmerged(held)
-        verify(self, scan(self.root, {}) == (["note.txt:1: email-shaped text, sha256 " + hit], 1),
-               "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == (["note.txt:1: email-shaped text, sha256 " + hit], 1),
+                        "the 2 values differ")
 
     def test_the_file_that_a_tracked_symbolic_link_points_to_is_not_read(self):
         """A tracked link to an address-bearing file outside the repository passes.
@@ -3417,10 +2665,10 @@ class FixtureRepository(unittest.TestCase):
         self.add("real.txt", "text\n")
         os.symlink(str(target), self.root / "link.txt")
         self.git("add", "--", "link.txt")
-        verify(self, scan(self.root, {}) == ([], 2), "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == ([], 2), "the 2 values differ")
         self.add("copy.txt", line.decode("ascii"))
-        verify(self, scan(self.root, {}) == (["copy.txt:1: email-shaped text, sha256 " + hit], 3),
-               "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == (["copy.txt:1: email-shaped text, sha256 " + hit], 3),
+                        "the 2 values differ")
 
     def test_a_file_kept_outside_git_is_scanned_only_as_its_stored_pointer(self):
         """A file whose blob is a pointer, as Git LFS stores it, is scanned as that pointer.
@@ -3433,9 +2681,9 @@ class FixtureRepository(unittest.TestCase):
                    + "\nsize {}\n".format(len(line)))
         self.add("big.bin", pointer)
         (self.root / "big.bin").write_bytes(line)
-        verify(self, scan(self.root, {}) == ([], 1), "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == ([], 1), "the 2 values differ")
         self.git("add", "--", "big.bin")
-        verify(self, scan(self.root, {}) == (["big.bin:1: email-shaped text, sha256 " + hit], 1), "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == (["big.bin:1: email-shaped text, sha256 " + hit], 1), "the 2 values differ")
 
     def test_the_content_of_a_submodule_is_not_read(self):
         """A submodule whose checkout holds an address-bearing file passes.
@@ -3447,35 +2695,86 @@ class FixtureRepository(unittest.TestCase):
         (self.root / "sub").mkdir()
         (self.root / "sub" / "note.txt").write_bytes(line)
         self.git("update-index", "--add", "--cacheinfo", "160000," + "1" * 40 + ",sub")
-        verify(self, scan(self.root, {}) == ([], 1), "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == ([], 1), "the 2 values differ")
         self.add("copy.txt", line.decode("ascii"))
-        verify(self, scan(self.root, {}) == (["copy.txt:1: email-shaped text, sha256 " + hit], 2),
-               "the 2 values differ")
+        self.assertTrue(scan(self.root, {}) == (["copy.txt:1: email-shaped text, sha256 " + hit], 2),
+                        "the 2 values differ")
 
-    def test_a_red_tree_case_prints_every_failure_in_full(self):
-        """The tree case, run on a repository with more failures than unittest shows in a diff.
+    # Each line that scan() composes, as a whole line: a path that the scan passed, written by
+    # printable_path(), or the digest of a path name whose name holds a hit, then a hit in the content
+    # with its line number and digest, a hit in the path name with its digest, or a stale allowlist
+    # entry with its position and digest; or a fixed line of a git call that fails.
+    COMPOSED_LINE = re.compile(
+        r"(?:path sha256 [0-9a-f]{16}|[^\x00-\x1f\x7f-\x9f]+?)"
+        r"(?::[0-9]+: email-shaped text, sha256 [0-9a-f]{16}"
+        r"|: email-shaped text in the path name, sha256 [0-9a-f]{16}"
+        r"|: stale allowlist entry [0-9]+, no line that holds a hit, sha256 [0-9a-f]{16})"
+        r"|git (?:ls-files|cat-file) failed: (?:exit -?[0-9]+|git could not be started: [A-Za-z][A-Za-z0-9_]*)"
+        r"|git (?:ls-files|cat-file) gave an unexpected reply|git ls-files listed no file")
 
-        The failures, as a list, are longer than the default diff limit of unittest, so a list
-        comparison would shorten them. The output of the run, through RedactingRunner as CI runs
-        it, must hold the count line and every failure that the scan returns as a whole line, and
-        no address.
-        """
-        line, _ = self.address_line()
-        for index in range(40):
-            self.add("f{:02d}.txt".format(index), line.decode("ascii"))
-        failures, read = scan(self.root, {})
-        verify(self, (len(failures), read) == (40, 40), "the 2 values differ")
-        verify(self, len(repr(failures)) > unittest.TestCase.maxDiff, "the value is not greater")
+    def red_tree_run(self, root, allowlist):
+        """(failures, read, output) of the tree case run on root, as unittest.main() runs it."""
+        failures, read = scan(root, allowlist)
         stream = io.StringIO()
         tree_case = unittest.defaultTestLoader.loadTestsFromTestCase(NoWorkerIdentifiersInTree)
-        with mock.patch.dict(globals(), {"ROOT": self.root, "ALLOWLIST": {}}):
-            result = RedactingRunner(stream=stream, verbosity=0).run(tree_case)
-        verify(self, (result.testsRun, len(result.failures), len(result.errors)) == (1, 1, 0), "the 2 values differ")
-        lines = stream.getvalue().splitlines()
-        verify(self, "40 failure(s) in 40 files read:" in lines, "the value is not held")
-        dropped = [failure for failure in failures if failure not in lines]
-        verify(self, len(dropped) == 0, "a failure is dropped from the output")
+        with mock.patch.dict(globals(), {"ROOT": root, "ALLOWLIST": allowlist}):
+            result = unittest.TextTestRunner(stream=stream, verbosity=0).run(tree_case)
+        self.assertTrue((result.testsRun, len(result.failures), len(result.errors)) == (1, 1, 0),
+                        "the tree case does not fail 1 time")
+        return failures, read, stream.getvalue()
+
+    def check_composed_output(self, failures, read, output, token):
+        """The output holds the count line, then every failure, each a whole line that COMPOSED_LINE
+        matches, and no token and no character of RAW_CONTROLS."""
+        lines = output.split("\n")
+        head = "AssertionError: {} failure(s) in {} files read:".format(len(failures), read)
+        self.assertTrue(head in lines, "the output does not hold the count line of the report")
+        start = lines.index(head) + 1
+        self.assertTrue(lines[start:start + len(failures)] == failures,
+                        "a failure is not a whole line of the output, in order")
+        self.assertTrue(all(self.COMPOSED_LINE.fullmatch(failure) for failure in failures),
+                        "a failure line is not a line that scan() composes")
+        raw = sorted({"0x{:02x}".format(ord(char)) for char in output if char in self.RAW_CONTROLS})
+        self.assertTrue(raw == [], "raw control characters in the output")
+        self.assertTrue(not (token in output), "the output holds the planted address")
         self.check_no_address(lines)
+
+    def test_a_red_tree_case_prints_every_failure_in_full(self):
+        """The tree case, run as unittest.main() runs it, prints each failure in full as a composed line.
+
+        The address of this case holds a random token made for each run. The repository holds 40
+        files whose content holds it, a file whose path name holds it, and a file whose path name
+        holds a line feed and the escape byte of a terminal escape sequence and whose content holds
+        it, and the allowlist holds a stale entry: more failures than unittest shows in a diff, so
+        a list comparison would shorten them. The output of the run must hold the count line and,
+        right after it, every failure that the scan returns, in order, each as a whole line in the
+        grammar of COMPOSED_LINE, and no raw control character and no token. Then the tree case is
+        run with its root at a folder that does not exist, inside a folder whose name is the
+        address, so that git ls-files fails: its output must hold the fixed line of that failure in
+        the same way, and neither the token nor the path of that root.
+        """
+        token = secrets.token_hex(16)
+        address = caught("worker-" + token, PLACEHOLDER_DOMAIN)
+        line = "x " + address + "\n"
+        for index in range(40):
+            self.add("f{:02d}.txt".format(index), line)
+        self.add("notes/" + address + "/x.md", "text\n")
+        self.add("line" + "\n" + "feed" + "\x1b[2K" + ".txt", line)
+        allowlist = {"stale.txt": ("a line that is gone",)}
+        failures, read, output = self.red_tree_run(self.root, allowlist)
+        self.assertTrue((len(failures), read) == (43, 42), "the 2 values differ")
+        self.assertTrue(len(repr(failures)) > unittest.TestCase.maxDiff, "the value is not greater")
+        self.assertTrue("line" + "\\x0a" + "feed" + "\\x1b[2K" + ".txt:1: email-shaped text, sha256 "
+                        + sha256_prefix(address.encode("ascii")) in failures,
+                        "the path whose name holds control characters is not escaped")
+        self.check_composed_output(failures, read, output, token)
+        folder = Path(self.tmp.name) / address
+        folder.mkdir()
+        failures, read, output = self.red_tree_run(folder / "missing", {})
+        self.assertTrue(len(failures) == 1 and failures[0].startswith("git ls-files failed: "),
+                        "the scan of a root that does not exist does not fail at git ls-files")
+        self.check_composed_output(failures, read, output, token)
+        self.assertTrue(not (str(folder) in output), "the output holds the path of the root")
 
     # The control characters that must never reach the output raw: every character below 0x20
     # but the line feed that ends each output line, 0x7f, and the 8-bit controls 0x80 to 0x9f,
@@ -3493,22 +2792,17 @@ class FixtureRepository(unittest.TestCase):
         for rel, _ in names:
             self.add(rel, line.decode("ascii"))
         failures, read = scan(self.root, {})
-        verify(self, (failures, read)
-               == ([shown + ":1: email-shaped text, sha256 " + hit for _, shown in sorted(names)], len(names)),
-               "the 2 values differ")
-        stream = io.StringIO()
-        tree_case = unittest.defaultTestLoader.loadTestsFromTestCase(NoWorkerIdentifiersInTree)
-        with mock.patch.dict(globals(), {"ROOT": self.root, "ALLOWLIST": {}}):
-            result = RedactingRunner(stream=stream, verbosity=0).run(tree_case)
-        verify(self, (result.testsRun, len(result.failures), len(result.errors)) == (1, 1, 0), "the 2 values differ")
-        output = stream.getvalue()
+        self.assertTrue((failures, read)
+                        == ([shown + ":1: email-shaped text, sha256 " + hit for _, shown in sorted(names)], len(names)),
+                        "the 2 values differ")
+        _, _, output = self.red_tree_run(self.root, {})
         raw = sorted({"0x{:02x}".format(ord(char)) for char in output if char in self.RAW_CONTROLS})
-        verify(self, raw == [], "raw control characters in the output")
+        self.assertTrue(raw == [], "raw control characters in the output")
         lines = output.split("\n")
-        verify(self, "{} failure(s) in {} files read:".format(len(names), len(names)) in lines,
-               "the value is not held")
+        self.assertTrue("AssertionError: {} failure(s) in {} files read:".format(len(names), len(names)) in lines,
+                        "the value is not held")
         dropped = [failure for failure in failures if failure not in lines]
-        verify(self, len(dropped) == 0, "a failure is not a whole line of the output")
+        self.assertTrue(len(dropped) == 0, "a failure is not a whole line of the output")
         self.check_no_address(lines)
 
     def test_a_line_feed_in_a_path_name_is_escaped_in_the_output(self):
@@ -3562,7 +2856,7 @@ class FixtureRepository(unittest.TestCase):
         # A printable letter outside ASCII, in the Latin-1 range and above it, and a printable
         # character above U+FFFF: each stays as it is, and only what is not printable is escaped.
         rel = "caf" + chr(0xE9) + "-" + chr(0x540D) + "-" + chr(0x1D400) + ".txt"
-        verify(self, rel.isprintable(), "the condition does not hold")
+        self.assertTrue(rel.isprintable(), "the condition does not hold")
         self.check_tree_output_escapes([(rel, rel)])
 
 
@@ -3591,11 +2885,16 @@ def mirror_report(mirrors, loaded):
     return "\n".join(["{} mirror(s) differ from the generated section:".format(len(lines))] + lines)
 
 
-# The 3 producers whose lines a red run prints in full, each wrapped so that what it returns is
-# added to PRODUCED; a line that a case gives a report from anywhere else is printed as its sha256.
-scan = producing(scan, lambda result: result[0])
-drift = producing(drift, list)
-docstring_drift = producing(docstring_drift, list)
+def formatted_run(test):
+    """(result, output) of the case test run in process with a plain unittest.TestResult.
+
+    output is the formatted failure text that the result holds: the name of each failed case or
+    subtest, then its traceback and message as unittest formats them, so it holds what a run
+    through unittest.main() prints for those failures.
+    """
+    result = unittest.TestResult()
+    test.run(result)
+    return result, "\n".join(str(failed) + "\n" + text for failed, text in result.failures + result.errors)
 
 
 class NoWorkerIdentifiersInTree(unittest.TestCase):
@@ -3607,17 +2906,17 @@ class NoWorkerIdentifiersInTree(unittest.TestCase):
 
     def test_every_tracked_file(self):
         failures, read = scan(ROOT, ALLOWLIST)
-        verify(self, not failures, tree_report(failures, read))
-        verify(self, read > 0, "the scan read no file")
+        if failures:
+            self.fail(tree_report(failures, read))
+        self.assertTrue(read > 0, "the scan read no file")
 
 
 class GeneratedSection(unittest.TestCase):
     """The generated section, its 2 mirrors, its case tables, and the pointers of the rule and the workflow.
 
-    Each assertion of these cases fails through verify(), with fixed words, digests, or a report
-    of tree_report() or mirror_report(), and each subtest is named through named_subtest(); what
-    a failure prints, as RedactingRunner runs it, is what RedactedResult gives, never the text of
-    a file or of the section.
+    Each assertion of these cases fails with fixed words, digests, or a report of mirror_report(),
+    and each subtest is named through named_subtest(), so a failure names no text of a file or of
+    the section.
     """
 
     def test_each_mirror_holds_the_generated_section(self):
@@ -3630,11 +2929,12 @@ class GeneratedSection(unittest.TestCase):
         """
         mirrors = drift(ROOT)
         loaded = docstring_drift()
-        verify(self, not mirrors and not loaded, mirror_report(mirrors, loaded))
+        if mirrors or loaded:
+            self.fail(mirror_report(mirrors, loaded))
         doc = globals()["__doc__"]
-        verify(self, "Every other spelling of an address passes, whatever its encoding or inserted"
-                     " character." in " ".join(doc.split()),
-               "the loaded module docstring does not state that every other spelling passes")
+        self.assertTrue("Every other spelling of an address passes, whatever its encoding or inserted"
+                        " character." in " ".join(doc.split()),
+                        "the loaded module docstring does not state that every other spelling passes")
 
     def test_each_table_row_is_a_subtest_or_names_a_case_and_each_table_has_a_label(self):
         """Each table has a label, and each row is a subtest that passes or names cases that exist.
@@ -3652,7 +2952,7 @@ class GeneratedSection(unittest.TestCase):
         test of this suite. The cases of every class of this suite whose name says that a place is
         not read are exactly the cases that the rows of NOT_READ name.
         """
-        verify(self, sorted(TABLES) == sorted(LABELS), "the tables and the labels differ")
+        self.assertTrue(sorted(TABLES) == sorted(LABELS), "the tables and the labels differ")
         loader = unittest.defaultTestLoader
         cases = set(loader.getTestCaseNames(PatternSelfCheck)) | set(loader.getTestCaseNames(FixtureRepository))
         every = {case for value in globals().values()
@@ -3662,29 +2962,29 @@ class GeneratedSection(unittest.TestCase):
         for name, (kind, residual, case) in sorted(LABELS.items()):
             with named_subtest(self, table=label(name)):
                 rows = [row[0] for row in TABLES[name]]
-                verify(self, len(rows) == len(set(rows)), "a row is named twice")
-                verify(self, rows and all(rows), "a table or a row has no name")
+                self.assertTrue(len(rows) == len(set(rows)), "a row is named twice")
+                self.assertTrue(rows and all(rows), "a table or a row has no name")
                 if case is None:
                     for number, row in enumerate(TABLES[name], 1):
                         with named_subtest(self, row=number):
-                            verify(self, row[1] and set(row[1]) <= cases,
-                                   "the row names a case that is not a case of this suite")
+                            self.assertTrue(row[1] and set(row[1]) <= cases,
+                                            "the row names a case that is not a case of this suite")
                     continue
-                verify(self, case in cases, "the label names a case that is not a case of this suite")
+                self.assertTrue(case in cases, "the label names a case that is not a case of this suite")
                 recorder = SubtestRecorder()
                 real = candidates
                 with mock.patch.object(module, "candidates", lambda data: (recorder.read(data), real(data))[1]):
                     PatternSelfCheck(case).run(recorder)
-                verify(self, (recorder.testsRun, len(recorder.skipped)) == (1, 0), "the case is not run 1 time")
-                verify(self, recorder.wasSuccessful(), "the case does not pass")
-                verify(self, recorder.subtests == [((label(row),), True) for row in rows],
-                       "the subtests of the case are not the rows of its table, in order")
+                self.assertTrue((recorder.testsRun, len(recorder.skipped)) == (1, 0), "the case is not run 1 time")
+                self.assertTrue(recorder.wasSuccessful(), "the case does not pass")
+                self.assertTrue(recorder.subtests == [((label(row),), True) for row in rows],
+                                "the subtests of the case are not the rows of its table, in order")
                 for number, (row, read) in enumerate(zip(TABLES[name], recorder.reads), 1):
                     texts = self.row_texts(name, row)
                     with named_subtest(self, row=number):
-                        verify(self, texts and all(texts), "the row holds no text")
-                        verify(self, all(text in read for text in texts),
-                               "the subtest of the row does not read the texts of its row")
+                        self.assertTrue(texts and all(texts), "the row holds no text")
+                        self.assertTrue(all(text in read for text in texts),
+                                        "the subtest of the row does not read the texts of its row")
                 # The case again, 1 time for each distinct text of the rows, with candidates()
                 # giving the wrong result for that text alone, no candidate where the label is
                 # DENIED and 1 where it is ALLOWED, and its real result for any other bytes, so
@@ -3702,25 +3002,25 @@ class GeneratedSection(unittest.TestCase):
                         PatternSelfCheck(case).run(inverted)
                     if inverted.subtests != [((label(row),), wrong not in each) for row, each in zip(rows, texts)]:
                         missed.append(wrong)
-                verify(self, not missed,
-                       "a subtest of the case passes when the scan gives the wrong result for 1 text of its row")
+                self.assertTrue(not missed,
+                                "a subtest of the case passes when the scan gives the wrong result for 1 text of its row")
         decoders = self.decoders()
         for number, (name, encode) in enumerate(ENCODINGS, 1):
             with named_subtest(self, table="ENCODINGS", row=number):
-                verify(self, name in decoders, "the row names no known encoding")
+                self.assertTrue(name in decoders, "the row names no known encoding")
                 data = encode(ENCODED_PLAIN)
-                verify(self, [other for other in sorted(decoders) if self.decoded(decoders[other], data)] == [name],
-                       "the row is not the encoding that its name names")
+                self.assertTrue([other for other in sorted(decoders) if self.decoded(decoders[other], data)] == [name],
+                                "the row is not the encoding that its name names")
         for number, (place, pins, keys, parts) in enumerate(NOT_READ, 1):
             with named_subtest(self, table="NOT_READ", row=number):
-                verify(self, len(pins) == len(keys), "the row does not give 1 set of keys for each case")
-                verify(self, place == ", ".join(parts) and keys[0][0] == parts[0],
-                       "the first key of the row is not its place")
-                verify(self, set(parts) <= {key for each in keys for key in each},
-                       "a part of the place is a key that no case of the row gives")
+                self.assertTrue(len(pins) == len(keys), "the row does not give 1 set of keys for each case")
+                self.assertTrue(place == ", ".join(parts) and keys[0][0] == parts[0],
+                                "the first key of the row is not its place")
+                self.assertTrue(set(parts) <= {key for each in keys for key in each},
+                                "a part of the place is a key that no case of the row gives")
         named = sorted(case for _, pins, _, _ in NOT_READ for case in pins)
-        verify(self, sorted(case for case in every if any(word in case for word in NOT_READ_NAME_WORDS)) == named,
-               "the cases that pin a place that is not read are not the cases that NOT_READ names")
+        self.assertTrue(sorted(case for case in every if any(word in case for word in NOT_READ_NAME_WORDS)) == named,
+                        "the cases that pin a place that is not read are not the cases that NOT_READ names")
 
     def decoders(self):
         """The decoder for each name that ENCODINGS may give a row, apart from the encoders of its rows."""
@@ -3763,7 +3063,7 @@ class GeneratedSection(unittest.TestCase):
         """
         for name, (kind, _, case) in sorted(LABELS.items()):
             with named_subtest(self, table=label(name)):
-                verify(self, kind in KINDS, "the label gives a kind that is not DENIED or ALLOWED")
+                self.assertTrue(kind in KINDS, "the label gives a kind that is not DENIED or ALLOWED")
             if case is None:
                 continue
             for number, row in enumerate(TABLES[name], 1):
@@ -3775,7 +3075,7 @@ class GeneratedSection(unittest.TestCase):
                         observed = "ALLOWED"
                     else:
                         observed = "mixed"
-                    verify(self, observed == kind, "the scan does not give the kind of the label for the row")
+                    self.assertTrue(observed == kind, "the scan does not give the kind of the label for the row")
 
     def test_each_description_is_what_its_fixture_does(self):
         """Each row of CAUGHT_PARTS, PASSING_SPELLINGS and RESIDUAL_TEXT_FORMS, and each clause of
@@ -3789,22 +3089,22 @@ class GeneratedSection(unittest.TestCase):
         for name in ("CAUGHT_PARTS", "PASSING_SPELLINGS", "RESIDUAL_TEXT_FORMS"):
             checks = DESCRIBED[name]
             with named_subtest(self, table=name):
-                verify(self, sorted(row[0] for row in TABLES[name]) == sorted(checks),
-                       "the rows of the table are not the descriptions that DESCRIBED checks")
+                self.assertTrue(sorted(row[0] for row in TABLES[name]) == sorted(checks),
+                                "the rows of the table are not the descriptions that DESCRIBED checks")
             for number, row in enumerate(TABLES[name], 1):
                 with named_subtest(self, table=name, row=number):
-                    verify(self, row[0] in checks, "the row is a description that DESCRIBED does not check")
-                    verify(self, checks[row[0]](row) is True, "the fixture of the row does not do what it says")
+                    self.assertTrue(row[0] in checks, "the row is a description that DESCRIBED does not check")
+                    self.assertTrue(checks[row[0]](row) is True, "the fixture of the row does not do what it says")
         checks = DESCRIBED["FALSE_FAILURES"]
         clauses = [(number, index, words, samples) for number, (_, _, parts) in enumerate(FALSE_FAILURES, 1)
                    for index, (words, _, samples, _) in enumerate(parts, 1)]
         with named_subtest(self, table="FALSE_FAILURES"):
-            verify(self, sorted(words for _, _, words, _ in clauses) == sorted(checks),
-                   "the clauses of the table are not the descriptions that DESCRIBED checks")
+            self.assertTrue(sorted(words for _, _, words, _ in clauses) == sorted(checks),
+                            "the clauses of the table are not the descriptions that DESCRIBED checks")
         for number, index, words, samples in clauses:
             with named_subtest(self, table="FALSE_FAILURES", row=number, clause=index):
-                verify(self, words in checks, "the clause is a description that DESCRIBED does not check")
-                verify(self, checks[words](samples) is True, "the samples of the clause do not do what it says")
+                self.assertTrue(words in checks, "the clause is a description that DESCRIBED does not check")
+                self.assertTrue(checks[words](samples) is True, "the samples of the clause do not do what it says")
 
     def test_a_description_that_its_fixture_does_not_bear_fails(self):
         """A description changed while its fixture stays fails the case that ties it to its fixture.
@@ -3852,10 +3152,10 @@ class GeneratedSection(unittest.TestCase):
                 with mock.patch.dict(module.__dict__, dict(change, TABLES=tables)):
                     GeneratedSection(case).run(result)
                 output = "\n".join(str(test) + "\n" + text for test, text in result.failures + result.errors)
-                verify(self, result.testsRun == 1 and result.failures and not result.errors,
-                       "the changed description gives no failure")
+                self.assertTrue(result.testsRun == 1 and result.failures and not result.errors,
+                                "the changed description gives no failure")
                 for words in (row[0] for rows in change.values() for row in rows):
-                    verify(self, not (words in output), "the failure output holds the words of a row")
+                    self.assertTrue(not (words in output), "the failure output holds the words of a row")
 
     def test_each_guarded_change_fails_its_case(self):
         """Each change that narrows what the section, the pointer, or the link check states fails its case.
@@ -3904,12 +3204,12 @@ class GeneratedSection(unittest.TestCase):
             but checks the result for its first text only."""
 
             def test_each_example_of_a_spelling_that_passes_gives_no_candidate(self):
-                verify(self, len(hits_in(caught(EXAMPLE_LOCAL, self.PLACEHOLDER_DOMAIN).encode("ascii"))) == 1,
-                       "the 2 values differ")
+                self.assertTrue(len(hits_in(caught(EXAMPLE_LOCAL, self.PLACEHOLDER_DOMAIN).encode("ascii"))) == 1,
+                                "the 2 values differ")
                 for form, texts in PASSING_SPELLINGS:
                     with named_subtest(self, form=label(form)):
                         found = [candidates(text.encode("utf-8")) for text in texts]
-                        verify(self, found[0] == [], "the 2 values differ")
+                        self.assertTrue(found[0] == [], "the 2 values differ")
 
         link = "test_the_link_check_workflow_runs_on_a_change_to_the_page_or_the_rule"
         changes = (
@@ -3957,8 +3257,8 @@ class GeneratedSection(unittest.TestCase):
                         (root / rel).write_text(text, encoding="utf-8")
                     with mock.patch.dict(module.__dict__, dict(change, **({"ROOT": root} if files else {}))):
                         GeneratedSection(case).run(result)
-                verify(self, result.testsRun == 1 and result.failures and not result.errors,
-                       "the change gives no failure of its case")
+                self.assertTrue(result.testsRun == 1 and result.failures and not result.errors,
+                                "the change gives no failure of its case")
 
     def test_each_place_of_not_read_is_what_its_cases_observe(self):
         """Each case of a row of NOT_READ observes every key of its row, and each part of each place.
@@ -3974,11 +3274,11 @@ class GeneratedSection(unittest.TestCase):
         for number, (place, cases, keys, parts) in enumerate(NOT_READ, 1):
             given = set().union(*(found for at, _, _, found in observations if at == place))
             with named_subtest(self, table="NOT_READ", row=number):
-                verify(self, place == ", ".join(parts), "the place of the row is not its parts")
-                verify(self, set(parts) <= given, "a part of the place is given by no case of the row")
+                self.assertTrue(place == ", ".join(parts), "the place of the row is not its parts")
+                self.assertTrue(set(parts) <= given, "a part of the place is given by no case of the row")
             for name, observed in ((name, observed) for at, name, observed, _ in observations if at == place):
                 with named_subtest(self, table="NOT_READ", row=number, case=label(name)):
-                    verify(self, observed, "the case does not observe what its keys in the row give")
+                    self.assertTrue(observed, "the case does not observe what its keys in the row give")
 
     def test_each_row_that_names_cases_is_what_those_cases_observe(self):
         """Each case that a row of FALSE_FAILURES names observes what its row states.
@@ -3999,30 +3299,30 @@ class GeneratedSection(unittest.TestCase):
         inside a longer tag, or a clause that states a kind that the scan does not give, fails.
         Each kind must be 1 of KINDS, and a red run names the row and the clause by number only.
         """
-        verify(self, LABELS["NOT_READ"][0] == "ALLOWED", "the label of NOT_READ is not ALLOWED")
-        verify(self, LABELS["FALSE_FAILURES"][0] == "DENIED", "the label of FALSE_FAILURES is not DENIED")
+        self.assertTrue(LABELS["NOT_READ"][0] == "ALLOWED", "the label of NOT_READ is not ALLOWED")
+        self.assertTrue(LABELS["FALSE_FAILURES"][0] == "DENIED", "the label of FALSE_FAILURES is not DENIED")
         for number, (text, _, clauses) in enumerate(FALSE_FAILURES, 1):
             for index, (words, kind, samples, shown) in enumerate(clauses, 1):
                 with named_subtest(self, table="FALSE_FAILURES", row=number, clause=index):
-                    verify(self, kind in KINDS, "the clause gives a kind that is not DENIED or ALLOWED")
-                    verify(self, scan_kind([sample.encode("utf-8") for sample in samples]) == kind,
-                           "the scan does not give the kind of the clause for its texts")
-                    verify(self, all(part in words for part in shown), "a clause does not show its texts")
-                    verify(self, published(words) == set(shown),
-                           "the clause publishes an example that it does not show")
-                    verify(self, all(any(whole(part.encode("utf-8"), sample.encode("utf-8")) for sample in samples)
-                                     for part in shown),
-                           "the clause shows an example that no text of it holds whole")
+                    self.assertTrue(kind in KINDS, "the clause gives a kind that is not DENIED or ALLOWED")
+                    self.assertTrue(scan_kind([sample.encode("utf-8") for sample in samples]) == kind,
+                                    "the scan does not give the kind of the clause for its texts")
+                    self.assertTrue(all(part in words for part in shown), "a clause does not show its texts")
+                    self.assertTrue(published(words) == set(shown),
+                                    "the clause publishes an example that it does not show")
+                    self.assertTrue(all(any(whole(part.encode("utf-8"), sample.encode("utf-8")) for sample in samples)
+                                        for part in shown),
+                                    "the clause shows an example that no text of it holds whole")
             with named_subtest(self, table="FALSE_FAILURES", row=number):
-                verify(self, "DENIED" in [kind for _, kind, _, _ in clauses], "the row holds no DENIED clause")
+                self.assertTrue("DENIED" in [kind for _, kind, _, _ in clauses], "the row holds no DENIED clause")
         for name in sorted(TABLES):
             if name != "FALSE_FAILURES":
                 for number, row in enumerate(TABLES[name], 1):
                     with named_subtest(self, table=label(name), row=number):
-                        verify(self, not published(row[0]), "the row publishes an example that no clause shows")
+                        self.assertTrue(not published(row[0]), "the row publishes an example that no clause shows")
         for key, (words, _, _) in sorted(claims().items()):
             with named_subtest(self, claim=label(key)):
-                verify(self, not published(words), "the claim publishes an example that no clause shows")
+                self.assertTrue(not published(words), "the claim publishes an example that no clause shows")
         reads = false_failure_reads()
         samples = false_failure_samples()
         examples = false_failure_examples()
@@ -4032,14 +3332,14 @@ class GeneratedSection(unittest.TestCase):
             others = set().union(*(seen for name, seen in reads.items() if name not in pins))
             covered = set().union(*(reads.get(name, set()) for name in pins))
             with named_subtest(self, table="FALSE_FAILURES", row=row + 1):
-                verify(self, mine <= covered, "a text of the row is read with its kind by no case of the row")
-                verify(self, published_here <= covered,
-                       "an example that the row publishes is read whole by no case of the row")
+                self.assertTrue(mine <= covered, "a text of the row is read with its kind by no case of the row")
+                self.assertTrue(published_here <= covered,
+                                "an example that the row publishes is read whole by no case of the row")
             for name in pins:
                 with named_subtest(self, table="FALSE_FAILURES", row=row + 1, case=label(name)):
-                    verify(self, name in reads, "the case does not pass")
-                    verify(self, reads.get(name, set()) & mine - others,
-                           "the case reads no text of its row that only the cases of the row read")
+                    self.assertTrue(name in reads, "the case does not pass")
+                    self.assertTrue(reads.get(name, set()) & mine - others,
+                                    "the case reads no text of its row that only the cases of the row read")
 
     def test_each_verdict_of_the_section_is_a_claim_whose_kind_the_scan_gives(self):
         """Every text of the section that states a verdict states the kind that the scan gives.
@@ -4055,44 +3355,38 @@ class GeneratedSection(unittest.TestCase):
         fixed = " | ".join(" ".join(block.split()) for block in blocks if not block.startswith("- "))
         for key, (text, kind, observe) in sorted(claims().items()):
             with named_subtest(self, claim=label(key)):
-                verify(self, kind in KINDS, "the claim gives a kind that is not DENIED or ALLOWED")
-                verify(self, verdicts(text) == {kind}, "the claim does not hold the verdict words of its kind only")
-                verify(self, observe() == kind, "what the claim states does not give its kind")
+                self.assertTrue(kind in KINDS, "the claim gives a kind that is not DENIED or ALLOWED")
+                self.assertTrue(verdicts(text) == {kind}, "the claim does not hold the verdict words of its kind only")
+                self.assertTrue(observe() == kind, "what the claim states does not give its kind")
                 words = " ".join(text.split())
-                verify(self, fixed.count(words) == 1, "the section does not hold the claim 1 time")
+                self.assertTrue(fixed.count(words) == 1, "the section does not hold the claim 1 time")
                 fixed = fixed.replace(words, " | ")
         for number, (words, _) in enumerate(DRIFT_FORMS, 1):
             with named_subtest(self, claim="drift", form=number):
-                verify(self, words in claims()["drift"][0], "the drift claim does not name what drift() names")
+                self.assertTrue(words in claims()["drift"][0], "the drift claim does not name what drift() names")
         for number, (text, _, clauses) in enumerate(FALSE_FAILURES, 1):
             for index, (words, kind, _, _) in enumerate(clauses, 1):
                 with named_subtest(self, table="FALSE_FAILURES", row=number, clause=index):
-                    verify(self, kind in KINDS, "the clause gives a kind that is not DENIED or ALLOWED")
-                    verify(self, verdicts(words) == {kind},
-                           "the clause does not hold the verdict words of its kind only")
+                    self.assertTrue(kind in KINDS, "the clause gives a kind that is not DENIED or ALLOWED")
+                    self.assertTrue(verdicts(words) == {kind},
+                                    "the clause does not hold the verdict words of its kind only")
         rows = set()
         for name in sorted(TABLES):
             for number, row in enumerate(printed(name), 1):
                 with named_subtest(self, table=label(name), row=number):
                     if name != "FALSE_FAILURES":
-                        verify(self, verdicts(row[0]) == set(), "the row holds a verdict word")
+                        self.assertTrue(verdicts(row[0]) == set(), "the row holds a verdict word")
                     if name != "ENCODINGS":
                         pins = " (" + " and ".join(row[1]) + ")" if name in ("NOT_READ", "FALSE_FAILURES") else ""
                         rows.add(" ".join(row[0].split()) + pins)
-        for number, (words, name, error, output) in enumerate(OUTPUT_ROUTES, 1):
-            route = "{} ({}). Standard error: {}. Standard output: {}".format(
-                words, name, route_items(error), route_items(output))
-            with named_subtest(self, table="OUTPUT_ROUTES", row=number):
-                verify(self, verdicts(route) == set(), "the row holds a verdict word")
-            rows.add(" ".join(route.split()))
         seen = set()
         for block in blocks:
             if block.startswith("- "):
                 for item in ("\n" + block).split("\n- ")[1:]:
                     item = " ".join(item.split())
                     seen.add(item[:-1] if item.endswith((";", ".")) else item)
-        verify(self, seen == rows, "a bullet of the section is not a row of a table")
-        verify(self, verdicts(fixed) == set(), "the fixed text of the section states a verdict that no claim holds")
+        self.assertTrue(seen == rows, "a bullet of the section is not a row of a table")
+        self.assertTrue(verdicts(fixed) == set(), "the fixed text of the section states a verdict that no claim holds")
 
     def test_the_section_names_every_row_and_holds_only_printable_tables(self):
         """render() names each row of each table as a whole item and prints only DENIED or residual tables.
@@ -4115,38 +3409,38 @@ class GeneratedSection(unittest.TestCase):
         flat = " ".join(text.split())
         for name, (kind, residual, _) in sorted(LABELS.items()):
             with named_subtest(self, table=label(name)):
-                verify(self, kind == "DENIED" or residual, "the table is neither DENIED nor residual")
+                self.assertTrue(kind == "DENIED" or residual, "the table is neither DENIED nor residual")
                 if name == "ENCODINGS":
                     names = [row[0] for row in TABLES[name]]
-                    verify(self, ": " + series(names) + "." in flat, "the series does not name each row")
+                    self.assertTrue(": " + series(names) + "." in flat, "the series does not name each row")
                     continue
                 for row in TABLES[name]:
                     words = " ".join(row[0].split())
                     if name in ("NOT_READ", "FALSE_FAILURES"):
                         words += " (" + " and ".join(row[1]) + ")"
-                    verify(self, words in bullets_seen, "a row is not a whole bullet")
-        verify(self, text.isascii(), "the section is not ASCII")
-        verify(self, len([line for line in text.split("\n") if len(line) > 100]) == 0,
-               "a line of the section holds more than 100 characters")
-        verify(self, not ("\\" in text), "the section holds a backslash")
-        verify(self, not ('"' * 3 in text), "the section holds a triple quote")
-        verify(self, len(candidates(text.encode("ascii"))) == 0, "the 2 values differ")
-        verify(self, text.count(GENERATED_START) == 1, "the section does not hold 1 start marker")
-        verify(self, text.startswith(GENERATED_START) and text.endswith(GENERATED_END), "the condition does not hold")
+                    self.assertTrue(words in bullets_seen, "a row is not a whole bullet")
+        self.assertTrue(text.isascii(), "the section is not ASCII")
+        self.assertTrue(len([line for line in text.split("\n") if len(line) > 100]) == 0,
+                        "a line of the section holds more than 100 characters")
+        self.assertTrue(not ("\\" in text), "the section holds a backslash")
+        self.assertTrue(not ('"' * 3 in text), "the section holds a triple quote")
+        self.assertTrue(len(candidates(text.encode("ascii"))) == 0, "the 2 values differ")
+        self.assertTrue(text.count(GENERATED_START) == 1, "the section does not hold 1 start marker")
+        self.assertTrue(text.startswith(GENERATED_START) and text.endswith(GENERATED_END), "the condition does not hold")
 
     def test_a_section_needs_exactly_1_start_marker_before_exactly_1_end_marker(self):
         start, end = GENERATED_START.encode("ascii"), GENERATED_END.encode("ascii")
         body = start + b"\ntext\n" + end
-        verify(self, section(b"head\n" + body + b"\ntail\n") == body, "the 2 values differ")
-        verify(self, start not in end, "the value is held")
-        verify(self, end not in start, "the value is held")
-        verify(self, SUITE.encode("ascii") in end, "the value is not held")
+        self.assertTrue(section(b"head\n" + body + b"\ntail\n") == body, "the 2 values differ")
+        self.assertTrue(start not in end, "the value is held")
+        self.assertTrue(end not in start, "the value is held")
+        self.assertTrue(SUITE.encode("ascii") in end, "the value is not held")
         for case, data in (("no marker", b"text\n"), ("no end marker", start + b"\ntext\n"),
                            ("no start marker", b"text\n" + end), ("the end marker first", end + b"\n" + start),
                            ("2 start markers", start + b"\n" + body), ("2 end markers", body + b"\n" + end),
                            ("2 sections", body + b"\n" + body)):
             with named_subtest(self, case=case):
-                verify(self, section(data) is None, "the value is not None")
+                self.assertTrue(section(data) is None, "the value is not None")
 
     def test_write_sections_checks_every_mirror_before_it_writes_any(self):
         """write_sections() writes no mirror while any mirror cannot be read or holds no section.
@@ -4165,25 +3459,25 @@ class GeneratedSection(unittest.TestCase):
             stale = (GENERATED_START + "\nold text\n" + GENERATED_END).encode("ascii")
             (root / SUITE).write_bytes(b"head\n" + stale + b"\ntail\n")
             (root / PAGE).write_bytes(b"no markers\n")
-            verify(self, len(drift(root)) == 2, "the 2 values differ")
-            verify(self, write_sections(root) == [PAGE + ": no single pair of markers, no mirror written"],
-                   "the 2 values differ")
-            verify(self, (root / SUITE).read_bytes() == (b"head\n" + stale + b"\ntail\n"), "the 2 values differ")
-            verify(self, (root / PAGE).read_bytes() == b"no markers\n", "the 2 values differ")
+            self.assertTrue(len(drift(root)) == 2, "the 2 values differ")
+            self.assertTrue(write_sections(root) == [PAGE + ": no single pair of markers, no mirror written"],
+                            "the 2 values differ")
+            self.assertTrue((root / SUITE).read_bytes() == (b"head\n" + stale + b"\ntail\n"), "the 2 values differ")
+            self.assertTrue((root / PAGE).read_bytes() == b"no markers\n", "the 2 values differ")
             (root / PAGE).unlink()
-            verify(self, write_sections(root) == [PAGE + ": unreadable: ENOENT, no mirror written"],
-                   "the 2 values differ")
-            verify(self, (root / SUITE).read_bytes() == (b"head\n" + stale + b"\ntail\n"), "the 2 values differ")
-            verify(self, drift(root) == [SUITE + ": section sha256 " + sha256_prefix(stale) + ", not the"
-                                       " generated sha256 " + sha256_prefix(render().encode("ascii")),
-                                       PAGE + ": unreadable: ENOENT"], "the 2 values differ")
+            self.assertTrue(write_sections(root) == [PAGE + ": unreadable: ENOENT, no mirror written"],
+                            "the 2 values differ")
+            self.assertTrue((root / SUITE).read_bytes() == (b"head\n" + stale + b"\ntail\n"), "the 2 values differ")
+            self.assertTrue(drift(root) == [SUITE + ": section sha256 " + sha256_prefix(stale) + ", not the"
+                                          " generated sha256 " + sha256_prefix(render().encode("ascii")),
+                                          PAGE + ": unreadable: ENOENT"], "the 2 values differ")
             (root / PAGE).write_bytes(b"page\n" + stale + b"\n")
-            verify(self, write_sections(root) == [], "the 2 values differ")
-            verify(self, (root / SUITE).read_bytes() == (b"head\n" + render().encode("ascii") + b"\ntail\n"),
-                   "the 2 values differ")
-            verify(self, (root / PAGE).read_bytes() == (b"page\n" + render().encode("ascii") + b"\n"),
-                   "the 2 values differ")
-            verify(self, drift(root) == [], "the 2 values differ")
+            self.assertTrue(write_sections(root) == [], "the 2 values differ")
+            self.assertTrue((root / SUITE).read_bytes() == (b"head\n" + render().encode("ascii") + b"\ntail\n"),
+                            "the 2 values differ")
+            self.assertTrue((root / PAGE).read_bytes() == (b"page\n" + render().encode("ascii") + b"\n"),
+                            "the 2 values differ")
+            self.assertTrue(drift(root) == [], "the 2 values differ")
             (root / SUITE).write_bytes(b"head\n" + stale + b"\ntail\n")
             (root / PAGE).write_bytes(b"page\n" + stale + b"\n")
             real_write = Path.write_bytes
@@ -4196,19 +3490,23 @@ class GeneratedSection(unittest.TestCase):
                 return real_write(path, data)
             with mock.patch.object(Path, "write_bytes", full):
                 lines = write_sections(root)
-            verify(self, lines == [SUITE + ": write failed, the file may be empty or truncated: ENOSPC"],
-                   "the 2 values differ")
-            verify(self, len((root / SUITE).read_bytes()) == 100, "the 2 values differ")
-            verify(self, (root / PAGE).read_bytes() == (b"page\n" + render().encode("ascii") + b"\n"),
-                   "the 2 values differ")
+            self.assertTrue(lines == [SUITE + ": write failed, the file may be empty or truncated: ENOSPC"],
+                            "the 2 values differ")
+            self.assertTrue(len((root / SUITE).read_bytes()) == 100, "the 2 values differ")
+            self.assertTrue((root / PAGE).read_bytes() == (b"page\n" + render().encode("ascii") + b"\n"),
+                            "the 2 values differ")
 
     def test_a_red_run_of_these_cases_prints_no_text_of_a_file_or_of_the_section(self):
-        """A failure of these cases, as RedactedResult prints it, names no text of a mirror, the rule, the section, or a row.
+        """A failure of these cases, as unittest formats it, names no text of a mirror, the rule, the section, or a row.
 
-        Each case below is run in process under RedactedResult, through redacted_run(), and its
-        output is what RedactingRunner would print for it. The drift, rule, maintainer-decision,
+        Each case below is run in process with a plain unittest.TestResult, through
+        formatted_run(), and its output is the formatted failure text that the result holds, the
+        name of each failed case or subtest and its traceback. The drift, rule, maintainer-decision,
         and section cases are each run on a doctored input that holds a sentinel and makes it
-        fail, and their failure output must not hold the sentinel. Then a row of RESIDUAL_TEXT_FORMS and a clause of FALSE_FAILURES are each given
+        fail, and their failure output must not hold the sentinel, which holds a random token made
+        for each run, as the address below does; the 2 mirrors and the loaded
+        module docstring each hold a stale section whose text holds the sentinel, so the drift case
+        must fail through mirror_report(), naming all 3. Then a row of RESIDUAL_TEXT_FORMS and a clause of FALSE_FAILURES are each given
         words that hold an address, assembled at run time, and a verdict word; a claim is given
         the address; 2 labels and a clause are given a kind that holds the address; and a table is
         added whose name holds it. Each case that reads what is changed is run on each change, the
@@ -4218,15 +3516,17 @@ class GeneratedSection(unittest.TestCase):
         write_sections() on a write that leaves the sentinel and the address in a mirror; each
         must fail, and its failure output must hold neither.
         """
-        sentinel = "sentinel-text-of-a-mirror"
+        token = secrets.token_hex(16)
+        sentinel = "sentinel-text-of-a-mirror-" + token
         fake = GENERATED_START + "\n\n" + sentinel + "\n\n" + GENERATED_END
+        stale = GENERATED_START + "\n\n" + sentinel + " in a stale section\n\n" + GENERATED_END
         module = sys.modules[__name__]
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             for rel in MIRRORS + (RULE,):
                 (root / rel).parent.mkdir(parents=True, exist_ok=True)
             for rel in MIRRORS:
-                (root / rel).write_text(sentinel + "\n" + fake + "\n", encoding="ascii")
+                (root / rel).write_text(sentinel + "\n" + stale + "\n", encoding="ascii")
             (root / RULE).write_text(sentinel + " " + RULE_POINTER + " needs a maintainer decision " + sentinel
                                      + ".\n" + GENERATED_START + "\n", encoding="ascii")
             for case in ("test_each_mirror_holds_the_generated_section",
@@ -4236,12 +3536,16 @@ class GeneratedSection(unittest.TestCase):
                 with named_subtest(self, case=case):
                     with mock.patch.object(module, "ROOT", root), \
                             mock.patch.object(module, "render", lambda: fake), \
-                            mock.patch.dict(module.__dict__, {"__doc__": sentinel + "\n" + fake + "\n"}):
-                        result, output = redacted_run(GeneratedSection(case))
-                    verify(self, result.testsRun == 1, "the case is not run 1 time")
-                    verify(self, result.failures and not result.errors, "the doctored input gives no failure")
-                    verify(self, not (sentinel in output), "the failure output holds the text of its input")
-        address = caught("sentinel-worker", PLACEHOLDER_DOMAIN)
+                            mock.patch.dict(module.__dict__, {"__doc__": sentinel + "\n" + stale + "\n"}):
+                        result, output = formatted_run(GeneratedSection(case))
+                    self.assertTrue(result.testsRun == 1, "the case is not run 1 time")
+                    self.assertTrue(result.failures and not result.errors, "the doctored input gives no failure")
+                    self.assertTrue(not (sentinel in output), "the failure output holds the text of its input")
+                    if case == DRIFT_CASE:
+                        self.assertTrue("AssertionError: 3 mirror(s) differ from the generated section:"
+                                        in output.split("\n"),
+                                        "the drift case does not fail through mirror_report()")
+        address = caught("sentinel-worker-" + token, PLACEHOLDER_DOMAIN)
         residual = ((RESIDUAL_TEXT_FORMS[0][0] + " that passes, " + address,) + RESIDUAL_TEXT_FORMS[0][1:],) \
             + RESIDUAL_TEXT_FORMS[1:]
         first = FALSE_FAILURES[0]
@@ -4282,13 +3586,13 @@ class GeneratedSection(unittest.TestCase):
             for case in must_fail + may_pass:
                 with named_subtest(self, change=key, case=case):
                     with mock.patch.dict(module.__dict__, change):
-                        result, output = redacted_run(GeneratedSection(case))
-                    verify(self, result.testsRun == 1, "the case is not run 1 time")
-                    verify(self, not result.errors, "the malformed table gives an error")
+                        result, output = formatted_run(GeneratedSection(case))
+                    self.assertTrue(result.testsRun == 1, "the case is not run 1 time")
+                    self.assertTrue(not result.errors, "the malformed table gives an error")
                     if case in must_fail:
-                        verify(self, result.failures, "the malformed table gives no failure")
-                    verify(self, not (address in output or "sentinel-worker" in output),
-                           "the failure output holds the address of a table")
+                        self.assertTrue(result.failures, "the malformed table gives no failure")
+                    self.assertTrue(not (token in output or address in output or "sentinel-worker" in output),
+                                    "the failure output holds the address of a table")
         workflow = (ROOT / WORKFLOW).read_text(encoding="utf-8").split("\n")
         last = next(index for index, line in enumerate(workflow) if "A further step, " + SUITE in line)
         while workflow[last + 1].strip().startswith("#") and workflow[last + 1].strip() != "#":
@@ -4311,11 +3615,11 @@ class GeneratedSection(unittest.TestCase):
                                        {"write_sections": written})):
                 with named_subtest(self, change=key, case=case):
                     with mock.patch.dict(module.__dict__, change):
-                        result, output = redacted_run(GeneratedSection(case))
-                    verify(self, result.testsRun == 1 and result.failures and not result.errors,
-                           "the doctored input gives no failure")
-                    verify(self, not (sentinel in output or address in output or "sentinel-worker" in output),
-                           "the failure output holds the text of its input")
+                        result, output = formatted_run(GeneratedSection(case))
+                    self.assertTrue(result.testsRun == 1 and result.failures and not result.errors,
+                                    "the doctored input gives no failure")
+                    self.assertTrue(not (token in output or address in output or "sentinel-worker" in output),
+                                    "the failure output holds the text of its input")
 
     def test_a_published_example_read_only_inside_a_longer_text_fails(self):
         """A published example that its case reads only as a part of a longer tag fails the parity case.
@@ -4339,8 +3643,8 @@ class GeneratedSection(unittest.TestCase):
 
         def stand_in(case):
             for kind, sample in texts:
-                verify(case, bool(hits_in(sample.encode("ascii"))) == (kind == "DENIED"),
-                       "the pin does not give the kind of its clause")
+                case.assertTrue(bool(hits_in(sample.encode("ascii"))) == (kind == "DENIED"),
+                                "the pin does not give the kind of its clause")
         clauses = (clause(caught_tags[0], caught_tags[1], longer, caught_tags[3]),) + tag_row[2][1:]
         rows = FALSE_FAILURES[:3] + (clause_row(clauses, tag_row[1]),)
         for key, change in (("the case alone", {}),
@@ -4351,8 +3655,8 @@ class GeneratedSection(unittest.TestCase):
                 with mock.patch.object(PatternSelfCheck, name, stand_in), \
                         mock.patch.dict(module.__dict__, change):
                     GeneratedSection(parity).run(result)
-                verify(self, result.testsRun == 1 and result.failures and not result.errors,
-                       "the longer tag gives no failure of the parity case")
+                self.assertTrue(result.testsRun == 1 and result.failures and not result.errors,
+                                "the longer tag gives no failure of the parity case")
 
     def test_the_page_renders_its_section_as_markdown_prose(self):
         """Markdown renders the generated section of the page as prose and lists, not as code or a comment.
@@ -4368,7 +3672,7 @@ class GeneratedSection(unittest.TestCase):
         each reason by a fixed phrase.
         """
         text = (ROOT / PAGE).read_text(encoding="utf-8")
-        verify(self, page_breaks(text) == [], "Markdown does not render the section of the page as prose")
+        self.assertTrue(page_breaks(text) == [], "Markdown does not render the section of the page as prose")
         fence = "a line before the start marker starts a fence"
         html = "a line before the start marker starts an HTML block"
         doctored_pages = (
@@ -4388,8 +3692,8 @@ class GeneratedSection(unittest.TestCase):
             with named_subtest(self, doctored=number):
                 doctored = text.replace(GENERATED_START, before + GENERATED_START, 1).replace(
                     GENERATED_END, GENERATED_END + after, 1)
-                verify(self, page_breaks(doctored) == reasons,
-                       "the reader does not give the reasons of a doctored page")
+                self.assertTrue(page_breaks(doctored) == reasons,
+                                "the reader does not give the reasons of a doctored page")
 
     def test_the_rule_is_main_but_for_1_sentence_that_makes_the_page_section_part_of_it(self):
         """The rule is its text on main, but for RULE_POINTER in place of main's lines 75 to 143.
@@ -4409,25 +3713,27 @@ class GeneratedSection(unittest.TestCase):
         data = (ROOT / RULE).read_bytes()
         lines = data.split(b"\n")
         kept = b"".join(line + b"\n" for line in lines[:RULE_KEPT_LINES])
-        verify(self, len(lines) > RULE_KEPT_LINES + 1, "the rule holds fewer lines than main keeps")
-        verify(self, hashlib.sha256(kept).hexdigest() == RULE_KEPT_SHA256,
-               "the first RULE_KEPT_LINES lines of the rule are not main's:", kept)
+        self.assertTrue(len(lines) > RULE_KEPT_LINES + 1, "the rule holds fewer lines than main keeps")
+        self.assertTrue(hashlib.sha256(kept).hexdigest() == RULE_KEPT_SHA256,
+                        "the first RULE_KEPT_LINES lines of the rule are not main's: sha256 "
+                        + hashlib.sha256(kept).hexdigest())
         rest = b"\n".join(lines[RULE_KEPT_LINES:])
-        verify(self, rest.endswith(b"\n") and not rest.endswith(b"\n\n"), "the rule does not end with 1 line feed")
-        verify(self, " ".join(rest.decode("utf-8").split()) == RULE_POINTER,
-               "what follows main's kept lines is not the pointer alone:", rest)
-        verify(self, all(line.strip() and line[:1] not in (b" ", b"\t") for line in lines[RULE_KEPT_LINES:-1]),
-               "a line of the pointer is blank or indented, so the pointer is not 1 paragraph")
+        self.assertTrue(rest.endswith(b"\n") and not rest.endswith(b"\n\n"), "the rule does not end with 1 line feed")
+        self.assertTrue(" ".join(rest.decode("utf-8").split()) == RULE_POINTER,
+                        "what follows main's kept lines is not the pointer alone: sha256 "
+                        + hashlib.sha256(rest).hexdigest())
+        self.assertTrue(all(line.strip() and line[:1] not in (b" ", b"\t") for line in lines[RULE_KEPT_LINES:-1]),
+                        "a line of the pointer is blank or indented, so the pointer is not 1 paragraph")
         section_digest = hashlib.sha256(render().encode("utf-8")).hexdigest()
-        verify(self, section_digest == SECTION_SHA256, "the section is not the one that SECTION_SHA256 pins:",
-               render().encode("utf-8"))
+        self.assertTrue(section_digest == SECTION_SHA256,
+                        "the section is not the one that SECTION_SHA256 pins: sha256 " + section_digest)
         text = data.decode("utf-8")
-        verify(self, not (GENERATED_START in text or GENERATED_END in text), "the rule holds a marker")
-        verify(self, len(text) <= RULE_MAIN_CHARACTERS, "the rule holds more characters than on main")
-        verify(self, not (PAGE.startswith(".claude/") or Path(PAGE).name == "CLAUDE.md"),
-               "the page lies where every session loads it")
-        verify(self, Path(os.path.normpath(Path(RULE).parent / ("../../../" + PAGE))) == Path(PAGE),
-               "the link of the rule does not resolve to the page")
+        self.assertTrue(not (GENERATED_START in text or GENERATED_END in text), "the rule holds a marker")
+        self.assertTrue(len(text) <= RULE_MAIN_CHARACTERS, "the rule holds more characters than on main")
+        self.assertTrue(not (PAGE.startswith(".claude/") or Path(PAGE).name == "CLAUDE.md"),
+                        "the page lies where every session loads it")
+        self.assertTrue(Path(os.path.normpath(Path(RULE).parent / ("../../../" + PAGE))) == Path(PAGE),
+                        "the link of the rule does not resolve to the page")
 
     def test_a_maintainer_decision_reaches_only_what_it_reaches_on_main(self):
         """Each clause of the rule or of the section that holds the words maintainer decision is 1 of main's.
@@ -4450,8 +3756,8 @@ class GeneratedSection(unittest.TestCase):
                     part = re.sub(r" \((?:test_\w+)(?: and test_\w+)*\)(?=[.;:]$)", "", part)
                     part = part[2:] if part.startswith("- ") else part
                     with named_subtest(self, source=source, clause=index):
-                        verify(self, part in MAINTAINER_DECISION_CLAUSES,
-                               "a clause names a maintainer decision that main does not name")
+                        self.assertTrue(part in MAINTAINER_DECISION_CLAUSES,
+                                        "a clause names a maintainer decision that main does not name")
 
     def test_the_section_puts_each_place_of_a_local_run_where_it_lies(self):
         """The section names each of INDEX_PLACES with where it lies, and calls no such place a place of the index.
@@ -4465,10 +3771,10 @@ class GeneratedSection(unittest.TestCase):
         flat = " ".join(render().split())
         for number, (place, where) in enumerate(INDEX_PLACES, 1):
             with named_subtest(self, place=number):
-                verify(self, "{}, which lies in {}".format(place, where) in flat,
-                       "the section does not say where the place lies")
-        verify(self, not ("of the index in this list" in flat or "places of the index" in flat),
-               "the section calls a place of the working copy a place of the index")
+                self.assertTrue("{}, which lies in {}".format(place, where) in flat,
+                                "the section does not say where the place lies")
+        self.assertTrue(not ("of the index in this list" in flat or "places of the index" in flat),
+                        "the section calls a place of the working copy a place of the index")
 
     def test_the_page_says_that_its_section_is_part_of_the_rule(self):
         """The note of the page, above its section, says that the section is part of the rule.
@@ -4477,8 +3783,8 @@ class GeneratedSection(unittest.TestCase):
         """
         text = (ROOT / PAGE).read_text(encoding="utf-8")
         note = " ".join(text.split(GENERATED_START)[0].split())
-        verify(self, "is part of the rule and binds as the rule does" in note, "the page does not bind its section")
-        verify(self, "public or potentially public surface" in note, "the page narrows the reach of the rule")
+        self.assertTrue("is part of the rule and binds as the rule does" in note, "the page does not bind its section")
+        self.assertTrue("public or potentially public surface" in note, "the page narrows the reach of the rule")
 
     def test_the_workflow_comment_holds_the_pointer_alone_and_no_restated_word_or_row(self):
         """The comments of the workflow hold POINTER 1 time, as a paragraph of its own, and outside it no listed word or row.
@@ -4493,7 +3799,7 @@ class GeneratedSection(unittest.TestCase):
         lines = (ROOT / WORKFLOW).read_text(encoding="utf-8").split("\n")
         comments = " ".join(" ".join(line.strip()[1:].split()) for line in lines if line.strip().startswith("#"))
         comments = " ".join(comments.split())
-        verify(self, comments.count(POINTER) == 1, "the comments do not hold the pointer 1 time")
+        self.assertTrue(comments.count(POINTER) == 1, "the comments do not hold the pointer 1 time")
         paragraphs = [[]]
         for line in lines:
             stripped = line.strip()
@@ -4502,17 +3808,17 @@ class GeneratedSection(unittest.TestCase):
             elif paragraphs[-1]:
                 paragraphs.append([])
         flat = [" ".join(" ".join(paragraph).split()) for paragraph in paragraphs]
-        verify(self, [text for text in flat if POINTER in text] == [POINTER],
-               "the paragraph of the pointer holds more than the pointer")
+        self.assertTrue([text for text in flat if POINTER in text] == [POINTER],
+                        "the paragraph of the pointer holds more than the pointer")
         rest = comments.replace(POINTER, " | ").lower()
         for word in RESTATED_WORDS:
             with named_subtest(self, word=word):
-                verify(self, not (word.lower() in rest), "the comments restate the suite")
+                self.assertTrue(not (word.lower() in rest), "the comments restate the suite")
         texts = [row[0] for name in sorted(TABLES) for row in TABLES[name]] + [text for text, _, _ in claims().values()]
         for text in texts:
             words = " ".join(text.split()).lower()
             if len(words.split()) >= 5:
-                verify(self, not (words in rest), "the comments restate a row or a claim")
+                self.assertTrue(not (words in rest), "the comments restate a row or a claim")
 
     def test_the_link_check_workflow_runs_on_a_change_to_the_page_or_the_rule(self):
         """Each paths filter of the link check workflow, for a pull request and for a push, reaches PAGE and RULE.
@@ -4535,26 +3841,26 @@ class GeneratedSection(unittest.TestCase):
         of each step, so the run line held as text in a here-document or another block of a step
         does not count. step_runs() is first checked on fixed workflows, among them that form.
         """
-        verify(self, step_runs("jobs:\n  a:\n    steps:\n      - name: x\n        run: echo 1\n"
-                               "      - run: echo 2\n") == ["echo 1", "echo 2"], "the 2 values differ")
-        verify(self, step_runs("jobs:\n  a:\n    steps:\n      - name: x\n        run: |\n          cat <<'EOF'\n"
-                               "          run: echo 1\n          EOF\n") == ["|"], "the 2 values differ")
+        self.assertTrue(step_runs("jobs:\n  a:\n    steps:\n      - name: x\n        run: echo 1\n"
+                                  "      - run: echo 2\n") == ["echo 1", "echo 2"], "the 2 values differ")
+        self.assertTrue(step_runs("jobs:\n  a:\n    steps:\n      - name: x\n        run: |\n          cat <<'EOF'\n"
+                                  "          run: echo 1\n          EOF\n") == ["|"], "the 2 values differ")
         for number, text in enumerate(("jobs:\n  a:\n    steps:\n      - name: x\n       run: echo 1\n",
                                        "jobs:\n  a:\n    steps:\n      name: x\n"), 1):
             with named_subtest(self, steps_fail_closed=number):
-                verify(self, step_runs(text) is None, "the value is not None")
-        verify(self, reaches(["docs/**/*.md"], PAGE), "the condition does not hold")
-        verify(self, not reaches(["docs/**/*.md", "!" + PAGE], PAGE), "the condition holds")
-        verify(self, reaches(["!docs/**", "docs/**/*.md"], PAGE), "the condition does not hold")
-        verify(self, not reaches(["*.md"], PAGE), "the condition holds")
-        verify(self, paths_filters('on:\n  push:\n    paths:\n      - "a/**"\n      - "!a/b.md"\n')
-               == {"push": ["a/**", "!a/b.md"]}, "the 2 values differ")
+                self.assertTrue(step_runs(text) is None, "the value is not None")
+        self.assertTrue(reaches(["docs/**/*.md"], PAGE), "the condition does not hold")
+        self.assertTrue(not reaches(["docs/**/*.md", "!" + PAGE], PAGE), "the condition holds")
+        self.assertTrue(reaches(["!docs/**", "docs/**/*.md"], PAGE), "the condition does not hold")
+        self.assertTrue(not reaches(["*.md"], PAGE), "the condition holds")
+        self.assertTrue(paths_filters('on:\n  push:\n    paths:\n      - "a/**"\n      - "!a/b.md"\n')
+                        == {"push": ["a/**", "!a/b.md"]}, "the 2 values differ")
         for number, text in enumerate(('on:\n  push:\n    paths:\n      - "a/**"\n\n      - "!a/b.md"\n',
                                        'on:\n  push:\n    paths:\n      - "a/**"\n# a comment\n      - "!a/b.md"\n',
                                        'on:\n  push:\n    paths:\n      - "a/**"\n  # a comment\n'
                                        '      - "!a/b.md"\n'), 1):
             with named_subtest(self, read_on=number):
-                verify(self, paths_filters(text) == {"push": ["a/**", "!a/b.md"]}, "the 2 values differ")
+                self.assertTrue(paths_filters(text) == {"push": ["a/**", "!a/b.md"]}, "the 2 values differ")
         for number, text in enumerate(('on:\n  push:\n    paths:\n      - "a/**"\n      - a/b.md\n',
                                        'on:\n  push:\n    paths:\n      - "a/?.md"\n',
                                        'on:\n  push:\n    paths-ignore:\n      - "a/**"\n',
@@ -4564,36 +3870,36 @@ class GeneratedSection(unittest.TestCase):
                                        'on:\n  push:\n    paths:\n      - "a/**"\n    paths:\n      - "b/**"\n',
                                        'jobs:\n  push:\n    paths:\n      - "a/**"\n'), 1):
             with named_subtest(self, fails_closed=number):
-                verify(self, paths_filters(text) is None, "the value is not None")
-        verify(self, trigger_keys('on:\n  pull_request:\n    paths:\n      - "a/**"\n  push:\n    branches:\n'
-                                  '      - main\n    paths:\n      - "a/**"\n')
-               == {"pull_request": {"paths": ["a/**"]}, "push": {"branches": ["main"], "paths": ["a/**"]}},
-               "the 2 values differ")
+                self.assertTrue(paths_filters(text) is None, "the value is not None")
+        self.assertTrue(trigger_keys('on:\n  pull_request:\n    paths:\n      - "a/**"\n  push:\n    branches:\n'
+                                     '      - main\n    paths:\n      - "a/**"\n')
+                        == {"pull_request": {"paths": ["a/**"]}, "push": {"branches": ["main"], "paths": ["a/**"]}},
+                        "the 2 values differ")
         for number, text in enumerate(('on:\n  push:\n    types: [opened]\n', 'on:\n  push:\n    - main\n',
                                        'on:\n  push:\n    paths:\n    - "a/**"\n', 'on:\n  push:\n  push:\n',
                                        'on: push\n'), 1):
             with named_subtest(self, keys_fail_closed=number):
-                verify(self, trigger_keys(text) is None, "the value is not None")
+                self.assertTrue(trigger_keys(text) is None, "the value is not None")
         text = (ROOT / LINK_WORKFLOW).read_text(encoding="utf-8")
         filters = paths_filters(text)
-        verify(self, filters is not None, "a paths filter of the workflow holds an item that this case cannot read")
-        verify(self, sorted(filters or {}) == ["pull_request", "push"],
-               "the workflow does not hold 1 paths filter for each of pull_request and push")
+        self.assertTrue(filters is not None, "a paths filter of the workflow holds an item that this case cannot read")
+        self.assertTrue(sorted(filters or {}) == ["pull_request", "push"],
+                        "the workflow does not hold 1 paths filter for each of pull_request and push")
         for trigger, patterns in sorted((filters or {}).items()):
             for rel in (PAGE, RULE):
                 with named_subtest(self, trigger=trigger, path=rel):
-                    verify(self, reaches(patterns, rel), "the filter does not reach the file")
+                    self.assertTrue(reaches(patterns, rel), "the filter does not reach the file")
         keys = trigger_keys(text)
-        verify(self, keys is not None and {trigger: sorted(each) for trigger, each in keys.items()}
-                     == {"pull_request": ["paths"], "push": ["branches", "paths"]}
-                     and keys["push"]["branches"] == ["main"],
-               "a trigger of the workflow holds a setting other than its paths filter and the push branch main")
+        self.assertTrue(keys is not None and {trigger: sorted(each) for trigger, each in keys.items()}
+                        == {"pull_request": ["paths"], "push": ["branches", "paths"]}
+                        and keys["push"]["branches"] == ["main"],
+                        "a trigger of the workflow holds a setting other than its paths filter and the push branch main")
         lines = [line.strip() for line in text.split("\n")]
-        verify(self, not any(re.search(r"""(?:^|[\s{,])(["']?)if\1[ \t]*:""", line) for line in lines),
-               "the workflow holds a condition")
+        self.assertTrue(not any(re.search(r"""(?:^|[\s{,])(["']?)if\1[ \t]*:""", line) for line in lines),
+                        "the workflow holds a condition")
         runs = step_runs(text)
-        verify(self, runs is not None and runs.count("python3 -I tools/check-links.py") == 1,
-               "no step has the run value python3 -I tools/check-links.py")
+        self.assertTrue(runs is not None and runs.count("python3 -I tools/check-links.py") == 1,
+                        "no step has the run value python3 -I tools/check-links.py")
 
     def test_check_runs_every_case_of_this_class(self):
         """--check runs the drift case too, so it fails where only the loaded module docstring differs.
@@ -4610,69 +3916,45 @@ class GeneratedSection(unittest.TestCase):
         output = io.StringIO()
         with mock.patch.dict(module.__dict__, {"__doc__": sentinel + "\n"}), contextlib.redirect_stdout(output):
             status = main(["--check"])
-        verify(self, status == 1, "--check does not exit 1")
-        verify(self, (DRIFT_CASE + ": does not hold") in output.getvalue().split("\n"),
-               "--check does not name the drift case")
-        verify(self, not (sentinel in output.getvalue()), "--check prints the text of the docstring")
+        self.assertTrue(status == 1, "--check does not exit 1")
+        self.assertTrue((DRIFT_CASE + ": does not hold") in output.getvalue().split("\n"),
+                        "--check does not name the drift case")
+        self.assertTrue(not (sentinel in output.getvalue()), "--check prints the text of the docstring")
 
 
 # The environment variable through which RedRunOutput gives each case of PlantedFailure its text.
 PLANTED_VARIABLE = "NO_WORKER_IDENTIFIERS_PLANTED_TEXT"
-# The environment variable that names the 2 descriptors that each planted run inherits beside 1 and
-# 2, open on the files that receive its standard output and its standard error.
-PLANTED_DESCRIPTORS = "NO_WORKER_IDENTIFIERS_PLANTED_DESCRIPTORS"
-# Each planted run of this process, by the name of its case, as planted_run() gives it.
-PLANTED_RUNS = {}
 RUN_ALL_CHECKS = "tools/run_all_checks.sh"
 # A select graphic rendition sequence, which a runner may write around a category to colour it.
 COLOUR_SEQUENCE = re.compile(rb"\x1b\[[0-9;]*m")
 
 
 class PlantedFailure(unittest.TestCase):
-    """Cases that each fail through 1 route, with a planted text in what they raise, compare, or write.
+    """Cases that each fail at 1 point where this suite composes failure text from planted input.
 
-    load_tests() leaves them out of every run of this suite by its module; RedRunOutput runs each
-    by its name in a child process, as CI runs this suite, with the planted text in
-    PLANTED_VARIABLE. They keep a bare assert statement, assertEqual(), self.fail(), and a raw
-    subTest() on purpose, as routes that the runner must redact; every other case of this suite
-    asserts through verify() and names its subtests through named_subtest().
+    load_tests() leaves them out of every run of this suite by its module; RedRunOutput runs the
+    class by its name in a child process, as CI runs this suite, with the planted text in
+    PLANTED_VARIABLE. Each composes its failure as the other cases of this suite do: a report of
+    tree_report() over a scan of a fixture repository whose file content and path name hold the
+    planted text, a report of mirror_report() over doctored mirrors whose section holds it, a
+    comparison of digests, or a subtest named through named_subtest().
     """
 
     def planted(self):
         return os.environ.get(PLANTED_VARIABLE, "planted-text")
 
-    def setUp(self):
-        if self._testMethodName == "test_an_error_in_set_up":
-            raise KeyError(self.planted())
-
-    def test_an_assert_statement(self):
-        text = self.planted()
-        assert text == "", text
-
-    def test_an_assertion_error_raised(self):
-        raise AssertionError(self.planted())
-
-    def test_an_assert_equal(self):
-        self.assertEqual(self.planted(), "")
-
-    def test_an_uncaught_exception_of_a_library_call(self):
-        Path(self.planted()).read_bytes()
-
-    def test_a_failing_subtest(self):
-        with self.subTest(number=1, flag=True, empty=None, row=self.planted()):
-            self.fail(self.planted())
-
-    def test_a_failing_verify_that_compares_a_value(self):
-        verify(self, self.planted() == "", "the planted value is not empty", self.planted())
-
     def test_a_report_of_the_scan(self):
+        text = self.planted()
+        name = Path(text).name
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             git_bytes(root, "init", "-q")
-            (root / "notes.txt").write_text("by " + self.planted() + "\n", encoding="utf-8")
-            git_bytes(root, "add", "notes.txt")
+            (root / "notes.txt").write_text("by " + text + "\n", encoding="utf-8")
+            (root / name).write_text("text\n", encoding="utf-8")
+            git_bytes(root, "add", "--", "notes.txt", name)
             failures, read = scan(root, {})
-        verify(self, not failures, tree_report(failures, read))
+        if failures:
+            self.fail(tree_report(failures, read))
 
     def test_a_report_of_the_drift_check(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -4682,95 +3964,40 @@ class PlantedFailure(unittest.TestCase):
                 (root / rel).write_text(GENERATED_START + "\n" + self.planted() + "\n" + GENERATED_END + "\n",
                                         encoding="utf-8")
             mirrors = drift(root)
-        verify(self, not mirrors, mirror_report(mirrors, []))
+        if mirrors:
+            self.fail(mirror_report(mirrors, []))
 
-    def test_an_exception_of_a_type_that_builtins_does_not_hold(self):
-        raise subprocess.CalledProcessError(1, [self.planted()], output=self.planted())
+    def test_a_comparison_of_a_planted_value(self):
+        self.assertEqual(digest(self.planted().encode("utf-8")), digest(b""), "the planted value is not empty")
 
-    def test_writes_to_streams_bound_from_before_the_hold(self):
-        out, err = (int(number) for number in os.environ[PLANTED_DESCRIPTORS].split())
-        buffers = sys.stdout, sys.stderr
-        with open(out, "w", encoding="utf-8", closefd=False) as early_out, \
-                open(err, "w", encoding="utf-8", closefd=False) as early_err:
-            sys.stdout, sys.stderr = early_out, early_err
-            try:
-                print(self.planted(), file=sys.stdout, flush=True)
-                print(self.planted(), file=sys.stderr, flush=True)
-            finally:
-                sys.stdout, sys.stderr = buffers
-        verify(self, False, "the planted case writes its text and fails")
-
-    def test_an_error_in_set_up(self):
-        """Never reached, since setUp() raises first."""
-
-    def test_a_report_given_lines_that_no_producer_returned(self):
-        failures, read = scan(ROOT, ALLOWLIST)
-        failures = [self.planted()]
-        verify(self, not failures, tree_report(failures, read))
-
-    def test_words_that_are_no_literal(self):
-        verify(self, False, "the planted text " + self.planted())
-
-    def test_output_that_a_failing_case_writes(self):
-        sys.stdout.write(self.planted() + "\n")
-        sys.stderr.write(self.planted() + "\n")
-        verify(self, False, "the planted case writes its text and fails")
-
-    def test_a_write_to_file_descriptor_1(self):
-        os.write(1, (self.planted() + "\n").encode("utf-8"))
-        verify(self, False, "the planted case writes its text and fails")
-
-    def test_a_write_to_file_descriptor_2(self):
-        os.write(2, (self.planted() + "\n").encode("utf-8"))
-        verify(self, False, "the planted case writes its text and fails")
-
-    def test_output_of_a_child_process(self):
-        subprocess.run([sys.executable, "-I", "-c", "import os, sys; text = os.environ[sys.argv[1]] + '\\n';"
-                        " sys.stdout.write(text); sys.stdout.flush(); sys.stderr.write(text)", PLANTED_VARIABLE],
-                       stdin=subprocess.DEVNULL, timeout=60)
-        verify(self, False, "the planted case writes its text and fails")
-
-    def test_a_print_to_the_streams_that_python_started_with(self):
-        print(self.planted(), file=sys.__stdout__)
-        print(self.planted(), file=sys.__stderr__)
-        verify(self, False, "the planted case writes its text and fails")
-
-    def test_words_assembled_from_adjacent_literals(self):
-        verify(self, False, "planted-words" "@" "adjacent-literals.zz")
-
-    def test_an_exception_that_escapes_the_runner(self):
-        raise KeyboardInterrupt(self.planted())
+    def test_a_subtest_named_by_a_planted_row(self):
+        with named_subtest(self, row=self.planted(), number=1):
+            self.fail("the planted row fails")
 
 
-def planted_run(name):
-    """(text, token, exit status, standard output, standard error) of the case name of PlantedFailure.
+def planted_run():
+    """(text, token, exit status, standard output, standard error) of 1 run of PlantedFailure.
 
-    The case is run by its name in a child process, through the command line that CI and
+    The class is run by its name in a child process, through the command line that CI and
     tools/run_all_checks.sh run, with that name added, and with the planted text in
-    PLANTED_VARIABLE: a path inside a temporary folder whose name holds token, a random token,
-    and whose last part is an address, assembled at run time, that holds the token too. Its
-    standard output and its standard error each go to a file, which the child also inherits as
-    1 more descriptor, named in PLANTED_DESCRIPTORS, as a descriptor open on its output from
-    before the hold. Each output is read as bytes, with colour sequences left out. Each name is
-    run 1 time in this process, and later calls give the same run.
+    PLANTED_VARIABLE: a path inside a temporary folder whose name holds token, a random token
+    made for each run, and whose last part is an address, assembled at run time, that holds the
+    token too. Each output is read as bytes, with colour sequences left out.
     """
-    if name not in PLANTED_RUNS:
-        token = secrets.token_hex(16)
-        with tempfile.TemporaryDirectory(prefix="planted-" + token + "-") as folder, \
-                tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-            text = str(Path(folder) / caught("planted-" + token, PLACEHOLDER_DOMAIN))
-            env = {key: value for key, value in os.environ.items() if key != "FORCE_COLOR"}
-            env.update({PLANTED_VARIABLE: text, PLANTED_DESCRIPTORS: "{} {}".format(out.fileno(), err.fileno()),
-                        "NO_COLOR": "1"})
-            done = subprocess.run([sys.executable, "-I", str(ROOT / SUITE), "PlantedFailure." + name],
-                                  cwd=str(ROOT), env=env, stdout=out, stderr=err, stdin=subprocess.DEVNULL,
-                                  pass_fds=(out.fileno(), err.fileno()), timeout=300)
-            streams = []
-            for stream in (out, err):
-                stream.seek(0)
-                streams.append(COLOUR_SEQUENCE.sub(b"", stream.read()))
-        PLANTED_RUNS[name] = (text, token, done.returncode) + tuple(streams)
-    return PLANTED_RUNS[name]
+    token = secrets.token_hex(16)
+    with tempfile.TemporaryDirectory(prefix="planted-" + token + "-") as folder, \
+            tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        text = str(Path(folder) / caught("planted-" + token, PLACEHOLDER_DOMAIN))
+        env = {key: value for key, value in os.environ.items() if key != "FORCE_COLOR"}
+        env.update({PLANTED_VARIABLE: text, "NO_COLOR": "1"})
+        done = subprocess.run([sys.executable, "-I", str(ROOT / SUITE), "PlantedFailure"],
+                              cwd=str(ROOT), env=env, stdout=out, stderr=err, stdin=subprocess.DEVNULL,
+                              timeout=300)
+        streams = []
+        for stream in (out, err):
+            stream.seek(0)
+            streams.append(COLOUR_SEQUENCE.sub(b"", stream.read()))
+    return (text, token, done.returncode) + tuple(streams)
 
 
 def without_planted(tests):
@@ -4790,168 +4017,93 @@ def load_tests(loader, tests, pattern):
 
 
 class RedRunOutput(unittest.TestCase):
-    """A red run prints the name of a case, its category, and record_lines() only, as CI runs it.
+    """What a red run prints at the points where this suite composes failure text.
 
-    Each case whose name ends in prints_no_planted_text runs 1 case of PlantedFailure by its name
-    in a child process, through the command line that CI and tools/run_all_checks.sh run, with
-    that name added. The planted text is a path inside a temporary folder whose name holds a
-    random token, and the last part of that path is an address assembled at run time that holds
-    the token too. The child must exit 1 and name the planted case after its category, FAIL or
-    ERROR, or, for an exception that escapes the run, print the 1 line of RedactingRunner for it,
-    and neither its standard output nor its standard error may hold the token, or the words of
-    the planted case where it gives verify() an address as adjacent literals. A planted case that
-    writes output must have its record print the line HELD_OUTPUT with the sha256 of exactly what
-    it wrote, and any other must print no such line. So a revert of RedactingRunner in the
-    __main__ block, of the hold of file descriptors 1 and 2, of the line that states the digest of
-    held output, or of the path of RedactedResult that the route takes, fails the case.
-    test_each_route_prints_only_what_the_section_states runs every case of PlantedFailure the
-    same way, through planted_run(), and compares the kinds of item that reach each stream with
-    the row of OUTPUT_ROUTES that the section states. The other cases pin which literals
-    record_lines() prints as they are, and that CI and tools/run_all_checks.sh run this suite as
-    that script.
+    The first case runs PlantedFailure as CI runs this suite and reads both streams of the child;
+    the second reads the formatted failure text of a table-driven case in process; the third pins
+    that CI and tools/run_all_checks.sh run this suite as that script.
     """
 
-    def check_planted_run(self, name, category, named=None, held=(), wrote=0):
-        """Run the planted case name as CI runs the suite, and check what the child prints.
+    def test_a_red_run_as_ci_runs_it_prints_composed_lines_and_no_planted_text(self):
+        """A red run of PlantedFailure, as CI runs this suite, prints its composed lines and no planted text.
 
-        wrote is the number of times that the case writes its planted text and a line feed: when
-        it is 1 or more, the output must hold the line HELD_OUTPUT with the sha256 of that text
-        repeated so many times, so the record of the case states the digest of what it wrote; when
-        it is 0, the output must hold no such line.
+        The class is run through planted_run(), with a planted text that holds a random token made
+        for this run. The child must exit 1, and neither its standard output nor its standard error
+        may hold the token. Its standard error must hold, each as a whole line, the count line of
+        tree_report() and the 2 lines of the scan, the line that names the fixture file by its path,
+        line number, and the digest of the hit, and the line that names the path whose name is the
+        address by the digest of that name; the count line of mirror_report() and 1 line for each
+        mirror, naming its path and digests; the digest of the planted text, which the comparison
+        case compares; and the name of the subtest whose parameter is the planted text, with that
+        parameter as the digest that label() gives. So a composed line, a compared value, or a
+        subtest name that holds the planted text fails here, and so does a case that stops
+        composing its failure through tree_report() or mirror_report().
         """
-        text, token, status, out, err = planted_run(name)
-        output = out + b"\n" + err
-        verify(self, status == 1, "the planted case does not exit 1")
-        verify(self, not (token.encode("ascii") in output), "the output holds the planted text")
-        verify(self, not any(words.encode("ascii") in output for words in held),
-               "the output holds the planted words")
-        named = named if named is not None else category + ": __main__.PlantedFailure." + name
-        verify(self, named.encode("ascii") in output,
-               "the output does not name the planted case after its category")
-        if wrote:
-            line = HELD_OUTPUT + hashlib.sha256(((text + "\n") * wrote).encode("utf-8")).hexdigest()
-            verify(self, line.encode("ascii") in output.split(b"\n"),
-                   "the output does not hold the digest of what the planted case wrote")
-        else:
-            verify(self, not (HELD_OUTPUT.encode("ascii") in output),
-                   "the output holds a digest of output that the planted case does not write")
+        text, token, status, out, err = planted_run()
+        address = Path(text).name
+        hit = sha256_prefix(address.encode("ascii"))
+        found = (GENERATED_START + "\n" + text + "\n" + GENERATED_END).encode("utf-8")
+        generated = sha256_prefix(render().encode("ascii"))
+        self.assertTrue(status == 1, "the planted run does not exit 1")
+        self.assertTrue(not (token.encode("ascii") in out or token.encode("ascii") in err),
+                        "the output of the planted run holds the planted text")
+        lines = err.decode("utf-8", "backslashreplace").splitlines()
+        composed = ["AssertionError: 2 failure(s) in 2 files read:",
+                    "notes.txt:1: email-shaped text, sha256 " + hit,
+                    "path sha256 " + hit + ": email-shaped text in the path name, sha256 " + hit,
+                    "AssertionError: 2 mirror(s) differ from the generated section:"]
+        composed += [rel + ": section sha256 " + sha256_prefix(found) + ", not the generated sha256 " + generated
+                     for rel in MIRRORS]
+        missing = [line for line in composed if line not in lines]
+        self.assertTrue(not missing, "{} composed line(s) missing from the output".format(len(missing)))
+        planted = sha256_prefix(text.encode("utf-8"))
+        self.assertTrue(planted in err.decode("ascii", "replace"), "the output does not hold the compared digest")
+        self.assertTrue(("row='sha256 " + planted + "'") in err.decode("ascii", "replace"),
+                        "the output does not name the subtest by the digest of its parameter")
 
-    def test_an_assert_statement_prints_no_planted_text(self):
-        self.check_planted_run("test_an_assert_statement", "FAIL")
+    def test_a_subtest_over_a_table_row_is_named_by_digest(self):
+        """A row whose words hold an address names its failed subtest by digest; a lone surrogate too.
 
-    def test_an_assertion_error_raised_prints_no_planted_text(self):
-        self.check_planted_run("test_an_assertion_error_raised", "FAIL")
-
-    def test_an_assert_equal_prints_no_planted_text(self):
-        self.check_planted_run("test_an_assert_equal", "FAIL")
-
-    def test_an_uncaught_exception_of_a_library_call_prints_no_planted_text(self):
-        self.check_planted_run("test_an_uncaught_exception_of_a_library_call", "ERROR")
-
-    def test_a_failing_subtest_prints_no_planted_text(self):
-        self.check_planted_run("test_a_failing_subtest", "FAIL")
-
-    def test_an_error_in_set_up_prints_no_planted_text(self):
-        self.check_planted_run("test_an_error_in_set_up", "ERROR")
-
-    def test_a_report_given_lines_that_no_producer_returned_prints_no_planted_text(self):
-        self.check_planted_run("test_a_report_given_lines_that_no_producer_returned", "FAIL")
-
-    def test_words_that_are_no_literal_print_no_planted_text(self):
-        self.check_planted_run("test_words_that_are_no_literal", "FAIL")
-
-    def test_output_that_a_failing_case_writes_prints_no_planted_text(self):
-        self.check_planted_run("test_output_that_a_failing_case_writes", "FAIL", wrote=2)
-
-    def test_a_write_to_file_descriptor_1_prints_no_planted_text(self):
-        self.check_planted_run("test_a_write_to_file_descriptor_1", "FAIL", wrote=1)
-
-    def test_a_write_to_file_descriptor_2_prints_no_planted_text(self):
-        self.check_planted_run("test_a_write_to_file_descriptor_2", "FAIL", wrote=1)
-
-    def test_output_of_a_child_process_prints_no_planted_text(self):
-        self.check_planted_run("test_output_of_a_child_process", "FAIL", wrote=2)
-
-    def test_a_print_to_the_streams_that_python_started_with_prints_no_planted_text(self):
-        self.check_planted_run("test_a_print_to_the_streams_that_python_started_with", "FAIL", wrote=2)
-
-    def test_words_assembled_from_adjacent_literals_print_no_planted_text(self):
-        self.check_planted_run("test_words_assembled_from_adjacent_literals", "FAIL",
-                               held=(caught("planted-words", "adjacent-literals" + "." + "zz"),))
-
-    def test_an_exception_that_escapes_the_runner_prints_no_planted_text(self):
-        self.check_planted_run("test_an_exception_that_escapes_the_runner", "ERROR",
-                               named=ESCAPED_RUN + ": KeyboardInterrupt")
-
-    def test_each_route_prints_only_what_the_section_states(self):
-        """Each route of OUTPUT_ROUTES prints on each stream exactly the kinds that its row states.
-
-        The routes are exactly the cases of PlantedFailure, each named 1 time, and each kind that a
-        row states is a key of OUTPUT_KINDS. Each case is run through planted_run(), as CI runs the
-        suite, must exit 1, and each line of its standard error and of its standard output that is
-        not blank is sorted into a kind by output_kinds(), with planted where a stream holds the
-        token of the planted text and checkout where it holds the path of this checkout. The kinds
-        seen on each stream must be the kinds that the row states for it, no more and no fewer, so
-        the section, which render() builds from these rows, states what a red run prints, and a
-        change of the runner that prints another kind, or 1 fewer, on any route does not hold here
-        until the row, and so the section, changes with it. A red run names the route by the
-        number of its row only.
+        The first row of RESIDUAL_TEXT_FORMS is given words that end in an address with a random
+        token, assembled at run time, and that address as its text, which gives a candidate, so its
+        subtest fails. The case is run in process with a plain unittest.TestResult, and the
+        formatted failure text, the name of each failed subtest and its traceback, must hold the
+        digest of the words of the row and not the token. Then label() and named_subtest() name a
+        text that holds a lone surrogate, as os.fsdecode() gives for a byte that is not valid UTF-8,
+        by the digest of its surrogatepass encoding, and raise nothing.
         """
-        names = unittest.defaultTestLoader.getTestCaseNames(PlantedFailure)
-        routes = [name for _, name, _, _ in OUTPUT_ROUTES]
-        verify(self, sorted(routes) == sorted(names) and len(set(routes)) == len(routes),
-               "the routes are not the cases of PlantedFailure, each 1 time")
-        keys = {key for key, _, _ in OUTPUT_KINDS}
-        verify(self, all(set(error) | set(output) <= keys for _, _, error, output in OUTPUT_ROUTES),
-               "a route states a kind that OUTPUT_KINDS does not hold")
-        for number, (_, name, error, output) in enumerate(OUTPUT_ROUTES, 1):
-            with named_subtest(self, route=number):
-                _, token, status, out, err = planted_run(name)
-                verify(self, status == 1, "the planted case does not exit 1")
-                verify(self, output_kinds(err, token) == set(error),
-                       "the kinds that reach standard error are not those that the route states")
-                verify(self, output_kinds(out, token) == set(output),
-                       "the kinds that reach standard output are not those that the route states")
-
-    def test_a_literal_that_gives_a_candidate_or_is_not_printable_ascii_is_no_printed_word(self):
-        """literal_words() keeps a literal of verify() only when its decoded text is printable ASCII
-        and gives no candidate, so adjacent literals or an escape that assemble an address, and a
-        literal that holds a control character, are printed only as their sha256. A literal that
-        writes a lone surrogate as an escape is left out with no error, and label() and
-        named_subtest() name a text that holds a lone surrogate, as os.fsdecode() gives for a byte
-        that is not valid UTF-8, by the digest of its surrogatepass encoding."""
-        source = "\n".join((
-            "verify(self, False, 'plain words')",
-            "verify(self, False, 'planted' '" + "@" + "' 'adjacent-literals.zz')",
-            "verify(self, False, 'planted\\x40adjacent-literals.zz')",
-            "verify(self, False, 'a tab\\there')",
-            "verify(self, False, 'a letter \\xe9')",
-            "verify(self, False, 'a lone surrogate \\ud800')",
-            "verify(self, False, words)",
-            ""))
-        verify(self, not candidates(source.encode("utf-8")), "the source of the case gives a candidate")
-        verify(self, literal_words(source) == frozenset({"plain words"}), "the 2 values differ")
+        token = secrets.token_hex(16)
+        address = caught("row-" + token, PLACEHOLDER_DOMAIN)
+        words = RESIDUAL_TEXT_FORMS[0][0] + " " + address
+        rows = ((words, (address,)),) + RESIDUAL_TEXT_FORMS[1:]
+        result = unittest.TestResult()
+        with mock.patch.dict(sys.modules[__name__].__dict__, {"RESIDUAL_TEXT_FORMS": rows}):
+            PatternSelfCheck("test_each_residual_text_form_gives_no_candidate").run(result)
+        output = "\n".join(str(test) + "\n" + text for test, text in result.failures + result.errors)
+        self.assertTrue(len(result.failures) == 1 and not result.errors, "the row gives no failure of its subtest")
+        self.assertTrue(("sha256 " + sha256_prefix(words.encode("ascii"))) in output,
+                        "the failed subtest is not named by the digest of the words of its row")
+        self.assertTrue(not (token in output), "the failure output holds the words of the row")
         raw = os.fsdecode(b"raw\xff.txt")
-        verify(self, label(raw) == "sha256 " + sha256_prefix(raw.encode("utf-8", "surrogatepass")),
-               "label() does not name a text with a lone surrogate by its digest", raw)
-        verify(self, named_subtest(self, row=raw) is not None, "named_subtest() gives no subtest")
-        verify(self, literal_words("verify(") == frozenset(), "the value is not empty")
-        verify(self, "the planted case writes its text and fails" in verify_words(), "the value is not held")
+        self.assertTrue(label(raw) == "sha256 " + sha256_prefix(raw.encode("utf-8", "surrogatepass")),
+                        "label() does not name a text with a lone surrogate by its digest")
+        with named_subtest(self, row=raw):
+            pass
 
     def test_ci_and_run_all_checks_run_this_suite_as_its_script_with_no_argument(self):
         """The workflow and tools/run_all_checks.sh each run this suite as its script, 1 time.
 
         Each holds the run line of this suite, python3 -I and its path with no argument, exactly
         1 time, and every other line of each that names its path is a comment, so neither runs
-        it through another runner, such as python3 -m unittest, which would print tracebacks and
-        messages as unittest does.
+        it through another runner, such as python3 -m unittest, or with an argument that selects
+        some of its cases.
         """
         for rel, run_line in ((WORKFLOW, "run: python3 -I " + SUITE), (RUN_ALL_CHECKS, "run python3 -I " + SUITE)):
             with named_subtest(self, file=rel):
                 lines = [line.strip() for line in (ROOT / rel).read_text(encoding="utf-8").split("\n")]
-                verify(self, lines.count(run_line) == 1, "the file does not run this suite as its script 1 time")
-                verify(self, all(line == run_line or line.startswith("#") for line in lines if SUITE in line),
-                       "a line of the file names this suite outside a comment and its run line")
+                self.assertTrue(lines.count(run_line) == 1, "the file does not run this suite as its script 1 time")
+                self.assertTrue(all(line == run_line or line.startswith("#") for line in lines if SUITE in line),
+                                "a line of the file names this suite outside a comment and its run line")
 
 
 def github_glob(pattern):
@@ -5183,4 +4335,4 @@ def main(argv):
 if __name__ == "__main__":
     if sys.argv[1:] in (["--check"], ["--write"]):
         sys.exit(main(sys.argv[1:]))
-    unittest.main(testRunner=RedactingRunner)
+    unittest.main()
