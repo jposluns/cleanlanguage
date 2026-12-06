@@ -99,18 +99,29 @@ unittest.main() its own runner, RedactingRunner, whose result, RedactedResult, d
 point of output what a failure prints, whatever raised it. For each failed case or subtest it
 prints only the name of the case, each parameter of a subtest that is an int, a bool, or None,
 the category FAIL or ERROR, and the lines that record_lines() gives: for a failure of verify(),
-its words where they are a literal that this source gives verify(), each line that scan(),
-drift(), or docstring_drift() returned in the run, the count line of a report, and the sha256 of
-each other line and of each value compared; for any other exception, a bare assert statement, an
-AssertionError however raised, an assertion method of unittest, or an error of a library call
-among them, a fixed phrase and the name of its type where builtins holds that type. It never
-prints a traceback, the message of an exception, or a value that a case compared, and it holds
-back what a case writes to sys.stdout or sys.stderr. Each subtest is named through
-named_subtest(), which names a text as label() gives it, but the runner prints a text parameter
-only as its sha256. What this does not cover: text printed while the suite loads, before
-unittest.main() starts the runner; output that a child process writes to the file descriptors
-itself; and a run through another runner, such as python3 -m unittest or an in-process
-unittest.TestResult, which prints or holds tracebacks and messages as unittest does.
+its words where they are a literal that this source gives verify() and, as ast decodes it, is
+printable ASCII that gives no candidate, each line that scan(), drift(), or docstring_drift()
+returned in the run, the count line of a report, and the sha256 of each other line and of each
+value compared; for any other exception, a bare assert statement, an AssertionError however
+raised, an assertion method of unittest, or an error of a library call among them, a fixed
+phrase and the name of its type where builtins holds that type. It never prints a traceback, the
+message of an exception, or a value that a case compared. It buffers sys.stdout and sys.stderr
+for each case, and for the whole run it points file descriptors 1 and 2 at a private temporary
+file and prints through a copy of the descriptor of its own stream, so what a case, a fixture, a
+child process that inherits the descriptors, a finalizer, or a warning writes during the run is
+never printed; the record of a failed case that wrote output gains 1 line with the sha256 of
+that output. An exception that escapes the run, such as a KeyboardInterrupt, which unittest
+does not catch, prints 1 fixed line, with the name of its type where builtins holds that type,
+and makes the process exit with status 1. Each subtest is named through named_subtest(), which
+names a text as label() gives it, but the runner prints a text parameter only as its sha256.
+What this does not cover: text printed before run() holds the descriptors, while the suite
+loads, such as a traceback of an error at import; text printed after run() points them back,
+such as a finalizer or a warning at interpreter exit; a case that undoes the hold itself, by
+pointing descriptor 1 or 2 elsewhere, or by writing to the stream that the runner prints through
+or to a copy of descriptor 1 or 2 that the runner keeps; and a run through another runner, such
+as python3 -m unittest or an in-process unittest.TestResult, which prints or holds tracebacks
+and messages as unittest does. A crash of the interpreter during the run prints none of what the
+run wrote, since the held file goes with the process.
 
 It fails closed: a git ls-files that fails, that cannot be started, or that lists no path, a git
 cat-file that fails or that cannot be started, a reply of either that scan() cannot read, and a
@@ -210,7 +221,7 @@ These 6 places are not read, each pinned by the case or cases named in brackets 
   (test_an_edit_of_a_tracked_file_that_is_not_staged_is_not_read);
 - each stage of an unmerged entry but the highest that the index holds
   (test_each_stage_of_an_unmerged_entry_but_the_highest_is_not_read);
-- the file that a stored pointer names, for a file kept outside git, for example by Git LFS,
+- the file that a stored pointer names, for a file kept outside Git, for example by Git LFS,
   whose blob is that pointer, since the scan reads only that pointer
   (test_a_file_kept_outside_git_is_scanned_only_as_its_stored_pointer).
 
@@ -230,25 +241,35 @@ already holds a guess of the address confirm the guess; it does not reveal the a
 suite holds a path name back only from its own output, and the scan cannot keep a name out of
 the output of git or any other tool. Run as a script, as CI and tools/run_all_checks.sh run it,
 the suite prints each failed case or subtest through its own runner, which prints only the name
-of the case, a parameter of a subtest that is a number, a truth value, or None, the category of
-the failure, and, for a failure of verify(), its words where they are a literal of the source,
-the lines that the scan or the drift check returned, and digests; for any other exception it
-prints a fixed phrase and the name of its type where that type is a builtin of Python, and it
-never prints a traceback, the message of an exception, or a value that a self-check compared,
-and it holds back what a case writes. So a temporary folder path or a checkout path reaches the
-CI log through no failure. Text printed while the suite loads, before its runner starts, output
-that a child process writes itself, and a run through another runner, such as python3 -m
-unittest, lie outside this: there a traceback or a message can hold a checkout path or a
-temporary folder path, and an address that such a path holds. A label that leaked into the
-history of an older pull request and was removed later is held for the maintainer and is out of
-scope for the rule's enforcement.
+of the case, a parameter of a subtest that is an integer, a truth value, or None, the category
+of the failure, and, for a failure of verify(), its words where they are a literal of the source
+that is printable ASCII and gives no candidate, the lines that the scan or the drift check
+returned, and digests; for any other exception it prints a fixed phrase and the name of its type
+where that type is a builtin of Python, and it never prints a traceback, the message of an
+exception, or a value that a self-check compared. For the whole run, it points file descriptors
+1 and 2 at a private temporary file, so what a case, a fixture, a child process, a finalizer, or
+a warning writes to sys.stdout, sys.stderr, or either descriptor while the cases run is never
+printed, and the record of a failed case that wrote output holds only the digest of that output.
+An exception that escapes the run, such as a KeyboardInterrupt, prints 1 fixed line, with the
+name of its type where that type is a builtin of Python, and the suite exits with status 1. So a
+temporary folder path or a checkout path reaches the CI log through no failure. Only these
+routes lie outside it: text printed before the runner holds the descriptors, while the suite
+loads, such as a traceback of an error at import; text printed after the runner points them
+back, such as a finalizer or a warning at interpreter exit; a case that undoes the hold itself,
+by pointing descriptor 1 or 2 elsewhere, or by writing to the stream that the runner prints
+through or to a copy of descriptor 1 or 2 that the runner keeps; and a run through another
+runner, such as python3 -m unittest. There a traceback or a message can hold a checkout path or
+a temporary folder path, and an address that such a path holds. A crash of the interpreter while
+the descriptors are held prints none of what the run wrote, since the held file goes with the
+process. A label that leaked into the history of an older pull request and was removed later is
+held for the maintainer and is out of scope for the rule's enforcement.
 
 Accepted false failures, each pinned by the case or cases named in brackets after it:
 
 - a legitimate new third-party address is caught and needs a maintainer decision
   (test_a_third_party_address_is_caught);
-- an email-shaped text that is no address is caught and is reworded to a reserved documentation
-  domain, or is added to ALLOWLIST after review
+- email-shaped text that does not represent an address is caught and is reworded to a reserved
+  documentation domain, or is added to ALLOWLIST after review
   (test_an_allowlisted_line_passes_and_a_stale_entry_fails);
 - a fixture address at a reserved domain whose domain run also ends a shorter domain that is not
   reserved, such as 1 at mail.corp.example.com or 1 that appends the label example to an
@@ -269,8 +290,10 @@ module docstring and docs/no-worker-identifiers.md each hold the section byte fo
 start marker to its end marker, and test_each_mirror_holds_the_generated_section fails, naming
 only each file with digests or the category of its error, when either differs or cannot be read.
 Run with --check, the suite reports each such file in the same way, and names each case of
-GeneratedSection that does not hold; run with --write, it reads both and writes the section into
-both only when each can be read and written and holds 1 start marker before 1 end marker.
+GeneratedSection that does not hold; run with --write, it reads both, checks that each can be
+read and written and holds 1 start marker before 1 end marker, and only then writes the section
+into each, 1 after the other. A mirror whose write goes wrong after the other mirror was written
+leaves the 2 apart, and the suite names that mirror by its path and the category of its error.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->
 """
@@ -813,11 +836,11 @@ NOT_READ = (
               ("test_each_stage_of_an_unmerged_entry_but_the_highest_is_not_read",),
               (("each stage of an unmerged entry but the highest that the index holds",),)),
     place_row(("the file that a stored pointer names",
-               "for a file kept outside git, for example by Git LFS, whose blob is that pointer",
+               "for a file kept outside Git, for example by Git LFS, whose blob is that pointer",
                "since the scan reads only that pointer"),
               ("test_a_file_kept_outside_git_is_scanned_only_as_its_stored_pointer",),
               (("the file that a stored pointer names",
-                "for a file kept outside git, for example by Git LFS, whose blob is that pointer",
+                "for a file kept outside Git, for example by Git LFS, whose blob is that pointer",
                 "since the scan reads only that pointer"),)),
 )
 # The words of a case name that say that the case pins a place that is not read.
@@ -850,8 +873,8 @@ FALSE_FAILURES = (
     clause_row((clause("a legitimate new third-party address is caught and needs a maintainer decision",
                        "DENIED", ("by " + caught(EXAMPLE_LOCAL, PLACEHOLDER_DOMAIN),)),),
                ("test_a_third_party_address_is_caught",)),
-    clause_row((clause("an email-shaped text that is no address is caught and is reworded to a reserved"
-                       " documentation domain, or is added to ALLOWLIST after review", "DENIED",
+    clause_row((clause("email-shaped text that does not represent an address is caught and is reworded to"
+                       " a reserved documentation domain, or is added to ALLOWLIST after review", "DENIED",
                        ("url https://" + caught("user", "project" + "." + "ai") + "/reviewed",)),),
                ("test_an_allowlisted_line_passes_and_a_stale_entry_fails",)),
     clause_row((clause("a fixture address at a reserved domain whose domain run also ends a shorter"
@@ -1010,8 +1033,8 @@ DESCRIBED = {
     "FALSE_FAILURES": {
         "a legitimate new third-party address is caught and needs a maintainer decision": lambda samples: all(
             len(hits_in(sample.encode("ascii"))) == 1 and "://" not in sample for sample in samples),
-        "an email-shaped text that is no address is caught and is reworded to a reserved documentation"
-        " domain, or is added to ALLOWLIST after review": lambda samples: all(
+        "email-shaped text that does not represent an address is caught and is reworded to a reserved"
+        " documentation domain, or is added to ALLOWLIST after review": lambda samples: all(
             0 <= sample.find("://") < sample.find("@") and len(hits_in(sample.encode("ascii"))) == 1
             for sample in samples),
         "a fixture address at a reserved domain whose domain run also ends a shorter domain that is not"
@@ -1078,7 +1101,7 @@ RULE_MAIN_CHARACTERS = 11579
 # pin was last reviewed. A change of the tables, of claims(), or of render() that changes what the
 # section states, a row or a sentence removed or added among them, fails the rule case until this
 # pin changes with it, so each change of the binding text is an edit of this line.
-SECTION_SHA256 = "27ac781f11066de9c22c1737bb2f7fd9ce988c7dd4633d381b184a37edaebde1"
+SECTION_SHA256 = "06d6be8b2cebd8553a6f30b1494d2722b1ea3e95782509c77f0a858aea261035"
 # The sentence that replaces main's lines 75 to 143, read with each run of whitespace as 1 space;
 # its link is relative to the folder of the rule.
 RULE_POINTER = ("The generated section of [`" + PAGE + "`](../../../" + PAGE + "), from its start"
@@ -1237,22 +1260,42 @@ def named_subtest(case, /, **params):
 VERIFY_WORDS = []
 
 
-def verify_words():
-    """The texts that the source of this suite gives verify() as its words, each a literal.
+def literal_words(source):
+    """The texts that the Python source text source gives verify() as its words, each a literal
+    that is printable ASCII and gives no candidate.
 
-    Read with ast from the file of this suite, never run: each is the 3rd argument of a call of
-    verify() where that argument is a text written in the source, which is tracked and scanned
-    as every other file is. Empty when the file cannot be read or parsed.
+    Each is the 3rd argument of a call of verify() where that argument is a text written in the
+    source, as ast decodes it. The tree case reads the bytes of the file, not that decoded text,
+    so a literal assembled from adjacent literals, or 1 that writes a character as an escape, can
+    give a candidate that the file bytes do not hold; each decoded text is therefore checked
+    again, as label() checks a text, and a text that gives a candidate, or that holds a character
+    that is not printable ASCII, is left out, so record_lines() prints it only as its sha256.
+    Empty when source cannot be parsed.
+    """
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return frozenset()
+    return frozenset(
+        node.args[2].value for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "verify"
+        and len(node.args) > 2 and isinstance(node.args[2], ast.Constant) and isinstance(node.args[2].value, str)
+        and label(node.args[2].value) == node.args[2].value)
+
+
+def verify_words():
+    """The texts that the source of this suite gives verify() as its words, as literal_words()
+    gives them.
+
+    Read with ast from the file of this suite, never run; that file is tracked and scanned as
+    every other file is. Empty when the file cannot be read or parsed.
     """
     if not VERIFY_WORDS:
         try:
-            tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
-        except (OSError, UnicodeError, SyntaxError, ValueError):
-            tree = ast.Module(body=[], type_ignores=[])
-        VERIFY_WORDS.append(frozenset(
-            node.args[2].value for node in ast.walk(tree)
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "verify"
-            and len(node.args) > 2 and isinstance(node.args[2], ast.Constant) and isinstance(node.args[2].value, str)))
+            source = Path(__file__).read_text(encoding="utf-8")
+        except (OSError, UnicodeError, ValueError):
+            source = ""
+        VERIFY_WORDS.append(literal_words(source))
     return VERIFY_WORDS[0]
 
 
@@ -1350,6 +1393,42 @@ def case_name(test):
     return " ".join(parts)
 
 
+def flush_streams(*streams):
+    """Flush each of streams and the 2 streams that Python started with, sys.__stdout__ and
+    sys.__stderr__, so that text they still buffer reaches their file descriptors now. A stream
+    that is None, or whose flush fails, is passed over."""
+    for stream in streams + (sys.__stdout__, sys.__stderr__):
+        try:
+            if stream is not None:
+                stream.flush()
+        except Exception:
+            pass
+
+
+def held_digest(texts, held, start):
+    """The full sha256 of the texts that a case wrote to its buffers, each in UTF-8, and then of
+    the bytes of the file held from the offset start to its end."""
+    sha = hashlib.sha256()
+    for text in texts:
+        sha.update(text.encode("utf-8", "backslashreplace"))
+    end = os.fstat(held.fileno()).st_size
+    while start < end:
+        chunk = os.pread(held.fileno(), min(1 << 20, end - start), start)
+        if not chunk:
+            break
+        sha.update(chunk)
+        start += len(chunk)
+    return sha.hexdigest()
+
+
+# The words of the line that RedactedResult adds to the record of a failed case or subtest that
+# wrote output, before the sha256 of that output.
+HELD_OUTPUT = "what the case wrote, held back: sha256 "
+# The words of the 1 line that RedactingRunner prints when an exception escapes the run, then a
+# colon and the name of its type where builtins holds that type, or fixed words where it does not.
+ESCAPED_RUN = "the run stopped on an exception that escaped the runner, its message and traceback held back"
+
+
 class RedactedResult(unittest.TextTestResult):
     """The result of RedactingRunner, which decides at the point of output what a failure prints.
 
@@ -1357,12 +1436,38 @@ class RedactedResult(unittest.TextTestResult):
     case_name() and the lines of record_lines() alone, whatever the exception, and printErrors()
     prints only those, under FAIL or ERROR; the message of the exception, its traceback, and the
     values that the case compared are never formatted. None of them asks unittest to mirror what
-    the case wrote, so, with the buffer that RedactingRunner sets, that output is dropped. A skip
-    and an expected failure are recorded with fixed words, and each duration by case_name().
+    the case wrote, so, with the buffer that RedactingRunner sets, that output is dropped. While
+    RedactingRunner runs, held is the file that file descriptors 1 and 2 point to, and for each
+    case, and each class or module fixture, that writes output and fails, the record gains 1 line,
+    HELD_OUTPUT and the sha256 of what it wrote to sys.stdout, sys.stderr, and the 2 descriptors;
+    that output itself is never printed. A skip and an expected failure are recorded with fixed
+    words, and each duration by case_name().
     """
+
+    held = None
 
     def getDescription(self, test):
         return case_name(test)
+
+    def _setupStdout(self):
+        super()._setupStdout()
+        if self.held is not None and self.buffer:
+            flush_streams(self._original_stdout, self._original_stderr)
+            self.held_from = (os.fstat(self.held.fileno()).st_size, len(self.failures), len(self.errors))
+
+    def _restoreStdout(self):
+        if self.held is not None and self.buffer and getattr(self, "held_from", None) is not None:
+            flush_streams(self._original_stdout, self._original_stderr)
+            start, failures, errors = self.held_from
+            self.held_from = None
+            texts = [buffer.getvalue() for buffer in (self._stdout_buffer, self._stderr_buffer)
+                     if buffer is not None]
+            if any(texts) or os.fstat(self.held.fileno()).st_size > start:
+                line = HELD_OUTPUT + held_digest(texts, self.held, start)
+                for records, first in ((self.failures, failures), (self.errors, errors)):
+                    for index in range(first, len(records)):
+                        records[index] = (records[index][0], records[index][1] + "\n" + line)
+        super()._restoreStdout()
 
     def failed(self, shown, test, err):
         if getattr(self, "failfast", False):
@@ -1411,7 +1516,20 @@ class RedactedResult(unittest.TextTestResult):
 
 
 class RedactingRunner(unittest.TextTestRunner):
-    """The runner that this suite gives unittest.main(): RedactedResult, with each case buffered."""
+    """The runner that this suite gives unittest.main(): RedactedResult, with each case buffered
+    and file descriptors 1 and 2 held for the whole run.
+
+    run() flushes the streams, points descriptors 1 and 2 at 1 private temporary file, and only
+    then runs the cases; when the run ends, by any route, it flushes them again and points both
+    back. So what a case, a fixture, a child process that inherits the descriptors, a finalizer,
+    or a warning writes to either descriptor during the run lands in that file, which is never
+    printed and is removed when the run ends. The runner prints through a copy of the descriptor
+    of its own stream, taken before the descriptors are held, when that stream is the standard
+    output or the standard error. An exception that escapes the run, such as a KeyboardInterrupt
+    that a case raises, which unittest does not catch, is printed as 1 line, ESCAPED_RUN and the
+    name of its type where builtins holds that type, never its message or traceback, and the
+    process exits with status 1.
+    """
 
     resultclass = RedactedResult
 
@@ -1419,6 +1537,57 @@ class RedactingRunner(unittest.TextTestRunner):
         kwargs.pop("resultclass", None)
         kwargs.update(buffer=True, tb_locals=False)
         super().__init__(*args, **kwargs)
+        self.held = None
+
+    def _makeResult(self):
+        result = super()._makeResult()
+        result.held = self.held
+        return result
+
+    def run(self, test):
+        shown = self.stream
+        saved = []
+        copy = None
+        try:
+            try:
+                own = shown.fileno()
+            except (AttributeError, OSError, ValueError):
+                own = None
+            flush_streams(shown)
+            self.held = tempfile.TemporaryFile()
+            for descriptor in (1, 2):
+                saved.append((descriptor, os.dup(descriptor)))
+            if own in (1, 2):
+                copy = open(os.dup(dict(saved)[own]), "w", encoding=getattr(shown, "encoding", None) or "utf-8",
+                            errors="backslashreplace", closefd=True)
+                self.stream = unittest.runner._WritelnDecorator(copy)
+            for descriptor in (1, 2):
+                os.dup2(self.held.fileno(), descriptor)
+            return super().run(test)
+        except BaseException as error:
+            kind = type(error)
+            line = ESCAPED_RUN + (": " + kind.__name__ if getattr(builtins, kind.__name__, None) is kind
+                                  else ", of a type that builtins does not hold")
+            try:
+                self.stream.writeln(line)
+                self.stream.flush()
+            except Exception:
+                pass
+            raise SystemExit(1) from None
+        finally:
+            flush_streams(shown)
+            for descriptor, kept in saved:
+                os.dup2(kept, descriptor)
+                os.close(kept)
+            if copy is not None:
+                try:
+                    copy.close()
+                except OSError:
+                    pass
+            self.stream = shown
+            if self.held is not None:
+                self.held.close()
+                self.held = None
 
 
 class Lines(io.StringIO):
@@ -1563,20 +1732,32 @@ def render():
                   " from its own output, and the scan cannot keep a name out of the output of git or"
                   " any other tool. Run as a script, as CI and tools/run_all_checks.sh run it, the"
                   " suite prints each failed case or subtest through its own runner, which prints only"
-                  " the name of the case, a parameter of a subtest that is a number, a truth value, or"
+                  " the name of the case, a parameter of a subtest that is an integer, a truth value, or"
                   " None, the category of the failure, and, for a failure of verify(), its words where"
-                  " they are a literal of the source, the lines that the scan or the drift check"
-                  " returned, and digests; for any other exception it prints a fixed phrase and the name"
-                  " of its type where that type is a builtin of Python, and it never"
-                  " prints a traceback, the message of an exception, or a value that a self-check"
-                  " compared, and it holds back what a case writes. So a temporary folder path or a"
-                  " checkout path reaches the CI log through no failure. Text printed while the suite"
-                  " loads, before its runner starts, output that a child process writes itself, and a"
-                  " run through another runner, such as python3 -m unittest, lie outside this: there"
-                  " a traceback or a message can hold a checkout path or a temporary folder path, and"
-                  " an address that such a path holds. A label that leaked into the history of an older pull request"
-                  " and was removed later is held for the maintainer and is out of scope for the"
-                  " rule's enforcement."),
+                  " they are a literal of the source that is printable ASCII and gives no candidate, the"
+                  " lines that the scan or the drift check returned, and digests; for any other"
+                  " exception it prints a fixed phrase and the name of its type where that type is a"
+                  " builtin of Python, and it never prints a traceback, the message of an exception, or"
+                  " a value that a self-check compared. For the whole run, it points file descriptors 1"
+                  " and 2 at a private temporary file, so what a case, a fixture, a child process, a"
+                  " finalizer, or a warning writes to sys.stdout, sys.stderr, or either descriptor"
+                  " while the cases run is never printed, and the record of a failed case that wrote"
+                  " output holds only the digest of that output. An exception that escapes the run, such as a"
+                  " KeyboardInterrupt, prints 1 fixed line, with the name of its type where that type"
+                  " is a builtin of Python, and the suite exits with status 1. So a temporary folder"
+                  " path or a checkout path reaches the CI log through no failure. Only these routes"
+                  " lie outside it: text printed before the runner holds the descriptors, while the"
+                  " suite loads, such as a traceback of an error at import; text printed after the"
+                  " runner points them back, such as a finalizer or a warning at interpreter exit; a"
+                  " case that undoes the hold itself, by pointing descriptor 1 or 2 elsewhere, or by"
+                  " writing to the stream that the runner prints through or to a copy of descriptor 1"
+                  " or 2 that the runner keeps; and a run through another runner, such as python3 -m"
+                  " unittest. There a traceback or a message can hold a checkout path or a temporary"
+                  " folder path, and an address that such a path holds. A crash of the interpreter"
+                  " while the descriptors are held prints none of what the run wrote, since the held"
+                  " file goes with the process. A label that leaked into the history of an older pull"
+                  " request and was removed later is held for the maintainer and is out of scope for"
+                  " the rule's enforcement."),
         paragraph("Accepted false failures, each pinned by the case or cases named in brackets after"
                   " it:"),
         bullets(pinned(printed("FALSE_FAILURES"))),
@@ -1584,9 +1765,11 @@ def render():
                   " docstring and " + PAGE + " each hold the section byte for byte, from its start"
                   " marker to its end marker, " + claim["drift"] + " Run with --check, the suite"
                   " reports each such file in the same way, and names each case of GeneratedSection"
-                  " that does not hold; run with --write, it reads both and writes the section into"
-                  " both only when each can be read and written and holds 1 start marker before 1 end"
-                  " marker."),
+                  " that does not hold; run with --write, it reads both, checks that each can be read"
+                  " and written and holds 1 start marker before 1 end marker, and only then writes the"
+                  " section into each, 1 after the other. A mirror whose write goes wrong after the"
+                  " other mirror was written leaves the 2 apart, and the suite names that mirror by its"
+                  " path and the category of its error."),
         GENERATED_END,
     )
     return "\n\n".join(blocks)
@@ -1737,7 +1920,7 @@ def observed_keys(root, read=(), _hits=hits_in):
     the working copy of a tracked file holds a hit and its stored blob, which is no stored pointer,
     holds none; each stage of an unmerged entry but the highest that the index holds: a stage below
     the highest holds a hit; the file that a stored pointer names: as an edit that is not staged,
-    where the stored blob is a pointer; for a file kept outside git, for example by Git LFS, whose
+    where the stored blob is a pointer; for a file kept outside Git, for example by Git LFS, whose
     blob is that pointer: the stored blob of a tracked file starts as a Git LFS pointer and is not
     the bytes of its working copy; since the scan reads only that pointer: the scan read that
     pointer and never the bytes of the working copy.
@@ -1783,7 +1966,7 @@ def observed_keys(root, read=(), _hits=hits_in):
                 found.add("the file that a stored pointer names" if pointer
                           else "an edit of a tracked file that is not staged")
             if pointer and working != stored:
-                found.add("for a file kept outside git, for example by Git LFS, whose blob is that pointer")
+                found.add("for a file kept outside Git, for example by Git LFS, whose blob is that pointer")
                 if stored in read and working not in read:
                     found.add("since the scan reads only that pointer")
     for rel in (git_bytes(root, "ls-files", "--others", "-z") or b"").split(b"\0"):
@@ -3112,7 +3295,9 @@ class GeneratedSection(unittest.TestCase):
         order and each 1 time, and each must pass, so a subtest cannot appear or vanish while the
         section stays. Each row holds 1 or more texts, and its subtest must read each of them
         through candidates(), so a row with no text, or a row whose subtest reads another row's
-        texts, fails. Each row of ENCODINGS must give ENCODED_PLAIN back through the decoder that
+        texts, fails. Run again with candidates() giving the wrong result for the texts of the
+        rows, each subtest must fail, so a subtest that reads its texts but no longer checks the
+        result fails. Each row of ENCODINGS must give ENCODED_PLAIN back through the decoder that
         its name names, and through no other, so a row whose name and encoder differ fails. A case
         that is skipped counts as not run, never as a confirmation. Each case that a row names is a
         test of this suite. The cases of every class of this suite whose name says that a place is
@@ -3151,6 +3336,19 @@ class GeneratedSection(unittest.TestCase):
                         verify(self, texts and all(texts), "the row holds no text")
                         verify(self, all(text in read for text in texts),
                                "the subtest of the row does not read the texts of its row")
+                # The case again, with candidates() giving the wrong result for each text of every
+                # row, no candidate where the label is DENIED and 1 where it is ALLOWED, and its
+                # real result for any other bytes, so that the checks of the case outside its
+                # subtests still hold: each subtest must fail, so a subtest that reads its texts but
+                # no longer checks what the scan gives for them fails this case.
+                wrong = {text for row in TABLES[name] for text in self.row_texts(name, row)}
+                given = [] if kind == "DENIED" else [(0, 0, [(0, 0)])]
+                inverted = SubtestRecorder()
+                with mock.patch.object(module, "candidates",
+                                       lambda data: list(given) if bytes(data) in wrong else real(data)):
+                    PatternSelfCheck(case).run(inverted)
+                verify(self, inverted.subtests == [((label(row),), False) for row in rows],
+                       "a subtest of the case passes when the scan gives the wrong result for its row")
         decoders = self.decoders()
         for number, (name, encode) in enumerate(ENCODINGS, 1):
             with named_subtest(self, table="ENCODINGS", row=number):
@@ -4059,6 +4257,31 @@ class PlantedFailure(unittest.TestCase):
         sys.stderr.write(self.planted() + "\n")
         verify(self, False, "the planted case writes its text and fails")
 
+    def test_a_write_to_file_descriptor_1(self):
+        os.write(1, (self.planted() + "\n").encode("utf-8"))
+        verify(self, False, "the planted case writes its text and fails")
+
+    def test_a_write_to_file_descriptor_2(self):
+        os.write(2, (self.planted() + "\n").encode("utf-8"))
+        verify(self, False, "the planted case writes its text and fails")
+
+    def test_output_of_a_child_process(self):
+        subprocess.run([sys.executable, "-I", "-c", "import os, sys; text = os.environ[sys.argv[1]] + '\\n';"
+                        " sys.stdout.write(text); sys.stdout.flush(); sys.stderr.write(text)", PLANTED_VARIABLE],
+                       stdin=subprocess.DEVNULL, timeout=60)
+        verify(self, False, "the planted case writes its text and fails")
+
+    def test_a_print_to_the_streams_that_python_started_with(self):
+        print(self.planted(), file=sys.__stdout__)
+        print(self.planted(), file=sys.__stderr__)
+        verify(self, False, "the planted case writes its text and fails")
+
+    def test_words_assembled_from_adjacent_literals(self):
+        verify(self, False, "planted-words" "@" "adjacent-literals.zz")
+
+    def test_an_exception_that_escapes_the_runner(self):
+        raise KeyboardInterrupt(self.planted())
+
 
 def without_planted(tests):
     """The suite tests with every case of PlantedFailure left out, at any depth."""
@@ -4079,17 +4302,21 @@ def load_tests(loader, tests, pattern):
 class RedRunOutput(unittest.TestCase):
     """A red run prints the name of a case, its category, and record_lines() only, as CI runs it.
 
-    Each case but the last runs 1 case of PlantedFailure by its name in a child process, through
-    the command line that CI and tools/run_all_checks.sh run, with that name added. The planted
-    text is a path inside a temporary folder whose name holds a random token, and the last part
-    of that path is an address assembled at run time that holds the token too. The child must
-    exit 1 and name the planted case after its category, FAIL or ERROR, and neither its standard
-    output nor its standard error may hold the token. So a revert of RedactingRunner in the
-    __main__ block, or of the path of RedactedResult that the route takes, fails the case. The
-    last case pins that CI and tools/run_all_checks.sh run this suite as that script.
+    Each case whose name ends in prints_no_planted_text runs 1 case of PlantedFailure by its name
+    in a child process, through the command line that CI and tools/run_all_checks.sh run, with
+    that name added. The planted text is a path inside a temporary folder whose name holds a
+    random token, and the last part of that path is an address assembled at run time that holds
+    the token too. The child must exit 1 and name the planted case after its category, FAIL or
+    ERROR, or, for an exception that escapes the run, print the 1 line of RedactingRunner for it,
+    and neither its standard output nor its standard error may hold the token, or the words of
+    the planted case where it gives verify() an address as adjacent literals. So a revert of
+    RedactingRunner in the __main__ block, of the hold of file descriptors 1 and 2, or of the path
+    of RedactedResult that the route takes, fails the case. The other cases pin which literals
+    record_lines() prints as they are, and that CI and tools/run_all_checks.sh run this suite as
+    that script.
     """
 
-    def check_planted_run(self, name, category):
+    def check_planted_run(self, name, category, named=None, held=()):
         token = secrets.token_hex(16)
         with tempfile.TemporaryDirectory(prefix="planted-" + token + "-") as folder:
             text = str(Path(folder) / caught("planted-" + token, PLACEHOLDER_DOMAIN))
@@ -4101,7 +4328,10 @@ class RedRunOutput(unittest.TestCase):
         output = COLOUR_SEQUENCE.sub(b"", done.stdout + b"\n" + done.stderr)
         verify(self, done.returncode == 1, "the planted case does not exit 1")
         verify(self, not (token.encode("ascii") in output), "the output holds the planted text")
-        verify(self, (category + ": __main__.PlantedFailure." + name).encode("ascii") in output,
+        verify(self, not any(words.encode("ascii") in output for words in held),
+               "the output holds the planted words")
+        named = named if named is not None else category + ": __main__.PlantedFailure." + name
+        verify(self, named.encode("ascii") in output,
                "the output does not name the planted case after its category")
 
     def test_an_assert_statement_prints_no_planted_text(self):
@@ -4130,6 +4360,43 @@ class RedRunOutput(unittest.TestCase):
 
     def test_output_that_a_failing_case_writes_prints_no_planted_text(self):
         self.check_planted_run("test_output_that_a_failing_case_writes", "FAIL")
+
+    def test_a_write_to_file_descriptor_1_prints_no_planted_text(self):
+        self.check_planted_run("test_a_write_to_file_descriptor_1", "FAIL")
+
+    def test_a_write_to_file_descriptor_2_prints_no_planted_text(self):
+        self.check_planted_run("test_a_write_to_file_descriptor_2", "FAIL")
+
+    def test_output_of_a_child_process_prints_no_planted_text(self):
+        self.check_planted_run("test_output_of_a_child_process", "FAIL")
+
+    def test_a_print_to_the_streams_that_python_started_with_prints_no_planted_text(self):
+        self.check_planted_run("test_a_print_to_the_streams_that_python_started_with", "FAIL")
+
+    def test_words_assembled_from_adjacent_literals_print_no_planted_text(self):
+        self.check_planted_run("test_words_assembled_from_adjacent_literals", "FAIL",
+                               held=(caught("planted-words", "adjacent-literals" + "." + "zz"),))
+
+    def test_an_exception_that_escapes_the_runner_prints_no_planted_text(self):
+        self.check_planted_run("test_an_exception_that_escapes_the_runner", "ERROR",
+                               named=ESCAPED_RUN + ": KeyboardInterrupt")
+
+    def test_a_literal_that_gives_a_candidate_or_is_not_printable_ascii_is_no_printed_word(self):
+        """literal_words() keeps a literal of verify() only when its decoded text is printable ASCII
+        and gives no candidate, so adjacent literals or an escape that assemble an address, and a
+        literal that holds a control character, are printed only as their sha256."""
+        source = "\n".join((
+            "verify(self, False, 'plain words')",
+            "verify(self, False, 'planted' '" + "@" + "' 'adjacent-literals.zz')",
+            "verify(self, False, 'planted\\x40adjacent-literals.zz')",
+            "verify(self, False, 'a tab\\there')",
+            "verify(self, False, 'a letter \\xe9')",
+            "verify(self, False, words)",
+            ""))
+        verify(self, not candidates(source.encode("utf-8")), "the source of the case gives a candidate")
+        verify(self, literal_words(source) == frozenset({"plain words"}), "the 2 values differ")
+        verify(self, literal_words("verify(") == frozenset(), "the value is not empty")
+        verify(self, "the planted case writes its text and fails" in verify_words(), "the value is not held")
 
     def test_ci_and_run_all_checks_run_this_suite_as_its_script_with_no_argument(self):
         """The workflow and tools/run_all_checks.sh each run this suite as its script, 1 time.
@@ -4312,8 +4579,10 @@ def main(argv):
     included, so a table or a claim whose kind the scan does not give, and a module docstring
     that Python loads without the section, fail it as the drift does. --write checks that
     each mirror can be read and written and holds 1 pair of markers, and only then writes
-    render() into each; else it writes none and prints 1 line for each mirror that it cannot use,
-    naming its path and the category of its error or a fixed phrase.
+    render() into each, 1 after the other; else it writes none and prints 1 line for each mirror
+    that it cannot use, naming its path and the category of its error or a fixed phrase. A write
+    that goes wrong after the other mirror was written leaves the 2 apart, and is named the same
+    way.
     """
     if argv == ["--check"]:
         lines = drift(ROOT) + failing_cases()

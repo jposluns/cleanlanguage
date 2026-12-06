@@ -78,7 +78,7 @@ These 6 places are not read, each pinned by the case or cases named in brackets 
   (test_an_edit_of_a_tracked_file_that_is_not_staged_is_not_read);
 - each stage of an unmerged entry but the highest that the index holds
   (test_each_stage_of_an_unmerged_entry_but_the_highest_is_not_read);
-- the file that a stored pointer names, for a file kept outside git, for example by Git LFS,
+- the file that a stored pointer names, for a file kept outside Git, for example by Git LFS,
   whose blob is that pointer, since the scan reads only that pointer
   (test_a_file_kept_outside_git_is_scanned_only_as_its_stored_pointer).
 
@@ -98,25 +98,35 @@ already holds a guess of the address confirm the guess; it does not reveal the a
 suite holds a path name back only from its own output, and the scan cannot keep a name out of
 the output of git or any other tool. Run as a script, as CI and tools/run_all_checks.sh run it,
 the suite prints each failed case or subtest through its own runner, which prints only the name
-of the case, a parameter of a subtest that is a number, a truth value, or None, the category of
-the failure, and, for a failure of verify(), its words where they are a literal of the source,
-the lines that the scan or the drift check returned, and digests; for any other exception it
-prints a fixed phrase and the name of its type where that type is a builtin of Python, and it
-never prints a traceback, the message of an exception, or a value that a self-check compared,
-and it holds back what a case writes. So a temporary folder path or a checkout path reaches the
-CI log through no failure. Text printed while the suite loads, before its runner starts, output
-that a child process writes itself, and a run through another runner, such as python3 -m
-unittest, lie outside this: there a traceback or a message can hold a checkout path or a
-temporary folder path, and an address that such a path holds. A label that leaked into the
-history of an older pull request and was removed later is held for the maintainer and is out of
-scope for the rule's enforcement.
+of the case, a parameter of a subtest that is an integer, a truth value, or None, the category
+of the failure, and, for a failure of verify(), its words where they are a literal of the source
+that is printable ASCII and gives no candidate, the lines that the scan or the drift check
+returned, and digests; for any other exception it prints a fixed phrase and the name of its type
+where that type is a builtin of Python, and it never prints a traceback, the message of an
+exception, or a value that a self-check compared. For the whole run, it points file descriptors
+1 and 2 at a private temporary file, so what a case, a fixture, a child process, a finalizer, or
+a warning writes to sys.stdout, sys.stderr, or either descriptor while the cases run is never
+printed, and the record of a failed case that wrote output holds only the digest of that output.
+An exception that escapes the run, such as a KeyboardInterrupt, prints 1 fixed line, with the
+name of its type where that type is a builtin of Python, and the suite exits with status 1. So a
+temporary folder path or a checkout path reaches the CI log through no failure. Only these
+routes lie outside it: text printed before the runner holds the descriptors, while the suite
+loads, such as a traceback of an error at import; text printed after the runner points them
+back, such as a finalizer or a warning at interpreter exit; a case that undoes the hold itself,
+by pointing descriptor 1 or 2 elsewhere, or by writing to the stream that the runner prints
+through or to a copy of descriptor 1 or 2 that the runner keeps; and a run through another
+runner, such as python3 -m unittest. There a traceback or a message can hold a checkout path or
+a temporary folder path, and an address that such a path holds. A crash of the interpreter while
+the descriptors are held prints none of what the run wrote, since the held file goes with the
+process. A label that leaked into the history of an older pull request and was removed later is
+held for the maintainer and is out of scope for the rule's enforcement.
 
 Accepted false failures, each pinned by the case or cases named in brackets after it:
 
 - a legitimate new third-party address is caught and needs a maintainer decision
   (test_a_third_party_address_is_caught);
-- an email-shaped text that is no address is caught and is reworded to a reserved documentation
-  domain, or is added to ALLOWLIST after review
+- email-shaped text that does not represent an address is caught and is reworded to a reserved
+  documentation domain, or is added to ALLOWLIST after review
   (test_an_allowlisted_line_passes_and_a_stale_entry_fails);
 - a fixture address at a reserved domain whose domain run also ends a shorter domain that is not
   reserved, such as 1 at mail.corp.example.com or 1 that appends the label example to an
@@ -137,7 +147,9 @@ module docstring and docs/no-worker-identifiers.md each hold the section byte fo
 start marker to its end marker, and test_each_mirror_holds_the_generated_section fails, naming
 only each file with digests or the category of its error, when either differs or cannot be read.
 Run with --check, the suite reports each such file in the same way, and names each case of
-GeneratedSection that does not hold; run with --write, it reads both and writes the section into
-both only when each can be read and written and holds 1 start marker before 1 end marker.
+GeneratedSection that does not hold; run with --write, it reads both, checks that each can be
+read and written and holds 1 start marker before 1 end marker, and only then writes the section
+into each, 1 after the other. A mirror whose write goes wrong after the other mirror was written
+leaves the 2 apart, and the suite names that mirror by its path and the category of its error.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->
