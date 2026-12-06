@@ -1,137 +1,62 @@
-Build the plugin zip, SHA256SUMS, and the gates that host them (#310)
+Release 1.0.17 with the packaged plugin (#310)
+
+Releases version 1.0.17: the skill of 1.0.16 with only its version
+bumped, plus the packaged plugin, the install route that uses it and
+the install text for it. No skill rule text changes.
+
+The version bump follows the change that made 1.0.16. SKILL.md names
+version 1.0.17 and keeps the Released date 2026-12-06. Both plugin
+manifests name 1.0.17, so the plugin version matches the skill version.
+The 4 portable texts carry the same version and date:
+tools/build-portable-text.py regenerates the full and 29k texts from
+SKILL.md, and the 11k and 8k texts are edited by hand. The new values
+are as long as the old ones, so no size changes.
+tools/portable-text-skill-source.sha256 records the new skill-source
+hash. tools/set-release-links.py, run with --version 1.0.17, the zero
+checksum placeholder and --date 2026-12-06, points the install page,
+the verify page, the redirects and site-src/release.json at v1.0.17
+and stamps as modified the pages that run changes.
+tools/generate-sitemap.py --write moves their lastmod.
+release-notes/1.0.17.md holds the notes of this release: the skill
+version is set to 1.0.17 and the skill is otherwise unchanged, and the
+release adds the packaged plugin with a SHA256SUMS file to check it.
 
 The packager builds cleanlanguage-plugin-<version>.zip from a second,
 untouched git archive extraction, with both manifests and the
-skills/cleanlanguage/ nesting kept. It checks the plugin zip's entry
-list, its layout and every entry's bytes against git, and refuses a
-build where either plugin manifest the zip carries names a version other
-than the SKILL.md version, naming the file. It holds the skill
-zip to the D-129 skill-only limits and checks that each skill file is
-byte-equal in the 2 zips. It writes dist/SHA256SUMS, the 2 versioned
-.sha256 files joined in LC_ALL=C name order, and extends its name rules,
-its refusal loop and its move loop to the 7 outputs. It writes no
-unversioned plugin zip.
+skills/cleanlanguage/ nesting kept, sorted members, the commit time on
+every entry and fixed modes. It checks the plugin zip's entry list, its
+layout and every entry's bytes against git, refuses a build where
+either plugin manifest names a version other than the SKILL.md version,
+and checks that each skill file is byte-equal in the 2 zips. It writes
+dist/SHA256SUMS, the 2 versioned .sha256 files joined in LC_ALL=C name
+order, and no unversioned plugin zip. The release workflow publishes the
+plugin zip, its .sha256 and SHA256SUMS; on a re-run it requires all 7
+assets, verifies the plugin zip against its published checksum, and
+refuses a SHA256SUMS that is not exactly the 2 versioned published
+checksums. The site writer gains --plugin-checksum for the post-release
+pull request that hosts the plugin zip and SHA256SUMS on the site, and
+check-release-links, check-headers and the live checksum check hold the
+hosted plugin side to its state: nothing hosted, the pre-tag window, or
+published. This release hosts nothing on the site yet.
 
-The release workflow publishes the plugin zip, its .sha256 and
-SHA256SUMS. On a re-run it requires all 7 assets, verifies the plugin
-zip against its published checksum, and refuses a SHA256SUMS that is
-not exactly the 2 versioned published checksums.
+The install page and INSTALL.md gain the section "Install the plugin in
+your AI development tool", after the Claude routes in INSTALL.md and
+after the section for technical users on the install page. The plugin
+install command comes first: add this repository as a plugin
+marketplace, then install the cleanlanguage plugin from it, as
+.claude-plugin/marketplace.json names them. The prompt alternative sits
+in a fold. The download of the plugin zip and of SHA256SUMS, then its
+check against SHA256SUMS, follow on the install page, in that order.
+tools/build-site.py gives every page the release tokens
+release.plugin_zip_name, release.plugin_zip_url and release.sums_url,
+so the install page names the assets of the release it points at.
 
-The site writer gains --plugin-checksum: it requires the hosted plugin
-zip to hash to the value, then writes site/downloads/SHA256SUMS, the
-plugin latest line, the 2 static_files entries and the 2 _headers rules
-it owns. Without it, the plugin side keeps the version that the
-committed SHA256SUMS names, and a published --checksum is refused when
-the kept skill line would fail check-release-links. With or without
-the flag, a run is refused, before any write, while site/downloads
-holds any entry whose name starts with cleanlanguage-plugin other than
-the zip the run leaves hosted, a folder or a non-zip file included,
-naming each to remove. The writer checks that each output can take its
-write before the first write, and removes an owned _headers rule
-wherever it sits after comment lines. A blank line ends a rule for the
-writer and for check-headers alike, so the writer refuses a block that
-a header line opens. It refuses a site/_headers
-holding a carriage return, and before any write it runs check-headers'
-own parse, listing and check on the _headers the run leaves, with the
-files present under site/downloads, so a hosted zip that is missing or
-a folder refuses the run, as does any other problem.
-With the zero placeholder, it refuses a run while the committed
-SHA256SUMS names --version or a later version, or a version with a
-component of more digits than int() reads. Without --plugin-checksum,
-the plugin zip that the kept SHA256SUMS names must hash to its line, or
-the run is refused before any write.
+Known limits, reported and not changed here: SHA256SUMS lists the
+versioned zips only, so it does not list the stable cleanlanguage.zip,
+which the packager copies byte for byte to the versioned skill zip; the
+gates check a hosted SHA256SUMS or plugin zip with lstat and then read
+it with a call that follows a symbolic link; and the asset names are
+written out in each tool and in the release workflow, not taken from 1
+shared definition.
 
-check-release-links holds the hosted plugin side to its state: nothing
-hosted, the pre-tag window, or published. In the pre-tag window, it
-and the live check hold the hosted version below the SKILL.md version;
-there the hosted zip and SHA256SUMS are bound only to each other and
-to that bound, since no gh call is made. Its flip advice, and that of
-the live check, names both flags, the published plugin zip committed
-and the previous zip removed, in 1 pass. check-headers requires each
-owned rule exactly while its file is hosted, as 1 rule: a pattern line
-with no header line under it counts as a rule, and a header line after
-a blank line inside a rule is refused. When the verify page
-shows a published checksum, the live checksum check holds a hosted
-plugin zip and SHA256SUMS to the plugin .sha256 and SHA256SUMS of the
-published release, with the skill line held to the skill digest it has
-verified. It requires the 2 lines of a hosted SHA256SUMS to
-name 1 version, runs every check that needs only local data before
-the download, and makes no plugin-side call while nothing is hosted.
-It reads the published skill manifest as bytes, so one with no final
-LF or with CR LF stops it. check-release-links and the live check read
-site/_redirects as bytes and refuse a carriage return in it.
-The writer, the 3 gates and
-build-site.py read each folder of a site/ path with lstat, so a linked
-site/downloads, also a broken one, is refused. build-site.py --check
-refuses an entry under site/, outside site/assets/baseline/, which its
-walk skips, that is neither a regular file nor a folder, or a site/
-that is a regular file, and a build refuses to write through a symbolic
-link or another entry of the wrong type, such as a regular file where a
-folder should be or a folder at an output file's name. Step 3 of the
-verify page now reads "If the 2 differ" in the published state; on this
-main the committed page is in the pre-publication state for 1.0.16,
-which carries no step 3, so no committed page, modified date or
-site/sitemap.xml changes.
-
-The release dry run bumps both plugin manifests, checks the 7 outputs
-and the plugin zip's reproducibility, removes any previously hosted
-plugin zip, as the release pull request does, so a tree that already
-hosts one passes, then hosts the dry-built plugin zip in its worktree,
-runs the writer with --plugin-checksum, and checks the plugin latest
-line, SHA256SUMS and the site and header gates. site/README.md
-describes the hosted files. The pull request and push path filters of
-.github/workflows/link-check.yml also name check-headers.py,
-check-release-checksum-live.py and check-baseline-pin.py, which the
-release-link tests load, so a change to any of them runs the workflow.
 .github/squash/310.txt holds this message.
-
-The tests cover the packager's outputs and refusals, the release
-workflow's calls, the writer's plugin path and refusals, the 3 gates
-in each hosted state, the writer and gates run together, linked and
-broken site/downloads folders, a linked site/ in check-headers, a
-plugin zip the writer refuses, and the build-site.py link refusals.
-9 mutation cases pin the packager refusals that earlier checks shadow:
-the 2 D-129 checks, the 4 older skill zip refusals, the plugin zip's
-top-level folder and required-entry checks, and the cross-archive
-check. A stand-in unzip binds each cmp operand of a good build to its
-archive. New cases cover a stale plugin manifest, a malformed SHA256SUMS
-digest, a kept plugin zip that does not hash to its line, an overlong
-version component, a carriage return in site/_redirects, a wrong skill
-digest in both SHA256SUMS copies and a skill manifest not ended by 1
-LF. The fixtures of the site and release-link suites build the
-unhosted state, so they pass on a tree that hosts a plugin zip. New
-cases also cover the
-pre-tag bound in the writer, check-release-links and the live check;
-a grid of site/_headers variants in each hosted state, 1 subtest each,
-each either refused by the writer or passing check-headers and a rerun;
-a check-headers module the writer cannot read, load or run, refused;
-a hosted zip missing or a folder, and a check-headers stop that prints
-nothing, each refused by the writer; the link-check path filters for
-each tool the release-link tests load;
-every local plugin-side fault reported before a failed download, and a
-hosted zip that is a folder stopping the live check before any download;
-a plugin entry that is not a zip; a hosted name held by a link or a fifo
-in check-headers; and the texts the tools share, held equal.
-2 cases of test-release-dry-run-refs.py run the real dry run on a
-hosted tree that the real packager and writer build: the run must
-pass with the previously hosted zip removed and named in none of
-site/_headers, site/_redirects and site-src/site.json, and a fault
-that puts that zip back, or a line naming it, after the flip must stop
-the run at its check of the removed zips. That hosted tree is built
-with any plugin zip the checkout already hosts removed, and its hosting
-commit is made only when the tree differs, so a checkout in the pre-tag
-window, or one whose rebuild changes nothing, builds it too; 2 more
-cases build it from such a checkout.
-VERIFY_PAGE_PIN in test-build-site.py is updated for step 3, and the
-writer stand-in of test-release-dry-run-refs.py makes the
---plugin-checksum call. The closed name check of the module's shape in
-test-release-package-dist.py lists the 21 methods and 5 constants that
-these cases add.
-
-This pull request replaces #304, re-cut onto the main that released
-1.0.16: the release workflow's create call keeps --notes-file, the
-reworded gate docstrings and pre-tag advice keep every 1.0.16 check,
-and the version stays 1.0.16.
-
-The post-release pull request that commits a published plugin zip and
-SHA256SUMS to the site is a later unit.

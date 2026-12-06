@@ -1050,6 +1050,8 @@ def release_tokens(version: str, tag: str, checksum: str) -> dict:
     verify_download_block() the verify page's download block."""
     zip_name = f"cleanlanguage-{version}.zip"
     zip_url = f"https://github.com/{REPO_SLUG}/releases/download/{tag}/{zip_name}"
+    # The plugin zip and SHA256SUMS, as tools/release-package.sh names them and the release workflow publishes them.
+    plugin_zip_name = f"cleanlanguage-plugin-{version}.zip"
     return {
         "release.version": version,
         "release.tag": tag,
@@ -1057,6 +1059,9 @@ def release_tokens(version: str, tag: str, checksum: str) -> dict:
         "release.zip_name": zip_name,
         "release.zip_url": zip_url,
         "release.sum_url": f"{zip_url}.sha256",
+        "release.plugin_zip_name": plugin_zip_name,
+        "release.plugin_zip_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/{plugin_zip_name}",
+        "release.sums_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/SHA256SUMS",
         **sum_tokens(version, checksum, f"{zip_url}.sha256"),
     }
 
