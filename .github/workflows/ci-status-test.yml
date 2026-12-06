@@ -14,10 +14,13 @@ name: CI status tests
 # compares equal regardless of API order; and a wait does not overshoot its
 # deadline.
 #
-# Neither trigger carries a paths filter, so this job runs on every pull request
-# and every push to main, and tools/ci-status.sh insists on it: a commit on
-# which this job has not run, or has not passed, never reads green through
-# ci-status.
+# Neither trigger carries a paths filter, so the triggers ask GitHub for a run
+# of this job on each pull request event of the default activity types (opened,
+# synchronize and reopened) and on each push to main. They do not guarantee a
+# run: for example, GitHub starts no run for a head commit whose message carries
+# a skip marker, and no new run for a pull request whose merge with main has
+# conflicts. tools/ci-status.sh insists on this job: a commit on which it has
+# not run, or has not passed, never reads green through ci-status.
 #
 # tools/test-ci-status.sh checks the shape of this workflow, as its wf_shape comment states.
 

@@ -1820,8 +1820,10 @@ run_err_case "every missing required check is named, in order" \
   '{"check_runs":[{"status":"completed","conclusion":"success","name":"check","app":{"slug":"github-actions"}}]}' 2 \
   "required check(s) Plugin manifests, Skill discovery, Agent Plugins manifest, CI status tests, Cloudflare Pages not registered for 0000000000000000000000000000000000000000 though they run on every PR and push here; not green"
 
-# The declared required names follow the workflows, and each workflow runs its
-# job on every pull request and every push to main. wf_shape reads each of the 4
+# The declared required names follow the workflows, and each workflow asks for a
+# run of its job on pull request events and on pushes to main, as the on: block
+# rule below holds; the sentence on CI below says what those triggers do not
+# guarantee. wf_shape reads each of the 4
 # workflows with an allow-list that fails closed, in Python with the standard
 # library only, because the job that runs this suite in CI installs no YAML
 # parser (its only steps are a checkout and bash tools/test-ci-status.sh), so any
@@ -1873,11 +1875,15 @@ run_err_case "every missing required check is named, in order" \
 # a commit whose other checks pass reads pending at every reading and never
 # green, or a reading that is green though a check of the job did not run or
 # failed. In CI this check runs only in the CI status tests job
-# (.github/workflows/ci-status-test.yml) on every pull request and every push to
-# main, and ci-status.py insists on that job, so a commit on which it has not
-# run, or has not passed, does not read green through ci-status. That job runs
-# the pull request's own copy of this suite, so a pull request that weakens the
-# check weakens it for itself.
+# (.github/workflows/ci-status-test.yml). Its triggers, with no paths filter,
+# ask GitHub for a run on each pull request event of the default activity types
+# (opened, synchronize and reopened) and on each push to main. They do not
+# guarantee a run: for example, GitHub starts no run for a head commit whose
+# message carries a skip marker, and no new run for a pull request whose merge
+# with main has conflicts. ci-status.py insists on that job, so a commit on
+# which it has not run, or has not passed, does not read green through
+# ci-status. That job runs the pull request's own copy of this suite, so a pull
+# request that weakens the check weakens it for itself.
 # Residual: what the commands the steps run and the pinned actions do, including
 # anything they write for later steps, such as a BASH_ENV line in the GITHUB_ENV
 # file, and what the other jobs of the workflow run, are not checked, so a step
@@ -2263,24 +2269,27 @@ fi
 # workflow of the shape loop holds the comment line WF_POINTER exactly once,
 # and the check reads 1 distinct workflow for each job of the shape loop.
 # ci-status.py holds the line PY_POINTER exactly once, in its module docstring
-# as Python reads it. No line of those 4 workflows or of ci-status.py holds a
-# phrase of RESTATED, in any letter case. Each phrase names a part of the
-# statement that those files restated before this change, and no pointer needs
-# one, so a copy put back beside a pointer fails here. The check reads every
-# line, not only comments, so a step line that holds a phrase fails too, though
-# wf_shape admits it. A name: line can be reworded, and a run: line, such as
-# one that runs docker, can instead run a script that holds the command, since
-# the check does not read that script. A uses: line cannot be reworded, so a
-# step that uses an action whose name holds a phrase, such as
-# docker/setup-qemu-action, cannot be added to those 4 workflows while that
-# phrase is in RESTATED. A file that cannot be read fails, and so does a list
-# that names no file, such as a shape loop that names no workflow. Each pointer
-# names the suite and wf_shape on 1 line, so a pointer that names another file
-# or function fails. Residual: the check reads only how many times a workflow
-# holds WF_POINTER, not where, so the line can stand anywhere in the workflow;
-# a restatement in other words, or in a file that holds no pointer, is not
-# caught; and a sentence of the statement can be removed while each phrase of
-# RESTATED stays on a line of the statement.
+# as Python reads it. No comment of those 4 workflows, and no line of
+# ci-status.py, holds a phrase of RESTATED, in any letter case. Each phrase
+# names a part of the statement that those files restated before this change,
+# and no pointer needs one, so a copy put back beside a pointer fails here. In
+# a workflow the check reads only comment text: on each line, the text after
+# the first # that starts the line or follows white space, as YAML starts a
+# comment outside a quoted value. Each copy that a workflow held before this
+# change was a comment, so the text of a key or value before such a #, as on
+# a uses:, run: or name: line, is not read: a step that uses a pinned
+# docker/setup-qemu-action, or a run: line that runs docker, passes here when
+# no comment on its line holds a phrase. Such a # inside a quoted value or a
+# run: block also starts text that the check reads, a safe failure. In
+# ci-status.py the check reads every line, its code included. A file that
+# cannot be read fails, and so does a list that names no file, such as a shape
+# loop that names no workflow. Each pointer names the suite and wf_shape on 1
+# line, so a pointer that names another file or function fails. Residual: the
+# check reads only how many times a workflow holds WF_POINTER, not where, so
+# the line can stand anywhere in the workflow; a restatement in other words, in
+# a workflow key or value outside a comment, or in a file that holds no
+# pointer, is not caught; and a sentence of the statement can be removed while
+# each phrase of RESTATED stays on a line of the statement.
 WF_POINTER='# tools/test-ci-status.sh checks the shape of this workflow, as its wf_shape comment states.'
 PY_POINTER='The wf_shape comment in tools/test-ci-status.sh states the shape check; nothing here restates it.'
 SHAPE_ANCHOR='# This comment is the one statement of the check.'
@@ -2302,14 +2311,21 @@ grep_count() {
 pointer_lines() {
   grep_count "$1" -x -F -e "$2"
 }
-# restated_lines FILE: print how many lines of FILE hold a phrase of RESTATED,
-# in any letter case, or nothing when grep cannot read FILE or RESTATED is
-# empty, so that only a printed 0 passes.
+# restated_lines KIND FILE: print how many lines of FILE hold a phrase of
+# RESTATED, in any letter case, or nothing when grep cannot read FILE, RESTATED
+# is empty or KIND is neither lines nor comments, so that only a printed 0
+# passes. With lines, a phrase anywhere on a line counts. With comments, a
+# phrase counts only after a # that starts the line or follows white space, so
+# the text before that #, and a line with no such #, are not read.
 restated_lines() {
-  local phrase args=()
-  for phrase in "${RESTATED[@]}"; do args+=(-e "$phrase"); done
+  local kind="$1" file="$2" mode phrase args=()
+  case "$kind" in
+    lines) mode=-F; for phrase in "${RESTATED[@]}"; do args+=(-e "$phrase"); done ;;
+    comments) mode=-E; for phrase in "${RESTATED[@]}"; do args+=(-e "(^|[[:space:]])#.*$(ere_text "$phrase")"); done ;;
+    *) return 0 ;;
+  esac
   if [ "${#args[@]}" -eq 0 ]; then return 0; fi
-  grep_count "$1" -i -F "${args[@]}"
+  grep_count "$file" -i "$mode" "${args[@]}"
 }
 # pointer_check NAME LINE FILE...: for each FILE, print an ok line when FILE
 # holds LINE, which is named NAME, exactly once, and otherwise a FAIL line with
@@ -2332,18 +2348,19 @@ pointer_check() {
     fi
   done
 }
-# restated_check FILE...: for each FILE, print an ok line when no line of FILE
-# holds a phrase of RESTATED, and otherwise a FAIL line with the count of such
-# lines, or unreadable when restated_lines prints no count, which adds 1 to
-# fails. With no FILE, print a FAIL line, which adds 1 to fails.
+# restated_check KIND FILE...: for each FILE, print an ok line when
+# restated_lines KIND FILE prints 0, and otherwise a FAIL line with the count
+# that it prints, or unreadable when it prints no count, which adds 1 to fails.
+# With no FILE, print a FAIL line, which adds 1 to fails.
 restated_check() {
-  local file got
+  local kind="${1-}" file got
+  [ "$#" -eq 0 ] || shift
   if [ "$#" -eq 0 ]; then
     printf 'FAIL no file is named to be read for a restatement of the check\n'; fails=$((fails + 1))
     return
   fi
   for file in "$@"; do
-    got="$(restated_lines "$file")"
+    got="$(restated_lines "$kind" "$file")"
     if [ "$got" = 0 ]; then
       printf 'ok   %s restates no part of the shape check\n' "${file##*/}"
     else
@@ -2354,14 +2371,18 @@ restated_check() {
   done
 }
 # block_of KIND FILE: print the KIND block of FILE and succeed, or print
-# nothing and fail when FILE is not a file that can be read or holds no such
-# block. The statement block is the run of lines that start with # and end
-# straight above the line wf_shape() {. The docstring block is the module
-# docstring of a Python file as Python reads it: ast.get_docstring, with no
-# cleaning, on the module that ast.parse makes of the bytes of FILE. So a
-# docstring opened with """ or with ''' counts, and a file that Python cannot
-# parse, or whose first statement is not a string literal alone, such as a
-# string with a method call or an operator after it, holds no docstring block.
+# nothing and fail when KIND is neither statement nor docstring, when FILE is
+# not a file that can be read, or when FILE holds no such block. The statement
+# block is the run of lines that start with # and end straight above the first
+# line that is wf_shape() {; when no line is wf_shape() {, or the line above the
+# first one does not start with #, FILE holds no statement block. The docstring
+# block is the module docstring of a Python file as Python reads it:
+# ast.get_docstring, with no cleaning, on the module that ast.parse makes of the
+# bytes of FILE. So a docstring opened with """ or with ''' counts, and a file
+# that Python cannot parse, or whose first statement is not a string literal
+# alone, such as a string with a method call or an operator after it, holds no
+# docstring block. An empty module docstring is a docstring block: block_of
+# prints an empty line for it and succeeds.
 block_of() {
   local kind="$1" file="$2" line block=""
   if [ ! -f "$file" ] || [ ! -r "$file" ]; then return 1; fi
@@ -2387,7 +2408,7 @@ PY
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in
       '#'*) block+="$line"$'\n' ;;
-      'wf_shape() {') printf '%s' "$block"; return 0 ;;
+      'wf_shape() {') [ -n "$block" ] || return 1; printf '%s' "$block"; return 0 ;;
       *) block="" ;;
     esac
   done 2>/dev/null < "$file"
@@ -2461,7 +2482,8 @@ wired_check "${#shaped_jobs[@]}" "${pointed_wfs[@]}"
 pointer_check WF_POINTER "$WF_POINTER" "${pointed_wfs[@]}"
 pointer_check PY_POINTER "$PY_POINTER" "$pointer_gate"
 placed_check PY_POINTER "$PY_POINTER" docstring "$pointer_gate"
-restated_check "${pointed_wfs[@]}" "$pointer_gate"
+restated_check comments "${pointed_wfs[@]}"
+restated_check lines "$pointer_gate"
 # run_pointer_case NAME WANT [TEXT]: pointer_lines on a file holding TEXT, for
 # the line WF_POINTER, or on a path that names nothing when TEXT is not given,
 # must print WANT.
@@ -2486,28 +2508,42 @@ run_pointer_case "a pointer line that names another suite does not count" 0 \
   "${WF_POINTER/tools\/test-ci-status.sh/tools\/test-ci-shape.sh}"
 run_pointer_case "a pointer line that names another function does not count" 0 "${WF_POINTER/wf_shape/wf_form}"
 run_pointer_case "a workflow that cannot be read prints no count" ""
-# run_restated_case NAME WANT [TEXT]: restated_lines on a file holding TEXT, or
-# on a path that names nothing when TEXT is not given, must print WANT.
+# run_restated_case NAME WANT KIND [TEXT]: restated_lines KIND on a file holding
+# TEXT, or on a path that names nothing when TEXT is not given, must print WANT.
 run_restated_case() {
-  local name="$1" want="$2" tmp got
+  local name="$1" want="$2" kind="$3" tmp got
   tmp="$(mktemp -d)" && [ -d "$tmp" ] || { setup_failed "$name"; return; }
-  if [ "$#" -ge 3 ]; then printf '%s\n' "$3" > "$tmp/wf.yml"; fi
-  got="$(restated_lines "$tmp/wf.yml")"
+  if [ "$#" -ge 4 ]; then printf '%s\n' "$4" > "$tmp/wf.yml"; fi
+  got="$(restated_lines "$kind" "$tmp/wf.yml")"
   if [ "$got" = "$want" ]; then printf 'ok   %s\n' "$name"
   else printf 'FAIL %s (printed %s, want %s)\n' "$name" "${got:-nothing}" "${want:-nothing}"; fails=$((fails + 1)); fi
   rm -rf "$tmp"
 }
-for restated_phrase in "${RESTATED[@]}"; do
-  run_restated_case "a line holding the phrase [$restated_phrase] counts 1" 1 "name: x
+for restated_kind in lines comments; do
+  for restated_phrase in "${RESTATED[@]}"; do
+    run_restated_case "with $restated_kind, a line holding the phrase [$restated_phrase] counts 1" 1 "$restated_kind" \
+      "name: x
 # reads it with $restated_phrase here"
-  run_restated_case "a line holding the phrase [$restated_phrase] in capitals counts 1" 1 "# ${restated_phrase^^}"
-done
-run_restated_case "the 2 pointer lines hold no phrase of the statement" 0 "$WF_POINTER
+    run_restated_case "with $restated_kind, a line holding the phrase [$restated_phrase] in capitals counts 1" 1 \
+      "$restated_kind" "# ${restated_phrase^^}"
+  done
+  run_restated_case "with $restated_kind, the 2 pointer lines hold no phrase of the statement" 0 "$restated_kind" \
+    "$WF_POINTER
 $PY_POINTER"
-run_restated_case "a file that cannot be read prints no count" ""
-restated_got="$(RESTATED=(); restated_lines "$wf_dir/${shaped_wfs[0]:-none}")"
-if [ -z "$restated_got" ]; then printf 'ok   an empty list of phrases prints no count\n'
-else printf 'FAIL an empty list of phrases prints %s, want nothing\n' "$restated_got"; fails=$((fails + 1)); fi
+  run_restated_case "with $restated_kind, a file that cannot be read prints no count" "" "$restated_kind"
+  restated_got="$(RESTATED=(); restated_lines "$restated_kind" "$wf_dir/${shaped_wfs[0]:-none}")"
+  if [ -z "$restated_got" ]; then printf 'ok   with %s, an empty list of phrases prints no count\n' "$restated_kind"
+  else
+    printf 'FAIL with %s, an empty list of phrases prints %s, want nothing\n' "$restated_kind" "$restated_got"
+    fails=$((fails + 1))
+  fi
+done
+run_restated_case "with lines, a phrase before a # counts 1" 1 lines "        run: docker run --rm x # starts it"
+run_restated_case "with comments, a phrase before a # is not read" 0 comments "        run: docker run --rm x # starts it"
+run_restated_case "with comments, a phrase in a comment after a value counts 1" 1 comments \
+  "        uses: a/b@0123456789abcdef0123456789abcdef01234567 # never a docker action"
+run_restated_case "with comments, a # inside a word starts no comment" 0 comments "        run: echo a#docker"
+run_restated_case "a kind other than lines or comments prints no count" "" other "# docker"
 # run_check_case NAME WANT FUNCTION ARG...: FUNCTION ARG..., run with fails at 0
 # in a subshell, must print lines whose first words, each followed by a space,
 # then a bar and the fails it ends with, make WANT, such as "ok FAIL |1". The
@@ -2544,17 +2580,21 @@ if check_tmp="$(mktemp -d)" && [ -d "$check_tmp" ]; then
   run_check_case "each failing file of several adds 1 to fails" "ok FAIL FAIL |2" \
     pointer_check WF_POINTER "$WF_POINTER" "$check_tmp/once.yml" "$check_tmp/twice.yml" "$check_tmp/none.yml"
   run_check_case "a pointer check that names no file fails" "FAIL |1" pointer_check WF_POINTER "$WF_POINTER"
-  run_check_case "a file with no phrase of the statement passes" "ok |0" restated_check "$check_tmp/once.yml"
-  run_check_case "a copy of the statement beside the pointer fails" "FAIL |1" restated_check "$check_tmp/restated.yml"
+  run_check_case "a file with no phrase of the statement passes" "ok |0" restated_check comments "$check_tmp/once.yml"
+  run_check_case "a copy of the statement beside the pointer fails" "FAIL |1" \
+    restated_check comments "$check_tmp/restated.yml"
   run_check_case "a folder in place of a file fails the restatement check" "FAIL |1" \
-    restated_check "$check_tmp/folder.yml"
-  run_check_case "a restatement check that names no file fails" "FAIL |1" restated_check
+    restated_check comments "$check_tmp/folder.yml"
+  run_check_case "a restatement check that names no file fails" "FAIL |1" restated_check comments
+  run_check_case "a restatement check that names no kind and no file fails" "FAIL |1" restated_check
+  run_check_case "a restatement check of a kind other than lines or comments fails" "FAIL |1" \
+    restated_check other "$check_tmp/once.yml"
   run_check_case "a copy of the statement in 1 file of several adds 1 to fails" "ok FAIL |1" \
-    restated_check "$check_tmp/once.yml" "$check_tmp/restated.yml"
+    restated_check comments "$check_tmp/once.yml" "$check_tmp/restated.yml"
   stub_got="$(grep() { printf '1\n'; return 2; }; pointer_lines "$check_tmp/once.yml" "$WF_POINTER")"
   if [ -z "$stub_got" ]; then printf 'ok   a count that grep prints with a read error is not used\n'
   else printf 'FAIL a count that grep prints with a read error is used (printed %s)\n' "$stub_got"; fails=$((fails + 1)); fi
-  stub_got="$(grep() { printf '0\n'; return 2; }; restated_lines "$check_tmp/once.yml")"
+  stub_got="$(grep() { printf '0\n'; return 2; }; restated_lines comments "$check_tmp/once.yml")"
   if [ -z "$stub_got" ]; then printf 'ok   a count of 0 that grep prints with a read error is not used\n'
   else printf 'FAIL a count of 0 that grep prints with a read error is used (printed %s)\n' "$stub_got"; fails=$((fails + 1)); fi
   stub_got="$(pointer_lines "$check_tmp/folder.yml" "$WF_POINTER")"
@@ -2563,12 +2603,40 @@ if check_tmp="$(mktemp -d)" && [ -d "$check_tmp" ]; then
   stub_got="$(grep() { printf '1\n'; return 2; }; text_count "$PY_POINTER" -x -F -e "$PY_POINTER")"
   if [ -z "$stub_got" ]; then printf 'ok   a count that grep prints for a block with an error is not used\n'
   else printf 'FAIL a count that grep prints for a block with an error is used (printed %s)\n' "$stub_got"; fails=$((fails + 1)); fi
-  printf '%s\n' "$WF_POINTER" "        run: echo Docker documentation" > "$check_tmp/run.yml"
-  run_check_case "a run line that holds a phrase of the statement fails" "FAIL |1" restated_check "$check_tmp/run.yml"
-  printf '%s\n' "$WF_POINTER" "        uses: docker/setup-qemu-action@0123456789abcdef0123456789abcdef01234567" \
+  printf '%s\n' "$WF_POINTER" "        run: docker run --rm hello-world" > "$check_tmp/run.yml"
+  run_check_case "a run line that runs docker passes the restatement check of a workflow" "ok |0" \
+    restated_check comments "$check_tmp/run.yml"
+  printf '%s\n' "$WF_POINTER" "      - name: Set up QEMU for Docker" \
+    "        uses: docker/setup-qemu-action@0123456789abcdef0123456789abcdef01234567 # v3.6.0" \
     > "$check_tmp/uses.yml"
-  run_check_case "a uses: line that names a docker/ action fails the restatement check" "FAIL |1" \
-    restated_check "$check_tmp/uses.yml"
+  run_check_case "a step that uses a pinned docker/setup-qemu-action passes the restatement check" "ok |0" \
+    restated_check comments "$check_tmp/uses.yml"
+  printf '%s\n' "$WF_POINTER" \
+    "        uses: docker/setup-qemu-action@0123456789abcdef0123456789abcdef01234567 # never a docker:// image" \
+    > "$check_tmp/tail.yml"
+  run_check_case "a phrase of the statement in a comment after a uses: value fails" "FAIL |1" \
+    restated_check comments "$check_tmp/tail.yml"
+  printf '%s\n' '"""Title."""' 'KIND = "docker"' > "$check_tmp/kind-gate"
+  run_check_case "a phrase of the statement in the code of the gate fails, as every line is read" "FAIL |1" \
+    restated_check lines "$check_tmp/kind-gate"
+  # The workflow of the CI status tests job with a step added that uses a
+  # pinned docker/setup-qemu-action passes wf_shape, the pointer check and the
+  # restatement check.
+  { cat "$wf_dir/ci-status-test.yml"
+    printf '%s\n' "      - name: Set up QEMU for Docker" \
+      "        uses: docker/setup-qemu-action@0123456789abcdef0123456789abcdef01234567 # v3.6.0"
+  } > "$check_tmp/qemu.yml"
+  qemu_shape="$(wf_shape "$check_tmp/qemu.yml" "CI status tests")" || qemu_shape="shape-check-error"
+  if [ -z "$qemu_shape" ] && grep -q -F 'docker/setup-qemu-action@' -- "$check_tmp/qemu.yml"; then
+    printf 'ok   a workflow step that uses a pinned docker/setup-qemu-action passes wf_shape\n'
+  else
+    printf 'FAIL a workflow step that uses a pinned docker/setup-qemu-action fails wf_shape (%s)\n' "$qemu_shape"
+    fails=$((fails + 1))
+  fi
+  run_check_case "a workflow with a pinned docker/setup-qemu-action step holds the pointer once" "ok |0" \
+    pointer_check WF_POINTER "$WF_POINTER" "$check_tmp/qemu.yml"
+  run_check_case "a workflow with a pinned docker/setup-qemu-action step passes the restatement check" "ok |0" \
+    restated_check comments "$check_tmp/qemu.yml"
   printf '%s\n' 'x=1' '# the statement' "# ${RESTATED[*]}" "$SHAPE_ANCHOR" 'wf_shape() {' > "$check_tmp/stated.sh"
   printf '%s\n' "$SHAPE_ANCHOR" 'wf_shape() {' > "$check_tmp/anchor.sh"
   printf '%s\n' "# ${RESTATED[*]:1}" "$SHAPE_ANCHOR" 'wf_shape() {' > "$check_tmp/short.sh"
@@ -2600,6 +2668,13 @@ if check_tmp="$(mktemp -d)" && [ -d "$check_tmp" ]; then
   run_check_case "a file whose wf_shape is renamed fails the phrase check" "FAIL |1" \
     stated_check "$check_tmp/renamed.sh"
   run_check_case "a phrase check with no phrase fails" "FAIL |1" stated_without_phrases "$check_tmp/stated.sh"
+  printf '%s\n' 'x=1' 'wf_shape() {' > "$check_tmp/bare.sh"
+  if bare_block="$(block_of statement "$check_tmp/bare.sh")"; then
+    printf 'FAIL block_of succeeds on a wf_shape with no comment line above it (printed [%s])\n' "$bare_block"
+    fails=$((fails + 1))
+  else
+    printf 'ok   block_of fails on a wf_shape with no comment line above it\n'
+  fi
   printf '%s\n' '#!/bin/false' '"""Title.' '' "$PY_POINTER" '"""' 'x = 1' > "$check_tmp/doc-gate"
   printf '%s\n' '#!/bin/false' '"""Title."""' 'x = """' "$PY_POINTER" '"""' > "$check_tmp/after-gate"
   printf '%s\n' 'x = 1' '"""' "$PY_POINTER" '"""' > "$check_tmp/code-gate"
