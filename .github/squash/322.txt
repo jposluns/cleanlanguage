@@ -4,33 +4,59 @@ This change is a preview for the owner: it is not merged, and nothing
 from it goes live, before the owner reviews it.
 
 The licence page now follows the owner's licence page library in its
-page assembly and its opening section. Its head follows the library's
-neutral head in its title, its description and the name, url and
-description of its structured data, with the departures listed below,
-and the page keeps the site's own markup, link rules and chrome in
-place of the library's render markup and minimal chrome. Under the
-fixed title, Licence, it opens with the library's opening section:
-the owner's callout sentence, unchanged, and a new second line that
-names this project's licences and terms, which replaces the callout's
+page assembly and its opening section, with the 4 fixes that the owner
+asked for after checking the served page. Its head follows the
+library's neutral head in its title, its description and the name, url
+and description of its structured data, with the departures listed
+below, and the page keeps the site's own markup, link rules and chrome
+in place of the library's render markup and minimal chrome. Under the
+fixed title, Licence, it opens with the library's opening section: the
+owner's callout sentence, unchanged, and a new second line that names
+this project's licences and terms, which replaces the callout's
 earlier second sentence. Both lines are the library's text byte for
-byte, plain apostrophes included. Then come the library's sections
-for the shared site template, the fonts and the marks, and 1 licence
-section each for the Apache License 2.0 and the SIL Open Font License
-1.1, in their standard forms: the page measures 47 words outside the
-opening section, inside the library's cap of 80.
+byte, plain apostrophes included.
 
-The library does not yet let these 5 sections render. It withholds
-them until the build verifies a licence manifest, an install record
-for the template, a checked font inventory, build provenance records,
-generated scope listings and dated snapshots of the official licence
-pages, and none of these exists. This change renders the 5 sections
-without them, as a departure from the library, after checking each
-sentence against the installed template's notices and licence files.
+Directly under the callout, a new line states that the sections for
+this project, AIQT Guardrails and Inter are withheld until their
+records are in place, and that until then the page does not state the
+licence of Clean Language itself. Then comes 1 headed section for each
+licence the page lists, each stating what it covers. The Apache
+License 2.0 section holds the library's section for the shared site
+template, its scope line and the Apache-2.0 licence line; the SIL Open
+Font License 1.1 section holds the library's fonts section and the
+OFL-1.1 licence line. A headed marks section follows: the library's
+marks sentence; a sentence from item 2 of the template's notice, that
+the marks are used under their owners' published terms and are not
+part of the Apache License 2.0 grant; and the library's project names
+sentence with the section 6 limit of the notice's item 3. The scope
+line links .baseline/pin.toml at the commit the owner reviewed, not at
+main.
+
+The headings, the withheld statement, the item 2 sentence and the
+section 6 limit are not library sentences. The page measures 148 words
+outside the opening section, over the library's cap of 80, and the
+library's compact cascade cannot bring it under the cap. The SIL Open
+Font License 1.1 link keeps the library's URL, which the owner
+confirmed on 2026-12-06 as the URL to use, SIL's official text page;
+the owner will mark the library's OFL row confirmed in the next
+library revision, so the owner's request for a confirmed URL is met.
+Checked on 2026-12-06 at 07:11 UTC, the URL returned HTTP 200, and
+scripts.sil.org/OFL returned a 307 redirect to openfontlicense.org.
+That check is not the library's snapshot step.
+
+The library does not yet let the rendered sections render. It
+withholds them until the build verifies a licence manifest, an install
+record for the template, a checked font inventory, build provenance
+records, generated scope listings and dated snapshots of the official
+licence pages, and none of these exists. This change renders the
+sections without them, as a departure from the library, after checking
+each sentence against the installed template's notices and licence
+files.
 
 The project, AIQT Guardrails and Inter sections are withheld, as the
 library also requires. The owner has closed the library's
-known-conflict gate on the project grant with a resolution record
-that the library holds, which selects the Apache License 2.0 that the
+known-conflict gate on the project grant with a resolution record that
+the library holds, which selects the Apache License 2.0 that the
 repository LICENSE states. Closing the gate removes that gate only.
 The project section still needs records that do not exist: a name
 register row for Inter, without which the Inter font files have no
@@ -42,9 +68,9 @@ rules; and a machine-readable statement of the grant for the whole
 repository, which NOTICE.md gives only in prose. The owner has asked
 for the first 2 records to be drafted for review, and accepts a
 REUSE.toml in its own PR as the source of the third. The project
-section also needs the records that the 5 rendered sections lack.
-Until the owner adds them, the page does not state the licence of
-Clean Language itself.
+section also needs the records that the rendered sections lack. Until
+the owner adds them, the page does not state the licence of Clean
+Language itself, and it says so.
 
 This change leaves the home page as it is. Its value paragraph links
 the words "free to use under the Apache License 2.0" to the licence
@@ -54,11 +80,12 @@ Until the withheld project section renders, that link leads to a page
 that does not state the licence it names; once the section renders,
 the same link will lead to the statement of the project's licence.
 
-For the owner's review: whether the page keeps the 5 sections rendered
+For the owner's review: whether the page keeps the rendered sections
 without the library's records; the records that the withheld project,
 AIQT Guardrails and Inter sections need; the home page's licence link;
-and the departures from the library's head, markup and chrome, with
-the page's measured word totals, whose approval is not recorded.
+and the departures from the library's head, markup, chrome, sentences
+and cap, with the page's measured word totals, whose approval is not
+recorded.
 
 The page no longer carries what the library's page assembly leaves
 out: the earlier scope statement, the summary of the licence and the
@@ -80,7 +107,7 @@ contract does not list. These tags break the library's field order.
 The site's skip link, header, navigation, footer and status paragraph,
 and the icon, stylesheet and script elements in the head, stay in
 place of the library's minimal chrome, since the library holds no
-chrome record for this site. The page's modified date is 2026-12-05 in
+chrome record for this site. The page's modified date is 2026-12-06 in
 site-src/site.json, the built page and the sitemap, and site/README.md
 describes the page as built to the owner's standard, no longer as a
 plain-language summary.
@@ -90,24 +117,30 @@ line in the page source and in the built page.
 
 In tools/test-build-site.py the licence page case requires the title
 and then the callout at the start of the main element's content, the
-library's sections in their order with nothing after them, the neutral
-description, the structured data members, the modified date and the
-pin of the new page, and refuses the withheld sections, the
-typographic apostrophe, the rail and the Next block. It makes 24
+withheld statement directly after the callout, the headed licence
+sections and the headed marks section in their order with nothing
+after the names sentence, the scope link at the reviewed commit, the
+neutral description, the structured data members, the modified date
+and the pin of the new page, and refuses the withheld sections, the
+typographic apostrophe, the rail and the Next block. It makes 32
 flips, and each fails the case. Of main's 6 flips, 2 stay as they
 were, 3 now edit the new page text, and the 1 that shortened the
-summary goes with the summary. The 19 new flips each make 1 change to
+summary goes with the summary. The 27 new flips each make 1 change to
 the new page, its generator or site.json: main's title, label, rail
 and summary heading, main's Next block without its repository link, a
 paragraph before the callout, the typographic apostrophe in the
-callout and in the marks section, the order of the marks and fonts
-sections, a compact fonts section and the compact licence line, the 3
-withheld sections, the removal of the generator's filter for the
-licence page's structured data, dateModified added to that filter,
-main's description, main's modified date and the scope link's path.
-Main's page never carried the compact fonts section, the compact
-licence line or the 3 withheld sections. Removing the filter restores
-the license, datePublished, dateModified and publisher members
-together, and adding dateModified to it restores that member alone. No
-flip restores the publisher or datePublished member on its own, and
-the case does not read the sitemap.
+callout and in the marks section, the marks section moved before the
+SIL Open Font License 1.1 section, a compact fonts section and the
+compact licence line, the 3 withheld sections, the removal of the
+generator's filter for the licence page's structured data,
+dateModified added to that filter, main's description, the earlier
+modified date, the scope link's path, the withheld statement removed
+and moved below the first licence heading, each of the 3 headings
+removed, the item 2 sentence removed, the section 6 limit removed and
+the scope link pointed at main again. Main's page never carried the
+compact fonts section, the compact licence line or the 3 withheld
+sections. Removing the filter restores the license, datePublished,
+dateModified and publisher members together, and adding dateModified
+to it restores that member alone. No flip restores the publisher or
+datePublished member on its own, and the case does not read the
+sitemap.
