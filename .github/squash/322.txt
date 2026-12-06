@@ -9,14 +9,19 @@ asked for after checking the served page. Its head follows the
 library's neutral head in its title, its description and the name, url
 and description of its structured data, with the departures listed
 below, and the page keeps the site's own markup, link rules and chrome
-in place of the library's render markup and minimal chrome. Under the
-fixed title, Licence, it opens with the library's opening section: the
-owner's callout sentence, unchanged, and a new second line that names
-this project's licences and terms, which replaces the callout's
-earlier second sentence. Both lines are the library's text byte for
-byte, plain apostrophes included.
+in place of the library's render markup and minimal chrome. The page
+holds the 2 lines of the library's opening section: a new line that
+names this project's licences and terms, which replaces the callout's
+earlier second sentence, and the owner's callout sentence, unchanged.
+Both lines are the library's text byte for byte, plain apostrophes
+included. On the owner's direction of 2026-12-06, the line that names
+the licences and terms opens the page directly under the fixed title,
+Licence, as plain text with no callout box, and the owner's callout
+sentence closes the page as 1 paragraph in the callout style, after
+every section; the library opens the page with both lines in the
+callout. No stylesheet, heading colour or spacing changes.
 
-Directly under the callout, a new line states that the sections for
+Directly under the opening line, a new line states that the sections for
 this project, AIQT Guardrails and Inter are withheld until their
 records are in place, and that until then the page does not state the
 licence of Clean Language itself. Then comes 1 headed section for each
@@ -26,8 +31,9 @@ template, its scope line, the library's logo artwork sentence, the
 library's project names sentence with the section 6 limit of item 3
 of the template's notice, and the Apache-2.0 licence line; the SIL
 Open Font License 1.1 section holds the library's fonts section and
-the OFL-1.1 licence line. A headed marks section ends the page: the
-library's marks sentence and a sentence from item 2 of the template's
+the OFL-1.1 licence line. A headed marks section is the last section,
+before the closing callout: the library's marks sentence and a
+sentence from item 2 of the template's
 notice, that the marks are used under their owners' published terms
 and are not part of the Apache License 2.0 grant. The sentences stand
 in the order that the library's page assembly sets for the component
@@ -111,8 +117,8 @@ For the owner's review: whether the page keeps the rendered sections
 without the library's records; the records that the withheld project,
 AIQT Guardrails and Inter sections need; the home page's licence link;
 and the departures from the library's head, markup, chrome, sentences,
-place of the licence lines and cap, with the page's measured word
-totals, whose approval is not recorded.
+place of the licence lines, place of the callout and cap, with the
+page's measured word totals, whose approval is not recorded.
 
 The page no longer carries what the library's page assembly leaves
 out: the earlier scope statement, the summary of the licence and the
@@ -139,27 +145,33 @@ site-src/site.json, the built page and the sitemap, and site/README.md
 describes the page as built to the owner's standard, no longer as a
 plain-language summary.
 
-tools/licence-names-allowlist.tsv now claims the callout's new second
+tools/licence-names-allowlist.tsv now claims the callout's closing
 line in the page source and in the built page.
 
 In tools/test-build-site.py the licence page case requires the title
-and then the callout at the start of the main element's content, the
-withheld statement directly after the callout, the headed licence
+and then the opening line, as plain text, at the start of the main
+element's content, no callout box around the opening line, the
+withheld statement directly after the opening line, the headed licence
 sections with the component sentences in the library's order, the
 logo artwork sentence among them with its link at the baseline 1.16.0
-commit and the names sentence directly after it, and the headed marks
-section at the end with nothing after it, the scope link at the same
-commit, the neutral description, the structured data members, the
-modified date and the pin of the new page, and refuses the withheld
+commit and the names sentence directly after it, the headed marks
+section as the last section, and the owner's callout as the last
+content of the main element with nothing after it, the scope link at
+the same commit, the neutral description, the structured data members,
+the modified date and the pin of the new page, and refuses the withheld
 sections, the typographic apostrophe, the rail and the Next block. Any
-reordering of the sentences fails the case. It makes 37 flips, and
+reordering of the sentences fails the case. It makes 41 flips, and
 each fails the case. Of main's 6 flips, 2 stay as they were, 3 now
 edit the new page text, and the 1 that shortened the summary goes
-with the summary. The 32 new flips each make 1 change to the new
+with the summary. The 36 new flips each make 1 change to the new
 page, its generator or site.json: main's title, label, rail
 and summary heading, main's Next block without its repository link, a
-paragraph before the callout, the typographic apostrophe in the
-callout and in the marks section, the marks section moved before the
+paragraph before the opening line, the typographic apostrophe in the
+opening line and in the marks section, the callout moved back to the
+opening with the opening line in its box, as the page stood before the
+owner's direction of 2026-12-06, the opening line put in a callout
+box, the callout moved before the marks section, the callout's box
+removed, the marks section moved before the
 SIL Open Font License 1.1 section, a compact fonts section and the
 compact licence line, the 3 withheld sections, the removal of the
 generator's filter for the licence page's structured data,
