@@ -22,18 +22,32 @@ records are in place, and that until then the page does not state the
 licence of Clean Language itself. Then comes 1 headed section for each
 licence the page lists, each stating what it covers. The Apache
 License 2.0 section holds the library's section for the shared site
-template, its scope line and the Apache-2.0 licence line; the SIL Open
-Font License 1.1 section holds the library's fonts section and the
-OFL-1.1 licence line. A headed marks section follows: the library's
-marks sentence; a sentence from item 2 of the template's notice, that
-the marks are used under their owners' published terms and are not
-part of the Apache License 2.0 grant; and the library's project names
-sentence with the section 6 limit of the notice's item 3. The scope
-line links .baseline/pin.toml at the commit the owner reviewed, not at
-main.
+template, its scope line, the library's logo artwork sentence and the
+Apache-2.0 licence line; the SIL Open Font License 1.1 section holds
+the library's fonts section and the OFL-1.1 licence line. A headed
+marks section follows: the library's marks sentence; a sentence from
+item 2 of the template's notice, that the marks are used under their
+owners' published terms and are not part of the Apache License 2.0
+grant; and the library's project names sentence with the section 6
+limit of the notice's item 3. The scope line links .baseline/pin.toml
+at the commit that last changed it, not at main.
+
+The logo artwork sentence answers the owner's second check: the
+template's sentence, which excepts the parts its notice lists, could
+be read as leaving the logo artwork out of the Apache License 2.0,
+while item 3 of the template's notice offers the logo artwork under
+the Apache License 2.0 as artwork, to the extent that any rights exist
+in it. The sentence says so and links the logo files at the reviewed
+commit. The section 6 limit for the project names and the domain names
+stays in the marks section. The owner also asked for the scope link to
+name the commit the page is built from. A page cannot name its own
+commit, so the link names the commit that last changed
+.baseline/pin.toml, and it shows the same file the page is built from.
+The test suite does not check that, because a CI checkout may hold no
+history.
 
 The headings, the withheld statement, the item 2 sentence and the
-section 6 limit are not library sentences. The page measures 148 words
+section 6 limit are not library sentences. The page measures 173 words
 outside the opening section, over the library's cap of 80, and the
 library's compact cascade cannot bring it under the cap. The SIL Open
 Font License 1.1 link keeps the library's URL, which the owner
@@ -118,14 +132,15 @@ line in the page source and in the built page.
 In tools/test-build-site.py the licence page case requires the title
 and then the callout at the start of the main element's content, the
 withheld statement directly after the callout, the headed licence
-sections and the headed marks section in their order with nothing
-after the names sentence, the scope link at the reviewed commit, the
-neutral description, the structured data members, the modified date
-and the pin of the new page, and refuses the withheld sections, the
-typographic apostrophe, the rail and the Next block. It makes 32
+sections, the logo artwork sentence among them, and the headed marks
+section in their order with nothing after the names sentence, the
+scope link at the commit that last changed the pin file, the neutral
+description, the structured data members, the modified date and the
+pin of the new page, and refuses the withheld sections, the
+typographic apostrophe, the rail and the Next block. It makes 35
 flips, and each fails the case. Of main's 6 flips, 2 stay as they
 were, 3 now edit the new page text, and the 1 that shortened the
-summary goes with the summary. The 27 new flips each make 1 change to
+summary goes with the summary. The 30 new flips each make 1 change to
 the new page, its generator or site.json: main's title, label, rail
 and summary heading, main's Next block without its repository link, a
 paragraph before the callout, the typographic apostrophe in the
@@ -136,8 +151,10 @@ generator's filter for the licence page's structured data,
 dateModified added to that filter, main's description, the earlier
 modified date, the scope link's path, the withheld statement removed
 and moved below the first licence heading, each of the 3 headings
-removed, the item 2 sentence removed, the section 6 limit removed and
-the scope link pointed at main again. Main's page never carried the
+removed, the item 2 sentence removed, the section 6 limit removed,
+the scope link pointed at main again, the logo artwork sentence
+removed, its qualification removed and its link to the logo files
+pointed at main. Main's page never carried the
 compact fonts section, the compact licence line or the 3 withheld
 sections. Removing the filter restores the license, datePublished,
 dateModified and publisher members together, and adding dateModified
