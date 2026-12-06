@@ -3548,8 +3548,7 @@ LICENCE_SIGNATURE = (
 )
 LICENCE_CALLOUT = (
     '<div class="callout"><p>Jeff Posluns prefers to publish openly and releases each project under the licence '
-    'that best fits it: open source licences for software,'
-    ' and Creative Commons licences for documentation and content.</p>'
+    'that best fits it.</p>'
     '</div>'
 )
 # The opening line that names this project's licences and terms, byte for byte and with plain apostrophes (the
@@ -3635,7 +3634,7 @@ LICENCE_MODIFIED = '<meta property="article:modified_time" content="2026-12-06">
 # To update it: read the whole page, confirm that it carries the owner's licence page library sections in their order
 # and that each states only what the repository's notices state, replace the digest in the same commit as the change,
 # and name the update in the pull request description.
-LICENCE_PAGE_SHA256 = "1f183670413d450b41de3c91ff415787edd589811f2e95f68cdb85e13088314f"
+LICENCE_PAGE_SHA256 = "9d8d36209f0cb87096c5e58242818755632606360d26d82629fc1eb0c4e363a1"
 # The terms the page must not hold: the shared site template's earlier terms, main's template item, the license member
 # of the structured data (the library's head carries no licence claim), the heading of the summary that the library
 # replaces (it restates no licence in its own words), the 3 withheld sections, the typographic apostrophe (the
@@ -3735,8 +3734,8 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     fresh scratch root and rebuilt before the assertions, must fail with this case's own message and never with a
     build error: 1 capital restored in the copied generator's signature; main's template item restored whole in the
     page source, which must fail naming the first and the third of the LICENCE_ABSENT terms it holds; the first term
-    of LICENCE_ABSENT added to the page source; the second term added there, outside the callout; the 17 callout bytes
-    restored; a paragraph placed before the opening line; the title restored to the licence's name; the label
+    of LICENCE_ABSENT added to the page source; the second term added there, outside the callout; the callout's earlier
+    tail restored; a paragraph placed before the opening line; the title restored to the licence's name; the label
     restored above the title; the rail restored after the title; the typographic apostrophe restored in the opening
     line; the callout moved back to the opening, with the opening line in its box, as the page stood before the
     owner's direction of 2026-12-06; the opening line boxed; the callout moved before the marks section; the
@@ -3811,8 +3810,9 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
          " under Apache-2.0 or " "CC" "0 1.0, except the parts", "the licence page holds " "CC" "0"),
         ("the second term of LICENCE_ABSENT added", "site-src/pages/license.html", " under Apache-2.0, except the parts",
          " under Apache-2.0 or " "public " "domain, except the parts", "the licence page holds " "public " "domain"),
-        ("the 17 callout bytes restored", "site-src/pages/license.html", "for software, and ",
-         "for software, and " + "public " "domain or ", "the owner's callout sentence"),
+        ("the callout's earlier tail restored", "site-src/pages/license.html", "best fits it.</p>",
+         "best fits it: open source licences for software, and Creative " "Commons licences for documentation and "
+         "content.</p>", "the owner's callout sentence"),
         ("a paragraph placed before the opening line", "site-src/pages/license.html", "<h1>Licence</h1>\n",
          "<h1>Licence</h1>\n<p>The licence text governs.</p>\n", "the opening line is not the first content"),
         ("the title restored to the licence's name", "site-src/pages/license.html", "<h1>Licence</h1>",
