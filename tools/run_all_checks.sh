@@ -46,11 +46,11 @@
 # only argument, so that it selects no run line, when an argument after select
 # repeats an earlier one, when such an argument, an empty one included, is no
 # run line of this script, when it cannot run python3 -I, when it cannot read
-# its own file, when what it opens as its own file is not a regular file or
-# holds a NUL byte, when it reads no run line from it, as when bash reads the
-# script from its standard input, and when it cannot enter the repository
-# root. An unknown argument is an error, never a skip. Arguments are counted
-# from 1, select being argument 1.
+# its own file, as when bash reads the script from its standard input, so that
+# $0 names no file of it, when what it opens as its own file is not a regular
+# file, such as /dev/null, or holds a NUL byte, when it reads no run line from
+# it, and when it cannot enter the repository root. An unknown argument is an
+# error, never a skip. Arguments are counted from 1, select being argument 1.
 #
 # The verdict of select mode is its exit status, which the caller that started
 # the script reads when it waits for it: 3 when at least 1 run line was

@@ -50,23 +50,30 @@ and prints exactly what it printed on main, needing nothing that main
 did not; a command inherits what it inherited on main. A first argument
 other than select, which main ignored, is now a refusal with exit 2.
 
-tools/test-run-all-checks.py pins the whole output of its 10 cases
-with no argument and adds 109 select-mode cases and 5 gating cases,
+tools/test-run-all-checks.py with no argument, as the last run line of
+the script starts it, runs what it ran on main and no more, with the
+checks of main: no capability probe, no select-mode case and no gating
+case, so a host where the probe fails gives main's output and exit
+status. The step of workflow-isolation.yml now gives the test
+--require-select. Under that flag its 10 behaviour cases also pin their
+whole output, and it adds 110 select-mode cases and 7 gating cases,
 which its summary line does not count, so that line keeps the form and
 the counts that it has on main. The select-mode cases cover each of
 the 74 run lines alone, every run line in reverse order, failing
 commands, a PATH that holds only bash and python3, 3 starting folders,
 a run from an empty folder that leaves its working folder, its
-temporary folder and the tree as they were, a stub that prints the
-exact pass form and exits 7, a selected line that never runs, a
-standard output that nothing reads, variables of select mode preset in
-the environment with and without arguments, and 21 refusals, each with
-its exact line on standard error. A capability probe that cannot be
-started, does not end, is ended by a signal or prints anything but
-present or absent is a failure, never a skip; a probe that prints
-absent is the only skip. The step of workflow-isolation.yml now gives
-the test --require-select, under which that skip fails, and a phase
-that runs no case fails whatever the flag. The run text of that step
+temporary folder and the tree with the same entries and modification
+times, a stub that prints the exact pass form and exits 7, a selected
+line that never runs, a standard output that nothing reads, variables
+of select mode preset in the environment with and without arguments,
+and 22 refusals, each with its exact line on standard error, 1 of them
+of /dev/null as the script's own file. Under the flag, a capability
+probe that prints absent, cannot be started, does not end, is ended by
+a signal or prints anything but present is a failure, and so is a
+phase that runs no case. 2 gating cases run the whole test again: with
+no argument on a PATH whose bash fails the probe it exits 0 with only
+its summary line, and with the flag on a PATH whose bash prints absent
+it exits 1, naming the phase and the flag. The run text of the step
 with the flag is an exception of the coverage, so a workflow that drops
 the flag fails it. The step's name, and so its check name, does not
 change.
@@ -77,7 +84,9 @@ record: a caller that wants one captures the output and the exit
 status itself and owns that file. A check's output can hold a line of
 the form of the last line. Nothing serializes 2 select runs at once.
 The argument limit bounds a selection. A process of the same user, or
-root, can still interfere with the run.
+root, can still interfere with the run. A test change that made the
+test ignore --require-select altogether would also stop its gating
+cases, so only the pinned run text and review cover it.
 
 python3 -I tools/test-run-all-checks.py exits 0 and prints:
 

@@ -48,62 +48,70 @@ command; a stub claude whose validation of the repository root, of ./cleanlangua
 skills folder exits 1 makes the script exit 1, naming plugin_manifests, while the other validations
 and the other commands each run once, in order; a claude that reports another version, or no
 claude, makes the script exit 1, naming plugin_manifests, without any validation, while the other
-commands each run once, in order. In each of these cases the standard output is exactly what the
-script printed before select mode: 1 line "==> CMD" per run line, in order, after a failed one
-"==> exit RC: CMD", and then "==> every command passed" or the count of failed commands and 1 line
-"  CMD (exit RC)" for each; the standard error is empty, or exactly the 1 line of plugin_manifests
-that names the missing claude or the version it reports. The cases read plugin-validate.yml once,
-for that copy and for the version that its CLAUDE_CODE_VERSION line pins, matched as the sed of
-plugin_manifests matches it, on each line between line feeds, so a line that ends in a carriage
-return is not such a line; when it cannot be read or holds no such line or more than 1, the test
-fails, naming it and the cause, and runs none of these cases, and 5 reading cases require that
-failure of a folder, of a file with no such line, of a file with carriage returns, of a version
-that starts with a dot and of a file with 2 such lines.
+commands each run once, in order. As on main, a case in which a command fails looks for the lines
+that name it, "==> exit RC: CMD" and, but for the cases of another version and of no claude,
+"  CMD (exit RC)", in the standard output and the standard error together. With REQUIRE_FLAG each
+case also requires that the standard output is exactly what the script printed before select mode:
+1 line "==> CMD" per run line, in order, after a failed one "==> exit RC: CMD", and then "==> every
+command passed" or the count of failed commands and 1 line "  CMD (exit RC)" for each; and that the
+standard error is empty, or exactly the 1 line of plugin_manifests that names the missing claude or
+the version it reports. The cases read plugin-validate.yml once, for that copy and for the version
+that its CLAUDE_CODE_VERSION line pins, matched as the sed of plugin_manifests matches it, on each
+line between line feeds, so a line that ends in a carriage return is not such a line; when it
+cannot be read or holds no such line or more than 1, the test fails, naming it and the cause, and
+runs none of these cases, and 5 reading cases require that failure of a folder, of a file with no
+such line, of a file with carriage returns, of a version that starts with a dot and of a file with
+2 such lines.
 
-Select mode. The select-mode cases run the script in the same stub tree, from its folder unless the
-case says otherwise, with the arguments select and the run lines that the case names, and with
-TMPDIR naming an empty folder of its own. In the cases that run, the stubs record exactly the calls
-of the selected run lines, in script order, with no pipe; the standard output is exactly "==> CMD"
-for each selected command, the lines that name what failed, the summary and last the fixed line,
-"run_all_checks: select-v1: N of N selected commands passed" with exit 3, or "run_all_checks:
-select-v1: F of N selected commands failed: " and the failed entries, separated by "; ", with exit
-1; and the standard error is empty. The cases: each run line alone runs that command and no other
-and exits 3 with the pass form "1 of 1", since select mode has no mandatory checks; every run line,
-given in reverse order, runs each in script order and exits 3; 3 lines, 2 of whose stubs exit 1 and
-2, exit 1, naming both in the summary and in the last line; 2 lines run and exit 3 on a PATH that
-holds only bash and python3, since select mode itself runs only bash builtins and python3 -I, when
-the script is started from the folder / by its absolute path, from its own folder as
-run_all_checks.sh, and as tools/run_all_checks.sh with CDPATH naming another folder that holds a
-tools folder, and with a copy of the script whose last line ends in no line feed. A run of 1 line
-started from an empty working folder leaves that folder, its temporary folder and the tree with
-exactly the entries that each had before, since select mode writes no file. A selected stub that
-prints the exact pass form of its selection and exits 7 makes the script exit 1, its last line the
-failure form naming that stub, though the pass form stands earlier in its output. A copy of the
-script with 2 spaces in 1 run line, whose argument names that line as written, which the command's
-"$*" never equals, exits 1 with no call, naming the line as never run, also when the environment
-presets select_ran with that line. With its standard output a pipe whose reading end is closed, a
-run of 1 line exits 1 with SIGPIPE ignored, since the summary cannot be written, and is ended by
-SIGPIPE at its default, never exiting 3. 2 cases preset in the environment each variable of the
-state of select mode, select_mode, a name of that form that the script does not use, an exported
-function of select mode and the 2 variables RUN_ALL_CHECKS_SELECT and RUN_ALL_CHECKS_STATUS of an
-earlier draft of select mode, which the script does not read: a run with no argument runs every
-command once, in order, with the exact output above, and exits 0, and each Python stub inherits each
-of those names with the value that a Python stub run by bash -c in the same environment inherits,
-as a command did before select mode; a select-mode run of 2 lines passes as above, no Python stub
-inherits a variable of that state or the exported function, and each inherits the 2 variables
-unchanged; and in both no Python stub inherits any file descriptor above 2. Each of these refusals
-exits 2 before any call, with no output, exactly 1 line "run_all_checks: select mode refused: CAUSE"
-on standard error, its cause pinned, and no argument run as shell text: select alone, which selects
-no run line; a first argument other than select, a run line given without select, and an empty
-first argument; select given twice; an unknown argument after a valid one; an argument that repeats
-an earlier one; an empty argument; a claude validation of plugin_manifests; a run line ending in a
-space or a carriage return, starting with the word run, or holding a line feed and a second run
-line; arguments that a shell would expand; an unknown argument that the environment presets in
-select_roster; a PATH that holds only bash; a script read from standard input; a copy of the script
-with no run line, and one with a NUL byte; a read of the script's own file that fails after 5
-bytes, given by a function python3 in a file that BASH_ENV names, which prints that many bytes and
-returns 1, as a read that fails part way does; and a cd that fails, given by a function cd in such a
-file.
+Select mode. The select-mode cases run only with REQUIRE_FLAG (see below). They run the script in
+the same stub tree, from its folder unless the case says otherwise, with the arguments select and
+the run lines that the case names, and with TMPDIR naming an empty folder of its own. In the cases
+that run, the stubs record exactly the calls of the selected run lines, in script order, with no
+pipe; the standard output is exactly "==> CMD" for each selected command, the lines that name what
+failed, the summary and last the fixed line, "run_all_checks: select-v1: N of N selected commands
+passed" with exit 3, or "run_all_checks: select-v1: F of N selected commands failed: " and the
+failed entries, separated by "; ", with exit 1; and the standard error is empty. The cases: each
+run line alone runs that command and no other and exits 3 with the pass form "1 of 1", since
+select mode has no mandatory checks; every run line, given in reverse order, runs each in script
+order and exits 3; 3 lines, 2 of whose stubs exit 1 and 2, exit 1, naming both in the summary and
+in the last line; 2 lines run and exit 3 on a PATH that holds only bash and python3, since select
+mode itself runs only bash builtins and python3 -I, and when the script is started from the folder
+/ by its absolute path, from its own folder as run_all_checks.sh, and as tools/run_all_checks.sh
+with CDPATH naming another folder that holds a tools folder; 1 line runs and exits 3 with a copy of
+the script whose last line ends in no line feed. A run of 1 line started from an empty working
+folder leaves that folder, its temporary folder and the tree with exactly the entries that each
+had before, each with the modification time that the case gave it before the run, the folders
+included, since select mode writes no file, not even one that it removes again before it ends. A
+selected stub that prints the exact pass form of its selection and exits 7 makes the script exit
+1, its last line the failure form naming that stub, though the pass form stands earlier in its
+output. A copy of the script with 2 spaces in 1 run line, whose argument names that line as
+written, which the command's "$*" never equals, exits 1 with no call, naming the line as never
+run, also when the environment presets select_ran with that line. With its standard output a pipe
+whose reading end is closed, a run of 1 line exits 1 with SIGPIPE ignored, since the summary
+cannot be written, and is ended by SIGPIPE at its default, never exiting 3. 2 cases preset in the
+environment each variable of the state of select mode, select_mode, a name of that form that the
+script does not use, an exported function of select mode and the 2 variables RUN_ALL_CHECKS_SELECT
+and RUN_ALL_CHECKS_STATUS of an earlier draft of select mode, which the script does not read: a
+run with no argument runs every command once, in order, with the exact output above, and exits 0,
+and each Python stub inherits each of those names with the value that a Python stub run by bash -c
+in the same environment inherits, as a command did before select mode; a select-mode run of 2
+lines passes as above, no Python stub inherits a variable of that state or the exported function,
+and each inherits the 2 variables unchanged; and in both no Python stub inherits any file
+descriptor above 2. Each of these refusals exits 2 before any call, with no output, exactly 1 line
+"run_all_checks: select mode refused: CAUSE" on standard error, its cause pinned, and no argument
+run as shell text: select alone, which selects no run line; a first argument other than select, a
+run line given without select, and an empty first argument; select given twice; an unknown
+argument after a valid one; an argument that repeats an earlier one; an empty argument; a claude
+validation of plugin_manifests; a run line ending in a space or a carriage return, starting with
+the word run, or holding a line feed and a second run line; arguments that a shell would expand;
+an unknown argument that the environment presets in select_roster; a PATH that holds only bash; a
+script read from standard input; a script sourced by bash -c with $0 set to /dev/null, which it
+then opens as its own file, a character device, from which a read gets no byte, so that without
+the check of a regular file the cause would be that it read no run line; a copy of the script with
+no run line, and one with a NUL byte; a read of the script's own file that fails after 5 bytes,
+given by a function python3 in a file that BASH_ENV names, which prints that many bytes and
+returns 1, as a read that fails part way does; and a cd that fails, given by a function cd in such
+a file.
 
 The cases pin the commands, not the script's other shell text, so the test also fails unless the
 sha256 of the committed script is SCRIPT_SHA256. To change the script, read the whole change,
@@ -128,24 +136,35 @@ above does not select, such as one that only another workflow's run triggers (wo
 compared, so the script is not required to run what they run. The select-mode cases reach a real
 read error of the script's own file only where it cannot be opened; a read error after some bytes
 is given by a function that stands in for python3. The environment cases inspect only the Python
-stubs. The gating cases run the probe, the phase and the printing of this test in its own process,
-not the whole test again.
+stubs. The case of an empty working folder sees only the entries of the 3 folders that it watches,
+so a file that a run writes in another folder, such as one named by a fixed path rather than
+TMPDIR, is not found. 5 gating cases run the probe, the phase, the coverage and the printing of
+this test in its own process; the 2 others run the whole test again, with a bash that differs from
+the one on this PATH only in its answer to BASH_PROBE.
 
-The host and the gate. The select-mode cases run where select_probe finds what select mode needs: a
-bash on PATH that runs BASH_PROBE to its end and prints present, as a bash with += on arrays and
-printf -v does, bash 3.1 and later, and a python3 on PATH that runs PYTHON_PROBE to its end and
-prints present, as one with os.pread does. A probe that runs to its end and prints absent is the 1
-skip: the phase then runs no case, and without REQUIRE_FLAG the test says nothing of it, so its
-output is that of main for the same result. A probe whose command is not on PATH, cannot be
+The host and the gate. With no argument, as the run with no argument of tools/run_all_checks.sh
+starts it, the test runs what it ran on main and no more: the digest, the reading cases, the
+coverage and the 10 behaviour cases with the checks of main. It runs no probe, no select-mode case
+and no gating case, so a host where the probe fails or prints absent gives the output and the exit
+status of main. With REQUIRE_FLAG, which the CI step gives, the behaviour cases also pin their
+whole output, and the test runs select_probe and the select-mode cases: they run where the probe
+finds a bash on PATH that runs BASH_PROBE to its end and prints present, as a bash with += on
+arrays and printf -v does, bash 3.1 and later, and a python3 on PATH that runs PYTHON_PROBE to its
+end and prints present, as one with os.pread does. A probe that runs to its end and prints absent
+is a failure that names the phase and the flag. A probe whose command is not on PATH, cannot be
 started, does not end within 60 seconds, is ended by a signal, exits with another status or prints
-anything else is a failure that names the probe, never a skip. With REQUIRE_FLAG, which the CI step
-gives, the skip is a failure that names the phase and the flag. A phase that runs and counts no
-case is a failure whatever the flag. 5 gating cases require these: a probe whose bash names an
+anything else is a failure that names the probe. A phase that runs and counts no case is a
+failure. The gating cases run under REQUIRE_FLAG where the probe finds select mode runnable, since
+2 of them start the test again. 7 gating cases require these: a probe whose bash names an
 interpreter that is missing, and one whose bash is ended by SIGKILL, each fail, naming the probe; a
-probe that prints absent fails the test with REQUIRE_FLAG, naming the phase, and leaves it passing
-with only the summary line without it; a phase that counts no case fails; and the coverage of a
-copy of the workflows whose step of this test lacks REQUIRE_FLAG fails, naming that entry of
-EXCEPTIONS, while the coverage of the unchanged copy passes.
+probe that prints absent fails the phase with REQUIRE_FLAG, naming the phase, and leaves it silent
+without it; a phase that counts no case fails; the coverage of a copy of the workflows whose step
+of this test lacks REQUIRE_FLAG fails, naming that entry of EXCEPTIONS, while the coverage of the
+unchanged copy passes; the test run with no argument on a PATH whose bash exits 1 for BASH_PROBE
+exits 0, printing only the summary line; and the test run with REQUIRE_FLAG on a PATH whose bash
+prints absent for it exits 1, printing only the line that names the phase and the flag, which a
+main that stopped passing the flag through to select_phase would not print. A gating case reached
+inside a run of the test that a gating case starts fails rather than starting it again.
 
 Exit 0 when every case passes, printing 1 summary line of the form that it had on main, which counts
 the workflows, run steps, command lines, behaviour cases and reading cases and no select-mode or
@@ -161,6 +180,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -179,7 +199,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "f54a32795131006b3b38342b87f066892df77d422b9252cf82029a49311f7a9a"
+SCRIPT_SHA256 = "d091f282e7dca019dc523a1ca1234059ed76410bfa1df512e8f5d067a0225581"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 # The argument with which CI runs this test, under which the select-mode cases are required, and the
@@ -669,12 +689,22 @@ def bash_q(text: str) -> str:
     return "".join("\\" + c if c in " '\"\\|&;()<>!{}*[?]^$`," else c for c in text)
 
 
-def entries(folder: Path) -> set:
-    """The paths below folder, relative to it, symbolic links not followed."""
-    found = set()
+# The time, in nanoseconds since the epoch, that run_select gives each watched entry before a run,
+# so that an entry created, removed or renamed in a folder during the run, even one removed again
+# before the run ends, leaves that folder with another modification time.
+PAST_NS = 1_000_000_000 * 10 ** 9
+
+
+def entries(folder: Path, settle: bool = False) -> dict:
+    """The modification time in nanoseconds of folder, as ".", and of each path below it, relative
+    to it, symbolic links not followed. With settle, each of them is first given PAST_NS."""
+    found = {}
     for root, dirs, files in os.walk(folder):
-        for name in dirs + files:
-            found.add(os.path.relpath(os.path.join(root, name), folder))
+        for name in [".", *dirs, *files] if root == str(folder) else [*dirs, *files]:
+            path = os.path.join(root, name)
+            if settle:
+                os.utime(path, ns=(PAST_NS, PAST_NS), follow_symlinks=False)
+            found[os.path.relpath(path, folder)] = os.lstat(path).st_mtime_ns
     return found
 
 
@@ -684,16 +714,21 @@ def run_select(lines: list, pinned: tuple, args: tuple, codes: str = "", script=
     """Run the script with the arguments args in a stub tree and return its result: code (the exit
     status, negative for a signal, or "timed out"), log, out, err, probed (the probe lines),
     injected (whether a file named injected appeared in the tree or the working folder) and changed
-    (for the tree, the working folder and the temporary folder, the entries that the run added or
-    removed). The log, the output and the file that BASH_ENV names are kept in a folder of their
-    own, outside the tree, and TMPDIR names an empty folder of its own.
+    (for the tree, the working folder and the temporary folder, the entries that the run added,
+    removed or gave another modification time, the folder itself as "."). Before the run, the tree,
+    the working folder and the temporary folder and every entry below them get the modification
+    time PAST_NS, so a file that the run creates and removes again in 1 of those folders still
+    changes the time of that folder. The log, the output and the file that BASH_ENV names are kept
+    in a folder of their own, outside the tree, and TMPDIR names an empty folder of its own.
 
     script is the bytes to run in place of the script; extra maps further variables of the
     environment to their values; bare, when not empty, names the only commands that PATH holds;
     start is where the script is started from: root, the tree, by its absolute path; slash, the
     folder /, by its absolute path; tools, the tools folder, as run_all_checks.sh; cdpath, the tree,
-    as tools/run_all_checks.sh, with CDPATH naming another folder that holds a tools folder; or
-    scratch, an empty folder of its own, by its absolute path. With from_stdin, bash reads the
+    as tools/run_all_checks.sh, with CDPATH naming another folder that holds a tools folder;
+    scratch, an empty folder of its own, by its absolute path; or devnull, the tree, through bash -c
+    with $0 set to /dev/null, a character device, which sources the script by its absolute path, so
+    that the script opens /dev/null as its own file. With from_stdin, bash reads the
     script from its standard input, given args through -s. probe is as for run_case; bash_env is
     the text of a file that BASH_ENV names; say maps a run line to the text that its stub prints.
     With stdout_closed, the standard output is a pipe whose reading end is closed, and SIGPIPE is
@@ -733,7 +768,11 @@ def run_select(lines: list, pinned: tuple, args: tuple, codes: str = "", script=
             argv = ["bash", "tools/run_all_checks.sh", *args]
         elif start == "scratch":
             cwd = work
-        before = {"the tree": entries(tmp), "the working folder": entries(work), "the temporary folder": entries(temp)}
+        elif start == "devnull":
+            argv = ["bash", "-c", f'. {shlex.quote(str(tmp / "tools" / "run_all_checks.sh"))} "$@"', "/dev/null",
+                    *args]
+        watched = {"the tree": tmp, "the working folder": work, "the temporary folder": temp}
+        before = {where: entries(folder, settle=True) for where, folder in watched.items()}
 
         def limit():
             if stdout_closed and sigpipe == "ignore":
@@ -757,7 +796,7 @@ def run_select(lines: list, pinned: tuple, args: tuple, codes: str = "", script=
                                           timeout=300, preexec_fn=limit).returncode
             except subprocess.TimeoutExpired:
                 code = "timed out"
-        after = {"the tree": entries(tmp), "the working folder": entries(work), "the temporary folder": entries(temp)}
+        after = {where: entries(folder) for where, folder in watched.items()}
         log = (held / "log").read_text(encoding="utf-8").splitlines()
         log = [re.sub(r"plugin validate \S+/skills --strict", "plugin validate STAGED --strict", l) for l in log]
         return SimpleNamespace(
@@ -766,7 +805,10 @@ def run_select(lines: list, pinned: tuple, args: tuple, codes: str = "", script=
             err=(held / "err").read_bytes().decode("utf-8", "replace"),
             probed=(held / "probe").read_text(encoding="utf-8").splitlines() if (held / "probe").exists() else [],
             injected=(tmp / "injected").exists() or (work / "injected").exists(),
-            changed={where: (sorted(after[where] - before[where]), sorted(before[where] - after[where]))
+            changed={where: (sorted(after[where].keys() - before[where].keys()),
+                             sorted(before[where].keys() - after[where].keys()),
+                             sorted(p for p in after[where].keys() & before[where].keys()
+                                    if after[where][p] != before[where][p]))
                      for where in before if after[where] != before[where]})
 
 
@@ -809,6 +851,10 @@ def select_refusals(first: str, middle: str, claude_line: str) -> tuple:
         ("a PATH without python3, which select mode needs", {"args": selects, "bare": ("bash",)},
          "it cannot run python3 -I, which select mode needs"),
         ("a script read from standard input, which has no file of its own", {"args": selects, "from_stdin": True},
+         "it cannot read this script's own file"),
+        # A read of /dev/null gets no byte, so without the check of a regular file the cause would be
+        # that it read no run line; a pipe or a folder fails its read with or without that check.
+        ("a script whose $0 names /dev/null, which is not a regular file", {"args": selects, "start": "devnull"},
          "it cannot read this script's own file"),
         ("a script with no run line", {"args": selects, "script": no_run},
          "it read no run line from this script's own file"),
@@ -881,13 +927,15 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
           run_select(lines, pinned, ("select", middle), script=SCRIPT.read_bytes().rstrip(b"\n")), [middle])
 
     # Select mode writes no file: a run from an empty working folder leaves that folder, its
-    # temporary folder and the tree as they were.
+    # temporary folder and the tree as they were, the modification time of each folder included, so
+    # a file created and removed again during the run is found too.
     cases += 1
     label = "select mode started from an empty working folder"
     result = run_select(lines, pinned, ("select", middle), start="scratch")
     check(label, result, [middle])
     if result.changed:
-        failures.append(f"{label}: the run added and removed these entries: {result.changed!r:.1000}")
+        failures.append(f"{label}: the run added, removed or changed these entries (added, removed, changed): "
+                        f"{result.changed!r:.1000}")
 
     # The verdict is the exit status: a stub that prints the pass form and fails leaves the
     # failure form as the last line, while a search of the output would find the pass form.
@@ -979,7 +1027,10 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
     return cases
 
 
-def behaviour(lines: list, failures: list, pinned: tuple) -> int:
+def behaviour(lines: list, failures: list, pinned: tuple, strict: bool = False) -> int:
+    """The 10 behaviour cases, with the checks of main, which look for the lines that name a failed
+    command in the standard output and the standard error together; with strict, as under
+    REQUIRE_FLAG, each case also requires the whole standard output and standard error."""
     cases = 0
     stubs = [l for l in lines if stub_name(l) is not None]
     if not stubs:
@@ -989,6 +1040,8 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
     run_lines = script_units()
 
     def exact(label, out, err, rcs, wanted_err=""):
+        if not strict:
+            return
         wanted = serial_output(run_lines, rcs)
         if out != wanted:
             failures.append(f"{label}: the standard output is {out[-2000:]!r}, not {wanted[-2000:]!r}")
@@ -1024,6 +1077,9 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
             failures.append(f"{label}: the script exits {code}, not 1")
         if calls(log) != want:
             failures.append(f"{label}: the calls are {calls(log)!r}, not every command once in order")
+        output = out + err
+        if f"==> exit {status}: {line}" not in output or f"  {line} (exit {status})" not in output:
+            failures.append(f"{label}: the output does not name the failed command {line!r}")
         exact(label, out, err, {line: status})
         if piped(log):
             failures.append(f"{label}: a pipe reached {piped(log)!r}")
@@ -1038,6 +1094,9 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         if calls(log) != want or not plugin:
             failures.append(f"{label}: the calls are {calls(log)!r}, not every command and validation once in "
                             "order, or no plugin_manifests runs")
+        output = out + err
+        if "==> exit 1: plugin_manifests" not in output or "  plugin_manifests (exit 1)" not in output:
+            failures.append(f"{label}: the output does not name plugin_manifests as failed")
         exact(label, out, err, {"plugin_manifests": 1})
         if piped(log):
             failures.append(f"{label}: a pipe reached {piped(log)!r}")
@@ -1054,6 +1113,8 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
             failures.append(f"{label}: the script exits {code}, not 1")
         if validations or not plugin:
             failures.append(f"{label}: the script ran {validations!r}, or runs no plugin_manifests")
+        if "==> exit 1: plugin_manifests" not in out + err:
+            failures.append(f"{label}: the output does not name plugin_manifests as failed")
         exact(label, out, err, {"plugin_manifests": 1}, wanted_err)
         others = [c for c in calls(log) if not c.startswith("claude|")]
         if others != [c for c in want if not c.startswith("claude|")]:
@@ -1201,7 +1262,9 @@ def select_phase(lines: list, failures: list, pinned, probe: tuple, required: bo
     """Run the select-mode cases through behave, select_behaviour unless given, and return the count
     of cases run. A probe error is a failure that names the probe; a skip runs no case and is a
     failure that names the phase and REQUIRE_FLAG only when required; a phase that runs and counts
-    no case is a failure."""
+    no case is a failure. main runs the probe and this phase only under REQUIRE_FLAG, passing
+    required through, so a skip that says nothing is reached only by a gating case, and a main that
+    no longer passed required through would make the gating case of the CLI fail."""
     skip, error = probe
     if error is not None:
         failures.append(f"{SELECT_LABEL}: {error}, which is a failure, not a skip")
@@ -1228,10 +1291,50 @@ def report(failures: list, summary) -> tuple:
     return [summary], 0
 
 
+# A variable that the gating cases of the CLI set for the run of this test that they start, so that
+# a gating case reached inside that run fails rather than starting this test again.
+CLI_CHILD = "RUN_ALL_CHECKS_GATE_CHILD"
+
+
+def cli_run(folder: Path, args: tuple, answer: str) -> tuple:
+    """Run this test as a separate process with the arguments args, as CI and the run with no
+    argument start it, on a PATH whose bash runs the shell text answer for the command line of
+    BASH_PROBE and runs every other command line as the bash of this machine does: (exit status,
+    or "timed out", standard output, standard error). The other commands of the PATH are those of
+    NEEDED, as the stub trees link them."""
+    real = os.path.realpath(shutil.which("bash") or "/bin/bash")
+    bin_dir = folder / "bin"
+    bin_dir.mkdir()
+    for name in NEEDED:
+        found = shutil.which(name)
+        if found is None:
+            raise RuntimeError(f"{name} is not on PATH")
+        if name != "bash":
+            (bin_dir / name).symlink_to(os.path.realpath(found))
+    (bin_dir / "bash").write_text(
+        f'#!{real}\nif [ "$#" -eq 2 ] && [ "$1" = -c ] && [ "$2" = {shlex.quote(BASH_PROBE)} ]; then\n'
+        f'  {answer}\nfi\nexec {shlex.quote(real)} "$@"\n', encoding="utf-8")
+    (bin_dir / "bash").chmod(0o755)
+    (folder / "tmp").mkdir()
+    env = {"PATH": str(bin_dir), "HOME": str(folder), "TMPDIR": str(folder / "tmp"), CLI_CHILD: "1"}
+    child = subprocess.Popen([sys.executable, "-I", str(Path(__file__).resolve()), *args], cwd=folder, env=env,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             start_new_session=True)
+    try:
+        out, err = child.communicate(timeout=900)
+    except subprocess.TimeoutExpired:
+        os.killpg(child.pid, signal.SIGKILL)
+        child.communicate()
+        return "timed out", "", ""
+    return child.returncode, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
+
+
 def gating(failures: list) -> int:
     """The gating cases: a probe that cannot be started and one ended by a signal, a probe that
-    prints absent with and without REQUIRE_FLAG, a phase that counts no case, and the coverage of
-    a copy of the workflows whose step of this test lacks REQUIRE_FLAG. The count of cases run."""
+    prints absent with and without REQUIRE_FLAG, a phase that counts no case, the coverage of a
+    copy of the workflows whose step of this test lacks REQUIRE_FLAG, and 2 runs of this test as a
+    separate process: with no argument on a PATH whose bash fails the probe, and with REQUIRE_FLAG
+    on a PATH whose bash prints absent for it. The count of cases run."""
     summary = ("OK: 19 workflows, 88 run steps, 77 command lines in tools/run_all_checks.sh, 10 behaviour cases, "
                "17 reading cases")
     cases = 0
@@ -1313,6 +1416,31 @@ def gating(failures: list) -> int:
             if found_as_is or found != [wanted]:
                 failures.append(f"{label}: the coverage of the copy as it is gives {found_as_is!r}, and of the copy "
                                 f"without the flag {found!r}, not none and then only {wanted!r}")
+
+    # The CLI as a whole: with no argument the test runs no probe, so a bash that fails it leaves
+    # main's output and exit 0; with REQUIRE_FLAG a bash that prints absent fails the test, naming
+    # the phase, which it does only while main passes the flag through to select_phase.
+    skip_line = (f"FAIL: {SELECT_LABEL}: {REQUIRE_FLAG} requires them, but they cannot run here: bash lacks what "
+                 "select mode needs, as its probe reports\n")
+    for args, answer, label in (
+            ((), "exit 1", "this test's gate, for a run of this test with no argument where the probe of bash fails"),
+            ((REQUIRE_FLAG,), "echo absent; exit 0",
+             f"this test's gate, for a run of this test with {REQUIRE_FLAG} where the probe of bash prints absent")):
+        cases += 1
+        if os.environ.get(CLI_CHILD):
+            failures.append(f"{label}: it was reached inside the run of this test that such a case starts")
+            continue
+        with tempfile.TemporaryDirectory() as name:
+            code, out, err = cli_run(Path(name), args, answer)
+        if args:
+            good = code == 1 and out == skip_line and not err
+            wanted = f"exit 1 and only {skip_line!r}"
+        else:
+            good = code == 0 and out.endswith("\n") and MAIN_SUMMARY.fullmatch(out[:-1]) is not None and not err
+            wanted = "exit 0 and only the summary line of main's form"
+        if not good:
+            failures.append(f"{label}: the test exits {code} and prints {out[-1500:]!r} and {err[-500:]!r} on "
+                            f"standard error, not {wanted}")
     return cases
 
 
@@ -1330,10 +1458,17 @@ def main(argv: list) -> int:
         reads = reading(failures)
         count, steps, lines = coverage(failures)
         pinned = read_pin(failures)
-        cases = behaviour(lines, failures, pinned) if pinned is not None else 0
-        if pinned is not None:
-            select_phase(lines, failures, pinned, select_probe(), required)
-        gating(failures)
+        cases = behaviour(lines, failures, pinned, strict=required) if pinned is not None else 0
+        # With no argument the test runs what it ran on main and no more: no probe, no select-mode
+        # case and no gating case, so a host where the probe fails gives main's output and status.
+        if required:
+            probe = select_probe()
+            if pinned is not None:
+                select_phase(lines, failures, pinned, probe, required)
+            # The gating cases run this test again; where the probe does not find select mode
+            # runnable, the test already fails, and a run of them would start it once more.
+            if probe == (None, None):
+                gating(failures)
         # The line has the form of the line of this test on main, since the run with no argument
         # prints it through its last run line, so it counts no select-mode or gating case.
         summary = (f"OK: {count} workflows, {steps} run steps, {len(lines)} command lines in "
