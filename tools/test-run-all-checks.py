@@ -69,8 +69,8 @@ one, "result CMD RC SECONDS", then "never-run CMD" for each selected line that n
 "exit CODE", the script's exit status, its fields separated by tabs, with the exit status of each
 command and a time of 6 decimals, or the exact time of a clock case below; the standard output is
 exactly "==> CMD" for each selected command, the lines that name what failed and the summary; the
-standard error is empty; and no temporary file of the publish and no private folder is left beside
-the status path. The cases: an empty select file runs nothing and exits 3; each run line alone runs
+standard error is empty; and no record file of the publish and no private folder is left beside
+the status path, unless the case says otherwise. The cases: an empty select file runs nothing and exits 3; each run line alone runs
 that command and no other and exits 3, since select mode has no mandatory checks; 1 line runs that
 command and exits 3 also when the environment presets the script's variables select_chosen and
 select_broken; 2 lines run and exit 3 on a PATH that holds only bash and python3, since select mode
@@ -101,11 +101,27 @@ is published as above, since the publish renames its file over the path. In 1 su
 bytes at the status path just before the publish, with the same result. In 1 the standard output is
 a pipe that the test has filled, so that the run waits to write its summary, the first line that it
 prints with an empty select file; once the progress file holds the last seen record and 0.5 seconds
-more have passed, the status path must still hold the empty file, and the test adds there many
-records that end in an exit record of 3 and then reads the pipe: the run exits 3 with the output of
-a pass, and the record is exactly as above. In 1 a stub replaces the empty file with a folder, and
-the script exits 1, its summary being that of a pass and then 1 line naming the record as not
-published, and the folder stays.
+more have passed, the status path must still hold the empty file, and the test adds there a whole
+record of a pass of that selection, which consumer_accepts, the consumer rule of the script, must
+not accept while the run is still going, and then reads the pipe: the run exits 3 with the output
+of a pass, the record is exactly as above, and the consumer rule accepts it. In 1 a stub replaces
+the empty file with a folder, and the script exits 1, its summary being that of a pass and then 1
+line naming the record as not published, and the folder stays. In 1 a function python3 in the file
+that BASH_ENV names runs the publish with an os.fsync that, once the record file has been written,
+renames another file over its name in the private folder: the script exits 1 with the same output,
+the status path keeps the empty file, and the private folder stays, holding only that other file,
+so the publish renamed nothing that it did not write. In 1 a DEBUG trap moves the private folder
+away just before the publish and puts an empty folder in its place: the script exits 1 with the
+same output, the status path keeps the empty file, and that folder stays, empty. In 1 the last
+part of the status path is as long as a name can be in the temporary folder (NAME_MAX), and the
+record is published as above. In 1 the status path is in a folder whose name is the byte 0xff and
+-folder, which is not UTF-8, under the first locale of STRICT_LOCALES in which python3 -I writes its
+standard output strictly, and the record is published as above, with only the status file left in
+that folder; where no such locale is there, that case does not run, with a "SKIP:" line printed as
+described at the end of this docstring. In 1, with its standard output a pipe that nothing reads
+and SIGPIPE ignored, a stub writes a whole record of a pass at the status path, the summary cannot
+be written, and the script exits 1, leaves that record there and nothing beside it, and the
+consumer rule does not accept it.
 
 Modes, failures and signals. In 1 the script runs under a umask of 777 and in 1 under a umask of
 022, and each passes as above, the published file having the mode 600; in 1, where setfacl can give
@@ -124,7 +140,7 @@ empty file. In 2 the publish fails part way: with a clock as above, the file siz
 record of the progress file through but cuts the published record short, or a function python3 in
 the file that BASH_ENV names runs the publish with an os.fchmod that fails; in each the script
 exits 1, its summary being that of a pass and then 1 line naming the record as not published, the
-status path keeps the empty file and no temporary file is left. In 1 the script is started with its
+status path keeps the empty file and no record file is left. In 1 the script is started with its
 standard input closed and passes as above. In 2, with an empty select file, the standard output is
 a pipe that nothing reads: with SIGPIPE at its default, the script is killed by SIGPIPE at its
 summary with no error, and with SIGPIPE ignored, the summary cannot be written and the script exits
@@ -169,11 +185,14 @@ plugin-validate.yml, which the run reads, each kept; a status path that is a sym
 names no file, which leaves no file where it points; a status path in a folder that does not exist;
 a mode that cannot be set on the progress file, given by a function python3 in the file that
 BASH_ENV names, which runs the create with an os.fchmod that fails, after which no status file is
-left; a status path that names nothing and that a DEBUG trap turns, just before the exclusive
-create, into an empty regular file, into a FIFO, into a hard link to this script, which is kept, or
-into a symbolic link that names no file, which leaves no file where it points; an open of the
-progress file that fails, given by a function exec in the file that BASH_ENV names, after which no
-status file is left; a file size limit of 0, under which the first record cannot be written to the
+left; the same failure of os.fchmod given by a function python3 that runs the create through
+hook.py, which first puts another file at the status path, which is kept; a status path that names
+nothing and that a DEBUG trap turns, just before the exclusive create, into an empty regular file,
+into a FIFO, into a hard link to this script, which is kept, or into a symbolic link that names no
+file, which leaves no file where it points; an open of the progress file that fails, given by a
+function exec in the file that BASH_ENV names, after which no status file is left, and the same
+failure after a DEBUG trap put another file at the status path just before that open, which is
+kept; a file size limit of 0, under which the first record cannot be written to the
 progress file, with SIGXFSZ ignored and at its default, and of 5, under which only 5 bytes of it can
 be written, each leaving no status file; a cd that fails, given by a function in the file
 that BASH_ENV names, which leaves no status file; a select file, and the script's own file, that a
@@ -213,29 +232,47 @@ read error only at the first byte of a select file; a read error after some byte
 function that stands in for python3, as described above. They do not reach a time that
 EPOCHREALTIME and SECONDS both measure wrongly, a path that changes between the script's steps but
 those above, a run killed before its publish other than by SIGPIPE at its summary, a publish
-interrupted between its rename and its end, or a process that writes into the temporary file of
-the publish, and as root they do not reach a select file that cannot be opened. That an open for
-reading told not to wait returns at once on a FIFO holds on Linux, where these cases run. The case
-of the blocked standard output waits 0.5 seconds after the last seen record before it reads the
-status path, so a script that published more than 0.5 seconds after that record, but before its
-summary, would pass it; the case of SIGPIPE at its default still fails such a script. The cases run with a bash that has {var}
-redirections; on a bash without them, such as bash 3.2, the select-mode cases fail. The environment
-cases inspect only the Python stubs, apart from the SIGXFSZ cases, which inspect a shell stub.
+interrupted between its rename and its end, a process that writes into the record file of the
+publish, or one that replaces it between the last check and the rename, and as root they do not
+reach a select file that cannot be opened. The other file and the other folder of the publish
+cases are put there by this user, as another user cannot, since the private folder has the mode
+700. That an open for reading told not to wait returns at once on a FIFO holds on Linux, where
+these cases run. The case of the blocked standard output waits 0.5 seconds after the last seen
+record before it reads the status path, so a script that published more than 0.5 seconds after
+that record, but before its summary, would pass it; the case of SIGPIPE at its default still fails
+such a script. The environment cases inspect only the Python stubs, apart from the SIGXFSZ cases,
+which inspect a shell stub.
+
+The host. The select-mode cases run only where select_skip finds what select mode needs: a bash on
+PATH that runs BASH_PROBE, which needs {var} redirections, as bash 4.1 and later have, and a
+python3 on PATH that runs PYTHON_PROBE, which needs os.pread and os.open, os.stat, os.unlink and
+os.rename that take a folder descriptor. Where either is missing, cannot be run or fails its probe,
+as a bash 3.2 does, none of them runs, among them the cases of a run without select mode that this
+change adds, and the test prints a "SKIP:" line for them all, as described below, so that such a
+host, which main supports, runs the cases of main and prints what main printed. A failing probe is
+no failure, so on a host that can run them nothing but the probe makes the select-mode cases
+required; CI runs the test on Ubuntu, whose bash and python3 pass both probes.
 
 Exit 0 when every case passes, printing 1 summary line of the form that it had on main, which
 counts the workflows, run steps, command lines, behaviour cases and reading cases and no select-mode
 case, since the run without select mode prints it through its last run line; 1 otherwise, naming
-each failing case. A "SKIP:" line for each case that did not run, with the reason, comes before
-the "FAIL:" lines when the test fails, or before the summary line when the test is given the
-argument --skips; a test that passes without that argument prints only its summary line, so
-where the default ACL case or the cases that read /proc cannot run, its output, and the output of
-the run without select mode, are those on main. 3 cases of this output give report, through which
-main prints, the skip that default_acl_skip gives where setfacl is missing, the skip that it gives
-where an installed setfacl cannot be started, as one whose interpreter is missing, and the skip
-that proc_skip gives where /proc is missing, and each requires exactly the summary line for a pass,
-the SKIP line and then the summary line with --skips, and the SKIP line and then the FAIL line for
-a failure. An error outside the reading of a workflow file, such as a missing tools/run_all_checks.sh, ends the test with a traceback and
-exit 1, after the cases that did not run and the failures found before it are printed.
+each failing case in a "FAIL:" line, as on main. A "SKIP:" line for each case that did not run,
+with the reason, comes before the "FAIL:" lines or the summary line only when the test is given
+the argument --skips, which neither the run without select mode nor the workflow gives; without
+it, the test prints only its "FAIL:" lines or its summary line, so where the default ACL case, the
+case of a name that is not UTF-8, the cases that read /proc or the select-mode cases cannot run,
+its output and exit status, and the output and exit status of the run without select mode, are
+those of main for the same result. 4 cases of this output give report, through which main prints,
+the skip that default_acl_skip gives where setfacl is missing, the skip that it gives where an
+installed setfacl cannot be started, as one whose interpreter is missing, the skip that proc_skip
+gives where /proc is missing, given a folder that holds nothing, and the skip that select_skip
+gives for a bash that exits 127 at the probe, as a bash 3.2 does, and each requires exactly the
+summary line for a pass, the SKIP line and then the summary line with --skips, the FAIL line alone
+for a failure, and the SKIP line and then the FAIL line for a failure with --skips. The last of
+them also requires that the select-mode phase, given that skip, runs no case, notes only that skip
+and holds, and that a phase that runs no case where select mode can run does not hold. An error
+outside the reading of a workflow file, such as a missing tools/run_all_checks.sh, ends the test
+with a traceback and exit 1, after the failures found before it are printed.
 """
 
 from __future__ import annotations
@@ -267,7 +304,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "bcf782430e9375eb4806a918607b9389fda094899b98811f7e7d03ee93fc5da6"
+SCRIPT_SHA256 = "7813138e5b2d49dada2a1bc76d9d8151222b861c26693bef676deee99cfb200d"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -735,7 +772,7 @@ EPOCH_TIME = re.compile(r"[0-9]+\.[0-9]{6}")
 STATE_NAMES = ("select_file", "select_status", "select_fd", "select_broken", "select_roster", "select_chosen",
                "select_ran", "select_text", "select_name", "select_entry", "select_rc", "select_seconds",
                "select_start_us", "select_start_s", "select_clock_us", "select_clock_s", "select_py", "select_made",
-               "select_dir")
+               "select_dir", "select_dir_id")
 EXPORTED_FUNCTION = "BASH_FUNC_select_record%%"
 # The names that no command of the script may inherit in select mode.
 PROBED = (*STATE_NAMES, EXPORTED_FUNCTION, "RUN_ALL_CHECKS_SELECT", "RUN_ALL_CHECKS_STATUS")
@@ -783,7 +820,7 @@ READ_FAILS = (
 )
 # A file that BASH_ENV names, whose function python3 runs the program of the action WHICH, create or
 # publish, with an os.fchmod that fails, as a mode that cannot be set on the progress file or on the
-# temporary file of the publish; it runs python3 otherwise.
+# record file of the publish; it runs python3 otherwise.
 FCHMOD_FAILS = (
     "python3() {\n"
     "  case ${1-}:${2-}:${4-} in\n"
@@ -806,7 +843,9 @@ READ_SCRIPT = "select_read*\\$1*"
 SWAP_TO = {"/dev/null": 'os.symlink("/dev/null", path)', "fifo": "os.mkfifo(path)",
            "script": 'os.symlink(sys.argv[2], path)', "hard link": "os.link(sys.argv[2], path)",
            "nowhere":'os.symlink(os.path.join(os.path.dirname(path), "nowhere"), path)',
-           "empty": 'open(path, "x").close()'}
+           "empty": 'open(path, "x").close()', "other": 'open(path, "x").write(OTHER_RUN.decode())'}
+# What another process puts at the status path in the cases that require a refusal to keep it.
+OTHER_RUN = b"other run\n"
 
 
 def swap(command: str, target: str, path: str = "{tmp}/status") -> dict:
@@ -816,8 +855,8 @@ def swap(command: str, target: str, path: str = "{tmp}/status") -> dict:
     target there in its place; for the target script, a symbolic link to the script, for hard link,
     a hard link to the script, and for nowhere, a symbolic link to the path nowhere beside it, which
     names no file."""
-    code = ("import os, sys\npath = sys.argv[1]\nif os.path.lexists(path):\n    os.remove(path)\n"
-            f"{SWAP_TO[target]}\n")
+    code = (f"import os, sys\nOTHER_RUN = {OTHER_RUN!r}\npath = sys.argv[1]\nif os.path.lexists(path):\n"
+            f"    os.remove(path)\n{SWAP_TO[target]}\n")
     return {"bash_env": f"set -T\ntrap 'case $BASH_COMMAND in {command}) python3 -I {{tmp}}/swap.py {path} "
                         "{tmp}/tools/run_all_checks.sh ;; esac' DEBUG\n",
             "files": {"swap.py": code.encode()}}
@@ -864,6 +903,103 @@ BARRIER_PY = (b"import os, sys, time\n"
               b"    if os.path.exists(os.path.join(sys.argv[1], 'go')):\n"
               b"        break\n"
               b"    time.sleep(0.01)\n")
+# A file that BASH_ENV names, whose function python3 runs the program of the action WHICH, create or
+# publish, through the Python file hook.py of the tree, which first runs the statements of the case
+# and then the program, with the same arguments; it runs python3 otherwise.
+HOOKED = (
+    "python3() {\n"
+    "  case ${1-}:${2-}:${4-} in\n"
+    "    -I:-c:WHICH) command python3 -I {tmp}/hook.py \"$3\" \"${@:4}\"; return ;;\n"
+    "  esac\n"
+    "  command python3 \"$@\"\n"
+    "}\n"
+)
+
+
+def hook(which: str, statements: str) -> dict:
+    """Keyword arguments of run_select for HOOKED with the action which and the file hook.py, which
+    runs statements, as another process acting inside the action would, and then the program."""
+    code = ("import os, stat, sys\nprogram = sys.argv[1]\nsys.argv = ['-c'] + sys.argv[2:]\n"
+            f"OTHER_RUN = {OTHER_RUN!r}\n{statements}\n"
+            "exec(compile(program, '<string>', 'exec'), {'__name__': '__main__'})\n")
+    return {"bash_env": HOOKED.replace("WHICH", which), "files": {"hook.py": code.encode()}}
+
+
+# The statements of hook.py for the publish: once the record file has been written and its fsync
+# called, another file is renamed over the name that the record file has in the private folder, as
+# another process would replace it between the write and the rename.
+SWAP_RECORD = (
+    "_fsync = os.fsync\n"
+    "def _fsync_then_swap(fd):\n"
+    "    _fsync(fd)\n"
+    "    st = os.fstat(fd)\n"
+    "    if not stat.S_ISREG(st.st_mode):\n"
+    "        return\n"
+    "    folder = sys.argv[3]\n"
+    "    for entry in os.listdir(folder):\n"
+    "        here = os.path.join(folder, entry)\n"
+    "        if (os.lstat(here).st_dev, os.lstat(here).st_ino) == (st.st_dev, st.st_ino):\n"
+    "            with open(here + '.swap', 'wb') as out:\n"
+    "                out.write(OTHER_RUN)\n"
+    "            os.rename(here + '.swap', here)\n"
+    "os.fsync = _fsync_then_swap\n"
+)
+# The statements of hook.py for the create: the first os.fchmod, after the create of the empty status
+# file, puts another file at the status path in its place and then fails, as a mode that cannot be
+# set after another process replaced the empty file.
+FCHMOD_FAILS_AFTER_SWAP = (
+    "def _swap_then_refuse(*args):\n"
+    "    os.remove(sys.argv[2])\n"
+    "    with open(sys.argv[2], 'xb') as out:\n"
+    "        out.write(OTHER_RUN)\n"
+    "    raise OSError(1, 'refused')\n"
+    "os.fchmod = _swap_then_refuse\n"
+)
+# A file that BASH_ENV names, whose DEBUG trap, just before the script publishes the status record,
+# runs a Python file of the tree that moves the private folder to the name moved and makes an empty
+# folder of mode 700 in its place, once, as another process that replaces the private folder.
+MOVE_BEFORE_PUBLISH = ("set -T\ntrap 'case $BASH_COMMAND in *python3*publish*) python3 -I {tmp}/move.py "
+                       "{tmp} ;; esac' DEBUG\n")
+MOVE_PY = (b"import glob, os, sys\n"
+           b"if not os.path.exists(os.path.join(sys.argv[1], 'moved')):\n"
+           b"    for folder in glob.glob(os.path.join(sys.argv[1], '.run_all_checks.*')):\n"
+           b"        os.rename(folder, os.path.join(sys.argv[1], 'moved'))\n"
+           b"        os.mkdir(folder, 0o700)\n")
+# The locales in which the case of a status folder whose name is not UTF-8 runs, the first under
+# which python3 -I writes its standard output with the strict error handler.
+STRICT_LOCALES = ("en_US.UTF-8", "en_GB.UTF-8", "C.UTF-8", "de_DE.UTF-8", "fr_FR.UTF-8")
+
+
+def strict_locale():
+    """The first locale of STRICT_LOCALES under which python3 -I, as the script runs it, writes its
+    standard output with the strict error handler, or None."""
+    for name in STRICT_LOCALES:
+        try:
+            done = subprocess.run(["python3", "-I", "-c", "import sys; print(sys.stdout.errors)"],
+                                  env={"PATH": os.environ.get("PATH", ""), "LC_ALL": name},
+                                  stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if done.returncode == 0 and done.stdout == b"strict\n":
+            return name
+    return None
+
+
+def forged_record(run_lines: list, chosen: list) -> bytes:
+    """A record of the form that a pass of the selection chosen publishes, as another process could
+    write it at the status path: what the consumer rule accepts once the script has exited 3."""
+    text = "mode\tselect-v1\n"
+    for line in run_lines:
+        text += f"seen\t{line}\n" + (f"result\t{line}\t0\t1.000000\n" if line in chosen else "")
+    return (text + "exit\t3\n").encode()
+
+
+def consumer_accepts(code, status, run_lines: list, chosen: list) -> bool:
+    """The consumer rule of the script: a pass is accepted only when the script has exited, with
+    status 3 (code, None while it runs), and status, the bytes read at the status path after that
+    exit, is exactly the record of the selection chosen over run_lines, every selected command
+    exiting 0. Anything read while the script runs is no pass."""
+    return code == 3 and status is not None and not status_problems(status, run_lines, chosen, {}, 3)
 
 
 def bash_q(text: str) -> str:
@@ -893,6 +1029,50 @@ SETFACL_UNSTARTED = "setfacl is installed but cannot be run to its end, so no fo
 # file whose read fails at its first byte, a symbolic link to /proc/self/mem. Select mode itself
 # needs no /proc.
 NO_PROC = "/proc/self/status or /proc/self/mem is missing here, so this case, which reads it, cannot run"
+# The reason that the case of a status folder whose name is not UTF-8 does not run.
+NO_STRICT_LOCALE = ("no locale of STRICT_LOCALES makes python3 -I write its standard output strictly here, so a "
+                    "name that is not UTF-8 cannot fail that write")
+# The label of the select-mode cases as a whole, which do not run where this host lacks what select
+# mode needs, and the start of the reason.
+SELECT_LABEL = "the select-mode cases"
+NO_SELECT_HOST = "this host lacks what select mode needs, so the select-mode cases cannot run"
+# What select mode needs of bash, which the probe runs: {var} redirections, which bash 4.1 added, the
+# closing of such a descriptor on 1 command, and printf -v.
+BASH_PROBE = 'exec {fd}>/dev/null && [ -n "$fd" ] && : {fd}>&- && exec {fd}>&- && printf -v x %s y && [ "$x" = y ]'
+# What select mode needs of python3 -I: os.pread, and os.open, os.stat, os.unlink and os.rename that
+# take a folder descriptor, and os.stat that can leave a symbolic link unfollowed.
+PYTHON_PROBE = ("import os, sys\n"
+                "sys.exit(0 if hasattr(os, 'pread') and {os.open, os.stat, os.unlink, os.rename} <= os.supports_dir_fd"
+                " and os.stat in os.supports_follow_symlinks else 1)")
+
+
+def select_skip(bash=None, python=None):
+    """None when bash and python3, found on PATH as the cases find them unless given, have what
+    select mode needs, BASH_PROBE and PYTHON_PROBE, or the reason why the select-mode cases cannot
+    run: a command that is missing, cannot be started, does not end within 60 seconds or fails its
+    probe, as a bash 3.2 does, which has no {var} redirections."""
+    for name, given, argv in (("bash", bash, ["-c", BASH_PROBE]), ("python3", python, ["-I", "-c", PYTHON_PROBE])):
+        found = given or shutil.which(name)
+        if found is None:
+            return f"{NO_SELECT_HOST}: {name} is not on PATH"
+        try:
+            done = subprocess.run([found, *argv], stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+        except (OSError, subprocess.SubprocessError) as error:
+            return f"{NO_SELECT_HOST}: {name} cannot be run to its end, {type(error).__name__}"
+        if done.returncode != 0:
+            return f"{NO_SELECT_HOST}: {name} fails its probe with exit {done.returncode}"
+    return None
+
+
+def select_phase(lines: list, failures: list, pinned, reason, skips: list, behave=None) -> bool:
+    """Run the select-mode cases through behave, select_behaviour unless given, or, when reason names
+    why this host cannot run them, run none and note the skip in skips. True when a case ran or the
+    skip was noted, so that the test passes on such a host as it did on main; False when no case
+    ran on a host that can run them."""
+    if reason is not None:
+        skips.append((SELECT_LABEL, reason))
+        return True
+    return bool((behave or select_behaviour)(lines, failures, pinned))
 
 
 def proc_skip(proc: str = "/proc"):
@@ -954,7 +1134,7 @@ def default_acl_skip(which=shutil.which):
 
 
 def leftover(tmp: Path) -> list:
-    """The names in tmp of a temporary file of the publish of the status path tmp/status, or of a
+    """The names in tmp of a temporary file beside the status path tmp/status, or of a
     private folder that a run made beside it."""
     return sorted(p.name for p in tmp.iterdir() if p.name.startswith((".status.", ".run_all_checks.")))
 
@@ -965,7 +1145,7 @@ def run_select(lines: list, pinned: tuple, select, codes: str = "", setting=None
                timeout: int = 300, bare=(), status_before=None, files=None, kept=(),
                start: str = "root", xfsz: str = "default", umask=None, default_acl: bool = False,
                stdin_closed: bool = False, stdout_closed: bool = False, sigpipe: str = "default",
-               xfsz_probe: bool = False):
+               xfsz_probe: bool = False, folders=(), inspect=None):
     """Run the script in select mode in a stub tree, from the tree's folder, and return its
     result: code (the exit status, or "timed out"), log, out, err, status (the bytes of the
     status file, or None when it is no regular file), select (the bytes of the select file, or
@@ -974,7 +1154,7 @@ def run_select(lines: list, pinned: tuple, select, codes: str = "", setting=None
     SIGXFSZ probe of the shell stubs), status_mode (with umask, the permission bits of the status
     file, or None), status_acl (with default_acl, the access ACL of the status file as acl_entries
     reads it, or None when it has none), status_folder (whether a folder is at the status path) and
-    leftover (the names in the tree's folder of a temporary file of the publish, which start with
+    leftover (the names in the tree's folder of a temporary file beside the status path, which start with
     .status., or of a private folder, which start with .run_all_checks.).
 
     select is the bytes of the file select in the tree, or None for no such file.
@@ -1004,10 +1184,14 @@ def run_select(lines: list, pinned: tuple, select, codes: str = "", setting=None
     the script is started from: root, the tree, by its absolute path; slash, the folder /, by its
     absolute path; tools, the tools folder, as run_all_checks.sh; or cdpath, the tree, as
     tools/run_all_checks.sh, with CDPATH naming another folder that holds a tools folder. The run is
-    stopped after timeout seconds."""
+    stopped after timeout seconds. folders names further folders of the tree, made before files;
+    inspect, when given, is called with the tree's folder after the run, and what it returns is
+    inspected."""
     with tempfile.TemporaryDirectory() as name:
         tmp = Path(name)
         env = make_tree(tmp, lines, True, pinned[0], script)
+        for folder in folders:
+            (tmp / folder).mkdir()
         for path, data in (files or {}).items():
             (tmp / path).write_bytes(data.replace(b"{tmp}", str(tmp).encode()))
         if xfsz_probe:
@@ -1122,6 +1306,7 @@ def run_select(lines: list, pinned: tuple, select, codes: str = "", setting=None
             status_mode = stat.S_IMODE((tmp / "status").stat().st_mode)
             (tmp / "status").chmod(status_mode | 0o600)
         return SimpleNamespace(
+            inspected=inspect(tmp) if inspect is not None else None,
             status_mode=status_mode, status_acl=status_acl, leftover=leftover(tmp),
             status_folder=(tmp / "status").is_dir(),
             code=code, log=log, tmp=str(tmp),
@@ -1186,16 +1371,17 @@ def run_overlapping(lines: list, pinned: tuple, select: bytes, holder: str) -> S
             status_mid=status_mid, status_b=status_b, status=status())
 
 
-def run_blocked(lines: list, pinned: tuple, last: str) -> SimpleNamespace:
+def run_blocked(lines: list, pinned: tuple, last: str, tail: bytes) -> SimpleNamespace:
     """Run the script in select mode with an empty select file in a stub tree, from the tree's
     folder, its standard output a pipe that this test has filled, so that the write of its summary,
     the first line that it prints, waits. Once its progress file holds the seen record of the last
     run line last, wait 0.5 seconds more, note what the status path holds (status_mid), and add
-    FOREIGN_TAIL at the end of the file there, as another process that writes a record of its own
-    while the run prints its summary; then read the pipe to its end and wait for the run. Return
-    reached (whether the progress file got that record), code, out (what the run printed, after the
-    bytes that filled the pipe), err, status_mid, status (the bytes at the status path at the end,
-    or None when no regular file is there), leftover and tmp."""
+    tail at the end of the file there, as another process that writes a record of its own while
+    the run prints its summary, and note what the status path then holds (status_forged) and
+    whether the run was still going (alive); then read the pipe to its end and wait for the run.
+    Return reached (whether the progress file got that record), code, out (what the run printed,
+    after the bytes that filled the pipe), err, status_mid, status_forged, alive, status (the bytes
+    at the status path at the end, or None when no regular file is there), leftover and tmp."""
     with tempfile.TemporaryDirectory() as name:
         tmp = Path(name)
         env = make_tree(tmp, lines, True, pinned[0])
@@ -1213,7 +1399,7 @@ def run_blocked(lines: list, pinned: tuple, last: str) -> SimpleNamespace:
         except BlockingIOError:
             pass
         fcntl.fcntl(writer, fcntl.F_SETFL, flags)
-        reached, status_mid, data = False, None, b""
+        reached, status_mid, status_forged, alive, data = False, None, None, False, b""
         with open(tmp / "err", "wb") as err:
             try:
                 run = subprocess.Popen(["bash", str(tmp / "tools" / "run_all_checks.sh")], cwd=tmp, env=env,
@@ -1234,7 +1420,9 @@ def run_blocked(lines: list, pinned: tuple, last: str) -> SimpleNamespace:
                 status_mid = (tmp / "status").read_bytes() if (tmp / "status").is_file() else None
                 if (tmp / "status").is_file():
                     with open(tmp / "status", "ab") as out:
-                        out.write(FOREIGN_TAIL)
+                        out.write(tail)
+                    status_forged = (tmp / "status").read_bytes()
+                    alive = run.poll() is None
             finally:
                 while True:
                     chunk = os.read(reader, 65536)
@@ -1250,6 +1438,7 @@ def run_blocked(lines: list, pinned: tuple, last: str) -> SimpleNamespace:
                     code = "timed out"
         return SimpleNamespace(
             reached=reached, code=code, tmp=str(tmp), status_mid=status_mid, leftover=leftover(tmp),
+            status_forged=status_forged, alive=alive,
             out=data[filled:].decode("utf-8", "replace"),
             err=(tmp / "err").read_bytes().decode("utf-8", "replace"),
             status=(tmp / "status").read_bytes() if (tmp / "status").is_file() else None)
@@ -1481,9 +1670,17 @@ def select_refusals(first: str, middle: str, claude_line: str) -> tuple:
          "nothing where it points",
          {"select": valid, "status_before": None, "kept": ("nowhere",), **swap(CREATE_STATUS, "nowhere")},
          exists, "none"),
+        ("a mode that cannot be set on the progress file after another process put its file at the status path, "
+         "which is kept",
+         {"select": valid, "status_before": None, **hook("create", FCHMOD_FAILS_AFTER_SWAP)}, uncreated, OTHER_RUN),
         ("an open of the progress file that fails, after which the empty status file is removed",
          {"select": valid, "status_before": None, "bash_env": EXEC_FAILS}, "it cannot open its progress file",
          "none"),
+        ("an open of the progress file that fails after another process put its file at the status path, which is "
+         "kept",
+         {"select": valid, "status_before": None, **swap(OPEN_PROGRESS, "other"),
+          "bash_env": EXEC_FAILS + swap(OPEN_PROGRESS, "other")["bash_env"]},
+         "it cannot open its progress file", OTHER_RUN),
         ("a first record that cannot be written to the progress file, SIGXFSZ ignored",
          {"select": valid, "status_before": None, "fsize": 0, "pipes": True, "xfsz": "ignore"},
          "it cannot write its progress file", "none"),
@@ -1547,10 +1744,11 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
     cases = 0
 
     def check(label, result, chosen, rcs=None, times=None, exit_code=3, never=(), notes=(), more_failed=(),
-              status=True, after=()):
+              status=True, after=(), kept_folder=False):
         rcs = rcs or {}
-        # No temporary file of the publish and no private folder is left, published or not.
-        if result.leftover:
+        # No record file of the publish and no private folder is left, published or not, unless
+        # the case keeps a folder that the run did not create, which it then checks itself.
+        if result.leftover and not kept_folder:
             failures.append(f"{label}: the run left {result.leftover!r} in its temporary folder")
         ordered = [line for line in run_lines if line in chosen]
         want = expected_calls(ordered)
@@ -1649,7 +1847,15 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
     # the publish comes only after the last line of the summary has been written.
     cases += 1
     label = "select mode whose standard output blocks during its summary, while another process writes at the status path"
-    blocked = run_blocked(lines, pinned, run_lines[-1])
+    blocked = run_blocked(lines, pinned, run_lines[-1], forged_record(run_lines, []))
+    # What another process wrote there is a whole record of a pass, which the consumer rule must not
+    # accept while the run is still going, and the run's own record after its exit must be accepted.
+    if not blocked.alive or consumer_accepts(None, blocked.status_forged, run_lines, []):
+        failures.append(f"{label}: while the run was going (alive {blocked.alive}), the consumer rule accepts "
+                        f"{blocked.status_forged!r:.300} at the status path, so it reads a pass before the exit")
+    if not consumer_accepts(blocked.code, blocked.status, run_lines, []):
+        failures.append(f"{label}: after the run exited {blocked.code}, the consumer rule does not accept "
+                        f"{blocked.status!r:.300}")
     if not blocked.reached:
         failures.append(f"{label}: the progress file never held the seen record of the last run line\n"
                         f"{(blocked.out + blocked.err)[-2000:]}")
@@ -1667,6 +1873,86 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
     check(label, result, [first, middle], exit_code=1, after=(unpublished,), status=False)
     if result.status is not None or not result.status_folder:
         failures.append(f"{label}: the status path holds {result.status!r:.300}, not the folder")
+
+    def private_folders(tmp: Path) -> dict:
+        """For each private folder left in tmp, the names and bytes of what it holds."""
+        return {p.name: {q.name: q.read_bytes() for q in p.iterdir()}
+                for p in tmp.iterdir() if p.name.startswith(".run_all_checks.")}
+
+    # The publish renames only the file that it wrote: another file renamed over the record file in
+    # the private folder between its write and the rename is never published, and stays.
+    cases += 1
+    label = "select mode where another file replaces the record file in the private folder just before the rename"
+    result = run_select(lines, pinned, f"{first}\n".encode(), inspect=private_folders, **hook("publish", SWAP_RECORD))
+    check(label, result, [first], exit_code=1, after=(unpublished,), status=False, kept_folder=True)
+    if result.status != b"":
+        failures.append(f"{label}: the status path holds {result.status!r:.300}, not the empty file, so a file "
+                        "that the run did not write was published")
+    held = list((result.inspected or {}).values())
+    if result.leftover != result.leftover[:1] or held != [{"record": OTHER_RUN}]:
+        failures.append(f"{label}: the run left {result.inspected!r:.300}, not 1 private folder that holds only the "
+                        "other file, kept")
+    if consumer_accepts(result.code, result.status, run_lines, [first]):
+        failures.append(f"{label}: the consumer rule accepts what the run left")
+
+    # The publish writes only in the private folder that the run created: a folder put in its place
+    # is not written in, and stays.
+    cases += 1
+    label = "select mode where another folder replaces the private folder just before the publish"
+    result = run_select(lines, pinned, f"{first}\n".encode(), bash_env=MOVE_BEFORE_PUBLISH, files={"move.py": MOVE_PY},
+                        inspect=private_folders)
+    check(label, result, [first], exit_code=1, after=(unpublished,), status=False, kept_folder=True)
+    if result.status != b"":
+        failures.append(f"{label}: the status path holds {result.status!r:.300}, not the empty file")
+    if list((result.inspected or {}).values()) != [{}]:
+        failures.append(f"{label}: the private folders left are {result.inspected!r:.300}, not the other folder, "
+                        "empty")
+
+    # The record file has a short fixed name in the private folder, so a status path whose last part
+    # is as long as the file system allows publishes as any other.
+    cases += 1
+    longest = os.pathconf(tempfile.gettempdir(), "PC_NAME_MAX")
+    label = f"select mode with a status path whose last part has {longest} bytes, the longest that a name can have"
+    result = run_select(lines, pinned, f"{first}\n".encode(), setting={"RUN_ALL_CHECKS_STATUS": "{tmp}/" + "s" * longest},
+                        kept=("s" * longest,))
+    check(label, result, [first], status=False)
+    failures.extend(f"{label}: {problem}" for problem in
+                    status_problems(result.kept["s" * longest][1], run_lines, [first], {}, 3))
+
+    # The create prints its result as bytes within its cleanup, so a status folder whose name is not
+    # UTF-8, under a locale in which python3 -I writes its standard output strictly, still runs.
+    label = "select mode with a status path in a folder whose name is not UTF-8, under a strict UTF-8 locale"
+    strict = strict_locale()
+    if strict is None:
+        SKIPS.append((label, NO_STRICT_LOCALE))
+    else:
+        cases += 1
+        odd = os.fsdecode(b"\xff-folder")
+        result = run_select(lines, pinned, f"{first}\n".encode(), folders=(odd,), extra={"LC_ALL": strict},
+                            setting={"RUN_ALL_CHECKS_STATUS": "{tmp}/" + odd + "/status"}, kept=(f"{odd}/status",),
+                            inspect=lambda tmp: sorted(p.name for p in (tmp / odd).iterdir()))
+        check(label, result, [first], status=False)
+        failures.extend(f"{label}: {problem}" for problem in
+                        status_problems(result.kept[f"{odd}/status"][1], run_lines, [first], {}, 3))
+        if result.inspected != ["status"]:
+            failures.append(f"{label}: the folder of the status path holds {result.inspected!r}, not only the status "
+                            "file")
+
+    # A run that does not publish leaves at the status path what another process wrote there, here a
+    # whole record of a pass; the consumer rule does not accept it, since the run did not exit 3.
+    cases += 1
+    label = ("select mode whose summary cannot be written, after a stub wrote a whole record of a pass at the "
+             "status path")
+    forged = forged_record(run_lines, [first])
+    result = run_select(lines, pinned, f"{first}\n".encode(), stdout_closed=True, sigpipe="ignore",
+                        break_spec=(stub_name(first)[0], "add", forged.hex()))
+    if result.code != 1 or result.status != forged or result.leftover:
+        failures.append(f"{label}: the script exits {result.code} with the status path holding "
+                        f"{(result.status or b'')[-100:]!r} and leaves {result.leftover!r}, not 1 with the other "
+                        "process's record there and nothing left")
+    if consumer_accepts(result.code, result.status, run_lines, [first]):
+        failures.append(f"{label}: the consumer rule accepts the other process's record after a run that exited "
+                        f"{result.code}")
 
     cases += 1
     label = "select mode under a umask that removes every permission"
@@ -1728,7 +2014,7 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
     for how, kwargs in (
             ("the file size limit cuts the published record short",
              {"clock": ("1000.000000\n0\n", "1001.000000\n0\n"), "fsize": len(full) + len(b"exit\t3") - 3}),
-            ("the mode of the temporary file of the publish cannot be set",
+            ("the mode of the record file of the publish cannot be set",
              {"bash_env": FCHMOD_FAILS.replace("WHICH", "publish")})):
         cases += 1
         label = f"select mode where {how}"
@@ -2097,15 +2383,16 @@ def reading(failures: list) -> int:
 
 def report(failures: list, skips: list, summary, ran: bool, shown: bool) -> tuple:
     """The lines that main prints, in order, and its exit status. A SKIP line for each case of skips
-    that did not run, with its reason, comes first only when the test fails, when summary is None,
-    as when an error ends the test, or when shown, which the argument --skips gives; then a FAIL line
-    for each failure. With no failure, the summary line follows, of the form that it had on main, and
-    the status is 0, unless the line has another form or no select-mode case ran (ran false). So
-    where a case cannot run, as the default ACL case where setfacl is missing, a test that passes
-    prints exactly what it printed on main, and the run without select mode, which prints this
-    test's output through its last run line, prints what it printed on main."""
+    that did not run, with its reason, comes first only when shown, which the argument --skips
+    gives; then a FAIL line for each failure, as on main. With no failure, the summary line follows,
+    of the form that it had on main, and the status is 0, unless the line has another form or the
+    select-mode phase did not hold (ran false). So where a case cannot run, as the default ACL case
+    where setfacl is missing or every select-mode case where bash has no {var} redirections, the
+    test prints exactly the lines that it printed on main for the same failures, or for a pass, and
+    the run without select mode, which prints this test's output through its last run line, prints
+    what it printed on main."""
     bad = bool(failures) or summary is None or not MAIN_SUMMARY.fullmatch(summary) or not ran
-    printed = [f"SKIP: {label}: {reason}" for label, reason in skips] if bad or shown else []
+    printed = [f"SKIP: {label}: {reason}" for label, reason in skips] if shown else []
     printed += [f"FAIL: {failure}" for failure in failures]
     if failures or summary is None:
         return printed, 1
@@ -2132,18 +2419,36 @@ def output_cases(failures: list) -> int:
         except Exception as error:  # a launch failure that escapes is the failure this case looks for
             unstarted = f"an error, {type(error).__name__}: {error}"
         no_proc = proc_skip(proc=os.path.join(name, "proc"))
+        # A bash that has no {var} redirections, as bash 3.2: it runs exec {fd}>/dev/null as the
+        # command {fd}, which is not found, and exits 127.
+        old = Path(name) / "bash"
+        old.write_text("#!/bin/sh\necho \"bash: line 1: exec: {fd}: not found\" >&2\nexit 127\n", encoding="utf-8")
+        old.chmod(0o755)
+        no_select = select_skip(bash=str(old))
+    # On such a host the select-mode phase runs no case, notes the skip and holds, so the test passes
+    # as on main; on a host that can run the cases, a phase that runs none does not hold.
+    phase_failures, phase_skips, behaved = [], [], []
+    held = select_phase([], phase_failures, None, no_select, phase_skips, behave=lambda *args: behaved.append(1))
+    if not held or phase_failures or behaved or phase_skips != [(SELECT_LABEL, no_select)]:
+        failures.append(f"this test's output where bash has no {{var}} redirections: the select-mode phase holds "
+                        f"{held}, runs {len(behaved)} times and notes {phase_skips!r}, not holding with only the skip")
+    if select_phase([], phase_failures, None, None, [], behave=lambda *args: 0):
+        failures.append("this test's output: a select-mode phase that runs no case holds where select mode can run")
     reasons = (("where setfacl is missing", ACL_LABEL, default_acl_skip(which=lambda command: None), NO_SETFACL),
                ("where setfacl cannot be started", ACL_LABEL, unstarted, SETFACL_UNSTARTED + ": "),
-               ("where /proc is missing", "a case that reads /proc", no_proc, NO_PROC))
+               ("where /proc is missing", "a case that reads /proc", no_proc, NO_PROC),
+               ("where bash has no {var} redirections", SELECT_LABEL, no_select, NO_SELECT_HOST + ": bash fails "))
     for where, label, reason, expected in reasons:
         # The launch failure is named by its class, which the host decides, as FileNotFoundError.
-        if not (reason == expected or expected.endswith(": ") and str(reason).startswith(expected)):
+        if not (reason == expected or expected.endswith(" ") and str(reason).startswith(expected)):
             failures.append(f"this test's output {where}: the skip reason is {reason!r}, not {expected!r}")
         skipped = f"SKIP: {label}: {reason}"
         for what, given, wanted in (
                 ("a pass, which prints only the summary line, as on main", ([], summary, True, False), ([summary], 0)),
                 ("a pass with --skips", ([], summary, True, True), ([skipped, summary], 0)),
-                ("a failure", (["a case"], summary, True, False), ([skipped, "FAIL: a case"], 1))):
+                ("a failure, which prints only the FAIL line, as on main", (["a case"], summary, True, False),
+                 (["FAIL: a case"], 1)),
+                ("a failure with --skips", (["a case"], summary, True, True), ([skipped, "FAIL: a case"], 1))):
             got = report(given[0], [(label, reason)], *given[1:])
             if got != wanted:
                 failures.append(f"this test's output {where}, for {what}: report gives {got!r}, not {wanted!r}")
@@ -2161,8 +2466,8 @@ def main() -> int:
         count, steps, lines = coverage(failures)
         pinned = read_pin(failures)
         cases = behaviour(lines, failures, pinned) if pinned is not None else 0
-        selects = select_behaviour(lines, failures, pinned) if pinned is not None else 0
-        ran = bool(selects) and bool(output_cases(failures))
+        held = select_phase(lines, failures, pinned, select_skip(), SKIPS) if pinned is not None else False
+        ran = held and bool(output_cases(failures))
         # The line has the form of the line of this test on main, since the run without select mode
         # prints it through its last run line, so it counts no select-mode case.
         summary = (f"OK: {count} workflows, {steps} run steps, {len(lines)} command lines in "
@@ -2171,7 +2476,7 @@ def main() -> int:
         # The cases that did not run, and the failures found so far, print also when an error ends the
         # test, so none is lost.
         if summary is None:
-            for line in report(failures, SKIPS, None, ran, True)[0]:
+            for line in report(failures, SKIPS, None, ran, shown)[0]:
                 print(line, flush=True)
     printed, code = report(failures, SKIPS, summary, ran, shown)
     for line in printed:

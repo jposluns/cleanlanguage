@@ -82,23 +82,47 @@
 #
 # The publish. The script prints its summary, and only once the last line of
 # it has been written does python3 -I publish the status record, in 1 atomic
-# step: it reads the progress file through the script's descriptor, writes its
-# records and then "exit CODE", the exit status of the script, to a new
-# temporary file in the folder of the status path, created exclusively, sets
-# the mode 600 on that file, whatever the umask and whatever a default ACL of
-# the folder gave it (on a file with an ACL, that mode also sets the ACL mask to
-# grant nothing), calls fsync on it and renames it over the status path. So
-# whatever another process wrote at the status path during the run, the file
-# published there holds exactly the records of the run, and a reader of the
-# path finds either what was there before the rename or the whole record. A
-# publish that fails at any step, as when another process put a folder at the
-# status path, removes its temporary file and leaves the status path as it
-# was. The script removes the private folder at its end, whether it published
-# or not. A consumer reads only the status path: a file there that is empty,
-# that ends in no line feed or whose last record is not "exit 3" is no pass. A
-# run killed before the publish, as by a closed standard output while it
-# prints its summary, leaves the empty file at the status path, and its
-# private folder.
+# step: it reads the progress file through the script's descriptor, opens the
+# private folder and checks by its descriptor that it is the folder that the
+# run created (the same device and inode), writes the records and then "exit
+# CODE", the exit status of the script, to the file record, which it creates
+# exclusively in that folder through the folder's descriptor, sets the mode 600
+# on that file, whatever the umask and whatever a default ACL of the folder
+# gave it (on a file with an ACL, that mode also sets the ACL mask to grant
+# nothing), calls fsync on it, checks through the folder's descriptor that the
+# name record still names the file it wrote (the same device and inode as its
+# open descriptor), and renames it, through the descriptors of the 2 folders,
+# over the status path. The private folder has the mode 700, so no other user
+# can replace an entry in it, and it is in the folder of the status path, so
+# the rename stays on 1 file system; the name record is short and fixed, so a
+# status path whose last part is as long as the file system allows publishes
+# as any other. When either check fails, the publish fails closed: it renames
+# nothing and leaves in place what it did not create. So whatever another
+# process wrote at the status path during the run, the file published there is
+# the file that the run wrote and holds exactly the records of the run, and a
+# reader of the path finds either what was there before the rename or the
+# whole record. A publish that fails at any step, as when another process put a
+# folder at the status path, removes its record file, when the name still
+# names it, and leaves the status path as it was. The script removes the
+# private folder at its end, whether it published or not, unless the publish
+# found another folder in its place, which it keeps.
+#
+# The consumer rule. A consumer starts the script, waits for it to exit, and
+# accepts a pass only when the script exited with status 3 and the file at the
+# status path, read after that exit, holds exactly the record of the selection
+# it asked for: "mode select-v1", a "seen" record for each run line in order, a
+# "result" record with exit status 0 for each selected line, no "never-run"
+# record, and last "exit 3". Anything else is no pass, and so is anything read
+# at the status path before the script exits: the empty file, or whatever
+# another process wrote there. A run that does not publish, as when a record or
+# a line of its summary cannot be written or the publish fails, exits 1 and
+# leaves at the status path whatever is there, the empty file or what another
+# process wrote there, even a record that ends in "exit 3"; under this rule
+# that is no pass, since the exit status is not 3. A run killed before the
+# publish, as by a closed standard output while it prints its summary, leaves
+# the empty file at the status path, and its private folder, and a run killed
+# after the rename leaves a record whose script did not exit 3; under this rule
+# neither is a pass.
 #
 # The script ignores SIGXFSZ only while it writes a record, so that a file size
 # limit makes that write fail rather than end the script, and every command
@@ -149,11 +173,15 @@
 # the empty status file binds only runs of this script: a process that removes
 # it lets a second run take the path, and then the run that publishes last
 # gives the record. A process that can write in the folder of the status path
-# can still replace the published file after the run, or the temporary file in
-# the moment between its create and the rename, and a process of the same user
-# can reach the progress file. Select mode needs a bash with {var}
-# redirections, bash 4.1 or later. That an open for reading that is told not to
-# wait returns at once on a FIFO holds on Linux.
+# can still replace the published file after the run, so a consumer that needs
+# the record to be the script's uses a status folder that no other user can
+# write in. A process of the same user, or root, can reach the private folder
+# and the progress file, as it can reach any file of that user, and can replace
+# the record file in the moment between the last check and the rename. Select
+# mode needs a bash with {var} redirections, bash 4.1 or later, and a python3
+# whose os.open, os.stat, os.unlink and os.rename take a folder descriptor.
+# That an open for reading that is told not to wait returns at once on a FIFO
+# holds on Linux.
 set -uo pipefail
 
 if [ -n "${RUN_ALL_CHECKS_SELECT+x}" ] || [ -n "${RUN_ALL_CHECKS_STATUS+x}" ]; then
@@ -162,7 +190,7 @@ if [ -n "${RUN_ALL_CHECKS_SELECT+x}" ] || [ -n "${RUN_ALL_CHECKS_STATUS+x}" ]; t
   unset -v select_file select_status select_fd select_broken select_roster \
     select_chosen select_ran select_text select_name select_entry select_rc \
     select_seconds select_start_us select_start_s select_clock_us \
-    select_clock_s select_py select_made select_dir
+    select_clock_s select_py select_made select_dir select_dir_id
   unset -f select_refuse select_read select_setup select_enter select_record \
     select_clock select_run select_finish
   set -- select
@@ -175,20 +203,26 @@ if [ -n "${RUN_ALL_CHECKS_SELECT+x}" ] || [ -n "${RUN_ALL_CHECKS_STATUS+x}" ]; t
   # print the whole file and a full stop, or exit 1 when it cannot be opened or
   # read, 2 when it holds a NUL byte and 3 when it is not a regular file. create
   # PATH: create an empty file at PATH exclusively, never following a symbolic
-  # link or waiting, asking for the mode 600; then create a private folder of
-  # mode 700 in the folder of PATH and in it, exclusively, the file progress,
-  # of mode 600 whatever the umask or a default ACL gave it; print the device
-  # and inode of the empty file, a space and the private folder; exit 3 when
-  # PATH names a regular file or a symbolic link that names no file, 4 when it
-  # names anything else, and 1 when a create fails otherwise or the mode cannot
-  # be set, after removing the empty file, when PATH still names it, and the
-  # private folder. discard PATH ID FOLDER: remove PATH when it names the file
-  # ID, and remove the private folder FOLDER. drop FOLDER: remove the private
-  # folder FOLDER. publish FD FOLDER PATH RECORD: read the whole file of the
-  # descriptor FD from its start, write it and then RECORD to a new temporary
-  # file in the folder of PATH, created exclusively, set the mode 600 on it,
-  # call fsync on it and rename it over PATH; exit 1, after removing the
-  # temporary file, when any of these fails; remove FOLDER either way.
+  # link or waiting, asking for the mode 600; then create, under a umask of
+  # 077 whatever the umask that the script was given, a private folder of
+  # mode 700 in the folder of PATH, of this user, and in it, exclusively and
+  # through the folder's descriptor, the file progress, of mode 600 whatever
+  # the umask or a default ACL gave it; print the device and inode of the empty
+  # file, a space, the device and inode of the private folder, a space and the
+  # private folder, as bytes, within the same cleanup as the creates; exit 3
+  # when PATH names a regular file or a symbolic link that names no file, 4
+  # when it names anything else, and 1 when a create fails otherwise, the mode
+  # cannot be set or the print fails, after removing the empty file, when PATH
+  # still names it, and the private folder. discard PATH ID FOLDER: remove PATH
+  # when it names the file ID, and remove the private folder FOLDER. drop
+  # FOLDER: remove the private folder FOLDER. publish FD FOLDER FOLDERID PATH
+  # RECORD: read the whole file of the descriptor FD from its start; open
+  # FOLDER and check that it is the folder FOLDERID; write the file and then
+  # RECORD to the new file record in it, created exclusively through its
+  # descriptor; set the mode 600 on it and call fsync on it; check that the
+  # name record still names that file, and rename it over PATH; exit 1, after
+  # removing the record file when the name still names it, when any of these
+  # fails; remove FOLDER either way, unless it is not the folder FOLDERID.
   select_py='import os, stat, sys, tempfile
 act, arg = sys.argv[1], sys.argv[2]
 def ident(st):
@@ -242,21 +276,33 @@ elif act == "create":
             made = ident(os.fstat(fd))
         finally:
             os.close(fd)
-        folder = tempfile.mkdtemp(prefix=".run_all_checks.", dir=os.path.dirname(arg))
-        os.chmod(folder, 0o700)
-        fd = os.open(os.path.join(folder, "progress"),
-                     os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOCTTY | os.O_NOFOLLOW, 0o600)
+        mask = os.umask(0o077)
         try:
-            os.fchmod(fd, 0o600)
+            folder = tempfile.mkdtemp(prefix=".run_all_checks.", dir=os.path.dirname(arg))
         finally:
-            os.close(fd)
-    except OSError:
+            os.umask(mask)
+        home = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            st = os.fstat(home)
+            if st.st_uid != os.geteuid():
+                raise OSError("the private folder belongs to another user")
+            os.fchmod(home, 0o700)
+            fd = os.open("progress", os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOCTTY | os.O_NOFOLLOW, 0o600,
+                         dir_fd=home)
+            try:
+                os.fchmod(fd, 0o600)
+            finally:
+                os.close(fd)
+        finally:
+            os.close(home)
+        sys.stdout.buffer.write(os.fsencode("%s %s %s" % (made, ident(st), folder)))
+        sys.stdout.flush()
+    except Exception:
         if folder is not None:
             drop(folder)
         if made is not None and names(arg, made):
             remove(arg)
         sys.exit(1)
-    sys.stdout.write("%s %s" % (made, folder))
 elif act == "discard":
     if names(arg, sys.argv[3]):
         remove(arg)
@@ -264,8 +310,9 @@ elif act == "discard":
 elif act == "drop":
     drop(arg)
 elif act == "publish":
-    fd, folder, path, record = int(arg), sys.argv[3], sys.argv[4], os.fsencode(sys.argv[5])
-    name, code = None, 1
+    fd, folder, home_id, path = int(arg), sys.argv[3], sys.argv[4], sys.argv[5]
+    record = os.fsencode(sys.argv[6])
+    code, home, parent, out, mine, foreign = 1, None, None, None, None, False
     try:
         data = b""
         while True:
@@ -273,34 +320,46 @@ elif act == "publish":
             if not chunk:
                 break
             data += chunk
-        out, name = tempfile.mkstemp(prefix="." + os.path.basename(path) + ".", dir=os.path.dirname(path))
+        home = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        if ident(os.fstat(home)) != home_id:
+            foreign = True
+            raise OSError("the private folder is not the one that this run created")
+        parent = os.open(os.path.dirname(path), os.O_RDONLY | os.O_DIRECTORY)
+        out = os.open("record", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOCTTY | os.O_NOFOLLOW, 0o600,
+                      dir_fd=home)
+        mine = ident(os.fstat(out))
+        os.fchmod(out, 0o600)
+        view = memoryview(data + record)
+        while view:
+            done = os.write(out, view)
+            if done <= 0:
+                raise OSError("a write of the record file wrote nothing")
+            view = view[done:]
+        os.fsync(out)
+        if ident(os.stat("record", dir_fd=home, follow_symlinks=False)) != mine:
+            raise OSError("the record file was replaced before the rename")
+        os.rename("record", os.path.basename(path), src_dir_fd=home, dst_dir_fd=parent)
+        mine, code = None, 0
         try:
-            os.fchmod(out, 0o600)
-            view = memoryview(data + record)
-            while view:
-                done = os.write(out, view)
-                if done <= 0:
-                    raise OSError("a write of the temporary file wrote nothing")
-                view = view[done:]
-            os.fsync(out)
-        finally:
-            os.close(out)
-        os.rename(name, path)
-        name, code = None, 0
-        try:
-            parent = os.open(os.path.dirname(path), os.O_RDONLY | os.O_DIRECTORY)
-            try:
-                os.fsync(parent)
-            finally:
-                os.close(parent)
+            os.fsync(parent)
         except OSError:
             pass
     except OSError:
         pass
     finally:
-        if name is not None:
-            remove(name)
-        drop(folder)
+        if out is not None:
+            os.close(out)
+        if home is not None:
+            try:
+                if mine is not None and ident(os.stat("record", dir_fd=home, follow_symlinks=False)) == mine:
+                    os.unlink("record", dir_fd=home)
+            except OSError:
+                pass
+            os.close(home)
+        if parent is not None:
+            os.close(parent)
+        if not foreign:
+            drop(folder)
     sys.exit(code)
 else:
     sys.exit(1)
@@ -449,6 +508,8 @@ else:
       *) select_refuse "it cannot create the status file and its progress file"; return 1 ;;
     esac
     select_made=${made%% *}
+    made=${made#* }
+    select_dir_id=${made%% *}
     select_dir=${made#* }
     if ! { exec {select_fd}<> "$select_dir/progress"; } 2>/dev/null; then
       python3 -I -c "$select_py" discard "$select_status" "$select_made" "$select_dir" 2>/dev/null
@@ -567,7 +628,7 @@ else:
     if [ "$select_broken" -ne 0 ] || [ "$printed" -eq 0 ]; then
       code=1
       python3 -I -c "$select_py" drop "$select_dir" 2>/dev/null
-    elif ! python3 -I -c "$select_py" publish "$select_fd" "$select_dir" "$select_status" \
+    elif ! python3 -I -c "$select_py" publish "$select_fd" "$select_dir" "$select_dir_id" "$select_status" \
         "exit"$'\t'"$code"$'\n' 2>/dev/null; then
       printf '==> the status record could not be published\n'
       code=1
