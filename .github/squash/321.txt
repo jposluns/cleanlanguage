@@ -4,8 +4,10 @@ Bumps the skill to version 1.0.16, its first release since #318 moved
 the skill and the site to the Apache License 2.0, and replaces the
 generated release notes with a notes file kept in the repository. This
 tree names 2026-12-05, the UTC day the bump was prepared, as the
-Released date; before the tag, the date is re-stamped to the UTC day
-the tag is pushed (see the last paragraph).
+Released date. The release workflow requires the Released date to name
+the UTC day of publication, so a tag pushed on 2026-12-05 (UTC) needs
+no re-stamp, and a tag pushed on a later UTC day needs one first (see
+the last paragraph).
 
 - Version and date. SKILL.md names version 1.0.16 with the Released
   date 2026-12-05. Both plugin manifests name 1.0.16, so the plugin
@@ -21,34 +23,58 @@ the tag is pushed (see the last paragraph).
   at v1.0.16, and restamps the 3 pages it regenerates (install, verify
   and instructions). While release.json holds the placeholder, the
   verify page shows no checksum and says that the checksum for version
-  1.0.16 appears there once that version is published. The
-  post-release flip sets the published checksum.
+  1.0.16 appears there once that version is published. The checksum
+  appears on the page only after the post-release flip, a separate
+  site update made after the release, sets it and that update is
+  deployed.
 - Generated files. tools/check-portable-text-sync.sh --update records
   the new skill-source hash, and tools/generate-sitemap.py --write
   moves the lastmod of the 3 restamped pages.
 - Release notes. .github/workflows/release-skill.yml created each
   release with --generate-notes, which lists the title of every pull
-  request merged since the previous release. Public release notes are
-  now high level only: which guides a release adds or updates, and for
-  which versions of related tools. The create call now passes
-  release-notes/<version>.md with --notes-file, and
-  release-notes/1.0.16.md holds the 2 notes of this release. The
-  validate step, the first step after the checkout, refuses a notes
-  file that is missing, holds nothing or only white space, or is not a
-  regular file, such as a folder or a symbolic link, so a run without
-  notes stops before it pushes or moves a tag or creates a release.
-  The check reads whether the file has text, not what the text says;
-  the notes are reviewed with the version bump.
+  request merged since the previous release. The public notes of a
+  release are now a short, high-level summary for readers, kept as
+  release-notes/<version>.md, in place of that list. The create call
+  passes that file with --notes-file, and release-notes/1.0.16.md holds
+  the 2 notes of this release: the skill and the 4 guides were updated,
+  and the release is under the Apache License 2.0. A diff of
+  cleanlanguage/skills/cleanlanguage/ from v1.0.15, run on the
+  repository, lists SKILL.md and the 4 guides (anti-patterns, context
+  modes, examples and QA checklist) as changed, 5 files with 12
+  insertions and 12 deletions, so the first note is true.
+- Notes check. The publish step checks the notes only where it would
+  publish: after its published-release branch, which ends every run on
+  a release that is already published, and before it pushes or moves a
+  tag or creates a release. A dispatch at the tag of a published
+  release therefore verifies it with or without a notes file. The new
+  tools/release-notes-text.py refuses a notes file that is missing, is
+  not a regular file, lies behind a symbolic link (the release-notes
+  folder included), is not UTF-8, or holds no letter or digit once HTML
+  comments, HTML tags, Markdown images, link targets and link reference
+  definitions are removed and character references are decoded. So
+  white space of any kind, a non-breaking space among them, format
+  characters such as a zero-width space, HTML comments and markup with
+  no words are refused. The check reads whether a reader sees a word,
+  not what the words say; the notes are reviewed with the version bump.
 - Tests. In tools/test-release-skill-workflow.py the create row of
   CALL_FORMS names --notes-file release-notes/<VERSION>.md, and every
-  step run has a notes file for its fixture version. New cases: the
-  validate step refuses each of 6 forms (missing, empty, white space
-  alone, a folder, a link to a file with notes and a link to nothing)
-  with no gh call and no VERSION written; a witness replaces the check
-  with a no-op and shows that every form then passes, so the case
-  fails without the check; a file with text passes; the notes of
-  another version do not count; and the create call passes the notes
-  file of its version, whose text the fake gh reads.
+  step run has the notes checker and a notes file for its fixture
+  version. New cases: the publish step refuses each of 15 forms of
+  notes with no tag operation, no release creation and no change to the
+  fake state, each form checked right after its own run; a witness
+  replaces the check with a no-op and shows that every form then
+  publishes; a second witness adds a tag write before the check for the
+  folder form only, which is not the last form, and shows that the case
+  sees it there and nowhere else; 8 texts with words are published as
+  the notes, and the notes of another version do not count; a chained
+  run of the validate, determine, package and publish steps verifies a
+  published release with no notes file, on a dispatch at the tag and on
+  a tag push; and NotesTextTest runs the checker on its own. With the
+  old white-space-only test in place of the checker, the refusal case
+  failed for 9 of its 15 forms; with the notes check back in the
+  validate step, the chained verification case failed on both events;
+  and with the case helper back to running every form before the checks
+  read the state, the second witness failed.
 - README and HANDOFF. README.md called the releases page the full
   changelog, which high-level notes no longer make it. It now calls
   the page the release history and says where the notes are kept, and
@@ -58,15 +84,13 @@ the tag is pushed (see the last paragraph).
   Those changes are in place and this bump needs no further change to
   them, and no page states anything about release notes.
 
-After this merges, and before the tag, the Released date is re-stamped
-to the UTC day the v1.0.16 tag is pushed. A re-stamp commit on main
-sets that day in SKILL.md and in the 11k and 8k texts and re-runs
-tools/build-portable-text.py, tools/set-release-links.py with that
---date, tools/check-portable-text-sync.sh --update and
+If the v1.0.16 tag is pushed on a UTC day after 2026-12-05, a re-stamp
+commit on main first sets that day in SKILL.md and in the 11k and 8k
+texts and re-runs tools/build-portable-text.py,
+tools/set-release-links.py with that --date,
+tools/check-portable-text-sync.sh --update and
 tools/generate-sitemap.py --write, and the tag is pushed on that commit
 on the same UTC day. Run on this tree with a stand-in day, the re-stamp
 moved the modified date of 1 page, the instructions page, which embeds
 the full text with its Released line, and that page's lastmod in
-site/sitemap.xml, and no other page. The release workflow requires the
-Released date to equal the UTC day it publishes on, so it refuses a
-tag on a tree that was not re-stamped.
+site/sitemap.xml, and no other page.

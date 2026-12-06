@@ -89,19 +89,6 @@ jobs:
             echo "If it is, do not change the Version line: this workflow never republishes a published release. See the description of the force input of this workflow." >&2
             exit 1
           fi
-          # The public release notes are the file release-notes/<version>.md,
-          # kept in the repository and reviewed with the version bump. The
-          # publish step passes it to the create call with --notes-file, so
-          # no generated list of pull request titles reaches the release. A
-          # missing file, a file that holds only white space or nothing, and a
-          # path that is not a regular file stop the run here, before this
-          # run pushes or moves a tag or creates a release.
-          notes="release-notes/${version}.md"
-          if [ -L "${notes}" ] || [ ! -f "${notes}" ] || ! grep -q '[^[:space:]]' "${notes}"; then
-            echo "The release notes file ${notes} for ${RELEASE_TAG} is missing, empty or not a regular file." >&2
-            echo "Commit the high-level notes for version ${version} as ${notes}, then release again. No release was created." >&2
-            exit 1
-          fi
           # The orchestrator flips the site to name this version after the release,
           # reading main's SKILL.md as authoritative. Require the version bump to
           # be on main ALREADY (main at or ahead of this version), so a release
@@ -525,6 +512,24 @@ jobs:
               published_release_remedy
               exit 1
             fi
+          fi
+          # Only a release that is not yet published reaches this point, so
+          # the notes are required only where this run would publish: a
+          # dispatch at the tag that verifies a published release needs no
+          # notes file. The public release notes are the file
+          # release-notes/<version>.md, kept in the repository and reviewed
+          # with the version bump; the create call passes it with
+          # --notes-file, so no generated list of pull request titles reaches
+          # the release. The release notes checker refuses a file that is
+          # missing, is not a regular file, lies behind a symbolic link or has
+          # no text a reader would see (white space of any kind, HTML comments
+          # and markup alone), before this run pushes or moves a tag or
+          # creates a release.
+          notes="release-notes/${VERSION}.md"
+          if ! python3 -I tools/release-notes-text.py "${notes}"; then
+            echo "Refusing to publish ${RELEASE_TAG}: the release notes file ${notes} is missing, is not a regular file, or has no text a reader would see (see the reason above). No release was created." >&2
+            echo "To recover, land a commit on main that adds the high-level notes for version ${VERSION} as ${notes}. The tag ${RELEASE_TAG} may already be on origin: a tag push started this run, or an earlier run pushed it. If it is not, release again. If it is, delete the remote tag (git push origin --delete refs/tags/${RELEASE_TAG}) and release again, or dispatch this workflow from main with tag ${RELEASE_TAG} and the force input, which with no published release only moves the unpublished tag to the new commit." >&2
+            exit 1
           fi
           if [ "${release_exists}" -eq 0 ] && [ "${RELEASE_DATED}" = "1" ]; then
             # Item 26: an early window check, before any tag operation, so a

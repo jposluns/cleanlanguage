@@ -77,13 +77,19 @@ caught; the behavioural cases are the guard that does not depend on wording.
 
 The public release notes are the committed file ``release-notes/<version>.md``,
 which the create call passes with ``--notes-file``; the workflow never asks
-GitHub to generate notes. The validate step refuses a notes file that is
-missing, holds nothing or only white space, or is not a regular file, before
-any tag operation or release creation. ValidateStepTest pins that refusal for
-each of those forms, and a witness case shows that every one of them passes
-the step once the check is replaced by a no-op. Residual: the step checks that
-the file has text, not what the text says; its content is reviewed with the
-version bump.
+GitHub to generate notes. The publish step requires the notes only where it
+would publish: after its published-release branch, which ends every run on a
+published release, and before any tag operation or release creation, it runs
+the release notes checker, ``tools/release-notes-text.py``, which refuses a
+file that is missing, is not a regular file, lies behind a symbolic link, is
+not UTF-8 or has no text a reader would see. NotesStepTest pins that refusal
+for each form in NOTES_REFUSED, checking each run before the next one starts;
+a witness case shows that every form passes the step once the check is
+replaced by a no-op, and another shows that a change of state in one form
+that is not the last is seen. ChainedRunTest shows that a dispatch at the tag
+of a published release verifies it with no notes file, and NotesTextTest pins
+the checker on its own. Residual: the checker reads whether a reader sees a
+word, not what the text says; its content is reviewed with the version bump.
 
 They run offline: nothing reaches GitHub or any network.
 """
@@ -110,6 +116,7 @@ REPO = Path(__file__).resolve().parent.parent
 WORKFLOW = REPO / ".github" / "workflows" / "release-skill.yml"
 EXTRACTOR = REPO / "tools" / "skill-release-date.py"
 CLIENT = REPO / "tools" / "skill-release-date-client.py"
+NOTES_CHECKER = REPO / "tools" / "release-notes-text.py"
 
 # Row 89: the extractor file name. Each caller reaches the extractor only
 # through tools/skill-release-date-client.py, whose name does not contain
@@ -187,9 +194,20 @@ OTHER_COMMIT = "d" * 40
 # The release notes of the fixture release, kept as release-notes/1.0.15.md
 # in the working directory of every step run.
 NOTES_TEXT = "- Updated the skill.\n"
-# The refusal line of the validate step for a release notes file that is
-# missing, empty or not a regular file, with the fixture version and tag.
-NOTES_REFUSAL = "The release notes file release-notes/1.0.15.md for v1.0.15 is missing, empty or not a regular file."
+# The refusal line of the publish step for a release notes file that the
+# release notes checker refuses, with the fixture version and tag.
+NOTES_REFUSAL = ("Refusing to publish v1.0.15: the release notes file release-notes/1.0.15.md is missing, is not"
+                 " a regular file, or has no text a reader would see (see the reason above). No release was"
+                 " created.")
+# The recovery line that follows it.
+NOTES_RECOVERY = ("To recover, land a commit on main that adds the high-level notes for version 1.0.15 as"
+                  " release-notes/1.0.15.md. The tag v1.0.15 may already be on origin: a tag push started this"
+                  " run, or an earlier run pushed it. If it is not, release again. If it is, delete the remote"
+                  " tag (git push origin --delete refs/tags/v1.0.15) and release again, or dispatch this"
+                  " workflow from main with tag v1.0.15 and the force input, which with no published release"
+                  " only moves the unpublished tag to the new commit.")
+# The prefix of every reason the release notes checker prints.
+NOTES_REASON = "release-notes-text: "
 
 # The variables the runner itself sets for every step, which a step may read
 # without declaring them.
@@ -743,7 +761,7 @@ if ROW == "create":
     # can read the notes the release was created with.
     notes = ARGS[ARGS.index("--notes-file") + 1]
     if os.path.isfile(notes):
-        with open(notes, encoding="utf-8") as source, open(os.path.join(STATE, "notes"), "w", encoding="utf-8") as kept:
+        with open(notes, "rb") as source, open(os.path.join(STATE, "notes"), "wb") as kept:
             kept.write(source.read())
 sys.exit(0)
 """
@@ -849,6 +867,7 @@ class WorkflowStepTest(unittest.TestCase):
             path.mkdir(parents=True)
         shutil.copy2(EXTRACTOR, self.work / "tools" / "skill-release-date.py")
         shutil.copy2(CLIENT, self.work / "tools" / "skill-release-date-client.py")
+        shutil.copy2(NOTES_CHECKER, self.work / "tools" / "release-notes-text.py")
         for name, body in (("gh", FAKE_GH), (VCS, FAKE_VCS), ("date", FAKE_DATE)):
             self.write_exec(self.bin / name, body)
         self.write_exec(self.work / "tools" / "release-package.sh", FAKE_PACKAGER)
@@ -2088,14 +2107,19 @@ TAG_PUSH_CHECK = (
     "fi",
 )
 
-# The release notes check of the validate step, each line stripped of its
+# The release notes check of the publish step, each line stripped of its
 # indentation, which the witness of the notes case replaces with :.
 NOTES_CHECK = (
-    "if [ -L \"${notes}\" ] || [ ! -f \"${notes}\" ] || ! grep -q '[^[:space:]]' \"${notes}\"; then",
-    "echo \"The release notes file ${notes} for ${RELEASE_TAG} is missing, empty or not a regular file.\" >"
+    "if ! python3 -I tools/release-notes-text.py \"${notes}\"; then",
+    "echo \"Refusing to publish ${RELEASE_TAG}: the release notes file ${notes} is missing, is not a regular"
+    " file, or has no text a reader would see (see the reason above). No release was created.\" >"
     + chr(38) + "2",
-    "echo \"Commit the high-level notes for version ${version} as ${notes}, then release again. No release was"
-    " created.\" >" + chr(38) + "2",
+    "echo \"To recover, land a commit on main that adds the high-level notes for version ${VERSION} as"
+    " ${notes}. The tag ${RELEASE_TAG} may already be on origin: a tag push started this run, or an earlier"
+    " run pushed it. If it is not, release again. If it is, delete the remote tag (git push origin --delete"
+    " refs/tags/${RELEASE_TAG}) and release again, or dispatch this workflow from main with tag"
+    " ${RELEASE_TAG} and the force input, which with no published release only moves the unpublished tag to"
+    " the new commit.\" >" + chr(38) + "2",
     "exit 1",
     "fi",
 )
@@ -2994,93 +3018,241 @@ class ValidateStepTest(WorkflowStepTest):
         self.assertIn("main names version 1.0.14, older than the release 1.0.15.", err)
         self.assertEqual([row_of_call(c) for c in self.calls() if c[0] == VCS], ["fetch", "show"], self.calls())
 
-    # The release notes files the validate step refuses, each made by a
-    # function of the case and the path of the notes file: none, an empty
-    # file, a file of white space alone, a folder, a symbolic link to a file
-    # with notes, and a symbolic link that leads nowhere.
+
+# The contents of a release notes file that the release notes checker
+# refuses, each as its bytes: nothing, white space of each kind, format
+# characters, HTML comments, markup and Markdown that show no word,
+# character references that show white space, and bytes that are not UTF-8.
+NOTES_REFUSED_TEXTS = (
+    ("empty", b""),
+    ("white space alone", b" \n\t\n\n"),
+    ("Unicode white space alone", "\u00a0\u2003\u3000\n\u00a0\n".encode("utf-8")),
+    ("format characters alone", "\ufeff\u200b\u2060\n".encode("utf-8")),
+    ("an HTML comment alone", b"<!-- - Updated the skill. -->\n"),
+    ("an unclosed HTML comment", b"<!-- - Updated the skill.\n"),
+    ("markup with no words", b"<p></p>\n<br>\n---\n- \n#\n> *\n"),
+    ("character references of white space", b"&nbsp;&#8203;&#xA0;\n"),
+    ("links and images with no words",
+     b"[](https://example.com/notes)\n![](https://example.com/a.png)\n[a]: https://example.com/notes\n"),
+    ("not UTF-8", b"\xff\xfe- Updated the skill.\n"),
+)
+
+# The contents that the checker accepts, each a word a reader sees.
+NOTES_ACCEPTED_TEXTS = (
+    ("a line of notes", NOTES_TEXT),
+    ("notes after a comment", "<!-- draft -->\n- Fixed 2 links.\n"),
+    ("words in another script", "- Mise \u00e0 jour du guide.\n"),
+    ("a version number alone", "1.0.16\n"),
+    ("the text of a link", "[the guide](https://example.com/guide)\n"),
+    ("text after a byte order mark", "\ufeff- Updated the skill.\n"),
+    ("text inside markup", "<p>Updated</p>\n"),
+    ("a character reference of a letter", "&#65;\n"),
+)
+
+
+def write_notes_bytes(data: bytes):
+    return lambda case: case.notes_path().write_bytes(data)
+
+
+def notes_in_a_linked_folder(case):
+    other = case.work / "other-notes"
+    other.mkdir()
+    (other / "1.0.15.md").write_text(NOTES_TEXT, encoding="utf-8")
+    folder = case.work / "release-notes"
+    folder.rmdir()
+    folder.symlink_to("other-notes")
+
+
+def notes_through_a_link(case):
+    (case.work / "release-notes" / "elsewhere.md").write_text(NOTES_TEXT, encoding="utf-8")
+    case.notes_path().symlink_to("elsewhere.md")
+
+
+class NotesStepTest(WorkflowStepTest):
+    """The publish step requires the release notes file only where it would
+    publish, and refuses one that a reader would not see as notes before any
+    tag operation or release creation."""
+
+    # The release notes the publish step refuses, each made by a function of
+    # the case in an empty release-notes folder: no file, each content of
+    # NOTES_REFUSED_TEXTS, a folder, a symbolic link to a file with notes, a
+    # symbolic link that leads nowhere, and a file with notes in a folder
+    # reached through a symbolic link.
     NOTES_REFUSED = (
-        ("missing", lambda case, path: case.notes("1.0.15", None)),
-        ("empty", lambda case, path: case.notes("1.0.15", "")),
-        ("white space alone", lambda case, path: case.notes("1.0.15", " \n\t\n\n")),
-        ("a folder", lambda case, path: (case.notes("1.0.15", None), path.mkdir())),
-        ("a link to notes", lambda case, path: (case.notes("1.0.15", None),
-                                                (path.parent / "elsewhere.md").write_text(NOTES_TEXT, encoding="utf-8"),
-                                                path.symlink_to("elsewhere.md"))),
-        ("a link to nothing", lambda case, path: (case.notes("1.0.15", None), path.symlink_to("absent.md"))),
+        (("missing", lambda case: None),)
+        + tuple((form, write_notes_bytes(data)) for form, data in NOTES_REFUSED_TEXTS)
+        + (("a folder", lambda case: case.notes_path().mkdir()),
+           ("a link to notes", notes_through_a_link),
+           ("a link to nothing", lambda case: case.notes_path().symlink_to("absent.md")),
+           ("notes in a linked folder", notes_in_a_linked_folder))
     )
 
-    def refuse_notes(self, script_text=None):
-        """Run the validate step, or script_text in its place, once for each
-        form of NOTES_REFUSED, and return (form, code, out, err) for each."""
-        shutil.copy2(REPO / "tools" / "skill-version.py", self.work / "tools" / "skill-version.py")
-        self.set_state(main_skill="Version: 1.0.15  \n")
-        path = self.work / "release-notes" / "1.0.15.md"
-        results = []
+    def notes_path(self):
+        return self.work / "release-notes" / "1.0.15.md"
+
+    def clear_notes(self):
+        """Leave an empty release-notes folder and no other notes."""
+        folder = self.work / "release-notes"
+        if folder.is_symlink():
+            folder.unlink()
+        elif folder.exists():
+            shutil.rmtree(folder)
+        other = self.work / "other-notes"
+        if other.exists():
+            shutil.rmtree(other)
+        folder.mkdir()
+
+    def notes_runs(self, script_text=None):
+        """Run the publish step, or script_text in its place, on a release
+        that is not yet published, once for each form of NOTES_REFUSED. Yield
+        (form, code, out, err) after each run, so the caller checks the call
+        log and the fake state of that run before the next run resets them."""
+        self.set_state(status="404")
         for form, make in self.NOTES_REFUSED:
             self.reset_calls()
-            if path.is_dir() and not path.is_symlink():
-                path.rmdir()
-            make(self, path)
-            code, out, err = self.run_step(VALIDATE, script_text)
-            results.append((form, code, out, err))
-            if path.is_symlink():
-                path.unlink()
-        return results
+            self.clear_notes()
+            make(self)
+            code, out, err = self.run_step(PUBLISH, script_text)
+            yield form, code, out, err
 
-    def test_a_missing_or_empty_notes_file_stops_the_run_before_any_publish(self):
-        # The validate step is the first step after the checkout, so its
-        # refusal comes before any tag operation or release creation. It
-        # writes no VERSION, so no later step of the job can run on its
-        # values, and it makes no gh call.
-        for form, code, _out, err in self.refuse_notes():
-            with self.subTest(form=form):
-                self.assertEqual(code, 1, err)
-                self.assertIn(NOTES_REFUSAL, err)
-                self.assertIn("Commit the high-level notes for version 1.0.15 as release-notes/1.0.15.md, then"
-                              " release again. No release was created.", err)
-                self.assertEqual(self.env_file.read_text(encoding="utf-8"), "", err)
-                self.assertFalse(any(c[0] == "gh" for c in self.calls()), self.calls())
-                self.assertEqual(self.fake_write_state(), self.state_before_run)
+    def refusal_problems(self, code, err):
+        """What the run just made did wrong for a refused notes file, as a
+        list of texts, empty when it refused as it should."""
+        problems = []
+        if code != 1:
+            problems.append(f"exit {code}, not 1")
+        for text in (NOTES_REASON, NOTES_REFUSAL, NOTES_RECOVERY):
+            if text not in err:
+                problems.append(f"no {text!r} in the error output")
+        calls = self.calls()
+        if any(is_mutation(c) for c in calls):
+            problems.append(f"a tag operation or a release creation: {calls}")
+        if self.fake_write_state() != self.state_before_run:
+            problems.append(f"the fake state changed: {self.fake_write_state()} from {self.state_before_run}")
+        return problems
 
-    def test_without_its_notes_check_the_validate_step_passes_every_refused_form(self):
-        # The witness for the case above: with the notes check replaced by
-        # the no-op :, the validate step exits 0 and writes VERSION for every
-        # form that case refuses, which shows that the case fails whenever
-        # the check is dropped. The check is found by its refusal line, which
-        # must occur on exactly 1 line, and its 5 lines, stripped of
-        # indentation, must equal NOTES_CHECK, so a changed check fails this
-        # test rather than letting it pass on a script it no longer changes.
-        lines = step_script(VALIDATE).splitlines(keepends=True)
-        hits = [i for i, line in enumerate(lines) if "is missing, empty or not a regular file." in line]
+    def check_block(self):
+        """The publish step script as lines, and the index of the first line
+        of its notes check, whose 5 lines, stripped of indentation, must equal
+        NOTES_CHECK, so a changed check fails a witness rather than letting
+        it pass on a script it no longer changes."""
+        lines = step_script(PUBLISH).splitlines(keepends=True)
+        hits = [i for i, line in enumerate(lines) if "the release notes file ${notes} is missing" in line]
         self.assertEqual(len(hits), 1, hits)
         start = hits[0] - 1
         block = [line.strip() for line in lines[start:start + 5]]
         self.assertEqual(block, list(NOTES_CHECK), block)
+        return lines, start
+
+    def test_each_refused_form_stops_the_run_before_any_tag_operation(self):
+        # Each form is checked right after its own run, so a tag operation, a
+        # release creation or a change of the fake state in any form fails
+        # its subtest.
+        for form, code, _out, err in self.notes_runs():
+            with self.subTest(form=form):
+                self.assertEqual(self.refusal_problems(code, err), [], err)
+
+    def test_without_its_notes_check_the_publish_step_passes_every_refused_form(self):
+        # The witness for the case above: with the notes check replaced by
+        # the no-op :, the publish step exits 0 and creates the release for
+        # every form that case refuses, which shows that the case fails
+        # whenever the check is dropped.
+        lines, start = self.check_block()
         mutant = "".join(lines[:start]) + ":\n" + "".join(lines[start + 5:])
-        for form, code, _out, err in self.refuse_notes(mutant):
+        for form, code, _out, err in self.notes_runs(mutant):
             with self.subTest(form=form):
                 self.assertEqual(code, 0, err)
                 self.assertNotIn(NOTES_REFUSAL, err)
-                self.assertEqual(self.env_values(), {"VERSION": "1.0.15"}, err)
+                self.assertTrue(any(is_create(c) for c in self.calls()), self.calls())
 
-    def test_a_notes_file_with_text_passes(self):
-        shutil.copy2(REPO / "tools" / "skill-version.py", self.work / "tools" / "skill-version.py")
-        self.set_state(main_skill="Version: 1.0.15  \n")
-        code, _out, err = self.run_step(VALIDATE)
-        self.assertEqual(code, 0, err)
-        self.assertNotIn(NOTES_REFUSAL, err)
-        self.assertEqual(self.env_values(), {"VERSION": "1.0.15"}, err)
+    def test_a_change_in_a_form_that_is_not_the_last_is_seen(self):
+        # The witness that each form is checked on its own run: a mutant
+        # that writes a local tag before the check, for the folder form
+        # only, which is not the last form, is seen in that form and in no
+        # other. A helper that ran every form before the checks read the
+        # state would read only the state of the last form, and miss it.
+        forms = [form for form, _make in self.NOTES_REFUSED]
+        self.assertNotEqual(forms[-1], "a folder")
+        lines, start = self.check_block()
+        tag_first = ("if [ -d \"${notes}\" ] && [ ! -L \"${notes}\" ]; then git tag \"${RELEASE_TAG}\""
+                     " \"${built_commit}\"; fi\n")
+        mutant = "".join(lines[:start]) + tag_first + "".join(lines[start:])
+        seen = {form: bool(self.refusal_problems(code, err)) for form, code, _out, err in self.notes_runs(mutant)}
+        self.assertEqual(seen, {form: form == "a folder" for form in forms}, seen)
 
     def test_the_notes_file_is_named_by_the_version_of_the_tag(self):
         # The notes of another version do not stand in for the notes of the
         # version the tag names.
-        shutil.copy2(REPO / "tools" / "skill-version.py", self.work / "tools" / "skill-version.py")
-        self.set_state(main_skill="Version: 1.0.15  \n")
+        self.set_state(status="404")
         self.notes("1.0.15", None)
         self.notes("1.0.14", NOTES_TEXT)
-        code, _out, err = self.run_step(VALIDATE)
+        code, _out, err = self.run_step(PUBLISH)
+        self.assertEqual(self.refusal_problems(code, err), [], err)
+
+    def test_each_accepted_text_is_published_as_the_notes(self):
+        for form, text in NOTES_ACCEPTED_TEXTS:
+            with self.subTest(form=form):
+                self.reset_calls()
+                self.set_state(status="404", remote_tag=None, local_tag=None)
+                self.notes("1.0.15", text)
+                code, _out, err = self.run_step(PUBLISH)
+                self.assertEqual(code, 0, err)
+                self.assertNotIn(NOTES_REFUSAL, err)
+                self.assertEqual((self.state / "notes").read_text(encoding="utf-8"), text)
+
+
+class NotesTextTest(unittest.TestCase):
+    """The release notes checker on its own, run as the workflow runs it."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.work = Path(self._tmp.name)
+        (self.work / "release-notes").mkdir()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def check(self, *args):
+        result = subprocess.run([sys.executable, "-I", str(NOTES_CHECKER), *args], cwd=self.work,
+                                capture_output=True, text=True, timeout=60)
+        return result.returncode, result.stderr
+
+    def test_each_refused_text_exits_1_with_its_reason(self):
+        for form, data in NOTES_REFUSED_TEXTS:
+            with self.subTest(form=form):
+                (self.work / "release-notes" / "1.0.15.md").write_bytes(data)
+                code, err = self.check("release-notes/1.0.15.md")
+                self.assertEqual(code, 1, err)
+                self.assertTrue(err.startswith(NOTES_REASON), err)
+
+    def test_each_accepted_text_exits_0_in_silence(self):
+        for form, text in NOTES_ACCEPTED_TEXTS:
+            with self.subTest(form=form):
+                (self.work / "release-notes" / "1.0.15.md").write_text(text, encoding="utf-8")
+                self.assertEqual(self.check("release-notes/1.0.15.md"), (0, ""))
+
+    def test_a_linked_folder_is_refused(self):
+        (self.work / "other-notes").mkdir()
+        (self.work / "other-notes" / "1.0.15.md").write_text(NOTES_TEXT, encoding="utf-8")
+        (self.work / "release-notes").rmdir()
+        (self.work / "release-notes").symlink_to("other-notes")
+        code, err = self.check("release-notes/1.0.15.md")
         self.assertEqual(code, 1, err)
-        self.assertIn(NOTES_REFUSAL, err)
+        self.assertIn("release-notes is a symbolic link", err)
+
+    def test_a_path_outside_the_repository_is_refused(self):
+        (self.work / "release-notes" / "1.0.15.md").write_text(NOTES_TEXT, encoding="utf-8")
+        for name in (str(self.work / "release-notes" / "1.0.15.md"), "release-notes/../release-notes/1.0.15.md", "."):
+            with self.subTest(name=name):
+                code, err = self.check(name)
+                self.assertEqual(code, 1, err)
+                self.assertIn("is not a relative path inside the repository", err)
+
+    def test_a_usage_error_exits_2(self):
+        for args in ((), ("a", "b")):
+            with self.subTest(args=args):
+                code, err = self.check(*args)
+                self.assertEqual(code, 2, err)
 
 
 class DetermineStepTest(WorkflowStepTest):
@@ -3453,6 +3625,32 @@ class ChainedRunTest(WorkflowStepTest):
         self.assertEqual([r[1] for r in results], [0, 0, 1], results)
         self.assertIn("immutable field reads false", results[-1][3])
         self.assertEqual(results[-1][3].count(SUPERSEDED_RELEASE_ADVICE), 1, results)
+
+    def test_verifying_a_published_release_needs_no_notes_file(self):
+        # A dispatch at the tag of a published release, or a re-run of its
+        # tag push, verifies it from the validate step to the readback with
+        # no release notes file in the checkout: the notes are required only
+        # where a run would publish, and it would not publish here.
+        shutil.copy2(REPO / "tools" / "skill-version.py", self.work / "tools" / "skill-version.py")
+        for event in RERUN_EVENTS:
+            with self.subTest(event):
+                self.reset_calls()
+                self.carried = {"VERSION": "1.0.15"}
+                self.runner["GITHUB_EVENT_NAME"] = event
+                self.skill("Version: 1.0.15  \nReleased: 2026-11-14  \n")
+                self.set_state(status="200", remote_tag=COMMIT, published_at="2026-11-14T08:00:00Z",
+                               main_skill="Version: 1.0.15  \n")
+                self.notes("1.0.15", None)
+                results = []
+                for name in (VALIDATE, DETERMINE, PACKAGE, PUBLISH):
+                    code, out, err = self.run_step(name)
+                    results.append((name, code, out, err))
+                    if code != 0:
+                        break
+                self.assertEqual([r[1] for r in results], [0, 0, 0, 0], results)
+                self.assertIn("kept its assets", results[-1][2])
+                self.assertNotIn(NOTES_REFUSAL, results[-1][3])
+                self.assertFalse(any(is_mutation(c) for c in self.calls()), self.calls())
 
 
 FORCE_LINE = "          FORCE: ${{ inputs.force }}\n"
