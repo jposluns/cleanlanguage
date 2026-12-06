@@ -54,7 +54,7 @@ In Claude Code, add the Clean Language repository as a plugin marketplace, then 
 
 The marketplace command installs the plugin as it is currently published in the repository. It is not pinned to a release tag, so it can be newer than the plugin of a given release.
 
-From version 1.0.17, each release also publishes the plugin as a zip with a checksum list. The zip is the copy of a release that you can verify:
+Each release also publishes the plugin as a zip with a checksum list. The zip is the copy of a release that you can verify:
 
 1. Download the plugin zip, `cleanlanguage-plugin-<version>.zip`, and the checksum list, `SHA256SUMS`, from the [releases page](https://github.com/jposluns/cleanlanguage/releases) into the same folder.
 2. Check the zip against the list: run `sha256sum cleanlanguage-plugin-<version>.zip` (on a Mac, `shasum -a 256 cleanlanguage-plugin-<version>.zip`; on Windows, in PowerShell, `Get-FileHash cleanlanguage-plugin-<version>.zip`) and compare the result with the line for that file in `SHA256SUMS`. If they differ, delete the zip and download it again.
