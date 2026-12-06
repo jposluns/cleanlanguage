@@ -21,8 +21,8 @@ What it verifies
 4. The published checksum displayed on the verify page is a well-formed SHA-256,
    and the version named in the sentence above it agrees with the links; or,
    while ``release.json`` holds the zero placeholder, the page names that
-   version in its note that the checksum appears once that version is
-   published.
+   version in its note that the checksum appears after that version is
+   published, once a separate site update adds it.
 5. ``site/_redirects`` names the same version, so the shareable short paths and
    the direct links cannot point at different releases.
 6. Every version-named zip file name written out on a page outside a release
@@ -93,8 +93,8 @@ What it verifies
    checksum, the block holds the checksum element with that checksum, the
    sentence that names its version, the step 1 lead, the link to the checksum
    file and step 3; with the zero placeholder a version bump writes, it holds
-   the note that the checksum appears once that version is published, and none
-   of those. No other part of the page, comments, scripts and hidden elements
+   the note that the checksum appears after that version is published, once a
+   separate site update adds it, and none of those. No other part of the page, comments, scripts and hidden elements
    included, may carry the checksum element's id, the class ``sum``, the
    not-yet-published note, "published checksum" wording, a 64 digit
    hexadecimal value (in its text, also in groups split by whitespace,
@@ -156,7 +156,8 @@ Exit codes:
      version and the verify page is in the state ``release.json`` selects: it
      is the page the generator writes for the checksum ``release.json``
      holds, or, while that is the zero placeholder, for the note that the
-     checksum appears when that version is published
+     checksum appears after that version is published, once a separate site
+     update adds it
   1  something disagrees
   3  a required file is missing or not a regular file, a required file or a
      file under ``site/`` could not be read, the first ``Version:`` line of
@@ -199,8 +200,8 @@ DISPLAYED_SUM = re.compile(r'<code class="sum" id="published-checksum">([^<]*)</
 SUM_ELEMENT = '<code class="sum" id="published-checksum">'
 DISPLAYED_VERSION = re.compile(r"published checksum for version ([0-9][0-9.]*) is")
 # The verify page's note while release.json holds the zero placeholder, as tools/build-site.py writes it (sum_tokens).
-PENDING_VERSION = re.compile(r"The checksum for version ([0-9][0-9.]*) appears here once that version is published; "
-                             r"compare the checksum of your file with it then\.")
+PENDING_VERSION = re.compile(r"The checksum for version ([0-9][0-9.]*) appears here after that version is published, "
+                             r"once a separate site update adds it; compare the checksum of your file with it then\.")
 PLACEHOLDER = "0" * 64
 # A checksum other than the placeholder with at least this many 0 digits of its 64 is close to it, such as a mistyped
 # placeholder: check 7 fails it, as tools/build-site.py and tools/set-release-links.py refuse it.
@@ -208,7 +209,8 @@ NEAR_PLACEHOLDER_ZEROS = 56
 # What download_block_problems refuses outside the download block: the note in any version and any letter case, the
 # "published checksum" wording, a step that tells the reader not to install the file, a 64 digit hexadecimal value,
 # and the id of the checksum element; and the address of the verify page, against which it resolves a relative link.
-PENDING_NOTE = re.compile(r"appears\s+here\s+once\s+that\s+version\s+is\s+published", re.I)
+PENDING_NOTE = re.compile(r"appears\s+here\s+after\s+that\s+version\s+is\s+published,\s+once\s+a\s+separate\s+site\s+"
+                          r"update\s+adds\s+it", re.I)
 PUBLISHED_WORDING = re.compile(r"published\s+checksum", re.I)
 REJECTING_STEP = re.compile(r"\bdo\s+not\s+install\b|\bdon['’]t\s+install\b", re.I)
 HEX64 = re.compile(r"[0-9a-fA-F]{64}")
@@ -349,8 +351,8 @@ def main() -> int:
     if pending is not None:
         if pending.group(1) != expected:
             problems.append(
-                f"the verify page says the checksum for version {pending.group(1)} appears once "
-                f"that version is published, but SKILL.md says {expected}"
+                f"the verify page says the checksum for version {pending.group(1)} appears after "
+                f"that version is published, once a separate site update adds it, but SKILL.md says {expected}"
             )
     else:
         shown = DISPLAYED_SUM.search(verify)
@@ -403,7 +405,8 @@ def main() -> int:
 
     places = sum(len(v) for v in found.values())
     state = (
-        "the verify page says the checksum appears once that version is published"
+        "the verify page says the checksum appears after that version is published, once a separate site update "
+        "adds it"
         if pending is not None else "the displayed checksum is well formed"
     )
     print(

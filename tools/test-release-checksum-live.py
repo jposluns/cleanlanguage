@@ -10,9 +10,10 @@ a malformed line exits 3 and a line missing above the baseline fails. A
 mismatched unreleased version fails, a tag with no published release is
 unverifiable, and the published-release comparison and the transient-error
 handling are preserved. The page a version bump builds from the zero
-placeholder, which says that the checksum appears once the version is
-published, passes in the pre-tag window and fails as drift once the release is
-published and the gate can download and read its zip and .sha256, with a
+placeholder, which says that the checksum appears after the version is
+published, once a separate site update adds it, passes in the pre-tag window
+and fails as drift once the release is published and the gate can download
+and read its zip and .sha256, with a
 well-formed manifest that the zip hashes to; a page in neither state
 exits 3, with 1 case for each part of the
 rule that holds the page to the download block tools/build-site.py renders for
@@ -1292,8 +1293,8 @@ class ConditionalPassTest(unittest.TestCase):
     def test_a_page_in_neither_state_exits_3(self):
         # The zero placeholder shown as the published checksum, and a page with the note that breaks the rule
         # (download_block_problems), are refused before any release is read: 1 case for each part of the rule.
-        note = (f"<p>The checksum for version {CURRENT} appears here once that version is published; compare the "
-                "checksum of your file with it then.</p>\n")
+        note = (f"<p>The checksum for version {CURRENT} appears here after that version is published, once a separate "
+                "site update adds it; compare the checksum of your file with it then.</p>\n")
         mixed = "the verify page carries the not-yet-published note, but "
         url = f"https://github.com/jposluns/cleanlanguage/releases/download/v{CURRENT}/cleanlanguage-{CURRENT}.zip"
         pending = PENDING.format(version=CURRENT)
@@ -1412,7 +1413,8 @@ class ConditionalPassTest(unittest.TestCase):
              "carries the checksum element's id outside the download block; carries the class sum outside the "
              "download block; carries a 64 digit hexadecimal value outside the download block"),
             ("the note split by markup after the block",
-             outside(page, "<p>It appears <b>here</b> once that version is published.</p>"),
+             outside(page, "<p>It appears <b>here</b> after that version is published, once a separate site update "
+                           "adds it.</p>"),
              "carries the not-yet-published note outside the download block"),
             ("the whole block hidden", page[:start] + "<div hidden>" + page[start:end] + "</div>" + page[end:], placed),
             ("the whole block in a comment", page[:start] + "<!--" + page[start:end] + "-->" + page[end:], placed),

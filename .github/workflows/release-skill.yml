@@ -118,8 +118,11 @@ jobs:
         run: |
           set -euo pipefail
           # Item 26: the SKILL.md Released line must name the UTC day the
-          # release is first published, and that is checked BEFORE anything is
-          # published. A new release (HTTP 404) is published today, so the
+          # release is first published. Before anything is published, it is
+          # checked against the UTC day on the runner's clock; the day GitHub
+          # records is read back only after the release is created, so a
+          # mismatch found then is reported on a release that already
+          # exists. A new release (HTTP 404) is published today, so the
           # expected date is the UTC day now, read once here. An existing
           # release (HTTP 200: a re-run) keeps its first publication day, so
           # the expected date is the UTC day of its published_at, interpreted
@@ -520,25 +523,32 @@ jobs:
           # release-notes/<version>.md, kept in the repository and reviewed
           # with the version bump; the create call passes it with
           # --notes-file, so no generated list of pull request titles reaches
-          # the release. The release notes checker refuses a file that is
-          # missing, is not a regular file, lies behind a symbolic link, does
-          # not name its version on its first line, or has no letter or digit
-          # that a Markdown renderer shows (white space of any kind, HTML
-          # comments, markup, link targets, images and definitions alone),
-          # before this run pushes or moves a tag or creates a release.
+          # the release. Before this run pushes or moves a tag or creates a
+          # release, the release notes checker refuses a file that is
+          # missing, is not a regular file, lies behind a symbolic link, or
+          # does not follow the release notes format: a first line that
+          # names its version, then bullet lines of plain text from a closed
+          # set of characters. It checks that shape only; what the notes say
+          # is checked by review with the version bump.
           #
           # The recovery it prints works from the state this run read. The
           # commit this run built has no usable notes, so a re-run of this
-          # run, which builds the same commit, is refused the same way: the
-          # fix is a new commit on main, released under the same tag. When
-          # the tag is already on origin (a tag push started this run, or an
-          # earlier run pushed it), a dispatch from main without the force
-          # input refuses to move it and a plain push of it is rejected, so
-          # the recovery first deletes it or moves it with the force input.
+          # run, which builds the same commit, cannot publish: on the same
+          # UTC day it stops at this notes check again unless an earlier
+          # check stops it first, and for a dated release on a later UTC day
+          # the Released date check of an earlier step stops it before this
+          # one. The fix is a new commit on main, released
+          # under the same tag. When the tag is already on origin (a tag push
+          # started this run, or an earlier run pushed it), a dispatch from
+          # main without the force input refuses to move it and a plain push
+          # of it is rejected, so the recovery first deletes it or moves it
+          # with the force input.
           notes_recovery() {
-            echo "A re-run of this run builds the same commit ${built_commit} and is refused the same way. To recover, first land a commit on main that adds the high-level notes for version ${VERSION} as ${notes}." >&2
             if [ "${RELEASE_DATED}" = "1" ]; then
+              echo "A re-run of this run builds the same commit ${built_commit} and cannot publish: on ${RELEASE_DATE} (UTC) it stops at this notes check again unless an earlier check stops it first, and on a later UTC day the Released date check stops it before this one. To recover, first land a commit on main that adds the high-level notes for version ${VERSION} as ${notes}." >&2
               echo "If you will publish on a UTC day other than ${RELEASE_DATE}, re-stamp the Released line (and the renderings) for that day in the same commit." >&2
+            else
+              echo "A re-run of this run builds the same commit ${built_commit} and stops at this notes check again unless an earlier check stops it first. To recover, first land a commit on main that adds the high-level notes for version ${VERSION} as ${notes}." >&2
             fi
             if [ -z "${remote_tag_sha}" ]; then
               echo "The tag ${RELEASE_TAG} is not on origin, so then dispatch this workflow from main with tag ${RELEASE_TAG}, or push ${RELEASE_TAG} at the new commit (git tag -f ${RELEASE_TAG} <commit>, then git push origin refs/tags/${RELEASE_TAG})." >&2
@@ -550,7 +560,7 @@ jobs:
           }
           notes="release-notes/${VERSION}.md"
           if ! python3 -I tools/release-notes-text.py "${notes}"; then
-            echo "Refusing to publish ${RELEASE_TAG}: the release notes file ${notes} is missing, is not a regular file, does not name version ${VERSION} on its first line, or has no text a reader would see (see the reason above). No release was created." >&2
+            echo "Refusing to publish ${RELEASE_TAG}: the release notes file ${notes} is missing, is not a regular file, or does not follow the release notes format, whose first line names version ${VERSION} (see the reason above). No release was created." >&2
             notes_recovery
             exit 1
           fi

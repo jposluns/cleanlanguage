@@ -31,9 +31,16 @@
 # Last, after the source hash, it checks the release notes of the skill's
 # version: release-notes/<version>.md, which the release workflow publishes
 # with --notes-file, must pass the release notes checker that the workflow
-# runs before it publishes (it refuses a file that is missing, is not a
-# regular file, lies behind a symbolic link, is not UTF-8 or has no text a
-# reader would see). The workflow refuses only at release time, after a tag
+# runs before it publishes, tools/release-notes-text.py. It refuses a file
+# that is missing, is not a regular file, lies behind a symbolic link or is
+# not named <version>.md, and one that does not follow the release notes
+# format: valid UTF-8 with a line feed at the end of every line, a first
+# line that is exactly "<!-- Release notes of version <version> -->" for the
+# version in its name, then empty lines and at least 1 bullet line of plain
+# text from a closed set of characters with at least 1 letter. The checker
+# prints its reason, naming the line, before the message of this gate. It
+# checks the shape of the notes only; what they say is checked by review
+# with the version bump. The workflow refuses only at release time, after a tag
 # push has put the tag on origin, so a version bump without its notes fails
 # here, on its pull request, instead. --update does not check the notes, so
 # a bump can be recorded before its notes are written.
@@ -244,7 +251,7 @@ fi
 skill_version="$(version_of cleanlanguage/skills/cleanlanguage/SKILL.md)"
 notes="release-notes/${skill_version}.md"
 if ! python3 -I tools/release-notes-text.py "${notes}"; then
-  echo "SKILL.md names version ${skill_version}, but its release notes file ${notes} is missing, is not a regular file, does not name version ${skill_version} on its first line, or has no text a reader would see (see the reason above). Commit the high-level notes of version ${skill_version} as ${notes} with the version bump: the release workflow publishes that file as the notes of v${skill_version} and refuses to publish without it." >&2
+  echo "SKILL.md names version ${skill_version}, but its release notes file ${notes} is missing, is not a regular file, or does not follow the release notes format, whose first line names version ${skill_version} (see the reason above). Commit the high-level notes of version ${skill_version} as ${notes} with the version bump: the release workflow publishes that file as the notes of v${skill_version} and refuses to publish without it." >&2
   exit 1
 fi
 echo "Portable files reconciled with the skill source (${computed}); generated files are current; the release notes of version ${skill_version} are in ${notes}."

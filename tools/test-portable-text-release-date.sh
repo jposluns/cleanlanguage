@@ -33,7 +33,9 @@
 # the check it targets, or when the last line of that output does not hold
 # the text that the case pins for it, by default the same text;
 # expect_fail_without also fails when the output holds the text that the case
-# names as absent, and expect_fail_line pins its text as the whole last line.
+# names as absent, expect_fail_line pins its text as the whole last line, and
+# expect_notes_fail, for the notes cases, also pins the checker's reason as
+# the whole line before it.
 # The gate stops at the first check that fails and prints nothing after that
 # check's message, and it compares the source hash after
 # build-portable-text.py --check and check_common, with a message of several
@@ -633,23 +635,37 @@ fi
 #     1.00.14 and 1.0.15, and a notes path written out for 1 version fails
 #     the others. Each case below records first and then changes only the
 #     notes or the checker, so only the notes check can fail, and its message
-#     must be the whole last line of the output.
+#     must be the whole last line of the output. Where the checker runs, the
+#     line before it must be exactly the reason the checker gives, so a gate
+#     that hid that reason, which its message points to, fails too.
 notes_line() { # version
-  printf '%s' "SKILL.md names version $1, but its release notes file release-notes/$1.md is missing, is not a regular file, does not name version $1 on its first line, or has no text a reader would see (see the reason above). Commit the high-level notes of version $1 as release-notes/$1.md with the version bump: the release workflow publishes that file as the notes of v$1 and refuses to publish without it."
+  printf '%s' "SKILL.md names version $1, but its release notes file release-notes/$1.md is missing, is not a regular file, or does not follow the release notes format, whose first line names version $1 (see the reason above). Commit the high-level notes of version $1 as release-notes/$1.md with the version bump: the release workflow publishes that file as the notes of v$1 and refuses to publish without it."
 }
 notes="${work}/release-notes/1.0.15.md"
+
+# expect_notes_fail LABEL REASON: the gate fails with the notes line of 1.0.15
+# as its whole last line, and the line before it is exactly REASON.
+expect_notes_fail() {
+  local before
+  expect_fail_line "$1" "$(notes_line 1.0.15)"
+  before="$(tail -n 2 "${gate_out}" | sed -n 1p)"
+  if [ "${before}" = "$2" ]; then pass "$1 (with the reason)"; else
+    fail "$1 (the line before the last is not [$2]: $(cat "${gate_out}"))"
+  fi
+}
 
 # 11a. --update records a bump whose notes are not written yet, and the gate
 #      then fails on the missing notes.
 dated_fixture
 if record_without_notes; then pass "a bump without notes records"; else fail "a bump without notes records"; fi
-expect_fail_line "missing release notes fail" "$(notes_line 1.0.15)"
+expect_notes_fail "missing release notes fail" "release-notes-text: release-notes does not exist"
 
 # 11b. Notes of white space alone, Unicode white space included, fail.
 dated_fixture
 if record; then
-  printf ' \n\302\240\n\t\n' > "${notes}"
-  expect_fail_line "release notes of white space alone fail" "$(notes_line 1.0.15)"
+  printf '<!-- Release notes of version 1.0.15 -->\n \n\302\240\n\t\n' > "${notes}"
+  expect_notes_fail "release notes of white space alone fail" \
+    "release-notes-text: release-notes/1.0.15.md line 2 is neither empty nor a bullet line ('- ' and then text)"
 else
   fail "dated 1.0.15 fixture records (blank notes)"
 fi
@@ -659,7 +675,8 @@ fi
 dated_fixture
 if record; then
   mv "${notes}" "${work}/release-notes/1.0.14.md"
-  expect_fail_line "the release notes of another version do not count" "$(notes_line 1.0.15)"
+  expect_notes_fail "the release notes of another version do not count" \
+    "release-notes-text: release-notes/1.0.15.md does not exist"
 else
   fail "dated 1.0.15 fixture records (other notes)"
 fi
@@ -669,18 +686,21 @@ fi
 dated_fixture
 if record; then
   printf -- '<!-- Release notes of version 1.0.14 -->\n- Updated the skill.\n' > "${notes}"
-  expect_fail_line "the release notes of another version under its name fail" "$(notes_line 1.0.15)"
+  expect_notes_fail "the release notes of another version under its name fail" \
+    "release-notes-text: release-notes/1.0.15.md line 1 is not '<!-- Release notes of version 1.0.15 -->', so the file does not name version 1.0.15 as its own"
 else
   fail "dated 1.0.15 fixture records (notes of another version)"
 fi
 
-# 11e. Notes whose only words a Markdown renderer does not show fail.
+# 11e. Notes with markup that can hide text fail on its first character
+#      outside the closed set of the format.
 dated_fixture
 if record; then
-  printf -- '<!-- Release notes of version 1.0.15 -->\n[notes]:\nhttps://example.com/notes\n"Updated the skill."\n' > "${notes}"
-  expect_fail_line "release notes that a renderer shows without a word fail" "$(notes_line 1.0.15)"
+  printf -- '<!-- Release notes of version 1.0.15 -->\n- Updated the skill.\n- Fixed [notes](https://example.com/notes)\n' > "${notes}"
+  expect_notes_fail "release notes with markup fail" \
+    "release-notes-text: release-notes/1.0.15.md line 3 holds '[' (U+005B), which is not one of the characters release notes may hold"
 else
-  fail "dated 1.0.15 fixture records (unseen notes)"
+  fail "dated 1.0.15 fixture records (notes with markup)"
 fi
 
 # 11f. Notes reached through a symbolic link fail.
@@ -688,7 +708,8 @@ dated_fixture
 if record; then
   mv "${notes}" "${work}/release-notes/elsewhere.md"
   ln -s elsewhere.md "${notes}"
-  expect_fail_line "release notes through a symbolic link fail" "$(notes_line 1.0.15)"
+  expect_notes_fail "release notes through a symbolic link fail" \
+    "release-notes-text: release-notes/1.0.15.md is a symbolic link"
 else
   fail "dated 1.0.15 fixture records (linked notes)"
 fi

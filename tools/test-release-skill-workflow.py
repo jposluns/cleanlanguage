@@ -81,9 +81,10 @@ GitHub to generate notes. The publish step requires the notes only where it
 would publish: after its published-release branch, which ends every run on a
 published release, and before any tag operation or release creation, it runs
 the release notes checker, ``tools/release-notes-text.py``, which refuses a
-file that is missing, is not a regular file, lies behind a symbolic link, is
-not UTF-8, does not name its version on its first line, or has no letter or
-digit that a Markdown renderer shows. NotesStepTest pins that refusal for
+file that is missing, is not a regular file, lies behind a symbolic link, or
+does not follow the release notes format: a first line that names its
+version, then empty lines and bullet lines of plain text from a closed set
+of characters, each with a letter. NotesStepTest pins that refusal for
 each form in NOTES_REFUSED, checking each run before the next one starts and
 starting each from the same state; a witness case shows that every form
 passes the step once the check is replaced by a no-op, and another shows that
@@ -98,11 +99,12 @@ a notes path written out for the fixture version 1.0.15 fails there, and the
 notes of 1.0.15 copied under the name of SECOND_VERSION are refused.
 ChainedRunTest shows that a dispatch at the tag of a published release
 verifies it with no notes file, and NotesTextTest pins the checker on its
-own, on NOTES_UNSEEN_TEXTS too. tools/check-portable-text-sync.sh runs the
-same checker on the notes of the SKILL.md version on every pull request and
-push to main. Residual: the checker reads whether a reader sees a letter or a
-digit, not what the text says, and binds the file to its version only through
-its first line; its content is reviewed with the version bump.
+own, each refusal with its reason, on NOTES_REFUSED_CHARACTERS too.
+tools/check-portable-text-sync.sh runs the same checker on the notes of the
+SKILL.md version on every pull request and push to main. Residual: the
+checker reads the shape of the notes, not what the text says, and binds the
+file to its version only through its name and first line; its content is
+reviewed with the version bump.
 
 They run offline: nothing reaches GitHub or any network.
 """
@@ -223,8 +225,8 @@ def notes_refusal(version: str) -> str:
     """The refusal line of the publish step for a release notes file that the
     release notes checker refuses, at version and its tag."""
     return (f"Refusing to publish v{version}: the release notes file release-notes/{version}.md is missing, is"
-            f" not a regular file, does not name version {version} on its first line, or has no text a reader"
-            " would see (see the reason above). No release was created.")
+            " not a regular file, or does not follow the release notes format, whose first line names version"
+            f" {version} (see the reason above). No release was created.")
 
 
 # The refusal line at the fixture version.
@@ -236,15 +238,23 @@ def notes_recovery(version: str, remote_tag: str = "", released: str = "2026-11-
     version that built COMMIT, with the tag on origin at remote_tag (empty
     when it is not on origin) and the Released date released (empty for an
     undated release). Each way it names works from that state: a re-run of
-    the refused run builds the same commit, so each way releases a new commit
-    on main under the same tag, and a tag that is on origin is first deleted
-    or moved with the force input."""
+    the refused run builds the same commit and cannot publish, stopping at
+    the notes check or, for a dated release on a later UTC day, at the
+    Released date check before it, so each way releases a new commit on main
+    under the same tag, and a tag that is on origin is first deleted or
+    moved with the force input."""
     tag, notes = f"v{version}", f"release-notes/{version}.md"
-    lines = [f"A re-run of this run builds the same commit {COMMIT} and is refused the same way. To recover,"
-             f" first land a commit on main that adds the high-level notes for version {version} as {notes}."]
+    recover = (" To recover, first land a commit on main that adds the high-level notes for version"
+               f" {version} as {notes}.")
     if released:
-        lines.append(f"If you will publish on a UTC day other than {released}, re-stamp the Released line (and"
-                     " the renderings) for that day in the same commit.")
+        lines = [f"A re-run of this run builds the same commit {COMMIT} and cannot publish: on {released} (UTC) it"
+                 " stops at this notes check again unless an earlier check stops it first, and on a later UTC day"
+                 " the Released date check stops it before this one." + recover,
+                 f"If you will publish on a UTC day other than {released}, re-stamp the Released line (and"
+                 " the renderings) for that day in the same commit."]
+    else:
+        lines = [f"A re-run of this run builds the same commit {COMMIT} and stops at this notes check again unless"
+                 " an earlier check stops it first." + recover]
     if not remote_tag:
         lines.append(f"The tag {tag} is not on origin, so then dispatch this workflow from main with tag {tag},"
                      f" or push {tag} at the new commit (git tag -f {tag} <commit>, then git push origin"
@@ -2166,7 +2176,7 @@ TAG_PUSH_CHECK = (
 NOTES_CHECK = (
     "if ! python3 -I tools/release-notes-text.py \"${notes}\"; then",
     "echo \"Refusing to publish ${RELEASE_TAG}: the release notes file ${notes} is missing, is not a regular"
-    " file, does not name version ${VERSION} on its first line, or has no text a reader would see (see the"
+    " file, or does not follow the release notes format, whose first line names version ${VERSION} (see the"
     " reason above). No release was created.\" >"
     + chr(38) + "2",
     "notes_recovery",
@@ -3075,83 +3085,88 @@ def fixture_notes(body: str) -> bytes:
 
 
 # The contents of a release notes file that the release notes checker
-# refuses, each as its bytes: nothing; a first line that does not name the
-# fixture version 1.0.15 (none, another version's, or one after another
-# line); and, after the line that names 1.0.15, white space of each kind,
-# format characters, HTML comments, markup and Markdown that a renderer shows
-# without a word, the Hangul fillers and their character references, which
-# Python counts as letters, character references that show white space, and
-# bytes that are not UTF-8.
+# refuses, each with its bytes and a part of the reason the checker gives,
+# so each rule of the format refuses at least 1 form on its own: the first
+# line (none, another version's, one after another line, one after a byte
+# order mark, and one ended by a carriage return), the line feed at the end
+# of every line, a line that is neither empty nor a bullet line, the single
+# space after the bullet marker, a bullet line with no letter, a file with
+# no bullet line, and bytes that are not UTF-8, on the first line and after
+# it.
 NOTES_REFUSED_TEXTS = (
-    ("empty", b""),
-    ("no version line", b"- Updated the skill.\n"),
-    ("the version line of another version", notes_text("1.0.14").encode("utf-8")),
-    ("a version line after another line", b"\n" + fixture_notes("- Updated the skill.\n")),
-    ("white space alone", fixture_notes(" \n\t\n\n")),
-    ("Unicode white space alone", fixture_notes("\u00a0\u2003\u3000\n\u00a0\n")),
-    ("format characters alone", fixture_notes("\ufeff\u200b\u2060\n")),
-    ("Hangul fillers alone", fixture_notes("\u3164\n\uffa0\n\u115f\u1160\n")),
-    ("character references of Hangul fillers", fixture_notes("&#x3164;&#xFFA0;&#x115F;&#x1160;\n")),
-    ("an HTML comment alone", fixture_notes("<!-- - Updated the skill. -->\n")),
-    ("an unclosed HTML comment", fixture_notes("<!-- - Updated the skill.\n")),
-    ("markup with no words", fixture_notes("<p></p>\n<br>\n---\n- \n#\n> *\n")),
-    ("a tag with > in a quoted attribute", fixture_notes("<hr title=\">Updated the skill.\">\n")),
-    ("words in a script element", fixture_notes("<script>Updated the skill.</script>\n")),
-    ("character references of white space", fixture_notes("&nbsp;&#8203;&#xA0;\n")),
-    ("links and images with no words",
-     fixture_notes("[](https://example.com/notes)\n![](https://example.com/a.png)\n[a]: https://example.com/notes\n")),
-    ("an empty link with a nested destination", fixture_notes("[](https://example.com/a(b)Updated)\n")),
-    ("an image with words in its alt text", fixture_notes("![Updated the skill](https://example.com/a.png)\n")),
-    ("an unused multiline reference definition",
-     fixture_notes("[notes]:\nhttps://example.com/notes\n\"Updated the skill.\"\n")),
-    ("not UTF-8", b"\xff\xfe- Updated the skill.\n"),
+    ("empty", b"", "line 1 is not '<!-- Release notes of version 1.0.15 -->'"),
+    ("no version line", b"- Updated the skill.\n", "line 1 is not"),
+    ("the version line of another version", notes_text("1.0.14").encode("utf-8"), "line 1 is not"),
+    ("a version line after another line", b"\n" + fixture_notes("- Updated the skill.\n"), "line 1 is not"),
+    ("a byte order mark before the version line", b"\xef\xbb\xbf" + fixture_notes("- Updated the skill.\n"),
+     "line 1 is not"),
+    ("carriage return and line feed line ends", fixture_notes("- Updated the skill.\n").replace(b"\n", b"\r\n"),
+     "line 1 is not"),
+    ("carriage return line ends", fixture_notes("- Updated the skill.\n").replace(b"\n", b"\r"),
+     "line 1 has no line feed at its end"),
+    ("no line feed at the end", fixture_notes("- Updated the skill."), "line 2 has no line feed at its end"),
+    ("the version line alone", fixture_notes(""), "has no bullet line"),
+    ("empty lines alone", fixture_notes("\n\n"), "has no bullet line"),
+    ("white space alone", fixture_notes(" \n\t\n"), "line 2 is neither empty nor a bullet line"),
+    ("a paragraph line", fixture_notes("Updated the skill.\n"), "line 2 is neither empty nor a bullet line"),
+    ("another bullet marker", fixture_notes("* Updated the skill.\n"), "line 2 is neither empty nor a bullet line"),
+    ("an indented bullet line", fixture_notes("  - Updated the skill.\n"),
+     "line 2 is neither empty nor a bullet line"),
+    ("a line that continues a bullet", fixture_notes("- Updated the skill\n  and the guides.\n"),
+     "line 3 is neither empty nor a bullet line"),
+    ("an HTML comment line", fixture_notes("<!-- - Updated the skill. -->\n"),
+     "line 2 is neither empty nor a bullet line"),
+    ("2 spaces after the bullet marker", fixture_notes("-  Updated the skill.\n"),
+     "line 2 has more than 1 space after its bullet marker"),
+    ("a bullet marker alone", fixture_notes("- \n"), "line 2 is a bullet line with no letter"),
+    ("a bullet line with no letter", fixture_notes("- Updated the skill.\n- 1.0.16\n"),
+     "line 3 is a bullet line with no letter"),
+    ("a bullet line of Hangul fillers", fixture_notes("- ㅤﾠᅟᅠ\n"),
+     "line 2 holds 'ㅤ' (U+3164)"),
+    ("not UTF-8 after the version line", fixture_notes("- Updated the skill.\n- Fixed ") + b"\xff\n",
+     "line 3 is not valid UTF-8"),
+    ("not UTF-8", b"\xff\xfe- Updated the skill.\n", "line 1 is not valid UTF-8"),
 )
 
-# More contents after the line that names 1.0.15 that a Markdown renderer
-# can show without a letter or a digit (GitHub, with its math, footnotes and
-# HTML handling), which NotesTextTest runs the checker on.
-NOTES_UNSEEN_TEXTS = (
-    ("a reference definition whose label spans lines", "[Updated\nthe skill]: https://example.com/notes\n"),
-    ("a link title over several lines", "[](https://example.com/notes \"\nUpdated the skill.\n\")\n"),
-    ("a link title past a line of a non-breaking space",
-     "[](https://example.com/notes \"\n\u00a0\nUpdated the skill.\")\n"),
-    ("an empty link with a reference label", "[][Updated]\n\n[Updated]: https://example.com/notes\n"),
-    ("an image with nested brackets in its alt text", "![Updated [the] skill](https://example.com/a.png)\n"),
-    ("a footnote definition with an indented paragraph", "[^1]: x\n\n    Updated the skill.\n"),
-    ("the info string of a fenced code block", "```Updated\n```\n"),
-    ("a math block", "```math\n\\phantom{Updated}\n```\n"),
-    ("a math block in a list item", "- ```math\n  \\phantom{Updated}\n  ```\n"),
-    ("a math block past an indented fence line", "```math\n    ```\n\\phantom{Updated}\n```\n"),
-    ("a math block past a shorter fence line", "````math\n```\n\\phantom{Updated}\n````\n"),
-    ("inline math", "$\\phantom{Updated}$\n"),
-    ("an element with an attribute", "<span hidden>Updated the skill.</span>\n"),
-    ("a tag whose attribute holds > after a slash", "<hr b/=x =\"> Updated the skill.\">\n"),
-    ("words in a style element", "<style>Updated the skill.</style>\n"),
-    ("a script that holds an escaped end tag", "<script><!--<script></script>Updated the skill.\n"),
-    ("text in a hidden element past a table", "<div hidden><table></div>Updated the skill.\n"),
-    ("a CDATA section", "<![CDATA[Updated the skill.]]>\n"),
-    ("a declaration", "<!Updated the skill.>\n"),
-    ("a bogus comment", "<div>\n</ Updated the skill.>\n"),
-    ("a processing instruction", "<?x Updated the skill. ?>\n"),
-    ("a task list marker alone", "- [x]\n"),
-    ("an emoji shortcode alone", ":white_check_mark:\n"),
+# Bullet lines that hold a letter a reader sees and also a character that is
+# not in the closed set of the format, each refused for that character
+# alone: the forms that hid text from the earlier checker, and white space,
+# format characters and letters outside ASCII. NotesTextTest runs the
+# checker on each, after the line that names 1.0.15.
+NOTES_REFUSED_CHARACTERS = (
+    ("an HTML comment", "- Updated <!-- the skill. -->\n", "<"),
+    ("an HTML element", "- Updated <span hidden>the skill.</span>\n", "<"),
+    ("a character reference", "- Updated &#x8A;&#x9A;\n", "&"),
+    ("inline math", "- Updated $\\phantom{the skill}$\n", "$"),
+    ("display math", "- Updated $$\\phantom{the skill}$$\n", "$"),
+    ("a code span", "- Updated `the skill`\n", "`"),
+    ("a link", "- Updated (the skill)[https://example.com/a]\n", "["),
+    ("an empty link", "- Updated [](https://example.com/a(b)the)\n", "["),
+    ("a backslash", "- Updated \\the skill\n", "\\"),
+    ("emphasis", "- Updated *the* skill\n", "*"),
+    ("a strikethrough", "- Updated ~~the skill~~\n", "~"),
+    ("an emoji shortcode", "- Updated :white_check_mark:\n", ":"),
+    ("a table", "- Updated | the skill\n", "|"),
+    ("a heading marker", "- Updated # the skill\n", "#"),
+    ("a mention sign", "- Updated by a@b\n", "@"),
+    ("a letter outside ASCII", "- Mise à jour du guide.\n", "à"),
+    ("a non-breaking space", "- Updated the skill.\n", " "),
+    ("a zero width space", "- Updated​the skill.\n", "​"),
+    ("a byte order mark in a line", "- Updated﻿ the skill.\n", "﻿"),
+    ("a tab", "- Updated\tthe skill.\n", "\t"),
+    ("a carriage return in a bullet line", "- Updated the skill.\r\n", "\r"),
 )
 
-# The contents that the checker accepts, each a word a reader sees after
-# the line that names the version.
+# The contents that the checker accepts: the version line, then empty lines
+# and bullet lines of the format.
 NOTES_ACCEPTED_TEXTS = (
     ("a line of notes", NOTES_TEXT),
-    ("notes after a comment", notes_text("1.0.15", "<!-- draft -->\n- Fixed 2 links.\n")),
-    ("words in another script", notes_text("1.0.15", "- Mise \u00e0 jour du guide.\n")),
-    ("a version number alone", notes_text("1.0.15", "1.0.16\n")),
-    ("the text of a link", notes_text("1.0.15", "[the guide](https://example.com/guide)\n")),
-    ("text after a byte order mark", "\ufeff" + NOTES_TEXT),
-    ("text inside markup", notes_text("1.0.15", "<p>Updated</p>\n")),
-    ("a character reference of a letter", notes_text("1.0.15", "&#65;\n")),
-    ("words after an autolink", notes_text("1.0.15", "<https://example.com/guide> lists the changes.\n")),
-    ("words after a void element", notes_text("1.0.15", "<br>\n- Updated the skill.\n")),
-    ("words in the paragraph after an image",
-     notes_text("1.0.15", "![](https://example.com/a.png)\n\n- Updated the skill.\n")),
+    ("2 bullet lines with an empty line between", notes_text("1.0.15", "- Fixed 2 links.\n\n- Updated the guide.\n")),
+    ("empty lines after the version line and at the end", notes_text("1.0.15", "\n- Updated the skill.\n\n")),
+    ("every punctuation mark of the format",
+     notes_text("1.0.15", "- Version 1.0.16 updated 4 guides (QA, examples); 100% new? Yes! A/B +1 \"it's\".\n")),
+    ("a version number after a word", notes_text("1.0.15", "- Version 1.0.16\n")),
+    ("a list marker at the start of the text", notes_text("1.0.15", "- - Fixed 2 links.\n")),
 )
 
 
@@ -3185,7 +3200,7 @@ class NotesStepTest(WorkflowStepTest):
     # reached through a symbolic link.
     NOTES_REFUSED = (
         (("missing", lambda case: None),)
-        + tuple((form, write_notes_bytes(data)) for form, data in NOTES_REFUSED_TEXTS)
+        + tuple((form, write_notes_bytes(data)) for form, data, _reason in NOTES_REFUSED_TEXTS)
         + (("a folder", lambda case: case.notes_path().mkdir()),
            ("a link to notes", notes_through_a_link),
            ("a link to nothing", lambda case: case.notes_path().symlink_to("absent.md")),
@@ -3461,35 +3476,33 @@ class NotesTextTest(unittest.TestCase):
         return result.returncode, result.stderr
 
     def test_each_refused_text_exits_1_with_its_reason(self):
-        for form, data in NOTES_REFUSED_TEXTS:
+        # Each form is refused by its own rule, which its reason names, so a
+        # rule that is undone fails its form here even where a later rule
+        # would refuse the file for another reason.
+        for form, data, reason in NOTES_REFUSED_TEXTS:
             with self.subTest(form=form):
                 (self.work / "release-notes" / "1.0.15.md").write_bytes(data)
                 code, err = self.check("release-notes/1.0.15.md")
                 self.assertEqual(code, 1, err)
-                self.assertTrue(err.startswith(NOTES_REASON), err)
+                self.assertTrue(err.startswith(NOTES_REASON + "release-notes/1.0.15.md "), err)
+                self.assertIn(reason, err)
+                self.assertEqual(len(err.splitlines()), 1, err)
 
-    def test_each_unseen_text_exits_1_with_its_reason(self):
-        # Each text holds letters, but a Markdown renderer can show none of
-        # them, so the checker refuses it on what a reader would see.
-        for form, body in NOTES_UNSEEN_TEXTS:
+    def test_each_character_outside_the_set_is_refused_on_its_line(self):
+        # Each line holds a letter, so only the closed set of characters
+        # refuses it, naming the line and the first character outside it.
+        for form, body, character in NOTES_REFUSED_CHARACTERS:
             with self.subTest(form=form):
                 (self.work / "release-notes" / "1.0.15.md").write_bytes(fixture_notes(body))
                 code, err = self.check("release-notes/1.0.15.md")
                 self.assertEqual(code, 1, err)
-                self.assertTrue(err.startswith(NOTES_REASON), err)
-                self.assertIn("has no letter or digit that a Markdown renderer shows", err)
+                self.assertIn(f"release-notes/1.0.15.md line 2 holds {character!r} (U+{ord(character):04X}), which"
+                              " is not one of the characters release notes may hold", err)
 
     def test_each_accepted_text_exits_0_in_silence(self):
         for form, text in NOTES_ACCEPTED_TEXTS:
             with self.subTest(form=form):
                 (self.work / "release-notes" / "1.0.15.md").write_text(text, encoding="utf-8")
-                self.assertEqual(self.check("release-notes/1.0.15.md"), (0, ""))
-
-    def test_line_ends_of_carriage_returns_are_read(self):
-        for form, ending in (("CR LF", b"\r\n"), ("CR", b"\r")):
-            with self.subTest(form=form):
-                data = fixture_notes("- Updated.\n").replace(b"\n", ending)
-                (self.work / "release-notes" / "1.0.15.md").write_bytes(data)
                 self.assertEqual(self.check("release-notes/1.0.15.md"), (0, ""))
 
     def test_the_version_line_names_the_version_of_the_file_name(self):
@@ -3503,9 +3516,11 @@ class NotesTextTest(unittest.TestCase):
         self.assertIn(f"does not name version {SECOND_VERSION} as its own", err)
 
     def test_a_file_not_named_for_a_version_is_refused(self):
-        for name in ("1.0.15.txt", "1.0.15", ".md"):
+        # Each file's first line names the stem of its name, so only the
+        # rule on the name refuses it: a version is numbers joined by dots.
+        for name in ("1.0.15.txt", "1.0.15", ".md", "v1.0.15.md", "1.md", "1.0.x.md", "1.0.15 -->.md"):
             with self.subTest(name=name):
-                (self.work / "release-notes" / name).write_text(NOTES_TEXT, encoding="utf-8")
+                (self.work / "release-notes" / name).write_text(notes_text(Path(name).stem), encoding="utf-8")
                 code, err = self.check(f"release-notes/{name}")
                 self.assertEqual(code, 1, err)
                 self.assertIn("is not named <version>.md", err)

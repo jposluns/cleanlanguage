@@ -89,8 +89,8 @@ SUM_LINK = ('<a href="' + URL + '.sha256" target="_blank" rel="noopener noreferr
 STEP_3 = '<p class="lbl blk">Step 3</p>\n'
 REJECT = "If the values still differ after a fresh download, do not install the file and "
 CODE = '<code class="sum" id="published-checksum">{sum}</code>'
-NOTE = ("<p>The checksum for version {v} appears here once that version is published; compare the checksum of your "
-        "file with it then.</p>")
+NOTE = ("<p>The checksum for version {v} appears here after that version is published, once a separate site update "
+        "adds it; compare the checksum of your file with it then.</p>")
 
 
 def outside(page: str, extra: str) -> str:
@@ -310,7 +310,8 @@ class ReleaseSourceTest(unittest.TestCase):
     def test_placeholder_with_the_note_passes(self):
         code, output = self.pending(PENDING.format(v="1.0.14"))
         self.assertEqual(code, 0, output)
-        self.assertIn("the verify page says the checksum appears once that version is published", output)
+        self.assertIn("the verify page says the checksum appears after that version is published, once a separate "
+                      "site update adds it", output)
 
     def test_the_closing_advice_fits_the_state(self):
         # While release.json holds the zero placeholder, there is no published checksum
@@ -430,7 +431,8 @@ class ReleaseSourceTest(unittest.TestCase):
              "has a step that tells the reader not to install the file outside the download block"),
             ("a step that rejects the download in a contraction", "<p>If they differ, don&#8217;t install the file.</p>",
              "has a step that tells the reader not to install the file outside the download block"),
-            ("the note split by markup", "<p>It appears <b>here</b> once that version is published.</p>",
+            ("the note split by markup",
+             "<p>It appears <b>here</b> after that version is published, once a separate site update adds it.</p>",
              "carries the not-yet-published note outside the download block"),
             ("the note in a comment", "<!-- " + NOTE.format(v="1.0.14") + " -->",
              "carries the not-yet-published note outside the download block"),
@@ -496,7 +498,8 @@ class ReleaseSourceTest(unittest.TestCase):
             ("a second, wrong checksum element beside the real one",
              page.replace(code_element, code_element + CODE.format(sum="f" * 64)), self.BLOCK),
             ("the note split by markup beside the checksum",
-             page.replace(code_element, code_element + "<p>It appears <b>here</b> once that version is published.</p>"),
+             page.replace(code_element, code_element + "<p>It appears <b>here</b> after that version is published, "
+                          "once a separate site update adds it.</p>"),
              self.BLOCK),
             ("the whole block hidden", page[:start] + "<div hidden>" + page[start:end] + "</div>" + page[end:], self.PLACED),
             ("the whole block in a comment", page[:start] + "<!--" + page[start:end] + "-->" + page[end:], self.PLACED),
@@ -543,8 +546,8 @@ class ReleaseSourceTest(unittest.TestCase):
     def test_placeholder_note_for_another_version_fails(self):
         code, output = self.pending(PENDING.format(v="1.0.14").replace(NOTE.format(v="1.0.14"), NOTE.format(v="1.0.13")))
         self.assertEqual(code, 1)
-        self.assertIn("the verify page says the checksum for version 1.0.13 appears once that version is published, "
-                      "but SKILL.md says 1.0.14", output)
+        self.assertIn("the verify page says the checksum for version 1.0.13 appears after that version is published, "
+                      "once a separate site update adds it, but SKILL.md says 1.0.14", output)
         self.assertIn(self.BLOCK, output)
 
     def test_published_checksum_with_the_note_fails(self):
@@ -943,8 +946,8 @@ class WriterTest(unittest.TestCase):
 
     def test_the_placeholder_and_the_flip_round_trip(self):
         # A bump writes the zero placeholder and the not-yet-published page; the flip restores the published one.
-        note = (f"The checksum for version {self.next} appears here once that version is published; compare the "
-                "checksum of your file with it then.")
+        note = (f"The checksum for version {self.next} appears here after that version is published, once a separate "
+                "site update adds it; compare the checksum of your file with it then.")
         pending = self.apply(ZEROS)
         self.assertIn(note, pending)
         for gone in ("published checksum", 'id="published-checksum"', ".zip.sha256", "Step 3", "do not install"):
@@ -1814,8 +1817,8 @@ class WholePageTest(unittest.TestCase):
 
     def test_every_listed_page_form_fails(self):
         version = json.loads((self.root / "site-src/release.json").read_text(encoding="utf-8"))["version"]
-        note = (f"<p>The checksum for version {version} appears here once that version is published; compare the "
-                "checksum of your file with it then.</p>")
+        note = (f"<p>The checksum for version {version} appears here after that version is published, once a separate "
+                "site update adds it; compare the checksum of your file with it then.</p>")
         for checksum, state in ((ZEROS, "holds the zero placeholder"), (SUM, "holds a published checksum")):
             page = self.publish(checksum)
             code, output = self.gate_run()
