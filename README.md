@@ -50,7 +50,7 @@ See [INSTALL.md](INSTALL.md) for complete setup instructions.
 
 ## Distribution and assurance
 
-Latest release: [![Latest release](https://img.shields.io/github/v/release/jposluns/cleanlanguage?label=release)](https://github.com/jposluns/cleanlanguage/releases/latest). The full changelog is on the [releases page](https://github.com/jposluns/cleanlanguage/releases).
+Latest release: [![Latest release](https://img.shields.io/github/v/release/jposluns/cleanlanguage?label=release)](https://github.com/jposluns/cleanlanguage/releases/latest). The [releases page](https://github.com/jposluns/cleanlanguage/releases) is the release history. From version 1.0.16, the notes of each release are a short, high-level summary kept in `release-notes/` in this repository.
 
 Tagged releases provide:
 
