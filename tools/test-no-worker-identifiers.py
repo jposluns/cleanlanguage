@@ -101,16 +101,19 @@ failure line that it composes passes through 1 function, emit(). emit() takes a 
 Category, a fixed enumeration of line templates, and fields of the digest type Digest, which only
 its constructors make, each from a digest, a number, the category of an error, a name that this
 source fixes, or a path as path_label() names it, each field of the kind that FIELD_KINDS names
-for its place; it refuses a plain string, and only it makes a Line. scan(), drift(),
+for its place; it refuses a plain string, and only it makes a Line. A Digest and a Line cannot
+be changed once they are made, and emit() and the report helpers refuse a field whose text is
+not what its constructor gives for what the field was made from. scan(), drift(),
 docstring_drift(), write_sections(), failing_cases(), tree_report(), and mirror_report() each
 compose through it, and with show set it prints the line. Every other failure message is fixed
 words: a case asserts through assertTrue() with fixed words, fails with a report of
 tree_report() or mirror_report(), or compares digests, and names each subtest through
 named_subtest(), which names a text as label() gives it, so no case hands unittest repository
 text as a compared value, a message, or a subtest parameter. RedRunOutput checks that emit()
-refuses a plain string and a field of another kind, that composed() reads each line that emit()
-composes from the constructors of Digest and no field that they cannot give, and that the report
-helpers refuse a line that emit() did not compose; parses this source with writers() and
+refuses a plain string, a field of another kind, and a field of each kind whose text was set by
+hand after it was made, that composed() reads each line that emit() composes from the
+constructors of Digest and no field that they cannot give, and that the report helpers refuse a
+line that emit() did not compose; parses this source with writers() and
 stray_messages(), the source case, to check that each failure message is fixed words or comes
 from emit() or a report helper; and runs planted cases as CI runs the suite, to check that no
 output holds the planted text, that standard output is empty, and that standard error is exactly
@@ -128,16 +131,19 @@ with the line that the case gives, character for character. The source case name
 resolved through the imports of this file and through builtins within the scope of the use, of
 a name of WRITERS outside the exemptions that writers() lists, each import of a module that
 WRITERS does not name, a star or a relative import, a call of the bare name getattr on a module,
-sys.modules, __builtins__, an unresolved read of a call of the bare name globals, a rebound
-capture target of subprocess, and a buffered TestResult, so a write added to this file in any of
-the forms that ADDED_PLACES lists fails the source case before a run. A write in a form outside
-that list, such as a module reached as an attribute of another module, a writer carried as a
-value in a variable, a container, or a parameter, getattr() or globals() reached by another
-name, such as builtins.getattr or an alias, a lookup in the __dict__ of a module, a name that a
-later Python adds to a listed module, or a field forged with object.__new__(), is not found
-here, and it is caught only where the planted child run reads it on a real stream of a path
-that its cases exercise, while output that the suite does not compose stays unfiltered, as the
-generated section says.
+sys.modules, __builtins__, an unresolved read of a call of the bare name globals, a capture
+target of subprocess rebound by an assignment, a deletion, or a call of the bare name setattr or
+delattr, the __dict__ of a module, and a buffered TestResult, so a write added to this file in
+any of the forms that ADDED_PLACES lists fails the source case, which parses this file and runs
+none of what it reads. A write in a form outside that list, such as a module reached as an
+attribute of another module, a writer carried as a value in a variable, a container, or a
+parameter, getattr(), globals(), setattr(), or delattr() reached by another name, such as
+builtins.getattr or an alias, a writer named in the body of a class or of the module before a
+later binding of its name, a name that a later Python adds to a listed module, or a field forged
+with object.__new__() whose slots hold text that its constructor gives, is not found here, and
+it is caught only where the planted child run reads it on a real stream of a path that its
+cases exercise, while output that the suite does not compose stays unfiltered, as the generated
+section says.
 
 It fails closed: a git ls-files that fails, that cannot be started, or that lists no path, a git
 cat-file that fails or that cannot be started, a reply of either that scan() cannot read, and a
@@ -260,19 +266,20 @@ the output of Git or any other tool.
 
 Run as a script, as CI and tools/run_all_checks.sh run it, the suite writes each failure message
 as fixed words or composes it through 1 function, emit(), from a member of a fixed enumeration
-of categories and from fields of 1 digest type, each a sha256 digest, or the word none where a
-mirror holds no section, a number, such as a count, a line number, an exit code of Git, or the
-position of an allowlist entry, the category of an error, the path of a mirror or the name of a
-case, or a repository-relative path that the scan passed, escaped when the field is made so that
-every character that is not printable is written as an escape, and it names each subtest by
-parameters that are each a number, None, or a text, written as it is when it is printable ASCII
-and gives no candidate and otherwise as its digest. Output that the suite does not compose, such
-as a traceback, which holds the absolute path of the suite in the checkout, the lines of source
-that it names, and the message of its exception, which can hold the path of a temporary folder,
-the values that unittest prints for a comparison, and a message of the interpreter, the
-framework, or a tool, is not filtered and can hold any text that the run reads or that its
-environment gives it, so a checkout path or a temporary folder path that holds an address
-reaches the CI log.
+of categories and from fields of 1 digest type. A field of that type is 1 of 5 kinds: a sha256
+digest, or the word none where a mirror holds no section; a number, such as a count, a line
+number, an exit code of Git, or the position of an allowlist entry; the category of an error;
+the path of a mirror or the name of a case; or a repository-relative path that the scan passed.
+A repository-relative path is escaped when its field is made, so every character that is not
+printable is written as an escape. The suite names each subtest by parameters that are each a
+number, None, or a text. A text is written as it is when it is printable ASCII and gives no
+candidate, and otherwise as its digest. Output that the suite does not compose is not filtered.
+Such output includes a traceback, which holds the absolute path of the suite in the checkout,
+the lines of source that it names, and the message of its exception, which can hold the path of
+a temporary folder. It also includes the values that unittest prints for a comparison and a
+message of the interpreter, the framework, or a tool. It can hold any text that the run reads or
+that its environment gives it, so a checkout path or a temporary folder path that holds an
+address reaches the CI log.
 
 A label that leaked into the history of an older pull request and was removed later is held for
 the maintainer and is out of scope for the rule's enforcement.
@@ -718,77 +725,159 @@ class Digest:
     of GeneratedSection, each a name that this source fixes. A plain string is no Digest, so
     emit() refuses it, and each constructor raises TypeError for a value of another type and for
     an empty path.
+
+    A Digest cannot be changed once it is made: it holds what it was made from, the name of its
+    constructor and the values that remade() reads, an int, bytes, None, or a str, which no
+    assignment changes, together with its text and its kind, and an assignment to or a deletion
+    of any attribute raises AttributeError. emit() and well_formed() call remade() again on what
+    the field was made from and take the field only when its text and its kind are what remade()
+    gives, so a field whose slots were set by hand, such as through object.__setattr__(), to
+    text that its constructor does not give for what it holds, is refused.
     """
 
-    __slots__ = ("text", "kind")
+    __slots__ = ("_made", "_text", "_kind")
 
-    def __init__(self, text, kind=None, key=None):
-        if key is not _DIGEST_KEY or type(text) is not str or kind not in FIELD_PATTERNS:
+    def __init__(self, made=None, key=None):
+        if key is not _DIGEST_KEY:
             raise TypeError("a Digest is made only by its constructors")
-        self.text = text
-        self.kind = kind
+        text, kind = remade(made)
+        object.__setattr__(self, "_made", made)
+        object.__setattr__(self, "_text", text)
+        object.__setattr__(self, "_kind", kind)
+
+    def __setattr__(self, name, value):
+        raise AttributeError("a Digest cannot be changed once it is made")
+
+    def __delattr__(self, name):
+        raise AttributeError("a Digest cannot be changed once it is made")
+
+    @property
+    def text(self):
+        return self._text
+
+    @property
+    def kind(self):
+        return self._kind
 
     @classmethod
     def of(cls, data):
-        if data is None:
-            return cls("none", "digest", _DIGEST_KEY)
-        if type(data) is not bytes:
+        if data is not None and type(data) is not bytes:
             raise TypeError("Digest.of() takes bytes or None")
-        return cls(digest(data), "digest", _DIGEST_KEY)
+        return cls(("of", data), _DIGEST_KEY)
 
     @classmethod
     def hex(cls, text):
-        if type(text) is not str or len(text) != DIGEST_DIGITS or not set(text) <= set("0123456789abcdef"):
-            raise TypeError("Digest.hex() takes a digest as hits_in() gives it")
-        return cls(text, "digest", _DIGEST_KEY)
+        return cls(("hex", text), _DIGEST_KEY)
 
     @classmethod
     def sha256(cls, data):
-        if type(data) is not bytes:
-            raise TypeError("Digest.sha256() takes bytes")
-        return cls(hashlib.sha256(data).hexdigest(), "digest", _DIGEST_KEY)
+        return cls(("sha256", data), _DIGEST_KEY)
 
     @classmethod
     def number(cls, value):
-        if type(value) is not int:
-            raise TypeError("Digest.number() takes an int")
-        return cls(str(value), "number", _DIGEST_KEY)
+        return cls(("number", value), _DIGEST_KEY)
 
     @classmethod
     def path(cls, rel, name_hits=None):
-        if type(rel) is not str or not rel:
-            raise TypeError("Digest.path() takes a repository-relative path as a str that is not empty")
-        if name_hits is not None and name_hits != hits_in(os.fsencode(rel)):
+        if type(rel) is str and rel and name_hits is not None and name_hits != hits_in(os.fsencode(rel)):
             raise TypeError("Digest.path() takes for name_hits only what hits_in() gives for the name")
-        return cls(path_label(rel, name_hits), "path", _DIGEST_KEY)
+        return cls(("path", rel), _DIGEST_KEY)
 
     @classmethod
     def error(cls, error):
         if not isinstance(error, OSError):
             raise TypeError("Digest.error() takes an OSError")
-        return cls(error_category(error), "error", _DIGEST_KEY)
+        return cls(("error", error_category(error)), _DIGEST_KEY)
 
     @classmethod
     def fixed(cls, name):
-        if type(name) is not str or not (name in MIRRORS
-                                         or name in unittest.defaultTestLoader.getTestCaseNames(GeneratedSection)):
+        return cls(("fixed", name), _DIGEST_KEY)
+
+
+def remade(made):
+    """(text, kind) of the field that a constructor of Digest makes from made, else TypeError.
+
+    made is what the constructor holds: its name and the value that it reads, bytes or None for
+    of(), bytes for sha256(), a digest for hex(), an int for number(), a path for path(), the
+    category that error_category() gives for error(), and a name for fixed(). An int whose
+    decimal digits Python will not write, by its limit on the conversion of an int to text, gives
+    ValueError, as str() does.
+    """
+    if type(made) is not tuple or len(made) != 2:
+        raise TypeError("a Digest is made only by its constructors")
+    name, value = made
+    if name == "of":
+        if value is None:
+            return "none", "digest"
+        if type(value) is bytes:
+            return digest(value), "digest"
+        raise TypeError("Digest.of() takes bytes or None")
+    if name == "sha256":
+        if type(value) is not bytes:
+            raise TypeError("Digest.sha256() takes bytes")
+        return hashlib.sha256(value).hexdigest(), "digest"
+    if name == "hex":
+        if type(value) is not str or len(value) != DIGEST_DIGITS or not set(value) <= set("0123456789abcdef"):
+            raise TypeError("Digest.hex() takes a digest as hits_in() gives it")
+        return value, "digest"
+    if name == "number":
+        if type(value) is not int:
+            raise TypeError("Digest.number() takes an int")
+        return str(value), "number"
+    if name == "path":
+        if type(value) is not str or not value:
+            raise TypeError("Digest.path() takes a repository-relative path as a str that is not empty")
+        return path_label(value), "path"
+    if name == "error":
+        if type(value) is not str or not re.fullmatch(FIELD_PATTERNS["error"], value):
+            raise TypeError("Digest.error() takes an OSError")
+        return value, "error"
+    if name == "fixed":
+        if type(value) is not str or not (value in MIRRORS
+                                          or value in unittest.defaultTestLoader.getTestCaseNames(GeneratedSection)):
             raise TypeError("Digest.fixed() takes the path of a mirror or the name of a case of GeneratedSection")
-        return cls(name, "fixed", _DIGEST_KEY)
+        return value, "fixed"
+    raise TypeError("a Digest is made only by its constructors")
+
+
+def intact(field):
+    """The text of field when it is a Digest whose text and kind are what remade() gives for what
+    it was made from, else None. A field with a slot set by hand to other text, or with a slot
+    deleted, gives None."""
+    if type(field) is not Digest:
+        return None
+    try:
+        made, text, kind = field._made, field._text, field._kind
+        again = remade(made)
+    except (AttributeError, TypeError, ValueError):
+        return None
+    return text if type(text) is str and type(kind) is str and again == (text, kind) else None
 
 
 class Line(str):
     """A line that emit() composed, with the category and the fields that it came from.
 
     Only emit() makes a Line: the constructor takes the text, the category, the fields, and a key
-    that emit() alone holds, and raises TypeError without that key.
+    that emit() alone holds, and raises TypeError without that key. A Line cannot be changed once
+    it is made: its text is a str, its fields a tuple of Digests, which cannot be changed either,
+    and an assignment to or a deletion of its category or its fields raises AttributeError.
     """
 
+    __slots__ = ("category", "fields")
+
     def __new__(cls, text, category=None, fields=None, key=None):
-        if key is not _LINE_KEY or type(text) is not str:
+        if key is not _LINE_KEY or type(text) is not str or type(fields) is not tuple:
             raise TypeError("a Line is made only by emit()")
         line = super().__new__(cls, text)
-        line.category, line.fields = category, fields
+        object.__setattr__(line, "category", category)
+        object.__setattr__(line, "fields", fields)
         return line
+
+    def __setattr__(self, name, value):
+        raise AttributeError("a Line cannot be changed once it is made")
+
+    def __delattr__(self, name):
+        raise AttributeError("a Line cannot be changed once it is made")
 
 
 def emit(category, *fields, show=False):
@@ -798,21 +887,25 @@ def emit(category, *fields, show=False):
     reads passes; with show True, it also prints the line to standard output, as the developer
     modes do. category must be a member of Category and each field a Digest of the kind that
     FIELD_KINDS names for its place, 1 for each place of the template, and show must be True or
-    False; anything else, a plain string above all, raises TypeError. So no text that the suite
-    reads reaches a line but through a constructor of Digest, and composed() reads each line that
-    emit() gives as a line of its category.
+    False; anything else, a plain string above all, raises TypeError, and so does a field whose
+    text or kind is not what remade() gives for what it was made from, as intact() reads it. So no
+    text that the suite reads reaches a line but through a constructor of Digest, and composed()
+    reads each line that emit() gives as a line of its category.
     """
     if type(category) is not Category:
         raise TypeError("emit() takes a member of Category first")
     if not all(type(field) is Digest for field in fields):
         raise TypeError("emit() takes only fields of the digest type Digest")
+    texts = tuple(intact(field) for field in fields)
+    if None in texts:
+        raise TypeError("emit() takes only fields that hold what their constructor gave them")
     if len(fields) != category.value.count("{}") or len(fields) != len(FIELD_KINDS[category]):
         raise TypeError("emit() takes 1 field for each place of the category")
     if tuple(field.kind for field in fields) != FIELD_KINDS[category]:
         raise TypeError("emit() takes for each place a field of the kind that FIELD_KINDS names")
     if type(show) is not bool:
         raise TypeError("emit() takes True or False for show")
-    line = Line(category.value.format(*(field.text for field in fields)), category, fields, _LINE_KEY)
+    line = Line(category.value.format(*texts), category, fields, _LINE_KEY)
     if show:
         print(line)
     return line
@@ -820,9 +913,10 @@ def emit(category, *fields, show=False):
 
 # The text that a field of each kind may hold, as a regular expression of a whole field: the texts
 # that the constructors of that kind give and no other. A digest is what of(), hex(), and sha256()
-# give; a number is an int as str() writes it, so -0, 01, and +1 are not numbers; an error is an
-# errno name of the errno module or the name of a type of OS_ERRORS. A path is any text here and
-# is read by path_text(), since a regular expression cannot read printable_path() or hits_in().
+# give; a number is an int as str() writes it, so -0, 01, and +1 are not numbers, and number_text()
+# also bounds its digits by the limit that str() applies; an error is an errno name of the errno
+# module or the name of a type of OS_ERRORS. A path is any text here and is read by path_text(),
+# since a regular expression cannot read printable_path() or hits_in().
 # The pattern of a fixed field is set after GeneratedSection, from the names that Digest.fixed()
 # takes.
 FIELD_PATTERNS = {
@@ -875,9 +969,21 @@ def path_text(text):
     return bool(rel) and printable_path(rel) == text and not hits_in(name)
 
 
+def number_text(text):
+    """Whether text is a field that Digest.number() can give: an int as str() writes it, with no
+    more digits than sys.get_int_max_str_digits() lets str() write, when that limit is not 0."""
+    limit = sys.get_int_max_str_digits()
+    return bool(re.fullmatch(FIELD_PATTERNS["number"], text)) and (not limit or len(text.lstrip("-")) <= limit)
+
+
 def field_text(text, kind):
-    """Whether text is a whole field of the kind kind, as FIELD_PATTERNS and path_text() read it."""
-    return path_text(text) if kind == "path" else bool(re.fullmatch(FIELD_PATTERNS[kind], text))
+    """Whether text is a whole field of the kind kind, as FIELD_PATTERNS, number_text(), and
+    path_text() read it."""
+    if kind == "path":
+        return path_text(text)
+    if kind == "number":
+        return number_text(text)
+    return bool(re.fullmatch(FIELD_PATTERNS[kind], text))
 
 
 def filled(text, parts, kinds):
@@ -896,13 +1002,14 @@ def composed(line, categories=tuple(Category)):
 
     The grammar of each category is its template, with each place a field of the kind that
     FIELD_KINDS names, as field_text() reads it: a digest of 16 or 64 lowercase hexadecimal digits
-    or the word none; a number as str() writes an int; an errno name or the name of a type of
-    OS_ERRORS; the path of a mirror or the name of a case of GeneratedSection, as Digest.fixed()
-    takes them; or a path that path_text() reads. Each way of splitting the line into the fixed
-    parts of the template and its fields is tried, so a field that holds the text of a fixed
-    part is read as well. So a raw path with a character that is not printable, such as a
-    bidirectional override, a path whose name holds a hit, an escape that printable_path() does
-    not write, a number with a sign or a leading zero that str() does not write, an error name
+    or the word none; a number as str() writes an int, as number_text() reads it; an errno name or
+    the name of a type of OS_ERRORS; the path of a mirror or the name of a case of
+    GeneratedSection, as Digest.fixed() takes them; or a path that path_text() reads. Each way of
+    splitting the line into the fixed parts of the template and its fields is tried, so a field
+    that holds the text of a fixed part is read as well. So a raw path with a character that is
+    not printable, such as a bidirectional override, a path whose name holds a hit, an escape that
+    printable_path() does not write, a number with a sign or a leading zero that str() does not
+    write, a number with more digits than the limit of Python lets str() write, an error name
     outside that set, a fixed field that holds another name, a field that holds a space where its
     kind holds none, and text added before or after a template, are each not composed, but for
     text added before a template that starts with a path, which is read as part of that path:
@@ -921,13 +1028,15 @@ def composed(line, categories=tuple(Category)):
 
 def well_formed(line):
     """Whether line is a Line that emit() made and that still holds what emit() composed: its
-    category a member of Category, its fields Digests of the kinds of that category, and its text
-    the template with those fields in its places."""
+    category a member of Category, its fields Digests of the kinds of that category that each still
+    hold what their constructor gave them, as intact() reads it, and its text the template with
+    those fields in its places."""
     category, fields = getattr(line, "category", None), getattr(line, "fields", None)
-    return (type(line) is Line and type(category) is Category and type(fields) is tuple
-            and all(type(field) is Digest for field in fields)
-            and tuple(field.kind for field in fields) == FIELD_KINDS[category]
-            and str.__str__(line) == category.value.format(*(field.text for field in fields)))
+    if not (type(line) is Line and type(category) is Category and type(fields) is tuple):
+        return False
+    texts = tuple(intact(field) for field in fields)
+    return (None not in texts and tuple(field.kind for field in fields) == FIELD_KINDS[category]
+            and str.__str__(line) == category.value.format(*texts))
 
 
 def scan(root, allowlist, git=GIT):
@@ -1454,7 +1563,7 @@ RULE_MAIN_CHARACTERS = 11579
 # pin was last reviewed. A change of the tables, of claims(), or of render() that changes what the
 # section states, a row or a sentence removed or added among them, fails the rule case until this
 # pin changes with it, so each change of the binding text is an edit of this line.
-SECTION_SHA256 = "a390c5f9416f8d95e3976ffc006c3e8905408070786da19bb3eed6a2c039216d"
+SECTION_SHA256 = "901742037caf9209d5a10f242faaa9590114a2cd3ae24a1f17c5aa6b63813801"
 # The sentence that replaces main's lines 75 to 143, read with each run of whitespace as 1 space;
 # its link is relative to the folder of the rule.
 RULE_POINTER = ("The generated section of [`" + PAGE + "`](../../../" + PAGE + "), from its start"
@@ -1700,21 +1809,23 @@ def render():
                   " any other tool."),
         paragraph("Run as a script, as CI and tools/run_all_checks.sh run it, the suite writes each"
                   " failure message as fixed words or composes it through 1 function, emit(), from a"
-                  " member of a fixed enumeration of categories and from fields of 1 digest type, each"
-                  " a sha256 digest, or the word none where a mirror holds no section, a number, such"
-                  " as a count, a line number, an exit code of Git, or the position of an allowlist"
-                  " entry, the category of an error, the path of a mirror or the name of a case, or a"
-                  " repository-relative path that the scan passed, escaped when the field is made so"
-                  " that every character that is not printable is written as an escape, and it names"
-                  " each subtest by parameters that are each a number, None, or a text, written as it"
-                  " is when it is printable ASCII and gives no candidate and otherwise as its digest."
-                  " Output that the suite does not compose, such as a traceback, which holds the"
-                  " absolute path of the suite in the checkout, the lines of source that it names, and"
-                  " the message of its exception, which can hold the path of a temporary folder, the"
-                  " values that unittest prints for a comparison, and a message of the interpreter,"
-                  " the framework, or a tool, is not filtered and can hold any text that the run reads"
-                  " or that its environment gives it, so a checkout path or a temporary folder path"
-                  " that holds an address reaches the CI log."),
+                  " member of a fixed enumeration of categories and from fields of 1 digest type. A"
+                  " field of that type is 1 of 5 kinds: a sha256 digest, or the word none where a"
+                  " mirror holds no section; a number, such as a count, a line number, an exit code of"
+                  " Git, or the position of an allowlist entry; the category of an error; the path of"
+                  " a mirror or the name of a case; or a repository-relative path that the scan"
+                  " passed. A repository-relative path is escaped when its field is made, so every"
+                  " character that is not printable is written as an escape. The suite names each"
+                  " subtest by parameters that are each a number, None, or a text. A text is written"
+                  " as it is when it is printable ASCII and gives no candidate, and otherwise as its"
+                  " digest. Output that"
+                  " the suite does not compose is not filtered. Such output includes a traceback,"
+                  " which holds the absolute path of the suite in the checkout, the lines of source"
+                  " that it names, and the message of its exception, which can hold the path of a"
+                  " temporary folder. It also includes the values that unittest prints for a"
+                  " comparison and a message of the interpreter, the framework, or a tool. It can hold"
+                  " any text that the run reads or that its environment gives it, so a checkout path"
+                  " or a temporary folder path that holds an address reaches the CI log."),
         paragraph("A label that leaked into the history of an older pull request and was removed later"
                   " is held for the maintainer and is out of scope for the rule's enforcement."),
         paragraph("Accepted false failures, each pinned by the case or cases named in brackets after"
@@ -4882,7 +4993,9 @@ def writers(source):
     a name gives that name and the attribute. A name rebound in another function neither hides
     nor invents a writer. A name that := binds inside a comprehension is read as a binding of the
     comprehension, not of the scope that holds it, and a type parameter is not read as a binding.
-    A place is:
+    Python runs the body of a class or of the module in order, so a writer that such a body names
+    before it binds that name otherwise, such as print('x') before print = None, writes at run
+    time, while writers() reads the name as that binding and names no place. A place is:
 
     - a name or an attribute that resolves to a name of WRITER_NAMES, such as print,
       builtins.print, write after from os import write, o.write after import os as o,
@@ -4899,28 +5012,35 @@ def writers(source):
       not a string, or that names an import, or read through a method other than keys, values,
       or items;
     - an assignment to, or a deletion of, an attribute that resolves to subprocess.PIPE,
-      subprocess.DEVNULL, or subprocess.STDOUT, the capture targets below;
+      subprocess.DEVNULL, or subprocess.STDOUT, the capture targets below, and a call of the bare
+      name setattr or delattr, which resolves to builtins.setattr or builtins.delattr, whose first
+      argument resolves to subprocess and whose second is not a string literal that names no
+      capture target, such as setattr(subprocess, 'PIPE', 1) or delattr(subprocess, 'PIPE');
+    - the attribute __dict__ of a name that resolves to a module, such as sys.__dict__['stderr'];
     - a TestResult whose buffer is set, by the keyword buffer or by an assignment to an attribute
       buffer.
 
-    So getattr() and globals() reached by another name, such as builtins.getattr, an alias that
-    from builtins import getattr as g binds, or builtins.globals, are not places, nor is a lookup
-    in the __dict__ of a module, such as sys.__dict__['stderr'].
+    So getattr(), globals(), setattr(), and delattr() reached by another name, such as
+    builtins.getattr, an alias that from builtins import getattr as g binds, or builtins.globals,
+    are not places, nor is the __dict__ of a module reached other than as that attribute of a name
+    that resolves to the module, such as through object.__getattribute__().
 
     Not places: print in the body of emit(); a call of subprocess that captures both streams, by
     capture_output=True or by stdout set to subprocess.PIPE or subprocess.DEVNULL and stderr set
     to 1 of those or to subprocess.STDOUT, each written at the call as that attribute of the name
     subprocess, which the scope that binds it binds by import subprocess alone, so a name
     imported from subprocess, another name for the module, or any other value is no capture; an
-    alias of such a function, name = subprocess.run, in a function whose every use of name is a
-    call that captures in that way; a text runner or result given the keyword stream with a value
+    alias of such a function, name = subprocess.run, in a function that binds name itself, not
+    under global or nonlocal and not in the body of a class in it, and whose every use of name is
+    a call that captures in that way; a text runner or result given the keyword stream with a value
     other than None; and unittest.main and sys.exit in the body of a block at the top level whose
     test is exactly __name__ == "__main__", not in its else branch. A source that holds no single
     function emit() at its top level gives 1 place, at line 0. It reads names, not the flow of
     values, and not the identity of a module: a module reached as an attribute of another module,
     such as os.sys, a writer reached through a value that a variable, a parameter, or an object
     holds, such as a file that pathlib opens by the name /dev/stderr, and a module attribute set
-    through a value, such as setattr(subprocess, 'PIPE', 1), are not resolved.
+    through a value that holds the module, such as setattr(m, 'PIPE', 1) after m = subprocess, are
+    not resolved.
     """
     tree = ast.parse(source)
     emits = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "emit"]
@@ -5092,14 +5212,15 @@ def writers(source):
                 or all(key in given and capture_target(given[key], key) for key in ("stdout", "stderr")))
 
     def captured_alias(node, parent):
-        # name = subprocess.run in a function whose every use of name is a call that captures.
+        # name = subprocess.run in a function whose every use of name is a call that captures,
+        # where the binding is 1 of that function: not of a class in it, and not of the module or
+        # an enclosing function through global or nonlocal.
         if not (isinstance(parent, ast.Assign) and parent.value is node and len(parent.targets) == 1
                 and isinstance(parent.targets[0], ast.Name)):
             return False
-        scope = parents.get(id(parent))
-        while scope is not None and not isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            scope = parents.get(id(scope))
-        if scope is None:
+        scope = scope_of[id(parent.targets[0])]
+        if not (isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and home(parent.targets[0].id, scope) is scope):
             return False
         uses = [use for use in ast.walk(scope) if isinstance(use, ast.Name) and use.id == parent.targets[0].id
                 and isinstance(use.ctx, ast.Load)]
@@ -5120,6 +5241,18 @@ def writers(source):
         if (isinstance(node, ast.Attribute) and isinstance(node.ctx, (ast.Store, ast.Del))
                 and resolve(node) & CAPTURES["stderr"]):
             found.append((node.lineno, "a rebound capture target"))
+            continue
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("setattr", "delattr") \
+                and "builtins." + node.func.id in resolve(node.func) and len(node.args) >= 2 \
+                and "subprocess" in resolve(node.args[0]) \
+                and not (isinstance(node.args[1], ast.Constant) and type(node.args[1].value) is str
+                         and "subprocess." + node.args[1].value not in CAPTURES["stderr"]):
+            found.append((node.lineno, "a rebound capture target"))
+            continue
+        if isinstance(node, ast.Attribute) and node.attr == "__dict__":
+            for target in sorted(resolve(node.value)):
+                if target in modules or target.split(".")[0] not in KNOWN_MODULES | {"builtins"}:
+                    found.append((node.lineno, "__dict__ of " + target))
             continue
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr" \
                 and "builtins.getattr" in resolve(node.func) and node.args:
@@ -5203,21 +5336,28 @@ class RedRunOutput(unittest.TestCase):
         of another type, or a text that is no digest or no fixed name; path() given an empty path,
         or hits of the name that hits_in() does not give for it; and each report helper given a
         plain string, a Line made by str.__new__() with the address, or a Line of emit() whose
-        fields were changed after emit() made it, in place of a Line as emit() composed it. Then
-        composed() must read a line whose fixed field is the path of a mirror and must not read 1
-        whose fixed field is a name that Digest.fixed() does not take. Then composed() must read
-        each line that emit() composes from the constructors of Digest, for a path with a space,
-        an escape of each width, a printable character outside ASCII, or a hit in its name, for
-        the numbers 0, 10, and a negative number, for an errno name and the name of a type that
-        error_category() gives, a subclass renamed to hold the address among them, and for each
-        form of a digest; and it must not read each variant built by hand that no constructor
-        gives: a raw path whose name holds a hit, an escape that printable_path() does not write,
-        a backslash that starts no escape, a raw character that is not printable, an empty path,
-        the numbers -0, 01, 00, and +1, an error name outside the set that error_category()
-        gives, a digest in upper case, and words before or after a template, but for words before
-        a template that starts with a path, which it reads as part of that path. So a line can
-        hold text that the suite reads only through a constructor of Digest, and composed() reads
-        what the constructors give and nothing else.
+        fields were changed after emit() made it, in place of a Line as emit() composed it. Then,
+        for a field of each kind, an assignment to its text, to its kind, or to the slot of its
+        text, and a deletion of its text, must raise AttributeError, and so must an assignment to
+        the fields or the category of a Line; and emit() must refuse the field, and each report
+        helper a line of emit() that holds it, once its text is set by hand through
+        object.__setattr__() to other text, and once what it was made from is set so to another
+        value of the same type. Then composed() must read a line whose
+        fixed field is the path of a mirror and must not read 1 whose fixed field is a name that
+        Digest.fixed() does not take. Then composed() must read each line that emit() composes
+        from the constructors of Digest, for a path with a space, an escape of each width, a
+        printable character outside ASCII, or a hit in its name, for the numbers 0, 10, a negative
+        number, and a number with as many digits as the limit of Python lets str() write, for an
+        errno name and the name of a type that error_category() gives, a subclass renamed to hold
+        the address among them, and for each form of a digest; and it must not read each variant
+        built by hand that no constructor gives: a raw path whose name holds a hit, an escape that
+        printable_path() does not write, a backslash that starts no escape, a raw character that
+        is not printable, an empty path, the numbers -0, 01, 00, and +1, a number with 1 digit
+        more than that limit, positive or negative, an error name outside the set that
+        error_category() gives, a digest in upper case, and words before or after a template, but
+        for words before a template that starts with a path, which it reads as part of that path.
+        So a line can hold text that the suite reads only through a constructor of Digest, and
+        composed() reads what the constructors give and nothing else.
         """
         def refused(call):
             try:
@@ -5239,7 +5379,7 @@ class RedRunOutput(unittest.TestCase):
 
         forged = str.__new__(Line, address)
         changed = emit(Category.LS_FILES_EXIT, Digest.number(1))
-        changed.fields = (Digest.path(address),)
+        object.__setattr__(changed, "fields", (Digest.path(address),))
         calls = (
             ("a plain string as a field", lambda: emit(Category.LS_FILES_EXIT, address)),
             ("a plain string as the category", lambda: emit(address)),
@@ -5277,13 +5417,69 @@ class RedRunOutput(unittest.TestCase):
             with named_subtest(self, fixed=name):
                 self.assertTrue(composed(text + ": write failed, the file is unchanged: ENOENT") == held,
                                 "composed() does not read a fixed field as the names that Digest.fixed() takes")
+        # For each kind: the category of a line that takes 1 field of it, a constructor call that
+        # makes such a field, and another value of what that constructor holds.
+        kinds = (
+            ("digest", Category.RULE_KEPT_DIFFER, lambda: Digest.of(b"abc"), ("of", b"abd")),
+            ("number", Category.LS_FILES_EXIT, lambda: Digest.number(3), ("number", 4)),
+            ("path", Category.BLOB_MISSING, lambda: Digest.path("notes.txt"), ("path", "other.txt")),
+            ("error", Category.LS_FILES_NOT_STARTED, lambda: Digest.error(FileNotFoundError(errno.ENOENT, "x")),
+             ("error", "EPERM")),
+            ("fixed", Category.CASE_FAILS, lambda: Digest.fixed(MIRRORS[0]), ("fixed", MIRRORS[1])),
+        )
+        for kind, category, make, other in kinds:
+            for change in ("an assignment to its text", "an assignment to its kind", "a deletion of its text",
+                           "an assignment to the slot of its text"):
+                with named_subtest(self, kind=kind, change=change):
+                    field = make()
+                    try:
+                        if change == "an assignment to its text":
+                            field.text = address
+                        elif change == "an assignment to its kind":
+                            field.kind = "path"
+                        elif change == "a deletion of its text":
+                            del field.text
+                        else:
+                            field._text = address
+                    except AttributeError:
+                        kept = True
+                    else:
+                        kept = False
+                    self.assertTrue(kept and intact(field) == make().text, "a field is changed after it was made")
+            for change, slot, value in (("its text set by hand", "_text", address),
+                                        ("what it was made from set by hand", "_made", other)):
+                with named_subtest(self, kind=kind, change=change):
+                    field = make()
+                    made = emit(category, field)
+                    object.__setattr__(field, slot, value)
+                    self.assertTrue(refused(lambda: emit(category, field)) and refused(lambda: tree_report([made], 1))
+                                    and refused(lambda: mirror_report([], [made])),
+                                    "a field set by hand after it was made is taken")
+        for change in ("an assignment to the fields of a Line", "an assignment to the category of a Line"):
+            with named_subtest(self, change=change):
+                made = emit(Category.LS_FILES_EXIT, Digest.number(1))
+                try:
+                    if change == "an assignment to the fields of a Line":
+                        made.fields = (Digest.path(address),)
+                    else:
+                        made.category = Category.LS_FILES_EMPTY
+                except AttributeError:
+                    kept = True
+                else:
+                    kept = False
+                self.assertTrue(kept and well_formed(made), "a Line is changed after emit() made it")
 
         class Renamed(ConnectionError):
             """A subclass of OSError, renamed below to a name that no type of OS_ERRORS has."""
 
         Renamed.__name__ = "renamed " + address
         hit = Digest.of(address.encode("ascii"))
+        # The limit of Python on the digits of an int that str() writes, 0 for none.
+        limit = sys.get_int_max_str_digits()
+        places = limit or 4300
         built = (
+            ("a number with as many digits as the limit",
+             emit(Category.LS_FILES_EXIT, Digest.number(10 ** (places - 1)))),
             ("a plain path", emit(Category.BLOB_MISSING, Digest.path("notes.txt"))),
             ("a path with a space", emit(Category.BLOB_MISSING, Digest.path("two words.txt"))),
             ("a path with a line feed and a backslash", emit(Category.BLOB_MISSING, Digest.path("a\nb\\x61.txt"))),
@@ -5333,6 +5529,9 @@ class RedRunOutput(unittest.TestCase):
             ("a number with a leading zero", "git ls-files failed: exit 01", False),
             ("the number 00", "git ls-files failed: exit 00", False),
             ("a number with a plus sign", "git ls-files failed: exit +1", False),
+            ("a number with 1 digit more than the limit", "git ls-files failed: exit 1" + "0" * places, not limit),
+            ("a negative number with 1 digit more than the limit", "git ls-files failed: exit -1" + "0" * places,
+             not limit),
             ("an error name that is no errno name and no type of OS_ERRORS",
              "git ls-files failed: git could not be started: EFOO", False),
             ("the name of another type", "git ls-files failed: git could not be started: Renamed", False),
@@ -5402,6 +5601,17 @@ class RedRunOutput(unittest.TestCase):
          ("import subprocess", "if False:", "    subprocess = io"),
          "subprocess.run(['true'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)", "subprocess.run"),
         ("a rebound capture target", (), "subprocess.PIPE = 1", "a rebound capture target"),
+        ("a capture target rebound by setattr", (), "setattr(subprocess, 'PIPE', 1)", "a rebound capture target"),
+        ("a capture target deleted by delattr", (), "delattr(subprocess, 'STDOUT')", "a rebound capture target"),
+        ("a name of subprocess set by setattr through a text that is not a literal", (),
+         "setattr(subprocess, 'PI' + 'PE', 1)", "a rebound capture target"),
+        ("the __dict__ of a module", (), "sys.__dict__['stderr'].write('x')", "__dict__ of sys"),
+        ("an alias of a process call bound under global", ("global run",),
+         "run = subprocess.run; run(['true'], capture_output=True)", "subprocess.run"),
+        ("an alias of a process call bound under nonlocal", ("run = None", "def inner():", "    nonlocal run"),
+         "    run = subprocess.run; run(['true'], capture_output=True)", "subprocess.run"),
+        ("an alias of a process call bound in the body of a class", ("class Calls:",),
+         "    run = subprocess.run; run(['true'], capture_output=True)", "subprocess.run"),
         ("main of unittest outside the main block", (), "unittest.main()", "unittest.main"),
         ("a text runner on standard error", (), "unittest.TextTestRunner().run(unittest.TestSuite())",
          "unittest.TextTestRunner"),
@@ -5447,11 +5657,12 @@ class RedRunOutput(unittest.TestCase):
         nonlocal in an inner function and its call in the outer, must each give exactly that
         import and that call. unittest.main() in a top-level block whose test is __name__ !=
         "__main__", or the 2 names in the other order, or in the else branch of the main block,
-        must be named. A call of subprocess that captures both streams, a text runner given its
-        stream, print in the body of emit(), and unittest.main() in the body of the main block
-        must not be named, and a source whose emit() is renamed must fail. So a write of each of
-        these forms, or a composed message, added to this suite later fails here; a write in
-        another form is the residual that the module docstring states.
+        must be named. A call of subprocess that captures both streams, an alias of it bound and
+        called in 1 function, setattr() of a name of subprocess that is no capture target, a text
+        runner given its stream, print in the body of emit(), and unittest.main() in the body of
+        the main block must not be named, and a source whose emit() is renamed must fail. So a
+        write of each of these forms, or a composed message, added to this suite later fails
+        here; a write in another form is the residual that the module docstring states.
         """
         source = (ROOT / SUITE).read_text(encoding="utf-8")
         self.assertTrue(writers(source) == [], "a place outside emit() could write to standard output or standard error")
@@ -5507,6 +5718,8 @@ class RedRunOutput(unittest.TestCase):
                              "subprocess.run(['true'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)"),
                             ("an alias whose every call captures",
                              "run = subprocess.run; run(['true'], capture_output=True)"),
+                            ("a name of subprocess that is no capture target set by setattr",
+                             "setattr(subprocess, 'name', 1)"),
                             ("a text runner given its stream", "unittest.TextTestRunner(stream=io.StringIO())")):
             with named_subtest(self, kept=name):
                 self.assertTrue(writers(base + "\n\ndef added():\n    " + place + "\n") == [],

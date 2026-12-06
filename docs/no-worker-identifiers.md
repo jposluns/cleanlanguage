@@ -101,19 +101,20 @@ the output of Git or any other tool.
 
 Run as a script, as CI and tools/run_all_checks.sh run it, the suite writes each failure message
 as fixed words or composes it through 1 function, emit(), from a member of a fixed enumeration
-of categories and from fields of 1 digest type, each a sha256 digest, or the word none where a
-mirror holds no section, a number, such as a count, a line number, an exit code of Git, or the
-position of an allowlist entry, the category of an error, the path of a mirror or the name of a
-case, or a repository-relative path that the scan passed, escaped when the field is made so that
-every character that is not printable is written as an escape, and it names each subtest by
-parameters that are each a number, None, or a text, written as it is when it is printable ASCII
-and gives no candidate and otherwise as its digest. Output that the suite does not compose, such
-as a traceback, which holds the absolute path of the suite in the checkout, the lines of source
-that it names, and the message of its exception, which can hold the path of a temporary folder,
-the values that unittest prints for a comparison, and a message of the interpreter, the
-framework, or a tool, is not filtered and can hold any text that the run reads or that its
-environment gives it, so a checkout path or a temporary folder path that holds an address
-reaches the CI log.
+of categories and from fields of 1 digest type. A field of that type is 1 of 5 kinds: a sha256
+digest, or the word none where a mirror holds no section; a number, such as a count, a line
+number, an exit code of Git, or the position of an allowlist entry; the category of an error;
+the path of a mirror or the name of a case; or a repository-relative path that the scan passed.
+A repository-relative path is escaped when its field is made, so every character that is not
+printable is written as an escape. The suite names each subtest by parameters that are each a
+number, None, or a text. A text is written as it is when it is printable ASCII and gives no
+candidate, and otherwise as its digest. Output that the suite does not compose is not filtered.
+Such output includes a traceback, which holds the absolute path of the suite in the checkout,
+the lines of source that it names, and the message of its exception, which can hold the path of
+a temporary folder. It also includes the values that unittest prints for a comparison and a
+message of the interpreter, the framework, or a tool. It can hold any text that the run reads or
+that its environment gives it, so a checkout path or a temporary folder path that holds an
+address reaches the CI log.
 
 A label that leaked into the history of an older pull request and was removed later is held for
 the maintainer and is out of scope for the rule's enforcement.
