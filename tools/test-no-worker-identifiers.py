@@ -193,13 +193,13 @@ form:
 - a bare account handle;
 - a numeric account identifier.
 
-These 6 places are not read, each pinned by the case or cases named in brackets after it:
+These 7 places are not read, each pinned by the case or cases named in brackets after it:
 
 - an untracked file (test_an_untracked_file_is_not_read);
 - the file that a tracked symbolic link points to, since a tracked symbolic link is scanned only
   by its own target text (test_the_file_that_a_tracked_symbolic_link_points_to_is_not_read);
-- the content of a submodule (test_the_content_of_a_submodule_is_not_read and
-  test_a_submodule_is_not_read);
+- the content of a submodule (test_the_content_of_a_submodule_is_not_read);
+- the object that a submodule entry names (test_a_submodule_is_not_read);
 - an edit of a tracked file that is not staged
   (test_an_edit_of_a_tracked_file_that_is_not_staged_is_not_read);
 - each stage of an unmerged entry but the highest that the index holds
@@ -211,7 +211,8 @@ These 6 places are not read, each pinned by the case or cases named in brackets 
 Since the scan reads what the index holds, 2 of these places matter to a local run only: an edit
 that is not staged, which lies in the working copy, and a stage below the highest, which lies in
 the index. CI checks out a clean commit and is not affected. An address inside compressed or
-encoded binary content passes, since the scan neither decompresses nor decodes; the case
+encoded binary content passes, since the scan neither decompresses nor decodes, unless that
+content holds the address as it is; the case
 test_compressed_or_encoded_content_gives_no_candidate pins this with 1 subtest for each of these
 9 compressions and encodings: zlib, gzip, bz2, lzma, base64, hex, utf-16, utf-16-be, and utf-32.
 The scan still catches content that holds the address as it is, such as the 8 lines of that case
@@ -230,16 +231,16 @@ the stored target text of a symbolic link, the text of a mirror, the name of a t
 a reply of Git, holds only a repository-relative path that the scan passed, a line number, a
 count, a sha256 digest, or a fixed category, with every control character escaped, and a subtest
 over such data is named by a number, a fixed word, or a digest. Output that the suite does not
-compose is not filtered: unittest prints a traceback for each failure, which holds the absolute
-path of the suite in the checkout, a case that writes prints as it writes, and the interpreter,
-the framework, a tool, or a crash prints as it does. Unfiltered output holds a worker identifier
-only where an environment path, such as the checkout or a temporary folder, or a value that a
-case hands the framework holds one: each address that a fixture of this suite assembles is at a
-reserved documentation domain, at the maintainer's own domain, or made of placeholder words that
-name no worker, and a hosted CI checkout path names no account. A local run can print a local
-path that holds more; the rule binds public and potentially public surfaces, and a local
-terminal is neither. A label that leaked into the history of an older pull request and was
-removed later is held for the maintainer and is out of scope for the rule's enforcement.
+compose is not filtered, and it can hold any text that the run produces: unittest prints a
+traceback for each failure, which holds the absolute path of the suite in the checkout and the
+lines of source that it names, a case that writes prints as it writes, and the interpreter, the
+framework, a tool, or a crash prints as it does. The guarantee is only that no failure line that
+the suite composes holds text that the scan matched. Each address that a fixture of this suite
+assembles is at a reserved documentation domain, at the maintainer's own domain, or made of
+placeholder words that name no worker. The rule binds every public or potentially public
+surface, wherever a run takes place, and a CI log is such a surface. A label that leaked into
+the history of an older pull request and was removed later is held for the maintainer and is out
+of scope for the rule's enforcement.
 
 Accepted false failures, each pinned by the case or cases named in brackets after it:
 
@@ -270,12 +271,12 @@ Run with --check, the suite reports each such file in the same way, and names ea
 GeneratedSection that does not hold; run with --write, it reads both, checks that each can be
 read and written and holds 1 start marker before 1 end marker, and only then writes the section
 into each that does not hold it already, 1 after the other, the suite source first. Each write
-replaces the whole file, and an OSError in a write does not stop the writes after it: it can
-leave its mirror empty or truncated, holding only part of its text, a later mirror whose section
-differs is still written, so the 2 can be left apart, and the suite names the mirror whose write
-went wrong by its path, the words write failed, the file may be empty or truncated, and the
-category of its error. Any other exception in a write, such as a KeyboardInterrupt, stops
---write where it is raised, with a traceback.
+puts the new text in a new file in the folder of its mirror and then renames that file over the
+mirror, so an OSError in a write leaves that mirror as it was. Such an error does not stop the
+writes after it: a later mirror whose section differs is still written, so the 2 can be left
+apart. The suite names the mirror whose write went wrong by its path, the words write failed,
+the file is unchanged, and the category of its error. Any other exception in a write, such as a
+KeyboardInterrupt, stops --write where it is raised, with a traceback.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->
 """
@@ -796,9 +797,9 @@ def place_row(parts, cases, keys):
 # it, for each case the keys of what observed_keys() gives for its fixture and for what its scan
 # reads, and the parts of the place. Each part of a place is a key that a case of its row gives,
 # so a part reworded in its row, the clause after a comma included, names a key that no fixture
-# gives; each key is named, beside the code that observes it, in observed_keys(). The 2nd key of
-# the submodule row is a separate observation: a submodule entry whose object the repository does
-# not hold, with no address in it.
+# gives; each key is named, beside the code that observes it, in observed_keys(). The row of the
+# object that a submodule entry names is observed with no address: a submodule entry whose object
+# the repository does not hold, so a read of that object would fail as missing.
 NOT_READ = (
     place_row(("an untracked file",), ("test_an_untracked_file_is_not_read",), (("an untracked file",),)),
     place_row(("the file that a tracked symbolic link points to",
@@ -806,9 +807,10 @@ NOT_READ = (
               ("test_the_file_that_a_tracked_symbolic_link_points_to_is_not_read",),
               (("the file that a tracked symbolic link points to",
                 "since a tracked symbolic link is scanned only by its own target text"),)),
-    place_row(("the content of a submodule",),
-              ("test_the_content_of_a_submodule_is_not_read", "test_a_submodule_is_not_read"),
-              (("the content of a submodule",), ("the object of a submodule",))),
+    place_row(("the content of a submodule",), ("test_the_content_of_a_submodule_is_not_read",),
+              (("the content of a submodule",),)),
+    place_row(("the object that a submodule entry names",), ("test_a_submodule_is_not_read",),
+              (("the object that a submodule entry names",),)),
     place_row(("an edit of a tracked file that is not staged",),
               ("test_an_edit_of_a_tracked_file_that_is_not_staged_is_not_read",),
               (("an edit of a tracked file that is not staged",),)),
@@ -1081,7 +1083,7 @@ RULE_MAIN_CHARACTERS = 11579
 # pin was last reviewed. A change of the tables, of claims(), or of render() that changes what the
 # section states, a row or a sentence removed or added among them, fails the rule case until this
 # pin changes with it, so each change of the binding text is an edit of this line.
-SECTION_SHA256 = "4eca90c72f500bc85746b9b1e992c4771c2640c1a00e97cc06c8cdd5224b16a1"
+SECTION_SHA256 = "a6b5fb34dbccf8f7384cdc426a1f88c51515244ba7de9f22c33a68ea47cfb26a"
 # The sentence that replaces main's lines 75 to 143, read with each run of whitespace as 1 space;
 # its link is relative to the folder of the rule.
 RULE_POINTER = ("The generated section of [`" + PAGE + "`](../../../" + PAGE + "), from its start"
@@ -1275,8 +1277,9 @@ def claims():
             lambda: "ALLOWED" if all(seen for _, _, seen, _ in not_read_observations()) else "mixed"),
         "encoded": (
             "An address inside compressed or encoded binary content passes, since the scan neither"
-            " decompresses nor decodes; the case {} pins this with 1 subtest for each of these {}"
-            " compressions and encodings: {}.".format(LABELS["ENCODINGS"][2], len(ENCODINGS),
+            " decompresses nor decodes, unless that content holds the address as it is; the case {}"
+            " pins this with 1 subtest for each of these {} compressions and encodings:"
+            " {}.".format(LABELS["ENCODINGS"][2], len(ENCODINGS),
                                                        series(name for name, _ in printed("ENCODINGS"))),
             "ALLOWED",
             lambda: scan_kind([encode(ENCODED_PLAIN) for _, encode in ENCODINGS])),
@@ -1331,19 +1334,18 @@ def render():
                   " repository-relative path that the scan passed, a line number, a count, a sha256"
                   " digest, or a fixed category, with every control character escaped, and a subtest"
                   " over such data is named by a number, a fixed word, or a digest. Output that the suite"
-                  " does not"
-                  " compose is not filtered: unittest prints a traceback for each failure, which holds"
-                  " the absolute path of the suite in the checkout, a case that writes prints as it"
-                  " writes, and the interpreter, the framework, a tool, or a crash prints as it does."
-                  " Unfiltered output holds a worker identifier only where an environment path, such"
-                  " as the checkout or a temporary folder, or a value that a case hands the framework"
-                  " holds one: each address that a fixture of this suite assembles is at a reserved"
-                  " documentation domain, at the maintainer's own domain, or made of placeholder words"
-                  " that name no worker, and a hosted CI checkout path names no account. A local run"
-                  " can print a local path that holds more; the rule binds public and potentially"
-                  " public surfaces, and a local terminal is neither. A label that leaked into the"
-                  " history of an older pull request and was removed later is held for the maintainer"
-                  " and is out of scope for the rule's enforcement."),
+                  " does not compose is not filtered, and it can hold any text that the run produces:"
+                  " unittest prints a traceback for each failure, which holds the absolute path of the"
+                  " suite in the checkout and the lines of source that it names, a case that writes"
+                  " prints as it writes, and the interpreter, the framework, a tool, or a crash prints"
+                  " as it does. The guarantee is only that no failure line that the suite composes"
+                  " holds text that the scan matched. Each address that a fixture of this suite"
+                  " assembles is at a reserved documentation domain, at the maintainer's own domain, or"
+                  " made of placeholder words that name no worker. The rule binds every public or"
+                  " potentially public surface, wherever a run takes place, and a CI log is such a"
+                  " surface. A label that leaked into the history of an older pull request and was"
+                  " removed later is held for the maintainer and is out of scope for the rule's"
+                  " enforcement."),
         paragraph("Accepted false failures, each pinned by the case or cases named in brackets after"
                   " it:"),
         bullets(pinned(printed("FALSE_FAILURES"))),
@@ -1354,13 +1356,14 @@ def render():
                   " that does not hold; run with --write, it reads both, checks that each can be read"
                   " and written and holds 1 start marker before 1 end marker, and only then writes the"
                   " section into each that does not hold it already, 1 after the other, the suite"
-                  " source first. Each write replaces the whole file, and an OSError in a write does"
-                  " not stop the writes after it: it can leave its mirror empty or truncated, holding"
-                  " only part of its text, a later mirror whose section differs is still written, so"
-                  " the 2 can be left apart, and the suite names the mirror whose write went wrong by"
-                  " its path, the words write failed, the file may be empty or truncated, and the"
-                  " category of its error. Any other exception in a write, such as a"
-                  " KeyboardInterrupt, stops --write where it is raised, with a traceback."),
+                  " source first. Each write puts the new text in a new file in the folder of its"
+                  " mirror and then renames that file over the mirror, so an OSError in a write leaves"
+                  " that mirror as it was. Such an error does not stop the writes after it: a later"
+                  " mirror whose section differs is still written, so the 2 can be left apart. The"
+                  " suite names the mirror whose write went wrong by its path, the words write failed,"
+                  " the file is unchanged, and the category of its error. Any other exception in a"
+                  " write, such as a KeyboardInterrupt, stops --write where it is raised, with a"
+                  " traceback."),
         GENERATED_END,
     )
     return "\n\n".join(blocks)
@@ -1451,6 +1454,28 @@ def drift(root):
     return lines
 
 
+def replace_file(path, data):
+    """Put the bytes data in place of the file at path, or leave that file as it was.
+
+    data is written to a new file in the folder of path, which is given the permission bits of
+    path and then renamed over it by os.replace(), so the file at path holds either its old bytes
+    or all of data, never part of either. On any exception the new file is removed, where it can
+    be, and the exception is raised again.
+    """
+    handle, staged = tempfile.mkstemp(prefix="." + path.name + ".", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(handle, "wb") as out:
+            out.write(data)
+            out.flush()
+            os.fsync(out.fileno())
+        os.chmod(staged, path.stat().st_mode & 0o7777)
+        os.replace(staged, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(staged)
+        raise
+
+
 def write_sections(root):
     """Write render() in place of the generated section of each mirror at root, or write none.
 
@@ -1458,11 +1483,12 @@ def write_sections(root):
     read, cannot be written, or holds no single pair of markers, no mirror is written, and 1 line
     names each such mirror by its repository-relative path, with the category of its error or a
     fixed phrase, never its text; else the lines are empty. Then each mirror whose section is not
-    render() is written, in the order of MIRRORS, by Path.write_bytes(), which replaces the whole
-    file. An OSError in a write does not stop the writes after it: it can leave that mirror empty
-    or truncated, holding only part of its text, and a later mirror whose section is not render()
-    is still written; 1 line names that mirror by its path, the words write failed, the file may
-    be empty or truncated, and the category of its error. Any other exception is not caught.
+    render() is written, in the order of MIRRORS, by replace_file(), which writes the new text to
+    a new file in the folder of the mirror and renames it over the mirror. An OSError in a write
+    leaves that mirror as it was, and it does not stop the writes after it, so a later mirror
+    whose section is not render() is still written; 1 line names that mirror by its path, the
+    words write failed, the file is unchanged, and the category of its error. Any other exception
+    is not caught.
     """
     want = render().encode("ascii")
     lines = []
@@ -1486,10 +1512,9 @@ def write_sections(root):
     for path, rel, data, found in ready:
         if found != want:
             try:
-                path.write_bytes(data.replace(found, want, 1))
+                replace_file(path, data.replace(found, want, 1))
             except OSError as error:
-                lines.append("{}: write failed, the file may be empty or truncated: {}".format(
-                    rel, error_category(error)))
+                lines.append("{}: write failed, the file is unchanged: {}".format(rel, error_category(error)))
     return lines
 
 
@@ -1510,9 +1535,9 @@ def observed_keys(root, read=(), _hits=hits_in):
     that a tracked symbolic link points to: that file holds a hit, and the stored target text holds
     none; since a tracked symbolic link is scanned only by its own target text: the scan read the
     target text of a tracked symbolic link and never the bytes of the file that it points to; the
-    content of a submodule: the checkout of a submodule holds a file with a hit; the object of a
-    submodule: the repository does not hold the object of a submodule entry, so a read of it would
-    fail as missing, and this key needs no address; an edit of a tracked file that is not staged:
+    content of a submodule: the checkout of a submodule holds a file with a hit; the object that a
+    submodule entry names: the repository does not hold that object, so a read of it would fail
+    as missing, and this key needs no address; an edit of a tracked file that is not staged:
     the working copy of a tracked file holds a hit and its stored blob, which is no stored pointer,
     holds none; each stage of an unmerged entry but the highest that the index holds: a stage below
     the highest holds a hit; the file that a stored pointer names: as an edit that is not staged,
@@ -1544,7 +1569,7 @@ def observed_keys(root, read=(), _hits=hits_in):
             if content:
                 found.add("the content of a submodule")
             if git_bytes(root, "cat-file", "-e", name) is None:
-                found.add("the object of a submodule")
+                found.add("the object that a submodule entry names")
         elif mode == b"120000":
             pointed = path.read_bytes() if path.is_symlink() and path.is_file() else None
             if pointed is not None and _hits(pointed) and not _hits(stored or b""):
@@ -1607,8 +1632,9 @@ def not_read_observations():
 
     observed is True when the case passes and, in at least 1 of its calls of scan(), the fixture
     and what that scan read give, through observed_keys(), every key of that case in its row, and
-    the scan reports no failure. For each key but the object of a submodule, that is an address in
-    the place of the row, or what the scan read there. keys is the union of what those calls gave.
+    the scan reports no failure. For each key but the object that a submodule entry names, that is
+    an address in the place of the row, or what the scan read there. keys is the union of what
+    those calls gave.
     """
     observations = []
     for place, cases, keys, _ in NOT_READ:
@@ -3265,8 +3291,8 @@ class GeneratedSection(unittest.TestCase):
 
         Each case that a row names is run with scan() and hits_in() wrapped, and must pass and, in
         a call of scan() that reports no failure, give through observed_keys() every key of the
-        row for that case: for every key but the object of a submodule, an address in the place of
-        its row, or what the scan read there. Each part of the place of a row, the clauses after
+        row for that case: for every key but the object that a submodule entry names, an address
+        in the place of its row, or what the scan read there. Each part of the place of a row, the clauses after
         its first comma included, is a key that a case of the row gives, so a place that states
         what no fixture or read gives fails. A red run names the row by its number.
         """
@@ -3448,9 +3474,11 @@ class GeneratedSection(unittest.TestCase):
         A mirror with no markers, and a mirror that is missing, each leave the other mirror stale
         and give 1 line that names only the path and a fixed phrase or category. With both mirrors
         stale and readable, both are rewritten and drift() then reports none. With both stale
-        again and a write of the suite source that stops with ENOSPC after 100 bytes, the 1 line
-        names the suite source with write failed, the file may be empty or truncated, and ENOSPC,
-        the suite source holds those 100 bytes, and the page is still written.
+        again and the write of the suite source stopped by ENOSPC after its new text is written to
+        the new file, the 1 line names the suite source with write failed, the file is unchanged,
+        and ENOSPC; the suite source still holds its old bytes, so it can still run --write; the
+        page is still written and keeps its permission bits; and no new file is left beside
+        either mirror.
         """
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -3480,21 +3508,27 @@ class GeneratedSection(unittest.TestCase):
             self.assertTrue(drift(root) == [], "the 2 values differ")
             (root / SUITE).write_bytes(b"head\n" + stale + b"\ntail\n")
             (root / PAGE).write_bytes(b"page\n" + stale + b"\n")
-            real_write = Path.write_bytes
+            os.chmod(root / PAGE, 0o640)
+            real_fsync = os.fsync
+            calls = []
 
-            def full(path, data):
-                if path == root / SUITE:
-                    with open(path, "wb") as handle:
-                        handle.write(data[:100])
+            def full(descriptor):
+                calls.append(descriptor)
+                if len(calls) == 1:
                     raise OSError(errno.ENOSPC, "no space left")
-                return real_write(path, data)
-            with mock.patch.object(Path, "write_bytes", full):
+                return real_fsync(descriptor)
+            with mock.patch.object(os, "fsync", full):
                 lines = write_sections(root)
-            self.assertTrue(lines == [SUITE + ": write failed, the file may be empty or truncated: ENOSPC"],
-                            "the 2 values differ")
-            self.assertTrue(len((root / SUITE).read_bytes()) == 100, "the 2 values differ")
+            self.assertTrue(len(calls) == 2, "the 2 writes are not each made through a new file")
+            self.assertTrue(lines == [SUITE + ": write failed, the file is unchanged: ENOSPC"], "the 2 values differ")
+            self.assertTrue((root / SUITE).read_bytes() == (b"head\n" + stale + b"\ntail\n"),
+                            "the failed write changed the suite source")
             self.assertTrue((root / PAGE).read_bytes() == (b"page\n" + render().encode("ascii") + b"\n"),
                             "the 2 values differ")
+            self.assertTrue((root / PAGE).stat().st_mode & 0o7777 == 0o640, "the page lost its permission bits")
+            for rel in MIRRORS:
+                self.assertTrue([item.name for item in (root / rel).parent.iterdir()] == [Path(rel).name],
+                                "a new file is left beside a mirror")
 
     def test_a_red_run_of_these_cases_prints_no_text_of_a_file_or_of_the_section(self):
         """A failure of these cases, as unittest formats it, names no text of a mirror, the rule, the section, or a row.
@@ -4029,37 +4063,67 @@ class RedRunOutput(unittest.TestCase):
 
         The class is run through planted_run(), with a planted text that holds a random token made
         for this run. The child must exit 1, and neither its standard output nor its standard error
-        may hold the token. Its standard error must hold, each as a whole line, the count line of
-        tree_report() and the 2 lines of the scan, the line that names the fixture file by its path,
-        line number, and the digest of the hit, and the line that names the path whose name is the
-        address by the digest of that name; the count line of mirror_report() and 1 line for each
-        mirror, naming its path and digests; the digest of the planted text, which the comparison
-        case compares; and the name of the subtest whose parameter is the planted text, with that
-        parameter as the digest that label() gives. So a composed line, a compared value, or a
-        subtest name that holds the planted text fails here, and so does a case that stops
-        composing its failure through tree_report() or mirror_report().
+        may hold the token. Its standard error must end its summary with the line that counts 1
+        failure for each case of PlantedFailure and no error, and must hold 1 failure record for
+        each case, the block that unittest prints from the line FAIL: and the name of the case up
+        to the next separator line. Each record must hold, each as a whole line, what its case
+        composes: the record of the scan case, the count line of tree_report() and the 2 lines of
+        the scan, the line that names the fixture file by its path, line number, and the digest of
+        the hit, and the line that names the path whose name is the address by the digest of that
+        name; the record of the drift case, the count line of mirror_report() and 1 line for each
+        mirror, naming its path and digests; the record of the comparison case, the line of
+        assertEqual() that sets the digest of the planted text against the digest of an empty
+        text, and the line of its fixed words; and the header of the record of the subtest case,
+        the name of the subtest whose parameter is the planted text, with that parameter as the
+        digest that label() gives. So a composed line, a compared value, or a subtest name that
+        holds the planted text fails here; so does a case that stops composing its failure through
+        tree_report() or mirror_report(); and so does a planted case whose failure is removed or
+        replaced, since its record, or the count, no longer holds what it composes.
         """
         text, token, status, out, err = planted_run()
         address = Path(text).name
         hit = sha256_prefix(address.encode("ascii"))
         found = (GENERATED_START + "\n" + text + "\n" + GENERATED_END).encode("utf-8")
         generated = sha256_prefix(render().encode("ascii"))
+        planted = sha256_prefix(text.encode("utf-8"))
         self.assertTrue(status == 1, "the planted run does not exit 1")
         self.assertTrue(not (token.encode("ascii") in out or token.encode("ascii") in err),
                         "the output of the planted run holds the planted text")
         lines = err.decode("utf-8", "backslashreplace").splitlines()
-        composed = ["AssertionError: 2 failure(s) in 2 files read:",
-                    "notes.txt:1: email-shaped text, sha256 " + hit,
-                    "path sha256 " + hit + ": email-shaped text in the path name, sha256 " + hit,
-                    "AssertionError: 2 mirror(s) differ from the generated section:"]
-        composed += [rel + ": section sha256 " + sha256_prefix(found) + ", not the generated sha256 " + generated
-                     for rel in MIRRORS]
-        missing = [line for line in composed if line not in lines]
-        self.assertTrue(not missing, "{} composed line(s) missing from the output".format(len(missing)))
-        planted = sha256_prefix(text.encode("utf-8"))
-        self.assertTrue(planted in err.decode("ascii", "replace"), "the output does not hold the compared digest")
-        self.assertTrue(("row='sha256 " + planted + "'") in err.decode("ascii", "replace"),
-                        "the output does not name the subtest by the digest of its parameter")
+        cases = unittest.defaultTestLoader.getTestCaseNames(PlantedFailure)
+        self.assertTrue(lines[-1:] == ["FAILED (failures={})".format(len(cases))],
+                        "the summary does not count 1 failure for each planted case and no error")
+
+        def record(name):
+            starts = [index for index, line in enumerate(lines) if line.startswith("FAIL: " + name + " (")]
+            if len(starts) != 1:
+                return []
+            ends = [index for index in range(starts[0] + 2, len(lines)) if lines[index] in ("=" * 70, "-" * 70)]
+            return lines[starts[0]:ends[0] if ends else len(lines)]
+        wanted = (
+            ("test_a_report_of_the_scan",
+             ["AssertionError: 2 failure(s) in 2 files read:",
+              "notes.txt:1: email-shaped text, sha256 " + hit,
+              "path sha256 " + hit + ": email-shaped text in the path name, sha256 " + hit]),
+            ("test_a_report_of_the_drift_check",
+             ["AssertionError: 2 mirror(s) differ from the generated section:"]
+             + [rel + ": section sha256 " + sha256_prefix(found) + ", not the generated sha256 " + generated
+                for rel in MIRRORS]),
+            ("test_a_comparison_of_a_planted_value",
+             ["AssertionError: '" + planted + "' != '" + sha256_prefix(b"") + "'",
+              " : the planted value is not empty"]),
+        )
+        self.assertTrue(sorted(cases) == sorted([name for name, _ in wanted] + ["test_a_subtest_named_by_a_planted_row"]),
+                        "the planted cases are not the 4 that this case reads")
+        for name, composed in wanted:
+            with named_subtest(self, case=name):
+                held = record(name)
+                self.assertTrue(held, "the planted case gives no failure record of its own")
+                missing = [line for line in composed if line not in held]
+                self.assertTrue(not missing, "{} composed line(s) missing from the record".format(len(missing)))
+        subtest = record("test_a_subtest_named_by_a_planted_row")
+        self.assertTrue(subtest and subtest[0].endswith(" (row='sha256 " + planted + "', number=1)"),
+                        "the record of the subtest does not name it by the digest of its parameter")
 
     def test_a_subtest_over_a_table_row_is_named_by_digest(self):
         """A row whose words hold an address names its failed subtest by digest; a lone surrogate too.
@@ -4317,11 +4381,11 @@ def main(argv):
     each mirror can be read and written and holds 1 pair of markers, and only then writes
     render() into each that does not hold it already, 1 after the other; else it writes none and
     prints 1 line for each mirror that it cannot use, naming its path and the category of its
-    error or a fixed phrase. Each write replaces the whole file, and an OSError in a write does
-    not stop the writes after it: it can leave its mirror empty or truncated, a later mirror that
-    needs the section is still written, and the mirror whose write failed is named by its path,
-    the words write failed, the file may be empty or truncated, and the category of its error.
-    Any other exception in a write stops --write with a traceback.
+    error or a fixed phrase. Each write goes to a new file that is renamed over its mirror, so an
+    OSError in a write leaves that mirror as it was. Such an error does not stop the writes after
+    it: a later mirror that needs the section is still written, and the mirror whose write failed
+    is named by its path, the words write failed, the file is unchanged, and the category of its
+    error. Any other exception in a write stops --write with a traceback.
     """
     if argv == ["--check"]:
         lines = drift(ROOT) + failing_cases()

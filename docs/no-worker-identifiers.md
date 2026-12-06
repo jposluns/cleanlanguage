@@ -67,13 +67,13 @@ form:
 - a bare account handle;
 - a numeric account identifier.
 
-These 6 places are not read, each pinned by the case or cases named in brackets after it:
+These 7 places are not read, each pinned by the case or cases named in brackets after it:
 
 - an untracked file (test_an_untracked_file_is_not_read);
 - the file that a tracked symbolic link points to, since a tracked symbolic link is scanned only
   by its own target text (test_the_file_that_a_tracked_symbolic_link_points_to_is_not_read);
-- the content of a submodule (test_the_content_of_a_submodule_is_not_read and
-  test_a_submodule_is_not_read);
+- the content of a submodule (test_the_content_of_a_submodule_is_not_read);
+- the object that a submodule entry names (test_a_submodule_is_not_read);
 - an edit of a tracked file that is not staged
   (test_an_edit_of_a_tracked_file_that_is_not_staged_is_not_read);
 - each stage of an unmerged entry but the highest that the index holds
@@ -85,7 +85,8 @@ These 6 places are not read, each pinned by the case or cases named in brackets 
 Since the scan reads what the index holds, 2 of these places matter to a local run only: an edit
 that is not staged, which lies in the working copy, and a stage below the highest, which lies in
 the index. CI checks out a clean commit and is not affected. An address inside compressed or
-encoded binary content passes, since the scan neither decompresses nor decodes; the case
+encoded binary content passes, since the scan neither decompresses nor decodes, unless that
+content holds the address as it is; the case
 test_compressed_or_encoded_content_gives_no_candidate pins this with 1 subtest for each of these
 9 compressions and encodings: zlib, gzip, bz2, lzma, base64, hex, utf-16, utf-16-be, and utf-32.
 The scan still catches content that holds the address as it is, such as the 8 lines of that case
@@ -104,16 +105,16 @@ the stored target text of a symbolic link, the text of a mirror, the name of a t
 a reply of Git, holds only a repository-relative path that the scan passed, a line number, a
 count, a sha256 digest, or a fixed category, with every control character escaped, and a subtest
 over such data is named by a number, a fixed word, or a digest. Output that the suite does not
-compose is not filtered: unittest prints a traceback for each failure, which holds the absolute
-path of the suite in the checkout, a case that writes prints as it writes, and the interpreter,
-the framework, a tool, or a crash prints as it does. Unfiltered output holds a worker identifier
-only where an environment path, such as the checkout or a temporary folder, or a value that a
-case hands the framework holds one: each address that a fixture of this suite assembles is at a
-reserved documentation domain, at the maintainer's own domain, or made of placeholder words that
-name no worker, and a hosted CI checkout path names no account. A local run can print a local
-path that holds more; the rule binds public and potentially public surfaces, and a local
-terminal is neither. A label that leaked into the history of an older pull request and was
-removed later is held for the maintainer and is out of scope for the rule's enforcement.
+compose is not filtered, and it can hold any text that the run produces: unittest prints a
+traceback for each failure, which holds the absolute path of the suite in the checkout and the
+lines of source that it names, a case that writes prints as it writes, and the interpreter, the
+framework, a tool, or a crash prints as it does. The guarantee is only that no failure line that
+the suite composes holds text that the scan matched. Each address that a fixture of this suite
+assembles is at a reserved documentation domain, at the maintainer's own domain, or made of
+placeholder words that name no worker. The rule binds every public or potentially public
+surface, wherever a run takes place, and a CI log is such a surface. A label that leaked into
+the history of an older pull request and was removed later is held for the maintainer and is out
+of scope for the rule's enforcement.
 
 Accepted false failures, each pinned by the case or cases named in brackets after it:
 
@@ -144,11 +145,11 @@ Run with --check, the suite reports each such file in the same way, and names ea
 GeneratedSection that does not hold; run with --write, it reads both, checks that each can be
 read and written and holds 1 start marker before 1 end marker, and only then writes the section
 into each that does not hold it already, 1 after the other, the suite source first. Each write
-replaces the whole file, and an OSError in a write does not stop the writes after it: it can
-leave its mirror empty or truncated, holding only part of its text, a later mirror whose section
-differs is still written, so the 2 can be left apart, and the suite names the mirror whose write
-went wrong by its path, the words write failed, the file may be empty or truncated, and the
-category of its error. Any other exception in a write, such as a KeyboardInterrupt, stops
---write where it is raised, with a traceback.
+puts the new text in a new file in the folder of its mirror and then renames that file over the
+mirror, so an OSError in a write leaves that mirror as it was. Such an error does not stop the
+writes after it: a later mirror whose section differs is still written, so the 2 can be left
+apart. The suite names the mirror whose write went wrong by its path, the words write failed,
+the file is unchanged, and the category of its error. Any other exception in a write, such as a
+KeyboardInterrupt, stops --write where it is raised, with a traceback.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->

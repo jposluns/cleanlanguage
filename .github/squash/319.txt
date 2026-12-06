@@ -3,7 +3,7 @@ Generate the email check's disclosure from its case tables (#319)
 Move the case data of tools/test-no-worker-identifiers.py into
 module-level tables: the 4 caught parts, the 24 examples of a spelling
 that passes, the 3 residual text forms, the 9 compressions and
-encodings, the 6 places that are not read, and the 4 accepted false
+encodings, the 7 places that are not read, and the 4 accepted false
 failures. Each case that runs a table runs 1 subtest for each row,
 named with the words of the row, or with their digest where the words
 give a candidate or are not printable ASCII. Each row of the last 2
@@ -78,9 +78,10 @@ Add the GeneratedSection cases:
 - the section says where each place of a local run lies;
 - a section needs exactly 1 start marker before exactly 1 end marker;
 - --write checks every mirror before it writes any, and a write of
-  the suite source that stops with ENOSPC after part of its text is
-  named as write failed, the file may be empty or truncated, while
-  the page is still written;
+  the suite source that stops with ENOSPC is named as write failed,
+  the file is unchanged, and leaves the suite source as it was and no
+  new file beside it, while the page is still written and keeps its
+  permission bits;
 - a red run of the drift, rule, decision and section cases, as
   unittest formats it in process, holds no text of its input, the
   drift case failing through mirror_report() on stale sections that
@@ -109,9 +110,10 @@ Add the GeneratedSection cases:
 - --check runs every case of the class, the drift case included.
 
 The new reverse check found that test_a_submodule_is_not_read pins a
-place that is not read with no row; it now pins the submodule row with
-test_the_content_of_a_submodule_is_not_read, as a separate observation
-of a submodule object that the repository does not hold.
+place that is not read with no row; it now pins a row of its own, the
+object that a submodule entry names, observed on an entry whose object
+the repository does not hold, beside the row of the content of a
+submodule, which test_the_content_of_a_submodule_is_not_read pins.
 
 Redact where the suite composes failure text from repository data,
 and state an exact residual for the output that it does not compose.
@@ -127,22 +129,31 @@ and --write modes. scan(), tree_report(), drift(), docstring_drift()
 and mirror_report() each name a path, a line number, a count, a
 digest or a fixed category, never the text of a file, of a hit or of
 the section. No case hands unittest repository text as a compared
-value, a message or a subtest parameter: each assertion is
-assertTrue() with fixed words, the tree and drift cases fail with a
-report of tree_report() or mirror_report(), the rule case names
-digests, and every subtest is named through named_subtest(), which
-names a text as label() gives it. label() encodes with surrogatepass,
-so a text that holds a lone surrogate is named by its digest and
-raises no error. What each assertion checks is unchanged from main.
+value, a message or a subtest parameter. Outside PlantedFailure,
+each assert call is assertTrue() with fixed words, to which some add
+a count or a digest, and the tree and drift cases fail with a report
+of tree_report() or mirror_report(). In PlantedFailure, the planted scan
+and drift cases fail with such a report, the planted comparison
+compares 2 digests with assertEqual(), and the planted subtest fails
+with fixed words. Every subtest is named through named_subtest(),
+which names a text as label() gives it. label() encodes with
+surrogatepass, so a text that holds a lone surrogate is named by its
+digest and raises no error. What each assertion of main checks is
+unchanged.
 
 The generated section replaces its route paragraphs with 1 residual
 paragraph: every failure line that the suite composes from repository
 data holds only a path that the scan passed, a line number, a count,
 a sha256 digest or a fixed category, with every control character
 escaped, and a subtest over such data is named by a number, a fixed
-word or a digest; output that the suite does not compose is not
-filtered, and holds a worker identifier only where an environment
-path or a value that a case hands the framework holds one.
+word or a digest. Output that the suite does not compose is not
+filtered and can hold any text that the run produces, tracebacks with
+the lines of source that they name among it; the guarantee is only
+that no failure line that the suite composes holds text that the scan
+matched. The rule binds every public or potentially public surface,
+wherever a run takes place, and a CI log is such a surface. The
+sentence on compressed or encoded content keeps main's qualifier,
+unless that content holds the address as it is.
 
 4 cases prove that guarantee, each with a random token made for each
 run, and each fails when its change is undone:
@@ -153,9 +164,12 @@ run, and each fails when its change is undone:
   every failure is a whole line in the grammar that scan() composes,
   and neither the token nor a raw control character is printed;
 - 1 run of PlantedFailure, now 4 cases, in a child process as CI runs
-  the suite: it exits 1, prints the token on neither stream, and
-  prints the composed scan and drift lines, the compared digest and
-  the subtest named by digest;
+  the suite: it exits 1, prints the token on neither stream, counts 4
+  failures and no error, and prints 1 failure record for each planted
+  case, which holds what that case composes: the scan and drift lines,
+  the assertEqual() line of the 2 compared digests with its fixed
+  words, and, in its header, the subtest named by digest; so a planted
+  comparison removed or replaced fails it;
 - the mirror case above, read through a plain unittest.TestResult;
 - a table row whose words hold an address names its failed subtest
   by digest, and label() names a lone surrogate by digest.
@@ -165,7 +179,7 @@ of descriptors 1 and 2 and its held-output line, the escaped-run
 line, Failed, verify(), the literal and producer plumbing behind
 record_lines(), OUTPUT_KINDS, OUTPUT_ROUTES and the route case, and
 16 of the 20 planted routes. The suite goes from 5,186 lines to
-4,338. The earlier design also kept a stray print or a chatty child
+4,402. The earlier design also kept a stray print or a chatty child
 process out of the log, and gave the sha256 of what a failed case
 wrote; both are now part of the residual.
 
@@ -192,8 +206,10 @@ section of the page. Add docs/**/*.md to both path filters of
 Add 2 developer modes, --check and --write, which CI does not run:
 --check also names each GeneratedSection case that does not pass, and
 --write checks both mirrors before it writes either, then writes them
-1 after the other; an OSError in a write can leave that mirror empty
-or truncated, is named with write failed, the file may be empty or
-truncated, and does not stop a later write that a mirror needs, as
-the generated section states. The suite keeps its run line, so
+1 after the other, each to a new file in its folder that is renamed
+over it. So an OSError in a write leaves that mirror as it was, and a
+failed write cannot leave the suite source that --write needs empty
+or truncated. The mirror is named with write failed, the file is
+unchanged, and the error does not stop a later write that a mirror
+needs, as the generated section states. The suite keeps its run line, so
 tools/run_all_checks.sh and its pinned sha256 do not change.
