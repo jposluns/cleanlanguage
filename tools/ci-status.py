@@ -551,10 +551,11 @@ def verdict_of(checks) -> str:
     return "pass"
 
 
-# The checks this repository runs on every pull request and every push to main, and
-# on which this tool insists: the 4 github-actions jobs Plugin manifests, Skill
-# discovery, Agent Plugins manifest and CI status tests, and the external Cloudflare
-# Pages build. CLAUDE.md lists the Cloudflare build and the first 3 Actions jobs as
+# The checks on which this tool insists, none of them certain to run on a given
+# commit: the 4 github-actions jobs Plugin manifests, Skill discovery, Agent Plugins
+# manifest and CI status tests, for which the workflows of this repository ask GitHub
+# for a run on pull request events and on each push to main, and the external
+# Cloudflare Pages build. CLAUDE.md lists the Cloudflare build and the first 3 Actions jobs as
 # the checks required on main; the tool also insists on CI status tests, the job
 # that runs the workflow shape check. Any conclusion of an Actions job other than
 # success reads as a failure (verdict_of). A passing reading missing any of them
