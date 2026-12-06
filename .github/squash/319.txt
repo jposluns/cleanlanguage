@@ -63,12 +63,14 @@ Add the GeneratedSection cases:
 - each part of each place that is not read is what a case of its row
   observes, in its fixture or in what its scan read;
 - each case that a row of accepted false failures names reads a text
-  of the row with its kind, and 1 that no other case reads; each
-  example that a clause publishes is a text that it shows, that a
-  text of the clause holds whole, and that a case of its row reads
-  whole, never only inside a longer tag such as v2.0.0-rc.abc;
+  of the row with its kind, and 1 that no other case reads, and fails
+  when each text of its row gives the opposite result; each example
+  that a clause publishes is a text that it shows, that a text of the
+  clause holds whole, and that a case of its row reads whole, never
+  only inside a longer tag such as v2.0.0-rc.abc;
 - a case of that row replaced by 1 that reads v2.0.0-rc.abc in place
-  of v2.0.0-rc.ab fails the parity case;
+  of v2.0.0-rc.ab fails the parity case, and so does a case of the
+  1st or the 2nd row with its assertions removed;
 - each verdict of the section is a claim, a clause or a row whose
   kind the scan gives, and the fixed text left holds no verdict; the
   drift claim names both forms of what the drift case prints;
@@ -82,13 +84,17 @@ Add the GeneratedSection cases:
   the file is unchanged, and leaves the suite source as it was and no
   new file beside it, while the page is still written and keeps its
   permission bits;
+- --write writes no mirror while the folder of a mirror is read-only,
+  and names that mirror with its folder is not writable;
 - a red run of the drift, rule, decision and section cases, as
   unittest formats it in process, holds no text of its input, the
   drift case failing through mirror_report() on stale sections that
-  hold a sentinel, and a row, a clause, a claim, a kind or a table
-  name that holds an address reaches no such output, subtest names
-  included, nor does an address in the pointer paragraph of the
-  workflow or in a mirror that a broken write leaves;
+  hold a sentinel; and every case of the class but 5 named ones is
+  run on a row, a clause, a claim, a kind or a table name that holds
+  an address, raises no error, and prints the address in no output,
+  subtest names included; nor does an address in the pointer
+  paragraph of the workflow or in a mirror that a broken write leaves
+  reach such output;
 - the rule is its text on main but for that 1 sentence, kept as 1
   paragraph, holds neither marker and stays within 11,579 characters,
   and the section has the sha256 that SECTION_SHA256 pins;
@@ -127,20 +133,23 @@ enumerate, and the output design changed to the one below.
 After the wide review round, the design follows advice sought under
 the convergence policy, on which 3 orchestrators agreed: 1 emit
 function, a source-level check, an end-to-end witness, and a residual
-of 2 sentences.
+of 2 sentences. The 2nd wide review round tightened each of these.
 
 The suite runs through stock unittest.main() again, after the --check
 and --write modes. Every failure line that it composes passes through
 1 function, emit(), which takes only a member of Category, a fixed
-enumeration of 27 line templates, and fields of the digest type
-Digest, which only its constructors make: a digest, a count or a line
-number, the category of an error, a mirror or a case named by the
-suite, or a path as path_label() names it. emit() raises TypeError for
-a plain string, returns a Line that holds its category and fields,
-and is the 1 place in the suite that prints. scan(), drift(),
-docstring_drift(), write_sections(), failing_cases(), tree_report()
-and mirror_report() compose through it, with the same text as before,
-and the 2 report helpers take only lines of emit(). No case hands
+enumeration of 28 line templates, and fields of the digest type
+Digest, which only its constructors make: a digest, a number, the
+category of an error, a mirror or a case named by the suite, or a
+path as path_label() names it, each of the kind that FIELD_KINDS
+names for its place. emit() raises TypeError for a plain string and
+for a field of another kind, returns a Line that holds its category
+and fields, which only emit() can make, and is the 1 place in the
+suite that prints. scan(), drift(), docstring_drift(),
+write_sections(), failing_cases(), tree_report() and mirror_report()
+compose through it, with the same text as before, and the 2 report
+helpers take only lines that emit() composed and that still hold
+what it composed. No case hands
 unittest repository text as a compared value, a message or a subtest
 parameter. Outside PlantedFailure, each assert call is assertTrue()
 with fixed words or a line of emit(), and the tree and drift cases
@@ -157,13 +166,23 @@ unchanged.
 The generated section replaces its route paragraphs with a residual
 of 2 sentences in fixed order. The 1st says what the suite does: it
 writes each failure message as fixed words or composes it through
-emit() from a fixed category and fields of 1 digest type, and names
-each subtest over repository data by a number, a fixed word or a
+emit() from a fixed category and fields of 1 digest type, each a
+digest or the word none, a number such as a count, a line number, an
+exit code of Git or the position of an allowlist entry, the category
+of an error, a mirror or a case, or a path that the scan passed,
+escaped when the field is made; and it names each subtest by
+parameters that are each a number, None, or a text, written as it is
+when it is printable ASCII and gives no candidate and else as its
 digest. The 2nd names the class it does not cover: output that the
-suite does not compose, such as a traceback with the lines of source
-that it names, the values that unittest prints for a comparison, and
-a message of the interpreter, the framework or a tool, is not
-filtered and can hold any text that the run reads. The sentence on a
+suite does not compose, such as a traceback, which holds the absolute
+path of the suite in the checkout, the lines of source that it names
+and the message of its exception, which can hold the path of a
+temporary folder, the values that unittest prints for a comparison,
+and a message of the interpreter, the framework or a tool, is not
+filtered and can hold any text that the run reads or that its
+environment gives it, so a checkout path or a temporary folder path
+that holds an address reaches the CI log, as main's rule said. The
+sentence on a
 label that leaked into the history of an older pull request stays as
 a paragraph of its own. The sentence on compressed or encoded content
 keeps main's qualifier, unless that content holds the address as it
@@ -172,25 +191,39 @@ is.
 2 new cases guard emit(), and each fails when its change is undone:
 - emit() composes the line of its template and raises TypeError for
   a plain string in place of a field or of the category, for a
-  template's text, a subclass of str, an int, a wrong number of
-  fields, and a Digest made other than through its constructors;
-- the suite's source is parsed, and outside emit() it names no print,
-  no stream of sys, no os.write and no logging, and each failure
-  message is a string literal or a call of emit() or of a report
-  helper; each such place added to the source fails the check.
+  template's text, a subclass of str, an int, a field of another
+  kind, a wrong number of fields, a Digest made other than through
+  its constructors, and a Line made other than by emit(); and each
+  report helper refuses a plain string, a forged Line and a Line
+  whose fields were changed;
+- the suite's source is parsed, each name resolved through its
+  imports and builtins, so an alias, a name imported from a module
+  and an attribute of a module give their full name; no name of the
+  writer set, enumerated from the modules that the suite imports, and
+  no name of a module outside it, is reached but through emit(), a
+  call of subprocess that captures both streams, a text runner given
+  its stream, or the main block; and each failure message is a string
+  literal or a call of emit() or of a report helper. Each of 48 forms
+  of such a place, such as write() after from os import write,
+  traceback.print_exc() and sys.modules['sys'].stderr, added to the
+  source fails the check on its own line.
 
 4 cases prove the guarantee, each with a random token made for each
 run, and each fails when its change is undone:
 - the red tree case, kept from main and extended: an address in the
   content of a file and in a path name, a path name with a line feed
-  and an escape byte, a stale allowlist entry, and a git ls-files
-  that fails at a root inside a folder whose name is the address;
-  every failure is a whole line in the grammar that scan() composes,
-  and neither the token nor a raw control character is printed;
+  and an escape byte, a path name with a bidirectional override, a
+  missing blob, a stale allowlist entry, and a git ls-files that
+  fails at a root inside a folder whose name is the address; every
+  failure is a whole line that composed() reads as a line of 1 of the
+  13 categories of scan(), and neither the token nor a raw control
+  character is printed;
 - 1 run of PlantedFailure, now 4 cases, in a child process as CI runs
-  the suite, both streams read in full: it exits 1, no line in the
-  format of emit() holds the token and those lines hold the digest of
-  the planted address, it counts 4 failures and no error, and it
+  the suite, both streams read in full: it exits 1, no output holds
+  the token, each line in the format of emit() is a line that
+  composed() reads, each place a field of its kind, and those lines
+  hold the digest of the planted address, it counts 4 failures and
+  no error, and it
   prints 1 failure record for each planted case, which holds what that
   case composes: the scan and drift lines, the assertEqual() line of
   the 2 compared digests with its fixed words, and, in its header, the
@@ -205,7 +238,8 @@ of descriptors 1 and 2 and its held-output line, the escaped-run
 line, Failed, verify(), the literal and producer plumbing behind
 record_lines(), OUTPUT_KINDS, OUTPUT_ROUTES and the route case, and
 16 of the 20 planted routes. The suite went from 5,186 lines to
-4,402, and has 4,713 with emit() and its 2 cases. The earlier design
+4,402, had 4,713 with emit() and its 2 cases, and has 5,263 after the
+2nd wide review round. The earlier design
 also kept a stray print or a chatty child process out of the log, and
 gave the sha256 of what a failed case wrote; the source-level check
 now covers a stray print, and the rest is part of the residual.
@@ -232,7 +266,8 @@ section of the page. Add docs/**/*.md to both path filters of
 
 Add 2 developer modes, --check and --write, which CI does not run:
 --check also names each GeneratedSection case that does not pass, and
---write checks both mirrors before it writes either, then writes them
+--write checks both mirrors and their folders before it writes
+either, then writes them
 1 after the other, each to a new file in its folder that is renamed
 over it. So an OSError in a write leaves that mirror as it was, and a
 failed write cannot leave the suite source that --write needs empty

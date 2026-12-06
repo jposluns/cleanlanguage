@@ -101,13 +101,19 @@ the output of Git or any other tool.
 
 Run as a script, as CI and tools/run_all_checks.sh run it, the suite writes each failure message
 as fixed words or composes it through 1 function, emit(), from a member of a fixed enumeration
-of categories and from fields of 1 digest type, each a sha256 digest, a count or a line number,
-the category of an error, the path of a mirror or the name of a case, or a repository-relative
-path that the scan passed with every character that is not printable escaped, and it names each
-subtest over repository data by a number, a fixed word, or a digest. Output that the suite does
-not compose, such as a traceback with the lines of source that it names, the values that
-unittest prints for a comparison, and a message of the interpreter, the framework, or a tool, is
-not filtered and can hold any text that the run reads.
+of categories and from fields of 1 digest type, each a sha256 digest, or the word none where a
+mirror holds no section, a number, such as a count, a line number, an exit code of Git, or the
+position of an allowlist entry, the category of an error, the path of a mirror or the name of a
+case, or a repository-relative path that the scan passed, escaped when the field is made so that
+every character that is not printable is written as an escape, and it names each subtest by
+parameters that are each a number, None, or a text, written as it is when it is printable ASCII
+and gives no candidate and else as its digest. Output that the suite does not compose, such as a
+traceback, which holds the absolute path of the suite in the checkout, the lines of source that
+it names, and the message of its exception, which can hold the path of a temporary folder, the
+values that unittest prints for a comparison, and a message of the interpreter, the framework,
+or a tool, is not filtered and can hold any text that the run reads or that its environment
+gives it, so a checkout path or a temporary folder path that holds an address reaches the CI
+log.
 
 A label that leaked into the history of an older pull request and was removed later is held for
 the maintainer and is out of scope for the rule's enforcement.
@@ -139,13 +145,15 @@ start marker to its end marker, and test_each_mirror_holds_the_generated_section
 only each file with digests or the category of its error, when either differs or cannot be read.
 Run with --check, the suite reports each such file in the same way, and names each case of
 GeneratedSection that does not hold; run with --write, it reads both, checks that each can be
-read and written and holds 1 start marker before 1 end marker, and only then writes the section
-into each that does not hold it already, 1 after the other, the suite source first. Each write
-puts the new text in a new file in the folder of its mirror and then renames that file over the
-mirror, so an OSError in a write leaves that mirror as it was. Such an error does not stop the
-writes after it: a later mirror whose section differs is still written, so the 2 can be left
-apart. The suite names the mirror whose write went wrong by its path, the words write failed,
-the file is unchanged, and the category of its error. Any other exception in a write, such as a
+read and written, that a new file can be made and renamed in its folder, and that it holds 1
+start marker before 1 end marker, and only then writes the section into each that does not hold
+it already, 1 after the other, the suite source first. Each write puts the new text in a new
+file in the folder of its mirror and then renames that file over the mirror, so an OSError in a
+write leaves that mirror as it was. Such an error does not stop the writes after it: a later
+mirror whose section differs is still written, so the 2 can be left apart. The suite names the
+mirror whose write went wrong by its path, the words write failed, the file is unchanged, and
+the category of its error. Access is read through os.access(), so a write can still go wrong on
+a mirror that it reports as writable. Any other exception in a write, such as a
 KeyboardInterrupt, stops --write where it is raised, with a traceback.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->

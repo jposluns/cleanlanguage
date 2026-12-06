@@ -99,19 +99,23 @@ through unittest.main() and its stock runner, which prints a traceback and the m
 failure. So the suite redacts where it composes failure text from what it reads, and every
 failure line that it composes passes through 1 function, emit(). emit() takes a member of
 Category, a fixed enumeration of line templates, and fields of the digest type Digest, which only
-its constructors make, each from a digest, a count, a line number, the category of an error, a
-name that this source fixes, or a path as path_label() names it; it refuses a plain string.
-scan(), drift(), docstring_drift(), write_sections(), failing_cases(), tree_report(), and
-mirror_report() each compose through it, and it is the 1 place in this source that prints. Every
-other failure message is fixed words: a case asserts through assertTrue() with fixed words, fails
-with a report of tree_report() or mirror_report(), or compares digests, and names each subtest
-through named_subtest(), which names a text as label() gives it, so no case hands unittest
-repository text as a compared value, a message, or a subtest parameter. RedRunOutput checks that
-emit() refuses a plain string; parses this source to check that nothing else in it prints,
-writes to sys.stdout or sys.stderr, or logs, and that each failure message is fixed words or
-comes from emit() or a report helper; and runs planted cases as CI runs the suite, to check that
-no line in the format of emit() holds the planted text. The generated section below states the
-residual, the output that the suite does not compose.
+its constructors make, each from a digest, a number, the category of an error, a name that this
+source fixes, or a path as path_label() names it, each field of the kind that FIELD_KINDS names
+for its place; it refuses a plain string, and only it makes a Line. scan(), drift(),
+docstring_drift(), write_sections(), failing_cases(), tree_report(), and mirror_report() each
+compose through it, and it is the 1 place in this source that prints. Every other failure
+message is fixed words: a case asserts through assertTrue() with fixed words, fails with a report
+of tree_report() or mirror_report(), or compares digests, and names each subtest through
+named_subtest(), which names a text as label() gives it, so no case hands unittest repository
+text as a compared value, a message, or a subtest parameter. RedRunOutput checks that emit()
+refuses a plain string and a field of another kind, and that the report helpers refuse a line
+that emit() did not compose; parses this source with writers(), which resolves each name through
+the imports of the source and builtins, to check that no name of WRITERS, the writer set of the
+modules that this suite imports, and no name of a module outside that set, is reached but
+through emit(), and that each failure message is fixed words or comes from emit() or a report
+helper; and runs planted cases as CI runs the suite, to check that no output holds the planted
+text and that each line in the format of emit() is a line that composed() reads. The generated
+section below states the residual, the output that the suite does not compose.
 
 It fails closed: a git ls-files that fails, that cannot be started, or that lists no path, a git
 cat-file that fails or that cannot be started, a reply of either that scan() cannot read, and a
@@ -234,13 +238,19 @@ the output of Git or any other tool.
 
 Run as a script, as CI and tools/run_all_checks.sh run it, the suite writes each failure message
 as fixed words or composes it through 1 function, emit(), from a member of a fixed enumeration
-of categories and from fields of 1 digest type, each a sha256 digest, a count or a line number,
-the category of an error, the path of a mirror or the name of a case, or a repository-relative
-path that the scan passed with every character that is not printable escaped, and it names each
-subtest over repository data by a number, a fixed word, or a digest. Output that the suite does
-not compose, such as a traceback with the lines of source that it names, the values that
-unittest prints for a comparison, and a message of the interpreter, the framework, or a tool, is
-not filtered and can hold any text that the run reads.
+of categories and from fields of 1 digest type, each a sha256 digest, or the word none where a
+mirror holds no section, a number, such as a count, a line number, an exit code of Git, or the
+position of an allowlist entry, the category of an error, the path of a mirror or the name of a
+case, or a repository-relative path that the scan passed, escaped when the field is made so that
+every character that is not printable is written as an escape, and it names each subtest by
+parameters that are each a number, None, or a text, written as it is when it is printable ASCII
+and gives no candidate and else as its digest. Output that the suite does not compose, such as a
+traceback, which holds the absolute path of the suite in the checkout, the lines of source that
+it names, and the message of its exception, which can hold the path of a temporary folder, the
+values that unittest prints for a comparison, and a message of the interpreter, the framework,
+or a tool, is not filtered and can hold any text that the run reads or that its environment
+gives it, so a checkout path or a temporary folder path that holds an address reaches the CI
+log.
 
 A label that leaked into the history of an older pull request and was removed later is held for
 the maintainer and is out of scope for the rule's enforcement.
@@ -272,19 +282,22 @@ start marker to its end marker, and test_each_mirror_holds_the_generated_section
 only each file with digests or the category of its error, when either differs or cannot be read.
 Run with --check, the suite reports each such file in the same way, and names each case of
 GeneratedSection that does not hold; run with --write, it reads both, checks that each can be
-read and written and holds 1 start marker before 1 end marker, and only then writes the section
-into each that does not hold it already, 1 after the other, the suite source first. Each write
-puts the new text in a new file in the folder of its mirror and then renames that file over the
-mirror, so an OSError in a write leaves that mirror as it was. Such an error does not stop the
-writes after it: a later mirror whose section differs is still written, so the 2 can be left
-apart. The suite names the mirror whose write went wrong by its path, the words write failed,
-the file is unchanged, and the category of its error. Any other exception in a write, such as a
+read and written, that a new file can be made and renamed in its folder, and that it holds 1
+start marker before 1 end marker, and only then writes the section into each that does not hold
+it already, 1 after the other, the suite source first. Each write puts the new text in a new
+file in the folder of its mirror and then renames that file over the mirror, so an OSError in a
+write leaves that mirror as it was. Such an error does not stop the writes after it: a later
+mirror whose section differs is still written, so the 2 can be left apart. The suite names the
+mirror whose write went wrong by its path, the words write failed, the file is unchanged, and
+the category of its error. Access is read through os.access(), so a write can still go wrong on
+a mirror that it reports as writable. Any other exception in a write, such as a
 KeyboardInterrupt, stops --write where it is raised, with a traceback.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->
 """
 import ast
 import base64
+import builtins
 import bz2
 import contextlib
 import enum
@@ -598,6 +611,7 @@ class Category(enum.Enum):
     WRITE_UNREADABLE = "{}: unreadable: {}, no mirror written"
     WRITE_NO_MARKERS = "{}: no single pair of markers, no mirror written"
     WRITE_NOT_WRITABLE = "{}: not writable, no mirror written"
+    WRITE_FOLDER_NOT_WRITABLE = "{}: its folder is not writable, no mirror written"
     WRITE_FAILED = "{}: write failed, the file is unchanged: {}"
     CASE_FAILS = "{}: does not hold"
     RULE_KEPT_DIFFER = "the first RULE_KEPT_LINES lines of the rule are not main's: sha256 {}"
@@ -609,80 +623,135 @@ class Category(enum.Enum):
 # The category of a blob that cannot be read, by the fixed word that stored_blobs() gives for it.
 UNREADABLE = {"missing": Category.BLOB_MISSING, "not a blob": Category.BLOB_NOT_A_BLOB,
               "unexpected reply": Category.BLOB_UNEXPECTED}
-# Held by Digest alone, so that only its constructors make a Digest.
+# The kind of the field that each place of each template of Category takes, in order. Each kind
+# is that of the constructors of Digest that make it: digest, of(), hex(), and sha256(); number,
+# number(); path, path(); error, error(); fixed, fixed().
+FIELD_KINDS = {
+    Category.PATH_NAME_HIT: ("path", "digest"),
+    Category.CONTENT_HIT: ("path", "number", "digest"),
+    Category.BLOB_MISSING: ("path",),
+    Category.BLOB_NOT_A_BLOB: ("path",),
+    Category.BLOB_UNEXPECTED: ("path",),
+    Category.STALE_ENTRY: ("path", "number", "digest"),
+    Category.LS_FILES_EXIT: ("number",),
+    Category.LS_FILES_NOT_STARTED: ("error",),
+    Category.LS_FILES_UNEXPECTED: (),
+    Category.LS_FILES_EMPTY: (),
+    Category.CAT_FILE_EXIT: ("number",),
+    Category.CAT_FILE_NOT_STARTED: ("error",),
+    Category.CAT_FILE_UNEXPECTED: (),
+    Category.TREE_COUNT: ("number", "number"),
+    Category.MIRROR_COUNT: ("number",),
+    Category.MIRROR_UNREADABLE: ("fixed", "error"),
+    Category.MIRROR_STALE: ("fixed", "digest", "digest"),
+    Category.DOCSTRING_STALE: ("digest", "digest"),
+    Category.WRITE_UNREADABLE: ("fixed", "error"),
+    Category.WRITE_NO_MARKERS: ("fixed",),
+    Category.WRITE_NOT_WRITABLE: ("fixed",),
+    Category.WRITE_FOLDER_NOT_WRITABLE: ("fixed",),
+    Category.WRITE_FAILED: ("fixed", "error"),
+    Category.CASE_FAILS: ("fixed",),
+    Category.RULE_KEPT_DIFFER: ("digest",),
+    Category.RULE_REST_DIFFER: ("digest",),
+    Category.SECTION_PIN_DIFFER: ("digest",),
+    Category.RECORD_LINES_MISSING: ("number",),
+}
+# The categories of the lines that scan() composes.
+SCAN_CATEGORIES = (Category.PATH_NAME_HIT, Category.CONTENT_HIT, Category.BLOB_MISSING, Category.BLOB_NOT_A_BLOB,
+                   Category.BLOB_UNEXPECTED, Category.STALE_ENTRY, Category.LS_FILES_EXIT,
+                   Category.LS_FILES_NOT_STARTED, Category.LS_FILES_UNEXPECTED, Category.LS_FILES_EMPTY,
+                   Category.CAT_FILE_EXIT, Category.CAT_FILE_NOT_STARTED, Category.CAT_FILE_UNEXPECTED)
+# Held by Digest alone, so that only its constructors make a Digest, and by emit() alone, so that
+# only emit() makes a Line.
 _DIGEST_KEY = object()
+_LINE_KEY = object()
 
 
 class Digest:
     """The digest type: 1 field of a line that emit() composes, made only by its constructors.
 
     Each constructor reduces what the suite reads to text that copies no text of a file, of a
-    hit, of a section, or of an error: of() gives the first DIGEST_DIGITS hexadecimal digits of
-    the sha256 of bytes, or the word none for no bytes, and sha256() all 64 of them; hex() takes
-    a digest that hits_in() has made, only when it is DIGEST_DIGITS lowercase hexadecimal digits,
-    which can hold no address; number() gives the decimal digits of an int; path() a
+    hit, of a section, or of an error, and gives the field its kind, as FIELD_KINDS names it:
+    of() gives the first DIGEST_DIGITS hexadecimal digits of the sha256 of bytes, or the word
+    none for no bytes, and sha256() all 64 of them; hex() takes a digest that hits_in() has made,
+    only when it is DIGEST_DIGITS lowercase hexadecimal digits, which can hold no address; each
+    of these 3 is of the kind digest. number() gives the decimal digits of an int, such as a
+    count, a line number, an exit code of git, or the position of an allowlist entry; path() a
     repository-relative path as path_label() names it, by the digest of its name when that name
-    holds a hit and else by printable_path(); error() the category of an OSError, as
-    error_category() gives it; and fixed() the path of a mirror or the name of a case of
-    GeneratedSection, each a name that this source fixes. A plain string is no Digest, so emit()
-    refuses it, and each constructor raises TypeError for a value of another type.
+    holds a hit and else by printable_path(), so the escape is made here, when the field is
+    made; error() the category of an OSError, as error_category() gives it; and fixed() the path
+    of a mirror or the name of a case of GeneratedSection, each a name that this source fixes. A
+    plain string is no Digest, so emit() refuses it, and each constructor raises TypeError for a
+    value of another type.
     """
 
-    __slots__ = ("text",)
+    __slots__ = ("text", "kind")
 
-    def __init__(self, text, key=None):
-        if key is not _DIGEST_KEY or type(text) is not str:
+    def __init__(self, text, kind=None, key=None):
+        if key is not _DIGEST_KEY or type(text) is not str or kind not in FIELD_PATTERNS:
             raise TypeError("a Digest is made only by its constructors")
         self.text = text
+        self.kind = kind
 
     @classmethod
     def of(cls, data):
         if data is None:
-            return cls("none", _DIGEST_KEY)
+            return cls("none", "digest", _DIGEST_KEY)
         if type(data) is not bytes:
             raise TypeError("Digest.of() takes bytes or None")
-        return cls(digest(data), _DIGEST_KEY)
+        return cls(digest(data), "digest", _DIGEST_KEY)
 
     @classmethod
     def hex(cls, text):
         if type(text) is not str or len(text) != DIGEST_DIGITS or not set(text) <= set("0123456789abcdef"):
             raise TypeError("Digest.hex() takes a digest as hits_in() gives it")
-        return cls(text, _DIGEST_KEY)
+        return cls(text, "digest", _DIGEST_KEY)
 
     @classmethod
     def sha256(cls, data):
         if type(data) is not bytes:
             raise TypeError("Digest.sha256() takes bytes")
-        return cls(hashlib.sha256(data).hexdigest(), _DIGEST_KEY)
+        return cls(hashlib.sha256(data).hexdigest(), "digest", _DIGEST_KEY)
 
     @classmethod
     def number(cls, value):
         if type(value) is not int:
             raise TypeError("Digest.number() takes an int")
-        return cls(str(value), _DIGEST_KEY)
+        return cls(str(value), "number", _DIGEST_KEY)
 
     @classmethod
     def path(cls, rel, name_hits=None):
         if type(rel) is not str:
             raise TypeError("Digest.path() takes a repository-relative path as a str")
-        return cls(path_label(rel, name_hits), _DIGEST_KEY)
+        return cls(path_label(rel, name_hits), "path", _DIGEST_KEY)
 
     @classmethod
     def error(cls, error):
         if not isinstance(error, OSError):
             raise TypeError("Digest.error() takes an OSError")
-        return cls(error_category(error), _DIGEST_KEY)
+        return cls(error_category(error), "error", _DIGEST_KEY)
 
     @classmethod
     def fixed(cls, name):
         if type(name) is not str or not (name in MIRRORS
                                          or name in unittest.defaultTestLoader.getTestCaseNames(GeneratedSection)):
             raise TypeError("Digest.fixed() takes the path of a mirror or the name of a case of GeneratedSection")
-        return cls(name, _DIGEST_KEY)
+        return cls(name, "fixed", _DIGEST_KEY)
 
 
 class Line(str):
-    """A line that emit() composed, with the category and the fields that it came from."""
+    """A line that emit() composed, with the category and the fields that it came from.
+
+    Only emit() makes a Line: the constructor takes the text, the category, the fields, and a key
+    that emit() alone holds, and raises TypeError without that key.
+    """
+
+    def __new__(cls, text, category=None, fields=None, key=None):
+        if key is not _LINE_KEY or type(text) is not str:
+            raise TypeError("a Line is made only by emit()")
+        line = super().__new__(cls, text)
+        line.category, line.fields = category, fields
+        return line
 
 
 def emit(category, *fields, show=False):
@@ -691,23 +760,77 @@ def emit(category, *fields, show=False):
     This is the 1 function through which every failure line that this suite composes from what it
     reads passes, and the 1 place in this source that prints: with show True, it also prints the
     line to standard output, as the developer modes do. category must be a member of Category and
-    each field a Digest, 1 for each place of the template, and show must be True or False;
-    anything else, a plain string above all, raises TypeError. So no text that the suite reads
-    reaches a line but through a constructor of Digest.
+    each field a Digest of the kind that FIELD_KINDS names for its place, 1 for each place of the
+    template, and show must be True or False; anything else, a plain string above all, raises
+    TypeError. So no text that the suite reads reaches a line but through a constructor of
+    Digest, and composed() reads each line that emit() gives as a line of its category.
     """
     if type(category) is not Category:
         raise TypeError("emit() takes a member of Category first")
     if not all(type(field) is Digest for field in fields):
         raise TypeError("emit() takes only fields of the digest type Digest")
-    if len(fields) != category.value.count("{}"):
+    if len(fields) != category.value.count("{}") or len(fields) != len(FIELD_KINDS[category]):
         raise TypeError("emit() takes 1 field for each place of the category")
+    if tuple(field.kind for field in fields) != FIELD_KINDS[category]:
+        raise TypeError("emit() takes for each place a field of the kind that FIELD_KINDS names")
     if type(show) is not bool:
         raise TypeError("emit() takes True or False for show")
-    line = Line(category.value.format(*(field.text for field in fields)))
-    line.category, line.fields = category, fields
+    line = Line(category.value.format(*(field.text for field in fields)), category, fields, _LINE_KEY)
     if show:
         print(line)
     return line
+
+
+# The text that a field of each kind may hold, as a regular expression of a whole field. A path
+# is also checked by path_text(), since a regular expression cannot read str.isprintable().
+FIELD_PATTERNS = {
+    "digest": "(?:[0-9a-f]{16}|[0-9a-f]{64}|none)",
+    "number": "-?[0-9]+",
+    "error": "[A-Za-z][A-Za-z0-9_]*",
+    "path": ".+?",
+    "fixed": "[A-Za-z0-9_./-]+",
+}
+# Each backslash of a path that printable_path() writes starts 1 of these escapes.
+PATH_ESCAPES = re.compile(r"(?:[^\\]|\\x[0-9a-f]{2}|\\u[0-9a-f]{4}|\\U[0-9a-f]{8})*")
+
+
+def path_text(text):
+    """Whether text is a path as Digest.path() writes it: path sha256 and a digest, or printable
+    text in which each backslash starts an escape that printable_path() writes."""
+    return bool(re.fullmatch("path sha256 [0-9a-f]{16}", text)
+                or (text.isprintable() and PATH_ESCAPES.fullmatch(text)))
+
+
+def composed(line, categories=tuple(Category)):
+    """Whether line is a whole line of 1 of categories, each place filled with a field of its kind.
+
+    The grammar of each category is its template, with each place a field of the kind that
+    FIELD_KINDS names: a digest of 16 or 64 lowercase hexadecimal digits or the word none, a
+    number, the name of an errno or of a type, a fixed name of this source, or a path that
+    path_text() reads. So a raw path with a character that is not printable, such as a
+    bidirectional override, a line with text added before or after its template, and a field
+    that holds a space where its kind holds none, are each not composed.
+    """
+    for category in categories:
+        parts = category.value.split("{}")
+        pattern = re.escape(parts[0]) + "".join(
+            "(" + FIELD_PATTERNS[kind] + ")" + re.escape(part) for kind, part in zip(FIELD_KINDS[category], parts[1:]))
+        match = re.fullmatch(pattern, line)
+        if match and all(path_text(match.group(index + 1)) for index, kind in enumerate(FIELD_KINDS[category])
+                         if kind == "path"):
+            return True
+    return False
+
+
+def well_formed(line):
+    """Whether line is a Line that emit() made and that still holds what emit() composed: its
+    category a member of Category, its fields Digests of the kinds of that category, and its text
+    the template with those fields in its places."""
+    category, fields = getattr(line, "category", None), getattr(line, "fields", None)
+    return (type(line) is Line and type(category) is Category and type(fields) is tuple
+            and all(type(field) is Digest for field in fields)
+            and tuple(field.kind for field in fields) == FIELD_KINDS[category]
+            and str.__str__(line) == category.value.format(*(field.text for field in fields)))
 
 
 def scan(root, allowlist, git=GIT):
@@ -935,6 +1058,8 @@ ENCODINGS = (
 # 8 lines that each hold an address; they repeat so that each compressor shrinks them.
 ENCODED_LINE = ("contact " + caught(EXAMPLE_LOCAL, PLACEHOLDER_DOMAIN) + "\n").encode("ascii")
 ENCODED_PLAIN = ENCODED_LINE * 8
+
+
 def place_row(parts, cases, keys):
     """(place, cases, keys, parts): the parts of the place joined with a comma and a space."""
     return (", ".join(parts), tuple(cases), tuple(tuple(each) for each in keys), tuple(parts))
@@ -1230,7 +1355,7 @@ RULE_MAIN_CHARACTERS = 11579
 # pin was last reviewed. A change of the tables, of claims(), or of render() that changes what the
 # section states, a row or a sentence removed or added among them, fails the rule case until this
 # pin changes with it, so each change of the binding text is an edit of this line.
-SECTION_SHA256 = "e0d8ff12eb283fdeeeec0b067dac22e77fdf7975ee0d55f3b2c483b466ebabd9"
+SECTION_SHA256 = "cafa9820c0de7100d0a7be6016fc93a574ed84c0ad125a2ae8c023da177906cd"
 # The sentence that replaces main's lines 75 to 143, read with each run of whitespace as 1 space;
 # its link is relative to the folder of the rule.
 RULE_POINTER = ("The generated section of [`" + PAGE + "`](../../../" + PAGE + "), from its start"
@@ -1477,13 +1602,20 @@ def render():
         paragraph("Run as a script, as CI and tools/run_all_checks.sh run it, the suite writes each"
                   " failure message as fixed words or composes it through 1 function, emit(), from a"
                   " member of a fixed enumeration of categories and from fields of 1 digest type, each"
-                  " a sha256 digest, a count or a line number, the category of an error, the path of a"
-                  " mirror or the name of a case, or a repository-relative path that the scan passed"
-                  " with every character that is not printable escaped, and it names each subtest over"
-                  " repository data by a number, a fixed word, or a digest. Output that the suite does"
-                  " not compose, such as a traceback with the lines of source that it names, the values"
-                  " that unittest prints for a comparison, and a message of the interpreter, the"
-                  " framework, or a tool, is not filtered and can hold any text that the run reads."),
+                  " a sha256 digest, or the word none where a mirror holds no section, a number, such"
+                  " as a count, a line number, an exit code of Git, or the position of an allowlist"
+                  " entry, the category of an error, the path of a mirror or the name of a case, or a"
+                  " repository-relative path that the scan passed, escaped when the field is made so"
+                  " that every character that is not printable is written as an escape, and it names"
+                  " each subtest by parameters that are each a number, None, or a text, written as it"
+                  " is when it is printable ASCII and gives no candidate and else as its digest."
+                  " Output that the suite does not compose, such as a traceback, which holds the"
+                  " absolute path of the suite in the checkout, the lines of source that it names, and"
+                  " the message of its exception, which can hold the path of a temporary folder, the"
+                  " values that unittest prints for a comparison, and a message of the interpreter,"
+                  " the framework, or a tool, is not filtered and can hold any text that the run reads"
+                  " or that its environment gives it, so a checkout path or a temporary folder path"
+                  " that holds an address reaches the CI log."),
         paragraph("A label that leaked into the history of an older pull request and was removed later"
                   " is held for the maintainer and is out of scope for the rule's enforcement."),
         paragraph("Accepted false failures, each pinned by the case or cases named in brackets after"
@@ -1494,14 +1626,18 @@ def render():
                   " marker to its end marker, " + claim["drift"] + " Run with --check, the suite"
                   " reports each such file in the same way, and names each case of GeneratedSection"
                   " that does not hold; run with --write, it reads both, checks that each can be read"
-                  " and written and holds 1 start marker before 1 end marker, and only then writes the"
+                  " and written, that a new file can be made and renamed in its folder, and that it"
+                  " holds 1 start marker before 1 end marker, and only then writes the"
                   " section into each that does not hold it already, 1 after the other, the suite"
                   " source first. Each write puts the new text in a new file in the folder of its"
                   " mirror and then renames that file over the mirror, so an OSError in a write leaves"
                   " that mirror as it was. Such an error does not stop the writes after it: a later"
                   " mirror whose section differs is still written, so the 2 can be left apart. The"
                   " suite names the mirror whose write went wrong by its path, the words write failed,"
-                  " the file is unchanged, and the category of its error. Any other exception in a"
+                  " the file is unchanged, and the category of its error. Access is read through"
+                  " os.access(), so a write can still go wrong on a mirror that it reports as"
+                  " writable."
+                  " Any other exception in a"
                   " write, such as a KeyboardInterrupt, stops --write where it is raised, with a"
                   " traceback."),
         GENERATED_END,
@@ -1601,9 +1737,11 @@ def replace_file(path, data):
     or all of data, never part of either. On any exception the new file is removed, where it can
     be, and the exception is raised again.
     """
-    handle, staged = tempfile.mkstemp(prefix="." + path.name + ".", suffix=".tmp", dir=str(path.parent))
+    out = tempfile.NamedTemporaryFile("wb", prefix="." + path.name + ".", suffix=".tmp", dir=str(path.parent),
+                                      delete=False)
+    staged = out.name
     try:
-        with os.fdopen(handle, "wb") as out:
+        with out:
             out.write(data)
             out.flush()
             os.fsync(out.fileno())
@@ -1619,9 +1757,11 @@ def write_sections(root):
     """Write render() in place of the generated section of each mirror at root, or write none.
 
     Every mirror is read, and its section found, before any is written. When a mirror cannot be
-    read, cannot be written, or holds no single pair of markers, no mirror is written, and 1 line
-    names each such mirror by its repository-relative path, with the category of its error or a
-    fixed phrase, never its text; else the lines are empty. Then each mirror whose section is not
+    read, cannot be written, sits in a folder in which a file cannot be made and renamed, or holds
+    no single pair of markers, no mirror is written, and 1 line names each such mirror by its
+    repository-relative path, with the category of its error or a fixed phrase, never its text;
+    else the lines are empty. Access is read through os.access(), so a mirror that it reports as
+    writable can still fail its write, as below. Then each mirror whose section is not
     render() is written, in the order of MIRRORS, by replace_file(), which writes the new text to
     a new file in the folder of the mirror and renames it over the mirror. An OSError in a write
     leaves that mirror as it was, and it does not stop the writes after it, so a later mirror
@@ -1644,6 +1784,8 @@ def write_sections(root):
             lines.append(emit(Category.WRITE_NO_MARKERS, Digest.fixed(rel)))
         elif not os.access(path, os.W_OK):
             lines.append(emit(Category.WRITE_NOT_WRITABLE, Digest.fixed(rel)))
+        elif not os.access(path.parent, os.W_OK | os.X_OK):
+            lines.append(emit(Category.WRITE_FOLDER_NOT_WRITABLE, Digest.fixed(rel)))
         else:
             ready.append((path, rel, data, found))
     if lines:
@@ -1655,6 +1797,12 @@ def write_sections(root):
             except OSError as error:
                 lines.append(emit(Category.WRITE_FAILED, Digest.fixed(rel), Digest.error(error)))
     return lines
+
+
+def uncaptured(kwargs):
+    """The keyword arguments kwargs of a call of subprocess.run without capture_output, for a fake
+    of subprocess.run that passes on the call with capture_output=True itself."""
+    return {key: value for key, value in kwargs.items() if key != "capture_output"}
 
 
 def git_bytes(root, *args):
@@ -1873,6 +2021,40 @@ def false_failure_reads():
             if run_recorded(name, {"hits_in": on_hits, "candidates": on_candidates}):
                 reads[name] = seen
     return reads
+
+
+def passes_inverted(name, row):
+    """True when the case name passes while each text of the row row of FALSE_FAILURES gives the
+    opposite of its kind.
+
+    The case is run with hits_in() and candidates() wrapped. A call of hits_in() that reads bytes
+    that hold a DENIED text of the row whole, as whole() reads it, gives no hit; 1 that reads bytes
+    that hold an ALLOWED text of the row whole, and gives no hit, gives 1 hit; and a call of
+    candidates() that reads bytes that hold an ALLOWED text of the row whole, and gives no
+    candidate, gives 1 candidate. So a case that reads a text of its row but does not check the
+    result of that read passes, and a case that checks it does not.
+    """
+    samples = [(sample, kind) for at, _, sample, kind in false_failure_samples() if at == row]
+
+    def holds(data, kind):
+        return any(whole(sample, data) for sample, sample_kind in samples if sample_kind == kind)
+
+    def on_hits(real, data, *args, **kwargs):
+        result = real(data, *args, **kwargs)
+        held = bytes(data)
+        if result and holds(held, "DENIED"):
+            return []
+        if not result and holds(held, "ALLOWED"):
+            return [(1, 0, len(held), "0" * DIGEST_DIGITS)]
+        return result
+
+    def on_candidates(real, data, *args, **kwargs):
+        result = real(data, *args, **kwargs)
+        held = bytes(data)
+        if not result and holds(held, "ALLOWED"):
+            return [(0, 0, [(0, len(held))])]
+        return result
+    return run_recorded(name, {"hits_in": on_hits, "candidates": on_candidates})
 
 
 class SubtestRecorder(unittest.TestResult):
@@ -2354,7 +2536,7 @@ class FixtureRepository(unittest.TestCase):
                 def blob_read_fails(args, **kwargs):
                     if "cat-file" in args:
                         raise error
-                    return run(args, **kwargs)
+                    return run(args, capture_output=True, **uncaptured(kwargs))
                 with mock.patch.object(subprocess, "run", side_effect=blob_read_fails):
                     failures, read = scan(self.root, {})
                 self.assertTrue((failures, read) == (["git cat-file failed: " + text], 0), "the 2 values differ")
@@ -2493,7 +2675,7 @@ class FixtureRepository(unittest.TestCase):
         def reply_with(args, **kwargs):
             if "ls-files" in args:
                 return subprocess.CompletedProcess(args, 0, stdout=reply, stderr=b"")
-            return run(args, **kwargs)
+            return run(args, capture_output=True, **uncaptured(kwargs))
         return mock.patch.object(subprocess, "run", side_effect=reply_with)
 
     def test_each_malformed_listing_gives_unexpected_reply(self):
@@ -2565,7 +2747,7 @@ class FixtureRepository(unittest.TestCase):
         def reply_with(args, **kwargs):
             if "cat-file" in args:
                 return subprocess.CompletedProcess(args, 0, stdout=reply, stderr=b"")
-            return run(args, **kwargs)
+            return run(args, capture_output=True, **uncaptured(kwargs))
         return mock.patch.object(subprocess, "run", side_effect=reply_with)
 
     def test_each_malformed_or_short_batch_reply_gives_unexpected_reply(self):
@@ -2659,7 +2841,7 @@ class FixtureRepository(unittest.TestCase):
                 def reply_with(args, **kwargs):
                     if step in args:
                         return subprocess.CompletedProcess(args, 0, stdout=RaisingReply(), stderr=b"")
-                    return run(args, **kwargs)
+                    return run(args, capture_output=True, **uncaptured(kwargs))
                 with mock.patch.object(subprocess, "run", side_effect=reply_with):
                     failures, read = scan(self.root, {})
                 self.assertTrue((failures, read) == (["git " + step + " gave an unexpected reply"], 0),
@@ -2865,18 +3047,6 @@ class FixtureRepository(unittest.TestCase):
         self.assertTrue(scan(self.root, {}) == (["copy.txt:1: email-shaped text, sha256 " + hit], 2),
                         "the 2 values differ")
 
-    # Each line that scan() composes, as a whole line: a path that the scan passed, written by
-    # printable_path(), or the digest of a path name whose name holds a hit, then a hit in the content
-    # with its line number and digest, a hit in the path name with its digest, or a stale allowlist
-    # entry with its position and digest; or a fixed line of a git call that fails.
-    COMPOSED_LINE = re.compile(
-        r"(?:path sha256 [0-9a-f]{16}|[^\x00-\x1f\x7f-\x9f]+?)"
-        r"(?::[0-9]+: email-shaped text, sha256 [0-9a-f]{16}"
-        r"|: email-shaped text in the path name, sha256 [0-9a-f]{16}"
-        r"|: stale allowlist entry [0-9]+, no line that holds a hit, sha256 [0-9a-f]{16})"
-        r"|git (?:ls-files|cat-file) failed: (?:exit -?[0-9]+|git could not be started: [A-Za-z][A-Za-z0-9_]*)"
-        r"|git (?:ls-files|cat-file) gave an unexpected reply|git ls-files listed no file")
-
     def red_tree_run(self, root, allowlist):
         """(failures, read, output) of the tree case run on root, as unittest.main() runs it."""
         failures, read = scan(root, allowlist)
@@ -2889,15 +3059,15 @@ class FixtureRepository(unittest.TestCase):
         return failures, read, stream.getvalue()
 
     def check_composed_output(self, failures, read, output, token):
-        """The output holds the count line, then every failure, each a whole line that COMPOSED_LINE
-        matches, and no token and no character of RAW_CONTROLS."""
+        """The output holds the count line, then every failure, each a whole line that composed()
+        reads as a line of 1 of SCAN_CATEGORIES, and no token and no character of RAW_CONTROLS."""
         lines = output.split("\n")
         head = "AssertionError: {} failure(s) in {} files read:".format(len(failures), read)
         self.assertTrue(head in lines, "the output does not hold the count line of the report")
         start = lines.index(head) + 1
         self.assertTrue(lines[start:start + len(failures)] == failures,
                         "a failure is not a whole line of the output, in order")
-        self.assertTrue(all(self.COMPOSED_LINE.fullmatch(failure) for failure in failures),
+        self.assertTrue(all(composed(failure, SCAN_CATEGORIES) for failure in failures),
                         "a failure line is not a line that scan() composes")
         raw = sorted({"0x{:02x}".format(ord(char)) for char in output if char in self.RAW_CONTROLS})
         self.assertTrue(raw == [], "raw control characters in the output")
@@ -2908,12 +3078,16 @@ class FixtureRepository(unittest.TestCase):
         """The tree case, run as unittest.main() runs it, prints each failure in full as a composed line.
 
         The address of this case holds a random token made for each run. The repository holds 40
-        files whose content holds it, a file whose path name holds it, and a file whose path name
+        files whose content holds it, a file whose path name holds it, a file whose path name
         holds a line feed and the escape byte of a terminal escape sequence and whose content holds
-        it, and the allowlist holds a stale entry: more failures than unittest shows in a diff, so
-        a list comparison would shorten them. The output of the run must hold the count line and,
-        right after it, every failure that the scan returns, in order, each as a whole line in the
-        grammar of COMPOSED_LINE, and no raw control character and no token. Then the tree case is
+        it, a file whose path name holds a bidirectional override, a character above U+009F that is
+        not printable, and whose content holds it, and an entry whose stored blob is missing, and
+        the allowlist holds a stale entry: more failures than unittest shows in a diff, so a list
+        comparison would shorten them. The output of the run must hold the count line and, right
+        after it, every failure that the scan returns, in order, each as a whole line that
+        composed() reads as a line of 1 of SCAN_CATEGORIES, the line of the missing blob among
+        them, and no raw control character and no token. composed() must not read the line of the
+        bidirectional override with that character raw as a composed line. Then the tree case is
         run with its root at a folder that does not exist, inside a folder whose name is the
         address, so that git ls-files fails: its output must hold the fixed line of that failure in
         the same way, and neither the token nor the path of that root.
@@ -2921,17 +3095,25 @@ class FixtureRepository(unittest.TestCase):
         token = secrets.token_hex(16)
         address = caught("worker-" + token, PLACEHOLDER_DOMAIN)
         line = "x " + address + "\n"
+        hit = sha256_prefix(address.encode("ascii"))
         for index in range(40):
             self.add("f{:02d}.txt".format(index), line)
         self.add("notes/" + address + "/x.md", "text\n")
         self.add("line" + "\n" + "feed" + "\x1b[2K" + ".txt", line)
+        self.add("bidi" + chr(0x202E) + "txt.md", line)
+        self.add_entry("100644", self.missing_object(), "gone.txt")
         allowlist = {"stale.txt": ("a line that is gone",)}
         failures, read, output = self.red_tree_run(self.root, allowlist)
-        self.assertTrue((len(failures), read) == (43, 42), "the 2 values differ")
+        self.assertTrue((len(failures), read) == (45, 43), "the 2 values differ")
         self.assertTrue(len(repr(failures)) > unittest.TestCase.maxDiff, "the value is not greater")
-        self.assertTrue("line" + "\\x0a" + "feed" + "\\x1b[2K" + ".txt:1: email-shaped text, sha256 "
-                        + sha256_prefix(address.encode("ascii")) in failures,
+        self.assertTrue("line" + "\\x0a" + "feed" + "\\x1b[2K" + ".txt:1: email-shaped text, sha256 " + hit in failures,
                         "the path whose name holds control characters is not escaped")
+        self.assertTrue("bidi" + "\\u202e" + "txt.md:1: email-shaped text, sha256 " + hit in failures,
+                        "the path whose name holds a bidirectional override is not escaped")
+        self.assertTrue("gone.txt: unreadable: missing" in failures, "the missing blob is not named")
+        self.assertTrue(not composed("bidi" + chr(0x202E) + "txt.md:1: email-shaped text, sha256 " + hit,
+                                     SCAN_CATEGORIES),
+                        "composed() reads a path with a raw character that is not printable")
         self.check_composed_output(failures, read, output, token)
         folder = Path(self.tmp.name) / address
         folder.mkdir()
@@ -3030,9 +3212,10 @@ def tree_report(failures, read):
 
     Each failure is 1 line of printable text, since scan() names each path by printable_path()
     or by a digest. The count line comes from emit(), and each failure must be a Line that emit()
-    composed, else TypeError is raised.
+    composed and that still holds what emit() composed, as well_formed() reads it, else TypeError
+    is raised.
     """
-    if not all(type(failure) is Line for failure in failures):
+    if not all(well_formed(failure) for failure in failures):
         raise TypeError("tree_report() takes only lines that emit() composed")
     return "\n".join([emit(Category.TREE_COUNT, Digest.number(len(failures)), Digest.number(read))] + failures)
 
@@ -3049,11 +3232,11 @@ def docstring_drift():
 def mirror_report(mirrors, loaded):
     """The message of a red drift case: a count, then each line of drift() and docstring_drift().
 
-    The count line comes from emit(), and each line must be a Line that emit() composed, else
-    TypeError is raised.
+    The count line comes from emit(), and each line must be a Line that emit() composed and that
+    still holds what emit() composed, as well_formed() reads it, else TypeError is raised.
     """
     lines = mirrors + loaded
-    if not all(type(line) is Line for line in lines):
+    if not all(well_formed(line) for line in lines):
         raise TypeError("mirror_report() takes only lines that emit() composed")
     return "\n".join([emit(Category.MIRROR_COUNT, Digest.number(len(lines)))] + lines)
 
@@ -3466,11 +3649,14 @@ class GeneratedSection(unittest.TestCase):
         The examples that a clause publishes, as published() reads them, are exactly the parts
         that it shows, each part is held whole by a text of the clause, and a case of its row reads
         each part whole; a row of any other table and a claim publish none. A text or an example is
-        read, or held, whole only as whole() reads it, never inside a longer run. So a row that
-        names a case that tests something else, a published example that no text of its clause
-        holds whole or that no case of its row reads whole, such as 1 that its case reads only
-        inside a longer tag, or a clause that states a kind that the scan does not give, fails.
-        Each kind must be 1 of KINDS, and a red run names the row and the clause by number only.
+        read, or held, whole only as whole() reads it, never inside a longer run. Each case of a
+        row must also not pass when each text of its row gives the opposite of its kind, as
+        passes_inverted() runs it, so a case that reads the texts of its row but checks no result
+        of those reads fails here. So a row that names a case that tests something else, or that
+        does not check what it reads, a published example that no text of its clause holds whole
+        or that no case of its row reads whole, such as 1 that its case reads only inside a longer
+        tag, or a clause that states a kind that the scan does not give, fails. Each kind must be
+        1 of KINDS, and a red run names the row and the clause by number only.
         """
         self.assertTrue(LABELS["NOT_READ"][0] == "ALLOWED", "the label of NOT_READ is not ALLOWED")
         self.assertTrue(LABELS["FALSE_FAILURES"][0] == "DENIED", "the label of FALSE_FAILURES is not DENIED")
@@ -3513,6 +3699,8 @@ class GeneratedSection(unittest.TestCase):
                     self.assertTrue(name in reads, "the case does not pass")
                     self.assertTrue(reads.get(name, set()) & mine - others,
                                     "the case reads no text of its row that only the cases of the row read")
+                    self.assertTrue(not passes_inverted(name, row),
+                                    "the case passes while each text of its row gives the opposite of its kind")
 
     def test_each_verdict_of_the_section_is_a_claim_whose_kind_the_scan_gives(self):
         """Every text of the section that states a verdict states the kind that the scan gives.
@@ -3677,6 +3865,54 @@ class GeneratedSection(unittest.TestCase):
                 self.assertTrue([item.name for item in (root / rel).parent.iterdir()] == [Path(rel).name],
                                 "a new file is left beside a mirror")
 
+    def test_write_sections_writes_no_mirror_while_the_folder_of_a_mirror_is_read_only(self):
+        """write_sections() writes no mirror while the folder of 1 mirror cannot take a new file.
+
+        Both mirrors are stale, both files can be written, and the folder of the page is made
+        read-only, so the new file of its write could not be made there. The 1 line must name the
+        page with its folder is not writable, no mirror written, and both mirrors must keep their
+        bytes. Where the run has the access of root, which os.access() reports as writable
+        whatever the permission bits, the folder of the page is reported as read-only to
+        os.access() for this case.
+        """
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for rel in MIRRORS:
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            stale = (GENERATED_START + "\nold text\n" + GENERATED_END).encode("ascii")
+            (root / SUITE).write_bytes(b"head\n" + stale + b"\ntail\n")
+            (root / PAGE).write_bytes(b"page\n" + stale + b"\n")
+            page_folder = (root / PAGE).parent
+            real_access = os.access
+
+            def access(path, mode, *args, **kwargs):
+                if Path(path) == page_folder and mode & os.W_OK:
+                    return False
+                return real_access(path, mode, *args, **kwargs)
+            os.chmod(page_folder, 0o555)
+            try:
+                with mock.patch.object(os, "access", access if real_access(page_folder, os.W_OK) else real_access):
+                    lines = write_sections(root)
+            finally:
+                os.chmod(page_folder, 0o755)
+            self.assertTrue(lines == [PAGE + ": its folder is not writable, no mirror written"], "the 2 values differ")
+            self.assertTrue((root / SUITE).read_bytes() == (b"head\n" + stale + b"\ntail\n"),
+                            "the suite source was written while the folder of the page is read-only")
+            self.assertTrue((root / PAGE).read_bytes() == (b"page\n" + stale + b"\n"), "the page was written")
+
+    # The cases of GeneratedSection that the red-run case does not run on each change of a table, a
+    # claim, a kind, or a table name: the red-run case itself, and the case of --check, which runs
+    # every case of this class, the red-run case among them, and reads only the module docstring.
+    # The 3 cases after them each run other cases of this class on inputs of their own, put over
+    # those of the module, so a change would reach those cases only beneath their own inputs, and
+    # each prints only fixed words and the fixed names of its own changes; each case of this class
+    # that they run is run on each change itself.
+    NOT_RUN_ON_A_CHANGE = ("test_a_red_run_of_these_cases_prints_no_text_of_a_file_or_of_the_section",
+                           "test_check_runs_every_case_of_this_class",
+                           "test_each_guarded_change_fails_its_case",
+                           "test_a_published_example_read_only_inside_a_longer_text_fails",
+                           "test_a_named_case_that_does_not_check_its_result_fails_the_parity_case")
+
     def test_a_red_run_of_these_cases_prints_no_text_of_a_file_or_of_the_section(self):
         """A failure of these cases, as unittest formats it, names no text of a mirror, the rule, the section, or a row.
 
@@ -3690,12 +3926,13 @@ class GeneratedSection(unittest.TestCase):
         must fail through mirror_report(), naming all 3. Then a row of RESIDUAL_TEXT_FORMS and a clause of FALSE_FAILURES are each given
         words that hold an address, assembled at run time, and a verdict word; a claim is given
         the address; 2 labels and a clause are given a kind that holds the address; and a table is
-        added whose name holds it. Each case that reads what is changed is run on each change, the
-        cases that the change breaks, the parity case among them, must fail, and no failure
-        output, the name of each failed subtest included, may hold the address. Last, the workflow
-        case is run on a workflow whose pointer paragraph also holds the address, and the case of
-        write_sections() on a write that leaves the sentinel and the address in a mirror; each
-        must fail, and its failure output must hold neither.
+        added whose name holds it. Every case of GeneratedSection but the 5 that NOT_RUN_ON_A_CHANGE
+        names is run on each change; none may raise an error, the cases that the change breaks,
+        the parity case among them, must fail, and no failure output, the name of each failed
+        subtest included, may hold the address. Last, the workflow case is run on a workflow whose
+        pointer paragraph also holds the address, and the case of write_sections() on a write that
+        leaves the sentinel and the address in a mirror; each must fail, and its failure output
+        must hold neither.
         """
         token = secrets.token_hex(16)
         sentinel = "sentinel-text-of-a-mirror-" + token
@@ -3755,16 +3992,20 @@ class GeneratedSection(unittest.TestCase):
             "test_the_workflow_comment_holds_the_pointer_alone_and_no_restated_word_or_row")
         changes = (
             ("row", {"RESIDUAL_TEXT_FORMS": residual, "FALSE_FAILURES": failures, "TABLES": tables},
-             (verdict, description, parity), (table_row, label_kind, section_case, decision)),
-            ("claim", {"claims": claimed}, (parity,), (verdict, comment)),
+             (verdict, description, parity)),
+            ("claim", {"claims": claimed}, (parity,)),
             ("kind", {"FALSE_FAILURES": kinds, "TABLES": dict(TABLES, FALSE_FAILURES=kinds), "LABELS": labels},
-             (verdict, label_kind, parity), (table_row, section_case)),
+             (verdict, label_kind, parity)),
             ("table name", {"TABLES": dict(TABLES, **{address: named}),
                             "LABELS": dict(LABELS, **{address: ("ALLOWED", True, None)})},
-             (verdict, section_case), (table_row, label_kind)),
+             (verdict, section_case)),
         )
-        for key, change, must_fail, may_pass in changes:
-            for case in must_fail + may_pass:
+        every = [case for case in unittest.defaultTestLoader.getTestCaseNames(GeneratedSection)
+                 if case not in self.NOT_RUN_ON_A_CHANGE]
+        self.assertTrue(set(must for _, _, cases in changes for must in cases) | {comment} <= set(every),
+                        "a case that a change must break is not run on the changes")
+        for key, change, must_fail in changes:
+            for case in every:
                 with named_subtest(self, change=key, case=case):
                     with mock.patch.dict(module.__dict__, change):
                         result, output = formatted_run(GeneratedSection(case))
@@ -3838,6 +4079,41 @@ class GeneratedSection(unittest.TestCase):
                     GeneratedSection(parity).run(result)
                 self.assertTrue(result.testsRun == 1 and result.failures and not result.errors,
                                 "the longer tag gives no failure of the parity case")
+
+    def test_a_named_case_that_does_not_check_its_result_fails_the_parity_case(self):
+        """A case that a row of FALSE_FAILURES names, with its assertions removed, fails the parity case.
+
+        The case of the first row, of PatternSelfCheck, and the case of the second row, of
+        FixtureRepository, are each replaced by a mutant that makes every read and every scan of
+        the case, with the same texts and fixtures, and asserts nothing. Each mutant passes and
+        still reads each text of its row that only the cases of the row read, so only the check
+        that the case does not pass with each text of its row inverted can stop it; the parity
+        case must fail on each, with no error.
+        """
+        parity = "test_each_row_that_names_cases_is_what_those_cases_observe"
+
+        def third_party(case):
+            address = caught("worker-label-example", case.PLACEHOLDER_DOMAIN)
+            case.texts("contact " + address + " today")
+            hits_in(("x\n" + "by " + address + "\n").encode("ascii"))
+
+        def allowlisted(case):
+            line = "url https://" + caught("user", "project" + "." + "ai") + "/reviewed"
+            hits_in(line.encode("ascii"))
+            case.add("t.py", line + "\n")
+            scan(case.root, {"t.py": (line,)})
+            scan(case.root, {"t.py": (line + " moved",)})
+        for cls, row, mutant in ((PatternSelfCheck, 0, third_party), (FixtureRepository, 1, allowlisted)):
+            name = FALSE_FAILURES[row][1][0]
+            with named_subtest(self, row=row + 1):
+                mutated = unittest.TestResult()
+                with mock.patch.object(cls, name, mutant):
+                    cls(name).run(mutated)
+                    result = unittest.TestResult()
+                    GeneratedSection(parity).run(result)
+                self.assertTrue(mutated.wasSuccessful() and mutated.testsRun == 1, "the mutant does not pass")
+                self.assertTrue(result.testsRun == 1 and result.failures and not result.errors,
+                                "a case that checks nothing gives no failure of the parity case")
 
     def test_the_page_renders_its_section_as_markdown_prose(self):
         """Markdown renders the generated section of the page as prose and lists, not as code or a comment.
@@ -4198,51 +4474,220 @@ def load_tests(loader, tests, pattern):
 # A line in the format of emit(): the template of a member of Category with each place filled by
 # 1 or more characters, after the words that unittest prints before the first line of a failure
 # message: AssertionError: and a space, and for assertTrue() also False is not true and a colon.
-EMIT_LINE = re.compile("(?:AssertionError: (?:False is not true : )?)?(?:" + "|".join(
+EMIT_PREFIX = re.compile("AssertionError: (?:False is not true : )?")
+EMIT_LINE = re.compile("(?:" + EMIT_PREFIX.pattern + ")?(?:" + "|".join(
     ".+?".join(re.escape(part) for part in member.value.split("{}"))
     for member in sorted(Category, key=lambda member: len(member.value), reverse=True)) + ")")
-# The names of the streams of sys that writers() reads.
-STREAM_NAMES = ("stdout", "stderr", "__stdout__", "__stderr__")
+# The writer set: for builtins and for each module that this suite may import, the names of it
+# that write to standard output or standard error, open a file or a descriptor, such as
+# /dev/stderr or descriptor 2, start a process that inherits both, run text as code, or reach a
+# name of a module at run time. It is enumerated from each module that this suite imports: the
+# Python source of each was read for each public name whose code, or a function of the same
+# module that it calls, names print, a stream of sys, or os.write, which gives main of ast,
+# base64, and gzip, compile of re, through its flag DEBUG, the 7 functions of subprocess that
+# start a process, and the program and the text runner of unittest, with its text result, which
+# writes to the stream that it is given. Each other name comes from the documentation of its
+# module: each name that writes to a stream or a descriptor, opens a file or a descriptor, starts
+# a process, runs text as code, or reaches a name at run time; builtins, errno, sys, time, and
+# zlib hold no Python source to read. TestResult of unittest writes only when its buffer is set,
+# which writers() reads apart. A module that this table does not name, such as logging, warnings, traceback, or
+# pprint, may not be imported, so its names, every writer among them, reach no code of this suite.
+WRITERS = {
+    "builtins": ("print", "input", "breakpoint", "help", "open", "exec", "eval", "__import__", "vars", "locals",
+                 "exit", "quit", "copyright", "credits", "license"),
+    "sys": ("stdout", "stderr", "__stdout__", "__stderr__", "displayhook", "__displayhook__", "excepthook",
+            "__excepthook__", "unraisablehook", "__unraisablehook__", "breakpointhook", "__breakpointhook__",
+            "exit", "modules", "_debugmallocstats"),
+    "os": ("write", "writev", "pwrite", "pwritev", "sendfile", "splice", "copy_file_range", "fdopen", "open",
+           "dup", "dup2", "system", "popen", "fork", "forkpty", "posix_spawn", "posix_spawnp", "execl",
+           "execle", "execlp", "execlpe", "execv", "execve", "execvp", "execvpe", "spawnl", "spawnle",
+           "spawnlp", "spawnlpe", "spawnv", "spawnve", "spawnvp", "spawnvpe", "startfile"),
+    "io": ("open", "FileIO"),
+    "subprocess": ("run", "Popen", "call", "check_call", "check_output", "getoutput", "getstatusoutput"),
+    "unittest": ("main", "TestProgram", "TextTestRunner", "TextTestResult"),
+    "re": ("DEBUG", "RegexFlag"),
+    "ast": ("main",),
+    "base64": ("main",),
+    "gzip": ("main",),
+    "bz2": (),
+    "contextlib": (),
+    "enum": (),
+    "errno": (),
+    "hashlib": (),
+    "lzma": (),
+    "secrets": (),
+    "tempfile": (),
+    "textwrap": (),
+    "time": (),
+    "zlib": (),
+    "pathlib": (),
+    "unittest.mock": (),
+}
+WRITER_NAMES = frozenset(module + "." + name for module, names in WRITERS.items() for name in names)
+# The first part of the name of each module that this suite may import.
+KNOWN_MODULES = frozenset(module.split(".")[0] for module in WRITERS)
+# The functions of subprocess that a call may make when it sets both stdout and stderr, by
+# capture_output=True or by both keywords, so the process that it starts inherits neither.
+CAPTURED_CALLS = frozenset("subprocess." + name for name in ("run", "Popen", "call", "check_call", "check_output"))
+# The writers that a call may make when it gives the keyword stream, so it writes to that stream.
+STREAM_CALLS = frozenset(("unittest.TextTestRunner", "unittest.TextTestResult"))
+# The writers that the block if __name__ == "__main__": at the top level may name: the stock runner,
+# whose output is the residual, and the exit with the status of the developer modes.
+MAIN_BLOCK_NAMES = frozenset(("unittest.main", "sys.exit"))
 # The methods of a case whose message is their argument at this index, when given by position.
 MESSAGE_INDEX = {"fail": 0, "assertTrue": 1, "assertFalse": 1, "assertIsNone": 1, "assertIsNotNone": 1}
 
 
 def writers(source):
-    """(line number, what) for each place of the Python source text, outside the body of emit(),
-    through which it could print, write to standard output or standard error, or log.
+    """(line number, what) for each place of the Python source text through which it could write
+    to standard output or standard error other than through emit().
 
-    A place is the name print or logging; an attribute stdout, stderr, __stdout__, or __stderr__
-    of the name sys, or write of the name os; a call of getattr() on sys; an import of sys under
-    another name, or of a stream from sys; and an import of logging or of a module under it. A
-    source that holds no single function emit() at its top level gives 1 place, at line 0.
+    Each name is resolved through every import of the source, wherever it lies, and through
+    builtins: import a.b binds a, import a as b binds b to a, and from a import n as m binds m to
+    a.n, so an alias, a name imported from a module, and an attribute of a module, at any depth,
+    each give the full name of what they name. A place is:
+
+    - a name or an attribute that resolves to a name of WRITER_NAMES, such as print, builtins.print,
+      write after from os import write, o.write after import os as o, sys.__stderr__, or
+      os.fdopen;
+    - a name that resolves into a module that WRITERS does not name, such as traceback.print_exc
+      or pprint.pprint, and an import of such a module, such as logging or warnings, or of a name
+      of WRITER_NAMES;
+    - a star import or a relative import, whose names cannot be resolved;
+    - getattr() on a module, sys.modules but as sys.modules[__name__], the module of this suite,
+      the name __builtins__, and globals() read by a key that is not a string, or that names an
+      import, or read through a method other than keys, values, or items;
+    - a TestResult whose buffer is set, by the keyword buffer or by an assignment to an attribute
+      buffer.
+
+    Not places: print in the body of emit(); a call of subprocess that sets both stdout and
+    stderr, by capture_output=True or by both keywords, neither of them None, and an alias of such
+    a function, name = subprocess.run, in a function whose every use of name is a call that sets
+    both in that way; a text runner or
+    result given the keyword stream; and unittest.main and sys.exit in the block if __name__ ==
+    "__main__": at the top level. A source that holds no single function emit() at its top level
+    gives 1 place, at line 0. It reads names, not the flow of values: a writer reached through a
+    value that a variable, a parameter, or an object holds, such as a file that pathlib opens by
+    the name /dev/stderr, is not resolved.
     """
     tree = ast.parse(source)
     emits = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "emit"]
     if len(emits) != 1:
         return [(0, "no single emit()")]
-    inside = {id(node) for node in ast.walk(emits[0])}
+    in_emit = {id(node) for node in ast.walk(emits[0])}
+    in_main = {id(node) for block in tree.body
+               if isinstance(block, ast.If) and isinstance(block.test, ast.Compare)
+               and isinstance(block.test.left, ast.Name) and block.test.left.id == "__name__"
+               and len(block.test.comparators) == 1 and isinstance(block.test.comparators[0], ast.Constant)
+               and block.test.comparators[0].value == "__main__"
+               for node in ast.walk(block)}
+    parents = {}
+    for node in ast.walk(tree):
+        for child in ast.iter_child_nodes(node):
+            parents[id(child)] = node
+    bound = {}
     found = []
     for node in ast.walk(tree):
-        if id(node) in inside:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.split(".")[0] not in KNOWN_MODULES:
+                    found.append((node.lineno, "import of " + alias.name))
+                bound[alias.asname or alias.name.split(".")[0]] = alias.name if alias.asname else alias.name.split(".")[0]
+        elif isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+            if node.level:
+                found.append((node.lineno, "a relative import"))
+                continue
+            if module.split(".")[0] not in KNOWN_MODULES:
+                found.append((node.lineno, "import of " + module))
+            for alias in node.names:
+                if alias.name == "*":
+                    found.append((node.lineno, "a star import"))
+                    continue
+                bound[alias.asname or alias.name] = module + "." + alias.name
+                if module + "." + alias.name in WRITER_NAMES:
+                    found.append((node.lineno, "import of " + module + "." + alias.name))
+    modules = set(WRITERS) | {"builtins"}
+
+    def resolve(node):
+        if isinstance(node, ast.Name):
+            if node.id in bound:
+                return bound[node.id]
+            return "builtins." + node.id if hasattr(builtins, node.id) else None
+        if isinstance(node, ast.Attribute):
+            base = resolve(node.value)
+            return base + "." + node.attr if base else None
+        return None
+
+    def keywords(call):
+        return {keyword.arg: keyword.value for keyword in call.keywords if keyword.arg}
+
+    def captures(call):
+        given = keywords(call)
+        return ((isinstance(given.get("capture_output"), ast.Constant) and given["capture_output"].value is True)
+                or all(key in given and not (isinstance(given[key], ast.Constant) and given[key].value is None)
+                       for key in ("stdout", "stderr")))
+
+    def captured_alias(node, parent):
+        # name = subprocess.run in a function whose every use of name is a call that captures.
+        if not (isinstance(parent, ast.Assign) and parent.value is node and len(parent.targets) == 1
+                and isinstance(parent.targets[0], ast.Name)):
+            return False
+        scope = parents.get(id(parent))
+        while scope is not None and not isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            scope = parents.get(id(scope))
+        if scope is None:
+            return False
+        uses = [use for use in ast.walk(scope) if isinstance(use, ast.Name) and use.id == parent.targets[0].id
+                and isinstance(use.ctx, ast.Load)]
+        return bool(uses) and all(isinstance(parents.get(id(use)), ast.Call) and parents[id(use)].func is use
+                                  and captures(parents[id(use)]) for use in uses)
+
+    for node in ast.walk(tree):
+        parent = parents.get(id(node))
+        if isinstance(node, ast.Name) and node.id == "__builtins__":
+            found.append((node.lineno, "__builtins__"))
             continue
-        if isinstance(node, ast.Name) and node.id in ("print", "logging"):
-            found.append((node.lineno, node.id))
-        elif (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
-              and ((node.value.id == "sys" and node.attr in STREAM_NAMES)
-                   or (node.value.id == "os" and node.attr == "write"))):
-            found.append((node.lineno, node.value.id + "." + node.attr))
-        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr"
-              and node.args and isinstance(node.args[0], ast.Name) and node.args[0].id == "sys"):
-            found.append((node.lineno, "getattr of sys"))
-        elif isinstance(node, ast.Import) and any(
-                alias.name.split(".")[0] == "logging" or (alias.name == "sys" and alias.asname)
-                for alias in node.names):
-            found.append((node.lineno, "import"))
-        elif isinstance(node, ast.ImportFrom) and (
-                (node.module or "").split(".")[0] == "logging"
-                or (node.module == "sys" and any(alias.name in STREAM_NAMES + ("*",) for alias in node.names))):
-            found.append((node.lineno, "import from"))
-    return found
+        if isinstance(node, ast.keyword) and node.arg == "buffer":
+            found.append((node.value.lineno, "buffer"))
+            continue
+        if (isinstance(node, ast.Attribute) and node.attr == "buffer" and isinstance(node.ctx, ast.Store)):
+            found.append((node.lineno, "buffer"))
+            continue
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr" \
+                and "getattr" not in bound and node.args:
+            target = resolve(node.args[0])
+            if target in modules or (target and target.split(".")[0] not in KNOWN_MODULES | {"builtins"}):
+                found.append((node.lineno, "getattr of " + target))
+            continue
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "globals" \
+                and "globals" not in bound:
+            key_ok = (isinstance(parent, ast.Subscript) and isinstance(parent.slice, ast.Constant)
+                      and isinstance(parent.slice.value, str) and parent.slice.value not in bound)
+            method_ok = isinstance(parent, ast.Attribute) and parent.attr in ("keys", "values", "items")
+            argument = isinstance(parent, (ast.Call, ast.keyword)) and node is not getattr(parent, "func", None)
+            if not (key_ok or method_ok or argument):
+                found.append((node.lineno, "globals"))
+            continue
+        if not (isinstance(node, (ast.Name, ast.Attribute)) and isinstance(node.ctx, ast.Load)):
+            continue
+        name = resolve(node)
+        if name is None:
+            continue
+        if name in WRITER_NAMES:
+            call = parent if isinstance(parent, ast.Call) and parent.func is node else None
+            given = keywords(call) if call else {}
+            captured = name in CAPTURED_CALLS and (captures(call) if call else captured_alias(node, parent))
+            streamed = call is not None and name in STREAM_CALLS and "stream" in given
+            this_module = (name == "sys.modules" and isinstance(parent, ast.Subscript)
+                           and isinstance(parent.slice, ast.Name) and parent.slice.id == "__name__")
+            if (captured or streamed or this_module or (id(node) in in_emit and name == "builtins.print")
+                    or (id(node) in in_main and name in MAIN_BLOCK_NAMES)):
+                continue
+            found.append((node.lineno, name))
+        elif isinstance(node, ast.Name) and name.split(".")[0] not in KNOWN_MODULES | {"builtins"}:
+            found.append((node.lineno, name))
+    return sorted(set(found))
 
 
 def stray_messages(source):
@@ -4270,8 +4715,8 @@ class RedRunOutput(unittest.TestCase):
     """What a red run prints at the points where this suite composes failure text.
 
     The first case checks that emit() refuses a plain string; the second parses this source to
-    check that emit() is the 1 place that prints and that each failure message is fixed words or
-    a line of emit(); the third runs PlantedFailure as CI runs this suite and reads both streams
+    check that emit() is the 1 place that can write to standard output or standard error and
+    that each failure message is fixed words or a line of emit(); the third runs PlantedFailure as CI runs this suite and reads both streams
     of the child; the fourth reads the formatted failure text of a table-driven case in process;
     the fifth pins that CI and tools/run_all_checks.sh run this suite as that script.
     """
@@ -4280,14 +4725,17 @@ class RedRunOutput(unittest.TestCase):
         """emit() composes a line from a member of Category and Digest fields, and refuses a plain string.
 
         A line that scan() composes for a hit in a file comes out as its template gives it, as a
-        Line that holds its category. Then each call below must raise TypeError: emit() given a
+        Line that holds its category, and each member of Category has 1 kind in FIELD_KINDS for
+        each place of its template. Then each call below must raise TypeError: emit() given a
         plain string that holds an address, assembled at run time with a random token, in place
         of a field or of the category, the text of a template in place of its member, a subclass
-        of str or an int in place of a field, too few or too many fields, or a show that is not
-        True or False; a Digest made other than through its constructors; a constructor given a
-        value of another type, or a text that is no digest or no fixed name; and a report helper
-        given a plain string in place of a Line. So a line can hold text that the suite reads only
-        through a constructor of Digest.
+        of str or an int in place of a field, a Digest of another kind than its place takes, too
+        few or too many fields, or a show that is not True or False; a Digest made other than
+        through its constructors; a Line made other than by emit(); a constructor given a value
+        of another type, or a text that is no digest or no fixed name; and each report helper
+        given a plain string, a Line made by str.__new__() with the address, or a Line of emit()
+        whose fields were changed after emit() made it, in place of a Line as emit() composed it.
+        So a line can hold text that the suite reads only through a constructor of Digest.
         """
         def refused(call):
             try:
@@ -4299,18 +4747,30 @@ class RedRunOutput(unittest.TestCase):
         self.assertTrue(type(line) is Line and line.category is Category.CONTENT_HIT
                         and line == "a.txt:3: email-shaped text, sha256 " + sha256_prefix(b"abc"),
                         "emit() does not compose the line of its template")
+        self.assertTrue(sorted(FIELD_KINDS, key=lambda member: member.name) == sorted(Category, key=lambda member: member.name)
+                        and all(len(FIELD_KINDS[member]) == member.value.count("{}") for member in Category),
+                        "a member of Category has no kind for each place of its template")
         address = caught("plain-" + secrets.token_hex(16), PLACEHOLDER_DOMAIN)
+
+        class Text(str):
+            """A subclass of str."""
+
+        forged = str.__new__(Line, address)
+        changed = emit(Category.LS_FILES_EXIT, Digest.number(1))
+        changed.fields = (Digest.path(address),)
         calls = (
             ("a plain string as a field", lambda: emit(Category.LS_FILES_EXIT, address)),
             ("a plain string as the category", lambda: emit(address)),
             ("the template of a category", lambda: emit(Category.LS_FILES_EMPTY.value)),
-            ("a subclass of str as a field", lambda: emit(Category.LS_FILES_EXIT, Line(address))),
+            ("a subclass of str as a field", lambda: emit(Category.LS_FILES_EXIT, Text(address))),
             ("an int as a field", lambda: emit(Category.LS_FILES_EXIT, 1)),
+            ("a path where a number goes", lambda: emit(Category.LS_FILES_EXIT, Digest.path(address))),
             ("a digest and a plain string", lambda: emit(Category.TREE_COUNT, Digest.number(1), address)),
             ("too few fields", lambda: emit(Category.LS_FILES_EXIT)),
             ("too many fields", lambda: emit(Category.LS_FILES_EMPTY, Digest.number(1))),
             ("a show that is not True or False", lambda: emit(Category.LS_FILES_EMPTY, show="yes")),
             ("a Digest made directly", lambda: Digest(address)),
+            ("a Line made directly", lambda: Line(address)),
             ("a plain string to of()", lambda: Digest.of(address)),
             ("a plain string to sha256()", lambda: Digest.sha256(address)),
             ("a text that is no digest to hex()", lambda: Digest.hex(address)),
@@ -4320,40 +4780,121 @@ class RedRunOutput(unittest.TestCase):
             ("a name that this source does not fix", lambda: Digest.fixed(address)),
             ("a plain string to tree_report()", lambda: tree_report([address], 1)),
             ("a plain string to mirror_report()", lambda: mirror_report([address], [])),
+            ("a forged Line to tree_report()", lambda: tree_report([forged], 1)),
+            ("a forged Line to mirror_report()", lambda: mirror_report([forged], [])),
+            ("a changed Line to tree_report()", lambda: tree_report([changed], 1)),
+            ("a changed Line to mirror_report()", lambda: mirror_report([], [changed])),
         )
         for name, call in calls:
             with named_subtest(self, call=name):
                 self.assertTrue(refused(call), "the call does not raise TypeError")
 
-    def test_only_emit_prints_and_each_failure_message_is_fixed_or_composed(self):
-        """emit() is the 1 place in this source that prints, writes to a stream of sys, or logs.
+    # Each form of a place that writers() names, added to the source of this suite as a function at
+    # its end: (name, lines before the line of the place, the line of the place, what writers()
+    # names for it on that line). Each import that a form needs is on a line of its own before the
+    # line of the place, so a check that reads an import but not a name resolved through it misses
+    # the line of the place.
+    ADDED_PLACES = (
+        ("print", (), "print('x')", "builtins.print"),
+        ("print of builtins", ("import builtins",), "builtins.print('x')", "builtins.print"),
+        ("print under another name", ("from builtins import print as show",), "show('x')", "builtins.print"),
+        ("open of a stream by name", (), "open('/dev/stderr', 'w').write('x')", "builtins.open"),
+        ("exec", (), "exec('x = 1')", "builtins.exec"),
+        ("eval", (), "eval('1')", "builtins.eval"),
+        ("__import__", (), "__import__('sys').stderr.write('x')", "builtins.__import__"),
+        ("vars of a module", (), "vars(sys)['stderr'].write('x')", "builtins.vars"),
+        ("input", (), "input('x')", "builtins.input"),
+        ("exit with a message", (), "exit('x')", "builtins.exit"),
+        ("__builtins__", (), "__builtins__['print']('x')", "__builtins__"),
+        ("stdout of sys", (), "sys.stdout.write('x')", "sys.stdout"),
+        ("stderr of sys", (), "sys.stderr.write('x')", "sys.stderr"),
+        ("__stderr__ of sys", (), "sys.__stderr__.write('x')", "sys.__stderr__"),
+        ("a stream as a file", (), "print_to = dict(file=sys.__stdout__)", "sys.__stdout__"),
+        ("a stream of sys under another name", ("import sys as streams",), "streams.stderr.write('x')", "sys.stderr"),
+        ("a stream from sys", ("from sys import stderr as err",), "err.write('x')", "sys.stderr"),
+        ("displayhook of sys", (), "sys.displayhook('x')", "sys.displayhook"),
+        ("exit of sys with a message", (), "sys.exit('x')", "sys.exit"),
+        ("sys.modules", (), "sys.modules['sys'].stderr.write('x')", "sys.modules"),
+        ("getattr of sys", (), "getattr(sys, 'std' + 'err').write('x')", "getattr of sys"),
+        ("getattr of builtins", ("import builtins",), "getattr(builtins, 'print')('x')", "getattr of builtins"),
+        ("globals read by an import", (), "globals()['sys'].stderr.write('x')", "globals"),
+        ("write of os", (), "os.write(2, b'x')", "os.write"),
+        ("write from os", ("from os import write",), "write(2, b'x')", "os.write"),
+        ("os under another name", ("import os as o",), "o.write(2, b'x')", "os.write"),
+        ("fdopen of os", (), "os.fdopen(2, 'w').write('x')", "os.fdopen"),
+        ("dup2 of os", (), "os.dup2(1, 2)", "os.dup2"),
+        ("system of os", (), "os.system('true')", "os.system"),
+        ("open of io", (), "io.open(2, 'w').write('x')", "io.open"),
+        ("a process that inherits both streams", (), "subprocess.run(['true'])", "subprocess.run"),
+        ("a process that inherits standard error", (), "subprocess.run(['true'], stdout=subprocess.PIPE)",
+         "subprocess.run"),
+        ("a process with standard error None", (), "subprocess.run(['true'], stdout=1, stderr=None)",
+         "subprocess.run"),
+        ("an alias of a process call that does not capture", (), "run = subprocess.run; run(['true'])",
+         "subprocess.run"),
+        ("main of unittest outside the main block", (), "unittest.main()", "unittest.main"),
+        ("a text runner on standard error", (), "unittest.TextTestRunner().run(unittest.TestSuite())",
+         "unittest.TextTestRunner"),
+        ("a buffered result", (), "unittest.TestResult().buffer = True", "buffer"),
+        ("main of base64", (), "base64.main()", "base64.main"),
+        ("main of ast", (), "ast.main()", "ast.main"),
+        ("the debug flag of re", (), "re.compile('x', re.DEBUG)", "re.DEBUG"),
+        ("print_exc of traceback", ("import traceback",), "traceback.print_exc()", "traceback"),
+        ("pprint of pprint", ("import pprint",), "pprint.pprint('x')", "pprint"),
+        ("warn of warnings", ("import warnings",), "warnings.warn('x')", "warnings"),
+        ("a logging call", ("import logging",), "logging.warning('x')", "logging"),
+        ("a logging call under another name", ("from logging import warning as note",), "note('x')",
+         "logging.warning"),
+        ("a star import", (), "from os import *", "a star import"),
+        ("a relative import", (), "from . import x", "a relative import"),
+        ("an import of a module that the table does not name", (), "import shutil", "import of shutil"),
+    )
 
-        The source of this suite is parsed: writers() must name no place outside the body of
-        emit() through which it prints, writes to standard output or standard error, or logs, and
+    def test_only_emit_prints_and_each_failure_message_is_fixed_or_composed(self):
+        """emit() is the 1 place in this source that writes to standard output or standard error.
+
+        The source of this suite is parsed: writers() must name no place through which it could
+        write to standard output or standard error other than through emit(), and
         stray_messages() must name no call self.fail() or self.assert...() whose message is
-        neither fixed words nor a line of emit(), tree_report(), or mirror_report(). Then each
-        kind of place is added to the source, 1 at a time, and the check must name it, and a
-        source whose emit() is renamed must fail too; so a print, a write, a logging call, or a
-        composed message added to this suite later fails here.
+        neither fixed words nor a line of emit(), tree_report(), or mirror_report(). Each import of
+        the source must be of a module that WRITERS names. Then each form of ADDED_PLACES is added,
+        1 at a time, in the body of a new function, to a source that holds every import of this
+        suite, in its own words, and an emit() that prints, and writers() must name the line of the
+        place with what the form gives, so a check that stops resolving an alias, a
+        name imported from a module, an attribute of a module, a module that WRITERS does not
+        name, or a call that does not capture both streams, fails the subtest of that form. A
+        call of subprocess that sets both streams, a text runner given its stream, and print in
+        the body of emit() must not be named, and a source whose emit() is renamed must fail. So
+        a write of each of these forms, or a composed message, added to this suite later fails
+        here.
         """
         source = (ROOT / SUITE).read_text(encoding="utf-8")
-        self.assertTrue(writers(source) == [], "a place outside emit() prints, writes to a stream, or logs")
+        self.assertTrue(writers(source) == [], "a place outside emit() could write to standard output or standard error")
         self.assertTrue(stray_messages(source) == [], "a failure message is neither fixed words nor a line of emit()")
-        added = (
-            ("print", "\n\ndef added():\n    print('x')\n"),
-            ("stdout", "\n\ndef added():\n    sys.stdout.write('x')\n"),
-            ("stderr", "\n\ndef added():\n    sys.stderr.write('x')\n"),
-            ("a stream as a file", "\n\ndef added(out):\n    out.write('x', file=sys.__stderr__)\n"),
-            ("os.write", "\n\ndef added():\n    os.write(2, b'x')\n"),
-            ("getattr of sys", "\n\ndef added():\n    getattr(sys, 'std' + 'err').write('x')\n"),
-            ("import logging", "\n\nimport logging\n"),
-            ("a logging call", "\n\ndef added():\n    logging.warning('x')\n"),
-            ("a stream from sys", "\n\nfrom sys import stderr\n"),
-            ("sys under another name", "\n\nimport sys as streams\n"),
-        )
-        for name, text in added:
+        imported = {alias.name for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Import)
+                    for alias in node.names}
+        imported |= {node.module for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ImportFrom)}
+        self.assertTrue(imported <= set(WRITERS), "the source imports a module that WRITERS does not name")
+        tree = ast.parse(source)
+        imports = "".join(ast.get_source_segment(source, node) + "\n" for node in tree.body
+                          if isinstance(node, (ast.Import, ast.ImportFrom)))
+        base = imports + "\n\ndef emit(line):\n    print(line)\n"
+        self.assertTrue(writers(base) == [], "the imports of this suite and an emit() that prints are named")
+        start = len(base.split("\n")) + 2
+        for name, before, place, what in self.ADDED_PLACES:
             with named_subtest(self, added=name):
-                self.assertTrue(writers(source + text), "the added place is not named")
+                body = "".join("    " + line + "\n" for line in before + (place,))
+                text = "\n\ndef added():\n" + body
+                line = start + len(before) + 1
+                self.assertTrue((line, what) in writers(base + text), "the added place is not named on its line")
+        for name, place in (("a captured process", "subprocess.run(['true'], capture_output=True)"),
+                            ("a process with both streams set", "subprocess.run(['true'], stdout=1, stderr=2)"),
+                            ("an alias whose every call captures",
+                             "run = subprocess.run; run(['true'], capture_output=True)"),
+                            ("a text runner given its stream", "unittest.TextTestRunner(stream=io.StringIO())")):
+            with named_subtest(self, kept=name):
+                self.assertTrue(writers(base + "\n\ndef added():\n    " + place + "\n") == [],
+                                "a write to a stream that the call sets is named")
         self.assertTrue(writers(source.replace("\ndef emit(", "\ndef emitted(", 1)), "a source with no emit() passes")
         case = "\n\nclass Added(unittest.TestCase):\n    def test(self):\n        "
         for name, text in (("a composed message", "self.assertTrue(False, 'x' + str(1))\n"),
@@ -4366,9 +4907,12 @@ class RedRunOutput(unittest.TestCase):
         """A red run of PlantedFailure, as CI runs this suite, composes its lines with no planted text.
 
         The class is run through planted_run(), with a planted text that holds a random token made
-        for this run, and both of its streams are read in full. The child must exit 1. No line of
-        either stream in the format of emit(), as EMIT_LINE matches it, may hold the token, and
-        those lines must hold the digest of the planted address. Its standard error must end its
+        for this run, and both of its streams are read in full. The child must exit 1. Neither
+        stream may hold the token anywhere, in a composed line or in any other line. Each line of
+        either stream in the format of emit(), as EMIT_LINE matches it, after the words that
+        unittest prints before a message, must be a line that composed() reads as a line of its
+        category, each place a field of its kind, and those lines must hold the digest of the
+        planted address. Its standard error must end its
         summary with the line that counts 1 failure for each case of PlantedFailure and no error,
         and must hold 1 failure record for each case, the block that unittest prints from the line
         FAIL: and the name of the case up to the next separator line. Each record must hold, each
@@ -4382,9 +4926,13 @@ class RedRunOutput(unittest.TestCase):
         record and from no other line; and the header of the record of the subtest case, the name
         of the subtest whose parameter is the planted text, with that parameter as the digest that
         label() gives. So a composed line, a compared value, or a subtest name that holds the
-        planted text fails here; so does a case that stops composing its failure through
-        tree_report() or mirror_report(); and so does a planted case whose failure is removed or
-        replaced, since its record, or the count, no longer holds what it composes.
+        planted text fails here, and so does a line that emit() composes with text added to its
+        template, or a line of planted text that it adds after its own; so does a case that stops
+        composing its failure through tree_report() or mirror_report(); and so does a planted case
+        whose failure is removed or replaced, since its record, or the count, no longer holds what
+        it composes. The token is absent from all output of these planted cases because each hands
+        the planted text only to a point where the suite composes; the generated section still
+        leaves output that the suite does not compose unfiltered.
         """
         text, token, status, out, err = planted_run()
         address = Path(text).name
@@ -4393,10 +4941,13 @@ class RedRunOutput(unittest.TestCase):
         generated = sha256_prefix(render().encode("ascii"))
         planted = sha256_prefix(text.encode("utf-8"))
         self.assertTrue(status == 1, "the planted run does not exit 1")
+        self.assertTrue(not (token.encode("ascii") in out or token.encode("ascii") in err),
+                        "the output of the planted run holds the planted text")
         streams = [stream.decode("utf-8", "backslashreplace").splitlines() for stream in (out, err)]
         emitted = [line for lines in streams for line in lines if EMIT_LINE.fullmatch(line)]
-        self.assertTrue(not any(token in line for line in emitted),
-                        "a line of the planted run in the format of emit() holds the planted text")
+        bare = [line[EMIT_PREFIX.match(line).end():] if EMIT_PREFIX.match(line) else line for line in emitted]
+        self.assertTrue(all(composed(line) for line in bare),
+                        "a line of the planted run in the format of emit() is not a line that emit() composes")
         self.assertTrue(any(hit in line for line in emitted),
                         "no line of the planted run in the format of emit() holds the digest of the planted address")
         lines = streams[1]
@@ -4425,11 +4976,11 @@ class RedRunOutput(unittest.TestCase):
         )
         self.assertTrue(sorted(cases) == sorted([name for name, _ in wanted] + ["test_a_subtest_named_by_a_planted_row"]),
                         "the planted cases are not the 4 that this case reads")
-        for name, composed in wanted:
+        for name, expected in wanted:
             with named_subtest(self, case=name):
                 held = record(name)
                 self.assertTrue(held, "the planted case gives no failure record of its own")
-                missing = [line for line in composed if line not in held]
+                missing = [line for line in expected if line not in held]
                 self.assertTrue(not missing, emit(Category.RECORD_LINES_MISSING, Digest.number(len(missing))))
         subtest = record("test_a_subtest_named_by_a_planted_row")
         self.assertTrue(subtest and subtest[0].endswith(" (row='sha256 " + planted + "', number=1)"),
@@ -4688,7 +5239,8 @@ def main(argv):
     only, for each case of GeneratedSection that does not pass, the drift case
     included, so a table or a claim whose kind the scan does not give, and a module docstring
     that Python loads without the section, fail it as the drift does. --write checks that
-    each mirror can be read and written and holds 1 pair of markers, and only then writes
+    each mirror can be read and written, that a new file can be made and renamed in its folder,
+    and that it holds 1 pair of markers, and only then writes
     render() into each that does not hold it already, 1 after the other; else it writes none and
     prints 1 line for each mirror that it cannot use, naming its path and the category of its
     error or a fixed phrase. Each write goes to a new file that is renamed over its mirror, so an
