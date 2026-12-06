@@ -299,11 +299,16 @@ class TriggerTests(unittest.TestCase):
                     parse(read(path))
 
 
+# The checks of the flagged step sit inside 2 tests of main, as subtests, so the suite keeps main's
+# count of tests and its standard error on a pass, as the run with no argument of
+# tools/run_all_checks.sh prints it, differs from main's only in the time that unittest reports.
 class LaunchTests(unittest.TestCase):
     def test_both_workflows_launch_this_test(self):
         for path in (WORKFLOW, ISOLATION):
             with self.subTest(path.name):
                 self.assertEqual(launches(parse(read(path))), 1)
+        with self.subTest("the flagged step of workflow-isolation.yml"):
+            self.assertEqual(launches(parse(read(ISOLATION)), FLAGGED), 1)
 
     def test_workflow_isolation_carries_no_filter(self):
         self.assertEqual(triggers(parse(read(ISOLATION))), TRIGGERS)
@@ -319,11 +324,7 @@ class LaunchTests(unittest.TestCase):
                              *JOB_KEY_EDITS):
                 with self.subTest(path=path.name, new=new):
                     self.assertEqual(launches(parse(edited(text, old, new))), 0)
-
-    def test_workflow_isolation_runs_the_flagged_test(self):
-        self.assertEqual(launches(parse(read(ISOLATION)), FLAGGED), 1)
-
-    def test_a_disabled_or_altered_flagged_step_fails(self):
+        # A disabled or altered flagged step fails too.
         run = FLAGGED_STEP.split("\n")[1]
         text = read(ISOLATION)
         for old, new in ((run + "\n", ""), (FLAGGED_STEP, "#" + FLAGGED_STEP),
@@ -335,7 +336,7 @@ class LaunchTests(unittest.TestCase):
                          (FLAGGED_STEP, FLAGGED_STEP.replace("shell: bash", 'shell: "true {0}"')),
                          ("    runs-on:", "    if: ${{ false }}\n    runs-on:"),
                          *JOB_KEY_EDITS):
-            with self.subTest(new=new):
+            with self.subTest(flagged=True, new=new):
                 self.assertEqual(launches(parse(edited(text, old, new)), FLAGGED), 0)
 
     def test_launch_lines_outside_the_steps_fail(self):

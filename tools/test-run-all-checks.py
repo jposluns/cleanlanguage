@@ -153,51 +153,73 @@ read error of the script's own file only where it cannot be opened; a read error
 is given by a function that stands in for python3. The environment cases inspect only the Python
 stubs. The case of an empty working folder sees only the entries of the 3 folders that it watches,
 so a file that a run writes in another folder, such as one named by a fixed path rather than
-TMPDIR, is not found. 17 gating cases run the probe, the phase, the coverage and the printing of
-this test in its own process; the 6 others run the whole test, or a copy of it, again, with a bash
-that differs from the one on this PATH only in its answer to BASH_PROBE and, for 4 of them, in
-exiting SABOTAGE for a select-mode run of a script named run_all_checks.sh. The positive-path case
-reads only 2 of the failures that the select-mode cases then print, and the select-mode cases that
-start the script through bash -s or bash -c are not spoiled. MUTANTS holds 3 mutations; another
-mutation that stops the select-mode cases, such as one that also stops the gating cases or drops
-the positive-path case, is caught by none of these cases, and only the pinned run text and review
-cover it.
+TMPDIR, is not found. 18 gating cases run the probe, the phase, the ledger, the coverage and the
+printing of this test in its own process; the 8 others run the whole test, or a copy of it, again,
+with a bash that differs from the one on this PATH only in its answer to BASH_PROBE and, for 2 of
+them, in exiting SABOTAGE for a select-mode run of a script named run_all_checks.sh. The
+positive-path case reads only 2 of the failures that the select-mode cases then print, and the
+select-mode cases that start the script through bash -s or bash -c are not spoiled. The ledger
+counts a case once it has run, whatever its result, so it shows that each case ran, not that it
+checks what its label says. A change that made main ignore REQUIRE_FLAG wherever it reads it would
+run the test as with no argument, which prints main's output, and a change that removed both the
+ledger and the gating cases of SKIPS would leave no case to catch it; only the pinned run text and
+review cover them.
 
 The host and the gate. With no argument, as the run with no argument of tools/run_all_checks.sh
 starts it, the test runs what it ran on main and no more: the digest, the reading cases, the
 coverage and the 10 behaviour cases with the checks of main. It runs no probe, no select-mode case
 and no gating case, so a host where the probe fails or prints absent gives the output and the exit
 status of main. With REQUIRE_FLAG, which the CI step gives, the behaviour cases also pin their
-whole output, and the test runs select_probe and the select-mode cases: they run where the probe
-finds a bash on PATH that runs BASH_PROBE to its end and prints present, as a bash with += on
+whole output, and the test runs select_probe once and the select-mode cases: they run where the
+probe finds a bash on PATH that runs BASH_PROBE to its end and prints present, as a bash with += on
 arrays and printf -v does, bash 3.1 and later, and a python3 on PATH that runs PYTHON_PROBE to its
 end and prints present, as one with os.pread does. A probe that runs to its end and prints absent
 is a failure that names the phase and the flag. A probe whose command is not on PATH, cannot be
 started, does not end within 60 seconds, is ended by a signal, writes anything to its standard
 error, exits with another status or prints anything else is a failure that names the probe. A
-phase that runs and counts no case is a failure. The gating cases run under REQUIRE_FLAG where the
-probe finds select mode runnable, since 6 of them start the test again; main decides that from
-argv, not from the value of required that it gives the select-mode phase, so a test that stops
-honouring required still runs them. 23 gating cases require these: a probe whose bash names an
-interpreter that is missing, one whose bash is ended by SIGKILL, and one whose bash or whose
-python3 prints present and writes a line to its standard error, each fail, naming the probe; a
-probe that prints absent fails the phase with REQUIRE_FLAG, naming the phase, and leaves it silent
-without it; a phase that counts no case fails; the coverage of a copy of the workflows whose step
-of this test lacks REQUIRE_FLAG fails, naming that entry of EXCEPTIONS, while the coverage of the
-unchanged copy passes; the coverage of a copy whose step of this test or its job carries 1 of the 10
-keys of REFUSED_KEYS gives exactly 1 failure, naming that key; the test run with no argument on a
-PATH whose bash exits 1 for BASH_PROBE exits 0, printing only the summary line; the test run with
+phase that runs and counts no case is a failure. The phase, the ledger and the gating cases read
+that 1 result of the probe, so no later probe decides anything.
+
+The ledger. SELECT_CASES is the 1 table of the select-mode cases, each by the identity that it
+records once it has run; its entry ONLY_EACH stands for 1 case per run line, so the registry has 37
+cases and 1 per run line. Each select-mode case adds its identity to the ledger when its run has
+ended, whatever its result. Under REQUIRE_FLAG, where the probe finds select mode runnable and the
+pin is read, main compares the ledger with the registry whether or not it called the phase, and the
+test fails with 1 line, naming the phase and the case, for each registered case that did not run,
+each case that ran but is not registered, and each case that ran more than once. main reads that
+from argv, not from the value of required that it gives the phase, so a test that skips 1 case,
+every case after the first, or the whole phase, or that stops honouring required, fails, naming
+each case that did not run.
+
+The gating cases run under REQUIRE_FLAG where the probe finds select mode runnable, since 8 of them
+start the test again. 26 gating cases require these: a probe whose bash names an interpreter that
+is missing, one whose bash is ended by SIGKILL, and one whose bash or whose python3 prints present
+and writes a line to its standard error, each fail, naming the probe; a probe that prints absent
+fails the phase with REQUIRE_FLAG, naming the phase, and leaves it silent without it; a phase that
+counts no case fails; the ledger gives no failure when every registered case ran once, exactly 1
+failure naming the case when 1 case did not run, when a case that the registry does not hold ran
+and when a case ran twice, and 1 failure for each case when none ran, and the registry names each
+case and each run line once; the coverage of a copy of the workflows whose step of this test lacks
+REQUIRE_FLAG fails, naming that entry of EXCEPTIONS, while the coverage of the unchanged copy
+passes; the coverage of a copy whose step of this test or its job carries 1 of the 10 keys of
+REFUSED_KEYS gives exactly 1 failure, naming that key; the test run with no argument on a PATH
+whose bash exits 1 for BASH_PROBE exits 0, printing only the summary line; the test run with
 REQUIRE_FLAG on a PATH whose bash prints absent for it exits 1, printing only the line that names
 the phase and the flag, which a main that stopped passing the flag through to select_phase would
 not print; the positive-path case, the test run with REQUIRE_FLAG on a PATH whose bash prints
-present for BASH_PROBE and exits SABOTAGE for each select-mode run of the script, exits 1 with an
-empty standard error and prints the failures of the select-mode case of the first run line alone
-and of the refusal of select alone, and no failure of the phase as a whole, which a test that
-skipped select_phase where the probe succeeds, whose select_behaviour returned before any case or
-that ignored required would not print; and for each of the 3 mutations of MUTANTS, a copy of the
-test with it, run in the same way, exits 1 with an empty standard error and without those
-failures, so the positive-path case rejects it. A gating case reached inside a run of the test that
-a gating case starts fails rather than starting it again.
+present for the first BASH_PROBE and, for each later one, writes a line to its standard error and
+exits 23, and which exits SABOTAGE for each select-mode run of the script, exits 1 with an empty
+standard error, prints the failures of the select-mode case of the first run line alone and of the
+refusal of select alone and the failure of a gating case of the CLI reached inside it, and names no
+failure of the phase as a whole, so a test whose select-mode cases did not run, or that let a
+later probe decide whether the gating cases run, fails it; and for each of the 5 changes of SKIPS,
+a copy of the test with it, run on a PATH whose bash answers the probe in the same way, exits 1
+with an empty standard error, and its failures that name the phase are exactly 1 for each case
+that the change skips, naming it as a case that did not run: the case of every run line in reverse
+order removed; a return after the first case that passes; the call of select_phase removed;
+select_behaviour returning 1 before any case; and required set to False after the check of the
+arguments. A gating case reached inside a run of the test that a gating case starts fails rather
+than starting it again.
 
 Exit 0 when every case passes, printing 1 summary line of the form that it had on main, which counts
 the workflows, run steps, command lines, behaviour cases and reading cases and no select-mode or
@@ -942,9 +964,81 @@ def select_refusals(first: str, middle: str, claude_line: str) -> tuple:
     )
 
 
-def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
-    """The select-mode cases, and the cases of variables of select mode preset in the environment;
-    the count of cases run."""
+# The entry of SELECT_CASES that stands for 1 case per run line of the script, the run line alone,
+# whose identity is "select mode with only " and the line as Python writes it with repr.
+ONLY_EACH = "select mode with only each run line"
+# Every select-mode case, by the identity that it records in the ledger when it has run: the 1 table
+# of them. Under REQUIRE_FLAG, where the probe finds select mode runnable, the test fails unless the
+# cases that ran are exactly these, each once, and names each case that did not run.
+SELECT_CASES = (
+    ONLY_EACH,
+    "select mode with every run line, in reverse order",
+    "select mode with 3 lines, 2 of them failing",
+    "select mode on a PATH that holds only bash and python3, as select mode runs builtins and python3 -I only",
+    "select mode started from the folder / by its absolute path",
+    "select mode started from its own folder as run_all_checks.sh",
+    "select mode started as tools/run_all_checks.sh with CDPATH naming another tools folder",
+    "select mode with a copy of the script whose last line ends in no line feed",
+    "select mode started from an empty working folder",
+    "select mode where a selected stub prints the pass form and exits 7",
+    "select mode where a selected line never runs",
+    "select mode with a standard output that nothing reads, SIGPIPE ignore",
+    "select mode with a standard output that nothing reads, SIGPIPE default",
+    "variables of select mode and of its earlier draft preset in the environment of a run with no argument",
+    "a function [ that BASH_ENV defines, in a run with no argument",
+    "variables of select mode and of its earlier draft preset in the environment of a select-mode run",
+    "select mode refusing select alone, which selects no run line",
+    "select mode refusing a first argument other than select",
+    "select mode refusing a run line given without select",
+    "select mode refusing an empty first argument",
+    "select mode refusing select given twice",
+    "select mode refusing an unknown argument after a valid one",
+    "select mode refusing an argument that repeats an earlier one",
+    "select mode refusing an empty argument",
+    "select mode refusing a claude validation of plugin_manifests, which is no run line",
+    "select mode refusing a run line ending in a space",
+    "select mode refusing a run line ending in a carriage return",
+    "select mode refusing a run line with its word run",
+    "select mode refusing a run line, a line feed and another run line in 1 argument",
+    "select mode refusing arguments that a shell would expand",
+    "select mode refusing an unknown argument that the environment presets as a run line",
+    "select mode refusing a PATH without python3, which select mode needs",
+    "select mode refusing a script read from standard input, which has no file of its own",
+    "select mode refusing a script whose $0 names /dev/null, which is not a regular file",
+    "select mode refusing a script with no run line",
+    "select mode refusing a script with a NUL byte",
+    "select mode refusing a read of the script's own file that fails after 5 bytes",
+    "select mode refusing a cd that fails",
+)
+
+
+def select_registry(run_lines: list) -> list:
+    """The identities of SELECT_CASES, ONLY_EACH given as 1 identity per run line of run_lines."""
+    return [identity for entry in SELECT_CASES
+            for identity in ([f"select mode with only {line!r}" for line in run_lines] if entry == ONLY_EACH
+                             else [entry])]
+
+
+def select_ledger(failures: list, executed: list, run_lines: list) -> None:
+    """Compare executed, the identities of the select-mode cases that ran, with select_registry of
+    run_lines, adding 1 failure, which names the phase and the case, for each registered case that
+    did not run, for each case that ran but is not registered, and for each case that ran more than
+    once."""
+    registered = select_registry(run_lines)
+    for identity in registered:
+        if identity not in executed:
+            failures.append(f"{SELECT_LABEL}: {REQUIRE_FLAG} requires each case of SELECT_CASES, but this one did "
+                            f"not run: {identity}")
+    for identity in dict.fromkeys(executed):
+        if identity not in registered:
+            failures.append(f"{SELECT_LABEL}: this case ran, but SELECT_CASES does not hold it: {identity}")
+        elif executed.count(identity) > 1:
+            failures.append(f"{SELECT_LABEL}: this case ran {executed.count(identity)} times, not once: {identity}")
+
+
+def select_behaviour(lines: list, failures: list, pinned: tuple, executed: list) -> int:
+    """The select-mode cases, and the cases of variables of select mode preset in the environment,
+    each adding its identity to executed once it has run; the count of cases run."""
     run_lines = script_units()
     stubs = [line for line in run_lines if stub_name(line) is not None]
     claude = [line for line in lines if line.startswith("claude ")]
@@ -953,9 +1047,11 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
                         "plugin_manifests, so the select-mode cases cannot run")
         return 0
     first, middle, last = stubs[0], stubs[len(stubs) // 2], stubs[-1]
-    cases = 0
+    before = len(executed)
 
     def check(label, result, chosen, rcs=None, exit_code=3, never=(), says=None):
+        # The case has run: result holds what the script did.
+        executed.append(label)
         rcs = rcs or {}
         ordered = [line for line in run_lines if line in chosen]
         want = expected_calls(ordered)
@@ -975,37 +1071,30 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
     # Select mode has no mandatory checks: each run line alone runs that command and no other, and
     # the last line is the pass form of 1 selected command.
     for line in run_lines:
-        cases += 1
         check(f"select mode with only {line!r}", run_select(lines, pinned, ("select", line)), [line])
 
-    cases += 1
     check("select mode with every run line, in reverse order",
           run_select(lines, pinned, ("select", *reversed(run_lines))), run_lines)
 
-    cases += 1
     chosen = [first, "plugin_manifests", last]
     result = run_select(lines, pinned, ("select", *chosen), codes=f"{stub_name(first)[0]}=1 {stub_name(last)[0]}=2")
     check("select mode with 3 lines, 2 of them failing", result, chosen, {first: 1, last: 2}, exit_code=1)
 
-    cases += 1
     check("select mode on a PATH that holds only bash and python3, as select mode runs builtins and python3 -I only",
           run_select(lines, pinned, ("select", first, last), bare=("bash", "python3")), [first, last])
 
     for start, how in (("slash", "from the folder / by its absolute path"),
                        ("tools", "from its own folder as run_all_checks.sh"),
                        ("cdpath", "as tools/run_all_checks.sh with CDPATH naming another tools folder")):
-        cases += 1
         check(f"select mode started {how}", run_select(lines, pinned, ("select", first, last), start=start),
               [first, last])
 
-    cases += 1
     check("select mode with a copy of the script whose last line ends in no line feed",
           run_select(lines, pinned, ("select", middle), script=SCRIPT.read_bytes().rstrip(b"\n")), [middle])
 
     # Select mode writes no file: a run from an empty working folder leaves that folder, its
     # temporary folder and the tree as they were, the modification time of each folder included, so
     # a file created and removed again during the run is found too.
-    cases += 1
     label = "select mode started from an empty working folder"
     result = run_select(lines, pinned, ("select", middle), start="scratch")
     check(label, result, [middle])
@@ -1015,7 +1104,6 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
 
     # The verdict is the exit status: a stub that prints the pass form and fails leaves the
     # failure form as the last line, while a search of the output would find the pass form.
-    cases += 1
     label = "select mode where a selected stub prints the pass form and exits 7"
     result = run_select(lines, pinned, ("select", middle), codes=f"{stub_name(middle)[0]}=7",
                         say={middle: pass_line(1)})
@@ -1025,7 +1113,6 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
         failures.append(f"{label}: the last line is {tail[0]!r}, not the failure form naming {middle!r}, or the "
                         "output does not hold the pass form that the stub printed")
 
-    cases += 1
     label = "select mode where a selected line never runs"
     spaced = first.replace(" ", "  ", 1)
     original = SCRIPT.read_bytes()
@@ -1040,9 +1127,9 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
     # The pass needs its last line: a run whose output cannot be written never exits 3. With SIGPIPE
     # ignored, bash names each write that fails on standard error, and that is all it holds.
     for sigpipe, wanted_code, wanted_calls in (("ignore", 1, expected_calls([middle])), ("default", -signal.SIGPIPE, [])):
-        cases += 1
         label = f"select mode with a standard output that nothing reads, SIGPIPE {sigpipe}"
         result = run_select(lines, pinned, ("select", middle), stdout_closed=True, sigpipe=sigpipe)
+        executed.append(label)
         noted = result.err.splitlines()
         if sigpipe == "ignore":
             unexpected = [l for l in noted if not l.endswith(": printf: write error: Broken pipe")]
@@ -1058,9 +1145,9 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
                    "RUN_ALL_CHECKS_SELECT": "/no-such-folder/select", "RUN_ALL_CHECKS_STATUS": "/no-such-folder/status"})
     python = [l for l in run_lines if stub_name(l) is not None and stub_name(l)[0].endswith(".py")]
 
-    cases += 1
     label = "variables of select mode and of its earlier draft preset in the environment of a run with no argument"
     code, log, out, err, probed, _ = run_case(lines, pinned, extra=preset, probe=DEFAULT_PROBED)
+    executed.append(label)
     if code != 0 or calls(log) != expected_calls(lines) or out != serial_output(run_lines, {}) or err or piped(log):
         failures.append(f"{label}: the script exits {code} with the calls {calls(log)!r}, not 0 with every command "
                         f"once in order and the output of a run with no argument\n{(out + err)[-2000:]}")
@@ -1079,7 +1166,6 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
     # With no argument, a function [ sees exactly the calls that the script made before select mode:
     # the test of each run line's status, the test of the pin in plugin_manifests and the test of
     # the failures at the end, so the tests of the mode make no call of [.
-    cases += 1
     label = "a function [ that BASH_ENV defines, in a run with no argument"
     wanted = [entry for line in run_lines
               for entry in ([f"-z {pinned[1]} ]"] if line == "plugin_manifests" else []) + ["0 -ne 0 ]"]]
@@ -1090,6 +1176,7 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
         code, log, out, err, _, _ = run_case(lines, pinned, extra={
             "BASH_ENV": str(Path(name) / "bash-env"), "RUN_ALL_CHECKS_BRACKETS": str(Path(name) / "brackets")})
         noted = (Path(name) / "brackets").read_text(encoding="utf-8").splitlines()
+    executed.append(label)
     if code != 0 or calls(log) != expected_calls(lines) or out != serial_output(run_lines, {}) or err \
             or noted != wanted:
         failures.append(f"{label}: the script exits {code} with the calls {calls(log)[:3]!r} and the function [ "
@@ -1098,7 +1185,6 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
                         f"{wanted[:3]!r} ... {wanted[-3:]!r} that the script made before select mode\n"
                         f"{(out + err)[-1000:]}")
 
-    cases += 1
     label = "variables of select mode and of its earlier draft preset in the environment of a select-mode run"
     result = run_select(lines, pinned, ("select", first, last), extra=preset, probe=(*PROBED, *LEGACY))
     check(label, result, [first, last])
@@ -1111,9 +1197,9 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
                         f"{PROBED!r} and each of {LEGACY!r} unchanged")
 
     for label, kwargs, cause in select_refusals(first, middle, claude[0]):
-        cases += 1
         label = f"select mode refusing {label}"
         result = run_select(lines, pinned, **kwargs)
+        executed.append(label)
         if result.code != 2 or calls(result.log) or result.out:
             failures.append(f"{label}: the script exits {result.code} with the calls {calls(result.log)!r} and the "
                             f"output {result.out[-500:]!r}, not 2 with neither\n{result.err[-2000:]}")
@@ -1122,7 +1208,7 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
             failures.append(f"{label}: the standard error is {result.err[-2000:]!r}, not {wanted_err!r}")
         if result.injected:
             failures.append(f"{label}: an argument was run as shell text")
-    return cases
+    return len(executed) - before
 
 
 def behaviour(lines: list, failures: list, pinned: tuple, strict: bool = False) -> int:
@@ -1358,13 +1444,16 @@ def select_probe(bash=None, python=None) -> tuple:
     return None, None
 
 
-def select_phase(lines: list, failures: list, pinned, probe: tuple, required: bool, behave=None) -> int:
-    """Run the select-mode cases through behave, select_behaviour unless given, and return the count
-    of cases run. A probe error is a failure that names the probe; a skip runs no case and is a
-    failure that names the phase and REQUIRE_FLAG only when required; a phase that runs and counts
-    no case is a failure. main runs the probe and this phase only under REQUIRE_FLAG, passing
-    required through, so a skip that says nothing is reached only by a gating case, and a main that
-    no longer passed required through would make a gating case of the CLI fail."""
+def select_phase(lines: list, failures: list, pinned, probe: tuple, required: bool, executed: list,
+                 behave=None) -> int:
+    """Run the select-mode cases through behave, select_behaviour unless given, which adds the
+    identity of each case that has run to executed, and return the count of cases run. A probe
+    error is a failure that names the probe; a skip runs no case and is a failure that names the
+    phase and REQUIRE_FLAG only when required; a phase that runs and counts no case is a failure.
+    main runs the probe once and this phase only under REQUIRE_FLAG, passing required through, so a
+    skip that says nothing is reached only by a gating case, and a main that no longer passed
+    required through would make a gating case of the CLI fail. Whether every case ran is for
+    select_ledger, which main calls whether or not this phase ran."""
     skip, error = probe
     if error is not None:
         failures.append(f"{SELECT_LABEL}: {error}, which is a failure, not a skip")
@@ -1373,7 +1462,7 @@ def select_phase(lines: list, failures: list, pinned, probe: tuple, required: bo
         if required:
             failures.append(f"{SELECT_LABEL}: {REQUIRE_FLAG} requires them, but they cannot run here: {skip}")
         return 0
-    ran = (behave or select_behaviour)(lines, failures, pinned)
+    ran = (behave or select_behaviour)(lines, failures, pinned, executed)
     if not ran:
         failures.append(f"{SELECT_LABEL}: the phase ran and counted no case")
     return ran
@@ -1398,20 +1487,31 @@ CLI_CHILD = "RUN_ALL_CHECKS_GATE_CHILD"
 # run_all_checks.sh whose first argument is select, as each select-mode case that starts the
 # script by its path runs it, so that each such case fails.
 SABOTAGE = 97
-# Mutations of this test, each (label, the text that it replaces, its replacement). Each stops the
-# select-mode cases from running under REQUIRE_FLAG on a host where the probe succeeds, while the
-# test still exits 0 when nothing else fails; the positive-path case catches each, and a gating case
-# for each runs a copy of this test with it and requires that the positive-path check rejects it.
-MUTANTS = (
-    ("select_phase() skipped where the probe succeeds",
-     "            if pinned is not None:\n                select_phase(",
-     "            if pinned is not None and probe != (None, None):\n                select_phase("),
+# Changes of this test that skip select-mode cases under REQUIRE_FLAG on a host where the probe
+# succeeds, each (label, the text that it replaces, its replacement, whether the run of the copy
+# spoils each select-mode run of the script, which cases it skips: "one", the case of every run line
+# in reverse order; "after first", every case after the first, which passes; or "all"). A gating
+# case for each runs a copy of this test with it and requires that the ledger names exactly the
+# cases that the change skips, each as a case that did not run.
+SKIPS = (
+    ("1 select-mode case skipped",
+     '    check("select mode with every run line, in reverse order",\n'
+     '          run_select(lines, pinned, ("select", *reversed(run_lines))), run_lines)\n',
+     "    pass\n", True, "one"),
+    ("every select-mode case after the first success skipped",
+     '        check(f"select mode with only {line!r}", run_select(lines, pinned, ("select", line)), [line])\n',
+     '        check(f"select mode with only {line!r}", run_select(lines, pinned, ("select", line)), [line])\n'
+     "        if not failures:\n            return len(executed) - before\n", False, "after first"),
+    ("the select-mode phase skipped",
+     "            select_phase(lines, failures, pinned, probe, required, executed)\n",
+     "            pass\n", False, "all"),
     ("select_behaviour() returning 1 before any case",
-     '    the count of cases run."""\n    run_lines = script_units()\n',
-     '    the count of cases run."""\n    return 1\n    run_lines = script_units()\n'),
+     '    each adding its identity to executed once it has run; the count of cases run."""\n',
+     '    each adding its identity to executed once it has run; the count of cases run."""\n    return 1\n',
+     False, "all"),
     ("required ignored after the argument check",
      "    required = REQUIRE_FLAG in argv\n",
-     "    required = REQUIRE_FLAG in argv\n    required = False\n"),
+     "    required = REQUIRE_FLAG in argv\n    required = False\n", False, "all"),
 )
 # Keys that the coverage refuses on the step of FLAGGED_WORKFLOW that runs FLAGGED_RUN, or on its
 # job, each (the key, where, the text of the workflow that the case replaces, its replacement).
@@ -1485,35 +1585,48 @@ def mutated_copy(folder: Path, old: str, new: str):
     return test
 
 
+# The end of the failure of a gating case of the CLI reached inside a run that such a case started.
+INSIDE = ": it was reached inside the run of this test that such a case starts"
+# The shell text with which the bash of cli_start answers BASH_PROBE where the probe succeeds: present
+# the first time, and for each later probe a line on standard error and exit 23, so a run in which
+# a later probe decided anything would not reach the gating cases or would fail, naming the probe.
+PRESENT_ONCE = ('if [ -e "$HOME/probed" ]; then echo "a later probe" >&2; exit 23; fi; : > "$HOME/probed"; '
+                "echo present; exit 0")
+
+
 def reached(result: tuple, first: str) -> bool:
     """Whether a run of this test with REQUIRE_FLAG, started by cli_start with sabotage and a probe
-    that succeeds, reached and checked real select-mode cases: it exits 1 with an empty standard
-    error, names no failure of the phase as a whole, and prints the failures of the case of the run
-    line first alone and of the refusal of select alone, each with the script exiting SABOTAGE."""
+    that succeeds only the first time, reached and checked real select-mode cases and the gating
+    cases: it exits 1 with an empty standard error, names no failure of the phase as a whole,
+    prints the failures of the case of the run line first alone and of the refusal of select alone,
+    each with the script exiting SABOTAGE, and prints the failure of a gating case of the CLI
+    reached inside it."""
     code, out, err = result
     printed = out.splitlines()
     return (code == 1 and not err and not any(l.startswith(f"FAIL: {SELECT_LABEL}:") for l in printed)
             and f"FAIL: select mode with only {first!r}: the script exits {SABOTAGE}, not 3" in printed
             and any(l.startswith("FAIL: select mode refusing select alone, which selects no run line: the script "
-                                 f"exits {SABOTAGE} with") for l in printed))
+                                 f"exits {SABOTAGE} with") for l in printed)
+            and any(l.startswith("FAIL: this test's gate, for a run of ") and l.endswith(INSIDE) for l in printed))
 
 
 def gating(failures: list) -> int:
     """The gating cases: probes that cannot be started, are ended by a signal or write to their
     standard error, a probe that prints absent with and without REQUIRE_FLAG, a phase that counts
-    no case, the coverage of copies of the workflows whose step of this test lacks REQUIRE_FLAG or
-    carries a key of REFUSED_KEYS, and runs of this test, or of a copy of it, as separate
-    processes: with no argument on a PATH whose bash fails the probe; with REQUIRE_FLAG on a PATH
-    whose bash prints absent for it; and, as the positive-path case, with REQUIRE_FLAG on a PATH
-    whose bash prints present for it and spoils each select-mode run of the script, once for this
-    test and once for a copy with each mutation of MUTANTS. The count of cases run."""
+    no case, the ledger of the select-mode cases, the coverage of copies of the workflows whose step
+    of this test lacks REQUIRE_FLAG or carries a key of REFUSED_KEYS, and runs of this test, or of a
+    copy of it, as separate processes: with no argument on a PATH whose bash fails the probe; with
+    REQUIRE_FLAG on a PATH whose bash prints absent for it; as the positive-path case, with
+    REQUIRE_FLAG on a PATH whose bash prints present for the first probe only and spoils each
+    select-mode run of the script; and, on such a PATH, a copy with each change of SKIPS, whose
+    ledger must name exactly the cases that the change skips. The count of cases run."""
     summary = ("OK: 19 workflows, 88 run steps, 77 command lines in tools/run_all_checks.sh, 10 behaviour cases, "
                "17 reading cases")
     cases = 0
 
     def phase(probe, required, counted=1):
         found, behaved = [], []
-        ran = select_phase([], found, None, probe, required,
+        ran = select_phase([], found, None, probe, required, [],
                            behave=lambda *args: behaved.append(1) or counted)
         return found, behaved, ran
 
@@ -1577,6 +1690,31 @@ def gating(failures: list) -> int:
             failures.append(f"{label}, {'with' if required else 'without'} {REQUIRE_FLAG}: the test prints "
                             f"{printed!r} and exits {code}, not 1 line naming the phase and exit 1")
 
+    # The ledger: the registry names each case once; every case run once gives no failure; a case
+    # that did not run, a case that the registry does not hold and a case run twice each give
+    # exactly 1 failure, naming the phase and the case.
+    cases += 1
+    label = "this test's gate, for the ledger of the select-mode cases"
+    run_lines = script_units()
+    registered = select_registry(run_lines)
+    stranger = "select mode with a case that SELECT_CASES does not hold"
+    unrun = f"{SELECT_LABEL}: {REQUIRE_FLAG} requires each case of SELECT_CASES, but this one did not run: "
+    for what, executed, wanted in (
+            ("every case run once", registered, []),
+            ("1 case not run", registered[:-1], [unrun + registered[-1]]),
+            ("a case that the registry does not hold", [*registered, stranger],
+             [f"{SELECT_LABEL}: this case ran, but SELECT_CASES does not hold it: {stranger}"]),
+            ("a case run twice", [*registered, registered[0]],
+             [f"{SELECT_LABEL}: this case ran 2 times, not once: {registered[0]}"]),
+            ("no case run", [], [unrun + identity for identity in registered])):
+        found = []
+        select_ledger(found, list(executed), run_lines)
+        if found != wanted or len(set(registered)) != len(registered) \
+                or len(registered) != len(SELECT_CASES) - 1 + len(run_lines):
+            failures.append(f"{label}, {what}: the ledger gives {found!r:.1000}, not {wanted!r:.1000}, or the registry "
+                            f"of {len(registered)} identities, {len(set(registered))} of them distinct, does not name "
+                            f"each of the {len(SELECT_CASES) - 1} cases and of the {len(run_lines)} run lines once")
+
     with tempfile.TemporaryDirectory() as name:
         folder = Path(name) / "workflows"
         shutil.copytree(WORKFLOWS, folder)
@@ -1621,42 +1759,46 @@ def gating(failures: list) -> int:
     # The CLI as a whole, each run started at once and then waited for: with no argument the test
     # runs no probe, so a bash that fails it leaves main's output and exit 0; with REQUIRE_FLAG a
     # bash that prints absent fails the test, naming the phase, which it does only while main passes
-    # the flag through to select_phase; and with REQUIRE_FLAG, a bash that prints present for the
-    # probe and spoils each select-mode run of the script, the test fails the select-mode cases,
-    # which it does only while main reaches select_phase, honours the flag and select_behaviour runs
-    # its cases. A copy of this test with each mutation of MUTANTS must not do so.
+    # the flag through to select_phase; with REQUIRE_FLAG, a bash that prints present for the first
+    # probe only and spoils each select-mode run of the script, the test fails the select-mode cases
+    # and reaches the gating cases, which it does only while main reaches select_phase, honours the
+    # flag, select_behaviour runs its cases and no later probe decides anything; and a copy of this
+    # test with each change of SKIPS fails, its ledger naming exactly the cases that it skips.
     skip_line = (f"FAIL: {SELECT_LABEL}: {REQUIRE_FLAG} requires them, but they cannot run here: bash lacks what "
                  "select mode needs, as its probe reports\n")
     first = script_units()[0]
-    present = "echo present; exit 0"
-    runs = [((), "exit 1", None, False, "no argument",
+    skipped = {"one": ["select mode with every run line, in reverse order"],
+               "after first": [i for i in registered if i != f"select mode with only {first!r}"],
+               "all": registered}
+    runs = [((), "exit 1", None, False, "no argument", None,
              f"this test's gate, for a run of this test with no argument where the probe of bash fails"),
-            ((REQUIRE_FLAG,), "echo absent; exit 0", None, False, "absent",
+            ((REQUIRE_FLAG,), "echo absent; exit 0", None, False, "absent", None,
              f"this test's gate, for a run of this test with {REQUIRE_FLAG} where the probe of bash prints absent"),
-            ((REQUIRE_FLAG,), present, None, True, "reached",
+            ((REQUIRE_FLAG,), PRESENT_ONCE, None, True, "reached", None,
              f"this test's gate, for a run of this test with {REQUIRE_FLAG} where the probe of bash prints present "
-             f"and each select-mode run of the script exits {SABOTAGE}")]
-    runs += [((REQUIRE_FLAG,), present, (old, new), True, "mutant",
-              f"this test's gate, for a run of a copy of this test with the mutation {what}, with {REQUIRE_FLAG}, "
-              f"where the probe of bash prints present and each select-mode run of the script exits {SABOTAGE}")
-             for what, old, new in MUTANTS]
+             f"the first time and fails each later time, and each select-mode run of the script exits {SABOTAGE}")]
+    runs += [((REQUIRE_FLAG,), PRESENT_ONCE, (old, new), sabotage, "skip", [f"FAIL: {unrun}{i}" for i in skipped[which]],
+              f"this test's gate, for a run of a copy of this test with {what}, with {REQUIRE_FLAG}, where the probe "
+              "of bash prints present the first time" + (f" and each select-mode run of the script exits {SABOTAGE}"
+                                                         if sabotage else ""))
+             for what, old, new, sabotage, which in SKIPS]
     with contextlib.ExitStack() as stack:
         started = []
-        for args, answer, mutation, sabotage, kind, label in runs:
+        for args, answer, mutation, sabotage, kind, ledger, label in runs:
             cases += 1
             if os.environ.get(CLI_CHILD):
-                failures.append(f"{label}: it was reached inside the run of this test that such a case starts")
+                failures.append(f"{label}{INSIDE}")
                 continue
             folder = Path(stack.enter_context(tempfile.TemporaryDirectory()))
             test = None
             if mutation is not None:
                 test = mutated_copy(folder, *mutation)
                 if test is None:
-                    failures.append(f"{label}: this test does not hold {mutation[0]!r}, so the mutation cannot be "
+                    failures.append(f"{label}: this test does not hold {mutation[0]!r}, so the change cannot be "
                                     "made")
                     continue
-            started.append((kind, label, cli_start(folder, args, answer, test, sabotage)))
-        for kind, label, child in started:
+            started.append((kind, ledger, label, cli_start(folder, args, answer, test, sabotage)))
+        for kind, ledger, label, child in started:
             result = cli_end(child)
             code, out, err = result
             if kind == "no argument":
@@ -1668,11 +1810,14 @@ def gating(failures: list) -> int:
             elif kind == "reached":
                 good = reached(result, first)
                 wanted = (f"exit 1 with an empty standard error, the failures of the select-mode cases of {first!r} "
-                          "alone and of select alone, and no failure of the phase as a whole")
+                          "alone and of select alone, a failure of a gating case of the CLI reached inside it, and no "
+                          "failure of the phase as a whole")
             else:
-                good = code == 1 and not err and not reached(result, first)
-                wanted = ("exit 1, an empty standard error and none of the failures of the select-mode cases that the "
-                          "run of this test prints, so that the positive-path case catches the mutation")
+                named = [l for l in out.splitlines() if l.startswith(f"FAIL: {SELECT_LABEL}:")]
+                good = code == 1 and not err and named == ledger
+                wanted = (f"exit 1, an empty standard error and, of the failures that name the phase, exactly the "
+                          f"{len(ledger)} that name each case that the change skips as a case that did not run, "
+                          f"starting {ledger[:1]!r:.300}")
             if not good:
                 failures.append(f"{label}: the test exits {code} and prints {out[-1500:]!r} and {err[-500:]!r} on "
                                 f"standard error, not {wanted}")
@@ -1696,15 +1841,21 @@ def main(argv: list) -> int:
         cases = behaviour(lines, failures, pinned, strict=required) if pinned is not None else 0
         # With no argument the test runs what it ran on main and no more: no probe, no select-mode
         # case and no gating case, so a host where the probe fails gives main's output and status.
-        if required:
-            probe = select_probe()
-            if pinned is not None:
-                select_phase(lines, failures, pinned, probe, required)
+        # With REQUIRE_FLAG the probe runs once, and the phase, the ledger and the gating cases all
+        # read that 1 result, so no later probe can decide anything on its own.
+        probe = select_probe() if REQUIRE_FLAG in argv else None
+        executed = []
+        if required and pinned is not None:
+            select_phase(lines, failures, pinned, probe, required, executed)
+        # The ledger reads argv, not required, and does not depend on the phase having been called,
+        # so a test that skips 1 case, every case after the first, or the whole phase, or that stops
+        # honouring required, fails, naming each case that did not run. Where the probe does not
+        # find select mode runnable, or there is no pin, the test already fails, naming the cause.
+        if REQUIRE_FLAG in argv and pinned is not None and probe == (None, None):
+            select_ledger(failures, executed, script_units())
         # The gating cases run this test again; where the probe does not find select mode runnable,
-        # the test already fails, and a run of them would start it once more. They read argv, not
-        # required, so a test that stops honouring required still runs them, and the positive-path
-        # case then finds that the select-mode cases did not run.
-        if REQUIRE_FLAG in argv and select_probe() == (None, None):
+        # the test already fails, and a run of them would start it once more.
+        if REQUIRE_FLAG in argv and probe == (None, None):
             gating(failures)
         # The line has the form of the line of this test on main, since the run with no argument
         # prints it through its last run line, so it counts no select-mode or gating case.

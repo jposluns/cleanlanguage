@@ -51,10 +51,12 @@ did not; a command inherits what it inherited on main. A first argument
 other than select, which main ignored, is now a refusal with exit 2.
 The script tests the count of its arguments with arithmetic, not with
 [, so a function [ that the environment defines sees the calls that it
-saw on main. A diagnostic of bash that names a line of the script, as
-for a check that cannot be executed, names a later line than on main,
-since the code of select mode stands before the code that runs with no
-argument.
+saw on main. 1 known difference remains, in the diagnostics of the
+shell only: a diagnostic of bash that names a line of the script, as
+for a check that cannot be executed, names a later line than on main
+(line 314 where main gives line 54), since the code of select mode
+stands before the code that runs with no argument. It does not change
+the standard output or the exit status of the script.
 
 tools/test-run-all-checks.py with no argument, as the last run line of
 the script starts it, runs what it ran on main and no more, with the
@@ -62,7 +64,7 @@ checks of main: no capability probe, no select-mode case and no gating
 case, so a host where the probe fails gives main's output and exit
 status. The step of workflow-isolation.yml now gives the test
 --require-select. Under that flag its 10 behaviour cases also pin their
-whole output, and it adds 111 select-mode cases and 23 gating cases,
+whole output, and it adds 111 select-mode cases and 26 gating cases,
 which its summary line does not count, so that line keeps the form and
 the counts that it has on main. With no argument its failures read the
 standard output and the standard error joined and then decoded, as on
@@ -77,30 +79,46 @@ that nothing reads, variables of select mode preset in the environment
 with and without arguments, a function [ that sees exactly the 76
 calls of main's script in a run with no argument, and 22 refusals,
 each with its exact line on standard error, 1 of them of /dev/null as
-the script's own file. Under the flag, a capability probe that prints
-absent, cannot be started, does not end, is ended by a signal, writes
-to its standard error or prints anything but present is a failure, and
-so is a phase that runs no case. 6 gating cases run the whole test, or
-a copy of it, again: with no argument on a PATH whose bash fails the
-probe it exits 0 with only its summary line; with the flag on a PATH
-whose bash prints absent it exits 1, naming the phase and the flag;
-and, as the positive path, with the flag on a PATH whose bash prints
-present and exits 97 for each select-mode run of the script, it exits
-1 with the failures of real select-mode cases. 3 of these run copies
-of the test, each with 1 mutation from the table MUTANTS: select_phase
-skipped where the probe succeeds, select_behaviour returning 1 before
-any case, and required set to False. The positive-path check must
-reject each. The test decides from its arguments, not from required,
-whether to run the gating cases. The run text of the step with the
-flag is an exception of the coverage, so a workflow that drops the
-flag fails it. That step may carry no key but name, shell: bash and
-run, and its job no key but name, runs-on and steps, so the coverage
-and tools/test-portable-text-sync-workflow.py each fail an if:,
-continue-on-error, timeout-minutes, env, needs, environment or other
-key there that can stop the step running or hide its failure; 10
+the script's own file. Under the flag, the capability probe runs once,
+and the phase, the ledger and the gating cases all read that 1 result.
+A probe that prints absent, cannot be started, does not end, is ended
+by a signal, writes to its standard error or prints anything but
+present is a failure, and so is a phase that runs no case.
+
+The test counts what it ran. The table SELECT_CASES declares every
+select-mode case, 1 entry standing for the case of each run line
+alone, and each case records its identity in a ledger when its run has
+ended. Under the flag, where the probe succeeds, main compares the
+ledger with that table whether or not it called the phase, and fails
+with 1 line for each registered case that did not run, naming it, for
+each case that ran but is not registered, and for each case that ran
+more than once. It reads the flag from its arguments for that, not
+from required. 1 gating case pins the ledger itself.
+
+8 gating cases run the whole test, or a copy of it, again: with no
+argument on a PATH whose bash fails the probe it exits 0 with only its
+summary line; with the flag on a PATH whose bash prints absent it
+exits 1, naming the phase and the flag; and, as the positive path,
+with the flag on a PATH whose bash prints present for the first probe
+only, fails each later probe and exits 97 for each select-mode run of
+the script, it exits 1 with the failures of real select-mode cases and
+reaches the gating cases, so a later probe decides nothing. 5 of these
+run copies of the test, each with 1 change from the table SKIPS, and
+each copy must fail with exactly 1 ledger line for each case that the
+change skips: 1 case removed, a return after the first case that
+passes, the call of select_phase removed, select_behaviour returning 1
+before any case, and required set to False. The run text of the step
+with the flag is an exception of the coverage, so a workflow that
+drops the flag fails it. That step may carry no key but name, shell:
+bash and run, and its job no key but name, runs-on and steps, so the
+coverage and tools/test-portable-text-sync-workflow.py each fail an
+if:, continue-on-error, timeout-minutes, env, needs, environment or
+other key there that can stop the step running or hide its failure; 10
 gating cases pin 10 such keys. The guard also holds the job of its own
-step to those keys. The step's name, and so its check name, does not
-change.
+step to those keys. Its checks of the flagged step are subtests of 2
+of its tests of main, so it still runs 17 tests, and its standard
+error on a pass differs from main's only in the time that unittest
+reports. The step's name, and so its check name, does not change.
 
 Residual: nothing derives the selection from a change, so a selection
 that leaves out an affected check passes. Select mode keeps no durable
@@ -108,10 +126,12 @@ record: a caller that wants one captures the output and the exit
 status itself and owns that file. A check's output can hold a line of
 the form of the last line. Nothing serializes 2 select runs at once.
 The argument limit bounds a selection. A process of the same user, or
-root, can still interfere with the run. A test change that made the
-test ignore --require-select in both places where it reads it, stopped
-its gating cases or dropped the positive path would leave no case to
-catch it, so only the pinned run text and review cover it.
+root, can still interfere with the run. The ledger shows that each
+case ran, not that it checks what its label says. A test change that
+made the test ignore --require-select wherever it reads it would run
+it as with no argument, and one that removed both the ledger and the
+gating cases of SKIPS would leave no case to catch it, so only the
+pinned run text and review cover them.
 
 python3 -I tools/test-run-all-checks.py exits 0 and prints:
 
