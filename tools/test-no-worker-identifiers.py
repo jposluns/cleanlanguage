@@ -96,15 +96,22 @@ shortens when it is long, so no failure is dropped from the CI log.
 
 Output of a red run. Run as a script, as CI and tools/run_all_checks.sh run it, the suite runs
 through unittest.main() and its stock runner, which prints a traceback and the message of each
-failure. So the suite redacts where it composes failure text from repository data: scan() and
-tree_report(), drift(), docstring_drift(), and mirror_report() each name a path, a line number,
-a count, a digest, or a fixed category, never the text of a file, of a hit, or of the section.
-No case hands unittest repository text as a compared value, a message, or a subtest parameter:
-a case asserts through assertTrue() with fixed words, fails with a report of tree_report() or
-mirror_report(), or compares digests, and names each subtest through named_subtest(), which
-names a text as label() gives it. The generated section below states the residual, the output
-that the suite does not compose; RedRunOutput runs planted cases as CI runs the suite and checks
-that what they compose holds no planted text.
+failure. So the suite redacts where it composes failure text from what it reads, and every
+failure line that it composes passes through 1 function, emit(). emit() takes a member of
+Category, a fixed enumeration of line templates, and fields of the digest type Digest, which only
+its constructors make, each from a digest, a count, a line number, the category of an error, a
+name that this source fixes, or a path as path_label() names it; it refuses a plain string.
+scan(), drift(), docstring_drift(), write_sections(), failing_cases(), tree_report(), and
+mirror_report() each compose through it, and it is the 1 place in this source that prints. Every
+other failure message is fixed words: a case asserts through assertTrue() with fixed words, fails
+with a report of tree_report() or mirror_report(), or compares digests, and names each subtest
+through named_subtest(), which names a text as label() gives it, so no case hands unittest
+repository text as a compared value, a message, or a subtest parameter. RedRunOutput checks that
+emit() refuses a plain string; parses this source to check that nothing else in it prints,
+writes to sys.stdout or sys.stderr, or logs, and that each failure message is fixed words or
+comes from emit() or a report helper; and runs planted cases as CI runs the suite, to check that
+no line in the format of emit() holds the planted text. The generated section below states the
+residual, the output that the suite does not compose.
 
 It fails closed: a git ls-files that fails, that cannot be started, or that lists no path, a git
 cat-file that fails or that cannot be started, a reply of either that scan() cannot read, and a
@@ -225,22 +232,18 @@ already holds a guess of the address confirm the guess; it does not reveal the a
 suite holds a path name back only from its own output, and the scan cannot keep a name out of
 the output of Git or any other tool.
 
-Run as a script, as CI and tools/run_all_checks.sh run it, the suite prints through unittest.
-Every failure line that the suite composes from repository data, the content of a stored blob,
-the stored target text of a symbolic link, the text of a mirror, the name of a tracked path, or
-a reply of Git, holds only a repository-relative path that the scan passed, a line number, a
-count, a sha256 digest, or a fixed category, with every control character escaped, and a subtest
-over such data is named by a number, a fixed word, or a digest. Output that the suite does not
-compose is not filtered, and it can hold any text that the run produces: unittest prints a
-traceback for each failure, which holds the absolute path of the suite in the checkout and the
-lines of source that it names, a case that writes prints as it writes, and the interpreter, the
-framework, a tool, or a crash prints as it does. The guarantee is only that no failure line that
-the suite composes holds text that the scan matched. Each address that a fixture of this suite
-assembles is at a reserved documentation domain, at the maintainer's own domain, or made of
-placeholder words that name no worker. The rule binds every public or potentially public
-surface, wherever a run takes place, and a CI log is such a surface. A label that leaked into
-the history of an older pull request and was removed later is held for the maintainer and is out
-of scope for the rule's enforcement.
+Run as a script, as CI and tools/run_all_checks.sh run it, the suite writes each failure message
+as fixed words or composes it through 1 function, emit(), from a member of a fixed enumeration
+of categories and from fields of 1 digest type, each a sha256 digest, a count or a line number,
+the category of an error, the path of a mirror or the name of a case, or a repository-relative
+path that the scan passed with every character that is not printable escaped, and it names each
+subtest over repository data by a number, a fixed word, or a digest. Output that the suite does
+not compose, such as a traceback with the lines of source that it names, the values that
+unittest prints for a comparison, and a message of the interpreter, the framework, or a tool, is
+not filtered and can hold any text that the run reads.
+
+A label that leaked into the history of an older pull request and was removed later is held for
+the maintainer and is out of scope for the rule's enforcement.
 
 Accepted false failures, each pinned by the case or cases named in brackets after it:
 
@@ -280,9 +283,11 @@ KeyboardInterrupt, stops --write where it is raised, with a traceback.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->
 """
+import ast
 import base64
 import bz2
 import contextlib
+import enum
 import errno
 import gzip
 import hashlib
@@ -551,25 +556,167 @@ def printable_path(rel):
     return "".join(parts)
 
 
-def path_label(rel):
+def path_label(rel, name_hits=None):
     """The name of rel in a failure: path sha256 and the digest of its name, or printable_path(rel).
 
     The digest stands for the path whenever its name holds a hit, so that no failure copies it;
     any other path is written by printable_path(), so that no failure holds a control character.
+    name_hits is what hits_in() gives for the name, when the caller has it already.
     """
     name = os.fsencode(rel)
-    if hits_in(name):
+    if hits_in(name) if name_hits is None else name_hits:
         return "path sha256 " + digest(name)
     return printable_path(rel)
+
+
+@enum.unique
+class Category(enum.Enum):
+    """The fixed categories of a line that emit() composes, each the template of its line.
+
+    Each {} of a template takes 1 field of the digest type, Digest, in order; every other
+    character of a line is fixed here.
+    """
+
+    PATH_NAME_HIT = "{}: email-shaped text in the path name, sha256 {}"
+    CONTENT_HIT = "{}:{}: email-shaped text, sha256 {}"
+    BLOB_MISSING = "{}: unreadable: missing"
+    BLOB_NOT_A_BLOB = "{}: unreadable: not a blob"
+    BLOB_UNEXPECTED = "{}: unreadable: unexpected reply"
+    STALE_ENTRY = "{}: stale allowlist entry {}, no line that holds a hit, sha256 {}"
+    LS_FILES_EXIT = "git ls-files failed: exit {}"
+    LS_FILES_NOT_STARTED = "git ls-files failed: git could not be started: {}"
+    LS_FILES_UNEXPECTED = "git ls-files gave an unexpected reply"
+    LS_FILES_EMPTY = "git ls-files listed no file"
+    CAT_FILE_EXIT = "git cat-file failed: exit {}"
+    CAT_FILE_NOT_STARTED = "git cat-file failed: git could not be started: {}"
+    CAT_FILE_UNEXPECTED = "git cat-file gave an unexpected reply"
+    TREE_COUNT = "{} failure(s) in {} files read:"
+    MIRROR_COUNT = "{} mirror(s) differ from the generated section:"
+    MIRROR_UNREADABLE = "{}: unreadable: {}"
+    MIRROR_STALE = "{}: section sha256 {}, not the generated sha256 {}"
+    DOCSTRING_STALE = "the loaded module docstring: section sha256 {}, not the generated sha256 {}"
+    WRITE_UNREADABLE = "{}: unreadable: {}, no mirror written"
+    WRITE_NO_MARKERS = "{}: no single pair of markers, no mirror written"
+    WRITE_NOT_WRITABLE = "{}: not writable, no mirror written"
+    WRITE_FAILED = "{}: write failed, the file is unchanged: {}"
+    CASE_FAILS = "{}: does not hold"
+    RULE_KEPT_DIFFER = "the first RULE_KEPT_LINES lines of the rule are not main's: sha256 {}"
+    RULE_REST_DIFFER = "what follows main's kept lines is not the pointer alone: sha256 {}"
+    SECTION_PIN_DIFFER = "the section is not the one that SECTION_SHA256 pins: sha256 {}"
+    RECORD_LINES_MISSING = "{} composed line(s) missing from the record"
+
+
+# The category of a blob that cannot be read, by the fixed word that stored_blobs() gives for it.
+UNREADABLE = {"missing": Category.BLOB_MISSING, "not a blob": Category.BLOB_NOT_A_BLOB,
+              "unexpected reply": Category.BLOB_UNEXPECTED}
+# Held by Digest alone, so that only its constructors make a Digest.
+_DIGEST_KEY = object()
+
+
+class Digest:
+    """The digest type: 1 field of a line that emit() composes, made only by its constructors.
+
+    Each constructor reduces what the suite reads to text that copies no text of a file, of a
+    hit, of a section, or of an error: of() gives the first DIGEST_DIGITS hexadecimal digits of
+    the sha256 of bytes, or the word none for no bytes, and sha256() all 64 of them; hex() takes
+    a digest that hits_in() has made, only when it is DIGEST_DIGITS lowercase hexadecimal digits,
+    which can hold no address; number() gives the decimal digits of an int; path() a
+    repository-relative path as path_label() names it, by the digest of its name when that name
+    holds a hit and else by printable_path(); error() the category of an OSError, as
+    error_category() gives it; and fixed() the path of a mirror or the name of a case of
+    GeneratedSection, each a name that this source fixes. A plain string is no Digest, so emit()
+    refuses it, and each constructor raises TypeError for a value of another type.
+    """
+
+    __slots__ = ("text",)
+
+    def __init__(self, text, key=None):
+        if key is not _DIGEST_KEY or type(text) is not str:
+            raise TypeError("a Digest is made only by its constructors")
+        self.text = text
+
+    @classmethod
+    def of(cls, data):
+        if data is None:
+            return cls("none", _DIGEST_KEY)
+        if type(data) is not bytes:
+            raise TypeError("Digest.of() takes bytes or None")
+        return cls(digest(data), _DIGEST_KEY)
+
+    @classmethod
+    def hex(cls, text):
+        if type(text) is not str or len(text) != DIGEST_DIGITS or not set(text) <= set("0123456789abcdef"):
+            raise TypeError("Digest.hex() takes a digest as hits_in() gives it")
+        return cls(text, _DIGEST_KEY)
+
+    @classmethod
+    def sha256(cls, data):
+        if type(data) is not bytes:
+            raise TypeError("Digest.sha256() takes bytes")
+        return cls(hashlib.sha256(data).hexdigest(), _DIGEST_KEY)
+
+    @classmethod
+    def number(cls, value):
+        if type(value) is not int:
+            raise TypeError("Digest.number() takes an int")
+        return cls(str(value), _DIGEST_KEY)
+
+    @classmethod
+    def path(cls, rel, name_hits=None):
+        if type(rel) is not str:
+            raise TypeError("Digest.path() takes a repository-relative path as a str")
+        return cls(path_label(rel, name_hits), _DIGEST_KEY)
+
+    @classmethod
+    def error(cls, error):
+        if not isinstance(error, OSError):
+            raise TypeError("Digest.error() takes an OSError")
+        return cls(error_category(error), _DIGEST_KEY)
+
+    @classmethod
+    def fixed(cls, name):
+        if type(name) is not str or not (name in MIRRORS
+                                         or name in unittest.defaultTestLoader.getTestCaseNames(GeneratedSection)):
+            raise TypeError("Digest.fixed() takes the path of a mirror or the name of a case of GeneratedSection")
+        return cls(name, _DIGEST_KEY)
+
+
+class Line(str):
+    """A line that emit() composed, with the category and the fields that it came from."""
+
+
+def emit(category, *fields, show=False):
+    """The line of the Category category with the Digest fields in its places, as a Line.
+
+    This is the 1 function through which every failure line that this suite composes from what it
+    reads passes, and the 1 place in this source that prints: with show True, it also prints the
+    line to standard output, as the developer modes do. category must be a member of Category and
+    each field a Digest, 1 for each place of the template, and show must be True or False;
+    anything else, a plain string above all, raises TypeError. So no text that the suite reads
+    reaches a line but through a constructor of Digest.
+    """
+    if type(category) is not Category:
+        raise TypeError("emit() takes a member of Category first")
+    if not all(type(field) is Digest for field in fields):
+        raise TypeError("emit() takes only fields of the digest type Digest")
+    if len(fields) != category.value.count("{}"):
+        raise TypeError("emit() takes 1 field for each place of the category")
+    if type(show) is not bool:
+        raise TypeError("emit() takes True or False for show")
+    line = Line(category.value.format(*(field.text for field in fields)))
+    line.category, line.fields = category, fields
+    if show:
+        print(line)
+    return line
 
 
 def scan(root, allowlist, git=GIT):
     """(failures, number of blobs read) for the stored blobs and path names of the entries at root.
 
     The content of each entry is its stored blob, from stored_blobs(), never the working copy. A
-    hit in a file passes on a line that allowlist holds for that file. A failure is a line of
-    text: a hit in a path name as a digest of the path and of the hit, a hit in a file as
-    path:line: and a digest, a blob that cannot be read with its fixed category, a stale
+    hit in a file passes on a line that allowlist holds for that file. A failure is a line that
+    emit() composes: a hit in a path name as a digest of the path and of the hit, a hit in a file
+    as path:line: and a digest, a blob that cannot be read with its fixed category, a stale
     allowlist entry, a git ls-files or a git cat-file that fails with its exit code, a git that
     cannot be started with the category of its error, a git ls-files that lists no path, or a
     reply of git that scan() cannot read. scan() is the boundary for every reply of git: a listing
@@ -584,38 +731,38 @@ def scan(root, allowlist, git=GIT):
     try:
         entries = tracked_files(root, git)
     except subprocess.CalledProcessError as error:
-        return ["git ls-files failed: exit {}".format(error.returncode)], 0
+        return [emit(Category.LS_FILES_EXIT, Digest.number(error.returncode))], 0
     except OSError as error:
-        return ["git ls-files failed: git could not be started: {}".format(error_category(error))], 0
+        return [emit(Category.LS_FILES_NOT_STARTED, Digest.error(error))], 0
     except Exception:
-        return ["git ls-files gave an unexpected reply"], 0
+        return [emit(Category.LS_FILES_UNEXPECTED)], 0
     if isinstance(entries, str):
-        return ["git ls-files gave an unexpected reply"], 0
+        return [emit(Category.LS_FILES_UNEXPECTED)], 0
     if not entries:
-        return ["git ls-files listed no file"], 0
+        return [emit(Category.LS_FILES_EMPTY)], 0
     names = sorted({name for _, mode, name in entries if mode not in UNREAD_MODES})
     try:
         blobs = stored_blobs(root, names, git)
     except subprocess.CalledProcessError as error:
-        return ["git cat-file failed: exit {}".format(error.returncode)], 0
+        return [emit(Category.CAT_FILE_EXIT, Digest.number(error.returncode))], 0
     except OSError as error:
-        return ["git cat-file failed: git could not be started: {}".format(error_category(error))], 0
+        return [emit(Category.CAT_FILE_NOT_STARTED, Digest.error(error))], 0
     except Exception:
-        return ["git cat-file gave an unexpected reply"], 0
+        return [emit(Category.CAT_FILE_UNEXPECTED)], 0
     failures = []
     read = 0
     used = set()
     for rel, mode, object_name in entries:
         name = os.fsencode(rel)
         name_hits = hits_in(name)
-        label = "path sha256 " + digest(name) if name_hits else printable_path(rel)
+        label = Digest.path(rel, name_hits)
         for _, _, _, hit in name_hits:
-            failures.append("{}: email-shaped text in the path name, sha256 {}".format(label, hit))
+            failures.append(emit(Category.PATH_NAME_HIT, label, Digest.hex(hit)))
         if mode in UNREAD_MODES:
             continue
         data = blobs[object_name]
         if isinstance(data, str):
-            failures.append("{}: unreadable: {}".format(label, data))
+            failures.append(emit(UNREADABLE[data], label))
             continue
         read += 1
         allowed = {line.encode("utf-8") for line in allowlist.get(rel, ())}
@@ -628,13 +775,13 @@ def scan(root, allowlist, git=GIT):
                 if line in allowed:
                     used.add((rel, line))
                     continue
-            failures.append("{}:{}: email-shaped text, sha256 {}".format(label, number, hit))
+            failures.append(emit(Category.CONTENT_HIT, label, Digest.number(number), Digest.hex(hit)))
     for rel, lines in sorted(allowlist.items()):
-        rel_label = path_label(rel)
+        rel_label = Digest.path(rel)
         for position, line in enumerate(lines, 1):
             if (rel, line.encode("utf-8")) not in used:
-                failures.append("{}: stale allowlist entry {}, no line that holds a hit, sha256 {}".format(
-                    rel_label, position, digest(line.encode("utf-8"))))
+                failures.append(emit(Category.STALE_ENTRY, rel_label, Digest.number(position),
+                                     Digest.of(line.encode("utf-8"))))
     return failures, read
 
 
@@ -1083,7 +1230,7 @@ RULE_MAIN_CHARACTERS = 11579
 # pin was last reviewed. A change of the tables, of claims(), or of render() that changes what the
 # section states, a row or a sentence removed or added among them, fails the rule case until this
 # pin changes with it, so each change of the binding text is an edit of this line.
-SECTION_SHA256 = "a6b5fb34dbccf8f7384cdc426a1f88c51515244ba7de9f22c33a68ea47cfb26a"
+SECTION_SHA256 = "e0d8ff12eb283fdeeeec0b067dac22e77fdf7975ee0d55f3b2c483b466ebabd9"
 # The sentence that replaces main's lines 75 to 143, read with each run of whitespace as 1 space;
 # its link is relative to the folder of the rule.
 RULE_POINTER = ("The generated section of [`" + PAGE + "`](../../../" + PAGE + "), from its start"
@@ -1327,25 +1474,18 @@ def render():
                   " the guess; it does not reveal the address. The suite holds a path name back only"
                   " from its own output, and the scan cannot keep a name out of the output of Git or"
                   " any other tool."),
-        paragraph("Run as a script, as CI and tools/run_all_checks.sh run it, the suite prints through"
-                  " unittest. Every failure line that the suite composes from repository data, the"
-                  " content of a stored blob, the stored target text of a symbolic link, the text of a"
-                  " mirror, the name of a tracked path, or a reply of Git, holds only a"
-                  " repository-relative path that the scan passed, a line number, a count, a sha256"
-                  " digest, or a fixed category, with every control character escaped, and a subtest"
-                  " over such data is named by a number, a fixed word, or a digest. Output that the suite"
-                  " does not compose is not filtered, and it can hold any text that the run produces:"
-                  " unittest prints a traceback for each failure, which holds the absolute path of the"
-                  " suite in the checkout and the lines of source that it names, a case that writes"
-                  " prints as it writes, and the interpreter, the framework, a tool, or a crash prints"
-                  " as it does. The guarantee is only that no failure line that the suite composes"
-                  " holds text that the scan matched. Each address that a fixture of this suite"
-                  " assembles is at a reserved documentation domain, at the maintainer's own domain, or"
-                  " made of placeholder words that name no worker. The rule binds every public or"
-                  " potentially public surface, wherever a run takes place, and a CI log is such a"
-                  " surface. A label that leaked into the history of an older pull request and was"
-                  " removed later is held for the maintainer and is out of scope for the rule's"
-                  " enforcement."),
+        paragraph("Run as a script, as CI and tools/run_all_checks.sh run it, the suite writes each"
+                  " failure message as fixed words or composes it through 1 function, emit(), from a"
+                  " member of a fixed enumeration of categories and from fields of 1 digest type, each"
+                  " a sha256 digest, a count or a line number, the category of an error, the path of a"
+                  " mirror or the name of a case, or a repository-relative path that the scan passed"
+                  " with every character that is not printable escaped, and it names each subtest over"
+                  " repository data by a number, a fixed word, or a digest. Output that the suite does"
+                  " not compose, such as a traceback with the lines of source that it names, the values"
+                  " that unittest prints for a comparison, and a message of the interpreter, the"
+                  " framework, or a tool, is not filtered and can hold any text that the run reads."),
+        paragraph("A label that leaked into the history of an older pull request and was removed later"
+                  " is held for the maintainer and is out of scope for the rule's enforcement."),
         paragraph("Accepted false failures, each pinned by the case or cases named in brackets after"
                   " it:"),
         bullets(pinned(printed("FALSE_FAILURES"))),
@@ -1445,12 +1585,11 @@ def drift(root):
         try:
             data = (root / rel).read_bytes()
         except OSError as error:
-            lines.append("{}: unreadable: {}".format(rel, error_category(error)))
+            lines.append(emit(Category.MIRROR_UNREADABLE, Digest.fixed(rel), Digest.error(error)))
             continue
         found = section(data)
         if found != want:
-            lines.append("{}: section sha256 {}, not the generated sha256 {}".format(
-                rel, "none" if found is None else digest(found), digest(want)))
+            lines.append(emit(Category.MIRROR_STALE, Digest.fixed(rel), Digest.of(found), Digest.of(want)))
     return lines
 
 
@@ -1498,13 +1637,13 @@ def write_sections(root):
         try:
             data = path.read_bytes()
         except OSError as error:
-            lines.append("{}: unreadable: {}, no mirror written".format(rel, error_category(error)))
+            lines.append(emit(Category.WRITE_UNREADABLE, Digest.fixed(rel), Digest.error(error)))
             continue
         found = section(data)
         if found is None:
-            lines.append("{}: no single pair of markers, no mirror written".format(rel))
+            lines.append(emit(Category.WRITE_NO_MARKERS, Digest.fixed(rel)))
         elif not os.access(path, os.W_OK):
-            lines.append("{}: not writable, no mirror written".format(rel))
+            lines.append(emit(Category.WRITE_NOT_WRITABLE, Digest.fixed(rel)))
         else:
             ready.append((path, rel, data, found))
     if lines:
@@ -1514,7 +1653,7 @@ def write_sections(root):
             try:
                 replace_file(path, data.replace(found, want, 1))
             except OSError as error:
-                lines.append("{}: write failed, the file is unchanged: {}".format(rel, error_category(error)))
+                lines.append(emit(Category.WRITE_FAILED, Digest.fixed(rel), Digest.error(error)))
     return lines
 
 
@@ -2890,9 +3029,12 @@ def tree_report(failures, read):
     """The message of a red tree case: a count, then every failure in full, 1 to a line.
 
     Each failure is 1 line of printable text, since scan() names each path by printable_path()
-    or by a digest.
+    or by a digest. The count line comes from emit(), and each failure must be a Line that emit()
+    composed, else TypeError is raised.
     """
-    return "\n".join(["{} failure(s) in {} files read:".format(len(failures), read)] + failures)
+    if not all(type(failure) is Line for failure in failures):
+        raise TypeError("tree_report() takes only lines that emit() composed")
+    return "\n".join([emit(Category.TREE_COUNT, Digest.number(len(failures)), Digest.number(read))] + failures)
 
 
 def docstring_drift():
@@ -2901,14 +3043,19 @@ def docstring_drift():
     want = render().encode("ascii")
     if found == want:
         return []
-    return ["the loaded module docstring: section sha256 {}, not the generated sha256 {}".format(
-        "none" if found is None else digest(found), digest(want))]
+    return [emit(Category.DOCSTRING_STALE, Digest.of(found), Digest.of(want))]
 
 
 def mirror_report(mirrors, loaded):
-    """The message of a red drift case: a count, then each line of drift() and docstring_drift()."""
+    """The message of a red drift case: a count, then each line of drift() and docstring_drift().
+
+    The count line comes from emit(), and each line must be a Line that emit() composed, else
+    TypeError is raised.
+    """
     lines = mirrors + loaded
-    return "\n".join(["{} mirror(s) differ from the generated section:".format(len(lines))] + lines)
+    if not all(type(line) is Line for line in lines):
+        raise TypeError("mirror_report() takes only lines that emit() composed")
+    return "\n".join([emit(Category.MIRROR_COUNT, Digest.number(len(lines)))] + lines)
 
 
 def formatted_run(test):
@@ -3749,18 +3896,16 @@ class GeneratedSection(unittest.TestCase):
         kept = b"".join(line + b"\n" for line in lines[:RULE_KEPT_LINES])
         self.assertTrue(len(lines) > RULE_KEPT_LINES + 1, "the rule holds fewer lines than main keeps")
         self.assertTrue(hashlib.sha256(kept).hexdigest() == RULE_KEPT_SHA256,
-                        "the first RULE_KEPT_LINES lines of the rule are not main's: sha256 "
-                        + hashlib.sha256(kept).hexdigest())
+                        emit(Category.RULE_KEPT_DIFFER, Digest.sha256(kept)))
         rest = b"\n".join(lines[RULE_KEPT_LINES:])
         self.assertTrue(rest.endswith(b"\n") and not rest.endswith(b"\n\n"), "the rule does not end with 1 line feed")
         self.assertTrue(" ".join(rest.decode("utf-8").split()) == RULE_POINTER,
-                        "what follows main's kept lines is not the pointer alone: sha256 "
-                        + hashlib.sha256(rest).hexdigest())
+                        emit(Category.RULE_REST_DIFFER, Digest.sha256(rest)))
         self.assertTrue(all(line.strip() and line[:1] not in (b" ", b"\t") for line in lines[RULE_KEPT_LINES:-1]),
                         "a line of the pointer is blank or indented, so the pointer is not 1 paragraph")
-        section_digest = hashlib.sha256(render().encode("utf-8")).hexdigest()
-        self.assertTrue(section_digest == SECTION_SHA256,
-                        "the section is not the one that SECTION_SHA256 pins: sha256 " + section_digest)
+        section_data = render().encode("utf-8")
+        self.assertTrue(hashlib.sha256(section_data).hexdigest() == SECTION_SHA256,
+                        emit(Category.SECTION_PIN_DIFFER, Digest.sha256(section_data)))
         text = data.decode("utf-8")
         self.assertTrue(not (GENERATED_START in text or GENERATED_END in text), "the rule holds a marker")
         self.assertTrue(len(text) <= RULE_MAIN_CHARACTERS, "the rule holds more characters than on main")
@@ -4050,33 +4195,194 @@ def load_tests(loader, tests, pattern):
     return without_planted(tests)
 
 
+# A line in the format of emit(): the template of a member of Category with each place filled by
+# 1 or more characters, after the words that unittest prints before the first line of a failure
+# message: AssertionError: and a space, and for assertTrue() also False is not true and a colon.
+EMIT_LINE = re.compile("(?:AssertionError: (?:False is not true : )?)?(?:" + "|".join(
+    ".+?".join(re.escape(part) for part in member.value.split("{}"))
+    for member in sorted(Category, key=lambda member: len(member.value), reverse=True)) + ")")
+# The names of the streams of sys that writers() reads.
+STREAM_NAMES = ("stdout", "stderr", "__stdout__", "__stderr__")
+# The methods of a case whose message is their argument at this index, when given by position.
+MESSAGE_INDEX = {"fail": 0, "assertTrue": 1, "assertFalse": 1, "assertIsNone": 1, "assertIsNotNone": 1}
+
+
+def writers(source):
+    """(line number, what) for each place of the Python source text, outside the body of emit(),
+    through which it could print, write to standard output or standard error, or log.
+
+    A place is the name print or logging; an attribute stdout, stderr, __stdout__, or __stderr__
+    of the name sys, or write of the name os; a call of getattr() on sys; an import of sys under
+    another name, or of a stream from sys; and an import of logging or of a module under it. A
+    source that holds no single function emit() at its top level gives 1 place, at line 0.
+    """
+    tree = ast.parse(source)
+    emits = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "emit"]
+    if len(emits) != 1:
+        return [(0, "no single emit()")]
+    inside = {id(node) for node in ast.walk(emits[0])}
+    found = []
+    for node in ast.walk(tree):
+        if id(node) in inside:
+            continue
+        if isinstance(node, ast.Name) and node.id in ("print", "logging"):
+            found.append((node.lineno, node.id))
+        elif (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+              and ((node.value.id == "sys" and node.attr in STREAM_NAMES)
+                   or (node.value.id == "os" and node.attr == "write"))):
+            found.append((node.lineno, node.value.id + "." + node.attr))
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr"
+              and node.args and isinstance(node.args[0], ast.Name) and node.args[0].id == "sys"):
+            found.append((node.lineno, "getattr of sys"))
+        elif isinstance(node, ast.Import) and any(
+                alias.name.split(".")[0] == "logging" or (alias.name == "sys" and alias.asname)
+                for alias in node.names):
+            found.append((node.lineno, "import"))
+        elif isinstance(node, ast.ImportFrom) and (
+                (node.module or "").split(".")[0] == "logging"
+                or (node.module == "sys" and any(alias.name in STREAM_NAMES + ("*",) for alias in node.names))):
+            found.append((node.lineno, "import from"))
+    return found
+
+
+def stray_messages(source):
+    """(line number, method) for each call self.fail() or self.assert...() of the Python source
+    text whose message, by position or by the keyword msg, is neither a string literal nor a call
+    of emit(), tree_report(), or mirror_report()."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and isinstance(node.func.value, ast.Name) and node.func.value.id == "self"
+                and (node.func.attr == "fail" or node.func.attr.startswith("assert"))):
+            continue
+        index = MESSAGE_INDEX.get(node.func.attr, 2)
+        messages = node.args[index:index + 1] + [keyword.value for keyword in node.keywords if keyword.arg == "msg"]
+        for message in messages:
+            fixed = isinstance(message, ast.Constant) and isinstance(message.value, str)
+            composed = (isinstance(message, ast.Call) and isinstance(message.func, ast.Name)
+                        and message.func.id in ("emit", "tree_report", "mirror_report"))
+            if not (fixed or composed):
+                found.append((node.lineno, node.func.attr))
+    return found
+
+
 class RedRunOutput(unittest.TestCase):
     """What a red run prints at the points where this suite composes failure text.
 
-    The first case runs PlantedFailure as CI runs this suite and reads both streams of the child;
-    the second reads the formatted failure text of a table-driven case in process; the third pins
-    that CI and tools/run_all_checks.sh run this suite as that script.
+    The first case checks that emit() refuses a plain string; the second parses this source to
+    check that emit() is the 1 place that prints and that each failure message is fixed words or
+    a line of emit(); the third runs PlantedFailure as CI runs this suite and reads both streams
+    of the child; the fourth reads the formatted failure text of a table-driven case in process;
+    the fifth pins that CI and tools/run_all_checks.sh run this suite as that script.
     """
 
+    def test_emit_takes_only_a_category_and_digests_and_refuses_a_plain_string(self):
+        """emit() composes a line from a member of Category and Digest fields, and refuses a plain string.
+
+        A line that scan() composes for a hit in a file comes out as its template gives it, as a
+        Line that holds its category. Then each call below must raise TypeError: emit() given a
+        plain string that holds an address, assembled at run time with a random token, in place
+        of a field or of the category, the text of a template in place of its member, a subclass
+        of str or an int in place of a field, too few or too many fields, or a show that is not
+        True or False; a Digest made other than through its constructors; a constructor given a
+        value of another type, or a text that is no digest or no fixed name; and a report helper
+        given a plain string in place of a Line. So a line can hold text that the suite reads only
+        through a constructor of Digest.
+        """
+        def refused(call):
+            try:
+                call()
+            except TypeError:
+                return True
+            return False
+        line = emit(Category.CONTENT_HIT, Digest.path("a.txt", []), Digest.number(3), Digest.of(b"abc"))
+        self.assertTrue(type(line) is Line and line.category is Category.CONTENT_HIT
+                        and line == "a.txt:3: email-shaped text, sha256 " + sha256_prefix(b"abc"),
+                        "emit() does not compose the line of its template")
+        address = caught("plain-" + secrets.token_hex(16), PLACEHOLDER_DOMAIN)
+        calls = (
+            ("a plain string as a field", lambda: emit(Category.LS_FILES_EXIT, address)),
+            ("a plain string as the category", lambda: emit(address)),
+            ("the template of a category", lambda: emit(Category.LS_FILES_EMPTY.value)),
+            ("a subclass of str as a field", lambda: emit(Category.LS_FILES_EXIT, Line(address))),
+            ("an int as a field", lambda: emit(Category.LS_FILES_EXIT, 1)),
+            ("a digest and a plain string", lambda: emit(Category.TREE_COUNT, Digest.number(1), address)),
+            ("too few fields", lambda: emit(Category.LS_FILES_EXIT)),
+            ("too many fields", lambda: emit(Category.LS_FILES_EMPTY, Digest.number(1))),
+            ("a show that is not True or False", lambda: emit(Category.LS_FILES_EMPTY, show="yes")),
+            ("a Digest made directly", lambda: Digest(address)),
+            ("a plain string to of()", lambda: Digest.of(address)),
+            ("a plain string to sha256()", lambda: Digest.sha256(address)),
+            ("a text that is no digest to hex()", lambda: Digest.hex(address)),
+            ("a plain string to number()", lambda: Digest.number("1")),
+            ("bytes to path()", lambda: Digest.path(address.encode("ascii"))),
+            ("a plain string to error()", lambda: Digest.error(address)),
+            ("a name that this source does not fix", lambda: Digest.fixed(address)),
+            ("a plain string to tree_report()", lambda: tree_report([address], 1)),
+            ("a plain string to mirror_report()", lambda: mirror_report([address], [])),
+        )
+        for name, call in calls:
+            with named_subtest(self, call=name):
+                self.assertTrue(refused(call), "the call does not raise TypeError")
+
+    def test_only_emit_prints_and_each_failure_message_is_fixed_or_composed(self):
+        """emit() is the 1 place in this source that prints, writes to a stream of sys, or logs.
+
+        The source of this suite is parsed: writers() must name no place outside the body of
+        emit() through which it prints, writes to standard output or standard error, or logs, and
+        stray_messages() must name no call self.fail() or self.assert...() whose message is
+        neither fixed words nor a line of emit(), tree_report(), or mirror_report(). Then each
+        kind of place is added to the source, 1 at a time, and the check must name it, and a
+        source whose emit() is renamed must fail too; so a print, a write, a logging call, or a
+        composed message added to this suite later fails here.
+        """
+        source = (ROOT / SUITE).read_text(encoding="utf-8")
+        self.assertTrue(writers(source) == [], "a place outside emit() prints, writes to a stream, or logs")
+        self.assertTrue(stray_messages(source) == [], "a failure message is neither fixed words nor a line of emit()")
+        added = (
+            ("print", "\n\ndef added():\n    print('x')\n"),
+            ("stdout", "\n\ndef added():\n    sys.stdout.write('x')\n"),
+            ("stderr", "\n\ndef added():\n    sys.stderr.write('x')\n"),
+            ("a stream as a file", "\n\ndef added(out):\n    out.write('x', file=sys.__stderr__)\n"),
+            ("os.write", "\n\ndef added():\n    os.write(2, b'x')\n"),
+            ("getattr of sys", "\n\ndef added():\n    getattr(sys, 'std' + 'err').write('x')\n"),
+            ("import logging", "\n\nimport logging\n"),
+            ("a logging call", "\n\ndef added():\n    logging.warning('x')\n"),
+            ("a stream from sys", "\n\nfrom sys import stderr\n"),
+            ("sys under another name", "\n\nimport sys as streams\n"),
+        )
+        for name, text in added:
+            with named_subtest(self, added=name):
+                self.assertTrue(writers(source + text), "the added place is not named")
+        self.assertTrue(writers(source.replace("\ndef emit(", "\ndef emitted(", 1)), "a source with no emit() passes")
+        case = "\n\nclass Added(unittest.TestCase):\n    def test(self):\n        "
+        for name, text in (("a composed message", "self.assertTrue(False, 'x' + str(1))\n"),
+                           ("a composed failure", "self.fail(str(1))\n"),
+                           ("a composed keyword message", "self.assertTrue(False, msg=str(1))\n")):
+            with named_subtest(self, added=name):
+                self.assertTrue(stray_messages(source + case + text), "the added message is not named")
+
     def test_a_red_run_as_ci_runs_it_prints_composed_lines_and_no_planted_text(self):
-        """A red run of PlantedFailure, as CI runs this suite, prints its composed lines and no planted text.
+        """A red run of PlantedFailure, as CI runs this suite, composes its lines with no planted text.
 
         The class is run through planted_run(), with a planted text that holds a random token made
-        for this run. The child must exit 1, and neither its standard output nor its standard error
-        may hold the token. Its standard error must end its summary with the line that counts 1
-        failure for each case of PlantedFailure and no error, and must hold 1 failure record for
-        each case, the block that unittest prints from the line FAIL: and the name of the case up
-        to the next separator line. Each record must hold, each as a whole line, what its case
-        composes: the record of the scan case, the count line of tree_report() and the 2 lines of
-        the scan, the line that names the fixture file by its path, line number, and the digest of
-        the hit, and the line that names the path whose name is the address by the digest of that
-        name; the record of the drift case, the count line of mirror_report() and 1 line for each
-        mirror, naming its path and digests; the record of the comparison case, the line of
-        assertEqual() that sets the digest of the planted text against the digest of an empty
-        text, and the line of its fixed words; and the header of the record of the subtest case,
-        the name of the subtest whose parameter is the planted text, with that parameter as the
-        digest that label() gives. So a composed line, a compared value, or a subtest name that
-        holds the planted text fails here; so does a case that stops composing its failure through
+        for this run, and both of its streams are read in full. The child must exit 1. No line of
+        either stream in the format of emit(), as EMIT_LINE matches it, may hold the token, and
+        those lines must hold the digest of the planted address. Its standard error must end its
+        summary with the line that counts 1 failure for each case of PlantedFailure and no error,
+        and must hold 1 failure record for each case, the block that unittest prints from the line
+        FAIL: and the name of the case up to the next separator line. Each record must hold, each
+        as a whole line, what its own case composes: the record of the scan case, the count line
+        of tree_report() and the 2 lines of the scan, the line that names the fixture file by its
+        path, line number, and the digest of the hit, and the line that names the path whose name
+        is the address by the digest of that name; the record of the drift case, the count line of
+        mirror_report() and 1 line for each mirror, naming its path and digests; the record of the
+        comparison case, the line of assertEqual() that sets the digest of the planted text
+        against the digest of an empty text, and the line of its fixed words, read from that
+        record and from no other line; and the header of the record of the subtest case, the name
+        of the subtest whose parameter is the planted text, with that parameter as the digest that
+        label() gives. So a composed line, a compared value, or a subtest name that holds the
+        planted text fails here; so does a case that stops composing its failure through
         tree_report() or mirror_report(); and so does a planted case whose failure is removed or
         replaced, since its record, or the count, no longer holds what it composes.
         """
@@ -4087,9 +4393,13 @@ class RedRunOutput(unittest.TestCase):
         generated = sha256_prefix(render().encode("ascii"))
         planted = sha256_prefix(text.encode("utf-8"))
         self.assertTrue(status == 1, "the planted run does not exit 1")
-        self.assertTrue(not (token.encode("ascii") in out or token.encode("ascii") in err),
-                        "the output of the planted run holds the planted text")
-        lines = err.decode("utf-8", "backslashreplace").splitlines()
+        streams = [stream.decode("utf-8", "backslashreplace").splitlines() for stream in (out, err)]
+        emitted = [line for lines in streams for line in lines if EMIT_LINE.fullmatch(line)]
+        self.assertTrue(not any(token in line for line in emitted),
+                        "a line of the planted run in the format of emit() holds the planted text")
+        self.assertTrue(any(hit in line for line in emitted),
+                        "no line of the planted run in the format of emit() holds the digest of the planted address")
+        lines = streams[1]
         cases = unittest.defaultTestLoader.getTestCaseNames(PlantedFailure)
         self.assertTrue(lines[-1:] == ["FAILED (failures={})".format(len(cases))],
                         "the summary does not count 1 failure for each planted case and no error")
@@ -4120,7 +4430,7 @@ class RedRunOutput(unittest.TestCase):
                 held = record(name)
                 self.assertTrue(held, "the planted case gives no failure record of its own")
                 missing = [line for line in composed if line not in held]
-                self.assertTrue(not missing, "{} composed line(s) missing from the record".format(len(missing)))
+                self.assertTrue(not missing, emit(Category.RECORD_LINES_MISSING, Digest.number(len(missing))))
         subtest = record("test_a_subtest_named_by_a_planted_row")
         self.assertTrue(subtest and subtest[0].endswith(" (row='sha256 " + planted + "', number=1)"),
                         "the record of the subtest does not name it by the digest of its parameter")
@@ -4364,7 +4674,7 @@ def failing_cases():
             result = unittest.TestResult()
             GeneratedSection(name).run(result)
             if not result.wasSuccessful() or result.skipped:
-                lines.append("{}: does not hold".format(name))
+                lines.append(emit(Category.CASE_FAILS, Digest.fixed(name)))
     finally:
         CHECKING.pop()
     return lines
@@ -4385,14 +4695,15 @@ def main(argv):
     OSError in a write leaves that mirror as it was. Such an error does not stop the writes after
     it: a later mirror that needs the section is still written, and the mirror whose write failed
     is named by its path, the words write failed, the file is unchanged, and the category of its
-    error. Any other exception in a write stops --write with a traceback.
+    error. Any other exception in a write stops --write with a traceback. Each line is a Line
+    that emit() composed, and emit() prints it again from its category and fields.
     """
     if argv == ["--check"]:
         lines = drift(ROOT) + failing_cases()
     else:
         lines = write_sections(ROOT)
     for line in lines:
-        print(line)
+        emit(line.category, *line.fields, show=True)
     return 1 if lines else 0
 
 

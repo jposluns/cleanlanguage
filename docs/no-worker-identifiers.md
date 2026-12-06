@@ -99,22 +99,18 @@ already holds a guess of the address confirm the guess; it does not reveal the a
 suite holds a path name back only from its own output, and the scan cannot keep a name out of
 the output of Git or any other tool.
 
-Run as a script, as CI and tools/run_all_checks.sh run it, the suite prints through unittest.
-Every failure line that the suite composes from repository data, the content of a stored blob,
-the stored target text of a symbolic link, the text of a mirror, the name of a tracked path, or
-a reply of Git, holds only a repository-relative path that the scan passed, a line number, a
-count, a sha256 digest, or a fixed category, with every control character escaped, and a subtest
-over such data is named by a number, a fixed word, or a digest. Output that the suite does not
-compose is not filtered, and it can hold any text that the run produces: unittest prints a
-traceback for each failure, which holds the absolute path of the suite in the checkout and the
-lines of source that it names, a case that writes prints as it writes, and the interpreter, the
-framework, a tool, or a crash prints as it does. The guarantee is only that no failure line that
-the suite composes holds text that the scan matched. Each address that a fixture of this suite
-assembles is at a reserved documentation domain, at the maintainer's own domain, or made of
-placeholder words that name no worker. The rule binds every public or potentially public
-surface, wherever a run takes place, and a CI log is such a surface. A label that leaked into
-the history of an older pull request and was removed later is held for the maintainer and is out
-of scope for the rule's enforcement.
+Run as a script, as CI and tools/run_all_checks.sh run it, the suite writes each failure message
+as fixed words or composes it through 1 function, emit(), from a member of a fixed enumeration
+of categories and from fields of 1 digest type, each a sha256 digest, a count or a line number,
+the category of an error, the path of a mirror or the name of a case, or a repository-relative
+path that the scan passed with every character that is not printable escaped, and it names each
+subtest over repository data by a number, a fixed word, or a digest. Output that the suite does
+not compose, such as a traceback with the lines of source that it names, the values that
+unittest prints for a comparison, and a message of the interpreter, the framework, or a tool, is
+not filtered and can hold any text that the run reads.
+
+A label that leaked into the history of an older pull request and was removed later is held for
+the maintainer and is out of scope for the rule's enforcement.
 
 Accepted false failures, each pinned by the case or cases named in brackets after it:
 

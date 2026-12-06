@@ -124,15 +124,28 @@ hold. After the targeted review round, a premise review found that
 list to be a completeness claim over a set that the suite cannot
 enumerate, and the output design changed to the one below.
 
+After the wide review round, the design follows advice sought under
+the convergence policy, on which 3 orchestrators agreed: 1 emit
+function, a source-level check, an end-to-end witness, and a residual
+of 2 sentences.
+
 The suite runs through stock unittest.main() again, after the --check
-and --write modes. scan(), tree_report(), drift(), docstring_drift()
-and mirror_report() each name a path, a line number, a count, a
-digest or a fixed category, never the text of a file, of a hit or of
-the section. No case hands unittest repository text as a compared
-value, a message or a subtest parameter. Outside PlantedFailure,
-each assert call is assertTrue() with fixed words, to which some add
-a count or a digest, and the tree and drift cases fail with a report
-of tree_report() or mirror_report(). In PlantedFailure, the planted scan
+and --write modes. Every failure line that it composes passes through
+1 function, emit(), which takes only a member of Category, a fixed
+enumeration of 27 line templates, and fields of the digest type
+Digest, which only its constructors make: a digest, a count or a line
+number, the category of an error, a mirror or a case named by the
+suite, or a path as path_label() names it. emit() raises TypeError for
+a plain string, returns a Line that holds its category and fields,
+and is the 1 place in the suite that prints. scan(), drift(),
+docstring_drift(), write_sections(), failing_cases(), tree_report()
+and mirror_report() compose through it, with the same text as before,
+and the 2 report helpers take only lines of emit(). No case hands
+unittest repository text as a compared value, a message or a subtest
+parameter. Outside PlantedFailure, each assert call is assertTrue()
+with fixed words or a line of emit(), and the tree and drift cases
+fail with a report of tree_report() or mirror_report(). In
+PlantedFailure, the planted scan
 and drift cases fail with such a report, the planted comparison
 compares 2 digests with assertEqual(), and the planted subtest fails
 with fixed words. Every subtest is named through named_subtest(),
@@ -141,21 +154,32 @@ surrogatepass, so a text that holds a lone surrogate is named by its
 digest and raises no error. What each assertion of main checks is
 unchanged.
 
-The generated section replaces its route paragraphs with 1 residual
-paragraph: every failure line that the suite composes from repository
-data holds only a path that the scan passed, a line number, a count,
-a sha256 digest or a fixed category, with every control character
-escaped, and a subtest over such data is named by a number, a fixed
-word or a digest. Output that the suite does not compose is not
-filtered and can hold any text that the run produces, tracebacks with
-the lines of source that they name among it; the guarantee is only
-that no failure line that the suite composes holds text that the scan
-matched. The rule binds every public or potentially public surface,
-wherever a run takes place, and a CI log is such a surface. The
-sentence on compressed or encoded content keeps main's qualifier,
-unless that content holds the address as it is.
+The generated section replaces its route paragraphs with a residual
+of 2 sentences in fixed order. The 1st says what the suite does: it
+writes each failure message as fixed words or composes it through
+emit() from a fixed category and fields of 1 digest type, and names
+each subtest over repository data by a number, a fixed word or a
+digest. The 2nd names the class it does not cover: output that the
+suite does not compose, such as a traceback with the lines of source
+that it names, the values that unittest prints for a comparison, and
+a message of the interpreter, the framework or a tool, is not
+filtered and can hold any text that the run reads. The sentence on a
+label that leaked into the history of an older pull request stays as
+a paragraph of its own. The sentence on compressed or encoded content
+keeps main's qualifier, unless that content holds the address as it
+is.
 
-4 cases prove that guarantee, each with a random token made for each
+2 new cases guard emit(), and each fails when its change is undone:
+- emit() composes the line of its template and raises TypeError for
+  a plain string in place of a field or of the category, for a
+  template's text, a subclass of str, an int, a wrong number of
+  fields, and a Digest made other than through its constructors;
+- the suite's source is parsed, and outside emit() it names no print,
+  no stream of sys, no os.write and no logging, and each failure
+  message is a string literal or a call of emit() or of a report
+  helper; each such place added to the source fails the check.
+
+4 cases prove the guarantee, each with a random token made for each
 run, and each fails when its change is undone:
 - the red tree case, kept from main and extended: an address in the
   content of a file and in a path name, a path name with a line feed
@@ -164,12 +188,14 @@ run, and each fails when its change is undone:
   every failure is a whole line in the grammar that scan() composes,
   and neither the token nor a raw control character is printed;
 - 1 run of PlantedFailure, now 4 cases, in a child process as CI runs
-  the suite: it exits 1, prints the token on neither stream, counts 4
-  failures and no error, and prints 1 failure record for each planted
-  case, which holds what that case composes: the scan and drift lines,
-  the assertEqual() line of the 2 compared digests with its fixed
-  words, and, in its header, the subtest named by digest; so a planted
-  comparison removed or replaced fails it;
+  the suite, both streams read in full: it exits 1, no line in the
+  format of emit() holds the token and those lines hold the digest of
+  the planted address, it counts 4 failures and no error, and it
+  prints 1 failure record for each planted case, which holds what that
+  case composes: the scan and drift lines, the assertEqual() line of
+  the 2 compared digests with its fixed words, and, in its header, the
+  subtest named by digest; so a planted comparison removed or replaced
+  fails it;
 - the mirror case above, read through a plain unittest.TestResult;
 - a table row whose words hold an address names its failed subtest
   by digest, and label() names a lone surrogate by digest.
@@ -178,10 +204,11 @@ Removed with the capture: RedactingRunner, RedactedResult, the hold
 of descriptors 1 and 2 and its held-output line, the escaped-run
 line, Failed, verify(), the literal and producer plumbing behind
 record_lines(), OUTPUT_KINDS, OUTPUT_ROUTES and the route case, and
-16 of the 20 planted routes. The suite goes from 5,186 lines to
-4,402. The earlier design also kept a stray print or a chatty child
-process out of the log, and gave the sha256 of what a failed case
-wrote; both are now part of the residual.
+16 of the 20 planted routes. The suite went from 5,186 lines to
+4,402, and has 4,713 with emit() and its 2 cases. The earlier design
+also kept a stray print or a chatty child process out of the log, and
+gave the sha256 of what a failed case wrote; the source-level check
+now covers a stray print, and the rest is part of the residual.
 
 Run each table-driven case again 1 time for each distinct text of
 its rows, with candidates() giving the wrong result for that text
