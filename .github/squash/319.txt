@@ -59,23 +59,29 @@ Add the GeneratedSection cases:
   here-document of its step fail the link case; the page section put
   inside a fence fails the page case; and a passing-spelling case that
   reads every text of each row but checks the result for its first
-  text only fails the recorder case;
+  text only, or checks each other text only by unpacking its result,
+  which raises an error and no assertion failure, fails the recorder
+  case;
 - each part of each place that is not read is what a case of its row
   observes, in its fixture or in what its scan read;
 - each case that a row of accepted false failures names reads a text
   of the row with its kind, and 1 that no other case reads, and fails
-  when any 1 text of its row that it reads gives, alone, the opposite
-  result; each case that a place that is not read names fails when
-  the scan of its row reports a failure in place of none; each example
+  with an assertion failure, and with no error, when any 1 text of its
+  row that it reads gives, alone, the opposite result; each case that
+  a place that is not read names fails in the same way when the scan
+  of its row reports a failure in place of none; each example
   that a clause publishes is a text that it shows, that a text of the
   clause holds whole, and that a case of its row reads whole, never
   only inside a longer tag such as v2.0.0-rc.abc;
 - a case of that row replaced by 1 that reads v2.0.0-rc.abc in place
   of v2.0.0-rc.ab fails the parity case, and so does a case of the
-  1st or the 2nd row with its assertions removed, or a case of the
-  version tag row that keeps its read of v2.0.0-rc.ab but does not
-  check it; the case of the untracked file with its checks of the
-  scan removed fails the place case;
+  1st or the 2nd row with its assertions removed, a case of the 1st
+  row that takes the first hit of its read and discards it, and so
+  meets an inverted read with an error and no assertion failure, or a
+  case of the version tag row that keeps its read of v2.0.0-rc.ab but
+  does not check it; the case of the untracked file with its checks of
+  the scan removed, or with an error raised when its scan reports a
+  failure, fails the place case;
 - each verdict of the section is a claim, a clause or a row whose
   kind the scan gives, and the fixed text left holds no verdict; the
   drift claim names both forms of what the drift case prints;
@@ -84,7 +90,8 @@ Add the GeneratedSection cases:
   no candidate;
 - the section says where each place of a local run lies;
 - a section needs exactly 1 start marker before exactly 1 end marker;
-- --write checks every mirror before it writes any, and a write of
+- --write checks every mirror before it writes any, writes neither
+  while a mirror is a symbolic link, which it names, and a write of
   the suite source that stops with ENOSPC is named as write failed,
   the file is unchanged, and leaves the suite source as it was and no
   new file beside it, while the page is still written and keeps its
@@ -150,12 +157,14 @@ transcript, and composed() reads exactly the fields that the
 constructors of Digest give. After the 5th, a Digest and a Line cannot
 be changed once they are made, and emit() and the report helpers take
 a field only when its text is what its constructor gives for what the
-field was made from.
+field was made from. After the 6th, the checks that a named case
+checks what it reads take only an assertion failure as evidence,
+never an error.
 
 The suite runs through stock unittest.main() again, after the --check
 and --write modes. Every failure line that it composes passes through
 1 function, emit(), which takes only a member of Category, a fixed
-enumeration of 28 line templates, and fields of the digest type
+enumeration of 29 line templates, and fields of the digest type
 Digest, which only its constructors make: a digest, a number, the
 category of an error, a mirror or a case named by the suite, or a path
 as path_label() names it, each of the kind that FIELD_KINDS names for
@@ -183,9 +192,12 @@ label() gives it. label() encodes with surrogatepass, so a text that
 holds a lone surrogate is named by its digest and raises no error.
 What each assertion of main checks is unchanged.
 
-The 1 case: a git that cannot be started with an OSError whose errno
-the errno module does not name. Main names such an error by the name
-of its type; this change names it by the first type of its method
+The 1 case: an OSError whose errno the errno module does not name,
+raised by either reader of git, git ls-files or git cat-file, whether
+git could not be started or the error came after git started. Both
+are reported with the words git could not be started. Main names such
+an error by the name of its type; this change names it by the first
+type of its method
 resolution order that OS_ERRORS, OSError and its 15 subclasses in
 builtins, holds, so a subclass of ConnectionError that another module
 defines, with no errno, is named ConnectionError, not by its own name.
@@ -249,13 +261,15 @@ is.
   sys.modules[__name__], or the body of the main block, whose test
   must be exactly __name__ == "__main__"; and each failure message is
   a string literal or a call of emit() or of a report helper. Each of
-  65 forms of such a place, such as write() after from os import
+  71 forms of such a place, such as write() after from os import
   write, traceback.print_exc(), subprocess.run(['true'], stdout=1,
   stderr=2), a capture target imported from subprocess by name,
-  setattr(subprocess, 'PIPE', 1), sys.__dict__['stderr'], an alias
-  bound under global and gzip.open('/dev/stderr', 'wt'), added to the
-  source fails the check on its own line, and an alias imported in 1
-  function is resolved there and nowhere else. A write in a form
+  setattr(subprocess, 'PIPE', 1), object.__setattr__(subprocess,
+  'PIPE', 1), subprocess.__setattr__('PIPE', 1),
+  sys.__dict__['stderr'], import unittest.runner, an alias bound under
+  global and gzip.open('/dev/stderr', 'wt'), added to the source fails
+  the check on its own line, and an alias imported in 1 function is
+  resolved there and nowhere else. A write in a form
   outside that list is residual, as the paragraph on that residual
   below states.
 
@@ -298,8 +312,9 @@ Failed, verify(), the literal and producer plumbing behind
 record_lines(), OUTPUT_KINDS, OUTPUT_ROUTES and the route case, and 16
 of the 20 planted routes. The suite went from 5,186 lines to 4,402,
 had 4,713 with emit() and its 2 cases, had 5,265 after the 2nd wide
-review round, had 5,490 after the 3rd, had 5,896 after the 4th, and
-has 6,109 after the 5th. The earlier design also kept a stray print or
+review round, had 5,490 after the 3rd, had 5,896 after the 4th, had
+6,109 after the 5th, and has 6,234 after the 6th. The earlier design
+also kept a stray print or
 a chatty child process out of the log, and gave the sha256 of what a
 failed case wrote; the source-level check now covers a stray print,
 and the rest is part of the residual.
@@ -308,12 +323,14 @@ The residual of the source-level check, in the module docstring: the
 check names each use, resolved through the imports of the suite and
 through builtins within the scope of the use, of a name of the writer
 set outside the exemptions that the check lists, each import of a
-module that the set does not name, a star or a relative import, a call
-of the bare name getattr on a module, sys.modules, __builtins__, an
-unresolved read of a call of the bare name globals, a capture target
-of subprocess rebound by an assignment, a deletion, or a call of the
-bare name setattr or delattr, the __dict__ of a module, and a buffered
-TestResult, so a write added to the suite in any of the listed forms
+module that the set does not name by its full name, a star or a
+relative import, a call of the bare name getattr on a module,
+sys.modules, __builtins__, an unresolved read of a call of the bare
+name globals, a capture target of subprocess rebound by an assignment,
+a deletion, a call of the bare name setattr or delattr, or a call of an
+attribute __setattr__ or __delattr__, the __dict__, __setattr__, or
+__delattr__ of a module, and a buffered TestResult, so a write added
+to the suite in any of the listed forms
 fails it, and the check parses the suite and runs none of what it
 reads. A write in a form outside that list, such as a module reached
 as an attribute of another module, a writer carried as a value in a
@@ -347,9 +364,10 @@ paths that its 4 planted cases exercise.
 Run each table-driven case again 1 time for each distinct text of
 its rows, with candidates() giving the wrong result for that text
 alone, and require the subtest of each row that holds the text to
-fail and every other subtest to pass, so a subtest that checks the
-result for only some of its texts fails the recorder case and
---check.
+fail with an assertion failure, every other subtest to pass, and the
+run to raise no error, so a subtest that checks the result for only
+some of its texts, or that meets a wrong result with an error, fails
+the recorder case and --check.
 
 Retire the case that parsed the 2 lists out of the docstring
 (test_this_docstring_states_each_caught_spelling_and_example): the
@@ -367,7 +385,8 @@ section of the page. Add docs/**/*.md to both path filters of
 Add 2 developer modes, --check and --write, which CI does not run:
 --check also names each GeneratedSection case that does not pass, and
 --write checks both mirrors and their folders before it writes
-either, then writes them
+either, refuses a mirror that is a symbolic link and names it, then
+writes them
 1 after the other, each to a new file in its folder that is renamed
 over it. So an OSError in a write leaves that mirror as it was, and a
 failed write cannot leave the suite source that --write needs empty

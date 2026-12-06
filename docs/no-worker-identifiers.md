@@ -144,17 +144,23 @@ The suite tools/test-no-worker-identifiers.py renders this section from its case
 module docstring and docs/no-worker-identifiers.md each hold the section byte for byte, from its
 start marker to its end marker, and test_each_mirror_holds_the_generated_section fails, naming
 only each file with digests or the category of its error, when either differs or cannot be read.
-Run with --check, the suite reports each such file in the same way, and names each case of
-GeneratedSection that does not hold; run with --write, it reads both, checks that each can be
-read and written, that a new file can be made and renamed in its folder, and that it holds 1
-start marker before 1 end marker, and only then writes the section into each that does not hold
-it already, 1 after the other, the suite source first. Each write puts the new text in a new
-file in the folder of its mirror and then renames that file over the mirror, so an OSError in a
-write leaves that mirror as it was. Such an error does not stop the writes after it: a later
-mirror whose section differs is still written, so the 2 can be left apart. The suite names the
-mirror whose write went wrong by its path, the words write failed, the file is unchanged, and
-the category of its error. Access is read through os.access(), so a write can still go wrong on
-a mirror that it reports as writable. Any other exception in a write, such as a
-KeyboardInterrupt, stops --write where it is raised, with a traceback.
+
+Run with --check, the suite reports each such file in the same way, and it names each case of
+GeneratedSection that does not hold. After a change of a case table or of the text of this
+section, run --write to regenerate both mirrors, and then set SECTION_SHA256 to the sha256 that
+test_the_rule_is_main_but_for_1_sentence_that_makes_the_page_section_part_of_it names for the
+new section.
+
+Run with --write, the suite reads both mirrors and checks that each is not a symbolic link, that
+it can be read and written, that a new file can be made and renamed in its folder, and that it
+holds 1 start marker before 1 end marker. Only then does it write the section into each mirror
+that does not hold it already, 1 after the other, the suite source first. Each write puts the
+new text in a new file in the folder of its mirror and then renames that file over the mirror,
+so an OSError in a write leaves that mirror as it was. Such an error does not stop the writes
+after it: a later mirror whose section differs is still written, so the 2 can be left apart. The
+suite names the mirror whose write went wrong by its path, the words write failed, the file is
+unchanged, and the category of its error. Access is read through os.access(), so a write can
+still go wrong on a mirror that it reports as writable. Any other exception in a write, such as
+a KeyboardInterrupt, stops --write where it is raised, with a traceback.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->

@@ -130,12 +130,13 @@ the summary. Every other line is a line of a message that a planted case compose
 with the line that the case gives, character for character. The source case names each use,
 resolved through the imports of this file and through builtins within the scope of the use, of
 a name of WRITERS outside the exemptions that writers() lists, each import of a module that
-WRITERS does not name, a star or a relative import, a call of the bare name getattr on a module,
-sys.modules, __builtins__, an unresolved read of a call of the bare name globals, a capture
-target of subprocess rebound by an assignment, a deletion, or a call of the bare name setattr or
-delattr, the __dict__ of a module, and a buffered TestResult, so a write added to this file in
-any of the forms that ADDED_PLACES lists fails the source case, which parses this file and runs
-none of what it reads. A write in a form outside that list, such as a module reached as an
+WRITERS does not name by its full name, a star or a relative import, a call of the bare name
+getattr on a module, sys.modules, __builtins__, an unresolved read of a call of the bare name
+globals, a capture target of subprocess rebound by an assignment, a deletion, a call of the bare
+name setattr or delattr, or a call of an attribute __setattr__ or __delattr__, the __dict__,
+__setattr__, or __delattr__ of a module, and a buffered TestResult, so a write added to this
+file in any of the forms that ADDED_PLACES lists fails the source case, which parses this file
+and runs none of what it reads. A write in a form outside that list, such as a module reached as an
 attribute of another module, a writer carried as a value in a variable, a container, or a
 parameter, getattr(), globals(), setattr(), or delattr() reached by another name, such as
 builtins.getattr or an alias, a writer named in the body of a class or of the module before a
@@ -150,11 +151,12 @@ cat-file that fails or that cannot be started, a reply of either that scan() can
 listed entry whose stored blob cannot be read, are failures, never a skip. Each such failure is
 a fixed category with only an exit code, a symbol from a fixed table, a fixed word, or the name
 of a type, never text from the environment: a git ls-files or a git cat-file that fails gives
-its exit code; a git that cannot be started gives the errno name of the error, such as ENOENT,
-or, when the error carries no errno that the errno module names, the name of the type of the
-error; a blob that cannot be read gives missing, when git holds no such object, not a blob, when
-the object is of another type, or unexpected reply, when git cat-file does not answer for that
-object as requested; a listing that tracked_files() cannot read, and any other error that
+its exit code; an OSError that either reader raises, such as 1 from a git that cannot be
+started, gives the errno name of the error, such as ENOENT, or, when the error carries no errno
+that the errno module names, the name of the first type of its method resolution order that
+OS_ERRORS holds; a blob that cannot be read gives missing, when git holds no such object, not a
+blob, when the object is of another type, or unexpected reply, when git cat-file does not answer
+for that object as requested; a listing that tracked_files() cannot read, and any other error that
 tracked_files() or stored_blobs() raises, such as 1 while it parses a reply, gives unexpected
 reply in 1 line that names the step, git ls-files or git cat-file, and holds no text of the
 error; an empty listing gives no detail. Each reader names in its docstring the malformations
@@ -309,18 +311,24 @@ The suite tools/test-no-worker-identifiers.py renders this section from its case
 module docstring and docs/no-worker-identifiers.md each hold the section byte for byte, from its
 start marker to its end marker, and test_each_mirror_holds_the_generated_section fails, naming
 only each file with digests or the category of its error, when either differs or cannot be read.
-Run with --check, the suite reports each such file in the same way, and names each case of
-GeneratedSection that does not hold; run with --write, it reads both, checks that each can be
-read and written, that a new file can be made and renamed in its folder, and that it holds 1
-start marker before 1 end marker, and only then writes the section into each that does not hold
-it already, 1 after the other, the suite source first. Each write puts the new text in a new
-file in the folder of its mirror and then renames that file over the mirror, so an OSError in a
-write leaves that mirror as it was. Such an error does not stop the writes after it: a later
-mirror whose section differs is still written, so the 2 can be left apart. The suite names the
-mirror whose write went wrong by its path, the words write failed, the file is unchanged, and
-the category of its error. Access is read through os.access(), so a write can still go wrong on
-a mirror that it reports as writable. Any other exception in a write, such as a
-KeyboardInterrupt, stops --write where it is raised, with a traceback.
+
+Run with --check, the suite reports each such file in the same way, and it names each case of
+GeneratedSection that does not hold. After a change of a case table or of the text of this
+section, run --write to regenerate both mirrors, and then set SECTION_SHA256 to the sha256 that
+test_the_rule_is_main_but_for_1_sentence_that_makes_the_page_section_part_of_it names for the
+new section.
+
+Run with --write, the suite reads both mirrors and checks that each is not a symbolic link, that
+it can be read and written, that a new file can be made and renamed in its folder, and that it
+holds 1 start marker before 1 end marker. Only then does it write the section into each mirror
+that does not hold it already, 1 after the other, the suite source first. Each write puts the
+new text in a new file in the folder of its mirror and then renames that file over the mirror,
+so an OSError in a write leaves that mirror as it was. Such an error does not stop the writes
+after it: a later mirror whose section differs is still written, so the 2 can be left apart. The
+suite names the mirror whose write went wrong by its path, the words write failed, the file is
+unchanged, and the category of its error. Access is read through os.access(), so a write can
+still go wrong on a mirror that it reports as writable. Any other exception in a write, such as
+a KeyboardInterrupt, stops --write where it is raised, with a traceback.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->
 """
@@ -649,6 +657,7 @@ class Category(enum.Enum):
     MIRROR_STALE = "{}: section sha256 {}, not the generated sha256 {}"
     DOCSTRING_STALE = "the loaded module docstring: section sha256 {}, not the generated sha256 {}"
     WRITE_UNREADABLE = "{}: unreadable: {}, no mirror written"
+    WRITE_SYMLINK = "{}: a symbolic link, no mirror written"
     WRITE_NO_MARKERS = "{}: no single pair of markers, no mirror written"
     WRITE_NOT_WRITABLE = "{}: not writable, no mirror written"
     WRITE_FOLDER_NOT_WRITABLE = "{}: its folder is not writable, no mirror written"
@@ -686,6 +695,7 @@ FIELD_KINDS = {
     Category.MIRROR_STALE: ("fixed", "digest", "digest"),
     Category.DOCSTRING_STALE: ("digest", "digest"),
     Category.WRITE_UNREADABLE: ("fixed", "error"),
+    Category.WRITE_SYMLINK: ("fixed",),
     Category.WRITE_NO_MARKERS: ("fixed",),
     Category.WRITE_NOT_WRITABLE: ("fixed",),
     Category.WRITE_FOLDER_NOT_WRITABLE: ("fixed",),
@@ -1563,7 +1573,7 @@ RULE_MAIN_CHARACTERS = 11579
 # pin was last reviewed. A change of the tables, of claims(), or of render() that changes what the
 # section states, a row or a sentence removed or added among them, fails the rule case until this
 # pin changes with it, so each change of the binding text is an edit of this line.
-SECTION_SHA256 = "901742037caf9209d5a10f242faaa9590114a2cd3ae24a1f17c5aa6b63813801"
+SECTION_SHA256 = "e6628c23e5943467f72ccd5198fe233c215258b865af6775cb00bc8081ac7932"
 # The sentence that replaces main's lines 75 to 143, read with each run of whitespace as 1 space;
 # its link is relative to the folder of the rule.
 RULE_POINTER = ("The generated section of [`" + PAGE + "`](../../../" + PAGE + "), from its start"
@@ -1833,14 +1843,20 @@ def render():
         bullets(pinned(printed("FALSE_FAILURES"))),
         paragraph("The suite " + SUITE + " renders this section from its case tables. Its module"
                   " docstring and " + PAGE + " each hold the section byte for byte, from its start"
-                  " marker to its end marker, " + claim["drift"] + " Run with --check, the suite"
-                  " reports each such file in the same way, and names each case of GeneratedSection"
-                  " that does not hold; run with --write, it reads both, checks that each can be read"
-                  " and written, that a new file can be made and renamed in its folder, and that it"
-                  " holds 1 start marker before 1 end marker, and only then writes the"
-                  " section into each that does not hold it already, 1 after the other, the suite"
-                  " source first. Each write puts the new text in a new file in the folder of its"
-                  " mirror and then renames that file over the mirror, so an OSError in a write leaves"
+                  " marker to its end marker, " + claim["drift"]),
+        paragraph("Run with --check, the suite reports each such file in the same way, and it names"
+                  " each case of GeneratedSection that does not hold. After a change of a case table"
+                  " or of the text of this section, run --write to regenerate both mirrors, and then"
+                  " set SECTION_SHA256 to the sha256 that"
+                  " test_the_rule_is_main_but_for_1_sentence_that_makes_the_page_section_part_of_it"
+                  " names for the new section."),
+        paragraph("Run with --write, the suite reads both mirrors and checks that each is not a"
+                  " symbolic link, that it can be read and written, that a new file can be made and"
+                  " renamed in its folder, and that it holds 1 start marker before 1 end marker. Only"
+                  " then does it write the section into each mirror that does not hold it already, 1"
+                  " after the other, the suite source first. Each write puts the new text in a new"
+                  " file in the folder of its mirror and then renames that file over the mirror, so"
+                  " an OSError in a write leaves"
                   " that mirror as it was. Such an error does not stop the writes after it: a later"
                   " mirror whose section differs is still written, so the 2 can be left apart. The"
                   " suite names the mirror whose write went wrong by its path, the words write failed,"
@@ -1966,24 +1982,28 @@ def replace_file(path, data):
 def write_sections(root):
     """Write render() in place of the generated section of each mirror at root, or write none.
 
-    Every mirror is read, and its section found, before any is written. When a mirror cannot be
-    read, cannot be written, sits in a folder in which a file cannot be made and renamed, or holds
-    no single pair of markers, no mirror is written, and 1 line names each such mirror by its
-    repository-relative path, with the category of its error or a fixed phrase, never its text;
-    else the lines are empty. Access is read through os.access(), so a mirror that it reports as
-    writable can still fail its write, as below. Then each mirror whose section is not
-    render() is written, in the order of MIRRORS, by replace_file(), which writes the new text to
-    a new file in the folder of the mirror and renames it over the mirror. An OSError in a write
-    leaves that mirror as it was, and it does not stop the writes after it, so a later mirror
-    whose section is not render() is still written; 1 line names that mirror by its path, the
-    words write failed, the file is unchanged, and the category of its error. Any other exception
-    is not caught.
+    Every mirror is read, and its section found, before any is written. When a mirror is a
+    symbolic link, whose rename would replace the link and leave the file that it points to as it
+    was, cannot be read, cannot be written, sits in a folder in which a file cannot be made and
+    renamed, or holds no single pair of markers, no mirror is written, and 1 line names each such
+    mirror by its repository-relative path, with the category of its error or a fixed phrase,
+    never its text; else the lines are empty. Access is read through os.access(), so a mirror
+    that it reports as writable can still fail its write, as below. Then each mirror whose
+    section is not render() is written, in the order of MIRRORS, by replace_file(), which writes
+    the new text to a new file in the folder of the mirror and renames it over the mirror. An
+    OSError in a write leaves that mirror as it was, and it does not stop the writes after it, so
+    a later mirror whose section is not render() is still written; 1 line names that mirror by
+    its path, the words write failed, the file is unchanged, and the category of its error. Any
+    other exception is not caught.
     """
     want = render().encode("ascii")
     lines = []
     ready = []
     for rel in MIRRORS:
         path = root / rel
+        if path.is_symlink():
+            lines.append(emit(Category.WRITE_SYMLINK, Digest.fixed(rel)))
+            continue
         try:
             data = path.read_bytes()
         except OSError as error:
@@ -2103,16 +2123,18 @@ def case_class(name):
     return None
 
 
-def run_recorded(name, records):
-    """Run the case name with each module function in records wrapped; True when it passed.
+def recorded_outcome(name, records):
+    """Run the case name with each module function in records wrapped; how it ended.
 
     records maps the name of a module function to record(real, *args), which calls real and
-    records what it observes. A case that is skipped, or that is not a case of this suite, has
-    not passed.
+    records what it observes. The outcome is passed when the case ran 1 time and passed, failed
+    when it ran 1 time and each of its failures is an assertion failure, with no error, and None
+    otherwise: a case that raises any other exception, in a subtest or not, that is skipped, that
+    is marked as an expected failure, or that is not a case of this suite.
     """
     cls = case_class(name)
     if cls is None:
-        return False
+        return None
     module = sys.modules[__name__]
     result = unittest.TestResult()
     with contextlib.ExitStack() as stack:
@@ -2121,7 +2143,15 @@ def run_recorded(name, records):
             stack.enter_context(mock.patch.object(
                 module, target, lambda *args, _real=real, _record=record, **kwargs: _record(_real, *args, **kwargs)))
         cls(name).run(result)
-    return result.testsRun == 1 and not result.skipped and result.wasSuccessful()
+    if (result.testsRun != 1 or result.skipped or result.errors or result.expectedFailures
+            or result.unexpectedSuccesses):
+        return None
+    return "failed" if result.failures else "passed"
+
+
+def run_recorded(name, records):
+    """True when the case name passed, as recorded_outcome() runs it with records."""
+    return recorded_outcome(name, records) == "passed"
 
 
 def not_read_observations():
@@ -2160,12 +2190,15 @@ def not_read_observations():
     return observations
 
 
-def passes_altered(name, wanted):
-    """True when the case name passes while each of its calls of scan() that observes the keys
-    wanted, as not_read_observations() reads a call, and reports no failure, reports 1 failure.
+def fails_altered(name, wanted):
+    """True when the case name fails with an assertion failure, and with no error, while each of
+    its calls of scan() that observes the keys wanted, as not_read_observations() reads a call,
+    and reports no failure, reports 1 failure.
 
     The added failure is the fixed line of an empty listing. So a case that makes the scan of its
-    row but does not check what that scan reports passes, and a case that checks it does not.
+    row but does not check what that scan reports passes and gives False, a case that raises an
+    error other than an assertion failure on that report gives False as well, and a case that
+    asserts what that scan reports gives True.
     """
     reading = []
 
@@ -2183,7 +2216,7 @@ def passes_altered(name, wanted):
         if set(wanted) <= observed_keys(root, read) and result[0] == []:
             return [emit(Category.LS_FILES_EMPTY)], result[1]
         return result
-    return run_recorded(name, {"scan": record, "hits_in": on_hits})
+    return recorded_outcome(name, {"scan": record, "hits_in": on_hits}) == "failed"
 
 
 def false_failure_samples():
@@ -2259,17 +2292,20 @@ def false_failure_reads():
     return reads
 
 
-def passes_inverted(name, row, index):
-    """True when the case name passes while the text at index of the row of FALSE_FAILURES whose
-    position is row, alone, gives the opposite of its kind.
+def fails_inverted(name, row, index):
+    """True when the case name fails with an assertion failure, and with no error, while the text
+    at index of the row of FALSE_FAILURES whose position is row, alone, gives the opposite of its
+    kind.
 
     The case is run with hits_in() and candidates() wrapped. A call of hits_in() that reads bytes
     that hold that text whole, as whole() reads it, gives no hit when the text is DENIED, and 1
     hit when it is ALLOWED and the call gives no hit; and a call of candidates() that reads bytes
     that hold an ALLOWED text whole, and gives no candidate, gives 1 candidate. Every other text
     of the row gives its own kind. So a case that reads that text but does not check the result
-    of that read passes, even when it checks each other text of its row, and a case that checks
-    it does not.
+    of that read passes and gives False, even when it checks each other text of its row; a case
+    that raises an error other than an assertion failure on that result, such as 1 that takes
+    the first hit of the read and discards it, gives False as well; and a case that asserts the
+    result gives True.
     """
     samples = [(sample, kind) for at, number, sample, kind in false_failure_samples() if (at, number) == (row, index)]
 
@@ -2291,15 +2327,16 @@ def passes_inverted(name, row, index):
         if not result and holds(held, "ALLOWED"):
             return [(0, 0, [(0, len(held))])]
         return result
-    return run_recorded(name, {"hits_in": on_hits, "candidates": on_candidates})
+    return recorded_outcome(name, {"hits_in": on_hits, "candidates": on_candidates}) == "failed"
 
 
 class SubtestRecorder(unittest.TestResult):
     """A result that records the values of each subtest that a case runs, and whether it passed.
 
-    read() takes the bytes that the case reads; each subtest is given, in reads, what was read
-    since the subtest before it ended, so the calls of a case before its first subtest count for
-    that subtest.
+    A subtest that raises an error other than an assertion failure is recorded as not passed, as
+    one that fails is, and the error is held in errors, as TestResult holds it. read() takes the
+    bytes that the case reads; each subtest is given, in reads, what was read since the subtest
+    before it ended, so the calls of a case before its first subtest count for that subtest.
     """
 
     def __init__(self):
@@ -2381,7 +2418,7 @@ class PatternSelfCheck(unittest.TestCase):
             with named_subtest(self, part=label(part)):
                 for text, address in texts:
                     self.assertTrue(text.encode("ascii")[text.index("@")] == 0x40, "the 2 values differ")
-                    self.assertTrue(self.texts(text)[-1] == address, "the 2 values differ")
+                    self.assertTrue(self.texts(text)[-1:] == [address], "the 2 values differ")
                     self.assertTrue(self.digests(text) == [sha256_prefix(address.encode("ascii"))], "the 2 values differ")
 
     def test_each_example_of_a_spelling_that_passes_gives_no_candidate(self):
@@ -2756,8 +2793,8 @@ class FixtureRepository(unittest.TestCase):
     def test_a_blob_read_that_fails_names_only_its_exit_code_or_errno_name_or_error_type(self):
         # A git cat-file that fails with a diagnostic that holds an address, and start errors whose
         # text holds it: each failure is the exit code alone, or the errno name, or the name of
-        # the type when the error has no errno, or has 1 that the errno table does not name. The
-        # listing before it runs as usual.
+        # the first type of its method resolution order that OS_ERRORS holds when the error has no
+        # errno, or has 1 that the errno table does not name. The listing before it runs as usual.
         self.add("a.txt", "text\n")
         program = str(self.address_folder() / "no-such-git")
         self.assertTrue((1 << 20) not in errno.errorcode, "the value is held")
@@ -2798,8 +2835,9 @@ class FixtureRepository(unittest.TestCase):
 
     def test_a_git_that_cannot_start_names_only_its_errno_name_or_error_type(self):
         # A real program path that holds an address, then start errors whose text holds it: each
-        # failure is the errno name, or the name of the type when the error has no errno, or has 1
-        # that the errno table does not name.
+        # failure is the errno name, or the name of the first type of its method resolution order
+        # that OS_ERRORS holds when the error has no errno, or has 1 that the errno table does not
+        # name.
         self.add("a.txt", "text\n")
         program = str(self.address_folder() / "no-such-git")
         failures, read = scan(self.root, {}, git=program)
@@ -3538,10 +3576,12 @@ class GeneratedSection(unittest.TestCase):
         through candidates(), so a row with no text, or a row whose subtest reads another row's
         texts, fails. Run again 1 time for each distinct text of the rows, with candidates()
         giving the wrong result for that text alone, the subtest of each row that holds it must
-        fail and every other subtest must pass, so a subtest that reads its texts but checks the
-        result for only some of them fails. Each row of ENCODINGS must give ENCODED_PLAIN back
-        through the decoder that its name names, and through no other, so a row whose name and
-        encoder differ fails. A case that is skipped counts as not run, never as a confirmation.
+        fail with an assertion failure, every other subtest must pass, and the run must raise no
+        error, so a subtest that reads its texts but checks the result for only some of them, or
+        that meets the wrong result with an error, fails. Each row of ENCODINGS must give
+        ENCODED_PLAIN back through the decoder that its name names, and through no other, so a row
+        whose name and encoder differ fails. A case that is skipped counts as not run, never as a
+        confirmation.
         Each case that a row names is a test of this suite. The cases of every class of this suite
         whose name says that a place is not read are exactly the cases that the rows of NOT_READ
         name.
@@ -3583,9 +3623,10 @@ class GeneratedSection(unittest.TestCase):
                 # giving the wrong result for that text alone, no candidate where the label is
                 # DENIED and 1 where it is ALLOWED, and its real result for any other bytes, so
                 # that the checks of the case outside its subtests still hold: the subtest of each
-                # row that holds the text must fail and every other subtest must pass, so a
-                # subtest that reads its texts but checks the result for only some of them fails
-                # this case.
+                # row that holds the text must fail with an assertion failure and every other
+                # subtest must pass, with no error in the run, so a subtest that reads its texts
+                # but checks the result for only some of them, or that meets a wrong result with
+                # an error in place of an assertion failure, fails this case.
                 given = [] if kind == "DENIED" else [(0, 0, [(0, 0)])]
                 texts = [self.row_texts(name, row) for row in TABLES[name]]
                 missed = []
@@ -3594,7 +3635,8 @@ class GeneratedSection(unittest.TestCase):
                     with mock.patch.object(module, "candidates",
                                            lambda data, wrong=wrong: list(given) if bytes(data) == wrong else real(data)):
                         PatternSelfCheck(case).run(inverted)
-                    if inverted.subtests != [((label(row),), wrong not in each) for row, each in zip(rows, texts)]:
+                    if (inverted.subtests != [((label(row),), wrong not in each) for row, each in zip(rows, texts)]
+                            or inverted.errors or inverted.skipped or inverted.testsRun != 1):
                         missed.append(wrong)
                 self.assertTrue(not missed,
                                 "a subtest of the case passes when the scan gives the wrong result for 1 text of its row")
@@ -3765,7 +3807,9 @@ class GeneratedSection(unittest.TestCase):
         here-document of the run value of its step. The page case fails when the section of the
         page is put inside a fence opened before its start marker. The table case fails when the
         case of PASSING_SPELLINGS reads every text of each row but checks the result for its first
-        text only. Each must make its case fail with no error.
+        text only, and when it checks each other text only by unpacking its result into an empty
+        target, which raises an error, not an assertion failure, when the scan gives a candidate.
+        Each must make its case fail with no error.
         """
         module = sys.modules[__name__]
         real = render()
@@ -3805,7 +3849,23 @@ class GeneratedSection(unittest.TestCase):
                         found = [candidates(text.encode("utf-8")) for text in texts]
                         self.assertTrue(found[0] == [], "the 2 values differ")
 
-        link = "test_the_link_check_workflow_runs_on_a_change_to_the_page_or_the_rule"
+        class FirstTextOrError(PatternSelfCheck):
+            """PatternSelfCheck with a case of PASSING_SPELLINGS that checks the result for the first
+            text of each row by an assertion and for each other text only by unpacking it into an
+            empty target, which raises ValueError, an error and no assertion failure, for a
+            candidate."""
+
+            def test_each_example_of_a_spelling_that_passes_gives_no_candidate(self):
+                self.assertTrue(len(hits_in(caught(EXAMPLE_LOCAL, self.PLACEHOLDER_DOMAIN).encode("ascii"))) == 1,
+                                "the 2 values differ")
+                for form, texts in PASSING_SPELLINGS:
+                    with named_subtest(self, form=label(form)):
+                        found = [candidates(text.encode("utf-8")) for text in texts]
+                        self.assertTrue(found[0] == [], "the 2 values differ")
+                        for rest in found[1:]:
+                            [] = rest
+
+        link ="test_the_link_check_workflow_runs_on_a_change_to_the_page_or_the_rule"
         changes = (
             ("caught part removed", rule_case, {"CAUGHT_PARTS": caught_parts,
                                                 "TABLES": dict(TABLES, CAUGHT_PARTS=caught_parts),
@@ -3840,6 +3900,9 @@ class GeneratedSection(unittest.TestCase):
                 GENERATED_START, "```\n\n" + GENERATED_START, 1).replace(GENERATED_END, GENERATED_END + "\n\n```", 1)}),
             ("assertion dropped within a row", "test_each_table_row_is_a_subtest_or_names_a_case_and_each_table_has_a_label",
              {"PatternSelfCheck": FirstTextOnly}, {}),
+            ("error in place of an assertion within a row",
+             "test_each_table_row_is_a_subtest_or_names_a_case_and_each_table_has_a_label",
+             {"PatternSelfCheck": FirstTextOrError}, {}),
         )
         for key, case, change, files in changes:
             with named_subtest(self, change=key):
@@ -3862,10 +3925,11 @@ class GeneratedSection(unittest.TestCase):
         row for that case: for every key but the object that a submodule entry names, an address
         in the place of its row, or what the scan read there. Each part of the place of a row, the
         clauses after its first comma included, is a key that a case of the row gives, so a place
-        that states what no fixture or read gives fails. Each case must also fail when each call of
-        scan() of it that gives those keys and reports no failure reports 1, as passes_altered()
-        runs it, so a case that makes the scan of its row but does not check what that scan
-        reports fails. A red run names the row by its number.
+        that states what no fixture or read gives fails. Each case must also fail with an assertion
+        failure, and with no error, when each call of scan() of it that gives those keys and
+        reports no failure reports 1, as fails_altered() runs it, so a case that makes the scan of
+        its row but does not check what that scan reports, or that meets the report with an error
+        in place of an assertion failure, fails. A red run names the row by its number.
         """
         observations = not_read_observations()
         for number, (place, cases, keys, parts) in enumerate(NOT_READ, 1):
@@ -3876,8 +3940,8 @@ class GeneratedSection(unittest.TestCase):
             for name, observed in ((name, observed) for at, name, observed, _ in observations if at == place):
                 with named_subtest(self, table="NOT_READ", row=number, case=label(name)):
                     self.assertTrue(observed, "the case does not observe what its keys in the row give")
-                    self.assertTrue(not passes_altered(name, keys[cases.index(name)]),
-                                    "the case passes while the scan of its row reports a failure")
+                    self.assertTrue(fails_altered(name, keys[cases.index(name)]),
+                                    "the case does not fail an assertion while the scan of its row reports a failure")
 
     def test_each_row_that_names_cases_is_what_those_cases_observe(self):
         """Each case that a row of FALSE_FAILURES names observes what its row states.
@@ -3893,13 +3957,14 @@ class GeneratedSection(unittest.TestCase):
         that it shows, each part is held whole by a text of the clause, and a case of its row reads
         each part whole; a row of any other table and a claim publish none. A text or an example is
         read, or held, whole only as whole() reads it, never inside a longer run. Each case of a
-        row must also not pass when any 1 text of its row that it reads with its kind gives, alone,
-        the opposite of its kind, as passes_inverted() runs it, so a case that reads a text of its
-        row but checks no result of that read fails here, even when it checks every other text of
-        the row. So a row that names a case that tests something else, or that does not check
-        what it reads, a published example that no text of its clause holds whole
-        or that no case of its row reads whole, such as 1 that its case reads only inside a longer
-        tag, or a clause that states a kind that the scan does not give, fails. Each kind must be
+        row must also fail with an assertion failure, and with no error, when any 1 text of its
+        row that it reads with its kind gives, alone, the opposite of its kind, as fails_inverted()
+        runs it, so a case that reads a text of its row but checks no result of that read, or that
+        meets that result with an error in place of an assertion failure, fails here, even when it
+        checks every other text of the row. So a row that names a case that tests something else,
+        or that does not check what it reads, a published example that no text of its clause holds
+        whole or that no case of its row reads whole, such as 1 that its case reads only inside a
+        longer tag, or a clause that states a kind that the scan does not give, fails. Each kind must be
         1 of KINDS, and a red run names the row and the clause by number only.
         """
         self.assertTrue(LABELS["NOT_READ"][0] == "ALLOWED", "the label of NOT_READ is not ALLOWED")
@@ -3945,8 +4010,9 @@ class GeneratedSection(unittest.TestCase):
                                     "the case reads no text of its row that only the cases of the row read")
                     for at, index in sorted(reads.get(name, set()) & mine):
                         with named_subtest(self, table="FALSE_FAILURES", row=row + 1, case=label(name), text=index + 1):
-                            self.assertTrue(not passes_inverted(name, at, index),
-                                            "the case passes while this text of its row gives the opposite of its kind")
+                            self.assertTrue(fails_inverted(name, at, index),
+                                            "the case does not fail an assertion while this text of its row gives the "
+                                            "opposite of its kind")
 
     def test_each_verdict_of_the_section_is_a_claim_whose_kind_the_scan_gives(self):
         """Every text of the section that states a verdict states the kind that the scan gives.
@@ -4052,8 +4118,10 @@ class GeneratedSection(unittest.TestCase):
     def test_write_sections_checks_every_mirror_before_it_writes_any(self):
         """write_sections() writes no mirror while any mirror cannot be read or holds no section.
 
-        A mirror with no markers, and a mirror that is missing, each leave the other mirror stale
-        and give 1 line that names only the path and a fixed phrase or category. With both mirrors
+        A mirror with no markers, a mirror that is a symbolic link to a stale page, and a mirror
+        that is missing, each leave the other mirror stale and give 1 line that names only the
+        path and a fixed phrase or category; the link stays a link, and the file that it points
+        to keeps its bytes. With both mirrors
         stale and readable, both are rewritten and drift() then reports none. With both stale
         again and the write of the suite source stopped by ENOSPC after its new text is written to
         the new file, the 1 line names the suite source with write failed, the file is unchanged,
@@ -4074,6 +4142,16 @@ class GeneratedSection(unittest.TestCase):
             self.assertTrue((root / SUITE).read_bytes() == (b"head\n" + stale + b"\ntail\n"), "the 2 values differ")
             self.assertTrue((root / PAGE).read_bytes() == b"no markers\n", "the 2 values differ")
             (root / PAGE).unlink()
+            backing = root / "backing.md"
+            backing.write_bytes(b"page\n" + stale + b"\n")
+            (root / PAGE).symlink_to(backing)
+            self.assertTrue(write_sections(root) == [PAGE + ": a symbolic link, no mirror written"],
+                            "the 2 values differ")
+            self.assertTrue((root / PAGE).is_symlink() and backing.read_bytes() == (b"page\n" + stale + b"\n"),
+                            "the link of the page or the file that it points to was written")
+            self.assertTrue((root / SUITE).read_bytes() == (b"head\n" + stale + b"\ntail\n"), "the 2 values differ")
+            (root / PAGE).unlink()
+            backing.unlink()
             self.assertTrue(write_sections(root) == [PAGE + ": unreadable: ENOENT, no mirror written"],
                             "the 2 values differ")
             self.assertTrue((root / SUITE).read_bytes() == (b"head\n" + stale + b"\ntail\n"), "the 2 values differ")
@@ -4333,10 +4411,12 @@ class GeneratedSection(unittest.TestCase):
 
         The case of the first row, of PatternSelfCheck, and the case of the second row, of
         FixtureRepository, are each replaced by a mutant that makes every read and every scan of
-        the case, with the same texts and fixtures, and asserts nothing. Each mutant passes and
-        still reads each text of its row that only the cases of the row read, so only the check
-        that the case does not pass with each text of its row inverted can stop it; the parity
-        case must fail on each, with no error.
+        the case, with the same texts and fixtures, and asserts nothing. The case of the first row
+        is also replaced by a mutant that takes the first hit of its read and discards it, so it
+        raises StopIteration, an error and no assertion failure, when that read gives no hit. Each
+        mutant passes and still reads each text of its row that only the cases of the row read, so
+        only the check that the case fails with an assertion failure, and with no error, while each
+        text of its row is inverted can stop it; the parity case must fail on each, with no error.
         """
         parity = "test_each_row_that_names_cases_is_what_those_cases_observe"
 
@@ -4345,15 +4425,21 @@ class GeneratedSection(unittest.TestCase):
             case.texts("contact " + address + " today")
             hits_in(("x\n" + "by " + address + "\n").encode("ascii"))
 
+        def first_hit_discarded(case):
+            address = caught("worker-label-example", case.PLACEHOLDER_DOMAIN)
+            case.texts("contact " + address + " today")
+            next(iter(hits_in(("x\n" + "by " + address + "\n").encode("ascii"))))
+
         def allowlisted(case):
             line = "url https://" + caught("user", "project" + "." + "ai") + "/reviewed"
             hits_in(line.encode("ascii"))
             case.add("t.py", line + "\n")
             scan(case.root, {"t.py": (line,)})
             scan(case.root, {"t.py": (line + " moved",)})
-        for cls, row, mutant in ((PatternSelfCheck, 0, third_party), (FixtureRepository, 1, allowlisted)):
+        for cls, row, mutant in ((PatternSelfCheck, 0, third_party), (FixtureRepository, 1, allowlisted),
+                                 (PatternSelfCheck, 0, first_hit_discarded)):
             name = FALSE_FAILURES[row][1][0]
-            with named_subtest(self, row=row + 1):
+            with named_subtest(self, row=row + 1, mutant=mutant.__name__):
                 mutated = unittest.TestResult()
                 with mock.patch.object(cls, name, mutant):
                     cls(name).run(mutated)
@@ -4396,9 +4482,11 @@ class GeneratedSection(unittest.TestCase):
 
         The case of the untracked file is replaced by a mutant that builds the same fixture and
         makes the same 2 scans, before and after the file is added, and checks neither result.
-        The mutant passes and its first scan still gives the key of its row with no failure, so
-        only the scan that reports a failure in place of none can stop it; the place case must
-        fail, with no error.
+        It is also replaced by a mutant that makes the same scans and raises RuntimeError, an
+        error and no assertion failure, when its first scan reports a failure. Each mutant passes
+        and its first scan still gives the key of its row with no failure, so only the check that
+        the case fails with an assertion failure, and with no error, when that scan reports a
+        failure in place of none can stop it; the place case must fail on each, with no error.
         """
         place_case = "test_each_place_of_not_read_is_what_its_cases_observe"
         name = NOT_READ[0][1][0]
@@ -4410,14 +4498,25 @@ class GeneratedSection(unittest.TestCase):
             scan(case.root, {})
             case.git("add", "--", "untracked.txt")
             scan(case.root, {})
-        mutated = unittest.TestResult()
-        with mock.patch.object(FixtureRepository, name, unchecked):
-            FixtureRepository(name).run(mutated)
-            result = unittest.TestResult()
-            GeneratedSection(place_case).run(result)
-        self.assertTrue(mutated.wasSuccessful() and mutated.testsRun == 1, "the mutant does not pass")
-        self.assertTrue(result.testsRun == 1 and result.failures and not result.errors,
-                        "a case that does not check its scan gives no failure of the place case")
+
+        def raising(case):
+            line, _ = case.address_line()
+            case.add("tracked.txt", "text\n")
+            (case.root / "untracked.txt").write_bytes(line)
+            if scan(case.root, {})[0]:
+                raise RuntimeError("an incidental error")
+            case.git("add", "--", "untracked.txt")
+            scan(case.root, {})
+        for mutant in (unchecked, raising):
+            with named_subtest(self, mutant=mutant.__name__):
+                mutated = unittest.TestResult()
+                with mock.patch.object(FixtureRepository, name, mutant):
+                    FixtureRepository(name).run(mutated)
+                    result = unittest.TestResult()
+                    GeneratedSection(place_case).run(result)
+                self.assertTrue(mutated.wasSuccessful() and mutated.testsRun == 1, "the mutant does not pass")
+                self.assertTrue(result.testsRun == 1 and result.failures and not result.errors,
+                                "a case that does not check its scan gives no failure of the place case")
 
     def test_the_page_renders_its_section_as_markdown_prose(self):
         """Markdown renders the generated section of the page as prose and lists, not as code or a comment.
@@ -4981,11 +5080,13 @@ def writers(source):
     """(line number, what) for each place of the Python source text, in 1 of the forms below,
     through which it could write to standard output or standard error other than through emit().
 
-    Each name is resolved within the scope of its use, through the bindings that it reads: the
-    imports of that scope, of each function that encloses it, and of the module, and then
-    builtins, where a name that the scope or an enclosing scope binds otherwise, by an
+    Each name is resolved within the scope of its use, through the nearest scope that binds it:
+    that scope, each function that encloses it, and the module, in that order, and then
+    builtins. A name resolves to the imports that bind it in that nearest scope, even where that
+    scope also binds it otherwise, so import os and a later os = None in 1 function leave os.write
+    in it resolved to os.write; a name that the nearest scope binds only otherwise, by an
     assignment, a parameter, a definition, an except clause, or a pattern of match, resolves to
-    nothing, and the body of a class is not seen from a function in it. A binding in a scope that
+    nothing; and the body of a class is not seen from a function in it. A binding in a scope that
     declares its name global is a binding of the module, and 1 in a scope that declares its name
     nonlocal is a binding of the nearest enclosing function that binds that name. import a.b
     binds a, import a as b binds b to a, and from a import n as m binds m to a.n, so an alias and
@@ -5000,9 +5101,10 @@ def writers(source):
     - a name or an attribute that resolves to a name of WRITER_NAMES, such as print,
       builtins.print, write after from os import write, o.write after import os as o,
       sys.__stderr__, or os.fdopen;
-    - a name that resolves into a module that WRITERS does not name, such as traceback.print_exc
-      or pprint.pprint, and an import of such a module, such as logging or warnings, or of a name
-      of WRITER_NAMES;
+    - a name that resolves into a package in which no module of WRITERS lies, such as
+      traceback.print_exc or pprint.pprint; an import of a module that WRITERS does not name by
+      its full name, such as logging, warnings, or unittest.runner, though WRITERS names
+      unittest; and an import of a name of WRITER_NAMES;
     - a star import or a relative import, whose names cannot be resolved;
     - a call of the bare name getattr, which resolves to builtins.getattr, whose first argument
       resolves to a module, such as getattr(sys, 'stderr');
@@ -5015,15 +5117,19 @@ def writers(source):
       subprocess.DEVNULL, or subprocess.STDOUT, the capture targets below, and a call of the bare
       name setattr or delattr, which resolves to builtins.setattr or builtins.delattr, whose first
       argument resolves to subprocess and whose second is not a string literal that names no
-      capture target, such as setattr(subprocess, 'PIPE', 1) or delattr(subprocess, 'PIPE');
-    - the attribute __dict__ of a name that resolves to a module, such as sys.__dict__['stderr'];
+      capture target, such as setattr(subprocess, 'PIPE', 1) or delattr(subprocess, 'PIPE'), and
+      a call of the attribute __setattr__ or __delattr__ of any name whose first argument and
+      second argument are read in the same way, such as object.__setattr__(subprocess, 'PIPE', 1);
+    - the attribute __dict__, __setattr__, or __delattr__ of a name that resolves to a module,
+      such as sys.__dict__['stderr'] or subprocess.__setattr__('PIPE', 1);
     - a TestResult whose buffer is set, by the keyword buffer or by an assignment to an attribute
       buffer.
 
     So getattr(), globals(), setattr(), and delattr() reached by another name, such as
     builtins.getattr, an alias that from builtins import getattr as g binds, or builtins.globals,
-    are not places, nor is the __dict__ of a module reached other than as that attribute of a name
-    that resolves to the module, such as through object.__getattribute__().
+    are not places, nor are the __dict__, __setattr__, and __delattr__ of a module reached other
+    than as that attribute of a name that resolves to the module, such as through
+    object.__getattribute__().
 
     Not places: print in the body of emit(); a call of subprocess that captures both streams, by
     capture_output=True or by stdout set to subprocess.PIPE or subprocess.DEVNULL and stderr set
@@ -5101,7 +5207,7 @@ def writers(source):
         scope = scope_of[id(node)]
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name.split(".")[0] not in KNOWN_MODULES:
+                if alias.name not in WRITERS:
                     found.append((node.lineno, "import of " + alias.name))
                 bindings.append((alias.asname or alias.name.split(".")[0], scope,
                                  alias.name if alias.asname else alias.name.split(".")[0]))
@@ -5110,7 +5216,7 @@ def writers(source):
             if node.level:
                 found.append((node.lineno, "a relative import"))
                 continue
-            if module.split(".")[0] not in KNOWN_MODULES:
+            if module not in WRITERS:
                 found.append((node.lineno, "import of " + module))
             for alias in node.names:
                 if alias.name == "*":
@@ -5249,10 +5355,16 @@ def writers(source):
                          and "subprocess." + node.args[1].value not in CAPTURES["stderr"]):
             found.append((node.lineno, "a rebound capture target"))
             continue
-        if isinstance(node, ast.Attribute) and node.attr == "__dict__":
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
+                and node.func.attr in ("__setattr__", "__delattr__") and len(node.args) >= 2 \
+                and "subprocess" in resolve(node.args[0]) \
+                and not (isinstance(node.args[1], ast.Constant) and type(node.args[1].value) is str
+                         and "subprocess." + node.args[1].value not in CAPTURES["stderr"]):
+            found.append((node.lineno, "a rebound capture target"))
+        if isinstance(node, ast.Attribute) and node.attr in ("__dict__", "__setattr__", "__delattr__"):
             for target in sorted(resolve(node.value)):
                 if target in modules or target.split(".")[0] not in KNOWN_MODULES | {"builtins"}:
-                    found.append((node.lineno, "__dict__ of " + target))
+                    found.append((node.lineno, node.attr + " of " + target))
             continue
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr" \
                 and "builtins.getattr" in resolve(node.func) and node.args:
@@ -5606,6 +5718,12 @@ class RedRunOutput(unittest.TestCase):
         ("a name of subprocess set by setattr through a text that is not a literal", (),
          "setattr(subprocess, 'PI' + 'PE', 1)", "a rebound capture target"),
         ("the __dict__ of a module", (), "sys.__dict__['stderr'].write('x')", "__dict__ of sys"),
+        ("the __setattr__ of a module", (), "subprocess.__setattr__('PIPE', 1)", "__setattr__ of subprocess"),
+        ("the __delattr__ of a module", (), "subprocess.__delattr__('STDOUT')", "__delattr__ of subprocess"),
+        ("a capture target rebound by __setattr__ of object", (), "object.__setattr__(subprocess, 'PIPE', 1)",
+         "a rebound capture target"),
+        ("a capture target deleted by __delattr__ of object", (), "object.__delattr__(subprocess, 'DEVNULL')",
+         "a rebound capture target"),
         ("an alias of a process call bound under global", ("global run",),
          "run = subprocess.run; run(['true'], capture_output=True)", "subprocess.run"),
         ("an alias of a process call bound under nonlocal", ("run = None", "def inner():", "    nonlocal run"),
@@ -5633,6 +5751,10 @@ class RedRunOutput(unittest.TestCase):
         ("a star import", (), "from os import *", "a star import"),
         ("a relative import", (), "from . import x", "a relative import"),
         ("an import of a module that the table does not name", (), "import shutil", "import of shutil"),
+        ("an import of a submodule that the table does not name", (), "import unittest.runner",
+         "import of unittest.runner"),
+        ("a name imported from a submodule that the table does not name", (),
+         "from unittest.runner import TextTestRunner", "import of unittest.runner"),
     )
 
     def test_no_listed_writer_form_is_outside_emit_and_each_failure_message_is_fixed_or_composed(self):
@@ -5720,6 +5842,8 @@ class RedRunOutput(unittest.TestCase):
                              "run = subprocess.run; run(['true'], capture_output=True)"),
                             ("a name of subprocess that is no capture target set by setattr",
                              "setattr(subprocess, 'name', 1)"),
+                            ("a name of subprocess that is no capture target set by __setattr__ of object",
+                             "object.__setattr__(subprocess, 'name', 1)"),
                             ("a text runner given its stream", "unittest.TextTestRunner(stream=io.StringIO())")):
             with named_subtest(self, kept=name):
                 self.assertTrue(writers(base + "\n\ndef added():\n    " + place + "\n") == [],
@@ -6082,9 +6206,10 @@ def main(argv):
     line with the category of its error for each mirror that cannot be read, and 1 line, by name
     only, for each case of GeneratedSection that does not pass, the drift case included, so a
     table or a claim whose kind the scan does not give, and a module docstring that Python loads
-    without the section, fail it as the drift does. --write checks that each mirror can be read
-    and written, that a new file can be made and renamed in its folder, and that it holds 1 pair
-    of markers, and only then writes render() into each that does not hold it already, 1 after
+    without the section, fail it as the drift does. --write checks that each mirror is not a
+    symbolic link, that it can be read and written, that a new file can be made and renamed in its
+    folder, and that it holds 1 pair of markers, and only then writes render() into each that
+    does not hold it already, 1 after
     the other; otherwise it writes none and prints 1 line for each mirror that it cannot use,
     naming its path and the category of its error or a fixed phrase. Each write goes to a new
     file that is renamed over its mirror, so an OSError in a write leaves that mirror as it was.
