@@ -74,5 +74,6 @@ environment text holds.
 
 The generated section of
 [`docs/no-worker-identifiers.md`](../../../docs/no-worker-identifiers.md), from its start
-marker to its end marker, states the spellings that the scan catches, the residual, and the
-accepted false failures, and it is part of this rule and binds as this rule does.
+marker to its end marker, states the spellings that the scan catches, the residual, the
+accepted false failures, and the category that names an error that a reader of git raises, and
+it is part of this rule and binds as this rule does.

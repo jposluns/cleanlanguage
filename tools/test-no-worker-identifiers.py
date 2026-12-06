@@ -154,10 +154,10 @@ a fixed category with only an exit code, a symbol from a fixed table, a fixed wo
 of a type, never text from the environment: a git ls-files or a git cat-file that fails gives
 its exit code; an OSError that either reader raises, such as 1 from a git that cannot be
 started, gives the errno name of the error, such as ENOENT, or, when the error carries no errno
-that the errno module names, the name of the first type of its method resolution order that
-OS_ERRORS holds, such as ConnectionError for a subclass of ConnectionError that another module
-defines, and never the name of a type that another module defines, which is what the generated
-section states as the type of the error that the rule names; a blob that cannot be read gives
+that the errno module names, the name of its own type, as on main, such as ReaderError for a
+subclass of ConnectionError of that name that another module defines, or, only when that name is
+no ASCII identifier, the name of the first type of its method resolution order that OS_ERRORS
+holds, as the generated section states; a blob that cannot be read gives
 missing, when git holds no such object, not a
 blob, when the object is of another type, or unexpected reply, when git cat-file does not answer
 for that object as requested; a listing that tracked_files() cannot read, and any other error that
@@ -288,12 +288,14 @@ that its environment gives it, so a checkout path or a temporary folder path tha
 address reaches the CI log.
 
 The category of an error is its errno name, such as ENOENT, or, when the error carries no errno
-that the errno module names, the name of the first type of its method resolution order that is
-OSError or 1 of the 15 subclasses of OSError that builtins defines, such as ConnectionError for
-a subclass of ConnectionError that another module defines, and never the name of a type that
-another module defines. So, for an OSError that a reader of Git raises, git ls-files or git
-cat-file, the type of the error that the rule names is that first type, not always the type of
-which the error is an instance.
+that the errno module names, the name of the type of which the error is an instance, as on main,
+such as ReaderError for a subclass of ConnectionError of that name that another module defines.
+A type name can be set to any text, so only when that name is not an ASCII identifier, such as 1
+set by assignment, which can hold an address, or 1 with a letter outside ASCII, is the category
+instead the name of the first type of its method resolution order that is OSError or 1 of the 15
+subclasses of OSError that builtins defines. So, for an OSError that a reader of Git raises, git
+ls-files or git cat-file, the type of the error that the rule names is the type of which the
+error is an instance, and no failure line holds a type name that is not an ASCII identifier.
 
 A label that leaked into the history of an older pull request and was removed later is held for
 the maintainer and is out of scope for the rule's enforcement.
@@ -501,8 +503,11 @@ def hits_in(data):
     return found
 
 
-# OSError and the subclasses of it that builtins defines, the types whose names error_category()
-# gives. An alias, such as IOError, is the same type.
+# An ASCII identifier, the text of an error field.
+IDENTIFIER = "[A-Za-z_][A-Za-z0-9_]*"
+# OSError and the subclasses of it that builtins defines, the types 1 of whose names
+# error_category() gives for an error whose own type has a name that is no ASCII identifier. An
+# alias, such as IOError, is the same type.
 OS_ERRORS = (OSError, BlockingIOError, ChildProcessError, ConnectionError, BrokenPipeError,
              ConnectionAbortedError, ConnectionRefusedError, ConnectionResetError, FileExistsError,
              FileNotFoundError, InterruptedError, IsADirectoryError, NotADirectoryError, PermissionError,
@@ -510,17 +515,24 @@ OS_ERRORS = (OSError, BlockingIOError, ChildProcessError, ConnectionError, Broke
 
 
 def error_category(error):
-    """The fixed category of the OSError error: its errno name, or the name of a type of OS_ERRORS.
+    """The fixed category of the OSError error: its errno name, or the name of its type, as on main.
 
     The errno name, such as ENOENT, comes from the fixed table of the errno module; an error whose
-    errno that table does not name gives the name of the first type of its method resolution
-    order that OS_ERRORS holds, such as OSError for a subclass that another module defines,
-    whatever name that subclass has. Neither holds text from the environment, so no message,
-    path, or error text of the system that the error carries is used, and the category is 1 of a
-    closed set of names, which FIELD_PATTERNS["error"] lists.
+    errno that table does not name gives the name of its own type, as main does, such as
+    ReaderError for a subclass of ConnectionError of that name that another module defines. A
+    type name can be set to any text, so a name that is not an ASCII identifier, such as 1 set by
+    assignment, which can hold an at sign, or 1 with a letter outside ASCII, gives the name of
+    the first type of the method resolution order of the error that OS_ERRORS holds instead. No
+    message, path, or error text of the system that the error carries is used, and the category
+    is an ASCII identifier, which FIELD_PATTERNS["error"] reads, so it holds no at sign and no hit.
     """
     name = errno.errorcode.get(error.errno) if isinstance(error.errno, int) else None
-    return name or next(kind.__name__ for kind in type(error).__mro__ if kind in OS_ERRORS)
+    if name:
+        return name
+    own = type(error).__name__
+    if type(own) is str and re.fullmatch(IDENTIFIER, own):
+        return own
+    return next(kind.__name__ for kind in type(error).__mro__ if kind in OS_ERRORS)
 
 
 def tracked_files(root, git=GIT):
@@ -824,8 +836,9 @@ class Digest:
 
 
 # While scan() or tree_report() runs, the last dictionary maps each path whose field remade() has
-# made in that call to the text that path_label() gave for it then, so the name of a path is read
-# by hits_in() and escaped 1 time in each call, not 1 time for each line that names it. Each call
+# made in that call to the text that path_label() gave for it then, so path_label() renders each
+# path 1 time in each call, not 1 time for each line that names it; hits_in() still reads the name
+# of a path where the scan finds hits and where Digest.path() checks them. Each call
 # starts with an empty dictionary, so it reads hits_in() and printable_path() as they stand when
 # it starts, and the dictionary is dropped when the call ends.
 PATH_TEXTS = []
@@ -968,16 +981,15 @@ def emit(category, *fields, show=False):
 # The text that a field of each kind may hold, as a regular expression of a whole field: the texts
 # that the constructors of that kind give and no other. A digest is what of(), hex(), and sha256()
 # give; a number is an int as str() writes it, so -0, 01, and +1 are not numbers, and number_text()
-# also bounds its digits by the limit that str() applies; an error is an errno name of the errno
-# module or the name of a type of OS_ERRORS. A path is any text here and is read by path_text(),
+# also bounds its digits by the limit that str() applies; an error is an ASCII identifier, as
+# error_category() gives it. A path is any text here and is read by path_text(),
 # since a regular expression cannot read printable_path() or hits_in().
 # The pattern of a fixed field is set after GeneratedSection, from the names that Digest.fixed()
 # takes.
 FIELD_PATTERNS = {
     "digest": "(?:[0-9a-f]{" + str(DIGEST_DIGITS) + "}|[0-9a-f]{64}|none)",
     "number": "(?:0|-?[1-9][0-9]*)",
-    "error": "(?:" + "|".join(re.escape(name) for name in sorted(
-        set(errno.errorcode.values()) | {kind.__name__ for kind in OS_ERRORS}, key=len, reverse=True)) + ")",
+    "error": IDENTIFIER,
     "path": ".+",
     "fixed": None,
 }
@@ -1057,7 +1069,7 @@ def composed(line, categories=tuple(Category)):
     The grammar of each category is its template, with each place a field of the kind that
     FIELD_KINDS names, as field_text() reads it: a digest of 16 or 64 lowercase hexadecimal digits
     or the word none; a number as str() writes an int, as number_text() reads it; an errno name or
-    the name of a type of OS_ERRORS; the path of a mirror or the name of a case of
+    an ASCII identifier, as error_category() gives it; the path of a mirror or the name of a case of
     GeneratedSection, as Digest.fixed() takes them; or a path that path_text() reads. Each way of
     splitting the line into the fixed parts of the template and its fields is tried, so a field
     that holds the text of a fixed part is read as well. So a raw path with a character that is
@@ -1619,13 +1631,13 @@ RULE_MAIN_CHARACTERS = 11579
 # pin was last reviewed. A change of the tables, of claims(), or of render() that changes what the
 # section states, a row or a sentence removed or added among them, fails the rule case until this
 # pin changes with it, so each change of the binding text is an edit of this line.
-SECTION_SHA256 = "0d331ba71db4ecb2940c0d526bb9e8fface0c1e54d9f33accf4527e87e500a0a"
+SECTION_SHA256 = "3f3d6368bf92f70c09d6f1ec789922c562ccc11b59b4201b0114984fd2dd26c9"
 # The sentence that replaces main's lines 75 to 143, read with each run of whitespace as 1 space;
 # its link is relative to the folder of the rule.
 RULE_POINTER = ("The generated section of [`" + PAGE + "`](../../../" + PAGE + "), from its start"
                 " marker to its end marker, states the spellings that the scan catches, the residual,"
-                " and the accepted false failures, and it is part of this rule and binds as this rule"
-                " does.")
+                " the accepted false failures, and the category that names an error that a reader of"
+                " git raises, and it is part of this rule and binds as this rule does.")
 # Each clause, of the rule or of the generated section, that names a maintainer decision, read
 # with each run of whitespace as 1 space, from the end of the clause before it up to a full stop,
 # a semicolon, or a colon, with a leading bullet dash and the cases in brackets after a row left
@@ -1883,13 +1895,17 @@ def render():
                   " any text that the run reads or that its environment gives it, so a checkout path"
                   " or a temporary folder path that holds an address reaches the CI log."),
         paragraph("The category of an error is its errno name, such as ENOENT, or, when the error"
-                  " carries no errno that the errno module names, the name of the first type of its"
-                  " method resolution order that is OSError or 1 of the {} subclasses of OSError that"
-                  " builtins defines, such as ConnectionError for a subclass of ConnectionError that"
-                  " another module defines, and never the name of a type that another module defines."
-                  " So, for an OSError that a reader of Git raises, git ls-files or git cat-file, the"
-                  " type of the error that the rule names is that first type, not always the type of"
-                  " which the error is an instance.".format(len(OS_ERRORS) - 1)),
+                  " carries no errno that the errno module names, the name of the type of which the"
+                  " error is an instance, as on main, such as ReaderError for a subclass of"
+                  " ConnectionError of that name that another module defines. A type name can be set"
+                  " to any text, so only when that name is not an ASCII identifier, such as 1 set by"
+                  " assignment, which can hold an address, or 1 with a letter outside ASCII, is the"
+                  " category instead the name of the first type of its method resolution order that"
+                  " is OSError or 1 of the {} subclasses of OSError that builtins defines. So, for an"
+                  " OSError that a reader of Git raises, git ls-files or git cat-file, the type of the"
+                  " error that the rule names is the type of which the error is an instance, and no"
+                  " failure line holds a type"
+                  " name that is not an ASCII identifier.".format(len(OS_ERRORS) - 1)),
         paragraph("A label that leaked into the history of an older pull request and was removed later"
                   " is held for the maintainer and is out of scope for the rule's enforcement."),
         paragraph("Accepted false failures, each pinned by the case or cases named in brackets after"
@@ -2864,10 +2880,10 @@ class FixtureRepository(unittest.TestCase):
 
     def test_a_blob_read_that_fails_names_only_its_exit_code_or_errno_name_or_error_type(self):
         # A git cat-file that fails with a diagnostic that holds an address, and start errors whose
-        # text holds it: each failure is the exit code alone, or the errno name, or the name of
-        # the first type of its method resolution order that OS_ERRORS holds when the error has no
-        # errno, or has 1 that the errno table does not name, so 2 subclasses of ConnectionError
-        # that this case defines are named ConnectionError, not by the names of their own types.
+        # text holds it: each failure is the exit code alone, or the errno name, or, when the error
+        # has no errno, or has 1 that the errno table does not name, the name of its own type, as
+        # on main, so 2 subclasses of ConnectionError that this case defines are named by their
+        # own names, and 1 whose name is no ASCII identifier is named ConnectionError.
         # The listing before it runs as usual.
         self.add("a.txt", "text\n")
         program = str(self.address_folder() / "no-such-git")
@@ -2888,27 +2904,34 @@ class FixtureRepository(unittest.TestCase):
                 with mock.patch.object(subprocess, "run", side_effect=blob_read_fails):
                     failures, read = scan(self.root, {})
                 self.assertTrue((failures, read) == (["git cat-file failed: " + text], 0), "the 2 values differ")
-        for error in self.subclass_errors(program):
-            with named_subtest(self, subclass=type(error).__name__):
+        for label, error, name in self.subclass_errors(program):
+            with named_subtest(self, subclass=label):
                 def subclass_read_fails(args, **kwargs):
                     if "cat-file" in args:
                         raise error
                     return run(args, capture_output=True, **uncaptured(kwargs))
                 with mock.patch.object(subprocess, "run", side_effect=subclass_read_fails):
                     failures, read = scan(self.root, {})
-                self.assertTrue((failures, read) == (["git cat-file failed: git could not be started: ConnectionError"], 0),
+                self.assertTrue((failures, read) == (["git cat-file failed: git could not be started: " + name], 0),
                                 "the 2 values differ")
 
     @staticmethod
     def subclass_errors(program):
-        """2 errors of subclasses of ConnectionError, as another module could define them, each
-        with an errno that the errno module does not name and a text that holds program: 1 whose
-        type has a name of its own, and 1 whose type is named TimeoutError, a name of OS_ERRORS
-        that is not in its method resolution order. Each must be named ConnectionError, the first
-        type of that order that OS_ERRORS holds, not by the name of its own type."""
+        """3 errors of subclasses of ConnectionError, as another module could define them, each
+        with an errno that the errno module does not name and a text that holds program, each with
+        a label for its subtest and the name that its failure must give: 1 whose type has a name of
+        its own, named by that name, as on main; 1 whose type is named TimeoutError, a name of
+        OS_ERRORS that is not in its method resolution order, named TimeoutError, as on main; and
+        1 whose type name was set to text that holds program, which is no ASCII identifier, named
+        ConnectionError, the first type of that order that OS_ERRORS holds."""
         own = type("ReaderError", (ConnectionError,), {})
         renamed = type("TimeoutError", (ConnectionError,), {})
-        return tuple(kind(1 << 20, "no errno name for " + program, program) for kind in (own, renamed))
+        unnamed = type("Unnamed", (ConnectionError,), {})
+        unnamed.__name__ = "named for " + program
+        return tuple((label, kind(1 << 20, "no errno name for " + program, program), name)
+                     for label, kind, name in (("ReaderError", own, "ReaderError"),
+                                               ("TimeoutError", renamed, "TimeoutError"),
+                                               ("a name that is no identifier", unnamed, "ConnectionError")))
 
     def test_a_failed_listing_names_only_its_exit_code(self):
         # A real git that fails in a folder whose path holds an address, so that its diagnostic
@@ -2930,10 +2953,10 @@ class FixtureRepository(unittest.TestCase):
 
     def test_a_git_that_cannot_start_names_only_its_errno_name_or_error_type(self):
         # A real program path that holds an address, then start errors whose text holds it: each
-        # failure is the errno name, or the name of the first type of its method resolution order
-        # that OS_ERRORS holds when the error has no errno, or has 1 that the errno table does not
-        # name, so 2 subclasses of ConnectionError that this case defines are named
-        # ConnectionError, not by the names of their own types.
+        # failure is the errno name, or, when the error has no errno, or has 1 that the errno table
+        # does not name, the name of its own type, as on main, so 2 subclasses of ConnectionError
+        # that this case defines are named by their own names, and 1 whose name is no ASCII
+        # identifier is named ConnectionError.
         self.add("a.txt", "text\n")
         program = str(self.address_folder() / "no-such-git")
         failures, read = scan(self.root, {}, git=program)
@@ -2949,12 +2972,12 @@ class FixtureRepository(unittest.TestCase):
                     failures, read = scan(self.root, {})
                 self.assertTrue((failures, read) == (["git ls-files failed: git could not be started: " + text], 0),
                                 "the 2 values differ")
-        for error in self.subclass_errors(program):
-            with named_subtest(self, subclass=type(error).__name__):
+        for label, error, name in self.subclass_errors(program):
+            with named_subtest(self, subclass=label):
                 self.assertTrue("placeholder-mail" in str(error), "the value is not held")
                 with mock.patch.object(subprocess, "run", side_effect=error):
                     failures, read = scan(self.root, {})
-                self.assertTrue((failures, read) == (["git ls-files failed: git could not be started: ConnectionError"], 0),
+                self.assertTrue((failures, read) == (["git ls-files failed: git could not be started: " + name], 0),
                                 "the 2 values differ")
 
     def test_an_empty_listing_names_no_path(self):
@@ -5167,9 +5190,11 @@ EMIT_LINE = re.compile("(?:" + EMIT_PREFIX.pattern + ")?(?:" + "|".join(
 # number that it is given, such as open, GzipFile, BZ2File, and LZMAFile of the compression
 # modules, starts a process, runs text as code, such as remote_exec of sys, which runs a file of
 # Python code in the process that it names, this process included, or reaches a name at run
-# time; builtins, errno, sys, time, and zlib hold no Python source to read. The table is this
-# enumeration as read with Python 3.14.4; a name that a later Python adds to a module is not in
-# it. TestResult of unittest writes only when its buffer is set, which writers() reads apart. A
+# time, such as _getframe and _current_frames of sys, whose frames give the globals of a module,
+# or redirects a stream, such as login_tty of os, which makes the terminal that it is given
+# standard input, output, and error; builtins, errno, sys, time, and zlib hold no Python source
+# to read. The table is this enumeration as read with Python 3.14.4; a name that a later Python
+# adds to a module is not in it. TestResult of unittest writes only when its buffer is set, which writers() reads apart. A
 # module that this table does not name, such as logging, warnings, traceback, or pprint, may not
 # be imported, and writers() names an import of it.
 WRITERS = {
@@ -5177,10 +5202,11 @@ WRITERS = {
                  "exit", "quit", "copyright", "credits", "license"),
     "sys": ("stdout", "stderr", "__stdout__", "__stderr__", "displayhook", "__displayhook__", "excepthook",
             "__excepthook__", "unraisablehook", "__unraisablehook__", "breakpointhook", "__breakpointhook__",
-            "exit", "modules", "_debugmallocstats", "remote_exec"),
+            "exit", "modules", "_debugmallocstats", "remote_exec", "_getframe", "_current_frames"),
     "os": ("write", "writev", "pwrite", "pwritev", "eventfd_write", "sendfile", "splice", "copy_file_range",
            "fdopen", "open",
-           "dup", "dup2", "system", "popen", "fork", "forkpty", "posix_spawn", "posix_spawnp", "execl",
+           "dup", "dup2", "system", "popen", "fork", "forkpty", "login_tty", "posix_spawn", "posix_spawnp",
+           "execl",
            "execle", "execlp", "execlpe", "execv", "execve", "execvp", "execvpe", "spawnl", "spawnle",
            "spawnlp", "spawnlpe", "spawnv", "spawnve", "spawnvp", "spawnvpe", "startfile"),
     "io": ("open", "FileIO"),
@@ -5628,10 +5654,10 @@ class RedRunOutput(unittest.TestCase):
         built by hand that no constructor gives: a raw path whose name holds a hit, an escape that
         printable_path() does not write, a backslash that starts no escape, a raw character that
         is not printable, an empty path, the numbers -0, 01, 00, and +1, a number with 1 digit
-        more than that limit, positive or negative, an error name outside the set that
-        error_category() gives, a digest in upper case, and words before or after a template, but
-        for words before a template that starts with a path, which it reads as part of that path.
-        So a line can hold text that the suite reads only through a constructor of Digest, and
+        more than that limit, positive or negative, an error name that is no ASCII identifier,
+        which error_category() never gives, a digest in upper case, and words before or after a
+        template, but for words before a template that starts with a path, which it reads as part
+        of that path. So a line can hold text that the suite reads only through a constructor of Digest, and
         composed() reads what the constructors give and nothing else.
         """
         def refused(call):
@@ -5807,10 +5833,11 @@ class RedRunOutput(unittest.TestCase):
             ("a number with 1 digit more than the limit", "git ls-files failed: exit 1" + "0" * places, not limit),
             ("a negative number with 1 digit more than the limit", "git ls-files failed: exit -1" + "0" * places,
              not limit),
-            ("an error name that is no errno name and no type of OS_ERRORS",
-             "git ls-files failed: git could not be started: EFOO", False),
-            ("the name of another type", "git ls-files failed: git could not be started: Renamed", False),
-            ("an errno name in lower case", "git ls-files failed: git could not be started: enoent", False),
+            ("an error name that is no ASCII identifier",
+             "git ls-files failed: git could not be started: E-FOO", False),
+            ("the name of another type", "git ls-files failed: git could not be started: Renamed", True),
+            ("an error name with a space", "git ls-files failed: git could not be started: Renamed type", False),
+            ("an error name outside ASCII", "git ls-files failed: git could not be started: Erreur\u00e9", False),
             ("a digest in upper case", "the loaded module docstring: section sha256 " + digits.upper()
              + ", not the generated sha256 " + digits, False),
             ("words before a template that starts with fixed words", "x git ls-files listed no file", False),
@@ -5846,6 +5873,8 @@ class RedRunOutput(unittest.TestCase):
         ("a stream from sys", ("from sys import stderr as err",), "err.write('x')", "sys.stderr"),
         ("displayhook of sys", (), "sys.displayhook('x')", "sys.displayhook"),
         ("remote_exec of sys", (), "sys.remote_exec(os.getpid(), 'script.py')", "sys.remote_exec"),
+        ("_getframe of sys", (), "sys._getframe(0).f_globals['sys'].stderr.write('x')", "sys._getframe"),
+        ("_current_frames of sys", (), "sys._current_frames()", "sys._current_frames"),
         ("exit of sys with a message", (), "sys.exit('x')", "sys.exit"),
         ("sys.modules", (), "sys.modules['sys'].stderr.write('x')", "sys.modules"),
         ("getattr of sys", (), "getattr(sys, 'std' + 'err').write('x')", "getattr of sys"),
@@ -5853,6 +5882,7 @@ class RedRunOutput(unittest.TestCase):
         ("globals read by an import", (), "globals()['sys'].stderr.write('x')", "globals"),
         ("write of os", (), "os.write(2, b'x')", "os.write"),
         ("eventfd_write of os", (), "os.eventfd_write(2, 1)", "os.eventfd_write"),
+        ("login_tty of os", (), "os.login_tty(3)", "os.login_tty"),
         ("write from os", ("from os import write",), "write(2, b'x')", "os.write"),
         ("os under another name", ("import os as o",), "o.write(2, b'x')", "os.write"),
         ("fdopen of os", (), "os.fdopen(2, 'w').write('x')", "os.fdopen"),

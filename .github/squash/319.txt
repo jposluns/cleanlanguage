@@ -29,7 +29,7 @@ keeps its text on main byte for byte, apart from main's lines 75 to
 143, the spellings that the scan catches, the residual and the
 accepted false failures. Those lines become 1 sentence: the generated
 section of the page states them and is part of the rule. The rule
-shrinks from 11,579 to 6,079 characters.
+shrinks from 11,579 to 6,141 characters.
 
 Add the GeneratedSection cases:
 - each mirror holds the generated section, read as bytes and, for the
@@ -188,35 +188,35 @@ tree_report() and mirror_report() compose through it, with the same
 text as before but for 1 case, stated below, and the 2 report helpers
 take only lines that emit() composed and that still hold what it
 composed. No case hands unittest repository text as a compared value,
-a message or a subtest parameter. Outside PlantedFailure, each assert
-call is assertTrue() with fixed words or a line of emit(), and the
-tree and drift cases fail with a report of tree_report() or
-mirror_report(). In PlantedFailure, the planted scan and drift cases
-fail with such a report, the planted comparison compares 2 digests
-with assertEqual(), and the planted subtest fails with fixed words.
+a message or a subtest parameter. Outside PlantedFailure, each
+assertion message is fixed words or a line of emit(): each assertion
+that compares a value is assertTrue(), the path cache case also uses
+assertRaises() with no message, and the tree and drift cases fail with
+a report of tree_report() or mirror_report(). In PlantedFailure, the
+planted scan and drift cases fail with such a report, the planted
+comparison compares 2 digests with assertEqual(), and the planted
+subtest fails with fixed words.
 Every subtest is named through named_subtest(), which names a text as
 label() gives it. label() encodes with surrogatepass, so a text that
 holds a lone surrogate is named by its digest and raises no error.
 What each assertion of main checks is unchanged.
 
-The 1 case: an OSError whose errno the errno module does not name,
-raised by either reader of git, git ls-files or git cat-file, whether
-git could not be started or the error came after git started. Both
-are reported with the words git could not be started. Main names such
-an error by the name of its type; this change names it by the first
-type of its method
-resolution order that OS_ERRORS, OSError and its 15 subclasses in
-builtins, holds, so a subclass of ConnectionError that another module
-defines, with no errno, is named ConnectionError, not by its own name.
-Both fail the scan, and the error categories stay a closed set. The
-rule keeps main's words, the errno name or type of the error, and the
-generated section, which is part of the rule, states which type that
-is: the first type of the method resolution order of the error that is
-OSError or 1 of its 15 subclasses in builtins, never a type that
-another module defines. So the binding text and the code agree, and
-this is a change of the diagnostic contract from main. A case of each
-reader pins it with 2 subclasses of ConnectionError, 1 of them named
-TimeoutError.
+An OSError whose errno the errno module does not name, raised by
+either reader of git, git ls-files or git cat-file, is named by the
+name of its own type, as on main, such as ReaderError for a subclass
+of ConnectionError of that name that another module defines. The 1
+case: a type whose name is no ASCII identifier, such as 1 set by
+assignment, which can hold an address, or 1 with a letter outside
+ASCII, is named by the first type of its method resolution order
+that OS_ERRORS, OSError and its 15 subclasses in builtins, holds, so
+that no failure line copies such a name. The rule keeps
+main's words, the errno name or type of the error, and the generated
+section, which is part of the rule, states the same, so the binding
+text and the code agree and keep main's meaning. A case of each
+reader pins it with 3 subclasses of ConnectionError: 1 named
+ReaderError, 1 named TimeoutError, a name that is not in its method
+resolution order, each named by its own name, and 1 whose name holds
+an address, named ConnectionError.
 
 The generated section replaces its route paragraphs with a residual in
 fixed order, in short sentences. The 1st part says what the suite
@@ -282,13 +282,14 @@ is.
   sys.modules[__name__], or the body of the main block, whose test
   must be exactly __name__ == "__main__"; and each failure message is
   a string literal or a call of emit() or of a report helper. Each of
-  76 forms of such a place, such as write() after from os import
+  79 forms of such a place, such as write() after from os import
   write, traceback.print_exc(), subprocess.run(['true'], stdout=1,
   stderr=2), a capture target imported from subprocess by name,
   setattr(subprocess, 'PIPE', 1), object.__setattr__(subprocess,
   'PIPE', 1), subprocess.__setattr__('PIPE', 1),
   sys.__dict__['stderr'], from sys import __dict__, import
-  unittest.runner, os.eventfd_write(2, 1), sys.remote_exec(), an alias
+  unittest.runner, os.eventfd_write(2, 1), os.login_tty(3),
+  sys._getframe(0), sys.remote_exec(), an alias
   bound under global and gzip.open('/dev/stderr', 'wt'), added to the
   source fails
   the check on its own line, and an alias imported in 1 function is
@@ -336,8 +337,8 @@ record_lines(), OUTPUT_KINDS, OUTPUT_ROUTES and the route case, and 16
 of the 20 planted routes. The suite went from 5,186 lines to 4,402,
 had 4,713 with emit() and its 2 cases, had 5,265 after the 2nd wide
 review round, had 5,490 after the 3rd, had 5,896 after the 4th, had
-6,109 after the 5th, had 6,234 after the 6th, and has 6,452 after the
-7th. The earlier design
+6,109 after the 5th, had 6,234 after the 6th, had 6,452 after the
+7th, and has 6,482 after the 8th. The earlier design
 also kept a stray print or
 a chatty child process out of the log, and gave the sha256 of what a
 failed case wrote; the source-level check now covers a stray print,

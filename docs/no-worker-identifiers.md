@@ -117,12 +117,14 @@ that its environment gives it, so a checkout path or a temporary folder path tha
 address reaches the CI log.
 
 The category of an error is its errno name, such as ENOENT, or, when the error carries no errno
-that the errno module names, the name of the first type of its method resolution order that is
-OSError or 1 of the 15 subclasses of OSError that builtins defines, such as ConnectionError for
-a subclass of ConnectionError that another module defines, and never the name of a type that
-another module defines. So, for an OSError that a reader of Git raises, git ls-files or git
-cat-file, the type of the error that the rule names is that first type, not always the type of
-which the error is an instance.
+that the errno module names, the name of the type of which the error is an instance, as on main,
+such as ReaderError for a subclass of ConnectionError of that name that another module defines.
+A type name can be set to any text, so only when that name is not an ASCII identifier, such as 1
+set by assignment, which can hold an address, or 1 with a letter outside ASCII, is the category
+instead the name of the first type of its method resolution order that is OSError or 1 of the 15
+subclasses of OSError that builtins defines. So, for an OSError that a reader of Git raises, git
+ls-files or git cat-file, the type of the error that the rule names is the type of which the
+error is an instance, and no failure line holds a type name that is not an ASCII identifier.
 
 A label that leaked into the history of an older pull request and was removed later is held for
 the maintainer and is out of scope for the rule's enforcement.
