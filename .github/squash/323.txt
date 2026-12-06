@@ -1,0 +1,85 @@
+Move the site to baseline 1.17.0 (#323)
+
+Moves cleanlanguage.ai from baseline 1.16.0 to baseline 1.17.0 with
+tools/copy-baseline.py. The source markup stays the same.
+
+The published sha256 for baseline-1.17.0.tar.gz is
+  0610142fbaf0721eb7bdd65f57ff2c5e5a3607de4d733961b068fd15f8b90ea4
+on line 71 of the release-wide SHA256SUMS. The archive was checked and
+unpacked during preparation. The copy of 1.17.0/SHA256SUMS hashes to
+  254b59bbc51fa27f93c0e720ad6df255aba6b762460b300c8b0c37adae1fcab1
+which matches line 72 of that file and line 178 of the published hash
+list. The original preparation recorded that sha256sum -c passed for
+all 123 files inside the version folder.
+
+Of the 41 pinned files, 40 are byte-identical. The changed one is
+assets/baseline/baseline.css, from
+  392597bf9c18a0a03d6f7fb91d173dfdc2041f28070ccea8739cef98d5bbc523
+to
+  e68b28ffd3da96186cbd5aa772da77364485e3315ab2107a4d36c7be8c2994aa
+It drops the reading-measure caps and adds text wrapping, section and
+band hairlines, an h4 heading step, 1 shared padding and 1 shared
+radius for callouts and boxes, and a wrapping navigation row at 1000 px
+and below. It adds no rule that hides or clips an element or places it
+out of source order.
+
+The install-page stylesheet rule pin is re-derived with its own tool,
+as tools/test-install-page.py documents: tools/install-page-rules.txt
+loses 15 lines and gains 20. Of the 15, 7 rules leave the pin: the 3
+reading-measure caps and the 3 .measure-* classes that 1.17.0 removes,
+and .measure-full, which stays but which no pinned rule now reads.
+The other 8 are rules whose text changed (spacing, radius, label size
+and column widths), and they return among the 20 with 12 new rules:
+text wrapping, the h4 step, the section hairlines and the rules that
+lift them, the wrapping navigation row, the phone index rows and the
+block-label offset beside a paragraph. Static review found that none
+hides, clips, zeroes the opacity of or places a checked install-page
+element out of source order.
+
+Files changed: the stylesheet; .baseline/pin.toml; the unserved copies
+.baseline/SHA256SUMS, README.md and SPECIFICATION.md; line 30 of
+NOTICE.md and cleanlanguage/NOTICE.md; the ?v= tokens of the 18
+generated pages, with the sitemap and modified dates unchanged; both
+VERIFY_PAGE_PIN digests in tools/test-build-site.py, since the pinned
+verify page carries the ?v= tokens and changes in nothing else; the
+licence page pin LICENCE_PAGE_SHA256 in the same file, described
+below; the comments that named baseline 1.16.0 where their claims
+still hold for 1.17.0, in tools/build-site.py, tools/test-build-site.py
+and .baseline/site-card.toml; the re-pinned
+tools/install-page-rules.txt; and this file.
+
+LICENCE_PAGE_SHA256, the pin of the whole served
+site/license/index.html, is updated by the procedure at that constant,
+from
+  d6f79d72f1c43614a86ccaee6877d582b8c30b8fb56e2d354a8e192291c14cd5
+to
+  8c64791dc381fc437bca811ef67d4e6a6b44c277896bef0449ec952a344b96d2
+The licence page is 1 of the 18 generated pages, so its 5 ?v= tokens
+now name 1.17.0. With those tokens set back to 1.16.0, the page hashes
+to the old digest, so apart from them it is byte for byte the page the
+old digest pinned, and its statement and summary of the licence are
+unchanged.
+
+Gates, each exit 0: check-baseline-pin.py (41 files match),
+test-baseline-pin.py (175 cases), check-palette.py (0 failing checks),
+test-check-palette.py (21 cases), build-site.py --check (18 files),
+test-build-site.py in 3 batches covering all 40 check functions (295,
+205 and 634 cases, 1126 in a single run), check-links.py,
+test-page-metadata.py (154 tests), test-install-page.py after the
+re-pin (623 cases, the rule pin included), check-install-page.py and
+check-pr-text.py on both texts (0 defects). The other Pages build gates
+also passed with exit 0: check-security-txt.py, check-headers.py and
+check-inline-code.py. So did check-release-links.py and
+check-instructions-page.py. The test-sitemap.py suite passed all 41
+tests, and generate-sitemap.py verified the sitemap without
+regenerating it. Both exited 0.
+
+The offline suites test-headers.py, test-security-txt.py,
+test-inline-code.py, test-web-metadata.py, test-pages-build.py,
+test-check-pr-text.py, test-release-links.py and
+test-release-checksum-live.py each exited 0.
+
+Not run: the render checks at 1512x982 and 390x844, because starting
+Chrome was refused where this change was prepared, so they are still
+needed before publishing. Checks that need commit history, network
+access or the pinned Claude Code CLI were not run.
