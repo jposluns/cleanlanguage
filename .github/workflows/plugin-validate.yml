@@ -25,9 +25,13 @@ name: Plugin manifests
 #
 # No paths filter, deliberately. A path-filtered required check never reports on a
 # pull request outside its paths and blocks the merge as forever-pending, so keeping
-# this unfiltered lets it be a required check. tools/ci-status.sh insists on this
-# check by its display name, so a main commit without a run of it would never read
-# green; the push trigger therefore runs on every push to main too.
+# this unfiltered lets it be a required check: the triggers ask GitHub for a run on
+# each pull request event of the default activity types and on each push to main.
+# tools/ci-status.sh insists on this check by its display name, so a main commit
+# without a run of it would never read green; the push trigger therefore asks for a
+# run on each push to main too. The triggers do not guarantee a run: for example,
+# GitHub starts no run for a head commit whose message carries a skip marker, and no
+# new run for a pull request whose merge with main has conflicts.
 #
 # tools/test-ci-status.sh checks the shape of this workflow, as its wf_shape comment states.
 
