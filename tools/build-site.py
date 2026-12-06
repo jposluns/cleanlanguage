@@ -1363,6 +1363,12 @@ def promotion_metadata(config: dict, page: dict, date: str | None) -> list[str]:
         "author": person,
         "publisher": person,
     }
+    # The owner's licence page standard: the licence page carries the library's neutral head, whose WebPage holds name,
+    # url and description and no license member or other machine-readable licence claim (rule 12), since the page is
+    # not the licensed resource. It keeps author too, because tools/check-page-metadata.py requires an author on every
+    # page's primary entity.
+    if page["id"] == "license":
+        entity = {key: entity[key] for key in ("@context", "@type", "name", "url", "description", "author")}
     esc = lambda value: html.escape(value, quote=True)  # noqa: E731
     return [
         f'<meta name="description" content="{esc(description)}">',
