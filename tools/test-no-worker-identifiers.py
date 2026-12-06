@@ -92,7 +92,11 @@ feed, a carriage return, or the escape byte that starts a terminal escape sequen
 backslash, is written as a backslash escape, so each failure is 1 line of printable text and no
 control character of a path name reaches the CI log. On a red run, the tree case prints every
 failure in full, 1 to a line after a count, and never through a list comparison, which unittest
-shortens when it is long, so no failure is dropped from the CI log.
+shortens when it is long, so no failure is dropped from the CI log. Every assertion of this suite
+fails through verify(), whose message is fixed words written in the call, or a report of
+REPORTERS such as that of the tree case, with digests at most, and every subtest is named through
+named_subtest(), which names a text as label() gives it; a case reads the source of this suite
+with ast and fails on any other way to fail a case or name a subtest.
 
 It fails closed: a git ls-files that fails, that cannot be started, or that lists no path, a git
 cat-file that fails or that cannot be started, a reply of either that scan() cannot read, and a
@@ -248,6 +252,7 @@ both only when each can be read and written and holds 1 start marker before 1 en
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->
 """
+import ast
 import base64
 import bz2
 import contextlib
@@ -1060,8 +1065,10 @@ RULE_POINTER = ("The generated section of [`" + PAGE + "`](../../../" + PAGE + "
 # with each run of whitespace as 1 space, from the end of the clause before it up to a full stop,
 # a semicolon, or a colon, with a leading bullet dash and the cases in brackets after a row left
 # out: the dated record of the decision that made the rule, on main, and the 1 accepted false
-# failure that needs a decision, as on main. Any other clause that names a maintainer decision
-# fails, so no edit can let a decision reach a worker address.
+# failure that needs a decision, as on main. Any other clause that holds the words maintainer
+# decision, in any letter case, fails, so an edit in those words cannot let a decision reach a
+# worker address; the case reads only those words, and a clause that grants a decision in other
+# words passes it.
 MAINTAINER_DECISION_CLAUSES = (
     "Adopter-owned, under the reserved `.claude/rules/external/` namespace (maintainer decision,"
     " 2026-11-26, fleet rule Entry 244).",
@@ -1147,6 +1154,139 @@ def label(text, _candidates=candidates):
     if text.isascii() and text.isprintable() and not _candidates(data):
         return text
     return "sha256 " + digest(data)
+
+
+# The functions whose lines a red run may print in full, each with the functions whose output it
+# may be given: tree_report() prints what scan() returns, and mirror_report() what drift() and
+# docstring_drift() return. Each line of those names a path, a line number, a digest, or a fixed
+# category, never the text of a file, of a hit, or of the section.
+REPORTERS = {"tree_report": ("scan",), "mirror_report": ("drift", "docstring_drift"),
+             "breach_report": ("unrouted",)}
+
+
+def verify(case, holds, words, *values):
+    """The 1 way that an assertion of this suite fails: unless holds, raise the failure of case.
+
+    Its message is words, then, for each of values, sha256 and the full sha256 of that value, its
+    bytes, its text in UTF-8, or the UTF-8 of its repr(). words is a text written in the call,
+    or the call of a function of REPORTERS on what its producers returned, as
+    test_every_assertion_reports_digests_categories_or_fixed_words reads the source of this suite.
+    So no failure of this suite prints a row of a table, a fixture, or the text of a file or of
+    the section, whatever the values compared.
+    """
+    if holds:
+        return
+    shown = []
+    for value in values:
+        if isinstance(value, bytes):
+            data = value
+        elif isinstance(value, str):
+            data = value.encode("utf-8", "backslashreplace")
+        else:
+            data = repr(value).encode("utf-8", "backslashreplace")
+        shown.append("sha256 " + hashlib.sha256(data).hexdigest())
+    raise case.failureException(" ".join([words] + shown))
+
+
+def named_subtest(case, /, **params):
+    """The subtest of case named by params, each value an int, None, or a text as label() gives it.
+
+    A value of any other type is named as label() gives its repr(), so the name of a subtest
+    holds no candidate and no character that is not printable ASCII.
+    """
+    named = {}
+    for key, value in params.items():
+        if value is None or isinstance(value, int):
+            named[key] = value
+        elif isinstance(value, str):
+            named[key] = label(value)
+        else:
+            named[key] = label(repr(value))
+    return case.subTest(**named)
+
+
+def asserting(name):
+    """True when name is an attribute through which unittest checks or fails a case."""
+    return name.startswith(("assert", "failIf", "failUnless")) or name in ("fail", "failureException")
+
+
+def unrouted(source):
+    """(line, breach) for each place of the Python source that can fail or name a case in other words.
+
+    Read with ast, never run: an attribute whose name starts with assert, failIf, or failUnless,
+    or is fail, outside verify(); failureException or AssertionError outside verify(); subTest
+    outside named_subtest(); getattr(), setattr(), or delattr() given 1 of those names as a
+    literal; print() outside main(); and a call of verify() whose words, its 3rd argument, are
+    neither a literal text nor the call of a function of REPORTERS on names that the same
+    function, or the module, binds from a call of a producer of that reporter. Each breach is a
+    fixed phrase.
+    """
+    tree = ast.parse(source)
+    found = []
+
+    def bound(scope, producers):
+        names = set()
+        for node in ast.walk(scope):
+            if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)
+                    and isinstance(node.value.func, ast.Name) and node.value.func.id in producers):
+                for target in node.targets:
+                    elements = target.elts if isinstance(target, ast.Tuple) else [target]
+                    names.update(element.id for element in elements if isinstance(element, ast.Name))
+        return names
+
+    def words_breach(call, scope):
+        if len(call.args) < 3 or call.keywords or any(isinstance(arg, ast.Starred) for arg in call.args[:3]):
+            return "a call of verify() that gives no words"
+        words = call.args[2]
+        if isinstance(words, ast.Constant) and isinstance(words.value, str):
+            return None
+        if isinstance(words, ast.Call) and isinstance(words.func, ast.Name) and words.func.id in REPORTERS:
+            names = bound(scope, REPORTERS[words.func.id])
+            if not words.keywords and words.args and all(isinstance(arg, ast.Name) and arg.id in names
+                                                          for arg in words.args):
+                return None
+            return "a report given what its producers did not return"
+        return "verify() given words that are neither a literal nor a report"
+
+    def visit(node, owner, scope):
+        for child in ast.iter_child_nodes(node):
+            inner_owner, inner_scope = owner, scope
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                inner_scope = child
+                if owner is None and isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    inner_owner = child.name if isinstance(node, ast.Module) else ""
+            breach = None
+            if isinstance(child, ast.Attribute):
+                if child.attr == "subTest" and owner != "named_subtest":
+                    breach = "a subtest named outside named_subtest()"
+                elif child.attr == "failureException" and owner != "verify":
+                    breach = "a failure raised outside verify()"
+                elif asserting(child.attr) and child.attr != "failureException":
+                    breach = "an assertion method outside verify()"
+            elif isinstance(child, ast.Name) and child.id == "AssertionError" and owner != "verify":
+                breach = "a failure raised outside verify()"
+            elif isinstance(child, ast.Call) and isinstance(child.func, ast.Name):
+                name = child.func.id
+                if (name in ("getattr", "setattr", "delattr") and len(child.args) > 1
+                        and isinstance(child.args[1], ast.Constant) and isinstance(child.args[1].value, str)
+                        and (asserting(child.args[1].value) or child.args[1].value == "subTest")):
+                    breach = "an assertion method named through getattr()"
+                elif name == "print" and owner != "main":
+                    breach = "a print outside main()"
+                elif name == "verify":
+                    breach = words_breach(child, scope)
+            if breach:
+                found.append((child.lineno, breach))
+            visit(child, inner_owner, inner_scope)
+
+    visit(tree, None, tree)
+    return sorted(set(found))
+
+
+def breach_report(breaches):
+    """The message of a red guard case: a count, then each breach of unrouted(), 1 to a line."""
+    return "\n".join(["{} place(s) fail or name a case in other words:".format(len(breaches))]
+                     + ["line {}: {}".format(line, breach) for line, breach in breaches])
 
 
 # What a line of drift() names besides its mirror, by the words that the drift claim states for it:
@@ -1304,6 +1444,56 @@ def section(data):
     if last < first:
         return None
     return data[first:last + len(end)]
+
+
+def page_breaks(text):
+    """Each fixed reason why Markdown would not render the generated section of the page text as prose.
+
+    The section itself is render(), whose lines start with no 4 spaces; what can change how it
+    renders lies before it. So the start marker must start its line, after a blank line or at
+    the start of the page, and the lines before it must leave open no fenced code block, of 3
+    or more backticks or tildes, closed only by a fence of the same character and at least the
+    same length, no HTML comment, and no raw HTML block of pre, script, style, or textarea, each
+    read as CommonMark reads it from a line indented less than 4 spaces. Empty when none applies.
+    """
+    lines = text.split("\n")
+    marked = [index for index, line in enumerate(lines) if GENERATED_START in line]
+    if len(marked) != 1:
+        return ["the page does not hold 1 start marker"]
+    at = marked[0]
+    reasons = []
+    if not lines[at].startswith(GENERATED_START):
+        reasons.append("the start marker does not start its line")
+    if at and lines[at - 1].strip():
+        reasons.append("the line before the start marker is not blank")
+    fence = comment = raw = None
+    for line in lines[:at]:
+        stripped = line.lstrip(" ")
+        shallow = len(line) - len(stripped) < 4
+        if fence:
+            if shallow and re.fullmatch(re.escape(fence[0]) + "{" + str(len(fence)) + ",}[ \t]*", stripped):
+                fence = None
+        elif comment:
+            if "-->" in line:
+                comment = None
+        elif raw:
+            if re.search("</" + raw + ">", line, re.IGNORECASE):
+                raw = None
+        elif shallow and re.match(r"`{3,}|~{3,}", stripped):
+            fence = re.match(r"`{3,}|~{3,}", stripped).group(0)
+        elif shallow and stripped.startswith("<!--") and "-->" not in stripped[4:]:
+            comment = True
+        elif shallow and re.match(r"<(pre|script|style|textarea)(?:[\s>]|$)", stripped, re.IGNORECASE):
+            tag = re.match(r"<(pre|script|style|textarea)", stripped, re.IGNORECASE).group(1).lower()
+            if not re.search("</" + tag + ">", stripped, re.IGNORECASE):
+                raw = tag
+    if fence:
+        reasons.append("a fenced code block before the start marker is still open")
+    if comment:
+        reasons.append("an HTML comment before the start marker is still open")
+    if raw:
+        reasons.append("a raw HTML block before the start marker is still open")
+    return reasons
 
 
 def drift(root):
@@ -1523,16 +1713,39 @@ def false_failure_samples():
     return found
 
 
+def whole(part, data):
+    """True when the bytes data hold the bytes part with no byte of LOCAL_BYTES right before or
+    right after it, so that part is all of the run of those bytes that holds it, never a piece
+    of a longer tag, domain, or address."""
+    start = data.find(part)
+    while start >= 0:
+        end = start + len(part)
+        if (start == 0 or data[start - 1] not in LOCAL_BYTES) and (end == len(data) or data[end] not in LOCAL_BYTES):
+            return True
+        start = data.find(part, start + 1)
+    return False
+
+
+def false_failure_examples():
+    """(row, example) for each example that a clause of each row of FALSE_FAILURES shows, as bytes."""
+    return [(row, part.encode("utf-8")) for row, (_, _, clauses) in enumerate(FALSE_FAILURES)
+            for _, _, _, shown in clauses for part in shown]
+
+
 def false_failure_reads():
-    """{case: the (row, index) pair of each text of FALSE_FAILURES that it observes}, for each case that passes.
+    """{case: what of FALSE_FAILURES it observes}, for each case that passes.
 
     Every case of PatternSelfCheck and FixtureRepository is run with hits_in() and candidates()
-    wrapped. A case observes a DENIED sample when a call of hits_in() reads bytes that hold the
-    sample and gives a hit, and an ALLOWED sample when such a call gives none, or a call of
-    candidates() reads bytes that hold it and gives no candidate. A case that does not pass
-    observes nothing.
+    wrapped. A case observes a DENIED sample, the (row, index) pair of that text, when a call of
+    hits_in() reads bytes that hold the sample whole, as whole() reads it, and gives a hit, and
+    an ALLOWED sample when such a call gives none, or a call of candidates() reads bytes that
+    hold it whole and gives no candidate. A case reads a published example, as ("example", row,
+    example), when a call of either reads bytes that hold that example whole, whatever it gives.
+    So a case that reads a sample or an example only inside a longer run, such as v2.0.0-rc.abc
+    for v2.0.0-rc.ab, observes neither. A case that does not pass observes nothing.
     """
     samples = false_failure_samples()
+    examples = false_failure_examples()
     reads = {}
     loader = unittest.defaultTestLoader
     for cls in (PatternSelfCheck, FixtureRepository):
@@ -1543,15 +1756,17 @@ def false_failure_reads():
                 result = real(data, *args, **kwargs)
                 held = bytes(data)
                 _seen.update((row, index) for row, index, sample, kind in samples
-                             if sample in held and bool(result) == (kind == "DENIED"))
+                             if whole(sample, held) and bool(result) == (kind == "DENIED"))
+                _seen.update(("example", row, part) for row, part in examples if whole(part, held))
                 return result
 
             def on_candidates(real, data, *args, _seen=seen, **kwargs):
                 result = real(data, *args, **kwargs)
+                held = bytes(data)
                 if not result:
-                    held = bytes(data)
                     _seen.update((row, index) for row, index, sample, kind in samples
-                                 if kind == "ALLOWED" and sample in held)
+                                 if kind == "ALLOWED" and whole(sample, held))
+                _seen.update(("example", row, part) for row, part in examples if whole(part, held))
                 return result
             if run_recorded(name, {"hits_in": on_hits, "candidates": on_candidates}):
                 reads[name] = seen
@@ -1606,18 +1821,19 @@ class PatternSelfCheck(unittest.TestCase):
 
     def test_a_third_party_address_is_caught(self):
         address = caught("worker-label-example", self.PLACEHOLDER_DOMAIN)
-        self.assertEqual(self.texts("contact " + address + " today"), [address])
+        verify(self, self.texts("contact " + address + " today") == [address], "the 2 values differ")
         line = "by " + address
-        self.assertEqual(hits_in(("x\n" + line + "\n").encode("ascii")),
-                         [(2, 2, 2 + len(line), sha256_prefix(address.encode("ascii")))])
+        verify(self, hits_in(("x\n" + line + "\n").encode("ascii"))
+               == [(2, 2, 2 + len(line), sha256_prefix(address.encode("ascii")))], "the 2 values differ")
 
     def test_the_digest_is_the_first_16_hexadecimal_digits_of_the_sha256(self):
         # A known value pins hashlib and the length apart from both helpers; then the digest of a
         # hit is computed in the case with hashlib directly.
-        self.assertEqual(sha256_prefix(b"abc"), "ba7816bf8f01cfea")
-        self.assertEqual(digest(b"abc"), "ba7816bf8f01cfea")
+        verify(self, sha256_prefix(b"abc") == "ba7816bf8f01cfea", "the 2 values differ")
+        verify(self, digest(b"abc") == "ba7816bf8f01cfea", "the 2 values differ")
         address = caught("worker-label-example", self.PLACEHOLDER_DOMAIN).encode("ascii")
-        self.assertEqual(self.digests(address.decode("ascii")), [hashlib.sha256(address).hexdigest()[:16]])
+        verify(self, self.digests(address.decode("ascii")) == [hashlib.sha256(address).hexdigest()[:16]],
+               "the 2 values differ")
 
     def test_each_residual_text_form_gives_no_candidate(self):
         """Each of the 3 forms that name no address and that the residual states pass gives no candidate.
@@ -1626,11 +1842,12 @@ class PatternSelfCheck(unittest.TestCase):
         every text of that form, each assembled at run time; it fails when any of those texts gives
         a candidate. The control, an address written plainly, is caught.
         """
-        self.assertEqual(len(hits_in(caught(EXAMPLE_LOCAL, self.PLACEHOLDER_DOMAIN).encode("ascii"))), 1)
+        verify(self, len(hits_in(caught(EXAMPLE_LOCAL, self.PLACEHOLDER_DOMAIN).encode("ascii"))) == 1,
+               "the 2 values differ")
         for form, texts in RESIDUAL_TEXT_FORMS:
-            with self.subTest(form=label(form)):
-                self.assertEqual([candidates(text.encode("utf-8")) for text in texts],
-                                 [[] for _ in texts])
+            with named_subtest(self, form=label(form)):
+                verify(self, [candidates(text.encode("utf-8")) for text in texts] == [[] for _ in texts],
+                       "the 2 values differ")
 
     def test_each_caught_spelling_is_caught(self):
         """Each of the 4 parts of the caught spellings, in its own subtest: every text is caught.
@@ -1640,11 +1857,11 @@ class PatternSelfCheck(unittest.TestCase):
         change to what the scan reads for a part fails its subtest.
         """
         for part, texts in CAUGHT_PARTS:
-            with self.subTest(part=label(part)):
+            with named_subtest(self, part=label(part)):
                 for text, address in texts:
-                    self.assertEqual(text.encode("ascii")[text.index("@")], 0x40)
-                    self.assertEqual(self.texts(text)[-1], address)
-                    self.assertEqual(self.digests(text), [sha256_prefix(address.encode("ascii"))])
+                    verify(self, text.encode("ascii")[text.index("@")] == 0x40, "the 2 values differ")
+                    verify(self, self.texts(text)[-1] == address, "the 2 values differ")
+                    verify(self, self.digests(text) == [sha256_prefix(address.encode("ascii"))], "the 2 values differ")
 
     def test_each_example_of_a_spelling_that_passes_gives_no_candidate(self):
         """Each example of a spelling that passes gives no candidate, in its own subtest.
@@ -1653,11 +1870,12 @@ class PatternSelfCheck(unittest.TestCase):
         every text of that example; it fails when any of those texts gives a candidate. The
         control, the same address written plainly, is caught.
         """
-        self.assertEqual(len(hits_in(caught(EXAMPLE_LOCAL, self.PLACEHOLDER_DOMAIN).encode("ascii"))), 1)
+        verify(self, len(hits_in(caught(EXAMPLE_LOCAL, self.PLACEHOLDER_DOMAIN).encode("ascii"))) == 1,
+               "the 2 values differ")
         for form, texts in PASSING_SPELLINGS:
-            with self.subTest(form=label(form)):
-                self.assertEqual([candidates(text.encode("utf-8")) for text in texts],
-                                 [[] for _ in texts])
+            with named_subtest(self, form=label(form)):
+                verify(self, [candidates(text.encode("utf-8")) for text in texts] == [[] for _ in texts],
+                       "the 2 values differ")
 
     def test_compressed_or_encoded_content_gives_no_candidate(self):
         """An address inside compressed or encoded binary content gives no candidate.
@@ -1671,44 +1889,45 @@ class PatternSelfCheck(unittest.TestCase):
         a block that lzma stores uncompressed when it cannot shrink it, is caught; the lines
         repeat so that each compressor shrinks them.
         """
-        self.assertEqual(len(hits_in(ENCODED_PLAIN)), 8)
+        verify(self, len(hits_in(ENCODED_PLAIN)) == 8, "the 2 values differ")
         for name, encode in ENCODINGS:
-            with self.subTest(form=label(name)):
+            with named_subtest(self, form=label(name)):
                 data = encode(ENCODED_PLAIN)
-                self.assertNotIn(ENCODED_LINE, data)
-                self.assertEqual(candidates(data), [])
+                verify(self, ENCODED_LINE not in data, "the value is held")
+                verify(self, candidates(data) == [], "the 2 values differ")
 
     def test_an_exempt_candidate_hides_no_other(self):
         # A prefix, an at sign, a dotted local part that ends in a reserved label, a 2nd at sign,
         # and a non-reserved domain: the 2nd at sign gives its own candidate, which is caught.
         address = caught("w." + "example", self.PLACEHOLDER_DOMAIN)
-        self.assertEqual(self.digests(address), [sha256_prefix(address.encode("ascii"))])
+        verify(self, self.digests(address) == [sha256_prefix(address.encode("ascii"))], "the 2 values differ")
         masked = "p" + "@" + address
-        self.assertEqual(self.texts(masked), [caught("p", "w." + "example"), address])
-        self.assertEqual(self.digests(masked), [sha256_prefix(address.encode("ascii"))])
+        verify(self, self.texts(masked) == [caught("p", "w." + "example"), address], "the 2 values differ")
+        verify(self, self.digests(masked) == [sha256_prefix(address.encode("ascii"))], "the 2 values differ")
         # The maintainer's address in front of a 2nd at sign hides nothing either.
         behind = MAINTAINER + "@" + self.PLACEHOLDER_DOMAIN
-        self.assertEqual(self.texts(behind), [MAINTAINER, caught("posluns.ca", self.PLACEHOLDER_DOMAIN)])
-        self.assertEqual(len(self.digests(behind)), 1)
+        verify(self, self.texts(behind) == [MAINTAINER, caught("posluns.ca", self.PLACEHOLDER_DOMAIN)],
+               "the 2 values differ")
+        verify(self, len(self.digests(behind)) == 1, "the 2 values differ")
         # A reserved last label after the domain hides nothing: the shorter domain is caught.
         plain = caught("worker", self.PLACEHOLDER_DOMAIN)
         suffixed = plain + "." + "example"
-        self.assertEqual(self.texts(suffixed), [plain, suffixed])
-        self.assertEqual(self.digests(suffixed), [sha256_prefix(plain.encode("ascii"))])
+        verify(self, self.texts(suffixed) == [plain, suffixed], "the 2 values differ")
+        verify(self, self.digests(suffixed) == [sha256_prefix(plain.encode("ascii"))], "the 2 values differ")
 
     def test_the_maintainer_address_in_any_case_is_exempt(self):
         for text in (MAINTAINER, MAINTAINER.upper(), "Jeff" + "@" + "Posluns.ca"):
-            with self.subTest(text=text):
+            with named_subtest(self, text=text):
                 line = "Contact: mailto:" + text + "\n"
-                self.assertEqual(self.texts(line), [text])
-                self.assertEqual(hits_in(line.encode("ascii")), [])
+                verify(self, self.texts(line) == [text], "the 2 values differ")
+                verify(self, hits_in(line.encode("ascii")) == [], "the 2 values differ")
 
     def test_a_longer_address_at_the_maintainer_domain_is_caught(self):
         for address in (caught("other", "posluns" + "." + "ca"), "worker." + MAINTAINER, "x" + MAINTAINER,
                         MAINTAINER + "x", MAINTAINER + "." + "co"):
-            with self.subTest(address=address):
-                self.assertIn(address, self.texts(address))
-                self.assertEqual(len(hits_in(address.encode("ascii"))), 1)
+            with named_subtest(self, address=address):
+                verify(self, address in self.texts(address), "the value is not held")
+                verify(self, len(hits_in(address.encode("ascii"))) == 1, "the 2 values differ")
 
     def test_each_byte_value_extends_the_local_part_only_when_the_docstring_names_it(self):
         # Every byte value between a prefix and the maintainer's address. A byte that the docstring
@@ -1716,46 +1935,46 @@ class PatternSelfCheck(unittest.TestCase):
         # byte ends the local part, so the candidate is exactly the maintainer's address and exempt.
         for value in range(256):
             text = b"x" + bytes([value]) + MAINTAINER_BYTES
-            with self.subTest(byte=value):
+            with named_subtest(self, byte=value):
                 if value in self.DOCUMENTED_LOCAL_BYTES:
-                    self.assertEqual(self.byte_texts(text), [text])
-                    self.assertEqual(len(hits_in(text)), 1)
+                    verify(self, self.byte_texts(text) == [text], "the 2 values differ")
+                    verify(self, len(hits_in(text)) == 1, "the 2 values differ")
                 else:
-                    self.assertEqual(hits_in(text), [])
+                    verify(self, hits_in(text) == [], "the 2 values differ")
 
     def test_each_byte_value_extends_the_domain_run_only_when_the_docstring_names_it(self):
         # Every byte value inside a domain. A byte that the docstring puts in the domain run keeps the
         # run whole, so the candidate is the whole text; any other byte ends the run before its dot.
         for value in range(256):
             text = b"worker" + b"@" + b"h" + bytes([value]) + b"x.com"
-            with self.subTest(byte=value):
+            with named_subtest(self, byte=value):
                 if value in self.DOCUMENTED_DOMAIN_BYTES:
                     expected = [text]
                 elif value == ord("@"):
                     expected = [b"h" + b"@" + b"x.com"]
                 else:
                     expected = []
-                self.assertEqual(self.byte_texts(text), expected)
-                self.assertEqual(len(hits_in(text)), len(expected))
+                verify(self, self.byte_texts(text) == expected, "the 2 values differ")
+                verify(self, len(hits_in(text)) == len(expected), "the 2 values differ")
 
     def test_reserved_documentation_domains_are_exempt(self):
         for domain in ("example" + "." + "invalid", "x" + "." + "test", "host" + "." + "example",
                        "example" + "." + "com", "mail.example" + "." + "org", "example" + "." + "net",
                        "X" + "." + "TEST", "Example" + "." + "Com", "Mail.Example" + "." + "Org",
                        "a.EXAMPLE" + "." + "NET", "b.Example" + "." + "com"):
-            with self.subTest(domain=domain):
+            with named_subtest(self, domain=domain):
                 address = caught("fixture", domain)
-                self.assertIn(address, self.texts(address))
-                self.assertEqual(hits_in(address.encode("ascii")), [])
+                verify(self, address in self.texts(address), "the value is not held")
+                verify(self, hits_in(address.encode("ascii")) == [], "the 2 values differ")
 
     def test_a_domain_that_only_contains_a_reserved_name_is_caught(self):
         for domain in ("notexample" + "." + "com", "example.com" + "." + "co", "testing" + "." + "io",
                        "host" + "." + "testing", "host" + "." + "examples", "host" + "." + "invalidx",
                        "host" + "." + "mytest", "host" + "." + "notexample", "host" + "." + "texample"):
-            with self.subTest(domain=domain):
+            with named_subtest(self, domain=domain):
                 address = caught("worker", domain)
-                self.assertIn(address, self.texts(address))
-                self.assertEqual(len(hits_in(address.encode("ascii"))), 1)
+                verify(self, address in self.texts(address), "the value is not held")
+                verify(self, len(hits_in(address.encode("ascii"))) == 1, "the 2 values differ")
 
     def test_a_reserved_domain_address_passes_only_when_every_candidate_is_exempt(self):
         # The accepted false failure that the rule states: a whole domain that is reserved, whose
@@ -1763,37 +1982,37 @@ class PatternSelfCheck(unittest.TestCase):
         # candidate. A reserved domain whose every shorter domain is reserved as well passes.
         for domain, shorter in (("mail.corp" + "." + "example.com", "mail.corp"),
                                 ("host.co" + "." + "test", "host.co")):
-            with self.subTest(domain=domain):
+            with named_subtest(self, domain=domain):
                 address = caught("fixture", domain)
-                self.assertEqual(self.texts(address)[-1], address)
-                self.assertEqual(self.digests(address),
-                                 [sha256_prefix(caught("fixture", shorter).encode("ascii"))])
+                verify(self, self.texts(address)[-1] == address, "the 2 values differ")
+                verify(self, self.digests(address) == [sha256_prefix(caught("fixture", shorter).encode("ascii"))],
+                       "the 2 values differ")
         for domain in ("mail.example" + "." + "org", "a.b.example" + "." + "com"):
-            with self.subTest(domain=domain):
+            with named_subtest(self, domain=domain):
                 address = caught("fixture", domain)
-                self.assertEqual(self.texts(address)[-1], address)
-                self.assertEqual(hits_in(address.encode("ascii")), [])
+                verify(self, self.texts(address)[-1] == address, "the 2 values differ")
+                verify(self, hits_in(address.encode("ascii")) == [], "the 2 values differ")
 
     def test_non_addresses_are_not_matched(self):
         pin = "actions/checkout" + "@" + "v4.4.0"
         commit = "actions/checkout" + "@" + "0123456789abcdef0123456789abcdef01234567"
         for text in (pin, commit, "the maintainer, Jeff Posluns", "a @ b . co", "user" + "@" + "host",
                      "a" + "@" + "b.c", "a" + "@" + ".com", "@" + "host.com", "x" + "@" + "host.c1"):
-            with self.subTest(text=text):
-                self.assertEqual(self.texts(text), [])
+            with named_subtest(self, text=text):
+                verify(self, self.texts(text) == [], "the 2 values differ")
 
     def test_a_version_tag_is_caught_only_where_a_dot_is_followed_by_2_letters(self):
         # The accepted false failure that the residual states: a domain ends after those letters,
         # whatever follows them, and a tag whose every dot is followed by a digit gives no candidate.
         for tag, domain in (("v1.2.3-alpha.beta.1", "v1.2.3-alpha.beta"), ("v2.0.0-rc.ab", "v2.0.0-rc.ab"),
                             ("v1.2.3.beta", "v1.2.3.beta"), ("v3.0.0-rc.beta2", "v3.0.0-rc.beta")):
-            with self.subTest(tag=tag):
+            with named_subtest(self, tag=tag):
                 pin = "actions/checkout" + "@" + tag
-                self.assertEqual(self.texts(pin), ["checkout" + "@" + domain])
-                self.assertEqual(len(hits_in(pin.encode("ascii"))), 1)
+                verify(self, self.texts(pin) == ["checkout" + "@" + domain], "the 2 values differ")
+                verify(self, len(hits_in(pin.encode("ascii"))) == 1, "the 2 values differ")
         for tag in ("v1.2.3-rc.1", "v1.0.0-beta.2", "v1.2.3-alpha.1", "v1.10.0-rc.12"):
-            with self.subTest(tag=tag):
-                self.assertEqual(self.texts("actions/checkout" + "@" + tag), [])
+            with named_subtest(self, tag=tag):
+                verify(self, self.texts("actions/checkout" + "@" + tag) == [], "the 2 values differ")
 
     def test_a_version_tag_passes_where_every_domain_it_ends_is_exempt(self):
         # The exception that the residual states: the letters after a dot form a reserved last
@@ -1803,22 +2022,23 @@ class PatternSelfCheck(unittest.TestCase):
                              ("v2.0.0.example", ("v2.0.0.example",)),
                              ("v1.0.0-rc.Invalid", ("v1.0.0-rc.Invalid",)),
                              ("v1.0.0-rc.example.com", ("v1.0.0-rc.example", "v1.0.0-rc.example.com"))):
-            with self.subTest(tag=tag):
+            with named_subtest(self, tag=tag):
                 pin = "actions/checkout" + "@" + tag
-                self.assertEqual(self.texts(pin), ["checkout" + "@" + domain for domain in domains])
-                self.assertEqual(hits_in(pin.encode("ascii")), [])
+                verify(self, self.texts(pin) == ["checkout" + "@" + domain for domain in domains],
+                       "the 2 values differ")
+                verify(self, hits_in(pin.encode("ascii")) == [], "the 2 values differ")
         caught_part = "checkout" + "@" + "v1.2.3-alpha.test.beta"
         pin = "actions/" + caught_part
-        self.assertEqual(self.texts(pin), ["checkout" + "@" + "v1.2.3-alpha.test", caught_part])
-        self.assertEqual(self.digests(pin), [sha256_prefix(caught_part.encode("ascii"))])
+        verify(self, self.texts(pin) == ["checkout" + "@" + "v1.2.3-alpha.test", caught_part], "the 2 values differ")
+        verify(self, self.digests(pin) == [sha256_prefix(caught_part.encode("ascii"))], "the 2 values differ")
 
     def test_the_digest_is_that_of_the_longest_candidate_that_is_not_exempt(self):
         # 1 domain run that ends 3 domains: 2 that are not exempt and, after them, a reserved one.
         shorter = caught("worker", "host" + "." + "co")
         longer = shorter + "." + "uk"
         text = longer + "." + "example"
-        self.assertEqual(self.texts(text), [shorter, longer, text])
-        self.assertEqual(self.digests(text), [sha256_prefix(longer.encode("ascii"))])
+        verify(self, self.texts(text) == [shorter, longer, text], "the 2 values differ")
+        verify(self, self.digests(text) == [sha256_prefix(longer.encode("ascii"))], "the 2 values differ")
 
     def test_long_address_free_text_costs_bounded_work(self):
         # About 150000 bytes each, with no candidate: a run with no at sign, a long local part
@@ -1826,13 +2046,13 @@ class PatternSelfCheck(unittest.TestCase):
         # local part from every byte takes many seconds on the first.
         for data in (b"a" * 150000, b"a" * 75000 + b"@" + b"a.1" * 25000, (b"a.b" + b"@") * 37500,
                      b"x" + b"@" + b"a1." * 50000):
-            with self.subTest(size=len(data), head=data[:8]):
+            with named_subtest(self, size=len(data), head=data[:8]):
                 began = time.monotonic()
-                self.assertEqual(hits_in(data), [])
-                self.assertLess(time.monotonic() - began, 2.0)
+                verify(self, hits_in(data) == [], "the 2 values differ")
+                verify(self, (time.monotonic() - began) < 2.0, "the value is not less")
 
     def test_this_source_holds_no_matchable_text(self):
-        self.assertEqual(candidates(Path(__file__).read_bytes()), [])
+        verify(self, candidates(Path(__file__).read_bytes()) == [], "the 2 values differ")
 
 
 class FixtureRepository(unittest.TestCase):
@@ -1876,24 +2096,25 @@ class FixtureRepository(unittest.TestCase):
 
     def test_a_clean_repository_passes(self):
         text = "Contact: mailto:" + MAINTAINER + "\n" + caught("t", "x" + "." + "invalid") + "\n"
-        self.assertEqual(len(candidates(text.encode("ascii"))), 2)
+        verify(self, len(candidates(text.encode("ascii"))) == 2, "the 2 values differ")
         self.add("a.txt", text)
-        self.assertEqual(scan(self.root, {}), ([], 1))
+        verify(self, scan(self.root, {}) == ([], 1), "the 2 values differ")
 
     def test_a_planted_address_fails_naming_path_line_and_digest_only(self):
         address = caught("worker-label-example", "placeholder-mail" + "." + "com")
         self.add("docs/note.md", "first\nsecond " + address + "\n")
         failures, _ = scan(self.root, {})
-        self.assertEqual(failures, ["docs/note.md:2: email-shaped text, sha256 "
-                                    + sha256_prefix(address.encode("ascii"))])
-        self.assertNotIn("worker-label-example", failures[0])
-        self.assertNotIn("second", failures[0])
+        verify(self, failures == ["docs/note.md:2: email-shaped text, sha256 "
+                                + sha256_prefix(address.encode("ascii"))], "the 2 values differ")
+        verify(self, "worker-label-example" not in failures[0], "the value is held")
+        verify(self, "second" not in failures[0], "the value is held")
 
     def test_a_masked_address_fails(self):
         address = caught("w." + "example", "placeholder-mail" + "." + "com")
         self.add("m.txt", "p" + "@" + address + "\n")
         failures, _ = scan(self.root, {})
-        self.assertEqual(failures, ["m.txt:1: email-shaped text, sha256 " + sha256_prefix(address.encode("ascii"))])
+        verify(self, failures == ["m.txt:1: email-shaped text, sha256 " + sha256_prefix(address.encode("ascii"))],
+               "the 2 values differ")
 
     def test_an_address_in_a_path_name_fails_naming_the_path_by_its_digest_only(self):
         # A regular file whose name and content each hold an address, and a symbolic link whose name
@@ -1906,16 +2127,16 @@ class FixtureRepository(unittest.TestCase):
         os.symlink("docs", self.root / link)
         self.git("add", "--", link)
         failures, read = scan(self.root, {})
-        self.assertEqual(read, 2)
+        verify(self, read == 2, "the 2 values differ")
         named = "path sha256 " + sha256_prefix(rel.encode("ascii"))
-        self.assertEqual(failures, [
-            named + ": email-shaped text in the path name, sha256 " + sha256_prefix((address + ".md").encode("ascii")),
-            named + ":2: email-shaped text, sha256 " + sha256_prefix(address.encode("ascii")),
-            "path sha256 " + sha256_prefix(link.encode("ascii")) + ": email-shaped text in the path name, sha256 "
-            + sha256_prefix(link.encode("ascii"))])
+        verify(self, failures == [
+        named + ": email-shaped text in the path name, sha256 " + sha256_prefix((address + ".md").encode("ascii")),
+        named + ":2: email-shaped text, sha256 " + sha256_prefix(address.encode("ascii")),
+        "path sha256 " + sha256_prefix(link.encode("ascii")) + ": email-shaped text in the path name, sha256 "
+        + sha256_prefix(link.encode("ascii"))], "the 2 values differ")
         for failure in failures:
-            self.assertNotIn("worker-label-example", failure)
-            self.assertNotIn("placeholder-mail", failure)
+            verify(self, "worker-label-example" not in failure, "the value is held")
+            verify(self, "placeholder-mail" not in failure, "the value is held")
 
     def test_an_address_in_a_folder_name_names_every_failure_of_the_path_by_its_digest(self):
         # The address in the first folder of 1 path and in a middle folder of another, never in the
@@ -1926,7 +2147,7 @@ class FixtureRepository(unittest.TestCase):
         for rel in (first, middle):
             self.add(rel, "first\nsecond " + address + "\n")
         failures, read = scan(self.root, {first: ("gone",)})
-        self.assertEqual(read, 2)
+        verify(self, read == 2, "the 2 values differ")
         hit = sha256_prefix(address.encode("ascii"))
         expected = []
         for rel in (middle, first):
@@ -1935,10 +2156,10 @@ class FixtureRepository(unittest.TestCase):
                          named + ":2: email-shaped text, sha256 " + hit]
         expected.append("path sha256 " + sha256_prefix(first.encode("ascii"))
                         + ": stale allowlist entry 1, no line that holds a hit, sha256 " + sha256_prefix(b"gone"))
-        self.assertEqual(failures, expected)
+        verify(self, failures == expected, "the 2 values differ")
         for failure in failures:
-            self.assertNotIn("worker-label-example", failure)
-            self.assertNotIn("placeholder-mail", failure)
+            verify(self, "worker-label-example" not in failure, "the value is held")
+            verify(self, "placeholder-mail" not in failure, "the value is held")
 
     def test_a_submodule_whose_name_holds_an_address_fails_unread_naming_its_digest(self):
         # A submodule entry with no checkout behind it: its name is scanned, and it is not read.
@@ -1946,9 +2167,9 @@ class FixtureRepository(unittest.TestCase):
         sub = "mods/" + address
         self.add("real.txt", "text\n")
         self.git("update-index", "--add", "--cacheinfo", "160000," + "1" * 40 + "," + sub)
-        self.assertEqual(scan(self.root, {}), (["path sha256 " + sha256_prefix(sub.encode("ascii"))
-                                                + ": email-shaped text in the path name, sha256 "
-                                                + sha256_prefix(address.encode("ascii"))], 1))
+        verify(self, scan(self.root, {}) == (["path sha256 " + sha256_prefix(sub.encode("ascii"))
+                                            + ": email-shaped text in the path name, sha256 "
+                                            + sha256_prefix(address.encode("ascii"))], 1), "the 2 values differ")
 
     def test_a_path_name_with_a_space_or_a_byte_outside_ascii_is_read_and_scanned(self):
         # Names that git quotes, or that hold a separator, when it lists paths without -z. Each
@@ -1965,7 +2186,7 @@ class FixtureRepository(unittest.TestCase):
                  "back\\slash.txt", "caf" + chr(233) + ".txt") + ((raw,) if raw_names else ())
         for rel in clean:
             self.add(rel, "text\n")
-        self.assertEqual(scan(self.root, {}), ([], len(clean)))
+        verify(self, scan(self.root, {}) == ([], len(clean)), "the 2 values differ")
         address = caught("worker-label-example", "placeholder-mail" + "." + "com")
         hit = sha256_prefix(address.encode("ascii"))
         marked = (("my notes/" + address + " copy.md", hit),
@@ -1975,16 +2196,16 @@ class FixtureRepository(unittest.TestCase):
         for rel, _ in marked:
             self.add(rel, "x " + address + "\n")
         failures, read = scan(self.root, {})
-        self.assertEqual(read, len(clean) + len(marked))
+        verify(self, read == (len(clean) + len(marked)), "the 2 values differ")
         expected = []
         for rel, name_hit in sorted(marked):
             named = "path sha256 " + sha256_prefix(os.fsencode(rel))
             expected += [named + ": email-shaped text in the path name, sha256 " + name_hit,
                          named + ":1: email-shaped text, sha256 " + hit]
-        self.assertEqual(failures, expected)
+        verify(self, failures == expected, "the 2 values differ")
         for failure in failures:
-            self.assertNotIn("placeholder-mail", failure)
-            self.assertTrue(failure.isascii(), failure)
+            verify(self, "placeholder-mail" not in failure, "the value is held")
+            verify(self, failure.isascii(), "the condition does not hold")
 
     def address_folder(self):
         """A new folder in the temporary folder whose name is an address assembled at run time."""
@@ -1992,10 +2213,10 @@ class FixtureRepository(unittest.TestCase):
         folder.mkdir()
         return folder
 
-    def assert_no_address(self, failures):
+    def check_no_address(self, failures):
         for failure in failures:
-            self.assertNotIn("worker-label-example", failure)
-            self.assertNotIn("placeholder-mail", failure)
+            verify(self, "worker-label-example" not in failure, "the value is held")
+            verify(self, "placeholder-mail" not in failure, "the value is held")
 
     def test_an_unreadable_blob_is_named_by_a_fixed_category_only(self):
         # Entries whose stored object is missing or is no blob, 1 of them at a path that holds an
@@ -2005,11 +2226,11 @@ class FixtureRepository(unittest.TestCase):
         self.add_entry("100644", self.missing_object(), rel)
         self.add_entry("100644", self.missing_object(), "plain.txt")
         self.add_entry("100644", self.tree_object(), "tree.txt")
-        self.assertEqual(scan(self.root, {}), ([
-            "plain.txt: unreadable: missing",
-            "tree.txt: unreadable: not a blob",
-            named + ": email-shaped text in the path name, sha256 " + sha256_prefix(rel.encode("ascii")),
-            named + ": unreadable: missing"], 0))
+        verify(self, scan(self.root, {}) == ([
+        "plain.txt: unreadable: missing",
+        "tree.txt: unreadable: not a blob",
+        named + ": email-shaped text in the path name, sha256 " + sha256_prefix(rel.encode("ascii")),
+        named + ": unreadable: missing"], 0), "the 2 values differ")
 
     def test_a_blob_read_that_fails_names_only_its_exit_code_or_errno_name_or_error_type(self):
         # A git cat-file that fails with a diagnostic that holds an address, and start errors whose
@@ -2018,7 +2239,7 @@ class FixtureRepository(unittest.TestCase):
         # listing before it runs as usual.
         self.add("a.txt", "text\n")
         program = str(self.address_folder() / "no-such-git")
-        self.assertNotIn(1 << 20, errno.errorcode)
+        verify(self, (1 << 20) not in errno.errorcode, "the value is held")
         run = subprocess.run
         for error, text in ((subprocess.CalledProcessError(128, [GIT], output=b"", stderr=program.encode()),
                              "exit 128"),
@@ -2027,14 +2248,14 @@ class FixtureRepository(unittest.TestCase):
                             (OSError(program), "git could not be started: OSError"),
                             (OSError(1 << 20, "no errno name for " + program, program),
                              "git could not be started: OSError")):
-            with self.subTest(text=text, errno=getattr(error, "errno", None)):
+            with named_subtest(self, text=text, errno=getattr(error, "errno", None)):
                 def blob_read_fails(args, **kwargs):
                     if "cat-file" in args:
                         raise error
                     return run(args, **kwargs)
                 with mock.patch.object(subprocess, "run", side_effect=blob_read_fails):
                     failures, read = scan(self.root, {})
-                self.assertEqual((failures, read), (["git cat-file failed: " + text], 0))
+                verify(self, (failures, read) == (["git cat-file failed: " + text], 0), "the 2 values differ")
 
     def test_a_failed_listing_names_only_its_exit_code(self):
         # A real git that fails in a folder whose path holds an address, so that its diagnostic
@@ -2043,15 +2264,16 @@ class FixtureRepository(unittest.TestCase):
         missing = self.address_folder() / "missing-folder"
         stderr = subprocess.run([GIT, "-C", str(missing), "ls-files"], capture_output=True,
                                 stdin=subprocess.DEVNULL).stderr
-        self.assertIn(b"placeholder-mail", stderr)
+        verify(self, b"placeholder-mail" in stderr, "the value is not held")
         failures, read = scan(missing, {})
-        self.assertEqual(read, 0)
-        self.assertEqual(len(failures), 1, failures)
-        self.assertRegex(failures[0], r"\Agit ls-files failed: exit [0-9]+\Z")
-        self.assert_no_address(failures)
+        verify(self, read == 0, "the 2 values differ")
+        verify(self, len(failures) == 1, "the 2 values differ")
+        verify(self, re.search(r"\Agit ls-files failed: exit [0-9]+\Z", failures[0]) is not None,
+               "the text does not match")
+        self.check_no_address(failures)
         error = subprocess.CalledProcessError(128, [GIT], output=b"", stderr=stderr)
         with mock.patch.object(subprocess, "run", side_effect=error):
-            self.assertEqual(scan(self.root, {}), (["git ls-files failed: exit 128"], 0))
+            verify(self, scan(self.root, {}) == (["git ls-files failed: exit 128"], 0), "the 2 values differ")
 
     def test_a_git_that_cannot_start_names_only_its_errno_name_or_error_type(self):
         # A real program path that holds an address, then start errors whose text holds it: each
@@ -2060,16 +2282,18 @@ class FixtureRepository(unittest.TestCase):
         self.add("a.txt", "text\n")
         program = str(self.address_folder() / "no-such-git")
         failures, read = scan(self.root, {}, git=program)
-        self.assertEqual((failures, read), (["git ls-files failed: git could not be started: ENOENT"], 0))
-        self.assertNotIn(1 << 20, errno.errorcode)
+        verify(self, (failures, read) == (["git ls-files failed: git could not be started: ENOENT"], 0),
+               "the 2 values differ")
+        verify(self, (1 << 20) not in errno.errorcode, "the value is held")
         for error, text in ((OSError(errno.EACCES, "denied for " + program, program), "EACCES"),
                             (OSError(program), "OSError"),
                             (OSError(1 << 20, "no errno name for " + program, program), "OSError")):
-            with self.subTest(text=text, errno=error.errno):
-                self.assertIn("placeholder-mail", str(error))
+            with named_subtest(self, text=text, errno=error.errno):
+                verify(self, "placeholder-mail" in str(error), "the value is not held")
                 with mock.patch.object(subprocess, "run", side_effect=error):
                     failures, read = scan(self.root, {})
-                self.assertEqual((failures, read), (["git ls-files failed: git could not be started: " + text], 0))
+                verify(self, (failures, read) == (["git ls-files failed: git could not be started: " + text], 0),
+                       "the 2 values differ")
 
     def test_an_empty_listing_names_no_path(self):
         # An empty repository whose path holds an address: the failure names no path.
@@ -2077,51 +2301,52 @@ class FixtureRepository(unittest.TestCase):
         repo.mkdir()
         subprocess.run([GIT, "-C", str(repo), "init", "-q"], check=True, capture_output=True,
                        stdin=subprocess.DEVNULL, env=dict(os.environ, GIT_CEILING_DIRECTORIES=self.tmp.name))
-        self.assertEqual(scan(repo, {}), (["git ls-files listed no file"], 0))
+        verify(self, scan(repo, {}) == (["git ls-files listed no file"], 0), "the 2 values differ")
 
     def test_an_unreadable_file_or_stale_entry_of_such_a_path_names_only_its_digest(self):
         rel = caught("worker", "placeholder-mail" + "." + "com")
         named = "path sha256 " + sha256_prefix(rel.encode("ascii"))
         self.add_entry("100644", self.missing_object(), rel)
         failures, _ = scan(self.root, {rel: ("gone",)})
-        self.assertEqual(len(failures), 3, failures)
-        self.assertEqual(failures[0], named + ": email-shaped text in the path name, sha256 "
-                         + sha256_prefix(rel.encode("ascii")))
-        self.assertEqual(failures[1], named + ": unreadable: missing")
-        self.assertEqual(failures[2], named + ": stale allowlist entry 1, no line that holds a hit, sha256 "
-                         + sha256_prefix(b"gone"))
+        verify(self, len(failures) == 3, "the 2 values differ")
+        verify(self, failures[0] == (named + ": email-shaped text in the path name, sha256 "
+                     + sha256_prefix(rel.encode("ascii"))), "the 2 values differ")
+        verify(self, failures[1] == (named + ": unreadable: missing"), "the 2 values differ")
+        verify(self, failures[2] == (named + ": stale allowlist entry 1, no line that holds a hit, sha256 "
+                     + sha256_prefix(b"gone")), "the 2 values differ")
         for failure in failures:
-            self.assertNotIn("placeholder-mail", failure)
+            verify(self, "placeholder-mail" not in failure, "the value is held")
 
     def test_an_allowlisted_line_passes_and_a_stale_entry_fails(self):
         # The line is this case's own, so that the row of FALSE_FAILURES that names this case
         # reads a text that no other case reads.
         line = "url https://" + caught("user", "project" + "." + "ai") + "/reviewed"
-        self.assertEqual(len(hits_in(line.encode("ascii"))), 1)
+        verify(self, len(hits_in(line.encode("ascii"))) == 1, "the 2 values differ")
         self.add("t.py", line + "\n")
-        self.assertEqual(scan(self.root, {"t.py": (line,)}), ([], 1))
+        verify(self, scan(self.root, {"t.py": (line,)}) == ([], 1), "the 2 values differ")
         moved = line + " moved"
         failures, _ = scan(self.root, {"t.py": (moved,)})
-        self.assertEqual(len(failures), 2, failures)
-        self.assertTrue(failures[0].startswith("t.py:1: email-shaped text, sha256 "), failures)
-        self.assertEqual(failures[1], "t.py: stale allowlist entry 1, no line that holds a hit, sha256 "
-                         + sha256_prefix(moved.encode("ascii")))
+        verify(self, len(failures) == 2, "the 2 values differ")
+        verify(self, failures[0].startswith("t.py:1: email-shaped text, sha256 "), "the condition does not hold")
+        verify(self, failures[1] == ("t.py: stale allowlist entry 1, no line that holds a hit, sha256 "
+                     + sha256_prefix(moved.encode("ascii"))), "the 2 values differ")
 
     def test_an_allowlist_entry_covers_only_its_exact_line(self):
         line = "url https://" + caught("user", "project" + "." + "ai") + "/a"
         longer = line + " " + caught("worker-label-example", "placeholder-mail" + "." + "com")
         self.add("t.py", line + "\n" + longer + "\n" + " " + line + "\n")
         failures, _ = scan(self.root, {"t.py": (line,)})
-        self.assertEqual(len(failures), 3, failures)
-        self.assertEqual([failure.split(" ")[0] for failure in failures], ["t.py:2:", "t.py:2:", "t.py:3:"])
+        verify(self, len(failures) == 3, "the 2 values differ")
+        verify(self, [failure.split(" ")[0] for failure in failures] == ["t.py:2:", "t.py:2:", "t.py:3:"],
+               "the 2 values differ")
 
     def test_an_empty_allowlist_passes_no_hit(self):
         line = "url https://" + caught("user", "project" + "." + "ai") + "/a"
         self.add("t.py", line + "\n")
         for allowlist in ({}, {"t.py": ()}):
-            with self.subTest(allowlist=allowlist):
+            with named_subtest(self, allowlist=allowlist):
                 failures, _ = scan(self.root, allowlist)
-                self.assertEqual(len(failures), 1, failures)
+                verify(self, len(failures) == 1, "the 2 values differ")
 
     def test_an_allowlist_entry_applies_only_to_its_own_file(self):
         # The same line in 2 files, with an entry for 1 of them: the line in the other file fails.
@@ -2129,8 +2354,9 @@ class FixtureRepository(unittest.TestCase):
         line = "url https://" + address + "/a"
         self.add("t.py", line + "\n")
         self.add("u.py", line + "\n")
-        self.assertEqual(scan(self.root, {"t.py": (line,)}),
-                         (["u.py:1: email-shaped text, sha256 " + sha256_prefix(address.encode("ascii"))], 2))
+        verify(self, scan(self.root, {"t.py": (line,)})
+               == (["u.py:1: email-shaped text, sha256 " + sha256_prefix(address.encode("ascii"))], 2),
+               "the 2 values differ")
 
     def test_an_allowlist_entry_whose_line_holds_no_hit_is_stale(self):
         # 3 lines, each present exactly as an entry: 1 with no at sign, 1 whose only candidate is
@@ -2138,22 +2364,22 @@ class FixtureRepository(unittest.TestCase):
         plain = "url https://project.ai/a"
         exempt_only = "url https://" + caught("user", "example" + "." + "com") + "/a"
         held = "url https://" + caught("user", "project" + "." + "ai") + "/a"
-        self.assertEqual(len(candidates(exempt_only.encode("ascii"))), 1)
-        self.assertEqual(hits_in(exempt_only.encode("ascii")), [])
+        verify(self, len(candidates(exempt_only.encode("ascii"))) == 1, "the 2 values differ")
+        verify(self, hits_in(exempt_only.encode("ascii")) == [], "the 2 values differ")
         self.add("t.py", plain + "\n" + exempt_only + "\n" + held + "\n")
-        self.assertEqual(scan(self.root, {"t.py": (plain, exempt_only, held)}), ([
-            "t.py: stale allowlist entry 1, no line that holds a hit, sha256 "
-            + sha256_prefix(plain.encode("ascii")),
-            "t.py: stale allowlist entry 2, no line that holds a hit, sha256 "
-            + sha256_prefix(exempt_only.encode("ascii"))], 1))
+        verify(self, scan(self.root, {"t.py": (plain, exempt_only, held)}) == ([
+        "t.py: stale allowlist entry 1, no line that holds a hit, sha256 "
+        + sha256_prefix(plain.encode("ascii")),
+        "t.py: stale allowlist entry 2, no line that holds a hit, sha256 "
+        + sha256_prefix(exempt_only.encode("ascii"))], 1), "the 2 values differ")
 
     def test_a_missing_stored_blob_fails_naming_it(self):
         self.add_entry("100644", self.missing_object(), "gone.txt")
-        self.assertEqual(scan(self.root, {}), (["gone.txt: unreadable: missing"], 0))
+        verify(self, scan(self.root, {}) == (["gone.txt: unreadable: missing"], 0), "the 2 values differ")
 
     def test_a_stored_object_that_is_no_blob_fails_naming_it(self):
         self.add_entry("100644", self.tree_object(), "odd.txt")
-        self.assertEqual(scan(self.root, {}), (["odd.txt: unreadable: not a blob"], 0))
+        verify(self, scan(self.root, {}) == (["odd.txt: unreadable: not a blob"], 0), "the 2 values differ")
 
     def listing_reply(self, reply):
         """A patch of subprocess.run under which git ls-files gives reply as its output.
@@ -2190,10 +2416,10 @@ class FixtureRepository(unittest.TestCase):
         good = (b"100644 " + short + b" 0\tdocs/a b\tc.txt\0" + b"120000 " + long + b" 0\tl\xc3\xa9\0"
                 + b"100644 " + short + b" 0\traw\xff.txt\0")
         with self.listing_reply(good):
-            self.assertEqual(tracked_files(self.root), [
-                ("docs/a b\tc.txt", "100644", short.decode("ascii")),
-                ("l" + chr(0xE9), "120000", long.decode("ascii")),
-                (os.fsdecode(b"raw\xff.txt"), "100644", short.decode("ascii"))])
+            verify(self, tracked_files(self.root) == [
+            ("docs/a b\tc.txt", "100644", short.decode("ascii")),
+            ("l" + chr(0xE9), "120000", long.decode("ascii")),
+            (os.fsdecode(b"raw\xff.txt"), "100644", short.decode("ascii"))], "the 2 values differ")
 
         def strict(data):
             return data.decode("utf-8", "surrogatepass")
@@ -2220,11 +2446,12 @@ class FixtureRepository(unittest.TestCase):
                 ("a listing that no NUL ends", b"100644 " + short + b" 0\tp.txt", None),
                 ("a path name that os.fsdecode() cannot decode, as on Windows",
                  b"100644 " + short + b" 0\traw\xff.txt\0", strict)):
-            with self.subTest(malformation=malformation):
+            with named_subtest(self, malformation=malformation):
                 decoder = mock.patch.object(os, "fsdecode", side_effect=decode or os.fsdecode)
                 with self.listing_reply(reply), decoder:
-                    self.assertEqual(tracked_files(self.root), "unexpected reply")
-                    self.assertEqual(scan(self.root, {}), (["git ls-files gave an unexpected reply"], 0))
+                    verify(self, tracked_files(self.root) == "unexpected reply", "the 2 values differ")
+                    verify(self, scan(self.root, {}) == (["git ls-files gave an unexpected reply"], 0),
+                           "the 2 values differ")
 
     def batch_reply(self, reply):
         """A patch of subprocess.run under which git cat-file --batch gives reply as its output.
@@ -2296,9 +2523,9 @@ class FixtureRepository(unittest.TestCase):
                 ("every object after a reply that does not answer",
                  first.encode("ascii") + b" blob x\n\n" + second.encode("ascii") + b" blob 5\ntext\n\n",
                  {first: "unexpected reply", second: "unexpected reply"})):
-            with self.subTest(path=path):
+            with named_subtest(self, path=path):
                 with self.batch_reply(reply):
-                    self.assertEqual(stored_blobs(self.root, [first, second]), expected)
+                    verify(self, stored_blobs(self.root, [first, second]) == expected, "the 2 values differ")
 
     def test_an_error_inside_a_reader_gives_the_fixed_line_of_its_step(self):
         """scan() turns an error that a reader raises while it reads a reply into 1 fixed line.
@@ -2326,15 +2553,16 @@ class FixtureRepository(unittest.TestCase):
 
         run = subprocess.run
         for step in ("ls-files", "cat-file"):
-            with self.subTest(step=step):
+            with named_subtest(self, step=step):
                 def reply_with(args, **kwargs):
                     if step in args:
                         return subprocess.CompletedProcess(args, 0, stdout=RaisingReply(), stderr=b"")
                     return run(args, **kwargs)
                 with mock.patch.object(subprocess, "run", side_effect=reply_with):
                     failures, read = scan(self.root, {})
-                self.assertEqual((failures, read), (["git " + step + " gave an unexpected reply"], 0))
-                self.assert_no_address(failures)
+                verify(self, (failures, read) == (["git " + step + " gave an unexpected reply"], 0),
+                       "the 2 values differ")
+                self.check_no_address(failures)
 
     def test_a_short_batch_reply_fails_naming_the_file_it_leaves_unanswered(self):
         # A reply that answers for the first blob only: the second file fails as unexpected reply,
@@ -2343,7 +2571,7 @@ class FixtureRepository(unittest.TestCase):
         self.add("b.txt", "more\n")
         name = self.git_out("rev-parse", ":a.txt")
         with self.batch_reply(name.encode("ascii") + b" blob 5\ntext\n\n"):
-            self.assertEqual(scan(self.root, {}), (["b.txt: unreadable: unexpected reply"], 1))
+            verify(self, scan(self.root, {}) == (["b.txt: unreadable: unexpected reply"], 1), "the 2 values differ")
 
     def test_a_replace_ref_does_not_change_what_is_scanned(self):
         """A stored blob that holds an address fails though a replace ref names a clean blob for it.
@@ -2356,36 +2584,38 @@ class FixtureRepository(unittest.TestCase):
         stored = self.git_out("rev-parse", ":note.txt")
         clean = self.git_out("hash-object", "-w", "--stdin", data=b"text\n")
         self.git("replace", stored, clean)
-        self.assertEqual(self.git_out("cat-file", "blob", stored), "text")
-        self.assertEqual(scan(self.root, {}), (["note.txt:1: email-shaped text, sha256 " + hit], 1))
+        verify(self, self.git_out("cat-file", "blob", stored) == "text", "the 2 values differ")
+        verify(self, scan(self.root, {}) == (["note.txt:1: email-shaped text, sha256 " + hit], 1),
+               "the 2 values differ")
 
     def test_a_failed_git_call_fails(self):
         # A folder that does not exist, so git -C fails wherever the temporary folder lies.
         failures, read = scan(Path(self.tmp.name) / "missing-folder", {})
-        self.assertEqual(read, 0)
-        self.assertEqual(len(failures), 1, failures)
-        self.assertTrue(failures[0].startswith("git ls-files failed: exit "), failures)
+        verify(self, read == 0, "the 2 values differ")
+        verify(self, len(failures) == 1, "the 2 values differ")
+        verify(self, failures[0].startswith("git ls-files failed: exit "), "the condition does not hold")
 
     def test_a_git_that_cannot_start_fails(self):
         # A clean repository, so only the missing program can make the scan fail.
         self.add("a.txt", "text\n")
-        self.assertEqual(scan(self.root, {}), ([], 1))
+        verify(self, scan(self.root, {}) == ([], 1), "the 2 values differ")
         failures, read = scan(self.root, {}, git=str(Path(self.tmp.name) / "no-such-git"))
-        self.assertEqual(read, 0)
-        self.assertEqual(len(failures), 1, failures)
-        self.assertTrue(failures[0].startswith("git ls-files failed: git could not be started: "), failures)
+        verify(self, read == 0, "the 2 values differ")
+        verify(self, len(failures) == 1, "the 2 values differ")
+        verify(self, failures[0].startswith("git ls-files failed: git could not be started: "),
+               "the condition does not hold")
 
     def test_an_empty_listing_fails(self):
         failures, _ = scan(self.root, {})
-        self.assertEqual(len(failures), 1, failures)
-        self.assertTrue(failures[0].startswith("git ls-files listed no file"), failures)
+        verify(self, len(failures) == 1, "the 2 values differ")
+        verify(self, failures[0].startswith("git ls-files listed no file"), "the condition does not hold")
 
     def test_a_symbolic_link_is_read_as_its_own_target_text(self):
         # A link whose target text holds no address passes, and its blob is read.
         self.add("real.txt", "text\n")
         os.symlink("real.txt", self.root / "link.txt")
         self.git("add", "--", "link.txt")
-        self.assertEqual(scan(self.root, {}), ([], 2))
+        verify(self, scan(self.root, {}) == ([], 2), "the 2 values differ")
 
     def test_a_symbolic_link_whose_own_target_text_holds_an_address_fails(self):
         # The target text is the stored blob of the link; the file it names does not exist, so a
@@ -2393,9 +2623,9 @@ class FixtureRepository(unittest.TestCase):
         address = caught("worker-label-example", "placeholder-mail" + "." + "com")
         os.symlink(address, self.root / "link.txt")
         self.git("add", "--", "link.txt")
-        self.assertFalse((self.root / "link.txt").exists())
-        self.assertEqual(scan(self.root, {}), (["link.txt:1: email-shaped text, sha256 "
-                                                + sha256_prefix(address.encode("ascii"))], 1))
+        verify(self, not (self.root / "link.txt").exists(), "the condition holds")
+        verify(self, scan(self.root, {}) == (["link.txt:1: email-shaped text, sha256 "
+                                            + sha256_prefix(address.encode("ascii"))], 1), "the 2 values differ")
 
     def test_a_working_tree_encoding_file_whose_blob_holds_an_address_fails(self):
         """A file that git turns into UTF-16LE in the working copy is scanned as its stored blob.
@@ -2409,9 +2639,10 @@ class FixtureRepository(unittest.TestCase):
         working = line.decode("ascii").encode("utf-16-le")
         (self.root / "enc.txt").write_bytes(working)
         self.git("add", "--", "enc.txt")
-        self.assertEqual(candidates((self.root / "enc.txt").read_bytes()), [])
-        self.assertEqual(self.git_out("cat-file", "blob", ":enc.txt").encode("ascii") + b"\n", line)
-        self.assertEqual(scan(self.root, {}), (["enc.txt:1: email-shaped text, sha256 " + hit], 2))
+        verify(self, candidates((self.root / "enc.txt").read_bytes()) == [], "the 2 values differ")
+        verify(self, (self.git_out("cat-file", "blob", ":enc.txt").encode("ascii") + b"\n") == line,
+               "the 2 values differ")
+        verify(self, scan(self.root, {}) == (["enc.txt:1: email-shaped text, sha256 " + hit], 2), "the 2 values differ")
 
     def test_the_state_of_the_working_copy_does_not_change_what_is_scanned(self):
         """A stored blob that holds an address fails whatever the working copy holds at its path.
@@ -2422,26 +2653,26 @@ class FixtureRepository(unittest.TestCase):
         line, hit = self.address_line()
         self.add("note.txt", line.decode("ascii"))
         expected = (["note.txt:1: email-shaped text, sha256 " + hit], 1)
-        self.assertEqual(scan(self.root, {}), expected)
+        verify(self, scan(self.root, {}) == expected, "the 2 values differ")
         path = self.root / "note.txt"
         path.write_bytes(b"text\n")
-        self.assertEqual(scan(self.root, {}), expected)
+        verify(self, scan(self.root, {}) == expected, "the 2 values differ")
         path.unlink()
-        self.assertEqual(scan(self.root, {}), expected)
+        verify(self, scan(self.root, {}) == expected, "the 2 values differ")
         path.mkdir()
-        self.assertEqual(scan(self.root, {}), expected)
+        verify(self, scan(self.root, {}) == expected, "the 2 values differ")
 
     def test_a_submodule_is_not_read(self):
         # A submodule entry with no checkout behind it, which a read would report as missing.
         self.add("real.txt", "text\n")
         self.git("update-index", "--add", "--cacheinfo", "160000," + "1" * 40 + ",sub")
-        self.assertEqual(scan(self.root, {}), ([], 1))
+        verify(self, scan(self.root, {}) == ([], 1), "the 2 values differ")
 
     def address_line(self):
         """A line that holds an address assembled at run time, and the expected digest of its hit."""
         address = caught("worker-label-example", "placeholder-mail" + "." + "com")
         line = ("x " + address + "\n").encode("ascii")
-        self.assertEqual(len(hits_in(line)), 1)
+        verify(self, len(hits_in(line)) == 1, "the 2 values differ")
         return line, sha256_prefix(address.encode("ascii"))
 
     def test_an_untracked_file_is_not_read(self):
@@ -2449,18 +2680,20 @@ class FixtureRepository(unittest.TestCase):
         line, hit = self.address_line()
         self.add("tracked.txt", "text\n")
         (self.root / "untracked.txt").write_bytes(line)
-        self.assertEqual(scan(self.root, {}), ([], 1))
+        verify(self, scan(self.root, {}) == ([], 1), "the 2 values differ")
         self.git("add", "--", "untracked.txt")
-        self.assertEqual(scan(self.root, {}), (["untracked.txt:1: email-shaped text, sha256 " + hit], 2))
+        verify(self, scan(self.root, {}) == (["untracked.txt:1: email-shaped text, sha256 " + hit], 2),
+               "the 2 values differ")
 
     def test_an_edit_of_a_tracked_file_that_is_not_staged_is_not_read(self):
         """An address in an edit of a tracked file that is not staged passes; the control: staged, it fails."""
         line, hit = self.address_line()
         self.add("note.txt", "text\n")
         (self.root / "note.txt").write_bytes(line)
-        self.assertEqual(scan(self.root, {}), ([], 1))
+        verify(self, scan(self.root, {}) == ([], 1), "the 2 values differ")
         self.git("add", "--", "note.txt")
-        self.assertEqual(scan(self.root, {}), (["note.txt:1: email-shaped text, sha256 " + hit], 1))
+        verify(self, scan(self.root, {}) == (["note.txt:1: email-shaped text, sha256 " + hit], 1),
+               "the 2 values differ")
 
     def test_each_stage_of_an_unmerged_entry_but_the_highest_is_not_read(self):
         """An unmerged entry is read only as the highest stage that the index holds for its path.
@@ -2476,11 +2709,12 @@ class FixtureRepository(unittest.TestCase):
             info = "".join("100644 {} {}\tnote.txt\n".format(name, stage)
                            for stage, name in ((1, held), (2, held), (3, third)))
             self.git_out("update-index", "--index-info", data=info.encode("ascii"))
-            self.assertEqual(len(self.git_out("ls-files", "--stage").splitlines()), 3)
+            verify(self, len(self.git_out("ls-files", "--stage").splitlines()) == 3, "the 2 values differ")
         unmerged(clean)
-        self.assertEqual(scan(self.root, {}), ([], 1))
+        verify(self, scan(self.root, {}) == ([], 1), "the 2 values differ")
         unmerged(held)
-        self.assertEqual(scan(self.root, {}), (["note.txt:1: email-shaped text, sha256 " + hit], 1))
+        verify(self, scan(self.root, {}) == (["note.txt:1: email-shaped text, sha256 " + hit], 1),
+               "the 2 values differ")
 
     def test_the_file_that_a_tracked_symbolic_link_points_to_is_not_read(self):
         """A tracked link to an address-bearing file outside the repository passes.
@@ -2494,9 +2728,10 @@ class FixtureRepository(unittest.TestCase):
         self.add("real.txt", "text\n")
         os.symlink(str(target), self.root / "link.txt")
         self.git("add", "--", "link.txt")
-        self.assertEqual(scan(self.root, {}), ([], 2))
+        verify(self, scan(self.root, {}) == ([], 2), "the 2 values differ")
         self.add("copy.txt", line.decode("ascii"))
-        self.assertEqual(scan(self.root, {}), (["copy.txt:1: email-shaped text, sha256 " + hit], 3))
+        verify(self, scan(self.root, {}) == (["copy.txt:1: email-shaped text, sha256 " + hit], 3),
+               "the 2 values differ")
 
     def test_a_file_kept_outside_git_is_scanned_only_as_its_stored_pointer(self):
         """A file whose blob is a pointer, as Git LFS stores it, is scanned as that pointer.
@@ -2509,9 +2744,9 @@ class FixtureRepository(unittest.TestCase):
                    + "\nsize {}\n".format(len(line)))
         self.add("big.bin", pointer)
         (self.root / "big.bin").write_bytes(line)
-        self.assertEqual(scan(self.root, {}), ([], 1))
+        verify(self, scan(self.root, {}) == ([], 1), "the 2 values differ")
         self.git("add", "--", "big.bin")
-        self.assertEqual(scan(self.root, {}), (["big.bin:1: email-shaped text, sha256 " + hit], 1))
+        verify(self, scan(self.root, {}) == (["big.bin:1: email-shaped text, sha256 " + hit], 1), "the 2 values differ")
 
     def test_the_content_of_a_submodule_is_not_read(self):
         """A submodule whose checkout holds an address-bearing file passes.
@@ -2523,9 +2758,10 @@ class FixtureRepository(unittest.TestCase):
         (self.root / "sub").mkdir()
         (self.root / "sub" / "note.txt").write_bytes(line)
         self.git("update-index", "--add", "--cacheinfo", "160000," + "1" * 40 + ",sub")
-        self.assertEqual(scan(self.root, {}), ([], 1))
+        verify(self, scan(self.root, {}) == ([], 1), "the 2 values differ")
         self.add("copy.txt", line.decode("ascii"))
-        self.assertEqual(scan(self.root, {}), (["copy.txt:1: email-shaped text, sha256 " + hit], 2))
+        verify(self, scan(self.root, {}) == (["copy.txt:1: email-shaped text, sha256 " + hit], 2),
+               "the 2 values differ")
 
     def test_a_red_tree_case_prints_every_failure_in_full(self):
         """The tree case, run on a repository with more failures than unittest shows in a diff.
@@ -2538,25 +2774,25 @@ class FixtureRepository(unittest.TestCase):
         for index in range(40):
             self.add("f{:02d}.txt".format(index), line.decode("ascii"))
         failures, read = scan(self.root, {})
-        self.assertEqual((len(failures), read), (40, 40))
-        self.assertGreater(len(repr(failures)), unittest.TestCase.maxDiff)
+        verify(self, (len(failures), read) == (40, 40), "the 2 values differ")
+        verify(self, len(repr(failures)) > unittest.TestCase.maxDiff, "the value is not greater")
         stream = io.StringIO()
         tree_case = unittest.defaultTestLoader.loadTestsFromTestCase(NoWorkerIdentifiersInTree)
         with mock.patch.dict(globals(), {"ROOT": self.root, "ALLOWLIST": {}}):
             result = unittest.TextTestRunner(stream=stream, verbosity=0).run(tree_case)
-        self.assertEqual((result.testsRun, len(result.failures), len(result.errors)), (1, 1, 0))
+        verify(self, (result.testsRun, len(result.failures), len(result.errors)) == (1, 1, 0), "the 2 values differ")
         lines = stream.getvalue().splitlines()
-        self.assertIn("AssertionError: 40 failure(s) in 40 files read:", lines)
+        verify(self, "AssertionError: 40 failure(s) in 40 files read:" in lines, "the value is not held")
         dropped = [failure for failure in failures if failure not in lines]
-        self.assertEqual(len(dropped), 0, "{} of {} failures dropped".format(len(dropped), len(failures)))
-        self.assert_no_address(lines)
+        verify(self, len(dropped) == 0, "a failure is dropped from the output")
+        self.check_no_address(lines)
 
     # The control characters that must never reach the output raw: every character below 0x20
     # but the line feed that ends each output line, 0x7f, and the 8-bit controls 0x80 to 0x9f,
     # among them the 8-bit control sequence introducer that starts a terminal escape sequence.
     RAW_CONTROLS = frozenset(chr(value) for value in list(range(0x20)) + list(range(0x7F, 0xA0))) - {"\n"}
 
-    def assert_tree_output_escapes(self, names):
+    def check_tree_output_escapes(self, names):
         """The tree case, run on 1 file for each path in names, prints each failure as 1 line.
 
         names holds (path, the escaped text that names it in a failure). Each file holds a hit, so
@@ -2567,41 +2803,42 @@ class FixtureRepository(unittest.TestCase):
         for rel, _ in names:
             self.add(rel, line.decode("ascii"))
         failures, read = scan(self.root, {})
-        self.assertEqual((failures, read),
-                         ([shown + ":1: email-shaped text, sha256 " + hit for _, shown in sorted(names)],
-                          len(names)))
+        verify(self, (failures, read)
+               == ([shown + ":1: email-shaped text, sha256 " + hit for _, shown in sorted(names)], len(names)),
+               "the 2 values differ")
         stream = io.StringIO()
         tree_case = unittest.defaultTestLoader.loadTestsFromTestCase(NoWorkerIdentifiersInTree)
         with mock.patch.dict(globals(), {"ROOT": self.root, "ALLOWLIST": {}}):
             result = unittest.TextTestRunner(stream=stream, verbosity=0).run(tree_case)
-        self.assertEqual((result.testsRun, len(result.failures), len(result.errors)), (1, 1, 0))
+        verify(self, (result.testsRun, len(result.failures), len(result.errors)) == (1, 1, 0), "the 2 values differ")
         output = stream.getvalue()
         raw = sorted({"0x{:02x}".format(ord(char)) for char in output if char in self.RAW_CONTROLS})
-        self.assertEqual(raw, [], "raw control characters in the output")
+        verify(self, raw == [], "raw control characters in the output")
         lines = output.split("\n")
-        self.assertIn("AssertionError: {} failure(s) in {} files read:".format(len(names), len(names)), lines)
+        verify(self, "AssertionError: {} failure(s) in {} files read:".format(len(names), len(names)) in lines,
+               "the value is not held")
         dropped = [failure for failure in failures if failure not in lines]
-        self.assertEqual(len(dropped), 0, "{} of {} failures not a whole line".format(len(dropped), len(failures)))
-        self.assert_no_address(lines)
+        verify(self, len(dropped) == 0, "a failure is not a whole line of the output")
+        self.check_no_address(lines)
 
     def test_a_line_feed_in_a_path_name_is_escaped_in_the_output(self):
-        self.assert_tree_output_escapes([("line" + "\n" + "feed.txt", "line" + "\\x0a" + "feed.txt")])
+        self.check_tree_output_escapes([("line" + "\n" + "feed.txt", "line" + "\\x0a" + "feed.txt")])
 
     def test_a_carriage_return_in_a_path_name_is_escaped_in_the_output(self):
-        self.assert_tree_output_escapes([("carriage" + "\r" + "return.txt",
+        self.check_tree_output_escapes([("carriage" + "\r" + "return.txt",
                                           "carriage" + "\\x0d" + "return.txt")])
 
     def test_a_terminal_escape_sequence_in_a_path_name_is_escaped_in_the_output(self):
         # Cursor up 1 line and erase it, once with the escape byte and once with the 8-bit
         # control sequence introducer, each of which would hide an earlier failure line on screen.
-        self.assert_tree_output_escapes([
+        self.check_tree_output_escapes([
             ("erase" + "\x1b[1A\x1b[2K" + "line.txt", "erase" + "\\x1b[1A\\x1b[2K" + "line.txt"),
             ("csi" + "\x9b1A\x9b2K" + "line.txt", "csi" + "\\u009b1A\\u009b2K" + "line.txt")])
 
     def test_a_backslash_in_a_path_name_is_escaped_in_the_output(self):
         # A name that holds the 4 characters \x0a and a name that holds a line feed: with the
         # backslash escaped, the 2 names give 2 texts.
-        self.assert_tree_output_escapes([
+        self.check_tree_output_escapes([
             ("text" + "\\" + "x0afeed.txt", "text" + "\\x5c" + "x0afeed.txt"),
             ("text" + "\n" + "feed.txt", "text" + "\\x0a" + "feed.txt")])
 
@@ -2614,29 +2851,29 @@ class FixtureRepository(unittest.TestCase):
             (self.root / rel).unlink()
         except OSError:
             self.skipTest("the file system refuses a name that is not valid UTF-8")
-        self.assert_tree_output_escapes([(rel, "raw" + "\\xff" + ".txt")])
+        self.check_tree_output_escapes([(rel, "raw" + "\\xff" + ".txt")])
 
     def test_a_bidirectional_override_in_a_path_name_is_escaped_in_the_output(self):
         # A character at U+00A0 or above that is not printable: the right-to-left override,
         # which would show the rest of the failure line reversed on screen.
-        self.assert_tree_output_escapes([("bidi" + chr(0x202E) + "txt.md", "bidi" + "\\u202e" + "txt.md")])
+        self.check_tree_output_escapes([("bidi" + chr(0x202E) + "txt.md", "bidi" + "\\u202e" + "txt.md")])
 
     def test_an_astral_character_that_is_not_printable_in_a_path_name_is_escaped_in_the_output(self):
         # A character above U+FFFF that is not printable: a tag character, which a terminal
         # shows as nothing.
-        self.assert_tree_output_escapes([("tag" + chr(0xE0041) + "name.txt", "tag" + "\\U000e0041" + "name.txt")])
+        self.check_tree_output_escapes([("tag" + chr(0xE0041) + "name.txt", "tag" + "\\U000e0041" + "name.txt")])
 
     def test_a_delete_character_in_a_path_name_is_escaped_as_a_byte_in_the_output(self):
         # DEL, 0x7f, is not printable and lies below 0x80, so it is written as \x7f, the byte, not
         # by the code point form of a character at 0x80 or above.
-        self.assert_tree_output_escapes([("del" + chr(0x7F) + "name.txt", "del" + "\\x7f" + "name.txt")])
+        self.check_tree_output_escapes([("del" + chr(0x7F) + "name.txt", "del" + "\\x7f" + "name.txt")])
 
     def test_a_printable_character_outside_ascii_in_a_path_name_stays_raw_in_the_output(self):
         # A printable letter outside ASCII, in the Latin-1 range and above it, and a printable
         # character above U+FFFF: each stays as it is, and only what is not printable is escaped.
         rel = "caf" + chr(0xE9) + "-" + chr(0x540D) + "-" + chr(0x1D400) + ".txt"
-        self.assertTrue(rel.isprintable())
-        self.assert_tree_output_escapes([(rel, rel)])
+        verify(self, rel.isprintable(), "the condition does not hold")
+        self.check_tree_output_escapes([(rel, rel)])
 
 
 def tree_report(failures, read):
@@ -2648,6 +2885,22 @@ def tree_report(failures, read):
     return "\n".join(["{} failure(s) in {} files read:".format(len(failures), read)] + failures)
 
 
+def docstring_drift():
+    """1 line, digests only, when the module docstring as Python loaded it does not hold render()."""
+    found = section(globals()["__doc__"].encode("utf-8"))
+    want = render().encode("ascii")
+    if found == want:
+        return []
+    return ["the loaded module docstring: section sha256 {}, not the generated sha256 {}".format(
+        "none" if found is None else digest(found), digest(want))]
+
+
+def mirror_report(mirrors, loaded):
+    """The message of a red drift case: a count, then each line of drift() and docstring_drift()."""
+    lines = mirrors + loaded
+    return "\n".join(["{} mirror(s) differ from the generated section:".format(len(lines))] + lines)
+
+
 class NoWorkerIdentifiersInTree(unittest.TestCase):
     """Every tracked file of this repository holds no hit outside the allowlist.
 
@@ -2657,16 +2910,17 @@ class NoWorkerIdentifiersInTree(unittest.TestCase):
 
     def test_every_tracked_file(self):
         failures, read = scan(ROOT, ALLOWLIST)
-        if failures:
-            self.fail(tree_report(failures, read))
-        self.assertGreater(read, 0)
+        verify(self, not failures, tree_report(failures, read))
+        verify(self, read > 0, "the scan read no file")
 
 
 class GeneratedSection(unittest.TestCase):
     """The generated section, its 2 mirrors, its case tables, and the pointers of the rule and the workflow.
 
     No assertion of these cases prints the text of a file or of the section when it fails: each
-    names a file, a table, a row, or a key, with digests or counts at most.
+    fails through verify(), with fixed words, digests, or a report of REPORTERS, and each subtest
+    is named through named_subtest(), as test_every_assertion_reports_digests_categories_or_fixed_words
+    reads the source of this suite.
     """
 
     def test_each_mirror_holds_the_generated_section(self):
@@ -2677,19 +2931,13 @@ class GeneratedSection(unittest.TestCase):
         text of a mirror reaches the output. The docstring also states that every other spelling
         passes.
         """
-        failures = drift(ROOT)
+        mirrors = drift(ROOT)
+        loaded = docstring_drift()
+        verify(self, not mirrors and not loaded, mirror_report(mirrors, loaded))
         doc = globals()["__doc__"]
-        found = section(doc.encode("utf-8"))
-        want = render().encode("ascii")
-        if found != want:
-            failures.append("the loaded module docstring: section sha256 {}, not the generated sha256 {}".format(
-                "none" if found is None else digest(found), digest(want)))
-        if failures:
-            self.fail("\n".join(["{} mirror(s) differ from the generated section:".format(len(failures))]
-                                + failures))
-        self.assertTrue("Every other spelling of an address passes, whatever its encoding or inserted"
-                        " character." in " ".join(doc.split()),
-                        "the loaded module docstring does not state that every other spelling passes")
+        verify(self, "Every other spelling of an address passes, whatever its encoding or inserted"
+                     " character." in " ".join(doc.split()),
+               "the loaded module docstring does not state that every other spelling passes")
 
     def test_each_table_row_is_a_subtest_or_names_a_case_and_each_table_has_a_label(self):
         """Each table has a label, and each row is a subtest that passes or names cases that exist.
@@ -2704,7 +2952,7 @@ class GeneratedSection(unittest.TestCase):
         test of this suite. The cases of every class of this suite whose name says that a place is
         not read are exactly the cases that the rows of NOT_READ name.
         """
-        self.assertTrue(sorted(TABLES) == sorted(LABELS), "the tables and the labels differ")
+        verify(self, sorted(TABLES) == sorted(LABELS), "the tables and the labels differ")
         loader = unittest.defaultTestLoader
         cases = set(loader.getTestCaseNames(PatternSelfCheck)) | set(loader.getTestCaseNames(FixtureRepository))
         every = {case for value in globals().values()
@@ -2712,46 +2960,48 @@ class GeneratedSection(unittest.TestCase):
                  for case in loader.getTestCaseNames(value)}
         module = sys.modules[__name__]
         for name, (kind, residual, case) in sorted(LABELS.items()):
-            with self.subTest(table=label(name)):
+            with named_subtest(self, table=label(name)):
                 rows = [row[0] for row in TABLES[name]]
-                self.assertTrue(len(rows) == len(set(rows)), "a row is named twice")
-                self.assertTrue(rows and all(rows), "a table or a row has no name")
+                verify(self, len(rows) == len(set(rows)), "a row is named twice")
+                verify(self, rows and all(rows), "a table or a row has no name")
                 if case is None:
                     for number, row in enumerate(TABLES[name], 1):
-                        self.assertTrue(row[1] and set(row[1]) <= cases,
-                                        "row {} names a case that is not a case of this suite".format(number))
+                        with named_subtest(self, row=number):
+                            verify(self, row[1] and set(row[1]) <= cases,
+                                   "the row names a case that is not a case of this suite")
                     continue
-                self.assertTrue(case in cases, "the label names a case that is not a case of this suite")
+                verify(self, case in cases, "the label names a case that is not a case of this suite")
                 recorder = SubtestRecorder()
                 real = candidates
                 with mock.patch.object(module, "candidates", lambda data: (recorder.read(data), real(data))[1]):
                     PatternSelfCheck(case).run(recorder)
-                self.assertTrue((recorder.testsRun, len(recorder.skipped)) == (1, 0), "the case is not run 1 time")
-                self.assertTrue(recorder.wasSuccessful(), "the case does not pass")
-                self.assertTrue(recorder.subtests == [((label(row),), True) for row in rows],
-                                "the subtests of the case are not the rows of its table, in order")
+                verify(self, (recorder.testsRun, len(recorder.skipped)) == (1, 0), "the case is not run 1 time")
+                verify(self, recorder.wasSuccessful(), "the case does not pass")
+                verify(self, recorder.subtests == [((label(row),), True) for row in rows],
+                       "the subtests of the case are not the rows of its table, in order")
                 for number, (row, read) in enumerate(zip(TABLES[name], recorder.reads), 1):
                     texts = self.row_texts(name, row)
-                    self.assertTrue(texts and all(texts), "row {} holds no text".format(number))
-                    self.assertTrue(all(text in read for text in texts),
-                                    "the subtest of row {} does not read the texts of its row".format(number))
+                    with named_subtest(self, row=number):
+                        verify(self, texts and all(texts), "the row holds no text")
+                        verify(self, all(text in read for text in texts),
+                               "the subtest of the row does not read the texts of its row")
         decoders = self.decoders()
         for number, (name, encode) in enumerate(ENCODINGS, 1):
-            with self.subTest(table="ENCODINGS", row=number):
-                self.assertTrue(name in decoders, "the row names no known encoding")
+            with named_subtest(self, table="ENCODINGS", row=number):
+                verify(self, name in decoders, "the row names no known encoding")
                 data = encode(ENCODED_PLAIN)
-                self.assertTrue([other for other in sorted(decoders) if self.decoded(decoders[other], data)] == [name],
-                                "the row is not the encoding that its name names")
+                verify(self, [other for other in sorted(decoders) if self.decoded(decoders[other], data)] == [name],
+                       "the row is not the encoding that its name names")
         for number, (place, pins, keys, parts) in enumerate(NOT_READ, 1):
-            with self.subTest(table="NOT_READ", row=number):
-                self.assertTrue(len(pins) == len(keys), "the row does not give 1 set of keys for each case")
-                self.assertTrue(place == ", ".join(parts) and keys[0][0] == parts[0],
-                                "the first key of the row is not its place")
-                self.assertTrue(set(parts) <= {key for each in keys for key in each},
-                                "a part of the place is a key that no case of the row gives")
+            with named_subtest(self, table="NOT_READ", row=number):
+                verify(self, len(pins) == len(keys), "the row does not give 1 set of keys for each case")
+                verify(self, place == ", ".join(parts) and keys[0][0] == parts[0],
+                       "the first key of the row is not its place")
+                verify(self, set(parts) <= {key for each in keys for key in each},
+                       "a part of the place is a key that no case of the row gives")
         named = sorted(case for _, pins, _, _ in NOT_READ for case in pins)
-        self.assertTrue(sorted(case for case in every if any(word in case for word in NOT_READ_NAME_WORDS)) == named,
-                        "the cases that pin a place that is not read are not the cases that NOT_READ names")
+        verify(self, sorted(case for case in every if any(word in case for word in NOT_READ_NAME_WORDS)) == named,
+               "the cases that pin a place that is not read are not the cases that NOT_READ names")
 
     def decoders(self):
         """The decoder for each name that ENCODINGS may give a row, apart from the encoders of its rows."""
@@ -2793,12 +3043,12 @@ class GeneratedSection(unittest.TestCase):
         and a red run names the table and the row number only.
         """
         for name, (kind, _, case) in sorted(LABELS.items()):
-            with self.subTest(table=label(name)):
-                self.assertTrue(kind in KINDS, "the label gives a kind that is not DENIED or ALLOWED")
+            with named_subtest(self, table=label(name)):
+                verify(self, kind in KINDS, "the label gives a kind that is not DENIED or ALLOWED")
             if case is None:
                 continue
             for number, row in enumerate(TABLES[name], 1):
-                with self.subTest(table=label(name), row=number):
+                with named_subtest(self, table=label(name), row=number):
                     texts = self.row_texts(name, row)
                     if all(hits_in(text) for text in texts):
                         observed = "DENIED"
@@ -2806,7 +3056,7 @@ class GeneratedSection(unittest.TestCase):
                         observed = "ALLOWED"
                     else:
                         observed = "mixed"
-                    self.assertTrue(observed == kind, "the scan does not give the kind of the label for the row")
+                    verify(self, observed == kind, "the scan does not give the kind of the label for the row")
 
     def test_each_description_is_what_its_fixture_does(self):
         """Each row of CAUGHT_PARTS, PASSING_SPELLINGS and RESIDUAL_TEXT_FORMS, and each clause of
@@ -2819,23 +3069,23 @@ class GeneratedSection(unittest.TestCase):
         """
         for name in ("CAUGHT_PARTS", "PASSING_SPELLINGS", "RESIDUAL_TEXT_FORMS"):
             checks = DESCRIBED[name]
-            with self.subTest(table=name):
-                self.assertTrue(sorted(row[0] for row in TABLES[name]) == sorted(checks),
-                                "the rows of the table are not the descriptions that DESCRIBED checks")
+            with named_subtest(self, table=name):
+                verify(self, sorted(row[0] for row in TABLES[name]) == sorted(checks),
+                       "the rows of the table are not the descriptions that DESCRIBED checks")
             for number, row in enumerate(TABLES[name], 1):
-                with self.subTest(table=name, row=number):
-                    self.assertTrue(row[0] in checks, "the row is a description that DESCRIBED does not check")
-                    self.assertTrue(checks[row[0]](row) is True, "the fixture of the row does not do what it says")
+                with named_subtest(self, table=name, row=number):
+                    verify(self, row[0] in checks, "the row is a description that DESCRIBED does not check")
+                    verify(self, checks[row[0]](row) is True, "the fixture of the row does not do what it says")
         checks = DESCRIBED["FALSE_FAILURES"]
         clauses = [(number, index, words, samples) for number, (_, _, parts) in enumerate(FALSE_FAILURES, 1)
                    for index, (words, _, samples, _) in enumerate(parts, 1)]
-        with self.subTest(table="FALSE_FAILURES"):
-            self.assertTrue(sorted(words for _, _, words, _ in clauses) == sorted(checks),
-                            "the clauses of the table are not the descriptions that DESCRIBED checks")
+        with named_subtest(self, table="FALSE_FAILURES"):
+            verify(self, sorted(words for _, _, words, _ in clauses) == sorted(checks),
+                   "the clauses of the table are not the descriptions that DESCRIBED checks")
         for number, index, words, samples in clauses:
-            with self.subTest(table="FALSE_FAILURES", row=number, clause=index):
-                self.assertTrue(words in checks, "the clause is a description that DESCRIBED does not check")
-                self.assertTrue(checks[words](samples) is True, "the samples of the clause do not do what it says")
+            with named_subtest(self, table="FALSE_FAILURES", row=number, clause=index):
+                verify(self, words in checks, "the clause is a description that DESCRIBED does not check")
+                verify(self, checks[words](samples) is True, "the samples of the clause do not do what it says")
 
     def test_a_description_that_its_fixture_does_not_bear_fails(self):
         """A description changed while its fixture stays fails the case that ties it to its fixture.
@@ -2876,17 +3126,17 @@ class GeneratedSection(unittest.TestCase):
              {"NOT_READ": (NOT_READ[0], place_row((link[3][0], followed), link[1], link[2])) + NOT_READ[2:]}),
         )
         for key, case, change in changes:
-            with self.subTest(change=key):
+            with named_subtest(self, change=key):
                 tables = dict(TABLES)
                 tables.update(change)
                 result = unittest.TestResult()
                 with mock.patch.dict(module.__dict__, dict(change, TABLES=tables)):
                     GeneratedSection(case).run(result)
                 output = "\n".join(str(test) + "\n" + text for test, text in result.failures + result.errors)
-                self.assertTrue(result.testsRun == 1 and result.failures and not result.errors,
-                                "the changed description gives no failure")
+                verify(self, result.testsRun == 1 and result.failures and not result.errors,
+                       "the changed description gives no failure")
                 for words in (row[0] for rows in change.values() for row in rows):
-                    self.assertFalse(words in output, "the failure output holds the words of a row")
+                    verify(self, not (words in output), "the failure output holds the words of a row")
 
     def test_each_guarded_change_fails_its_case(self):
         """Each change that narrows what the section, the pointer, or the link check states fails its case.
@@ -2897,8 +3147,9 @@ class GeneratedSection(unittest.TestCase):
         The parity case fails when a text that a clause shows is removed from the texts of the
         clause, when a clause publishes an example that it does not show, and when a row of
         another table publishes an example. The link case fails when the pull_request trigger gains
-        a branches or a types setting, and when the job gains a condition. Each must make its case
-        fail with no error.
+        a branches or a types setting, and when the job gains a condition, its if key bare, in
+        single quotes, or in double quotes. The page case fails when the section of the page is put
+        inside a fence opened before its start marker. Each must make its case fail with no error.
         """
         module = sys.modules[__name__]
         real = render()
@@ -2922,6 +3173,7 @@ class GeneratedSection(unittest.TestCase):
         rule = (ROOT / RULE).read_text(encoding="utf-8").split("\n")
         indented = "\n".join(rule[:RULE_KEPT_LINES] + ["    " + line if line else line for line in rule[RULE_KEPT_LINES:]])
         workflow = (ROOT / LINK_WORKFLOW).read_text(encoding="utf-8")
+        page = (ROOT / PAGE).read_text(encoding="utf-8")
         rule_case = "test_the_rule_is_main_but_for_1_sentence_that_makes_the_page_section_part_of_it"
         parity = "test_each_row_that_names_cases_is_what_those_cases_observe"
         link = "test_the_link_check_workflow_runs_on_a_change_to_the_page_or_the_rule"
@@ -2948,9 +3200,15 @@ class GeneratedSection(unittest.TestCase):
                 "  pull_request:\n", "  pull_request:\n    types:\n      - closed\n", 1)}),
             ("a condition on the job", link, {}, {LINK_WORKFLOW: workflow.replace(
                 "    runs-on:", "    if: false\n    runs-on:", 1)}),
+            ("a single-quoted condition on the job", link, {}, {LINK_WORKFLOW: workflow.replace(
+                "    runs-on:", "    'if': false\n    runs-on:", 1)}),
+            ("a double-quoted condition on the job", link, {}, {LINK_WORKFLOW: workflow.replace(
+                "    runs-on:", '    "if": false\n    runs-on:', 1)}),
+            ("page section fenced", "test_the_page_renders_its_section_as_markdown_prose", {}, {PAGE: page.replace(
+                GENERATED_START, "```\n\n" + GENERATED_START, 1).replace(GENERATED_END, GENERATED_END + "\n\n```", 1)}),
         )
         for key, case, change, files in changes:
-            with self.subTest(change=key):
+            with named_subtest(self, change=key):
                 result = unittest.TestResult()
                 with tempfile.TemporaryDirectory() as folder:
                     root = Path(folder)
@@ -2959,8 +3217,8 @@ class GeneratedSection(unittest.TestCase):
                         (root / rel).write_text(text, encoding="utf-8")
                     with mock.patch.dict(module.__dict__, dict(change, **({"ROOT": root} if files else {}))):
                         GeneratedSection(case).run(result)
-                self.assertTrue(result.testsRun == 1 and result.failures and not result.errors,
-                                "the change gives no failure of its case")
+                verify(self, result.testsRun == 1 and result.failures and not result.errors,
+                       "the change gives no failure of its case")
 
     def test_each_place_of_not_read_is_what_its_cases_observe(self):
         """Each case of a row of NOT_READ observes every key of its row, and each part of each place.
@@ -2975,12 +3233,12 @@ class GeneratedSection(unittest.TestCase):
         observations = not_read_observations()
         for number, (place, cases, keys, parts) in enumerate(NOT_READ, 1):
             given = set().union(*(found for at, _, _, found in observations if at == place))
-            with self.subTest(table="NOT_READ", row=number):
-                self.assertTrue(place == ", ".join(parts), "the place of the row is not its parts")
-                self.assertTrue(set(parts) <= given, "a part of the place is given by no case of the row")
+            with named_subtest(self, table="NOT_READ", row=number):
+                verify(self, place == ", ".join(parts), "the place of the row is not its parts")
+                verify(self, set(parts) <= given, "a part of the place is given by no case of the row")
             for name, observed in ((name, observed) for at, name, observed, _ in observations if at == place):
-                with self.subTest(table="NOT_READ", row=number, case=label(name)):
-                    self.assertTrue(observed, "the case does not observe what its keys in the row give")
+                with named_subtest(self, table="NOT_READ", row=number, case=label(name)):
+                    verify(self, observed, "the case does not observe what its keys in the row give")
 
     def test_each_row_that_names_cases_is_what_those_cases_observe(self):
         """Each case that a row of FALSE_FAILURES names observes what its row states.
@@ -2993,48 +3251,55 @@ class GeneratedSection(unittest.TestCase):
         together, must read each text of the row with the kind of its clause, and each case of
         the row must read 1 text of the row that way that no case outside the row reads that way.
         The examples that a clause publishes, as published() reads them, are exactly the parts
-        that it shows, and each part is held by a text of the clause; a row of any other table and
-        a claim publish none. So a row that names a case that tests something else, a published
-        example that no text of its clause holds and so no case of its row reads, or a clause that
-        states a kind that the scan does not give, fails. Each kind must be 1 of KINDS, and a red
-        run names the row and the clause by number only.
+        that it shows, each part is held whole by a text of the clause, and a case of its row reads
+        each part whole; a row of any other table and a claim publish none. A text or an example is
+        read, or held, whole only as whole() reads it, never inside a longer run. So a row that
+        names a case that tests something else, a published example that no text of its clause
+        holds whole or that no case of its row reads whole, such as 1 that its case reads only
+        inside a longer tag, or a clause that states a kind that the scan does not give, fails.
+        Each kind must be 1 of KINDS, and a red run names the row and the clause by number only.
         """
-        self.assertTrue(LABELS["NOT_READ"][0] == "ALLOWED", "the label of NOT_READ is not ALLOWED")
-        self.assertTrue(LABELS["FALSE_FAILURES"][0] == "DENIED", "the label of FALSE_FAILURES is not DENIED")
+        verify(self, LABELS["NOT_READ"][0] == "ALLOWED", "the label of NOT_READ is not ALLOWED")
+        verify(self, LABELS["FALSE_FAILURES"][0] == "DENIED", "the label of FALSE_FAILURES is not DENIED")
         for number, (text, _, clauses) in enumerate(FALSE_FAILURES, 1):
             for index, (words, kind, samples, shown) in enumerate(clauses, 1):
-                with self.subTest(table="FALSE_FAILURES", row=number, clause=index):
-                    self.assertTrue(kind in KINDS, "the clause gives a kind that is not DENIED or ALLOWED")
-                    self.assertTrue(scan_kind([sample.encode("utf-8") for sample in samples]) == kind,
-                                    "the scan does not give the kind of the clause for its texts")
-                    self.assertTrue(all(part in words for part in shown), "a clause does not show its texts")
-                    self.assertTrue(published(words) == set(shown),
-                                    "the clause publishes an example that it does not show")
-                    self.assertTrue(all(any(part in sample for sample in samples) for part in shown),
-                                    "the clause shows an example that no text of it holds")
-            with self.subTest(table="FALSE_FAILURES", row=number):
-                self.assertTrue("DENIED" in [kind for _, kind, _, _ in clauses], "the row holds no DENIED clause")
+                with named_subtest(self, table="FALSE_FAILURES", row=number, clause=index):
+                    verify(self, kind in KINDS, "the clause gives a kind that is not DENIED or ALLOWED")
+                    verify(self, scan_kind([sample.encode("utf-8") for sample in samples]) == kind,
+                           "the scan does not give the kind of the clause for its texts")
+                    verify(self, all(part in words for part in shown), "a clause does not show its texts")
+                    verify(self, published(words) == set(shown),
+                           "the clause publishes an example that it does not show")
+                    verify(self, all(any(whole(part.encode("utf-8"), sample.encode("utf-8")) for sample in samples)
+                                     for part in shown),
+                           "the clause shows an example that no text of it holds whole")
+            with named_subtest(self, table="FALSE_FAILURES", row=number):
+                verify(self, "DENIED" in [kind for _, kind, _, _ in clauses], "the row holds no DENIED clause")
         for name in sorted(TABLES):
             if name != "FALSE_FAILURES":
                 for number, row in enumerate(TABLES[name], 1):
-                    with self.subTest(table=label(name), row=number):
-                        self.assertFalse(published(row[0]), "the row publishes an example that no clause shows")
+                    with named_subtest(self, table=label(name), row=number):
+                        verify(self, not published(row[0]), "the row publishes an example that no clause shows")
         for key, (words, _, _) in sorted(claims().items()):
-            with self.subTest(claim=label(key)):
-                self.assertFalse(published(words), "the claim publishes an example that no clause shows")
+            with named_subtest(self, claim=label(key)):
+                verify(self, not published(words), "the claim publishes an example that no clause shows")
         reads = false_failure_reads()
         samples = false_failure_samples()
+        examples = false_failure_examples()
         for row, (text, pins, _) in enumerate(FALSE_FAILURES):
             mine = {(at, index) for at, index, _, _ in samples if at == row}
+            published_here = {("example", at, part) for at, part in examples if at == row}
             others = set().union(*(seen for name, seen in reads.items() if name not in pins))
             covered = set().union(*(reads.get(name, set()) for name in pins))
-            with self.subTest(table="FALSE_FAILURES", row=row + 1):
-                self.assertTrue(mine <= covered, "a text of the row is read with its kind by no case of the row")
+            with named_subtest(self, table="FALSE_FAILURES", row=row + 1):
+                verify(self, mine <= covered, "a text of the row is read with its kind by no case of the row")
+                verify(self, published_here <= covered,
+                       "an example that the row publishes is read whole by no case of the row")
             for name in pins:
-                with self.subTest(table="FALSE_FAILURES", row=row + 1, case=label(name)):
-                    self.assertTrue(name in reads, "the case does not pass")
-                    self.assertTrue(reads.get(name, set()) & mine - others,
-                                    "the case reads no text of its row that only the cases of the row read")
+                with named_subtest(self, table="FALSE_FAILURES", row=row + 1, case=label(name)):
+                    verify(self, name in reads, "the case does not pass")
+                    verify(self, reads.get(name, set()) & mine - others,
+                           "the case reads no text of its row that only the cases of the row read")
 
     def test_each_verdict_of_the_section_is_a_claim_whose_kind_the_scan_gives(self):
         """Every text of the section that states a verdict states the kind that the scan gives.
@@ -3049,27 +3314,28 @@ class GeneratedSection(unittest.TestCase):
         blocks = render().split("\n\n")
         fixed = " | ".join(" ".join(block.split()) for block in blocks if not block.startswith("- "))
         for key, (text, kind, observe) in sorted(claims().items()):
-            with self.subTest(claim=label(key)):
-                self.assertTrue(kind in KINDS, "the claim gives a kind that is not DENIED or ALLOWED")
-                self.assertTrue(verdicts(text) == {kind}, "the claim does not hold the verdict words of its kind only")
-                self.assertTrue(observe() == kind, "what the claim states does not give its kind")
+            with named_subtest(self, claim=label(key)):
+                verify(self, kind in KINDS, "the claim gives a kind that is not DENIED or ALLOWED")
+                verify(self, verdicts(text) == {kind}, "the claim does not hold the verdict words of its kind only")
+                verify(self, observe() == kind, "what the claim states does not give its kind")
                 words = " ".join(text.split())
-                self.assertEqual(fixed.count(words), 1, "the section does not hold the claim 1 time")
+                verify(self, fixed.count(words) == 1, "the section does not hold the claim 1 time")
                 fixed = fixed.replace(words, " | ")
         for number, (words, _) in enumerate(DRIFT_FORMS, 1):
-            with self.subTest(claim="drift", form=number):
-                self.assertTrue(words in claims()["drift"][0], "the drift claim does not name what drift() names")
+            with named_subtest(self, claim="drift", form=number):
+                verify(self, words in claims()["drift"][0], "the drift claim does not name what drift() names")
         for number, (text, _, clauses) in enumerate(FALSE_FAILURES, 1):
             for index, (words, kind, _, _) in enumerate(clauses, 1):
-                with self.subTest(table="FALSE_FAILURES", row=number, clause=index):
-                    self.assertTrue(kind in KINDS, "the clause gives a kind that is not DENIED or ALLOWED")
-                    self.assertTrue(verdicts(words) == {kind}, "the clause does not hold the verdict words of its kind only")
+                with named_subtest(self, table="FALSE_FAILURES", row=number, clause=index):
+                    verify(self, kind in KINDS, "the clause gives a kind that is not DENIED or ALLOWED")
+                    verify(self, verdicts(words) == {kind},
+                           "the clause does not hold the verdict words of its kind only")
         rows = set()
         for name in sorted(TABLES):
             for number, row in enumerate(printed(name), 1):
-                with self.subTest(table=label(name), row=number):
+                with named_subtest(self, table=label(name), row=number):
                     if name != "FALSE_FAILURES":
-                        self.assertEqual(verdicts(row[0]), set())
+                        verify(self, verdicts(row[0]) == set(), "the row holds a verdict word")
                     if name != "ENCODINGS":
                         pins = " (" + " and ".join(row[1]) + ")" if name in ("NOT_READ", "FALSE_FAILURES") else ""
                         rows.add(" ".join(row[0].split()) + pins)
@@ -3079,8 +3345,8 @@ class GeneratedSection(unittest.TestCase):
                 for item in ("\n" + block).split("\n- ")[1:]:
                     item = " ".join(item.split())
                     seen.add(item[:-1] if item.endswith((";", ".")) else item)
-        self.assertTrue(seen == rows, "a bullet of the section is not a row of a table")
-        self.assertEqual(verdicts(fixed), set(), "the fixed text of the section states a verdict that no claim holds")
+        verify(self, seen == rows, "a bullet of the section is not a row of a table")
+        verify(self, verdicts(fixed) == set(), "the fixed text of the section states a verdict that no claim holds")
 
     def test_the_section_names_every_row_and_holds_only_printable_tables(self):
         """render() names each row of each table as a whole item and prints only DENIED or residual tables.
@@ -3102,38 +3368,39 @@ class GeneratedSection(unittest.TestCase):
                     bullets_seen.add(item[:-1] if item.endswith((";", ".")) else item)
         flat = " ".join(text.split())
         for name, (kind, residual, _) in sorted(LABELS.items()):
-            with self.subTest(table=label(name)):
-                self.assertTrue(kind == "DENIED" or residual, "the table is neither DENIED nor residual")
+            with named_subtest(self, table=label(name)):
+                verify(self, kind == "DENIED" or residual, "the table is neither DENIED nor residual")
                 if name == "ENCODINGS":
                     names = [row[0] for row in TABLES[name]]
-                    self.assertTrue(": " + series(names) + "." in flat, "the series does not name each row")
+                    verify(self, ": " + series(names) + "." in flat, "the series does not name each row")
                     continue
                 for row in TABLES[name]:
                     words = " ".join(row[0].split())
                     if name in ("NOT_READ", "FALSE_FAILURES"):
                         words += " (" + " and ".join(row[1]) + ")"
-                    self.assertTrue(words in bullets_seen, "a row is not a whole bullet")
-        self.assertTrue(text.isascii(), "the section is not ASCII")
-        self.assertEqual(len([line for line in text.split("\n") if len(line) > 100]), 0)
-        self.assertFalse("\\" in text, "the section holds a backslash")
-        self.assertFalse('"' * 3 in text, "the section holds a triple quote")
-        self.assertEqual(len(candidates(text.encode("ascii"))), 0)
-        self.assertEqual(text.count(GENERATED_START), 1)
-        self.assertTrue(text.startswith(GENERATED_START) and text.endswith(GENERATED_END))
+                    verify(self, words in bullets_seen, "a row is not a whole bullet")
+        verify(self, text.isascii(), "the section is not ASCII")
+        verify(self, len([line for line in text.split("\n") if len(line) > 100]) == 0,
+               "a line of the section holds more than 100 characters")
+        verify(self, not ("\\" in text), "the section holds a backslash")
+        verify(self, not ('"' * 3 in text), "the section holds a triple quote")
+        verify(self, len(candidates(text.encode("ascii"))) == 0, "the 2 values differ")
+        verify(self, text.count(GENERATED_START) == 1, "the section does not hold 1 start marker")
+        verify(self, text.startswith(GENERATED_START) and text.endswith(GENERATED_END), "the condition does not hold")
 
     def test_a_section_needs_exactly_1_start_marker_before_exactly_1_end_marker(self):
         start, end = GENERATED_START.encode("ascii"), GENERATED_END.encode("ascii")
         body = start + b"\ntext\n" + end
-        self.assertEqual(section(b"head\n" + body + b"\ntail\n"), body)
-        self.assertNotIn(start, end)
-        self.assertNotIn(end, start)
-        self.assertIn(SUITE.encode("ascii"), end)
+        verify(self, section(b"head\n" + body + b"\ntail\n") == body, "the 2 values differ")
+        verify(self, start not in end, "the value is held")
+        verify(self, end not in start, "the value is held")
+        verify(self, SUITE.encode("ascii") in end, "the value is not held")
         for case, data in (("no marker", b"text\n"), ("no end marker", start + b"\ntext\n"),
                            ("no start marker", b"text\n" + end), ("the end marker first", end + b"\n" + start),
                            ("2 start markers", start + b"\n" + body), ("2 end markers", body + b"\n" + end),
                            ("2 sections", body + b"\n" + body)):
-            with self.subTest(case=case):
-                self.assertIsNone(section(data))
+            with named_subtest(self, case=case):
+                verify(self, section(data) is None, "the value is not None")
 
     def test_write_sections_checks_every_mirror_before_it_writes_any(self):
         """write_sections() writes no mirror while any mirror cannot be read or holds no section.
@@ -3149,21 +3416,25 @@ class GeneratedSection(unittest.TestCase):
             stale = (GENERATED_START + "\nold text\n" + GENERATED_END).encode("ascii")
             (root / SUITE).write_bytes(b"head\n" + stale + b"\ntail\n")
             (root / PAGE).write_bytes(b"no markers\n")
-            self.assertEqual(len(drift(root)), 2)
-            self.assertEqual(write_sections(root), [PAGE + ": no single pair of markers, no mirror written"])
-            self.assertEqual((root / SUITE).read_bytes(), b"head\n" + stale + b"\ntail\n")
-            self.assertEqual((root / PAGE).read_bytes(), b"no markers\n")
+            verify(self, len(drift(root)) == 2, "the 2 values differ")
+            verify(self, write_sections(root) == [PAGE + ": no single pair of markers, no mirror written"],
+                   "the 2 values differ")
+            verify(self, (root / SUITE).read_bytes() == (b"head\n" + stale + b"\ntail\n"), "the 2 values differ")
+            verify(self, (root / PAGE).read_bytes() == b"no markers\n", "the 2 values differ")
             (root / PAGE).unlink()
-            self.assertEqual(write_sections(root), [PAGE + ": unreadable: ENOENT, no mirror written"])
-            self.assertEqual((root / SUITE).read_bytes(), b"head\n" + stale + b"\ntail\n")
-            self.assertEqual(drift(root), [SUITE + ": section sha256 " + sha256_prefix(stale) + ", not the"
-                                           " generated sha256 " + sha256_prefix(render().encode("ascii")),
-                                           PAGE + ": unreadable: ENOENT"])
+            verify(self, write_sections(root) == [PAGE + ": unreadable: ENOENT, no mirror written"],
+                   "the 2 values differ")
+            verify(self, (root / SUITE).read_bytes() == (b"head\n" + stale + b"\ntail\n"), "the 2 values differ")
+            verify(self, drift(root) == [SUITE + ": section sha256 " + sha256_prefix(stale) + ", not the"
+                                       " generated sha256 " + sha256_prefix(render().encode("ascii")),
+                                       PAGE + ": unreadable: ENOENT"], "the 2 values differ")
             (root / PAGE).write_bytes(b"page\n" + stale + b"\n")
-            self.assertEqual(write_sections(root), [])
-            self.assertEqual((root / SUITE).read_bytes(), b"head\n" + render().encode("ascii") + b"\ntail\n")
-            self.assertEqual((root / PAGE).read_bytes(), b"page\n" + render().encode("ascii") + b"\n")
-            self.assertEqual(drift(root), [])
+            verify(self, write_sections(root) == [], "the 2 values differ")
+            verify(self, (root / SUITE).read_bytes() == (b"head\n" + render().encode("ascii") + b"\ntail\n"),
+                   "the 2 values differ")
+            verify(self, (root / PAGE).read_bytes() == (b"page\n" + render().encode("ascii") + b"\n"),
+                   "the 2 values differ")
+            verify(self, drift(root) == [], "the 2 values differ")
 
     def test_a_red_run_of_these_cases_prints_no_text_of_a_file_or_of_the_section(self):
         """A failure of these cases names no text of a mirror, the rule, the section, or a table row.
@@ -3171,11 +3442,14 @@ class GeneratedSection(unittest.TestCase):
         The drift, rule, maintainer-decision, and section cases are each run on a doctored input
         that holds a sentinel and makes it fail, and their failure output must not hold the
         sentinel. Then a row of RESIDUAL_TEXT_FORMS and a clause of FALSE_FAILURES are each given
-        words that hold an address, assembled at run time, and a verdict word; 2 labels and a
-        clause are given a kind that holds the address; and a table is added whose name holds it.
-        Each case that reads what is changed is run on each change, the cases that the change
-        breaks must fail, and no failure output, the name of each failed subtest included, may
-        hold the address.
+        words that hold an address, assembled at run time, and a verdict word; a claim is given
+        the address; 2 labels and a clause are given a kind that holds the address; and a table is
+        added whose name holds it. Each case that reads what is changed is run on each change, the
+        cases that the change breaks, the parity case among them, must fail, and no failure
+        output, the name of each failed subtest included, may hold the address. Last, the workflow
+        case is run on a workflow whose pointer paragraph also holds the address, and the case of
+        write_sections() on a write that leaves the sentinel and the address in a mirror; each
+        must fail, and its failure output must hold neither.
         """
         sentinel = "sentinel-text-of-a-mirror"
         fake = GENERATED_START + "\n\n" + sentinel + "\n\n" + GENERATED_END
@@ -3192,16 +3466,16 @@ class GeneratedSection(unittest.TestCase):
                          "test_the_rule_is_main_but_for_1_sentence_that_makes_the_page_section_part_of_it",
                          "test_a_maintainer_decision_reaches_only_what_it_reaches_on_main",
                          "test_the_section_names_every_row_and_holds_only_printable_tables"):
-                with self.subTest(case=case):
+                with named_subtest(self, case=case):
                     result = unittest.TestResult()
                     with mock.patch.object(module, "ROOT", root), \
                             mock.patch.object(module, "render", lambda: fake), \
                             mock.patch.dict(module.__dict__, {"__doc__": sentinel + "\n" + fake + "\n"}):
                         GeneratedSection(case).run(result)
                     output = "\n".join(str(test) + "\n" + text for test, text in result.failures + result.errors)
-                    self.assertEqual(result.testsRun, 1)
-                    self.assertTrue(result.failures and not result.errors, "the doctored input gives no failure")
-                    self.assertFalse(sentinel in output, "the failure output holds the text of its input")
+                    verify(self, result.testsRun == 1, "the case is not run 1 time")
+                    verify(self, result.failures and not result.errors, "the doctored input gives no failure")
+                    verify(self, not (sentinel in output), "the failure output holds the text of its input")
         address = caught("sentinel-worker", PLACEHOLDER_DOMAIN)
         residual = ((RESIDUAL_TEXT_FORMS[0][0] + " that passes, " + address,) + RESIDUAL_TEXT_FORMS[0][1:],) \
             + RESIDUAL_TEXT_FORMS[1:]
@@ -3214,17 +3488,25 @@ class GeneratedSection(unittest.TestCase):
         labels = dict(LABELS, RESIDUAL_TEXT_FORMS=(kind,) + LABELS["RESIDUAL_TEXT_FORMS"][1:],
                       FALSE_FAILURES=(kind,) + LABELS["FALSE_FAILURES"][1:])
         named = (("a further place", ("test_a_third_party_address_is_caught",)),)
-        verdict, description, table_row, label_kind, section_case, decision, parity = (
+        real_claims = claims
+
+        def claimed():
+            found = real_claims()
+            text, claim_kind, observe = found["drift"]
+            return dict(found, drift=(text + " " + address, claim_kind, observe))
+        verdict, description, table_row, label_kind, section_case, decision, parity, comment = (
             "test_each_verdict_of_the_section_is_a_claim_whose_kind_the_scan_gives",
             "test_each_description_is_what_its_fixture_does",
             "test_each_table_row_is_a_subtest_or_names_a_case_and_each_table_has_a_label",
             "test_each_label_kind_is_what_the_scan_gives_for_each_row",
             "test_the_section_names_every_row_and_holds_only_printable_tables",
             "test_a_maintainer_decision_reaches_only_what_it_reaches_on_main",
-            "test_each_row_that_names_cases_is_what_those_cases_observe")
+            "test_each_row_that_names_cases_is_what_those_cases_observe",
+            "test_the_workflow_comment_holds_the_pointer_alone_and_no_restated_word_or_row")
         changes = (
             ("row", {"RESIDUAL_TEXT_FORMS": residual, "FALSE_FAILURES": failures, "TABLES": tables},
-             (verdict, description), (table_row, label_kind, section_case, decision)),
+             (verdict, description, parity), (table_row, label_kind, section_case, decision)),
+            ("claim", {"claims": claimed}, (parity,), (verdict, comment)),
             ("kind", {"FALSE_FAILURES": kinds, "TABLES": dict(TABLES, FALSE_FAILURES=kinds), "LABELS": labels},
              (verdict, label_kind, parity), (table_row, section_case)),
             ("table name", {"TABLES": dict(TABLES, **{address: named}),
@@ -3233,17 +3515,148 @@ class GeneratedSection(unittest.TestCase):
         )
         for key, change, must_fail, may_pass in changes:
             for case in must_fail + may_pass:
-                with self.subTest(change=key, case=case):
+                with named_subtest(self, change=key, case=case):
                     result = unittest.TestResult()
                     with mock.patch.dict(module.__dict__, change):
                         GeneratedSection(case).run(result)
                     output = "\n".join(str(test) + "\n" + text for test, text in result.failures + result.errors)
-                    self.assertEqual(result.testsRun, 1)
-                    self.assertFalse(result.errors, "the malformed table gives an error")
+                    verify(self, result.testsRun == 1, "the case is not run 1 time")
+                    verify(self, not result.errors, "the malformed table gives an error")
                     if case in must_fail:
-                        self.assertTrue(result.failures, "the malformed table gives no failure")
-                    self.assertFalse(address in output or "sentinel-worker" in output,
-                                     "the failure output holds the address of a table")
+                        verify(self, result.failures, "the malformed table gives no failure")
+                    verify(self, not (address in output or "sentinel-worker" in output),
+                           "the failure output holds the address of a table")
+        workflow = (ROOT / WORKFLOW).read_text(encoding="utf-8").split("\n")
+        last = next(index for index, line in enumerate(workflow) if "A further step, " + SUITE in line)
+        while workflow[last + 1].strip().startswith("#") and workflow[last + 1].strip() != "#":
+            last += 1
+        margin = workflow[last][:len(workflow[last]) - len(workflow[last].lstrip())]
+        asked = "\n".join(workflow[:last + 1] + [margin + "# Ask " + address] + workflow[last + 1:])
+        real_write = write_sections
+
+        def written(root):
+            lines = real_write(root)
+            if not lines:
+                (root / SUITE).write_bytes((sentinel + "\n" + address + "\n").encode("ascii"))
+            return lines
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / WORKFLOW).parent.mkdir(parents=True, exist_ok=True)
+            (root / WORKFLOW).write_text(asked, encoding="utf-8")
+            for key, case, change in (("comment", comment, {"ROOT": root}),
+                                      ("write", "test_write_sections_checks_every_mirror_before_it_writes_any",
+                                       {"write_sections": written})):
+                with named_subtest(self, change=key, case=case):
+                    result = unittest.TestResult()
+                    with mock.patch.dict(module.__dict__, change):
+                        GeneratedSection(case).run(result)
+                    output = "\n".join(str(test) + "\n" + text for test, text in result.failures + result.errors)
+                    verify(self, result.testsRun == 1 and result.failures and not result.errors,
+                           "the doctored input gives no failure")
+                    verify(self, not (sentinel in output or address in output or "sentinel-worker" in output),
+                           "the failure output holds the text of its input")
+
+    def test_every_assertion_reports_digests_categories_or_fixed_words(self):
+        """No place of this suite can fail a case, or name a subtest, in words other than verify() allows.
+
+        unrouted() reads the source of this suite with ast and must find no breach, so every
+        assertion and failure of every class of this suite goes through verify(), with words that
+        are a literal or a report of REPORTERS, and every subtest through named_subtest(). The
+        reader is first checked on samples: each that passes a row, a fixture, or a text to
+        assertEqual, assertIn, fail, failureException, AssertionError, subTest, getattr, print, or
+        verify() as its words gives its breach, and each that verify() allows gives none. A red
+        run names each breach by its line number and a fixed phrase.
+        """
+        samples = (
+            ("self.assertEqual(row, text)\n", ["an assertion method outside verify()"]),
+            ("self.assertIn(row, text)\n", ["an assertion method outside verify()"]),
+            ("self.fail(text)\n", ["an assertion method outside verify()"]),
+            ("raise self.failureException(text)\n", ["a failure raised outside verify()"]),
+            ("raise AssertionError(text)\n", ["a failure raised outside verify()"]),
+            ("with self.subTest(row=text):\n    pass\n", ["a subtest named outside named_subtest()"]),
+            ("getattr(self, 'assertEqual')(row, text)\n", ["an assertion method named through getattr()"]),
+            ("print(text)\n", ["a print outside main()"]),
+            ("verify(self, row == text, text)\n", ["verify() given words that are neither a literal nor a report"]),
+            ("verify(self, row == text, 'row {}'.format(row))\n",
+             ["verify() given words that are neither a literal nor a report"]),
+            ("verify(self, row == text)\n", ["a call of verify() that gives no words"]),
+            ("verify(self, not rows, tree_report(rows, 1))\n", ["a report given what its producers did not return"]),
+            ("rows = drift(root)\nverify(self, not rows, tree_report(rows, 1))\n",
+             ["a report given what its producers did not return"]),
+            ("verify(self, row == text, 'the row differs', row, text)\n", []),
+            ("def case(self):\n    failures, read = scan(ROOT, ALLOWLIST)\n"
+             "    verify(self, not failures, tree_report(failures, read))\n", []),
+            ("with named_subtest(self, row=text):\n    pass\n", []),
+        )
+        for number, (source, breaches) in enumerate(samples, 1):
+            with named_subtest(self, sample=number):
+                verify(self, [breach for _, breach in unrouted(source)] == breaches,
+                       "the reader does not give the breach of the sample")
+        breaches = unrouted(Path(__file__).read_text(encoding="utf-8"))
+        verify(self, not breaches, breach_report(breaches))
+
+    def test_a_published_example_read_only_inside_a_longer_text_fails(self):
+        """A published example that its case reads only as a part of a longer tag fails the parity case.
+
+        The example v2.0.0-rc.ab of the version tag clause stays in the section and in the table,
+        while the first case of its row is replaced by 1 that reads every text of the row, each
+        with its kind, but the longer tag v2.0.0-rc.abc in place of v2.0.0-rc.ab, first with the
+        text of the clause unchanged and then with that text changed to the longer tag as well. A
+        dot followed by letters still ends a domain in each, so each kind holds; the parity case
+        must fail on each, since it compares each published example, and
+        each text, with a whole run of what a case reads, never with a part of a longer run.
+        """
+        module = sys.modules[__name__]
+        tag_row = FALSE_FAILURES[3]
+        caught_tags = tag_row[2][0]
+        name = tag_row[1][0]
+        parity = "test_each_row_that_names_cases_is_what_those_cases_observe"
+        longer = caught_tags[2][:1] + version_pins("v2.0.0-rc.abc")
+        texts = [(kind, sample.replace("v2.0.0-rc.ab", "v2.0.0-rc.abc"))
+                 for _, kind, samples, _ in tag_row[2] for sample in samples]
+
+        def stand_in(case):
+            for kind, sample in texts:
+                verify(case, bool(hits_in(sample.encode("ascii"))) == (kind == "DENIED"),
+                       "the pin does not give the kind of its clause")
+        clauses = (clause(caught_tags[0], caught_tags[1], longer, caught_tags[3]),) + tag_row[2][1:]
+        rows = FALSE_FAILURES[:3] + (clause_row(clauses, tag_row[1]),)
+        for key, change in (("the case alone", {}),
+                            ("the case and the text", {"FALSE_FAILURES": rows,
+                                                       "TABLES": dict(TABLES, FALSE_FAILURES=rows)})):
+            with named_subtest(self, change=key):
+                result = unittest.TestResult()
+                with mock.patch.object(PatternSelfCheck, name, stand_in), \
+                        mock.patch.dict(module.__dict__, change):
+                    GeneratedSection(parity).run(result)
+                verify(self, result.testsRun == 1 and result.failures and not result.errors,
+                       "the longer tag gives no failure of the parity case")
+
+    def test_the_page_renders_its_section_as_markdown_prose(self):
+        """Markdown renders the generated section of the page as prose and lists, not as code or a comment.
+
+        page_breaks() must give no reason for the page: its start marker starts its line after a
+        blank line, and the lines before it leave no fenced code block, HTML comment, or raw HTML
+        block open. It is first checked on the page with the section put inside a fence, a tilde
+        fence, an HTML comment, and a pre block, each opened before the start marker and closed
+        after the end marker, and with the start marker indented 4 spaces; each must give a reason.
+        A red run names each reason by a fixed phrase.
+        """
+        text = (ROOT / PAGE).read_text(encoding="utf-8")
+        verify(self, page_breaks(text) == [], "Markdown does not render the section of the page as prose")
+        doctored_pages = (
+            ("```\n\n", "\n\n```", "a fenced code block before the start marker is still open"),
+            ("~~~~\n\n", "\n\n~~~~", "a fenced code block before the start marker is still open"),
+            ("<!--\n\n", "\n\n-->", "an HTML comment before the start marker is still open"),
+            ("<pre>\n\n", "\n\n</pre>", "a raw HTML block before the start marker is still open"),
+            ("    ", "", "the start marker does not start its line"),
+        )
+        for number, (before, after, reason) in enumerate(doctored_pages, 1):
+            with named_subtest(self, doctored=number):
+                doctored = text.replace(GENERATED_START, before + GENERATED_START, 1).replace(
+                    GENERATED_END, GENERATED_END + after, 1)
+                verify(self, page_breaks(doctored) == [reason],
+                       "the reader does not give the reason of a doctored page")
 
     def test_the_rule_is_main_but_for_1_sentence_that_makes_the_page_section_part_of_it(self):
         """The rule is its text on main, but for RULE_POINTER in place of main's lines 75 to 143.
@@ -3258,42 +3671,43 @@ class GeneratedSection(unittest.TestCase):
         what it states fails here until that pin changes with it. The rule holds neither marker,
         holds no more characters than on main, and its link resolves to the page; every Claude Code
         session loads the rule at its start, so the section lives in PAGE, outside .claude/ and
-        under a name other than CLAUDE.md. A red run names line counts and digests only.
+        under a name other than CLAUDE.md. A red run names fixed words and digests only.
         """
         data = (ROOT / RULE).read_bytes()
         lines = data.split(b"\n")
         kept = b"".join(line + b"\n" for line in lines[:RULE_KEPT_LINES])
-        self.assertTrue(len(lines) > RULE_KEPT_LINES + 1, "the rule holds fewer lines than main keeps")
-        self.assertTrue(hashlib.sha256(kept).hexdigest() == RULE_KEPT_SHA256,
-                        "lines 1 to {} of the rule are not main's: sha256 {}".format(
-                            RULE_KEPT_LINES, digest(kept)))
+        verify(self, len(lines) > RULE_KEPT_LINES + 1, "the rule holds fewer lines than main keeps")
+        verify(self, hashlib.sha256(kept).hexdigest() == RULE_KEPT_SHA256,
+               "the first RULE_KEPT_LINES lines of the rule are not main's:", kept)
         rest = b"\n".join(lines[RULE_KEPT_LINES:])
-        self.assertTrue(rest.endswith(b"\n") and not rest.endswith(b"\n\n"),
-                        "the rule does not end with 1 line feed")
-        self.assertTrue(" ".join(rest.decode("utf-8").split()) == RULE_POINTER,
-                        "what follows main's kept lines is not the pointer alone: sha256 {}".format(digest(rest)))
-        self.assertTrue(all(line.strip() and line[:1] not in (b" ", b"\t") for line in lines[RULE_KEPT_LINES:-1]),
-                        "a line of the pointer is blank or indented, so the pointer is not 1 paragraph")
+        verify(self, rest.endswith(b"\n") and not rest.endswith(b"\n\n"), "the rule does not end with 1 line feed")
+        verify(self, " ".join(rest.decode("utf-8").split()) == RULE_POINTER,
+               "what follows main's kept lines is not the pointer alone:", rest)
+        verify(self, all(line.strip() and line[:1] not in (b" ", b"\t") for line in lines[RULE_KEPT_LINES:-1]),
+               "a line of the pointer is blank or indented, so the pointer is not 1 paragraph")
         section_digest = hashlib.sha256(render().encode("utf-8")).hexdigest()
-        self.assertTrue(section_digest == SECTION_SHA256,
-                        "the section is not the one that SECTION_SHA256 pins: sha256 {}".format(section_digest))
+        verify(self, section_digest == SECTION_SHA256, "the section is not the one that SECTION_SHA256 pins:",
+               render().encode("utf-8"))
         text = data.decode("utf-8")
-        self.assertFalse(GENERATED_START in text or GENERATED_END in text, "the rule holds a marker")
-        self.assertLessEqual(len(text), RULE_MAIN_CHARACTERS)
-        self.assertFalse(PAGE.startswith(".claude/") or Path(PAGE).name == "CLAUDE.md")
-        self.assertEqual(Path(os.path.normpath(Path(RULE).parent / ("../../../" + PAGE))), Path(PAGE))
+        verify(self, not (GENERATED_START in text or GENERATED_END in text), "the rule holds a marker")
+        verify(self, len(text) <= RULE_MAIN_CHARACTERS, "the rule holds more characters than on main")
+        verify(self, not (PAGE.startswith(".claude/") or Path(PAGE).name == "CLAUDE.md"),
+               "the page lies where every session loads it")
+        verify(self, Path(os.path.normpath(Path(RULE).parent / ("../../../" + PAGE))) == Path(PAGE),
+               "the link of the rule does not resolve to the page")
 
     def test_a_maintainer_decision_reaches_only_what_it_reaches_on_main(self):
-        """Each clause of the rule or of the section that names a maintainer decision is 1 of main's.
+        """Each clause of the rule or of the section that holds the words maintainer decision is 1 of main's.
 
         The rule and render() are each split into paragraphs at each blank line, each paragraph is
         read with each run of whitespace as 1 space, and each is split after each full stop,
-        semicolon, or colon followed by a space; each clause that names a maintainer decision,
-        in any letter case, with a leading bullet dash and the cases in brackets after a row left
-        out, must be 1 of MAINTAINER_DECISION_CLAUSES. So a clause that lets a decision reach a
-        worker address, in the rule or in a row of FALSE_FAILURES after --write, fails, and so
-        does a clause that names both that address and another. A red run names the source and
-        the number of the clause.
+        semicolon, or colon followed by a space; each clause that holds the words maintainer
+        decision, in any letter case, with a leading bullet dash and the cases in brackets after a
+        row left out, must be 1 of MAINTAINER_DECISION_CLAUSES. So a clause in those words that lets
+        a decision reach a worker address, in the rule or in a row of FALSE_FAILURES after --write,
+        fails, and so does such a clause that names both that address and another. The case reads
+        only those words: a clause that grants a decision in other words passes it. A red run
+        names the source and the number of the clause.
         """
         for source, text in (("rule", (ROOT / RULE).read_text(encoding="utf-8")), ("section", render())):
             parts = [part for block in re.split(r"\n[ \t]*\n", text)
@@ -3302,9 +3716,9 @@ class GeneratedSection(unittest.TestCase):
                 if "maintainer decision" in part.lower():
                     part = re.sub(r" \((?:test_\w+)(?: and test_\w+)*\)(?=[.;:]$)", "", part)
                     part = part[2:] if part.startswith("- ") else part
-                    with self.subTest(source=source, clause=index):
-                        self.assertTrue(part in MAINTAINER_DECISION_CLAUSES,
-                                        "a clause names a maintainer decision that main does not name")
+                    with named_subtest(self, source=source, clause=index):
+                        verify(self, part in MAINTAINER_DECISION_CLAUSES,
+                               "a clause names a maintainer decision that main does not name")
 
     def test_the_section_puts_each_place_of_a_local_run_where_it_lies(self):
         """The section names each of INDEX_PLACES with where it lies, and calls no such place a place of the index.
@@ -3317,11 +3731,11 @@ class GeneratedSection(unittest.TestCase):
         """
         flat = " ".join(render().split())
         for number, (place, where) in enumerate(INDEX_PLACES, 1):
-            with self.subTest(place=number):
-                self.assertTrue("{}, which lies in {}".format(place, where) in flat,
-                                "the section does not say where the place lies")
-        self.assertFalse("of the index in this list" in flat or "places of the index" in flat,
-                         "the section calls a place of the working copy a place of the index")
+            with named_subtest(self, place=number):
+                verify(self, "{}, which lies in {}".format(place, where) in flat,
+                       "the section does not say where the place lies")
+        verify(self, not ("of the index in this list" in flat or "places of the index" in flat),
+               "the section calls a place of the working copy a place of the index")
 
     def test_the_page_says_that_its_section_is_part_of_the_rule(self):
         """The note of the page, above its section, says that the section is part of the rule.
@@ -3330,8 +3744,8 @@ class GeneratedSection(unittest.TestCase):
         """
         text = (ROOT / PAGE).read_text(encoding="utf-8")
         note = " ".join(text.split(GENERATED_START)[0].split())
-        self.assertTrue("is part of the rule and binds as the rule does" in note, "the page does not bind its section")
-        self.assertTrue("public or potentially public surface" in note, "the page narrows the reach of the rule")
+        verify(self, "is part of the rule and binds as the rule does" in note, "the page does not bind its section")
+        verify(self, "public or potentially public surface" in note, "the page narrows the reach of the rule")
 
     def test_the_workflow_comment_holds_the_pointer_alone_and_no_restated_word_or_row(self):
         """The comments of the workflow hold POINTER 1 time, as a paragraph of its own, and outside it no listed word or row.
@@ -3346,7 +3760,7 @@ class GeneratedSection(unittest.TestCase):
         lines = (ROOT / WORKFLOW).read_text(encoding="utf-8").split("\n")
         comments = " ".join(" ".join(line.strip()[1:].split()) for line in lines if line.strip().startswith("#"))
         comments = " ".join(comments.split())
-        self.assertEqual(comments.count(POINTER), 1)
+        verify(self, comments.count(POINTER) == 1, "the comments do not hold the pointer 1 time")
         paragraphs = [[]]
         for line in lines:
             stripped = line.strip()
@@ -3355,17 +3769,17 @@ class GeneratedSection(unittest.TestCase):
             elif paragraphs[-1]:
                 paragraphs.append([])
         flat = [" ".join(" ".join(paragraph).split()) for paragraph in paragraphs]
-        self.assertEqual([text for text in flat if POINTER in text], [POINTER],
-                         "the paragraph of the pointer holds more than the pointer")
+        verify(self, [text for text in flat if POINTER in text] == [POINTER],
+               "the paragraph of the pointer holds more than the pointer")
         rest = comments.replace(POINTER, " | ").lower()
         for word in RESTATED_WORDS:
-            with self.subTest(word=word):
-                self.assertFalse(word.lower() in rest, "the comments restate the suite")
+            with named_subtest(self, word=word):
+                verify(self, not (word.lower() in rest), "the comments restate the suite")
         texts = [row[0] for name in sorted(TABLES) for row in TABLES[name]] + [text for text, _, _ in claims().values()]
         for text in texts:
             words = " ".join(text.split()).lower()
             if len(words.split()) >= 5:
-                self.assertFalse(words in rest, "the comments restate a row or a claim")
+                verify(self, not (words in rest), "the comments restate a row or a claim")
 
     def test_the_link_check_workflow_runs_on_a_change_to_the_page_or_the_rule(self):
         """Each paths filter of the link check workflow, for a pull request and for a push, reaches PAGE and RULE.
@@ -3382,21 +3796,22 @@ class GeneratedSection(unittest.TestCase):
         a pull_request_target trigger. trigger_keys() then reads every key of the 2 triggers: the
         pull_request trigger holds its paths filter alone, and the push trigger its paths filter
         and a branches filter of main alone, so a branches, types, or tags setting that narrows when
-        the workflow runs fails the case; no line of the workflow holds an if: key, and a step runs
-        tools/check-links.py.
+        the workflow runs fails the case; no line of the workflow holds an if key, bare or in single
+        or double quotes, at its start or after a space, an opening brace, or a comma, and a step
+        runs tools/check-links.py.
         """
-        self.assertTrue(reaches(["docs/**/*.md"], PAGE))
-        self.assertFalse(reaches(["docs/**/*.md", "!" + PAGE], PAGE))
-        self.assertTrue(reaches(["!docs/**", "docs/**/*.md"], PAGE))
-        self.assertFalse(reaches(["*.md"], PAGE))
-        self.assertEqual(paths_filters('on:\n  push:\n    paths:\n      - "a/**"\n      - "!a/b.md"\n'),
-                         {"push": ["a/**", "!a/b.md"]})
+        verify(self, reaches(["docs/**/*.md"], PAGE), "the condition does not hold")
+        verify(self, not reaches(["docs/**/*.md", "!" + PAGE], PAGE), "the condition holds")
+        verify(self, reaches(["!docs/**", "docs/**/*.md"], PAGE), "the condition does not hold")
+        verify(self, not reaches(["*.md"], PAGE), "the condition holds")
+        verify(self, paths_filters('on:\n  push:\n    paths:\n      - "a/**"\n      - "!a/b.md"\n')
+               == {"push": ["a/**", "!a/b.md"]}, "the 2 values differ")
         for number, text in enumerate(('on:\n  push:\n    paths:\n      - "a/**"\n\n      - "!a/b.md"\n',
                                        'on:\n  push:\n    paths:\n      - "a/**"\n# a comment\n      - "!a/b.md"\n',
                                        'on:\n  push:\n    paths:\n      - "a/**"\n  # a comment\n'
                                        '      - "!a/b.md"\n'), 1):
-            with self.subTest(read_on=number):
-                self.assertEqual(paths_filters(text), {"push": ["a/**", "!a/b.md"]})
+            with named_subtest(self, read_on=number):
+                verify(self, paths_filters(text) == {"push": ["a/**", "!a/b.md"]}, "the 2 values differ")
         for number, text in enumerate(('on:\n  push:\n    paths:\n      - "a/**"\n      - a/b.md\n',
                                        'on:\n  push:\n    paths:\n      - "a/?.md"\n',
                                        'on:\n  push:\n    paths-ignore:\n      - "a/**"\n',
@@ -3405,33 +3820,35 @@ class GeneratedSection(unittest.TestCase):
                                        'on:\n  pull_request_target:\n    paths:\n      - "a/**"\n',
                                        'on:\n  push:\n    paths:\n      - "a/**"\n    paths:\n      - "b/**"\n',
                                        'jobs:\n  push:\n    paths:\n      - "a/**"\n'), 1):
-            with self.subTest(fails_closed=number):
-                self.assertIsNone(paths_filters(text))
-        self.assertEqual(trigger_keys('on:\n  pull_request:\n    paths:\n      - "a/**"\n  push:\n    branches:\n'
-                                      '      - main\n    paths:\n      - "a/**"\n'),
-                         {"pull_request": {"paths": ["a/**"]}, "push": {"branches": ["main"], "paths": ["a/**"]}})
+            with named_subtest(self, fails_closed=number):
+                verify(self, paths_filters(text) is None, "the value is not None")
+        verify(self, trigger_keys('on:\n  pull_request:\n    paths:\n      - "a/**"\n  push:\n    branches:\n'
+                                  '      - main\n    paths:\n      - "a/**"\n')
+               == {"pull_request": {"paths": ["a/**"]}, "push": {"branches": ["main"], "paths": ["a/**"]}},
+               "the 2 values differ")
         for number, text in enumerate(('on:\n  push:\n    types: [opened]\n', 'on:\n  push:\n    - main\n',
                                        'on:\n  push:\n    paths:\n    - "a/**"\n', 'on:\n  push:\n  push:\n',
                                        'on: push\n'), 1):
-            with self.subTest(keys_fail_closed=number):
-                self.assertIsNone(trigger_keys(text))
+            with named_subtest(self, keys_fail_closed=number):
+                verify(self, trigger_keys(text) is None, "the value is not None")
         text = (ROOT / LINK_WORKFLOW).read_text(encoding="utf-8")
         filters = paths_filters(text)
-        self.assertIsNotNone(filters, "a paths filter of the workflow holds an item that this case cannot read")
-        self.assertEqual(sorted(filters or {}), ["pull_request", "push"],
-                         "the workflow does not hold 1 paths filter for each of pull_request and push")
+        verify(self, filters is not None, "a paths filter of the workflow holds an item that this case cannot read")
+        verify(self, sorted(filters or {}) == ["pull_request", "push"],
+               "the workflow does not hold 1 paths filter for each of pull_request and push")
         for trigger, patterns in sorted((filters or {}).items()):
             for rel in (PAGE, RULE):
-                with self.subTest(trigger=trigger, path=rel):
-                    self.assertTrue(reaches(patterns, rel), "the filter does not reach the file")
+                with named_subtest(self, trigger=trigger, path=rel):
+                    verify(self, reaches(patterns, rel), "the filter does not reach the file")
         keys = trigger_keys(text)
-        self.assertTrue(keys is not None and {trigger: sorted(each) for trigger, each in keys.items()}
-                        == {"pull_request": ["paths"], "push": ["branches", "paths"]}
-                        and keys["push"]["branches"] == ["main"],
-                        "a trigger of the workflow holds a setting other than its paths filter and the push branch main")
+        verify(self, keys is not None and {trigger: sorted(each) for trigger, each in keys.items()}
+                     == {"pull_request": ["paths"], "push": ["branches", "paths"]}
+                     and keys["push"]["branches"] == ["main"],
+               "a trigger of the workflow holds a setting other than its paths filter and the push branch main")
         lines = [line.strip() for line in text.split("\n")]
-        self.assertFalse(any(re.match(r"(?:- )?if:", line) for line in lines), "the workflow holds a condition")
-        self.assertTrue("run: python3 -I tools/check-links.py" in lines, "no step runs tools/check-links.py")
+        verify(self, not any(re.search(r"""(?:^|[\s{,])(["']?)if\1[ \t]*:""", line) for line in lines),
+               "the workflow holds a condition")
+        verify(self, "run: python3 -I tools/check-links.py" in lines, "no step runs tools/check-links.py")
 
     def test_check_runs_every_case_of_this_class(self):
         """--check runs the drift case too, so it fails where only the loaded module docstring differs.
@@ -3448,9 +3865,10 @@ class GeneratedSection(unittest.TestCase):
         output = io.StringIO()
         with mock.patch.dict(module.__dict__, {"__doc__": sentinel + "\n"}), contextlib.redirect_stdout(output):
             status = main(["--check"])
-        self.assertEqual(status, 1)
-        self.assertIn(DRIFT_CASE + ": does not hold", output.getvalue().split("\n"))
-        self.assertFalse(sentinel in output.getvalue(), "--check prints the text of the docstring")
+        verify(self, status == 1, "--check does not exit 1")
+        verify(self, (DRIFT_CASE + ": does not hold") in output.getvalue().split("\n"),
+               "--check does not name the drift case")
+        verify(self, not (sentinel in output.getvalue()), "--check prints the text of the docstring")
 
 
 def github_glob(pattern):

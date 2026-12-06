@@ -55,14 +55,18 @@ Add the GeneratedSection cases:
   pointer indented into a code block each fail the rule case; a shown
   text removed from its clause, and an example published but not
   shown, fail the parity case; a branches or a types setting on the
-  pull request trigger, and a condition on the job, fail the link
-  case;
+  pull request trigger, and a condition on the job, its if key bare
+  or quoted, fail the link case; the page section put inside a fence
+  fails the page case;
 - each part of each place that is not read is what a case of its row
   observes, in its fixture or in what its scan read;
 - each case that a row of accepted false failures names reads a text
   of the row with its kind, and 1 that no other case reads; each
-  example that a clause publishes is a text that it shows and that a
-  text of the clause holds;
+  example that a clause publishes is a text that it shows, that a
+  text of the clause holds whole, and that a case of its row reads
+  whole, never only inside a longer tag such as v2.0.0-rc.abc;
+- a case of that row replaced by 1 that reads v2.0.0-rc.abc in place
+  of v2.0.0-rc.ab fails the parity case;
 - each verdict of the section is a claim, a clause or a row whose
   kind the scan gives, and the fixed text left holds no verdict; the
   drift claim names both forms of what the drift case prints;
@@ -73,28 +77,42 @@ Add the GeneratedSection cases:
 - a section needs exactly 1 start marker before exactly 1 end marker;
 - --write checks every mirror before it writes any;
 - a red run of the drift, rule, decision and section cases prints no
-  text of its input, and a row, a clause, a kind or a table name that
-  holds an address reaches no failure output, subtest names included;
+  text of its input, and a row, a clause, a claim, a kind or a table
+  name that holds an address reaches no failure output, subtest names
+  included, nor does an address in the pointer paragraph of the
+  workflow or in a mirror that a broken write leaves;
+- no place of the suite fails a case or names a subtest in other
+  words than verify() and named_subtest() allow, as its source read
+  with ast shows;
 - the rule is its text on main but for that 1 sentence, kept as 1
   paragraph, holds neither marker and stays within 11,579 characters,
   and the section has the sha256 that SECTION_SHA256 pins;
-- each clause of the rule or the section that names a maintainer
-  decision is 1 of the 2 that main names;
-- the page says that its section is part of the rule;
+- each clause of the rule or the section that holds the words
+  maintainer decision is 1 of the 2 that main names;
+- the page says that its section is part of the rule, and Markdown
+  renders that section as prose: no fence, HTML comment or raw HTML
+  block opened before its start marker is left open;
 - the workflow comment holds the pointer 1 time, as a paragraph of
   its own, and no listed word of a restatement;
 - the link check workflow runs on a change to the page or the rule:
   the filters of on.pull_request and on.push are read in order with
   their exclusions, past blank and comment lines, and any other form
   fails the case; the 2 triggers hold no setting but those filters
-  and the push branch main, no line holds an if: key, and a step runs
-  tools/check-links.py;
+  and the push branch main, no line holds an if key, bare or quoted,
+  and a step runs tools/check-links.py;
 - --check runs every case of the class, the drift case included.
 
 The new reverse check found that test_a_submodule_is_not_read pins a
 place that is not read with no row; it now pins the submodule row with
 test_the_content_of_a_submodule_is_not_read, as a separate observation
 of a submodule object that the repository does not hold.
+
+Route every assertion of the suite through 1 helper, verify(), whose
+message is fixed words written in the call, with digests at most, or
+a report of the tree, drift or guard case, and name every subtest
+through named_subtest(), so no failure prints a row, a fixture, or
+the text of a file or of the section. What each assertion checks is
+unchanged.
 
 Retire the case that parsed the 2 lists out of the docstring
 (test_this_docstring_states_each_caught_spelling_and_example): the
