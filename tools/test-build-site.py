@@ -111,6 +111,37 @@ def make_root(scratch: Path) -> Path:
     return root
 
 
+def unhost(root: Path) -> None:
+    """Put the copy under ``root`` into the unhosted state, whatever state the committed tree is in, so a case that
+    needs that state builds it: no site/downloads/SHA256SUMS and no cleanlanguage-plugin* entry under site/downloads/,
+    none of their site/_headers rules (the blocks whose URL pattern is 1 of the 2 that tools/set-release-links.py
+    owns), no line of site/_redirects naming cleanlanguage-plugin, and no static_files entry of either in
+    site-src/site.json. site-src/release.json names no hosted file, so it is kept. tools/test-release-links.py
+    carries the same helper for its fixtures."""
+    downloads = root / "site/downloads"
+    if downloads.is_dir():
+        for entry in downloads.iterdir():
+            if re.fullmatch(r"cleanlanguage-plugin.*|SHA256SUMS", entry.name):
+                if entry.is_dir() and not entry.is_symlink():
+                    shutil.rmtree(entry)
+                else:
+                    entry.unlink()
+    redirects = root / "site/_redirects"
+    lines = redirects.read_bytes().decode("utf-8").split("\n")
+    redirects.write_bytes("\n".join(line for line in lines if "cleanlanguage-plugin" not in line).encode("utf-8"))
+    headers = root / "site/_headers"
+    text = headers.read_bytes().decode("utf-8")
+    if text.endswith("\n"):
+        kept = [block for block in text[:-1].split("\n\n")
+                if not re.fullmatch(r"/downloads/(cleanlanguage-plugin-[^/\s]*\.zip|SHA256SUMS)",
+                                    next((line for line in block.split("\n")
+                                          if line.strip() and not line.strip().startswith("#")), ""))]
+        headers.write_bytes(("\n\n".join(kept) + "\n").encode("utf-8"))
+    site = root / "site-src/site.json"
+    site.write_bytes(re.sub(r',\n    "downloads/(cleanlanguage-plugin-[^"]*\.zip|SHA256SUMS)"', "",
+                            site.read_bytes().decode("utf-8")).encode("utf-8"))
+
+
 def run(root: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, "-I", str(GENERATOR), "--root", str(root), *args],
@@ -1306,7 +1337,7 @@ SOURCE_REFUSALS = [
     ("the value paragraph holding only U+2800", value_content("&#x2800;"), VALUE_PIN_RULE),
     ("the value paragraph with U+2800 before a hidden span around its whole content",
         wrap_value_content("&#x2800;<span hidden>", "</span>"), VALUE_PIN_RULE),
-    ("one word of the value paragraph outside a hidden span", wrap_value_content("Rules <span hidden>", "</span>"),
+    ("1 word of the value paragraph outside a hidden span", wrap_value_content("Rules <span hidden>", "</span>"),
         VALUE_PIN_RULE),
     ("a class attribute on the value paragraph's link", lambda root: edit(
         root, HOME, '<a href="{{base}}license/">free', '<a href="{{base}}license/" class="x">free'), VALUE_PIN_RULE),
@@ -2116,7 +2147,7 @@ def check_about_block(failures: list[str]) -> int:
             block_rule),
         ("a second exact row after the block", [(block, block + '<p class="about">x</p>')], block_rule),
         # A decoy p.value region authorized the boundary while any value paragraph's region could; now only the
-        # page's one p.value may.
+        # page's 1 p.value may.
         ("the block moved after a decoy p.value region in the hero", [(block, ""), (hero, hero + decoy + block)],
             block_rule),
         ("a decoy p.value region directly before the block", [(block, decoy + block)], block_rule),
@@ -2185,7 +2216,7 @@ def check_about_block(failures: list[str]) -> int:
             [(VALUE, VALUE + "<details><summary>"), (end, end_in("</summary></details>"))], value_rule),
         ("the value paragraph holding only invisible characters", [(VALUE + content, VALUE + INVISIBLE)], value_rule),
         ("the value paragraph holding only U+2800", [(VALUE + content, VALUE + "&#x2800;")], value_rule),
-        ("one word of the value paragraph outside a hidden span",
+        ("1 word of the value paragraph outside a hidden span",
             [(VALUE, VALUE + "Rules <span hidden>"), (end, end_in("</span>"))], value_rule),
         ("a value paragraph of 1 word", [(VALUE + content, VALUE + "Rules")], None),
         # Whitespace a browser shows as a space, currency and math symbols and an em with no attribute
@@ -3050,14 +3081,40 @@ def check_release_near_placeholder(failures: list[str]) -> int:
         try:
             tokens = generator.load_release(REPO_ROOT, release, any_version=True)
         except generator.BuildError as error:
-            # The checksum is the override's, so the report does not name release.json.
-            if not refused or not str(error).startswith(f"the checksum {checksum} is not the zero placeholder but has"):
+            # The checksum is the override's, so the report does not name release.json. The whole message, the
+            # steps of the flip included, is the one a user sees.
+            whole = (f"the checksum {checksum} is not the zero placeholder but has {checksum.count('0')} of its 64 "
+                     "digits 0, such as a mistyped placeholder; run tools/set-release-links.py with the zero "
+                     "placeholder until the release is published, and after that, with the published release checksum "
+                     "(--checksum) and, when a plugin zip is hosted, --plugin-checksum with the published plugin zip "
+                     "committed and the previous version's zip removed, in 1 pass")
+            if not refused or str(error) != whole:
                 failures.append(f"release near placeholder: {checksum} refused: {error}")
             continue
         if refused or tokens["release.checksum"] != checksum:
             failures.append(f"release near placeholder: {checksum} accepted, expected the refusal" if refused else
                             f"release near placeholder: {checksum} gave the checksum {tokens['release.checksum']}")
     return len(cases)
+
+
+def check_release_version_mismatch(failures: list[str]) -> int:
+    """load_release() refuses a release whose version is not the SKILL.md version, with the whole message a user
+    sees: the version of each file and the tool that sets them together."""
+    generator = load_module(GENERATOR)
+    expected = generator.skill_version(REPO_ROOT)
+    version = "9.8.7" if expected != "9.8.7" else "9.8.8"
+    release = {"version": version, "tag": f"v{version}", "checksum": "1234abcd" * 8}
+    whole = (f"site-src/release.json names version {version}, but SKILL.md says {expected}; run "
+             "tools/set-release-links.py for the release, never edit one without the other")
+    try:
+        generator.load_release(REPO_ROOT, release)
+    except generator.BuildError as error:
+        if str(error) != whole:
+            failures.append(f"release version mismatch: refused with {str(error)!r}, expected {whole!r}")
+        return 1
+    failures.append(f"release version mismatch: version {version} against SKILL.md {expected} accepted, expected the "
+                    "refusal")
+    return 1
 
 
 # The pattern of the text <!--> or <!--->, the same as RAW_SHORT_COMMENT, which check 9 of tools/check-inline-code.py
@@ -3122,8 +3179,8 @@ def disclosure_d4_section(text: str) -> str | None:
 def check_disclosure_states(failures: list[str]) -> int:
     """Each of the generator's CHECKSUM_PENDING_NOTE and CHECKSUM_PUBLISHED_PHRASE appears in its own state's rendering
     of sum_tokens() and in D-4's own text in site-src/pages/disclosure.html, as disclosure_d4_section() reads it. Both
-    tests are containment of the text, so each passes wherever the phrase is written in one run, whatever the sentence
-    around it says; in D-4, a phrase that the page source does not write character for character in one run fails, even
+    tests are containment of the text, so each passes wherever the phrase is written in 1 run, whatever the sentence
+    around it says; in D-4, a phrase that the page source does not write character for character in 1 run fails, even
     where the rendered sentence reads the same: for example, with a line break, a tab or 2 spaces in place of a space,
     with a tag or a comment inside it, or with a character written as a character reference. The test needs each phrase
     in D-4 only once, so it binds no sentence that restates a phrase in other words, and no quotation of a phrase while
@@ -3281,7 +3338,7 @@ PIN_CHECKSUM = "0123456789abcdef" * 4
 PIN_DATE = "2000-01-02"
 VERIFY_PAGE_PIN = {
     "placeholder": "f2eb8044c6df902e5d538ee5eaba6a65e1351492dc81501114008a6ec9765f5a",
-    "published": "c7ef33701394e47259306e882e7e7ddf4aa0fff4e9e608cfce2a55d40d2363a4",
+    "published": "189e7c2d7f14ab35aac494f9f2f93bcfbd88f14aef5b73962173b7c3c8b56e5f",
 }
 SITE_CSS_PIN = None
 PIN_PROCEDURE = ("if the change is intended, follow the update procedure at VERIFY_PAGE_PIN in tools/test-build-site.py: "
@@ -3451,7 +3508,7 @@ def check_verify_page_pin(failures: list[str]) -> int:
 # rendering of the same state with the stand-in values replaced. The pin and this comparison render the verify page
 # for 4 sets of release values and date: the stand-in release in each state at PIN_DATE, the committed state at the
 # committed dates, and, in check_committed_render(), the committed version with the checksum "a" * 64 and the verify
-# page's modified date 2099-12-31. A generator change that renders differently for one of these sets fails here; one
+# page's modified date 2099-12-31. A generator change that renders differently for 1 of these sets fails here; one
 # that renders differently only for other sets passes the pin and this comparison, until the committed release.json
 # and the verify page's modified date become a set it renders differently for.
 def committed_render_problems(module, root: Path) -> list[str]:
@@ -3683,6 +3740,168 @@ def check_check_mode(failures: list[str]) -> int:
             ran += 1
             if code != 1:
                 failures.append(f"check mode '{name}': exit {code}, expected 1")
+    return ran
+
+
+def check_output_links(failures: list[str]) -> int:
+    """A listed static file, a generated page or an output folder that is a symbolic link, to a copy of the same bytes
+    outside site/, is refused by --check (exit 3) naming the path; a build refuses to write through the page or the
+    folder link (exit 3) and leaves its target unchanged."""
+    ran = 0
+
+    def linked(relative: str):
+        def apply(root: Path) -> Path:
+            path = root / "site" / relative
+            copy = root / "outside" / relative
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            if path.is_dir():
+                shutil.copytree(path, copy)
+                shutil.rmtree(path)
+            else:
+                shutil.copyfile(path, copy)
+                path.unlink()
+            path.symlink_to(copy)
+            return copy
+        return apply
+
+    for name, relative, build in (
+        ("a listed static file", "robots.txt", False),
+        ("a generated page", "verify/index.html", True),
+        ("an output folder", "verify", True),
+        ("the output folder itself", ".", True),
+    ):
+        shown = "site" if relative == "." else f"site/{relative}"
+        with tempfile.TemporaryDirectory() as scratch:
+            root = make_root(Path(scratch))
+            if run(root).returncode != 0 or run(root, "--check").returncode != 0:
+                failures.append(f"output link '{name}': the clean tree did not build and check")
+                continue
+            copy = linked(relative)(root)
+            result = run(root, "--check")
+            ran += 1
+            if result.returncode != 3 or f"{shown} is not a regular file" not in result.stderr and \
+                    f"{shown} is not a folder" not in result.stderr:
+                failures.append(f"output link '{name}': --check exit {result.returncode}, expected 3 naming "
+                                f"{shown}; stdout {result.stdout!r}, stderr {result.stderr!r}")
+            if build:
+                page = copy if copy.is_file() else copy / "index.html"
+                page.write_bytes(b"stale\n")
+                result = run(root)
+                ran += 1
+                if result.returncode != 3 or f"{shown} is not a " not in result.stderr \
+                        or page.read_bytes() != b"stale\n":
+                    failures.append(f"output link '{name}': a build exit {result.returncode}, expected 3 naming "
+                                    f"{shown} with the link target unwritten; stderr {result.stderr!r}")
+    return ran
+
+
+def check_downloads_links(failures: list[str]) -> int:
+    """A site/downloads that is a broken symbolic link, or a link to a consistent copy of it outside the tree, is
+    refused (exit 3) naming site/downloads by a build and by --check, and no input is read through it."""
+    ran = 0
+    for kind in ("broken", "outside"):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = make_root(Path(scratch))
+            if run(root).returncode != 0 or run(root, "--check").returncode != 0:
+                failures.append(f"downloads link '{kind}': the clean tree did not build and check")
+                continue
+            downloads = root / "site/downloads"
+            copy = Path(scratch) / "outside" / "downloads"
+            shutil.copytree(downloads, copy)
+            shutil.rmtree(downloads)
+            downloads.symlink_to(copy if kind == "outside" else Path(scratch) / "missing", target_is_directory=True)
+            for args in ((), ("--check",)):
+                result = run(root, *args)
+                ran += 1
+                if result.returncode != 3 or "site/downloads is not a folder" not in result.stderr:
+                    failures.append(f"downloads link '{kind}' {' '.join(args) or 'build'}: exit {result.returncode}, "
+                                    f"expected 3 naming site/downloads; stderr {result.stderr!r}")
+    return ran
+
+
+def check_absent_input_folders(failures: list[str]) -> int:
+    """An input whose folder is absent (.baseline removed), or whose folder lies under a --root that is a regular
+    file, is left by the folder check to the read of the file: --check exits 3 with the file read's own report,
+    naming the file and its error, not a report that names the folder."""
+    ran = 0
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        shutil.rmtree(root / ".baseline")
+        result = run(root, "--check")
+        ran += 1
+        path = root.resolve() / ".baseline" / "pin.toml"
+        expected = f"build-site: .baseline/pin.toml could not be read: [Errno 2] No such file or directory: '{path}'\n"
+        if result.returncode != 3 or result.stderr != expected:
+            failures.append(f"absent input folder: --check exit {result.returncode}, expected 3 with {expected!r}; "
+                            f"stderr {result.stderr!r}")
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch) / "root"
+        root.write_text("not a folder\n", encoding="utf-8")
+        result = run(root, "--check")
+        ran += 1
+        path = root.resolve() / "site-src" / "site.json"
+        expected = f"build-site: site-src/site.json could not be read: [Errno 20] Not a directory: '{path}'\n"
+        if result.returncode != 3 or result.stderr != expected:
+            failures.append(f"root that is a file: --check exit {result.returncode}, expected 3 with {expected!r}; "
+                            f"stderr {result.stderr!r}")
+    return ran
+
+
+def check_unsearchable_input_folder(failures: list[str]) -> int:
+    """A folder of an input whose lstat fails other than as absent (cleanlanguage/skills, in a cleanlanguage folder
+    that cannot be searched) stops --check with exit 3 and a report naming that folder and its error, not a
+    traceback. A folder that this test cannot make unsearchable, as when it runs as root, fails the case rather than
+    skipping it."""
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        parent = root / "cleanlanguage"
+        parent.chmod(0)
+        try:
+            try:
+                os.lstat(parent / "skills")
+            except PermissionError:
+                pass
+            else:
+                failures.append("unsearchable input folder: cleanlanguage/skills is still readable after chmod 0 "
+                                "(running as root?)")
+                return 1
+            result = run(root, "--check")
+        finally:
+            parent.chmod(0o755)
+        path = root.resolve() / "cleanlanguage" / "skills"
+        expected = f"build-site: cleanlanguage/skills could not be read: [Errno 13] Permission denied: '{path}'\n"
+        if result.returncode != 3 or result.stderr != expected:
+            failures.append(f"unsearchable input folder: --check exit {result.returncode}, expected 3 with "
+                            f"{expected!r}; stderr {result.stderr!r}")
+    return 1
+
+
+def check_hosted_static_missing(failures: list[str]) -> int:
+    """In the unhosted state, which the case builds in its copy (unhost), with no site/downloads/SHA256SUMS hosted, a
+    static_files entry for the plugin zip of the
+    release, or for SHA256SUMS, added alone fails --check (exit 1) with the message for a listed file that is
+    missing."""
+    ran = 0
+    version = json.loads((REPO_ROOT / "site-src/release.json").read_text(encoding="utf-8"))["version"]
+    for entry in (f"downloads/cleanlanguage-plugin-{version}.zip", "downloads/SHA256SUMS"):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = make_root(Path(scratch))
+            # The case builds the unhosted state, so it holds whether or not the committed tree hosts a plugin zip.
+            unhost(root)
+            if (root / "site/downloads/SHA256SUMS").exists() or (root / "site" / entry).exists():
+                failures.append(f"hosted static '{entry}': the copy is not in the unhosted state")
+                continue
+            if run(root).returncode != 0 or run(root, "--check").returncode != 0:
+                failures.append(f"hosted static '{entry}': the clean tree did not build and check")
+                continue
+            edit(root, "site-src/site.json", '"static_files": [\n', f'"static_files": [\n    {json.dumps(entry)},\n')
+            result = run(root, "--check")
+            ran += 1
+            if result.returncode == 0:
+                failures.append(f"hosted static '{entry}': --check exit 0, expected non-zero")
+            if f"  - site/{entry} is listed in static_files but missing\n" not in result.stdout:
+                failures.append(f"hosted static '{entry}': --check does not report site/{entry} is listed in "
+                                f"static_files but missing; stdout {result.stdout!r}, stderr {result.stderr!r}")
     return ran
 
 
@@ -4335,11 +4554,17 @@ def main() -> int:
     ran += check_release_flip(failures)
     ran += check_release_placeholder(failures)
     ran += check_release_near_placeholder(failures)
+    ran += check_release_version_mismatch(failures)
     ran += check_disclosure_states(failures)
     ran += check_verify_page_pin(failures)
     ran += check_committed_render(failures)
     ran += check_licence_page_and_signature(failures)
     ran += check_check_mode(failures)
+    ran += check_output_links(failures)
+    ran += check_downloads_links(failures)
+    ran += check_absent_input_folders(failures)
+    ran += check_unsearchable_input_folder(failures)
+    ran += check_hosted_static_missing(failures)
     ran += check_promotion_build(failures)
     if failures:
         print("test-build-site: failures:")

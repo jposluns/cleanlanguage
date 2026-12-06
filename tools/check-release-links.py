@@ -4,7 +4,7 @@
 The site links straight at the published release assets rather than through a
 redirect, so a reader or a crawler sees the real URL and can copy it. The cost of
 that choice is that the version now appears in the pages themselves, in more than
-one place, and every one of them goes stale the moment a release ships.
+1 place, and every one of them goes stale the moment a release ships.
 
 This makes that failure loud. Without it, a stale link still returns a file, just
 the wrong one: an old version, silently, with a checksum on the page that does not
@@ -28,8 +28,14 @@ What it verifies
 6. Every version-named zip file name written out on a page outside a release
    URL, such as an example download name or the file in a hash command, names
    that same version, so a page cannot send the reader looking for an old file.
-   This covers every page under ``site/``.
-7. ``site-src/release.json``, the one source of every version string the
+   This covers every page under ``site/``. The 1 exception is an exact state
+   of check 9: the skill zip line of ``site/downloads/SHA256SUMS`` is not
+   scanned while ``release.json`` holds the zero placeholder and that file is
+   2 well-formed lines naming 1 version below the SKILL.md version (the
+   pre-tag window), since check 9
+   holds that line to the version the file names; in every other state, and
+   for every other file, the scan is as above.
+7. ``site-src/release.json``, the 1 source of every version string the
    generated pages show, names the same version, the tag ``v<version>``, and a
    well-formed checksum that is the zero placeholder or not close to it: a
    checksum other than the placeholder with 56 or more of its 64 digits 0
@@ -131,6 +137,35 @@ What it verifies
    site-owned stylesheet, ``site-src/assets/site.css``, which the site does not
    have, would add a link to the page, which fails that pin, and SITE_CSS_PIN
    there pins its content.
+9. The hosted plugin side, recorded by ``site/downloads/SHA256SUMS``, is in 1
+   of 3 states (check_hosted). While that file is absent nothing is hosted
+   (the unhosted state): no ``cleanlanguage-plugin*`` entry, a file or a
+   folder (a symbolic link under ``site/`` exits 3), may be in ``site/downloads/``
+   and no line of ``site/_redirects`` may name ``cleanlanguage-plugin``;
+   each one present is a failure that names it.
+   Once it is present it must be exactly 2 lines in sha256sum form,
+   ``<sha256>  cleanlanguage-<v>.zip`` and then
+   ``<sha256>  cleanlanguage-plugin-<v>.zip`` (SUMS_LINES), each ended by LF;
+   a file that is not, or cannot be read, is a failure, never the unhosted
+   state. Then the plugin zip it names is the only ``cleanlanguage-plugin*`` entry of
+   ``site/downloads/``, a file or a folder, and hashes to its line, and ``site/_redirects`` holds
+   exactly 1 line naming ``cleanlanguage-plugin``, the plugin latest line
+   ``/downloads/cleanlanguage-plugin-latest.zip
+   /downloads/cleanlanguage-plugin-<v>.zip 302``. The skill zip line names
+   the version the plugin zip line names; while ``release.json`` holds the
+   zero placeholder that is the whole rule for it, and the hosted version
+   must be below the SKILL.md version (the pre-tag state, the window in which
+   the hosted plugin side keeps the previous release). In that window the
+   hosted plugin zip and ``SHA256SUMS`` are bound only to each other and to
+   that bound: no gate binds them to a published release, since no gh call is
+   made. Otherwise (the published state) it also names the SKILL.md version and
+   gives the checksum ``release.json`` holds. ``site/_redirects`` is read as
+   bytes, as ``SHA256SUMS`` is, and a carriage return anywhere in it is a
+   failure that names its line, so no CR can hide in the plugin latest line;
+   a version whose component has more digits than ``int()`` reads is never
+   below the SKILL.md version (version_key). The ``static_files`` entries of
+   the hosted files are held to the files by ``tools/build-site.py --check``,
+   and their ``site/_headers`` rules by ``tools/check-headers.py``.
 
 What it does not verify
 -----------------------
@@ -150,13 +185,21 @@ When a check fails, the closing advice fits the state of ``release.json``: while
 holds the zero placeholder or a checksum close to it (check 7), rerun
 ``tools/set-release-links.py`` with the placeholder until the release is
 published, and flip the site after that; otherwise flip the
-site with ``tools/set-release-links.py`` using the published release checksum,
-then run ``tools/build-site.py``. Neither advice offers an edit by hand: the
+site with ``tools/set-release-links.py`` using the published release checksum
+(``--checksum``), and, when a plugin zip is hosted, ``--plugin-checksum`` with
+the published plugin zip committed and the previous version's zip removed, in
+1 pass, then run ``tools/build-site.py``.
+The writer refuses a published ``--checksum`` without ``--plugin-checksum``
+when the committed ``SHA256SUMS`` would then fail check 9, and refuses any run
+while ``site/downloads`` holds a plugin entry other than the zip the run
+leaves hosted. Neither advice offers an edit by hand: the
 whole-page equality refuses any page that is not the generator's render.
 While a draft is staged, ``tools/build-site.py`` writes only the draft, and
 ``tools/set-release-links.py`` writes ``site/_redirects``,
-``site-src/release.json``, the ``modified`` dates in ``site-src/site.json``
-and the draft's pages, so neither writes the live verify page. Only when that
+``site-src/release.json``, the ``modified`` dates and the hosted
+``static_files`` entries in ``site-src/site.json``, the draft's pages and,
+on the hosted plugin side, ``site/_headers`` and
+``site/downloads/SHA256SUMS``, so neither writes the live verify page. Only when that
 page is not the render does the advice then also say so and name promotion
 as the remedy; every other failure gets only the advice above.
 
@@ -168,16 +211,25 @@ Exit codes:
      checksum appears after that version is published, once a separate site
      update adds it
   1  something disagrees
-  3  a required file is missing or not a regular file, a required file or a
+  3  a required file is missing or not a regular file (a symbolic link, at
+     the file or at a folder of its path, included), ``tools/build-site.py``
+     is there but is not a regular file, an entry under ``site/`` is a symbolic
+     link (whatever it points at, a missing target included) or is neither a
+     regular file nor a folder (such as a fifo), naming the path, so check 6
+     never skips a page or reads one through a link, a required file or a
      file under ``site/`` could not be read, the first ``Version:`` line of
      SKILL.md is missing or not a bare X.Y.Z version, ``release.json`` is not
-     a JSON object, no release-asset URL was found under ``site/``, or
+     a JSON object, ``site/downloads`` is there but is not a folder or cannot
+     be listed, ``site/downloads/SHA256SUMS`` or the plugin zip it names
+     is there but is not a regular file, no release-asset URL was found
+     under ``site/``, or
      ``tools/build-site.py`` could not render the verify page's download block
      or, for any reason it refuses a build, the whole verify page
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import stat
@@ -201,6 +253,10 @@ RELEASE_URL = re.compile(
     r"(?P<tag>[^/\"\s]+)/cleanlanguage-(?P<version>[0-9][0-9.]*)\.zip(?:\.sha256)?"
 )
 ZIP_NAME = re.compile(r"cleanlanguage-(?P<version>[0-9][0-9.]*)\.zip")
+# site/downloads/SHA256SUMS as tools/set-release-links.py writes it (check 9).
+SUMS_LINES = re.compile(r"([0-9a-f]{64})  cleanlanguage-([0-9]+\.[0-9]+\.[0-9]+)\.zip\n"
+                        r"([0-9a-f]{64})  cleanlanguage-plugin-([0-9]+\.[0-9]+\.[0-9]+)\.zip\n")
+PLUGIN_LATEST = "/downloads/cleanlanguage-plugin-latest.zip"
 SKILL_VERSION = re.compile(r"^Version:[ \t]*([0-9]+\.[0-9]+\.[0-9]+)[ \t]*$", re.M)
 VERSION_LINE = re.compile(r"^Version:[^\n]*", re.M)
 # The verify page's checksum element exactly as tools/build-site.py writes it (the template's
@@ -257,19 +313,72 @@ def die(message: str) -> NoReturn:
     raise SystemExit(3)
 
 
+def version_key(version: str) -> tuple[int, int, int] | None:
+    """The X.Y.Z version as a tuple of 3 ints, so versions compare in 1 way, or None when it is not X.Y.Z or when a
+    component has more digits than int() reads (the interpreter's digit limit, 4,300 by default), so no caller can
+    raise there; every caller treats None as a version it cannot compare. tools/set-release-links.py,
+    tools/check-release-links.py and tools/check-release-checksum-live.py carry this function with the same text;
+    tools/test-release-links.py holds the 3 equal."""
+    match = re.fullmatch(r"([0-9]+)\.([0-9]+)\.([0-9]+)", version)
+    if match is None:
+        return None
+    try:
+        return int(match.group(1)), int(match.group(2)), int(match.group(3))
+    except ValueError:
+        return None
+
+
+def flip_steps() -> str:
+    """The steps of the post-release flip, which every piece of flip, publish or pin advice names by calling this:
+    the published release checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the
+    published plugin zip committed and the previous version's zip removed, in 1 pass. tools/set-release-links.py,
+    tools/check-release-links.py, tools/check-release-checksum-live.py and tools/build-site.py each carry it with
+    the same name and output, for the reason the FLIP_ADVICE_TOOLS comment of tools/test-release-links.py gives;
+    that file pins its output in each and holds every advice site of the 4 to a call of it."""
+    return ("the published release checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the "
+            "published plugin zip committed and the previous version's zip removed, in 1 pass")
+
+
+def require_regular(path: Path) -> None:
+    """Refuse (exit 3) unless path is a regular file reached through folders, each checked with os.lstat, so a
+    symbolic link at path or at any of its folders below REPO_ROOT is refused, never followed."""
+    name = path.relative_to(REPO_ROOT)
+    folder = REPO_ROOT
+    for part in name.parts[:-1]:
+        folder = folder / part
+        try:
+            folder_info = os.lstat(folder)
+        except FileNotFoundError:
+            die(f"{name} does not exist")
+        except OSError as error:
+            die(f"{name} could not be read: {error}")
+        if not stat.S_ISDIR(folder_info.st_mode):
+            die(f"{name} could not be read: {folder.relative_to(REPO_ROOT)} is not a folder")
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        die(f"{name} does not exist")
+    except OSError as error:
+        die(f"{name} could not be read: {error}")
+    # os.lstat, not stat, so a symbolic link is refused as well as a fifo, socket or directory at a required path,
+    # which fails closed here instead of reaching a read that could hang (a writer-less fifo) or read other bytes.
+    if not stat.S_ISREG(info.st_mode):
+        die(f"{name} is not a regular file")
+
+
 def main() -> int:
     for path in (SKILL, REDIRECTS, INSTALL_PAGE, VERIFY_PAGE, RELEASE_JSON):
-        try:
-            info = path.stat()
-        except FileNotFoundError:
-            die(f"{path.relative_to(REPO_ROOT)} does not exist")
-        except OSError as error:
-            die(f"{path.relative_to(REPO_ROOT)} could not be read: {error}")
-        # is_file() rejected non-regular files; preserve that so a fifo, socket,
-        # or directory at a required path fails closed here instead of reaching a
-        # read that could hang (a writer-less fifo) or consume unintended bytes.
-        if not stat.S_ISREG(info.st_mode):
-            die(f"{path.relative_to(REPO_ROOT)} is not a regular file")
+        require_regular(path)
+    # The generator is read by the verify page's gate; a symbolic link or other entry that is not a regular file there
+    # is refused, and a missing generator is left to that gate, which reports it as one that cannot render.
+    try:
+        generator_info = os.lstat(GENERATOR)
+    except FileNotFoundError:
+        generator_info = None
+    except OSError as error:
+        die(f"tools/build-site.py could not be read: {error}")
+    if generator_info is not None and not stat.S_ISREG(generator_info.st_mode):
+        die("tools/build-site.py is not a regular file")
 
     try:
         skill_text = SKILL.read_text(encoding="utf-8")
@@ -289,9 +398,12 @@ def main() -> int:
     def collect_site_files(root: Path) -> list[Path]:
         # Walk site/ with os.scandir so every listing or classification error
         # fails closed. os.walk and Path.rglob both swallow such errors: a
-        # directory that cannot be listed, or an entry whose is_dir() raises,
+        # directory that cannot be listed, or an entry whose stat raises,
         # is silently dropped along with its subtree. Here each OSError, from
-        # scandir or from is_dir, routes through die (exit 3), naming the path.
+        # scandir or from the entry's stat, routes through die (exit 3), naming the path.
+        # Each entry is classified without following a symbolic link: a symbolic link, whatever it points at, and any
+        # entry that is neither a regular file nor a folder (a fifo, a socket or a device) is refused (exit 3), naming
+        # the path, so no check that reads site_paths skips it or reads through it.
         found_paths: list[Path] = []
         stack = [root]
         while stack:
@@ -302,27 +414,38 @@ def main() -> int:
                 die(f"{directory.relative_to(REPO_ROOT).as_posix()} could not be read: {error}")
             for entry in entries:
                 entry_path = Path(entry.path)
+                relative = entry_path.relative_to(REPO_ROOT).as_posix()
                 try:
-                    is_directory = entry.is_dir(follow_symlinks=False)
+                    mode = entry.stat(follow_symlinks=False).st_mode
                 except OSError as error:
-                    die(f"{entry_path.relative_to(REPO_ROOT).as_posix()} could not be read: {error}")
-                if is_directory:
+                    die(f"{relative} could not be read: {error}")
+                if stat.S_ISLNK(mode):
+                    die(f"{relative} is a symbolic link; no entry under site/ may be one")
+                if stat.S_ISDIR(mode):
                     stack.append(entry_path)
-                else:
+                elif stat.S_ISREG(mode):
                     found_paths.append(entry_path)
+                else:
+                    die(f"{relative} is neither a regular file nor a folder")
         return found_paths
 
     site_paths = collect_site_files(SITE_ROOT)
+    sums_path = SITE_ROOT / "downloads" / "SHA256SUMS"
+    # Check 6's findings in site/downloads/SHA256SUMS, kept apart: check 9 says whether its exact pre-tag
+    # window state exempts them.
+    sums_names: list[str] = []
 
     for path in sorted(site_paths):
         if path.suffix not in {".html", ""} or path.name.startswith("."):
             continue
+        # collect_site_files refused every entry that is not a regular file or a folder; os.lstat here refuses (exit 3)
+        # a path that has become one since the walk, so it is never skipped and never read through a symbolic link.
         try:
-            mode = path.stat().st_mode
+            mode = os.lstat(path).st_mode
         except OSError as error:
             die(f"{path.relative_to(REPO_ROOT).as_posix()} could not be read: {error}")
         if not stat.S_ISREG(mode):
-            continue
+            die(f"{path.relative_to(REPO_ROOT).as_posix()} is not a regular file")
         try:
             text = path.read_text(encoding="utf-8", errors="strict")
         except (OSError, UnicodeError) as error:
@@ -345,7 +468,7 @@ def main() -> int:
             if any(start <= name.start() and name.end() <= end for start, end in url_spans):
                 continue
             if name.group("version") != expected:
-                problems.append(
+                (sums_names if path == sums_path else problems).append(
                     f"{relative} names the file cleanlanguage-{name.group('version')}.zip, "
                     f"but SKILL.md says {expected}"
                 )
@@ -353,10 +476,17 @@ def main() -> int:
     if not found:
         die(f"no release-asset URLs found under {SITE_ROOT.relative_to(REPO_ROOT)}")
 
+    # Read as bytes, not as text, as SHA256SUMS is read in check 9: a text read translates a CR, alone or before an
+    # LF, into an LF, so a CR in the plugin latest line would pass here, though Cloudflare Pages and
+    # tools/check-install-page.py read it as part of the line. A CR anywhere is refused.
     try:
-        redirects = REDIRECTS.read_text(encoding="utf-8")
+        redirects = REDIRECTS.read_bytes().decode("utf-8", errors="strict")
     except (OSError, UnicodeError) as error:
         die(f"site/_redirects could not be read: {error}")
+    if "\r" in redirects:
+        line = redirects[:redirects.index("\r")].count("\n") + 1
+        problems.append(f"site/_redirects line {line} holds a carriage return; save it with LF line ends only, so "
+                        f"every line, the plugin latest line included, is read as Cloudflare Pages reads it")
     if not RELEASE_URL.search(redirects):
         problems.append("site/_redirects contains no release-asset URL")
 
@@ -394,6 +524,10 @@ def main() -> int:
 
     source_problems, placeholder, near, staged = check_release_source(expected, redirects)
     problems += source_problems
+    hosted_problems, window = check_hosted(expected, redirects, placeholder)
+    problems += hosted_problems
+    if not window:
+        problems += sums_names
 
     if problems:
         print("Release link problems found:")
@@ -408,13 +542,13 @@ def main() -> int:
                 f"\nsite-src/release.json holds {held}. Until release v{expected} "
                 f"is published, run tools/set-release-links.py for version {expected} with {which} (see "
                 f"the release runbook), so the site matches SKILL.md; once it is published, flip the site with "
-                f"tools/set-release-links.py using the published release checksum."
+                f"tools/set-release-links.py using {flip_steps()}."
             )
         else:
             print(
-                f"\nFlip the site with tools/set-release-links.py using the published "
-                f"release checksum (see the release runbook), then run tools/build-site.py, "
-                f"so the site matches SKILL.md ({expected})."
+                f"\nFlip the site with tools/set-release-links.py using {flip_steps()} "
+                f"(see the release runbook), "
+                f"then run tools/build-site.py, so the site matches SKILL.md ({expected})."
             )
         if staged is not None:
             # While a draft is staged, neither tool above writes the live verify page.
@@ -467,7 +601,7 @@ def check_release_source(expected: str, redirects: str) -> tuple[list[str], bool
         problems.append(
             f"site-src/release.json holds {checksum}, which is not the zero placeholder but has {checksum.count('0')} "
             f"of its 64 digits 0, such as a mistyped placeholder; until release v{expected} is published, run "
-            f"tools/set-release-links.py with the zero placeholder"
+            f"tools/set-release-links.py with the zero placeholder, and once it is published, with {flip_steps()}"
         )
     for page in (INSTALL_PAGE, VERIFY_PAGE):
         relative = page.relative_to(REPO_ROOT).as_posix()
@@ -522,6 +656,126 @@ def check_release_source(expected: str, redirects: str) -> tuple[list[str], bool
     return problems, checksum == PLACEHOLDER, near, staged
 
 
+def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list[str], bool]:
+    """Check 9: the hosted plugin side, recorded by site/downloads/SHA256SUMS, in its unhosted, pre-tag or published
+    state. Returns the problems found, and whether the pre-tag window holds exactly (release.json holds the zero
+    placeholder, SHA256SUMS is 2 well-formed lines naming 1 version, and that version is below the SKILL.md version),
+    which exempts SHA256SUMS from check 6."""
+    import json
+
+    downloads = SITE_ROOT / "downloads"
+    sums_path = downloads / "SHA256SUMS"
+    plugins = plugin_entries(downloads)
+    plugin_lines = [line for line in redirects.split("\n") if "cleanlanguage-plugin" in line]
+    problems: list[str] = []
+    try:
+        info = os.lstat(sums_path)
+    except FileNotFoundError:
+        # The unhosted state: nothing is hosted, so no part of the plugin side may be present.
+        for name in plugins:
+            problems.append(f"site/downloads/{name} is hosted, but site/downloads/SHA256SUMS, the record of the "
+                            "hosted plugin zip, is absent")
+        for line in plugin_lines:
+            problems.append(f"site/_redirects holds the plugin line {line!r}, but site/downloads/SHA256SUMS, the "
+                            "record of the hosted plugin zip, is absent")
+        return problems, False
+    except OSError as error:
+        die(f"site/downloads/SHA256SUMS could not be read: {error}")
+    if not stat.S_ISREG(info.st_mode):
+        die("site/downloads/SHA256SUMS is not a regular file")
+    # Read as bytes, not as text, so a CR before an LF is kept and refused, never translated away.
+    try:
+        text = sums_path.read_bytes().decode("utf-8", errors="strict")
+    except (OSError, UnicodeError) as error:
+        die(f"site/downloads/SHA256SUMS could not be read: {error}")
+    match = SUMS_LINES.fullmatch(text)
+    if match is None:
+        problems.append("site/downloads/SHA256SUMS is not 2 lines in sha256sum form, '<sha256>  "
+                        "cleanlanguage-<version>.zip' and then '<sha256>  cleanlanguage-plugin-<version>.zip'")
+        return problems, False
+    skill_sum, skill_version, plugin_sum, hosted = match.groups()
+    zip_name = f"cleanlanguage-plugin-{hosted}.zip"
+    # The pre-tag and published states: the skill line names the version the file names.
+    if skill_version != hosted:
+        problems.append(f"site/downloads/SHA256SUMS names the skill zip of version {skill_version} and the plugin "
+                        f"zip of version {hosted}; both lines must name the hosted version")
+    # The pre-tag state: the hosted plugin side is the previous release's, so the hosted version is below the SKILL.md
+    # version. Only that bound and the zip's hash to its line tie the hosted side to anything here: no gh call is made.
+    # A version that version_key cannot read (a component longer than int() reads) is never below.
+    below = (version_key(expected) is not None and version_key(hosted) is not None
+             and version_key(hosted) < version_key(expected))
+    if placeholder and not below:
+        problems.append(f"site/downloads/SHA256SUMS names the plugin zip of version {hosted}, but SKILL.md says "
+                        f"{expected} and site-src/release.json holds the zero placeholder; in the pre-tag window the "
+                        f"hosted version must be below the SKILL.md version")
+    if not placeholder:
+        # The published state: release.json holds a published checksum, so the skill line names the SKILL.md
+        # version and gives it.
+        if skill_version != expected:
+            problems.append(f"site/downloads/SHA256SUMS names the skill zip of version {skill_version}, but SKILL.md "
+                            f"says {expected} and site-src/release.json holds a published checksum")
+        try:
+            published = json.loads(RELEASE_JSON.read_text(encoding="utf-8", errors="strict")).get("checksum")
+        except (OSError, UnicodeError, ValueError, AttributeError):
+            published = None  # check 7 reports a release.json it cannot read
+        if isinstance(published, str) and SHA256.match(published) and skill_sum != published:
+            problems.append(f"site/downloads/SHA256SUMS gives the skill zip the digest {skill_sum}, but "
+                            f"site-src/release.json holds the published checksum {published}")
+    if zip_name not in plugins:
+        problems.append(f"site/downloads/{zip_name}, the plugin zip that site/downloads/SHA256SUMS names, is not "
+                        "hosted")
+    else:
+        zip_path = downloads / zip_name
+        try:
+            zip_info = os.lstat(zip_path)
+        except OSError as error:
+            die(f"site/downloads/{zip_name} could not be read: {error}")
+        if not stat.S_ISREG(zip_info.st_mode):
+            die(f"site/downloads/{zip_name} is not a regular file")
+        try:
+            digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+        except OSError as error:
+            die(f"site/downloads/{zip_name} could not be read: {error}")
+        if digest != plugin_sum:
+            problems.append(f"site/downloads/{zip_name} hashes to {digest}, but site/downloads/SHA256SUMS gives "
+                            f"{plugin_sum}")
+    for name in plugins:
+        if name != zip_name:
+            problems.append(f"site/downloads/{name} is hosted, but site/downloads/SHA256SUMS names {zip_name}")
+    latest = f"{PLUGIN_LATEST} /downloads/{zip_name} 302"
+    if latest not in plugin_lines:
+        problems.append(f"site/_redirects does not hold the plugin latest line {latest!r}")
+    for line in plugin_lines:
+        if line != latest:
+            problems.append(f"site/_redirects holds the plugin line {line!r}, but site/downloads/SHA256SUMS names "
+                            f"{zip_name}")
+    if plugin_lines.count(latest) > 1:
+        problems.append(f"site/_redirects holds the plugin latest line {plugin_lines.count(latest)} times")
+    return problems, placeholder and skill_version == hosted and below
+
+
+def plugin_entries(downloads: Path) -> list[str]:
+    """The names, sorted, of every entry of site/downloads whose name starts with cleanlanguage-plugin, whatever its
+    type. A symbolic link with such a name never reaches check 9: the site walk (collect_site_files) refuses it
+    (exit 3) first. A folder with such a name is classified by check 9 as a file is: it is a hosted entry, a failure
+    (exit 1) while SHA256SUMS is absent or names another zip, and, at the name SHA256SUMS gives, refused as not a
+    regular file (exit 3). Empty while site/downloads is absent; a site/downloads that is not a folder (a symbolic
+    link included, which the site walk refuses first), or a listing that fails, is refused (exit 3)."""
+    try:
+        info = os.lstat(downloads)
+    except FileNotFoundError:
+        return []
+    except OSError as error:
+        die(f"site/downloads could not be read: {error}")
+    if not stat.S_ISDIR(info.st_mode):
+        die("site/downloads could not be read: it is not a folder")
+    try:
+        with os.scandir(downloads) as entries:
+            return sorted(entry.name for entry in entries if entry.name.startswith("cleanlanguage-plugin"))
+    except OSError as error:
+        die(f"site/downloads could not be read: {error}")
+
+
 def near_placeholder(checksum: str) -> bool:
     """Whether ``checksum`` is not the zero placeholder but has NEAR_PLACEHOLDER_ZEROS or more of its digits 0, such as
     a mistyped placeholder, which check 7 fails."""
@@ -555,8 +809,11 @@ def staged_draft() -> str | None:
     refuses a site.json it cannot read (exit 3)."""
     import json
 
+    site_json = REPO_ROOT / "site-src" / "site.json"
     try:
-        config = json.loads((REPO_ROOT / "site-src" / "site.json").read_text(encoding="utf-8", errors="strict"))
+        if not stat.S_ISREG(os.lstat(site_json).st_mode):
+            return None
+        config = json.loads(site_json.read_text(encoding="utf-8", errors="strict"))
     except (OSError, UnicodeError, ValueError):
         return None
     base = config.get("base") if isinstance(config, dict) else None
@@ -567,9 +824,11 @@ def draft_advice(base: str) -> str:
     """The advice when the verify page is not the render while site-src/site.json names ``base``, a base other than /,
     so a draft is staged (staged_draft)."""
     return (f"site-src/site.json names base {base}, so a draft is staged: tools/build-site.py writes only the draft, "
-            f"and tools/set-release-links.py writes site/_redirects, site-src/release.json, the modified dates in "
-            f"site-src/site.json and the draft's pages, so neither writes the live verify page, and this gate renders "
-            f"that page at base / from the sources, the draft's changes included. Promotion after the owner approves "
+            f"and tools/set-release-links.py writes site/_redirects, site-src/release.json, the modified dates and the "
+            f"hosted static_files entries in site-src/site.json, the draft's pages and, on the hosted plugin side, "
+            f"site/_headers and site/downloads/SHA256SUMS, so neither writes the live verify page, and this gate "
+            f"renders that page at base / from the sources, the draft's changes included. Promotion after the owner "
+            f"approves "
             f"it is the remedy: the pull request of step 5 under \"Staging at /draft/ and promotion\" in "
             f".baseline/README.md, of which tools/build-site.py --base / --promote is 1 step")
 
@@ -721,7 +980,7 @@ def letters(source: str) -> str:
 
 
 def download_block_problems(text: str, block: str, redirects: str) -> list[str]:
-    """The rule of the verify page in either state, one problem for each part ``text`` breaks: it carries ``block``,
+    """The rule of the verify page in either state, 1 problem for each part ``text`` breaks: it carries ``block``,
     the download block tools/build-site.py renders for that state (download_block), exactly once and byte for byte,
     as a start tag that the parsed page opens inside exactly the elements that build() writes around it
     (BLOCK_ANCESTORS), in a page with 1 html and 1 body start tag; and no other part of the page, comments, scripts
