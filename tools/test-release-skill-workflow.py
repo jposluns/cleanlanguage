@@ -116,6 +116,7 @@ They run offline: nothing reaches GitHub or any network.
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import inspect
 import json
@@ -830,6 +831,18 @@ DIFFER = read("differ").split()
 if ROW == "view":
     print("\\n".join([asset for asset in ASSETS if asset not in MISSING] + EXTRA))
     sys.exit(0)
+PUBLISHED = os.path.join(STATE, "published")
+if ROW == "download" and os.path.isdir(PUBLISHED):
+    # After a create call, the release serves the bytes that call uploaded
+    # (kept in the state folder "published"), less the assets "missing"
+    # names, with " altered" appended to each asset "corrupt" names.
+    target = ARGS[ARGS.index("--dir") + 1]
+    for asset in ASSETS:
+        if asset in MISSING or not os.path.isfile(os.path.join(PUBLISHED, asset)):
+            continue
+        with open(os.path.join(PUBLISHED, asset), "rb") as source, open(os.path.join(target, asset), "wb") as handle:
+            handle.write(source.read() + (b" altered" if asset in CORRUPT else b""))
+    sys.exit(0)
 if ROW == "download":
     target = ARGS[ARGS.index("--dir") + 1]
     lines = {}
@@ -865,6 +878,13 @@ if ROW == "create":
     # holds, so a no-change assertion can read the fake's own state.
     with open(os.path.join(STATE, "gh_writes"), "a", encoding="utf-8") as writes:
         writes.write(json.dumps(ARGS) + "\\n")
+    # The uploaded bytes of each dist/ file the call names are kept in the
+    # state folder "published", which later downloads serve.
+    os.makedirs(PUBLISHED, exist_ok=True)
+    for upload in ARGS:
+        if upload.startswith("dist/") and os.path.isfile(upload):
+            with open(upload, "rb") as source, open(os.path.join(PUBLISHED, upload[len("dist/"):]), "wb") as kept:
+                kept.write(source.read())
     # The text of the notes file the call names, read from the working
     # directory as gh reads it, is kept in the state file "notes", so a case
     # can read the notes the release was created with.
@@ -1014,6 +1034,23 @@ class WorkflowStepTest(unittest.TestCase):
     def skill(self, text: str):
         (self.work / "cleanlanguage" / "skills" / "cleanlanguage" / "SKILL.md").write_text(text, encoding="utf-8")
 
+    def stage_dist(self, version: str):
+        """Write each of the 7 staged release files of version that dist/ does
+        not yet hold, as the package step leaves them, so the fake create call
+        uploads them and the first-publication asset readback can compare."""
+        dist = self.work / "dist"
+        dist.mkdir(exist_ok=True)
+        lines = {}
+        for zip_name in ("cleanlanguage.zip", f"cleanlanguage-{version}.zip", f"cleanlanguage-plugin-{version}.zip"):
+            data = b"staged zip bytes" + (b" plugin" if "plugin" in zip_name else b"")
+            lines[zip_name] = f"{hashlib.sha256(data).hexdigest()}  {zip_name}\n".encode("ascii")
+            for name, body in ((zip_name, data), (zip_name + ".sha256", lines[zip_name])):
+                if not (dist / name).exists():
+                    (dist / name).write_bytes(body)
+        if not (dist / "SHA256SUMS").exists():
+            (dist / "SHA256SUMS").write_bytes(lines[f"cleanlanguage-{version}.zip"]
+                                              + lines[f"cleanlanguage-plugin-{version}.zip"])
+
     def notes(self, version: str, text: str | None):
         """Write the release notes file of version, or remove it when text is None."""
         path = self.work / "release-notes" / f"{version}.md"
@@ -1095,6 +1132,7 @@ class WorkflowStepTest(unittest.TestCase):
         if off_table is not None and (not isinstance(off_table, str) or not off_table.strip()):
             raise ValueError(f"run_step: off_table must be a reason with text, not {off_table!r}")
         env = self.step_environment(name)
+        self.stage_dist(self.carried.get("VERSION", ""))
         self.env_file.write_text("", encoding="utf-8")
         # The fake state as the run found it, for a later no-change assertion.
         self.state_before_run = self.fake_write_state()
@@ -1526,7 +1564,7 @@ SUPERSEDED_PHRASES = ("latest release", "older release", "to the maintainer")
 # Per step: the remedy lines the note follows (an echo line that names a
 # corrective new version, or the OLDER_TAG_ECHO or TAG_GONE_ECHO line) and
 # the prints of the note. Pinned so the probe cannot pass empty.
-SUPERSEDED_SITES = {DETERMINE: (4, 3), PUBLISH: (11, 10)}
+SUPERSEDED_SITES = {DETERMINE: (4, 3), PUBLISH: (13, 12)}
 # A command name, or a file name, path or archive the advice must not carry.
 ADVICE_NAMES_A_PROCEDURE = re.compile(
     r"\b(gh|git|sha256sum|cmp|unzip|zip|curl)\b|\.(zip|sha256|md|ya?ml)\b|/|--")
@@ -1854,6 +1892,38 @@ class PublishStepTest(WorkflowStepTest):
         self.assertLess(create, readback)
         self.assertLess(create, immutable)
         self.assertIn("First-publication readback: release v1.0.15 published_at 2026-11-15T12:00:03Z", out)
+
+    def test_first_publication_reads_every_asset_back_against_dist(self):
+        code, out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 0, err)
+        calls = self.calls()
+        create = self.index_of(calls, is_create)
+        downloads = [index for index, call in enumerate(calls)
+                     if call[0] == "gh" and call[1][:2] == ["release", "download"]]
+        self.assertTrue(any(index > create for index in downloads), calls)
+        self.assertIn("First-publication asset readback: the 7 published assets of v1.0.15 are byte-equal", out)
+
+    def test_first_publication_refuses_an_asset_that_reads_back_altered_or_missing(self):
+        for asset in ("cleanlanguage.zip", "cleanlanguage-1.0.15.zip.sha256", "cleanlanguage-plugin-1.0.15.zip",
+                      "cleanlanguage-plugin-1.0.15.zip.sha256", "SHA256SUMS"):
+            for state in ("corrupt", "missing"):
+                with self.subTest(asset=asset, state=state):
+                    self.set_state(local_tag=None, remote_tag=None, gh_writes=None, corrupt=None, missing=None)
+                    shutil.rmtree(self.state / "published", ignore_errors=True)
+                    self.set_state(**{state: asset})
+                    code, _out, err = self.run_step(PUBLISH)
+                    self.assertEqual(code, 1, err)
+                    self.assertIn(f"its asset {asset} does not read back as a regular file byte-equal to the "
+                                  f"staged dist/{asset}", err)
+
+    def test_first_publication_refuses_a_stable_zip_that_differs_from_the_version_named_zip(self):
+        # Each asset reads back equal to its staged file, but the staged stable zip is not the alias of the
+        # version-named zip, so the first-publication readback refuses the release.
+        (self.work / "dist").mkdir(exist_ok=True)
+        (self.work / "dist" / "cleanlanguage.zip").write_bytes(b"another stable zip")
+        code, _out, err = self.run_step(PUBLISH)
+        self.assertEqual(code, 1, err)
+        self.assertIn("The published stable and version-named zips of v1.0.15 differ.", err)
 
     def test_the_release_is_created_with_the_notes_file_of_its_version(self):
         # The public release notes are the committed file, passed with
@@ -2582,10 +2652,11 @@ class ImmutableReleaseTest(WorkflowStepTest):
         # step prints the note after, in order from 0: the not-immutable
         # remedy, the day-mismatch remedy, the tag-gone remedy, the older-tag
         # advice, the missing-asset remedy, the 3 checksum remedies, the
-        # SHA256SUMS remedy and the differing-zips remedy; site 2 and site 5
-        # are dropped here.
+        # SHA256SUMS remedy, the differing-zips remedy, the first-publication
+        # asset remedy and its differing-zips remedy; site 2 and site 5 are
+        # dropped here.
         script = step_script(PUBLISH)
-        self.assertEqual(script.count(SUPERSEDED_ECHO), 10)
+        self.assertEqual(script.count(SUPERSEDED_ECHO), 12)
         self.published(remote_tag="")
         code, _out, err = self.run_step(PUBLISH, replace_nth(script, SUPERSEDED_ECHO, 2, ":"))
         self.assertEqual(code, 1, err)
@@ -2610,7 +2681,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         # The 2 tag-gone lines print TAG_GONE_ADVICE from
         # the job env, so this count excludes them; the job env values are
         # pinned by test_the_older_tag_advice_and_the_tag_gone_text_each_have_one_source.
-        self.assertEqual(len(remedies), 11, remedies)
+        self.assertEqual(len(remedies), 13, remedies)
         for value in (job_env()["OLDER_TAG_ADVICE"], job_env()["TAG_GONE_ADVICE"],
                       job_env()["SUPERSEDED_RELEASE_ADVICE"]):
             self.assertIn("corrective new version", value)
@@ -2893,7 +2964,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         # them reaches.
         script = step_script(PUBLISH)
         self.assertEqual((script.count("gh api "), script.count("gh release "), len(re.findall(r"\bgh\b", script))),
-                         (3, 3, 6))
+                         (3, 5, 8))
         self.write_exec(self.bin / "gh-text", FAKE_GH)
         renamed = re.sub(r"\bgh\b", "gh-text", script)
         for path in ("200", "404", "push"):
@@ -3068,7 +3139,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         self.assertEqual(problems_superseded_advice(WF), [])
         self.assertEqual(job_env()["SUPERSEDED_RELEASE_ADVICE"], SUPERSEDED_RELEASE_ADVICE)
         self.assertEqual(WORKFLOW_TEXT.count(SUPERSEDED_RELEASE_ADVICE), 2)
-        self.assertEqual(WORKFLOW_TEXT.count(SUPERSEDED_ECHO), 13)
+        self.assertEqual(WORKFLOW_TEXT.count(SUPERSEDED_ECHO), 15)
         for name, (_remedies, prints) in SUPERSEDED_SITES.items():
             with self.subTest(name):
                 script = step_script(name)
@@ -4309,8 +4380,8 @@ class MutationTest(unittest.TestCase):
     def test_a_note_dropped_from_one_remedy_is_caught(self):
         # Row 88: each print of the note replaced in turn by the no-op :,
         # whole-line sites and inline sites alike.
-        self.assertEqual(WORKFLOW_TEXT.count(SUPERSEDED_ECHO), 13)
-        for k in range(13):
+        self.assertEqual(WORKFLOW_TEXT.count(SUPERSEDED_ECHO), 15)
+        for k in range(15):
             with self.subTest(site=k):
                 wf = Workflow(replace_nth(WORKFLOW_TEXT, SUPERSEDED_ECHO, k, ":"))
                 self.assertNamed(wf, "followed by 0 prints of SUPERSEDED_RELEASE_ADVICE", "not the pinned")
@@ -4342,7 +4413,7 @@ class MutationTest(unittest.TestCase):
         anchor = ("              echo \"::error::Release ${RELEASE_TAG} is published, but its immutable field"
                   " could not be read back.\" >" + chr(38) + "2\n")
         wf = self.mutated(anchor, anchor + "              " + SUPERSEDED_ECHO + "\n")
-        self.assertNamed(wf, "1 times outside a remedy block", "11 times, not the pinned 10")
+        self.assertNamed(wf, "1 times outside a remedy block", "13 times, not the pinned 12")
 
     def test_a_changed_or_dropped_note_declaration_is_caught(self):
         env_line = "      SUPERSEDED_RELEASE_ADVICE: \"" + SUPERSEDED_RELEASE_ADVICE + "\"\n"
@@ -4415,7 +4486,9 @@ class ApiPathTest(WorkflowStepTest):
         code, _out, err = self.run_step(PUBLISH)
         self.assertEqual(code, 0, err)
         self.assert_exact_paths(["status", ".immutable", ".published_at"])
-        self.assert_release_tag(["create"])
+        # The create call, then the first-publication asset list and
+        # download, read the release of RELEASE_TAG.
+        self.assert_release_tag(["create", "view", "download"])
 
     def test_rerun_probe_and_both_readbacks_name_the_release_tag(self):
         for event in RERUN_EVENTS:

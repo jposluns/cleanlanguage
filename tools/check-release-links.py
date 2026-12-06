@@ -313,6 +313,23 @@ def die(message: str) -> NoReturn:
     raise SystemExit(3)
 
 
+def read_regular_nofollow(path: Path) -> bytes:
+    """The bytes of ``path``, opened without following a symbolic link in its last component (O_NOFOLLOW) and
+    read only when the opened descriptor is a regular file, so the file checked is the file read. A symbolic link
+    raises OSError (ELOOP); any other file that is not regular raises OSError naming that. The same helper is in
+    tools/check-release-checksum-live.py."""
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError(f"{path} is not a regular file")
+        chunks = []
+        while chunk := os.read(descriptor, 1 << 20):
+            chunks.append(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(descriptor)
+
+
 def version_key(version: str) -> tuple[int, int, int] | None:
     """The X.Y.Z version as a tuple of 3 ints, so versions compare in 1 way, or None when it is not X.Y.Z or when a
     component has more digits than int() reads (the interpreter's digit limit, 4,300 by default), so no caller can
@@ -685,7 +702,7 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
         die("site/downloads/SHA256SUMS is not a regular file")
     # Read as bytes, not as text, so a CR before an LF is kept and refused, never translated away.
     try:
-        text = sums_path.read_bytes().decode("utf-8", errors="strict")
+        text = read_regular_nofollow(sums_path).decode("utf-8", errors="strict")
     except (OSError, UnicodeError) as error:
         die(f"site/downloads/SHA256SUMS could not be read: {error}")
     match = SUMS_LINES.fullmatch(text)
@@ -733,7 +750,7 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
         if not stat.S_ISREG(zip_info.st_mode):
             die(f"site/downloads/{zip_name} is not a regular file")
         try:
-            digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+            digest = hashlib.sha256(read_regular_nofollow(zip_path)).hexdigest()
         except OSError as error:
             die(f"site/downloads/{zip_name} could not be read: {error}")
         if digest != plugin_sum:

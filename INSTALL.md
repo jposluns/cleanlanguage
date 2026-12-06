@@ -52,22 +52,13 @@ In Claude Code, add the Clean Language repository as a plugin marketplace, then 
 /plugin install cleanlanguage@cleanlanguage
 ```
 
-<details>
-<summary>Prefer to ask your AI development tool? Use this prompt</summary>
+The marketplace command installs the plugin as it is currently published in the repository. It is not pinned to a release tag, so it can be newer than the plugin of a given release.
 
-Paste this into your AI development tool and let it run the 2 commands above:
-
-```text
-Add the plugin marketplace jposluns/cleanlanguage, then install the cleanlanguage plugin from it.
-```
-
-</details>
-
-Each release also publishes the plugin as a zip with a checksum list. To keep a copy of the version you install:
+From version 1.0.17, each release also publishes the plugin as a zip with a checksum list. The zip is the copy of a release that you can verify:
 
 1. Download the plugin zip, `cleanlanguage-plugin-<version>.zip`, and the checksum list, `SHA256SUMS`, from the [releases page](https://github.com/jposluns/cleanlanguage/releases) into the same folder.
-2. Check the zip against the list: run `sha256sum cleanlanguage-plugin-<version>.zip` (on a Mac, `shasum -a 256 cleanlanguage-plugin-<version>.zip`) and compare the result with the line for that file in `SHA256SUMS`. If they differ, delete the zip and download it again.
-3. The zip holds the same `cleanlanguage/` plugin folder that the marketplace installs, with both plugin manifests.
+2. Check the zip against the list: run `sha256sum cleanlanguage-plugin-<version>.zip` (on a Mac, `shasum -a 256 cleanlanguage-plugin-<version>.zip`; on Windows, in PowerShell, `Get-FileHash cleanlanguage-plugin-<version>.zip`) and compare the result with the line for that file in `SHA256SUMS`. If they differ, delete the zip and download it again.
+3. Extract the zip. It holds the `cleanlanguage/` plugin folder of that release, with both plugin manifests, so you can read and keep the exact files of that version. These instructions give no step to install the plugin from the zip; install it with the marketplace commands above.
 
 ## ChatGPT
 

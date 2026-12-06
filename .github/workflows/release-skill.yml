@@ -644,6 +644,44 @@ jobs:
             dist/SHA256SUMS \
             --title "Clean Language ${RELEASE_TAG}" \
             --notes-file "release-notes/${VERSION}.md"
+          # The first-publication asset readback: every asset the create call
+          # uploaded is listed and downloaded back from the release, and each
+          # must be present, a regular file and byte-equal to the staged file
+          # in dist/ it was uploaded from, so the staged digests bind every
+          # published asset. A missing or altered upload refuses the run
+          # before it can end green; the release is already public then, and
+          # the remedy is a corrective new version.
+          published_assets="$(gh release view "${RELEASE_TAG}" --json assets --jq '.assets[].name')"
+          first_dir="$(mktemp -d)"
+          trap 'rm -rf "${first_dir}"' EXIT
+          gh release download "${RELEASE_TAG}" --dir "${first_dir}" --clobber \
+            --pattern "cleanlanguage.zip" \
+            --pattern "cleanlanguage.zip.sha256" \
+            --pattern "cleanlanguage-${VERSION}.zip" \
+            --pattern "cleanlanguage-${VERSION}.zip.sha256" \
+            --pattern "cleanlanguage-plugin-${VERSION}.zip" \
+            --pattern "cleanlanguage-plugin-${VERSION}.zip.sha256" \
+            --pattern "SHA256SUMS"
+          for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" SHA256SUMS; do
+            if ! grep -qxF -- "${asset}" <<< "${published_assets}" \
+              || [ -L "${first_dir}/${asset}" ] || [ ! -f "${first_dir}/${asset}" ] \
+              || [ -L "dist/${asset}" ] || [ ! -f "dist/${asset}" ] \
+              || ! cmp -s "dist/${asset}" "${first_dir}/${asset}"; then
+              echo "::error::Release ${RELEASE_TAG} is published, but its asset ${asset} does not read back as a regular file byte-equal to the staged dist/${asset}." >&2
+              echo "This workflow never changes a published release, so it cannot be corrected in place; cut a corrective new version." >&2
+              echo "${SUPERSEDED_RELEASE_ADVICE}" >&2
+              exit 1
+            fi
+          done
+          # The stable zip is an alias of the version-named zip, so the 2
+          # published zips must be byte-equal, as the re-run also requires.
+          cmp -s "${first_dir}/cleanlanguage.zip" "${first_dir}/cleanlanguage-${VERSION}.zip" || {
+            echo "::error::The published stable and version-named zips of ${RELEASE_TAG} differ. This workflow never republishes a published release; cut a corrective new version." >&2
+            echo "${SUPERSEDED_RELEASE_ADVICE}" >&2
+            exit 1
+          }
+          rm -rf "${first_dir}"; trap - EXIT
+          echo "First-publication asset readback: the 7 published assets of ${RELEASE_TAG} are byte-equal to the staged dist/ files."
           # Item 26, item 57: the first-publication readback, dated or not.
           confirm_published_release "First-publication readback"
 

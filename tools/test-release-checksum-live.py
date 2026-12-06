@@ -405,6 +405,11 @@ class ConditionalPassTest(unittest.TestCase):
         # What the fake release download writes for a plugin asset it is asked for, and the patterns of each call.
         self.plugin_assets = {}
         self.download_patterns = []
+        # The cases of this class model releases that publish no GitHub plugin zip; the GitHub plugin zip cases
+        # (github_zip_case) take CURRENT as the first plugin release.
+        self.first_plugin_release = gate.FIRST_PLUGIN_RELEASE
+        self.addCleanup(setattr, gate, "FIRST_PLUGIN_RELEASE", gate.FIRST_PLUGIN_RELEASE)
+        gate.FIRST_PLUGIN_RELEASE = "9999.0.0"
         gate.release_status = unexpected_call
         gate.tag_status = unexpected_call
         gate.gh = unexpected_call
@@ -5018,6 +5023,80 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertEqual(code, 3, (out, err))
         self.assertIn("check-release-checksum-live: site/verify is a symbolic link, not a folder\n", err)
 
+    # --- The GitHub plugin zip the install page links to ---------------------
+
+    def github_zip_case(self, assets):
+        """The published state of release CURRENT, unhosted, with CURRENT taken as the first plugin release, the
+        release publishing ``assets``; returns (exit code, output, error output)."""
+        self.published_state_page()
+        self.plugin_assets = assets
+        with mock.patch.object(gate, "FIRST_PLUGIN_RELEASE", CURRENT):
+            return self.main_reports()
+
+    def test_published_state_downloads_the_github_plugin_zip_and_checks_it_against_sha256sums(self):
+        zip_name = f"cleanlanguage-plugin-{CURRENT}.zip"
+        code, out, err = self.github_zip_case({zip_name: PLUGIN_BYTES, "SHA256SUMS": plugin_sums(CURRENT)})
+        self.assertEqual(code, 0, (out, err))
+        self.assertIn([zip_name, "SHA256SUMS"], self.plugin_calls())
+        self.assertIn(f"The GitHub plugin zip {zip_name} of release v{CURRENT} matches its line in the published "
+                      f"SHA256SUMS.\n", out)
+
+    def test_a_github_plugin_zip_that_does_not_hash_to_sha256sums_exits_2(self):
+        zip_name = f"cleanlanguage-plugin-{CURRENT}.zip"
+        code, out, err = self.github_zip_case({zip_name: b"other bytes", "SHA256SUMS": plugin_sums(CURRENT)})
+        self.assertEqual(code, 2, (out, err))
+        other = hashlib.sha256(b"other bytes").hexdigest()
+        self.assertIn(f"{self.CV}the GitHub plugin zip {zip_name} of v{CURRENT} hashes to {other}, but the published "
+                      f"SHA256SUMS gives {PLUGIN_SUM}; the release is malformed\n", err)
+
+    def test_a_missing_github_plugin_zip_or_sums_exits_2(self):
+        zip_name = f"cleanlanguage-plugin-{CURRENT}.zip"
+        for assets in ({"SHA256SUMS": plugin_sums(CURRENT)}, {zip_name: PLUGIN_BYTES}):
+            with self.subTest(sorted(assets)):
+                code, out, err = self.github_zip_case(assets)
+                self.assertEqual(code, 2, (out, err))
+                self.assertIn(f"{self.CV}release v{CURRENT} is missing the GitHub plugin zip {zip_name} or "
+                              f"SHA256SUMS\n", err)
+
+    def test_a_github_plugin_zip_that_is_a_symbolic_link_is_never_followed(self):
+        zip_name = f"cleanlanguage-plugin-{CURRENT}.zip"
+        target = gate.REPO_ROOT / "elsewhere.zip"
+        target.write_bytes(PLUGIN_BYTES)
+
+        def linked(*args, check=True):
+            result = self.fake_download(*args, check=check)
+            if zip_name in args:
+                (Path(args[args.index("--dir") + 1]) / zip_name).symlink_to(target)
+            return result
+
+        self.published_state_page()
+        self.plugin_assets = {"SHA256SUMS": plugin_sums(CURRENT)}
+        gate.gh = linked
+        with mock.patch.object(gate, "FIRST_PLUGIN_RELEASE", CURRENT):
+            code, out, err = self.main_reports()
+        self.assertEqual(code, 2, (out, err))
+        self.assertIn(f"{self.CV}could not download or read the GitHub plugin zip {zip_name}", err)
+        self.assertNotIn("matches its line", out)
+
+    def test_a_release_below_the_first_plugin_release_downloads_no_github_plugin_zip(self):
+        self.assertEqual(self.first_plugin_release, "1.0.17")
+        self.published_state_page()
+        with mock.patch.object(gate, "FIRST_PLUGIN_RELEASE", AHEAD):
+            code, out, err = self.main_reports()
+        self.assertEqual(code, 0, (out, err))
+        self.assertEqual(self.plugin_calls(), [])
+
+    def test_read_regular_nofollow_refuses_a_symbolic_link_and_a_folder(self):
+        target = gate.REPO_ROOT / "real"
+        target.write_bytes(b"data")
+        link = gate.REPO_ROOT / "link"
+        link.symlink_to(target)
+        self.assertEqual(gate.read_regular_nofollow(target), b"data")
+        with self.assertRaises(OSError):
+            gate.read_regular_nofollow(link)
+        with self.assertRaises(OSError):
+            gate.read_regular_nofollow(gate.REPO_ROOT)
+
 
 class ModuleLoadTest(unittest.TestCase):
     """The gate exits 3 (unavailable), not 1 (drift), when the extractor cannot
@@ -5727,6 +5806,31 @@ class CorrectiveRemedyTest(unittest.TestCase):
 class SharedPlaceholderRuleTest(unittest.TestCase):
     """The rule of the verify page is 1 rule in 2 copies: this gate and check-release-links.py carry
     download_block_problems and what it reads verbatim, so the 2 gates cannot accept different pages."""
+
+    def test_both_gates_read_hosted_files_without_following_a_symbolic_link(self):
+        # check-release-links.py reads the hosted SHA256SUMS and plugin zip with its own read_regular_nofollow, as
+        # this gate does; each refuses a symbolic link (even to a regular file) and a folder, and reads a regular file.
+        links_path = MODULE_PATH.parent / "check-release-links.py"
+        links_spec = importlib.util.spec_from_file_location("check_release_links_nofollow", links_path)
+        links = importlib.util.module_from_spec(links_spec)
+        links_spec.loader.exec_module(links)
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "SHA256SUMS"
+            target.write_bytes(b"data\n")
+            link = Path(tmp) / "link"
+            link.symlink_to(target)
+            for module in (links, gate):
+                with self.subTest(module.__name__):
+                    self.assertEqual(module.read_regular_nofollow(target), b"data\n")
+                    with self.assertRaises(OSError):
+                        module.read_regular_nofollow(link)
+                    with self.assertRaises(OSError):
+                        module.read_regular_nofollow(Path(tmp))
+        for path in (links_path, MODULE_PATH):
+            with self.subTest(path.name):
+                text = path.read_text(encoding="utf-8")
+                self.assertNotIn("sums_path.read_bytes()", text)
+                self.assertNotIn("zip_path.read_bytes()", text)
 
     def test_the_two_gates_carry_the_same_rule(self):
         links_path = MODULE_PATH.parent / "check-release-links.py"

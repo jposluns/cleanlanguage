@@ -419,6 +419,27 @@ REPO = "jposluns/cleanlanguage"
 # and then the plugin zip line, each in sha256sum form and ended by 1 LF; read as bytes, so a CR is refused.
 SUMS_LINES = re.compile(rb"([0-9a-f]{64})  cleanlanguage-([0-9]+\.[0-9]+\.[0-9]+)\.zip\n"
                         rb"([0-9a-f]{64})  cleanlanguage-plugin-([0-9]+\.[0-9]+\.[0-9]+)\.zip\n")
+# The first release that publishes the plugin zip and SHA256SUMS on GitHub. From this version on, the install page
+# links to the plugin zip of the release it names, and the published state downloads that zip and checks it against
+# the published SHA256SUMS (github_plugin_zip_code).
+FIRST_PLUGIN_RELEASE = "1.0.17"
+
+
+def read_regular_nofollow(path: Path) -> bytes:
+    """The bytes of ``path``, opened without following a symbolic link in its last component (O_NOFOLLOW) and
+    read only when the opened descriptor is a regular file, so the file checked is the file read. A symbolic link
+    raises OSError (ELOOP); any other file that is not regular raises OSError naming that; an absent path raises
+    FileNotFoundError."""
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError(f"{path} is not a regular file")
+        chunks = []
+        while chunk := os.read(descriptor, 1 << 20):
+            chunks.append(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(descriptor)
 
 # The verify page's checksum element exactly as tools/build-site.py writes it, from which the gate reads the
 # checksum and the version that select the download block it requires (download_block_problems).
@@ -1233,9 +1254,10 @@ def published_digest(tag: str, zip_name: str, manifest_name: str) -> str:
         manifest_path = Path(tmp) / manifest_name
         # A downloaded asset whose stat fails for a reason other than its
         # absence is reported as that error, never as a missing asset.
+        # Each is read with lstat, so a symbolic link is not a regular file.
         for asset in (zip_path, manifest_path):
             try:
-                present = stat.S_ISREG(asset.stat().st_mode)
+                present = stat.S_ISREG(os.lstat(asset).st_mode)
             except (FileNotFoundError, NotADirectoryError):
                 present = False
             except OSError as error:
@@ -1248,8 +1270,10 @@ def published_digest(tag: str, zip_name: str, manifest_name: str) -> str:
         # writes and the bytes the release workflow's verify_published_asset
         # compares: a manifest without its final LF, with a CR or with any other
         # byte is refused. A crafted path inside it cannot redirect the check.
+        # Both files are read with read_regular_nofollow, so a symbolic link
+        # put in place after the lstat above is refused, never followed.
         try:
-            data = manifest_path.read_bytes()
+            data = read_regular_nofollow(manifest_path)
         except OSError as error:
             cannot_verify(f"could not read {manifest_name} from {tag}: {error!r}")
         manifest = re.fullmatch(rb"([0-9a-f]{64})  " + re.escape(zip_name.encode("ascii")) + rb"\n", data)
@@ -1257,7 +1281,7 @@ def published_digest(tag: str, zip_name: str, manifest_name: str) -> str:
             cannot_verify(f"{manifest_name} is not '<digest>  {zip_name}' and 1 LF")
         claimed = manifest.group(1).decode("ascii")
 
-        computed = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+        computed = hashlib.sha256(read_regular_nofollow(zip_path)).hexdigest()
         if computed != claimed:
             cannot_verify(
                 f"published {zip_name} ({computed}) does not match its own "
@@ -1286,7 +1310,7 @@ def published_plugin_assets(tag: str, version: str) -> tuple[str, bytes]:
         for name in (manifest_name, "SHA256SUMS"):
             asset = Path(tmp) / name
             try:
-                present = stat.S_ISREG(asset.stat().st_mode)
+                present = stat.S_ISREG(os.lstat(asset).st_mode)
             except (FileNotFoundError, NotADirectoryError):
                 present = False
             except OSError as error:
@@ -1294,7 +1318,7 @@ def published_plugin_assets(tag: str, version: str) -> tuple[str, bytes]:
             if not present:
                 cannot_verify(f"release {tag} is missing {manifest_name} or SHA256SUMS")
             try:
-                read[name] = asset.read_bytes()
+                read[name] = read_regular_nofollow(asset)
             except OSError as error:
                 cannot_verify(f"could not read {name} from {tag}: {type(error).__name__}: {error}")
     manifest = re.fullmatch(rb"([0-9a-f]{64})  " + re.escape(zip_name.encode("ascii")) + rb"\n", read[manifest_name])
@@ -1304,6 +1328,52 @@ def published_plugin_assets(tag: str, version: str) -> tuple[str, bytes]:
     if sums is None or sums.group(2) != sums.group(4) or sums.group(4).decode("ascii") != version:
         cannot_verify(f"the published SHA256SUMS of {tag} is not 2 lines in sha256sum form naming the zips of {version}")
     return manifest.group(1).decode("ascii"), read["SHA256SUMS"]
+
+
+def github_plugin_zip_code(tag: str, version: str) -> int:
+    """Download the GitHub plugin zip ``cleanlanguage-plugin-<version>.zip`` of release ``tag``, the file the install
+    page links to, with the published ``SHA256SUMS``, and check that the zip hashes to the plugin line of that
+    ``SHA256SUMS``. Returns 0 when it does; 2 (after reporting) when either cannot be downloaded or read, is not a
+    regular file, when ``SHA256SUMS`` is not 2 lines in sha256sum form (SUMS_LINES) that both name ``version``, or
+    when the zip does not hash to its line (the release is malformed). Each file is read with
+    read_regular_nofollow. A version below FIRST_PLUGIN_RELEASE publishes no plugin zip, so nothing is downloaded
+    and 0 is returned."""
+    key = version_key(version)
+    if key is None or key < version_key(FIRST_PLUGIN_RELEASE):
+        return 0
+    zip_name = f"cleanlanguage-plugin-{version}.zip"
+
+    def stop(message: str) -> int:
+        print(f"check-release-checksum-live: could not verify: {message}", file=sys.stderr)
+        return 2
+
+    read = {}
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                gh("release", "download", tag, "--repo", REPO, "--dir", tmp, "--clobber",
+                   "--pattern", zip_name, "--pattern", "SHA256SUMS")
+            except subprocess.CalledProcessError as exc:
+                return stop(f"could not download the GitHub plugin zip {zip_name} / SHA256SUMS from {tag}: "
+                            f"{(exc.stderr or '').strip()}")
+            for name in (zip_name, "SHA256SUMS"):
+                try:
+                    read[name] = read_regular_nofollow(Path(tmp) / name)
+                except (FileNotFoundError, NotADirectoryError):
+                    return stop(f"release {tag} is missing the GitHub plugin zip {zip_name} or SHA256SUMS")
+    except (OSError, UnicodeError) as error:
+        return stop(f"could not download or read the GitHub plugin zip {zip_name} / SHA256SUMS from {tag}: "
+                    f"{type(error).__name__}: {error}")
+    sums = SUMS_LINES.fullmatch(read["SHA256SUMS"])
+    if sums is None or sums.group(2) != sums.group(4) or sums.group(4).decode("ascii") != version:
+        return stop(f"the published SHA256SUMS of {tag} is not 2 lines in sha256sum form naming the zips of {version}")
+    computed = hashlib.sha256(read[zip_name]).hexdigest()
+    listed = sums.group(3).decode("ascii")
+    if computed != listed:
+        return stop(f"the GitHub plugin zip {zip_name} of {tag} hashes to {computed}, but the published SHA256SUMS "
+                    f"gives {listed}; the release is malformed")
+    print(f"The GitHub plugin zip {zip_name} of release {tag} matches its line in the published SHA256SUMS.")
+    return 0
 
 
 def check_plugin_side(version: str, redirects: str, pending: bool, current: str | None = None,
@@ -1358,7 +1428,7 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
         if not stat.S_ISREG(info.st_mode):
             die("site/downloads/SHA256SUMS is not a regular file")
         try:
-            committed = sums_path.read_bytes()
+            committed = read_regular_nofollow(sums_path)
         except OSError as error:
             die(f"site/downloads/SHA256SUMS could not be read: {type(error).__name__}: {error}")
         match = SUMS_LINES.fullmatch(committed)
@@ -1378,7 +1448,7 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
             zip_path = DOWNLOADS / zip_name
             require_regular_file(zip_path, f"site/downloads/{zip_name}")
             try:
-                digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+                digest = hashlib.sha256(read_regular_nofollow(zip_path)).hexdigest()
             except OSError as error:
                 die(f"site/downloads/{zip_name} could not be read: {type(error).__name__}: {error}")
             if digest != plugin_sum:
@@ -1938,7 +2008,10 @@ def check_site_checksum(load_code: int = 0) -> int:
     # A failure here hides neither report above, nor they it.
     plugin_code = plugin_side_code(version, redirects, pending=pending is not None, released=True,
                                    skill_digest=claimed)
-    return max(date_code, checksum_code, plugin_code)
+    # The GitHub plugin zip the install page links to, from FIRST_PLUGIN_RELEASE on, is downloaded and held to the
+    # published SHA256SUMS in every hosting state, so a missing or wrong GitHub zip cannot pass.
+    github_code = github_plugin_zip_code(tag, version)
+    return max(date_code, checksum_code, plugin_code, github_code)
 
 
 def main() -> int:
