@@ -64,13 +64,18 @@ Add the GeneratedSection cases:
   observes, in its fixture or in what its scan read;
 - each case that a row of accepted false failures names reads a text
   of the row with its kind, and 1 that no other case reads, and fails
-  when each text of its row gives the opposite result; each example
+  when any 1 text of its row that it reads gives, alone, the opposite
+  result; each case that a place that is not read names fails when
+  the scan of its row reports a failure in place of none; each example
   that a clause publishes is a text that it shows, that a text of the
   clause holds whole, and that a case of its row reads whole, never
   only inside a longer tag such as v2.0.0-rc.abc;
 - a case of that row replaced by 1 that reads v2.0.0-rc.abc in place
   of v2.0.0-rc.ab fails the parity case, and so does a case of the
-  1st or the 2nd row with its assertions removed;
+  1st or the 2nd row with its assertions removed, or a case of the
+  version tag row that keeps its read of v2.0.0-rc.ab but does not
+  check it; the case of the untracked file with its checks of the
+  scan removed fails the place case;
 - each verdict of the section is a claim, a clause or a row whose
   kind the scan gives, and the fixed text left holds no verdict; the
   drift claim names both forms of what the drift case prints;
@@ -89,7 +94,7 @@ Add the GeneratedSection cases:
 - a red run of the drift, rule, decision and section cases, as
   unittest formats it in process, holds no text of its input, the
   drift case failing through mirror_report() on stale sections that
-  hold a sentinel; and every case of the class but 5 named ones is
+  hold a sentinel; and every case of the class but 7 named ones is
   run on a row, a clause, a claim, a kind or a table name that holds
   an address, raises no error, and prints the address in no output,
   subtest names included; nor does an address in the pointer
@@ -134,6 +139,13 @@ After the wide review round, the design follows advice sought under
 the convergence policy, on which 3 orchestrators agreed: 1 emit
 function, a source-level check, an end-to-end witness, and a residual
 of 2 sentences. The 2nd wide review round tightened each of these.
+After the 3rd, a 2nd premise review found that no static check of
+the source can prove that nothing but emit() writes to standard
+output or standard error, and this change adopts its design: the
+source-level check is a best-effort tripwire over a closed list of
+forms with a stated residual, and the end-to-end witness, whose
+grammar is now exact, carries the guarantee on the paths that its
+planted cases exercise.
 
 The suite runs through stock unittest.main() again, after the --check
 and --write modes. Every failure line that it composes passes through
@@ -144,8 +156,8 @@ category of an error, a mirror or a case named by the suite, or a
 path as path_label() names it, each of the kind that FIELD_KINDS
 names for its place. emit() raises TypeError for a plain string and
 for a field of another kind, returns a Line that holds its category
-and fields, which only emit() can make, and is the 1 place in the
-suite that prints. scan(), drift(), docstring_drift(),
+and fields, which only emit() can make, and with show set prints the
+line. scan(), drift(), docstring_drift(),
 write_sections(), failing_cases(), tree_report() and mirror_report()
 compose through it, with the same text as before, and the 2 report
 helpers take only lines that emit() composed and that still hold
@@ -172,8 +184,8 @@ exit code of Git or the position of an allowlist entry, the category
 of an error, a mirror or a case, or a path that the scan passed,
 escaped when the field is made; and it names each subtest by
 parameters that are each a number, None, or a text, written as it is
-when it is printable ASCII and gives no candidate and else as its
-digest. The 2nd names the class it does not cover: output that the
+when it is printable ASCII and gives no candidate and otherwise as
+its digest. The 2nd names the class it does not cover: output that the
 suite does not compose, such as a traceback, which holds the absolute
 path of the suite in the checkout, the lines of source that it names
 and the message of its exception, which can hold the path of a
@@ -193,20 +205,26 @@ is.
   a plain string in place of a field or of the category, for a
   template's text, a subclass of str, an int, a field of another
   kind, a wrong number of fields, a Digest made other than through
-  its constructors, and a Line made other than by emit(); and each
-  report helper refuses a plain string, a forged Line and a Line
-  whose fields were changed;
-- the suite's source is parsed, each name resolved through its
-  imports and builtins, so an alias, a name imported from a module
-  and an attribute of a module give their full name; no name of the
-  writer set, enumerated from the modules that the suite imports, and
-  no name of a module outside it, is reached but through emit(), a
+  its constructors, a Line made other than by emit(), and
+  Digest.path() given hits of the name that hits_in() does not give;
+  each report helper refuses a plain string, a forged Line and a Line
+  whose fields were changed; and composed() reads a fixed field only
+  as a name that Digest.fixed() takes;
+- the suite's source is parsed, each name resolved through the
+  imports of the scope of its use and builtins, so an alias and a
+  name imported from a module give their full name; the source holds
+  no place, in the forms that the check reads, through which it could
+  write to standard output or standard error other than emit(), a
   call of subprocess that captures both streams, a text runner given
-  its stream, or the main block; and each failure message is a string
-  literal or a call of emit() or of a report helper. Each of 48 forms
-  of such a place, such as write() after from os import write,
-  traceback.print_exc() and sys.modules['sys'].stderr, added to the
-  source fails the check on its own line.
+  a stream other than None, or the main block; and each failure
+  message is a string literal or a call of emit() or of a report
+  helper. Each of 53 forms of such a place, such as write() after
+  from os import write, traceback.print_exc(),
+  subprocess.run(['true'], stdout=1, stderr=2) and
+  gzip.open('/dev/stderr', 'wt'), added to the source fails the check
+  on its own line, and an alias imported in 1 function is resolved
+  there and nowhere else. A write in a form outside that list is
+  residual, as the paragraph on that residual below states.
 
 4 cases prove the guarantee, each with a random token made for each
 run, and each fails when its change is undone:
@@ -222,13 +240,15 @@ run, and each fails when its change is undone:
   the suite, both streams read in full: it exits 1, no output holds
   the token, each line in the format of emit() is a line that
   composed() reads, each place a field of its kind, and those lines
-  hold the digest of the planted address, it counts 4 failures and
-  no error, and it
-  prints 1 failure record for each planted case, which holds what that
-  case composes: the scan and drift lines, the assertEqual() line of
-  the 2 compared digests with its fixed words, and, in its header, the
-  subtest named by digest; so a planted comparison removed or replaced
-  fails it;
+  hold the digest of the planted address, its standard output is
+  empty, it counts 4 failures and no error, and it prints 1 failure
+  record for each planted case, whose message is exactly, in order,
+  what that case composes: the scan and drift lines, the assertEqual()
+  lines of the 2 compared digests with its fixed words, and the fixed
+  words of the subtest, named by digest in its header; so a planted
+  comparison removed or replaced fails it, and so does a line that
+  emit() adds to a record or prints, such as a template line with an
+  empty place;
 - the mirror case above, read through a plain unittest.TestResult;
 - a table row whose words hold an address names its failed subtest
   by digest, and label() names a lone surrogate by digest.
@@ -238,11 +258,28 @@ of descriptors 1 and 2 and its held-output line, the escaped-run
 line, Failed, verify(), the literal and producer plumbing behind
 record_lines(), OUTPUT_KINDS, OUTPUT_ROUTES and the route case, and
 16 of the 20 planted routes. The suite went from 5,186 lines to
-4,402, had 4,713 with emit() and its 2 cases, and has 5,263 after the
-2nd wide review round. The earlier design
-also kept a stray print or a chatty child process out of the log, and
-gave the sha256 of what a failed case wrote; the source-level check
-now covers a stray print, and the rest is part of the residual.
+4,402, had 4,713 with emit() and its 2 cases, had 5,265 after the
+2nd wide review round, and has 5,490 after the 3rd. The earlier
+design also kept a stray print or a chatty child process out of the
+log, and gave the sha256 of what a failed case wrote; the
+source-level check now covers a stray print, and the rest is part of
+the residual.
+
+The residual of the source-level check, in the module docstring:
+the check names each use, resolved through the imports of the suite
+and through builtins within the scope of the use, of a name of the
+writer set, each import of a module that the set does not name, a
+star or a relative import, getattr() on a module, sys.modules,
+__builtins__, an unresolved read of globals(), and a buffered
+TestResult, so a write added to the suite in any of the listed forms
+fails it before a run. A write in a form outside that list, such as
+a module reached as an attribute of another module, a writer carried
+as a value in a variable, a container, or a parameter, a name that a
+later Python adds to a listed module, or a field forged with
+object.__new__(), is not found by it, and it is caught only where
+the planted child run reads it on a real stream of a path that its
+cases exercise, while output that the suite does not compose stays
+unfiltered, as the generated section says.
 
 Run each table-driven case again 1 time for each distinct text of
 its rows, with candidates() giving the wrong result for that text
