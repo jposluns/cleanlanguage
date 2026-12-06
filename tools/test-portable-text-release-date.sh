@@ -154,7 +154,7 @@ notes_match_skill() {
   local version
   version="$(cd "${work}" && python3 -I tools/skill-version.py "${skill}")"
   mkdir -p "${work}/release-notes"
-  printf -- '- Updated the skill.\n' > "${work}/release-notes/${version}.md"
+  printf -- '<!-- Release notes of version %s -->\n- Updated the skill.\n' "${version}" > "${work}/release-notes/${version}.md"
 }
 
 # record_without_notes: record the source hash, writing no release notes.
@@ -635,7 +635,7 @@ fi
 #     notes or the checker, so only the notes check can fail, and its message
 #     must be the whole last line of the output.
 notes_line() { # version
-  printf '%s' "SKILL.md names version $1, but its release notes file release-notes/$1.md is missing, is not a regular file, or has no text a reader would see (see the reason above). Commit the high-level notes of version $1 as release-notes/$1.md with the version bump: the release workflow publishes that file as the notes of v$1 and refuses to publish without it."
+  printf '%s' "SKILL.md names version $1, but its release notes file release-notes/$1.md is missing, is not a regular file, does not name version $1 on its first line, or has no text a reader would see (see the reason above). Commit the high-level notes of version $1 as release-notes/$1.md with the version bump: the release workflow publishes that file as the notes of v$1 and refuses to publish without it."
 }
 notes="${work}/release-notes/1.0.15.md"
 
@@ -664,7 +664,26 @@ else
   fail "dated 1.0.15 fixture records (other notes)"
 fi
 
-# 11d. Notes reached through a symbolic link fail.
+# 11d. The notes of another version under the name of the skill's version
+#      fail: the first line names 1.0.14, not 1.0.15.
+dated_fixture
+if record; then
+  printf -- '<!-- Release notes of version 1.0.14 -->\n- Updated the skill.\n' > "${notes}"
+  expect_fail_line "the release notes of another version under its name fail" "$(notes_line 1.0.15)"
+else
+  fail "dated 1.0.15 fixture records (notes of another version)"
+fi
+
+# 11e. Notes whose only words a Markdown renderer does not show fail.
+dated_fixture
+if record; then
+  printf -- '<!-- Release notes of version 1.0.15 -->\n[notes]:\nhttps://example.com/notes\n"Updated the skill."\n' > "${notes}"
+  expect_fail_line "release notes that a renderer shows without a word fail" "$(notes_line 1.0.15)"
+else
+  fail "dated 1.0.15 fixture records (unseen notes)"
+fi
+
+# 11f. Notes reached through a symbolic link fail.
 dated_fixture
 if record; then
   mv "${notes}" "${work}/release-notes/elsewhere.md"
@@ -674,7 +693,7 @@ else
   fail "dated 1.0.15 fixture records (linked notes)"
 fi
 
-# 11e. A missing checker fails the gate; it is never read as a pass.
+# 11g. A missing checker fails the gate; it is never read as a pass.
 dated_fixture
 if record; then
   rm -f "${work}/tools/release-notes-text.py"
@@ -683,7 +702,7 @@ else
   fail "dated 1.0.15 fixture records (no checker)"
 fi
 
-# 11f. A passing gate names the notes of the skill's version, at a version
+# 11h. A passing gate names the notes of the skill's version, at a version
 #      other than 1.0.15, in its closing line.
 undated_fixture 1.0.14
 if record && run_gate && last_line_holds "the release notes of version 1.0.14 are in release-notes/1.0.14.md."; then

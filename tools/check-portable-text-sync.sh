@@ -244,7 +244,7 @@ fi
 skill_version="$(version_of cleanlanguage/skills/cleanlanguage/SKILL.md)"
 notes="release-notes/${skill_version}.md"
 if ! python3 -I tools/release-notes-text.py "${notes}"; then
-  echo "SKILL.md names version ${skill_version}, but its release notes file ${notes} is missing, is not a regular file, or has no text a reader would see (see the reason above). Commit the high-level notes of version ${skill_version} as ${notes} with the version bump: the release workflow publishes that file as the notes of v${skill_version} and refuses to publish without it." >&2
+  echo "SKILL.md names version ${skill_version}, but its release notes file ${notes} is missing, is not a regular file, does not name version ${skill_version} on its first line, or has no text a reader would see (see the reason above). Commit the high-level notes of version ${skill_version} as ${notes} with the version bump: the release workflow publishes that file as the notes of v${skill_version} and refuses to publish without it." >&2
   exit 1
 fi
 echo "Portable files reconciled with the skill source (${computed}); generated files are current; the release notes of version ${skill_version} are in ${notes}."

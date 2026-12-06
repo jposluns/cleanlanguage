@@ -521,10 +521,11 @@ jobs:
           # with the version bump; the create call passes it with
           # --notes-file, so no generated list of pull request titles reaches
           # the release. The release notes checker refuses a file that is
-          # missing, is not a regular file, lies behind a symbolic link or has
-          # no text a reader would see (white space of any kind, HTML comments
-          # and markup alone), before this run pushes or moves a tag or
-          # creates a release.
+          # missing, is not a regular file, lies behind a symbolic link, does
+          # not name its version on its first line, or has no letter or digit
+          # that a Markdown renderer shows (white space of any kind, HTML
+          # comments, markup, link targets, images and definitions alone),
+          # before this run pushes or moves a tag or creates a release.
           #
           # The recovery it prints works from the state this run read. The
           # commit this run built has no usable notes, so a re-run of this
@@ -549,7 +550,7 @@ jobs:
           }
           notes="release-notes/${VERSION}.md"
           if ! python3 -I tools/release-notes-text.py "${notes}"; then
-            echo "Refusing to publish ${RELEASE_TAG}: the release notes file ${notes} is missing, is not a regular file, or has no text a reader would see (see the reason above). No release was created." >&2
+            echo "Refusing to publish ${RELEASE_TAG}: the release notes file ${notes} is missing, is not a regular file, does not name version ${VERSION} on its first line, or has no text a reader would see (see the reason above). No release was created." >&2
             notes_recovery
             exit 1
           fi
