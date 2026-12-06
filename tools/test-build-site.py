@@ -3560,10 +3560,14 @@ LICENCE_FIRST = re.compile(r'<main id="main-content">\n<div class="wrap"><div cl
                            + re.escape(LICENCE_CALLOUT))
 # The sections of the owner's licence page library that the page carries after the callout, as the built page writes
 # each or its start, in the library's page order: the shared site template, the fonts in the standard form, the marks,
-# then the licence sections in the standard form, in first-use order. The project, AIQT Guardrails and Inter sections
-# are withheld: the library has no name register row for Inter, the machine-readable licence field of .aiqt/pin.toml
-# differs from NOTICE.md with no resolution record, and its cascade rule withholds the project section with them. The
-# page then measures 47 words outside the callout, inside the cap of 80, so no compact form applies.
+# then the licence sections in the standard form, in first-use order. The library withholds these sections too until
+# the build verifies records this repository does not hold (its install record, font inventory, provenance records,
+# scope listings and licence page snapshots); the page renders them without those records, a departure that the pull
+# request records for the owner. The project, AIQT Guardrails and Inter sections are withheld: the library has no name
+# register row for Inter, the machine-readable licence field of .aiqt/pin.toml differs from NOTICE.md with no
+# resolution record, no machine-readable statement gives the grant for the whole repository, and the cascade rule
+# withholds the project section with the sections it excepts. The page then measures 47 words outside the callout,
+# inside the cap of 80, so no compact form applies.
 LICENCE_SECTIONS = (
     '<p>The shared site template is licensed under Apache-2.0, except the parts <a href="/assets/baseline/NOTICE.md">'
     "Notice</a> lists.</p>",

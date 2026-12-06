@@ -14,16 +14,29 @@ section each for the Apache License 2.0 and the SIL Open Font License
 1.1, in their standard forms: the page measures 47 words outside the
 opening section, inside the library's cap of 80.
 
+The library does not yet let these 5 sections render. It withholds
+them until the build verifies a licence manifest, an install record
+for the template, a checked font inventory, build provenance records,
+generated scope listings and dated snapshots of the official licence
+pages, and none of these exists. This change renders the 5 sections
+without them, as a departure from the library, after checking each
+sentence against the installed template's notices and licence files.
+
 The project, AIQT Guardrails and Inter sections are withheld, as the
-library requires. Its name register has no row for Inter. The
-machine-readable licence field of .aiqt/pin.toml differs from
-NOTICE.md, and no resolution record settles the difference. While a
-part that the project section excepts is withheld, the library's
-cascade rule withholds the project section too. The owner has closed
-the library's known-conflict gate on the project grant, through a
-resolution record that this repository does not hold, so the project
-section can render once the Inter row and a resolution record for the
-AIQT Guardrails difference exist.
+library also requires. The owner has closed the library's
+known-conflict gate on the project grant with a resolution record
+that this repository does not hold, and the repository LICENSE is the
+Apache License 2.0 text. The project section still needs records
+that do not exist: a name register row for Inter, without which the
+Inter font files have no section and a project section would place
+them under the Apache License 2.0; a resolution record for the
+difference between the licence field of .aiqt/pin.toml and NOTICE.md,
+with a manifest source for AIQT Guardrails that passes the library's
+source and binding rules; and a machine-readable statement of the
+grant for the whole repository, which NOTICE.md gives only in prose.
+It also needs the records that the 5 rendered sections lack. Until
+the owner adds them, the page does not state the licence of Clean
+Language itself.
 
 The page no longer carries what the library's page assembly leaves
 out: the earlier scope statement, the summary of the licence and the
@@ -33,11 +46,11 @@ label and the Next block with its repository link.
 In the head, the description is "Licence information for
 CleanLanguage.ai.", and tools/build-site.py gives the licence page's
 structured data only the members name, url, description and author,
-with no license member and no dates; tools/check-page-metadata.py
-requires the author. The page's modified date is 2026-12-05 in
-site-src/site.json, the built page and the sitemap, and site/README.md
-describes the page as built to the owner's standard, no longer as a
-plain-language summary.
+with no license member, no dates and no publisher;
+tools/check-page-metadata.py requires the author. The page's modified
+date is 2026-12-05 in site-src/site.json, the built page and the
+sitemap, and site/README.md describes the page as built to the
+owner's standard, no longer as a plain-language summary.
 
 tools/licence-names-allowlist.tsv now claims the callout's new second
 line in the page source and in the built page.
@@ -48,5 +61,14 @@ library's sections in their order with nothing after them, the
 neutral description, the structured data members, the modified date
 and the pin of the new page, and refuses the withheld sections, the
 typographic apostrophe, the rail and the Next block. It makes 24
-flips, and each fails the case: 1 for each part of this change to the
-page, its head and its date, and others that guard the earlier rules.
+flips, and each fails the case. Of main's 6 flips, 2 stay as they
+were, 3 now edit the new page text, and the 1 that shortened the
+summary goes with the summary. The 19 new flips each restore or
+alter 1 part of the new page, its generator or site.json: the title,
+the label, the rail, a paragraph before the callout, the typographic
+apostrophe in the callout and in the marks section, the order of the
+marks and fonts sections, the compact fonts and licence sections, the
+3 withheld sections, the summary's heading, the Next block, the
+license member, a date member, the description, the modified date and
+the scope link's path. No flip restores the publisher member or the
+published date, and the case does not read the sitemap.
