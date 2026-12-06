@@ -46,6 +46,20 @@ section also needs the records that the 5 rendered sections lack.
 Until the owner adds them, the page does not state the licence of
 Clean Language itself.
 
+This change leaves the home page as it is. Its value paragraph links
+the words "free to use under the Apache License 2.0" to the licence
+page, which today names that licence in its opening section and
+applies it only to the shared site template, not to Clean Language.
+Until the withheld project section renders, that link leads to a page
+that does not state the licence it names; once the section renders,
+the same link will lead to the statement of the project's licence.
+
+For the owner's review: whether the page keeps the 5 sections rendered
+without the library's records; the records that the withheld project,
+AIQT Guardrails and Inter sections need; the home page's licence link;
+and the departures from the library's head, markup and chrome, with
+the page's measured word totals, whose approval is not recorded.
+
 The page no longer carries what the library's page assembly leaves
 out: the earlier scope statement, the summary of the licence and the
 suggested attribution, the label above the title, the rail, the Note
