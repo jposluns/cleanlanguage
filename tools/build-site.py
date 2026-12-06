@@ -30,8 +30,8 @@ Sources
   line of ``cleanlanguage/skills/cleanlanguage/SKILL.md``. While its checksum
   is the zero placeholder of a version bump, the verify page shows no checksum
   and says that it appears after that version is published, once a separate
-  site update (the post-release checksum flip) adds it, and to compare the
-  checksum of the downloaded file with it then (``sum_tokens()``).
+  site update (the post-release steps ``flip_steps()`` names) adds it, and to
+  compare the checksum of the downloaded file with it then (``sum_tokens()``).
   ``verify_download_block()`` renders the verify page's download block alone,
   which ``tools/check-release-links.py`` and
   ``tools/check-release-checksum-live.py`` require on the page, and
