@@ -116,6 +116,14 @@ message of the interpreter, the framework, or a tool. It can hold any text that 
 that its environment gives it, so a checkout path or a temporary folder path that holds an
 address reaches the CI log.
 
+The category of an error is its errno name, such as ENOENT, or, when the error carries no errno
+that the errno module names, the name of the first type of its method resolution order that is
+OSError or 1 of the 15 subclasses of OSError that builtins defines, such as ConnectionError for
+a subclass of ConnectionError that another module defines, and never the name of a type that
+another module defines. So, for an OSError that a reader of Git raises, git ls-files or git
+cat-file, the type of the error that the rule names is that first type, not always the type of
+which the error is an instance.
+
 A label that leaked into the history of an older pull request and was removed later is held for
 the maintainer and is out of scope for the rule's enforcement.
 
@@ -146,21 +154,28 @@ start marker to its end marker, and test_each_mirror_holds_the_generated_section
 only each file with digests or the category of its error, when either differs or cannot be read.
 
 Run with --check, the suite reports each such file in the same way, and it names each case of
-GeneratedSection that does not hold. After a change of a case table or of the text of this
-section, run --write to regenerate both mirrors, and then set SECTION_SHA256 to the sha256 that
+GeneratedSection whose run does not end in a clean success: a case that ends with an assertion
+failure or an error, a case that is skipped, in whole or in a subtest, and a case that is marked
+as an expected failure, whatever its outcome. It reads each outcome that the run records, not
+only whether the run was successful, and exits 1 when it names a case. After a change of a case
+table or of the text of this section, run --write to regenerate both mirrors, and then set
+SECTION_SHA256 to the sha256 that
 test_the_rule_is_main_but_for_1_sentence_that_makes_the_page_section_part_of_it names for the
 new section.
 
-Run with --write, the suite reads both mirrors and checks that each is not a symbolic link, that
-it can be read and written, that a new file can be made and renamed in its folder, and that it
-holds 1 start marker before 1 end marker. Only then does it write the section into each mirror
-that does not hold it already, 1 after the other, the suite source first. Each write puts the
-new text in a new file in the folder of its mirror and then renames that file over the mirror,
-so an OSError in a write leaves that mirror as it was. Such an error does not stop the writes
-after it: a later mirror whose section differs is still written, so the 2 can be left apart. The
-suite names the mirror whose write went wrong by its path, the words write failed, the file is
-unchanged, and the category of its error. Access is read through os.access(), so a write can
-still go wrong on a mirror that it reports as writable. Any other exception in a write, such as
-a KeyboardInterrupt, stops --write where it is raised, with a traceback.
+Run with --write, the suite first reads both mirrors and checks that each is not a symbolic
+link, that it can be read, and that it holds 1 start marker before 1 end marker. It then checks
+access through os.access(): write access to each mirror, and write and search access to the
+folder of each. That check is an access check only: it makes no file and renames none, so a
+write can still go wrong on a mirror that it reports as writable. Only when both mirrors meet
+these checks does it write the section into each mirror that does not hold it already, 1 after
+the other, the suite source first. Each write puts the new text in a new file in the folder of
+its mirror and then renames that file over the mirror, so an OSError in a write leaves that
+mirror as it was. Such an error does not stop the writes after it, and it does not undo a write
+before it: a later mirror whose section differs is still written, and an earlier mirror may
+already hold the new section, so the 2 can be left apart. The suite names the mirror whose write
+went wrong by its path, the words write failed, the file is unchanged, and the category of its
+error. Any other exception in a write, such as a KeyboardInterrupt, stops --write where it is
+raised, with a traceback.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->

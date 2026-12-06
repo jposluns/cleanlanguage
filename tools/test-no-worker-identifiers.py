@@ -134,10 +134,11 @@ WRITERS does not name by its full name, a star or a relative import, a call of t
 getattr on a module, sys.modules, __builtins__, an unresolved read of a call of the bare name
 globals, a capture target of subprocess rebound by an assignment, a deletion, a call of the bare
 name setattr or delattr, or a call of an attribute __setattr__ or __delattr__, the __dict__,
-__setattr__, or __delattr__ of a module, and a buffered TestResult, so a write added to this
-file in any of the forms that ADDED_PLACES lists fails the source case, which parses this file
-and runs none of what it reads. A write in a form outside that list, such as a module reached as an
-attribute of another module, a writer carried as a value in a variable, a container, or a
+__setattr__, or __delattr__ of a module, as an attribute or as a name imported from it, and a
+buffered TestResult, so a write added to this file in any of the forms that ADDED_PLACES lists
+fails the source case, which parses this file and runs none of what it reads. A write in a form
+outside that list, such as a module reached as an attribute of another module, a writer carried
+as a value in a variable, a container, or a
 parameter, getattr(), globals(), setattr(), or delattr() reached by another name, such as
 builtins.getattr or an alias, a writer named in the body of a class or of the module before a
 later binding of its name, a name that a later Python adds to a listed module, or a field forged
@@ -154,7 +155,10 @@ of a type, never text from the environment: a git ls-files or a git cat-file tha
 its exit code; an OSError that either reader raises, such as 1 from a git that cannot be
 started, gives the errno name of the error, such as ENOENT, or, when the error carries no errno
 that the errno module names, the name of the first type of its method resolution order that
-OS_ERRORS holds; a blob that cannot be read gives missing, when git holds no such object, not a
+OS_ERRORS holds, such as ConnectionError for a subclass of ConnectionError that another module
+defines, and never the name of a type that another module defines, which is what the generated
+section states as the type of the error that the rule names; a blob that cannot be read gives
+missing, when git holds no such object, not a
 blob, when the object is of another type, or unexpected reply, when git cat-file does not answer
 for that object as requested; a listing that tracked_files() cannot read, and any other error that
 tracked_files() or stored_blobs() raises, such as 1 while it parses a reply, gives unexpected
@@ -283,6 +287,14 @@ message of the interpreter, the framework, or a tool. It can hold any text that 
 that its environment gives it, so a checkout path or a temporary folder path that holds an
 address reaches the CI log.
 
+The category of an error is its errno name, such as ENOENT, or, when the error carries no errno
+that the errno module names, the name of the first type of its method resolution order that is
+OSError or 1 of the 15 subclasses of OSError that builtins defines, such as ConnectionError for
+a subclass of ConnectionError that another module defines, and never the name of a type that
+another module defines. So, for an OSError that a reader of Git raises, git ls-files or git
+cat-file, the type of the error that the rule names is that first type, not always the type of
+which the error is an instance.
+
 A label that leaked into the history of an older pull request and was removed later is held for
 the maintainer and is out of scope for the rule's enforcement.
 
@@ -313,22 +325,29 @@ start marker to its end marker, and test_each_mirror_holds_the_generated_section
 only each file with digests or the category of its error, when either differs or cannot be read.
 
 Run with --check, the suite reports each such file in the same way, and it names each case of
-GeneratedSection that does not hold. After a change of a case table or of the text of this
-section, run --write to regenerate both mirrors, and then set SECTION_SHA256 to the sha256 that
+GeneratedSection whose run does not end in a clean success: a case that ends with an assertion
+failure or an error, a case that is skipped, in whole or in a subtest, and a case that is marked
+as an expected failure, whatever its outcome. It reads each outcome that the run records, not
+only whether the run was successful, and exits 1 when it names a case. After a change of a case
+table or of the text of this section, run --write to regenerate both mirrors, and then set
+SECTION_SHA256 to the sha256 that
 test_the_rule_is_main_but_for_1_sentence_that_makes_the_page_section_part_of_it names for the
 new section.
 
-Run with --write, the suite reads both mirrors and checks that each is not a symbolic link, that
-it can be read and written, that a new file can be made and renamed in its folder, and that it
-holds 1 start marker before 1 end marker. Only then does it write the section into each mirror
-that does not hold it already, 1 after the other, the suite source first. Each write puts the
-new text in a new file in the folder of its mirror and then renames that file over the mirror,
-so an OSError in a write leaves that mirror as it was. Such an error does not stop the writes
-after it: a later mirror whose section differs is still written, so the 2 can be left apart. The
-suite names the mirror whose write went wrong by its path, the words write failed, the file is
-unchanged, and the category of its error. Access is read through os.access(), so a write can
-still go wrong on a mirror that it reports as writable. Any other exception in a write, such as
-a KeyboardInterrupt, stops --write where it is raised, with a traceback.
+Run with --write, the suite first reads both mirrors and checks that each is not a symbolic
+link, that it can be read, and that it holds 1 start marker before 1 end marker. It then checks
+access through os.access(): write access to each mirror, and write and search access to the
+folder of each. That check is an access check only: it makes no file and renames none, so a
+write can still go wrong on a mirror that it reports as writable. Only when both mirrors meet
+these checks does it write the section into each mirror that does not hold it already, 1 after
+the other, the suite source first. Each write puts the new text in a new file in the folder of
+its mirror and then renames that file over the mirror, so an OSError in a write leaves that
+mirror as it was. Such an error does not stop the writes after it, and it does not undo a write
+before it: a later mirror whose section differs is still written, and an earlier mirror may
+already hold the new section, so the 2 can be left apart. The suite names the mirror whose write
+went wrong by its path, the words write failed, the file is unchanged, and the category of its
+error. Any other exception in a write, such as a KeyboardInterrupt, stops --write where it is
+raised, with a traceback.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->
 """
@@ -804,6 +823,24 @@ class Digest:
         return cls(("fixed", name), _DIGEST_KEY)
 
 
+# While scan() or tree_report() runs, the last dictionary maps each path whose field remade() has
+# made in that call to the text that path_label() gave for it then, so the name of a path is read
+# by hits_in() and escaped 1 time in each call, not 1 time for each line that names it. Each call
+# starts with an empty dictionary, so it reads hits_in() and printable_path() as they stand when
+# it starts, and the dictionary is dropped when the call ends.
+PATH_TEXTS = []
+
+
+@contextlib.contextmanager
+def path_texts_reused():
+    """A context in which remade() gives each path the text that path_label() gave it first there."""
+    PATH_TEXTS.append({})
+    try:
+        yield
+    finally:
+        PATH_TEXTS.pop()
+
+
 def remade(made):
     """(text, kind) of the field that a constructor of Digest makes from made, else TypeError.
 
@@ -811,7 +848,9 @@ def remade(made):
     of(), bytes for sha256(), a digest for hex(), an int for number(), a path for path(), the
     category that error_category() gives for error(), and a name for fixed(). An int whose
     decimal digits Python will not write, by its limit on the conversion of an int to text, gives
-    ValueError, as str() does.
+    ValueError, as str() does. The text of a path is what path_label() gives for it; inside
+    path_texts_reused(), as scan() and tree_report() run, it is what path_label() gave for that
+    path the 1st time there, so each field is still checked against that text and its kind.
     """
     if type(made) is not tuple or len(made) != 2:
         raise TypeError("a Digest is made only by its constructors")
@@ -837,6 +876,11 @@ def remade(made):
     if name == "path":
         if type(value) is not str or not value:
             raise TypeError("Digest.path() takes a repository-relative path as a str that is not empty")
+        if PATH_TEXTS:
+            texts = PATH_TEXTS[-1]
+            if value not in texts:
+                texts[value] = path_label(value)
+            return texts[value], "path"
         return path_label(value), "path"
     if name == "error":
         if type(value) is not str or not re.fullmatch(FIELD_PATTERNS["error"], value):
@@ -1049,6 +1093,7 @@ def well_formed(line):
             and str.__str__(line) == category.value.format(*texts))
 
 
+@path_texts_reused()
 def scan(root, allowlist, git=GIT):
     """(failures, number of blobs read) for the stored blobs and path names of the entries at root.
 
@@ -1065,7 +1110,8 @@ def scan(root, allowlist, git=GIT):
     failure holds the text of a hit or of its line, a path whose name holds a hit is named only
     by the digest of its name, any other path is written by printable_path(), so each failure is
     1 line with no control character, and no failure holds a diagnostic of git, the message of
-    an exception, the error text of the system, or the path of root or of git.
+    an exception, the error text of the system, or the path of root or of git. Each call runs in
+    path_texts_reused(), so the text of a path is made 1 time, not 1 time for each line.
     """
     try:
         entries = tracked_files(root, git)
@@ -1573,7 +1619,7 @@ RULE_MAIN_CHARACTERS = 11579
 # pin was last reviewed. A change of the tables, of claims(), or of render() that changes what the
 # section states, a row or a sentence removed or added among them, fails the rule case until this
 # pin changes with it, so each change of the binding text is an edit of this line.
-SECTION_SHA256 = "e6628c23e5943467f72ccd5198fe233c215258b865af6775cb00bc8081ac7932"
+SECTION_SHA256 = "0d331ba71db4ecb2940c0d526bb9e8fface0c1e54d9f33accf4527e87e500a0a"
 # The sentence that replaces main's lines 75 to 143, read with each run of whitespace as 1 space;
 # its link is relative to the folder of the rule.
 RULE_POINTER = ("The generated section of [`" + PAGE + "`](../../../" + PAGE + "), from its start"
@@ -1836,6 +1882,14 @@ def render():
                   " comparison and a message of the interpreter, the framework, or a tool. It can hold"
                   " any text that the run reads or that its environment gives it, so a checkout path"
                   " or a temporary folder path that holds an address reaches the CI log."),
+        paragraph("The category of an error is its errno name, such as ENOENT, or, when the error"
+                  " carries no errno that the errno module names, the name of the first type of its"
+                  " method resolution order that is OSError or 1 of the {} subclasses of OSError that"
+                  " builtins defines, such as ConnectionError for a subclass of ConnectionError that"
+                  " another module defines, and never the name of a type that another module defines."
+                  " So, for an OSError that a reader of Git raises, git ls-files or git cat-file, the"
+                  " type of the error that the rule names is that first type, not always the type of"
+                  " which the error is an instance.".format(len(OS_ERRORS) - 1)),
         paragraph("A label that leaked into the history of an older pull request and was removed later"
                   " is held for the maintainer and is out of scope for the rule's enforcement."),
         paragraph("Accepted false failures, each pinned by the case or cases named in brackets after"
@@ -1845,25 +1899,30 @@ def render():
                   " docstring and " + PAGE + " each hold the section byte for byte, from its start"
                   " marker to its end marker, " + claim["drift"]),
         paragraph("Run with --check, the suite reports each such file in the same way, and it names"
-                  " each case of GeneratedSection that does not hold. After a change of a case table"
+                  " each case of GeneratedSection whose run does not end in a clean success: a case"
+                  " that ends with an assertion failure or an error, a case that is skipped, in whole"
+                  " or in a subtest, and a case that is marked as an expected failure, whatever its"
+                  " outcome. It reads each outcome that the run records, not only whether the run was"
+                  " successful, and exits 1 when it names a case. After a change of a case table"
                   " or of the text of this section, run --write to regenerate both mirrors, and then"
                   " set SECTION_SHA256 to the sha256 that"
                   " test_the_rule_is_main_but_for_1_sentence_that_makes_the_page_section_part_of_it"
                   " names for the new section."),
-        paragraph("Run with --write, the suite reads both mirrors and checks that each is not a"
-                  " symbolic link, that it can be read and written, that a new file can be made and"
-                  " renamed in its folder, and that it holds 1 start marker before 1 end marker. Only"
-                  " then does it write the section into each mirror that does not hold it already, 1"
-                  " after the other, the suite source first. Each write puts the new text in a new"
+        paragraph("Run with --write, the suite first reads both mirrors and checks that each is not"
+                  " a symbolic link, that it can be read, and that it holds 1 start marker before 1"
+                  " end marker. It then checks access through os.access(): write access to each"
+                  " mirror, and write and search access to the folder of each. That check is an"
+                  " access check only: it makes no file and renames none, so a write can still go"
+                  " wrong on a mirror that it reports as writable. Only when both mirrors meet these"
+                  " checks does it write the section into each mirror that does not hold it already,"
+                  " 1 after the other, the suite source first. Each write puts the new text in a new"
                   " file in the folder of its mirror and then renames that file over the mirror, so"
-                  " an OSError in a write leaves"
-                  " that mirror as it was. Such an error does not stop the writes after it: a later"
-                  " mirror whose section differs is still written, so the 2 can be left apart. The"
-                  " suite names the mirror whose write went wrong by its path, the words write failed,"
-                  " the file is unchanged, and the category of its error. Access is read through"
-                  " os.access(), so a write can still go wrong on a mirror that it reports as"
-                  " writable."
-                  " Any other exception in a"
+                  " an OSError in a write leaves that mirror as it was. Such an error does not stop"
+                  " the writes after it, and it does not undo a write before it: a later mirror whose"
+                  " section differs is still written, and an earlier mirror may already hold the new"
+                  " section, so the 2 can be left apart. The suite names the mirror whose write went"
+                  " wrong by its path, the words write failed, the file is unchanged, and the category"
+                  " of its error. Any other exception in a"
                   " write, such as a KeyboardInterrupt, stops --write where it is raised, with a"
                   " traceback."),
         GENERATED_END,
@@ -1984,11 +2043,12 @@ def write_sections(root):
 
     Every mirror is read, and its section found, before any is written. When a mirror is a
     symbolic link, whose rename would replace the link and leave the file that it points to as it
-    was, cannot be read, cannot be written, sits in a folder in which a file cannot be made and
-    renamed, or holds no single pair of markers, no mirror is written, and 1 line names each such
-    mirror by its repository-relative path, with the category of its error or a fixed phrase,
-    never its text; else the lines are empty. Access is read through os.access(), so a mirror
-    that it reports as writable can still fail its write, as below. Then each mirror whose
+    was, cannot be read, holds no single pair of markers, or, as os.access() reads it, gives no
+    write access or sits in a folder that gives no write and search access, no mirror is written,
+    and 1 line names each such mirror by its repository-relative path, with the category of its
+    error or a fixed phrase, never its text; else the lines are empty. That access check makes no
+    file and renames none, so a mirror that it reports as writable can still fail its write, as
+    below. Then each mirror whose
     section is not render() is written, in the order of MIRRORS, by replace_file(), which writes
     the new text to a new file in the folder of the mirror and renames it over the mirror. An
     OSError in a write leaves that mirror as it was, and it does not stop the writes after it, so
@@ -2123,14 +2183,29 @@ def case_class(name):
     return None
 
 
+def outcome(result):
+    """How the 1 case whose run the unittest.TestResult result holds ended, from each outcome
+    that result records, not from result.wasSuccessful() alone.
+
+    passed when the case ran 1 time and the result holds no failure, no error, no skip, no
+    expected failure, and no unexpected success; failed when it ran 1 time and the result holds
+    1 or more failures, each an assertion failure, and none of the rest; and None otherwise: a
+    case that raises any other exception, in a subtest or not, that is skipped, in whole or in a
+    subtest, that is marked as an expected failure, whether it then fails or passes, or that ran
+    other than 1 time.
+    """
+    if (result.testsRun != 1 or result.skipped or result.errors or result.expectedFailures
+            or result.unexpectedSuccesses):
+        return None
+    return "failed" if result.failures else "passed"
+
+
 def recorded_outcome(name, records):
     """Run the case name with each module function in records wrapped; how it ended.
 
     records maps the name of a module function to record(real, *args), which calls real and
-    records what it observes. The outcome is passed when the case ran 1 time and passed, failed
-    when it ran 1 time and each of its failures is an assertion failure, with no error, and None
-    otherwise: a case that raises any other exception, in a subtest or not, that is skipped, that
-    is marked as an expected failure, or that is not a case of this suite.
+    records what it observes. The outcome is what outcome() gives for the run, and None for a
+    name that is not a case of this suite.
     """
     cls = case_class(name)
     if cls is None:
@@ -2143,10 +2218,7 @@ def recorded_outcome(name, records):
             stack.enter_context(mock.patch.object(
                 module, target, lambda *args, _real=real, _record=record, **kwargs: _record(_real, *args, **kwargs)))
         cls(name).run(result)
-    if (result.testsRun != 1 or result.skipped or result.errors or result.expectedFailures
-            or result.unexpectedSuccesses):
-        return None
-    return "failed" if result.failures else "passed"
+    return outcome(result)
 
 
 def run_recorded(name, records):
@@ -2794,7 +2866,9 @@ class FixtureRepository(unittest.TestCase):
         # A git cat-file that fails with a diagnostic that holds an address, and start errors whose
         # text holds it: each failure is the exit code alone, or the errno name, or the name of
         # the first type of its method resolution order that OS_ERRORS holds when the error has no
-        # errno, or has 1 that the errno table does not name. The listing before it runs as usual.
+        # errno, or has 1 that the errno table does not name, so 2 subclasses of ConnectionError
+        # that this case defines are named ConnectionError, not by the names of their own types.
+        # The listing before it runs as usual.
         self.add("a.txt", "text\n")
         program = str(self.address_folder() / "no-such-git")
         self.assertTrue((1 << 20) not in errno.errorcode, "the value is held")
@@ -2814,6 +2888,27 @@ class FixtureRepository(unittest.TestCase):
                 with mock.patch.object(subprocess, "run", side_effect=blob_read_fails):
                     failures, read = scan(self.root, {})
                 self.assertTrue((failures, read) == (["git cat-file failed: " + text], 0), "the 2 values differ")
+        for error in self.subclass_errors(program):
+            with named_subtest(self, subclass=type(error).__name__):
+                def subclass_read_fails(args, **kwargs):
+                    if "cat-file" in args:
+                        raise error
+                    return run(args, capture_output=True, **uncaptured(kwargs))
+                with mock.patch.object(subprocess, "run", side_effect=subclass_read_fails):
+                    failures, read = scan(self.root, {})
+                self.assertTrue((failures, read) == (["git cat-file failed: git could not be started: ConnectionError"], 0),
+                                "the 2 values differ")
+
+    @staticmethod
+    def subclass_errors(program):
+        """2 errors of subclasses of ConnectionError, as another module could define them, each
+        with an errno that the errno module does not name and a text that holds program: 1 whose
+        type has a name of its own, and 1 whose type is named TimeoutError, a name of OS_ERRORS
+        that is not in its method resolution order. Each must be named ConnectionError, the first
+        type of that order that OS_ERRORS holds, not by the name of its own type."""
+        own = type("ReaderError", (ConnectionError,), {})
+        renamed = type("TimeoutError", (ConnectionError,), {})
+        return tuple(kind(1 << 20, "no errno name for " + program, program) for kind in (own, renamed))
 
     def test_a_failed_listing_names_only_its_exit_code(self):
         # A real git that fails in a folder whose path holds an address, so that its diagnostic
@@ -2837,7 +2932,8 @@ class FixtureRepository(unittest.TestCase):
         # A real program path that holds an address, then start errors whose text holds it: each
         # failure is the errno name, or the name of the first type of its method resolution order
         # that OS_ERRORS holds when the error has no errno, or has 1 that the errno table does not
-        # name.
+        # name, so 2 subclasses of ConnectionError that this case defines are named
+        # ConnectionError, not by the names of their own types.
         self.add("a.txt", "text\n")
         program = str(self.address_folder() / "no-such-git")
         failures, read = scan(self.root, {}, git=program)
@@ -2852,6 +2948,13 @@ class FixtureRepository(unittest.TestCase):
                 with mock.patch.object(subprocess, "run", side_effect=error):
                     failures, read = scan(self.root, {})
                 self.assertTrue((failures, read) == (["git ls-files failed: git could not be started: " + text], 0),
+                                "the 2 values differ")
+        for error in self.subclass_errors(program):
+            with named_subtest(self, subclass=type(error).__name__):
+                self.assertTrue("placeholder-mail" in str(error), "the value is not held")
+                with mock.patch.object(subprocess, "run", side_effect=error):
+                    failures, read = scan(self.root, {})
+                self.assertTrue((failures, read) == (["git ls-files failed: git could not be started: ConnectionError"], 0),
                                 "the 2 values differ")
 
     def test_an_empty_listing_names_no_path(self):
@@ -3482,13 +3585,15 @@ class FixtureRepository(unittest.TestCase):
         self.check_tree_output_escapes([(rel, rel)])
 
 
+@path_texts_reused()
 def tree_report(failures, read):
     """The message of a red tree case: a count, then every failure in full, 1 to a line.
 
     Each failure is 1 line of printable text, since scan() names each path by printable_path()
     or by a digest. The count line comes from emit(), and each failure must be a Line that emit()
     composed and that still holds what emit() composed, as well_formed() reads it, else TypeError
-    is raised.
+    is raised. The text of each path field is made again 1 time for each path, as
+    path_texts_reused() gives it, not 1 time for each line that names the path.
     """
     if not all(well_formed(failure) for failure in failures):
         raise TypeError("tree_report() takes only lines that emit() composed")
@@ -4413,12 +4518,17 @@ class GeneratedSection(unittest.TestCase):
         FixtureRepository, are each replaced by a mutant that makes every read and every scan of
         the case, with the same texts and fixtures, and asserts nothing. The case of the first row
         is also replaced by a mutant that takes the first hit of its read and discards it, so it
-        raises StopIteration, an error and no assertion failure, when that read gives no hit. Each
-        mutant passes and still reads each text of its row that only the cases of the row read, so
-        only the check that the case fails with an assertion failure, and with no error, while each
-        text of its row is inverted can stop it; the parity case must fail on each, with no error.
+        raises StopIteration, an error and no assertion failure, when that read gives no hit. The
+        1st case of the version tag row, of PatternSelfCheck, is replaced by a mutant that runs the
+        case as it is and then 2 subtests on v2.0.0-rc.ab: 1 asserts its hit, and 1 takes the first
+        hit and discards it, so the inverted run of that text gives an assertion failure and an
+        error together. Each mutant passes and still reads each text of its row that only the cases
+        of the row read, so only the check that the case fails with an assertion failure, and with
+        no error, while each text of its row is inverted can stop it; the parity case must fail on
+        each, with no error.
         """
         parity = "test_each_row_that_names_cases_is_what_those_cases_observe"
+        tag_case = getattr(PatternSelfCheck, FALSE_FAILURES[3][1][0])
 
         def third_party(case):
             address = caught("worker-label-example", case.PLACEHOLDER_DOMAIN)
@@ -4436,8 +4546,16 @@ class GeneratedSection(unittest.TestCase):
             case.add("t.py", line + "\n")
             scan(case.root, {"t.py": (line,)})
             scan(case.root, {"t.py": (line + " moved",)})
+
+        def failure_and_error(case):
+            tag_case(case)
+            pin = ("actions/checkout" + "@" + "v2.0.0-rc.ab").encode("ascii")
+            with named_subtest(case, read="its hit"):
+                case.assertTrue(hits_in(pin), "the tag gives no hit")
+            with named_subtest(case, read="its first hit"):
+                next(iter(hits_in(pin)))
         for cls, row, mutant in ((PatternSelfCheck, 0, third_party), (FixtureRepository, 1, allowlisted),
-                                 (PatternSelfCheck, 0, first_hit_discarded)):
+                                 (PatternSelfCheck, 0, first_hit_discarded), (PatternSelfCheck, 3, failure_and_error)):
             name = FALSE_FAILURES[row][1][0]
             with named_subtest(self, row=row + 1, mutant=mutant.__name__):
                 mutated = unittest.TestResult()
@@ -4766,6 +4884,12 @@ class GeneratedSection(unittest.TestCase):
         Python loads it is replaced, so only the drift case sees the difference; --check must name
         that case and exit 1, and print no text of the docstring. Run inside --check, this case
         passes without a check, so --check does not run itself.
+
+        Then the drift case is replaced, 1 at a time, by a case that passes, by 1 that is skipped,
+        by 1 whose subtest is skipped, by 1 that is marked as an expected failure and fails, and by
+        1 that is so marked and passes, and failing_cases(), which --check runs, is run on it
+        alone: it must name the case for each but the 1st, so --check reads each outcome that the
+        run records, not only whether the run was successful.
         """
         if CHECKING:
             return
@@ -4778,6 +4902,33 @@ class GeneratedSection(unittest.TestCase):
         self.assertTrue((DRIFT_CASE + ": does not hold") in output.getvalue().split("\n"),
                         "--check does not name the drift case")
         self.assertTrue(not (sentinel in output.getvalue()), "--check prints the text of the docstring")
+
+        def passing(case):
+            pass
+
+        def skipped(case):
+            case.skipTest("a planted skip")
+
+        def skipped_subtest(case):
+            with named_subtest(case, part=1):
+                case.skipTest("a planted skip")
+
+        @unittest.expectedFailure
+        def expected_failure(case):
+            case.assertTrue(False, "a planted failure")
+
+        @unittest.expectedFailure
+        def unexpected_success(case):
+            pass
+        for replaced, named in ((passing, []), (skipped, [DRIFT_CASE + ": does not hold"]),
+                                (skipped_subtest, [DRIFT_CASE + ": does not hold"]),
+                                (expected_failure, [DRIFT_CASE + ": does not hold"]),
+                                (unexpected_success, [DRIFT_CASE + ": does not hold"])):
+            with named_subtest(self, replaced=replaced.__name__):
+                with mock.patch.object(GeneratedSection, DRIFT_CASE, replaced):
+                    lines = failing_cases((DRIFT_CASE,))
+                self.assertTrue([str(line) for line in lines] == named,
+                                "--check does not name exactly a case whose outcome is not passed")
 
 
 # The text of a fixed field: the path of a mirror or the name of a case of GeneratedSection, the
@@ -5011,10 +5162,12 @@ EMIT_LINE = re.compile("(?:" + EMIT_PREFIX.pattern + ")?(?:" + "|".join(
 # base64, and gzip, compile of re, through its flag DEBUG, the 7 functions of subprocess that
 # start a process, and the program and the text runner of unittest, with its text result, which
 # writes to the stream that it is given. Each other name comes from the documentation of its
-# module: each name that writes to a stream or a descriptor, opens a file or a descriptor by a
-# name or a number that it is given, such as open, GzipFile, BZ2File, and LZMAFile of the
-# compression modules, starts a process, runs text as code, or reaches a name at run time;
-# builtins, errno, sys, time, and zlib hold no Python source to read. The table is this
+# module: each name that writes to a stream or a descriptor, such as eventfd_write of os, which
+# writes 8 bytes to the descriptor that it is given, opens a file or a descriptor by a name or a
+# number that it is given, such as open, GzipFile, BZ2File, and LZMAFile of the compression
+# modules, starts a process, runs text as code, such as remote_exec of sys, which runs a file of
+# Python code in the process that it names, this process included, or reaches a name at run
+# time; builtins, errno, sys, time, and zlib hold no Python source to read. The table is this
 # enumeration as read with Python 3.14.4; a name that a later Python adds to a module is not in
 # it. TestResult of unittest writes only when its buffer is set, which writers() reads apart. A
 # module that this table does not name, such as logging, warnings, traceback, or pprint, may not
@@ -5024,8 +5177,9 @@ WRITERS = {
                  "exit", "quit", "copyright", "credits", "license"),
     "sys": ("stdout", "stderr", "__stdout__", "__stderr__", "displayhook", "__displayhook__", "excepthook",
             "__excepthook__", "unraisablehook", "__unraisablehook__", "breakpointhook", "__breakpointhook__",
-            "exit", "modules", "_debugmallocstats"),
-    "os": ("write", "writev", "pwrite", "pwritev", "sendfile", "splice", "copy_file_range", "fdopen", "open",
+            "exit", "modules", "_debugmallocstats", "remote_exec"),
+    "os": ("write", "writev", "pwrite", "pwritev", "eventfd_write", "sendfile", "splice", "copy_file_range",
+           "fdopen", "open",
            "dup", "dup2", "system", "popen", "fork", "forkpty", "posix_spawn", "posix_spawnp", "execl",
            "execle", "execlp", "execlpe", "execv", "execve", "execvp", "execvpe", "spawnl", "spawnle",
            "spawnlp", "spawnlpe", "spawnv", "spawnve", "spawnvp", "spawnvpe", "startfile"),
@@ -5072,6 +5226,10 @@ SCOPES = (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.Cla
 # The writers that the body of the block if __name__ == "__main__": at the top level may name: the
 # stock runner, whose output is the residual, and the exit with the status of the developer modes.
 MAIN_BLOCK_NAMES = frozenset(("unittest.main", "sys.exit"))
+# The names through which code reads or changes the names of a module: as an attribute of a name
+# that resolves to the module, such as sys.__dict__, and as a name imported from it, such as
+# from sys import __dict__.
+MODULE_DUNDERS = ("__dict__", "__setattr__", "__delattr__")
 # The methods of a case whose message is their argument at this index, when given by position.
 MESSAGE_INDEX = {"fail": 0, "assertTrue": 1, "assertFalse": 1, "assertIsNone": 1, "assertIsNotNone": 1}
 
@@ -5121,15 +5279,17 @@ def writers(source):
       a call of the attribute __setattr__ or __delattr__ of any name whose first argument and
       second argument are read in the same way, such as object.__setattr__(subprocess, 'PIPE', 1);
     - the attribute __dict__, __setattr__, or __delattr__ of a name that resolves to a module,
-      such as sys.__dict__['stderr'] or subprocess.__setattr__('PIPE', 1);
+      such as sys.__dict__['stderr'] or subprocess.__setattr__('PIPE', 1), and an import of 1 of
+      those 3 names from a module, such as from sys import __dict__ or from subprocess import
+      __setattr__, which is named on the line of the import;
     - a TestResult whose buffer is set, by the keyword buffer or by an assignment to an attribute
       buffer.
 
     So getattr(), globals(), setattr(), and delattr() reached by another name, such as
     builtins.getattr, an alias that from builtins import getattr as g binds, or builtins.globals,
     are not places, nor are the __dict__, __setattr__, and __delattr__ of a module reached other
-    than as that attribute of a name that resolves to the module, such as through
-    object.__getattribute__().
+    than as that attribute of a name that resolves to the module or as a name imported from it,
+    such as through object.__getattribute__().
 
     Not places: print in the body of emit(); a call of subprocess that captures both streams, by
     capture_output=True or by stdout set to subprocess.PIPE or subprocess.DEVNULL and stderr set
@@ -5225,6 +5385,8 @@ def writers(source):
                 bindings.append((alias.asname or alias.name, scope, module + "." + alias.name))
                 if module + "." + alias.name in WRITER_NAMES:
                     found.append((node.lineno, "import of " + module + "." + alias.name))
+                if alias.name in MODULE_DUNDERS:
+                    found.append((node.lineno, alias.name + " of " + module))
         elif isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
             bindings.append((node.id, scope, None))
         elif isinstance(node, ast.arg):
@@ -5282,8 +5444,9 @@ def writers(source):
 
     def lookup(name, scope):
         # What name resolves to where scope is the scope of its use: the imports that bind it in
-        # the nearest scope that binds it, nothing where that scope binds it otherwise, and
-        # otherwise the name of builtins.
+        # the nearest scope that binds it, which that scope keeps even where it also binds the
+        # name otherwise, such as by os = None after import os; nothing where that scope binds it
+        # only otherwise; and, where no scope binds it, the name of builtins.
         bound = binder(name, scope)
         if bound is None:
             return {"builtins." + name} if hasattr(builtins, name) else set()
@@ -5361,7 +5524,7 @@ def writers(source):
                 and not (isinstance(node.args[1], ast.Constant) and type(node.args[1].value) is str
                          and "subprocess." + node.args[1].value not in CAPTURES["stderr"]):
             found.append((node.lineno, "a rebound capture target"))
-        if isinstance(node, ast.Attribute) and node.attr in ("__dict__", "__setattr__", "__delattr__"):
+        if isinstance(node, ast.Attribute) and node.attr in MODULE_DUNDERS:
             for target in sorted(resolve(node.value)):
                 if target in modules or target.split(".")[0] not in KNOWN_MODULES | {"builtins"}:
                     found.append((node.lineno, node.attr + " of " + target))
@@ -5682,12 +5845,14 @@ class RedRunOutput(unittest.TestCase):
         ("a stream of sys under another name", ("import sys as streams",), "streams.stderr.write('x')", "sys.stderr"),
         ("a stream from sys", ("from sys import stderr as err",), "err.write('x')", "sys.stderr"),
         ("displayhook of sys", (), "sys.displayhook('x')", "sys.displayhook"),
+        ("remote_exec of sys", (), "sys.remote_exec(os.getpid(), 'script.py')", "sys.remote_exec"),
         ("exit of sys with a message", (), "sys.exit('x')", "sys.exit"),
         ("sys.modules", (), "sys.modules['sys'].stderr.write('x')", "sys.modules"),
         ("getattr of sys", (), "getattr(sys, 'std' + 'err').write('x')", "getattr of sys"),
         ("getattr of builtins", ("import builtins",), "getattr(builtins, 'print')('x')", "getattr of builtins"),
         ("globals read by an import", (), "globals()['sys'].stderr.write('x')", "globals"),
         ("write of os", (), "os.write(2, b'x')", "os.write"),
+        ("eventfd_write of os", (), "os.eventfd_write(2, 1)", "os.eventfd_write"),
         ("write from os", ("from os import write",), "write(2, b'x')", "os.write"),
         ("os under another name", ("import os as o",), "o.write(2, b'x')", "os.write"),
         ("fdopen of os", (), "os.fdopen(2, 'w').write('x')", "os.fdopen"),
@@ -5720,6 +5885,12 @@ class RedRunOutput(unittest.TestCase):
         ("the __dict__ of a module", (), "sys.__dict__['stderr'].write('x')", "__dict__ of sys"),
         ("the __setattr__ of a module", (), "subprocess.__setattr__('PIPE', 1)", "__setattr__ of subprocess"),
         ("the __delattr__ of a module", (), "subprocess.__delattr__('STDOUT')", "__delattr__ of subprocess"),
+        ("the __dict__ of a module imported by name", (), "from sys import __dict__ as names",
+         "__dict__ of sys"),
+        ("the __setattr__ of a module imported by name", (), "from subprocess import __setattr__ as put",
+         "__setattr__ of subprocess"),
+        ("the __delattr__ of a module imported by name", (), "from subprocess import __delattr__",
+         "__delattr__ of subprocess"),
         ("a capture target rebound by __setattr__ of object", (), "object.__setattr__(subprocess, 'PIPE', 1)",
          "a rebound capture target"),
         ("a capture target deleted by __delattr__ of object", (), "object.__delattr__(subprocess, 'DEVNULL')",
@@ -5780,9 +5951,10 @@ class RedRunOutput(unittest.TestCase):
         import and that call. unittest.main() in a top-level block whose test is __name__ !=
         "__main__", or the 2 names in the other order, or in the else branch of the main block,
         must be named. A call of subprocess that captures both streams, an alias of it bound and
-        called in 1 function, setattr() of a name of subprocess that is no capture target, a text
-        runner given its stream, print in the body of emit(), and unittest.main() in the body of
-        the main block must not be named, and a source whose emit() is renamed must fail. So a
+        called in 1 function, setattr() or object.__setattr__() of a name of subprocess that is no
+        capture target, a text runner given its stream, print in the body of emit(), and
+        unittest.main() in the body of the main block must not be named, and a source whose emit()
+        is renamed must fail. So a
         write of each of these forms, or a composed message, added to this suite later fails
         here; a write in another form is the residual that the module docstring states.
         """
@@ -5953,6 +6125,45 @@ class RedRunOutput(unittest.TestCase):
         ("an escape byte at the end of a message line", lambda text: text.replace(
             " files read:\n", " files read:\x1b[2K\n", 1)),
     )
+
+    def test_a_scan_makes_the_text_of_each_path_1_time_and_still_refuses_a_changed_field(self):
+        """scan() and tree_report() each make the text of a path 1 time, and still check each field.
+
+        The 2 readers of git are replaced by fakes that list 1 file under a long path whose blob
+        holds 40 hits, and path_label() is counted. scan() must give the 40 lines of a hit and call
+        path_label() 1 time, and tree_report() of those lines 1 time more, so neither makes the
+        text of the path again for each line. Then the text of the path field of a line is set by
+        hand to other text: inside path_texts_reused(), as scan() and tree_report() run, emit()
+        must refuse that field and tree_report() that line, so the reuse relaxes no check.
+        """
+        module = sys.modules[__name__]
+        rel = "/".join(["folder"] * 40) + "/hits.txt"
+        object_name = "0" * 40
+        address = caught("worker-label-example", PLACEHOLDER_DOMAIN)
+        data = "".join("line " + address + "\n" for _ in range(40)).encode("ascii")
+        real_label = path_label
+        calls = []
+
+        def counted(*args, **kwargs):
+            calls.append(1)
+            return real_label(*args, **kwargs)
+        with mock.patch.object(module, "tracked_files", lambda root, git=GIT: [(rel, "100644", object_name)]), \
+                mock.patch.object(module, "stored_blobs", lambda root, names, git=GIT: {object_name: data}), \
+                mock.patch.object(module, "path_label", counted):
+            failures, read = scan(ROOT, {})
+            self.assertTrue((len(failures), read) == (40, 1), "the 2 values differ")
+            self.assertTrue(len(calls) == 1, "scan() makes the text of the path again for a line")
+            report = tree_report(failures, read)
+            self.assertTrue(len(calls) == 2, "tree_report() makes the text of the path again for a line")
+        self.assertTrue(report.split("\n")[1:] == [str(failure) for failure in failures], "the 2 values differ")
+        changed = failures[-1].fields[0]
+        object.__setattr__(changed, "_text", "other.txt")
+        with path_texts_reused():
+            self.assertTrue(intact(changed) is None, "a path field set by hand is taken inside path_texts_reused()")
+            with self.assertRaises(TypeError):
+                emit(Category.BLOB_MISSING, changed)
+        with self.assertRaises(TypeError):
+            tree_report(failures, read)
 
     def test_a_subtest_over_a_table_row_is_named_by_digest(self):
         """A row whose words hold an address names its failed subtest by digest; a lone surrogate too.
@@ -6184,15 +6395,20 @@ def reaches(patterns, rel):
 CHECKING = []
 
 
-def failing_cases():
-    """1 line for each case of GeneratedSection that does not pass, by name only."""
+def failing_cases(names=None):
+    """1 line, by name only, for each case of GeneratedSection whose outcome is not passed.
+
+    names are the cases to run, by default every case of the class. The outcome is what
+    outcome() gives for the run of the case, so a case that fails or raises an error, and a case
+    that is skipped, in whole or in a subtest, or marked as an expected failure, each give a line.
+    """
     lines = []
     CHECKING.append(True)
     try:
-        for name in unittest.defaultTestLoader.getTestCaseNames(GeneratedSection):
+        for name in unittest.defaultTestLoader.getTestCaseNames(GeneratedSection) if names is None else names:
             result = unittest.TestResult()
             GeneratedSection(name).run(result)
-            if not result.wasSuccessful() or result.skipped:
+            if outcome(result) != "passed":
                 lines.append(emit(Category.CASE_FAILS, Digest.fixed(name)))
     finally:
         CHECKING.pop()
@@ -6204,13 +6420,15 @@ def main(argv):
 
     --check prints 1 line, digests only, for each mirror whose section differs from render(), 1
     line with the category of its error for each mirror that cannot be read, and 1 line, by name
-    only, for each case of GeneratedSection that does not pass, the drift case included, so a
-    table or a claim whose kind the scan does not give, and a module docstring that Python loads
-    without the section, fail it as the drift does. --write checks that each mirror is not a
-    symbolic link, that it can be read and written, that a new file can be made and renamed in its
-    folder, and that it holds 1 pair of markers, and only then writes render() into each that
-    does not hold it already, 1 after
-    the other; otherwise it writes none and prints 1 line for each mirror that it cannot use,
+    only, for each case of GeneratedSection whose outcome, as outcome() reads it, is not passed,
+    the drift case included: a case that fails or raises an error, and a case that is skipped or
+    marked as an expected failure, so a table or a claim whose kind the scan does not give, and a
+    module docstring that Python loads without the section, fail it as the drift does. --write
+    checks that each mirror is not a symbolic link, that it can be read, and that it holds 1 pair
+    of markers, and, through os.access() alone, that the mirror gives write access and its folder
+    write and search access; that check makes no file and renames none. Only then does it write
+    render() into each that does not hold it already, 1 after the other; otherwise it writes none
+    and prints 1 line for each mirror that it cannot use,
     naming its path and the category of its error or a fixed phrase. Each write goes to a new
     file that is renamed over its mirror, so an OSError in a write leaves that mirror as it was.
     Such an error does not stop the writes after it: a later mirror that needs the section is

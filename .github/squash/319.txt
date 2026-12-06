@@ -77,9 +77,11 @@ Add the GeneratedSection cases:
   of v2.0.0-rc.ab fails the parity case, and so does a case of the
   1st or the 2nd row with its assertions removed, a case of the 1st
   row that takes the first hit of its read and discards it, and so
-  meets an inverted read with an error and no assertion failure, or a
+  meets an inverted read with an error and no assertion failure, a
   case of the version tag row that keeps its read of v2.0.0-rc.ab but
-  does not check it; the case of the untracked file with its checks of
+  does not check it, or 1 that runs as it is and meets the inverted
+  read of v2.0.0-rc.ab with an assertion failure and an error
+  together; the case of the untracked file with its checks of
   the scan removed, or with an error raised when its scan reports a
   failure, fails the place case;
 - each verdict of the section is a claim, a clause or a row whose
@@ -125,7 +127,9 @@ Add the GeneratedSection cases:
   and exactly 1 step has the run value python3 -I
   tools/check-links.py, read from the run key of each step, so that
   line held as text in a here-document does not count;
-- --check runs every case of the class, the drift case included.
+- --check runs every case of the class, the drift case included, and
+  names a case that is skipped, in whole or in a subtest, or marked as
+  an expected failure, whatever its outcome.
 
 The new reverse check found that test_a_submodule_is_not_read pins a
 place that is not read with no row; it now pins a row of its own, the
@@ -159,7 +163,10 @@ be changed once they are made, and emit() and the report helpers take
 a field only when its text is what its constructor gives for what the
 field was made from. After the 6th, the checks that a named case
 checks what it reads take only an assertion failure as evidence,
-never an error.
+never an error. After the 7th, the generated section states exactly
+which type of the error a failure of git names, --check reads each
+outcome that a run records, and each scan makes the text of a path 1
+time.
 
 The suite runs through stock unittest.main() again, after the --check
 and --write modes. Every failure line that it composes passes through
@@ -201,7 +208,15 @@ type of its method
 resolution order that OS_ERRORS, OSError and its 15 subclasses in
 builtins, holds, so a subclass of ConnectionError that another module
 defines, with no errno, is named ConnectionError, not by its own name.
-Both fail the scan, and the error categories stay a closed set.
+Both fail the scan, and the error categories stay a closed set. The
+rule keeps main's words, the errno name or type of the error, and the
+generated section, which is part of the rule, states which type that
+is: the first type of the method resolution order of the error that is
+OSError or 1 of its 15 subclasses in builtins, never a type that
+another module defines. So the binding text and the code agree, and
+this is a change of the diagnostic contract from main. A case of each
+reader pins it with 2 subclasses of ConnectionError, 1 of them named
+TimeoutError.
 
 The generated section replaces its route paragraphs with a residual in
 fixed order, in short sentences. The 1st part says what the suite
@@ -228,7 +243,7 @@ a paragraph of its own. The sentence on compressed or encoded content
 keeps main's qualifier, unless that content holds the address as it
 is.
 
-2 new cases guard emit(), and each fails when its change is undone:
+3 new cases guard emit(), and each fails when its change is undone:
 - emit() composes the line of its template and raises TypeError for a
   plain string in place of a field or of the category, for a
   template's text, a subclass of str, an int, a field of another kind,
@@ -248,6 +263,12 @@ is.
   write, such as -0, 01 or a number with more digits than the limit of
   Python lets str() write, and no error name outside the closed set
   that error_category() gives;
+- scan() and tree_report() each make the text of a path 1 time in a
+  call, in path_texts_reused(), not 1 time for each line, and inside
+  it emit() and tree_report() still refuse a path field whose text was
+  set by hand; in a scratch probe, 10,000 hits under 1 path of 1,408
+  characters took 0.366 seconds in both together, against 4.094
+  before;
 - the suite's source is parsed, each name resolved through the imports
   of the scope of its use and builtins, global and nonlocal followed,
   so an alias and a name imported from a module give their full name;
@@ -261,13 +282,15 @@ is.
   sys.modules[__name__], or the body of the main block, whose test
   must be exactly __name__ == "__main__"; and each failure message is
   a string literal or a call of emit() or of a report helper. Each of
-  71 forms of such a place, such as write() after from os import
+  76 forms of such a place, such as write() after from os import
   write, traceback.print_exc(), subprocess.run(['true'], stdout=1,
   stderr=2), a capture target imported from subprocess by name,
   setattr(subprocess, 'PIPE', 1), object.__setattr__(subprocess,
   'PIPE', 1), subprocess.__setattr__('PIPE', 1),
-  sys.__dict__['stderr'], import unittest.runner, an alias bound under
-  global and gzip.open('/dev/stderr', 'wt'), added to the source fails
+  sys.__dict__['stderr'], from sys import __dict__, import
+  unittest.runner, os.eventfd_write(2, 1), sys.remote_exec(), an alias
+  bound under global and gzip.open('/dev/stderr', 'wt'), added to the
+  source fails
   the check on its own line, and an alias imported in 1 function is
   resolved there and nowhere else. A write in a form
   outside that list is residual, as the paragraph on that residual
@@ -313,7 +336,8 @@ record_lines(), OUTPUT_KINDS, OUTPUT_ROUTES and the route case, and 16
 of the 20 planted routes. The suite went from 5,186 lines to 4,402,
 had 4,713 with emit() and its 2 cases, had 5,265 after the 2nd wide
 review round, had 5,490 after the 3rd, had 5,896 after the 4th, had
-6,109 after the 5th, and has 6,234 after the 6th. The earlier design
+6,109 after the 5th, had 6,234 after the 6th, and has 6,452 after the
+7th. The earlier design
 also kept a stray print or
 a chatty child process out of the log, and gave the sha256 of what a
 failed case wrote; the source-level check now covers a stray print,
@@ -329,8 +353,9 @@ sys.modules, __builtins__, an unresolved read of a call of the bare
 name globals, a capture target of subprocess rebound by an assignment,
 a deletion, a call of the bare name setattr or delattr, or a call of an
 attribute __setattr__ or __delattr__, the __dict__, __setattr__, or
-__delattr__ of a module, and a buffered TestResult, so a write added
-to the suite in any of the listed forms
+__delattr__ of a module, as an attribute or as a name imported from
+it, and a buffered TestResult, so a write added to the suite in any of
+the listed forms
 fails it, and the check parses the suite and runs none of what it
 reads. A write in a form outside that list, such as a module reached
 as an attribute of another module, a writer carried as a value in a
@@ -383,10 +408,12 @@ section of the page. Add docs/**/*.md to both path filters of
 .github/squash/319.txt.
 
 Add 2 developer modes, --check and --write, which CI does not run:
---check also names each GeneratedSection case that does not pass, and
---write checks both mirrors and their folders before it writes
-either, refuses a mirror that is a symbolic link and names it, then
-writes them
+--check also names each GeneratedSection case whose outcome is not a
+clean pass, a skipped case and a case marked as an expected failure
+among them, and --write checks both mirrors before it writes either,
+their access and that of their folders through os.access() alone,
+which makes no file and renames none, refuses a mirror that is a
+symbolic link and names it, then writes them
 1 after the other, each to a new file in its folder that is renamed
 over it. So an OSError in a write leaves that mirror as it was, and a
 failed write cannot leave the suite source that --write needs empty
