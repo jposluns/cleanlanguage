@@ -110,7 +110,10 @@ Route every assertion of the suite through 1 helper, verify(), which
 raises Failed with fixed words written in the call, or a report of
 the tree or drift case, and the sha256 of each value compared, and
 name every subtest through named_subtest(). What each assertion
-checks is unchanged.
+checks is unchanged. label() encodes a text with surrogatepass, so a
+text that holds a lone surrogate, such as a path that os.fsdecode()
+gives for a byte that is not valid UTF-8, is named by its digest and
+raises no error.
 
 Decide what a failure prints at the point of output. Run as a script,
 as CI and tools/run_all_checks.sh run it, the suite gives
@@ -136,11 +139,17 @@ descriptor of its own stream, so what a case, a fixture, a child
 process, a finalizer or a warning writes to either descriptor during
 the run is never printed; the record of a failed case that wrote
 output gains only its sha256. An exception that escapes the run, such
-as a KeyboardInterrupt, prints 1 fixed line with the name of its type,
-and the process exits with status 1. Text printed before the run, as
-the suite loads, or after it, at interpreter exit, a case that undoes
-the hold itself, and a run through another runner lie outside this,
-as the generated section states.
+as a KeyboardInterrupt, prints 1 fixed line, with the name of its type
+where builtins holds that type, and the process exits with status 1.
+The generated section lists each route that lies outside this, found
+by following each way that a byte can reach the output or the
+terminal: text written before the hold or after it, or left in a
+buffer that is flushed after it; a descriptor, a stream or a process
+that holds the output from before the hold, the copies that the
+runner keeps among them; a file opened by name, such as /dev/tty; a
+case that undoes the hold or changes what the runner prints; and a
+run that does not go through the runner, such as python3 -m unittest,
+--check or --write.
 
 Add the RedRunOutput cases. Each of the first 15 runs 1 case of
 PlantedFailure, which the default run leaves out, by its name in a
@@ -155,10 +164,14 @@ producer returned, words that are no literal, output that a failing
 case writes to sys.stdout and sys.stderr, a write to file descriptor
 1, a write to file descriptor 2, a child process that writes to both,
 a print to sys.__stdout__ and sys.__stderr__, an address given to
-verify() as adjacent string literals, and a KeyboardInterrupt. The
-16th case checks in process that a literal whose decoded text gives a
-candidate or is not printable ASCII is not printed as it is. The 17th
-pins the run line of the suite in the workflow and in
+verify() as adjacent string literals, and a KeyboardInterrupt. Each of
+the 5 whose planted case writes output also requires the line with
+the sha256 of exactly what it wrote, and each of the other 10 requires
+that no such line is printed. The 16th case checks in process that a
+literal whose decoded text gives a candidate, is not printable ASCII
+or holds a lone surrogate is not printed as it is, and that label()
+and named_subtest() name a text with a lone surrogate by its digest.
+The 17th pins the run line of the suite in the workflow and in
 tools/run_all_checks.sh.
 
 Run each table-driven case a 2nd time with candidates() giving the
@@ -182,6 +195,8 @@ section of the page. Add docs/**/*.md to both path filters of
 Add 2 developer modes, --check and --write, which CI does not run:
 --check also names each GeneratedSection case that does not pass, and
 --write checks both mirrors before it writes either, then writes them
-1 after the other. The suite keeps its run line, so
+1 after the other; an OSError in a write can leave that mirror empty
+or cut short while the other is still written, as the generated
+section states. The suite keeps its run line, so
 tools/run_all_checks.sh and its pinned sha256 do not change, and that
 run line now runs RedactingRunner.

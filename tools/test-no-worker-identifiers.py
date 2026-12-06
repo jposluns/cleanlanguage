@@ -114,14 +114,33 @@ that output. An exception that escapes the run, such as a KeyboardInterrupt, whi
 does not catch, prints 1 fixed line, with the name of its type where builtins holds that type,
 and makes the process exit with status 1. Each subtest is named through named_subtest(), which
 names a text as label() gives it, but the runner prints a text parameter only as its sha256.
-What this does not cover: text printed before run() holds the descriptors, while the suite
-loads, such as a traceback of an error at import; text printed after run() points them back,
-such as a finalizer or a warning at interpreter exit; a case that undoes the hold itself, by
-pointing descriptor 1 or 2 elsewhere, or by writing to the stream that the runner prints through
-or to a copy of descriptor 1 or 2 that the runner keeps; and a run through another runner, such
-as python3 -m unittest or an in-process unittest.TestResult, which prints or holds tracebacks
-and messages as unittest does. A crash of the interpreter during the run prints none of what the
-run wrote, since the held file goes with the process.
+What this does not cover, found by following each way that a byte can reach the output that
+descriptors 1 and 2 name, or the terminal, other than through those 2 descriptors while run()
+holds them: by time, before the hold and after it; during the hold, by what a byte is written
+to, another descriptor or stream open on that output, a file opened by name, another process,
+or the runner's own printing; and by runs that do not go through run(). Text written before
+run() holds the descriptors, as the interpreter starts, while the suite loads, or while
+unittest.main() reads its arguments and loads the cases, such as a traceback of an error at
+import or a usage message. Text written after run() points them back, by any code, such as a
+thread that a case started, a finalizer, a function that atexit runs, or a warning at
+interpreter exit, and text that a case left in a buffer that run() does not flush, such as a
+stream that the case opened on descriptor 1 or 2 or the output buffer of the C library, which
+reaches the output when it is flushed after that. A case that writes to the output other than
+through descriptors 1 and 2, itself or through a child process that it starts: through a
+descriptor or a stream open on that output from before the hold, such as 1 that code opened at
+import, 1 inherited from the process that started the suite, descriptor 0 where it is open for
+writing on the terminal, the copies of descriptors 1 and 2 that the runner keeps, or the stream
+that the runner prints through, or through a file that it opens by name, such as /dev/tty or a
+path under /proc that names a descriptor of another process. A process that holds that output
+from before the hold, such as a child process that code started at import, which writes to it
+whenever it writes. A case that undoes the hold, by pointing descriptor 1 or 2 elsewhere, or
+that changes what the runner prints, by changing RedactingRunner, RedactedResult, or what
+record_lines() reads, such as PRODUCED or VERIFY_WORDS. And a run that does not go through
+run(): through another runner, such as python3 -m unittest or an in-process
+unittest.TestResult, which prints or holds tracebacks and messages as unittest does, or with
+--check or --write, where what a case of GeneratedSection that --check runs writes, and a
+traceback of an error, are printed as Python prints them. A crash of the interpreter during the
+run prints none of what the run wrote, since the held file goes with the process.
 
 It fails closed: a git ls-files that fails, that cannot be started, or that lists no path, a git
 cat-file that fails or that cannot be started, a reply of either that scan() cannot read, and a
@@ -239,7 +258,7 @@ comment, lies outside the input of the scan, so no case pins it, and tools/check
 carries no identifier pattern today. The digest of a hit or of a path name lets a reader who
 already holds a guess of the address confirm the guess; it does not reveal the address. The
 suite holds a path name back only from its own output, and the scan cannot keep a name out of
-the output of git or any other tool. Run as a script, as CI and tools/run_all_checks.sh run it,
+the output of Git or any other tool. Run as a script, as CI and tools/run_all_checks.sh run it,
 the suite prints each failed case or subtest through its own runner, which prints only the name
 of the case, a parameter of a subtest that is an integer, a truth value, or None, the category
 of the failure, and, for a failure of verify(), its words where they are a literal of the source
@@ -253,16 +272,32 @@ printed, and the record of a failed case that wrote output holds only the digest
 An exception that escapes the run, such as a KeyboardInterrupt, prints 1 fixed line, with the
 name of its type where that type is a builtin of Python, and the suite exits with status 1. So a
 temporary folder path or a checkout path reaches the CI log through no failure. Only these
-routes lie outside it: text printed before the runner holds the descriptors, while the suite
-loads, such as a traceback of an error at import; text printed after the runner points them
-back, such as a finalizer or a warning at interpreter exit; a case that undoes the hold itself,
-by pointing descriptor 1 or 2 elsewhere, or by writing to the stream that the runner prints
-through or to a copy of descriptor 1 or 2 that the runner keeps; and a run through another
-runner, such as python3 -m unittest. There a traceback or a message can hold a checkout path or
-a temporary folder path, and an address that such a path holds. A crash of the interpreter while
-the descriptors are held prints none of what the run wrote, since the held file goes with the
-process. A label that leaked into the history of an older pull request and was removed later is
-held for the maintainer and is out of scope for the rule's enforcement.
+routes lie outside it, each a way that a byte can reach the output that descriptors 1 and 2
+name, or the terminal, other than through those 2 descriptors while they are held: text written
+before the runner holds the descriptors, as the interpreter starts, while the suite loads, or
+while unittest reads its arguments and loads the cases, such as a traceback of an error at
+import or a usage message; text written after the runner points them back, by any code, such as
+a thread that a case started, a finalizer, a function run at exit, or a warning at interpreter
+exit, and text that a case left in a buffer that the runner does not flush, such as a stream
+that the case opened on descriptor 1 or 2 or the output buffer of the C library, which reaches
+the output when it is flushed after that; a case that writes to the output other than through
+descriptors 1 and 2, itself or through a child process that it starts: through a descriptor or a
+stream open on that output from before the hold, such as 1 that code opened at import, 1
+inherited from the process that started the suite, descriptor 0 where it is open for writing on
+the terminal, the copies of descriptors 1 and 2 that the runner keeps, or the stream that the
+runner prints through, or through a file that it opens by name, such as /dev/tty or a path under
+/proc that names a descriptor of another process; a process that holds that output from before
+the hold, such as a child process that code started at import, which writes to it whenever it
+writes; a case that undoes the hold, by pointing descriptor 1 or 2 elsewhere, or that changes
+what the runner prints, by changing the runner, its result, or what record_lines() reads, such
+as PRODUCED; and a run that does not go through the runner: through another runner, such as
+python3 -m unittest, or with --check or --write, where what a case of GeneratedSection that
+--check runs writes, and a traceback of an error, are printed as Python prints them. There a
+traceback or a message can hold a checkout path or a temporary folder path, and an address that
+such a path holds. A crash of the interpreter while the descriptors are held prints none of what
+the run wrote, since the held file goes with the process. A label that leaked into the history
+of an older pull request and was removed later is held for the maintainer and is out of scope
+for the rule's enforcement.
 
 Accepted false failures, each pinned by the case or cases named in brackets after it:
 
@@ -292,8 +327,12 @@ only each file with digests or the category of its error, when either differs or
 Run with --check, the suite reports each such file in the same way, and names each case of
 GeneratedSection that does not hold; run with --write, it reads both, checks that each can be
 read and written and holds 1 start marker before 1 end marker, and only then writes the section
-into each, 1 after the other. A mirror whose write goes wrong after the other mirror was written
-leaves the 2 apart, and the suite names that mirror by its path and the category of its error.
+into each that does not hold it already, 1 after the other, the suite source first. Each write
+replaces the whole file, and an OSError in a write does not stop the next: it can leave its
+mirror empty or holding only part of its text, the other mirror is written all the same, before
+or after it, so the 2 are left apart, and the suite names the mirror whose write went wrong by
+its path and the category of its error. Any other exception in a write, such as a
+KeyboardInterrupt, stops --write where it is raised, with a traceback.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->
 """
@@ -1101,7 +1140,7 @@ RULE_MAIN_CHARACTERS = 11579
 # pin was last reviewed. A change of the tables, of claims(), or of render() that changes what the
 # section states, a row or a sentence removed or added among them, fails the rule case until this
 # pin changes with it, so each change of the binding text is an edit of this line.
-SECTION_SHA256 = "06d6be8b2cebd8553a6f30b1494d2722b1ea3e95782509c77f0a858aea261035"
+SECTION_SHA256 = "c0337c24d66fac695fae9b2f4f4a0865142325dadc26f15ed4d7584d6f8738f3"
 # The sentence that replaces main's lines 75 to 143, read with each run of whitespace as 1 space;
 # its link is relative to the folder of the rule.
 RULE_POINTER = ("The generated section of [`" + PAGE + "`](../../../" + PAGE + "), from its start"
@@ -1196,8 +1235,11 @@ def label(text, _candidates=candidates):
     so a row of a table, a clause, or the name of a case that holds an address, or a control
     character, reaches no output, as a path name that holds a hit is named only by its digest.
     It reads through the real candidates(), never through a wrapper that a recorder installs.
+    A lone surrogate, such as os.fsdecode() gives for a byte that is not valid UTF-8, or such as
+    a literal of the source can write as an escape, is encoded as surrogatepass encodes it, so
+    such a text is named by its digest and raises no error, and no 2 texts share 1 encoding.
     """
-    data = text.encode("utf-8")
+    data = text.encode("utf-8", "surrogatepass")
     if text.isascii() and text.isprintable() and not _candidates(data):
         return text
     return "sha256 " + digest(data)
@@ -1729,7 +1771,7 @@ def render():
                   " and tools/check-pr-text.py carries no identifier pattern today. The digest of a hit"
                   " or of a path name lets a reader who already holds a guess of the address confirm"
                   " the guess; it does not reveal the address. The suite holds a path name back only"
-                  " from its own output, and the scan cannot keep a name out of the output of git or"
+                  " from its own output, and the scan cannot keep a name out of the output of Git or"
                   " any other tool. Run as a script, as CI and tools/run_all_checks.sh run it, the"
                   " suite prints each failed case or subtest through its own runner, which prints only"
                   " the name of the case, a parameter of a subtest that is an integer, a truth value, or"
@@ -1746,14 +1788,32 @@ def render():
                   " KeyboardInterrupt, prints 1 fixed line, with the name of its type where that type"
                   " is a builtin of Python, and the suite exits with status 1. So a temporary folder"
                   " path or a checkout path reaches the CI log through no failure. Only these routes"
-                  " lie outside it: text printed before the runner holds the descriptors, while the"
-                  " suite loads, such as a traceback of an error at import; text printed after the"
-                  " runner points them back, such as a finalizer or a warning at interpreter exit; a"
-                  " case that undoes the hold itself, by pointing descriptor 1 or 2 elsewhere, or by"
-                  " writing to the stream that the runner prints through or to a copy of descriptor 1"
-                  " or 2 that the runner keeps; and a run through another runner, such as python3 -m"
-                  " unittest. There a traceback or a message can hold a checkout path or a temporary"
-                  " folder path, and an address that such a path holds. A crash of the interpreter"
+                  " lie outside it, each a way that a byte can reach the output that descriptors 1 and 2"
+                  " name, or the terminal, other than through those 2 descriptors while they are held:"
+                  " text written before the runner holds the descriptors, as the interpreter starts,"
+                  " while the suite loads, or while unittest reads its arguments and loads the cases,"
+                  " such as a traceback of an error at import or a usage message; text written after"
+                  " the runner points them back, by any code, such as a thread that a case started, a"
+                  " finalizer, a function run at exit, or a warning at interpreter exit, and text that"
+                  " a case left in a buffer that the runner does not flush, such as a stream that the"
+                  " case opened on descriptor 1 or 2 or the output buffer of the C library, which"
+                  " reaches the output when it is flushed after that; a case that writes to the output"
+                  " other than through descriptors 1 and 2, itself or through a child process that it"
+                  " starts: through a descriptor or a stream open on that output from before the hold,"
+                  " such as 1 that code opened at import, 1 inherited from the process that started"
+                  " the suite, descriptor 0 where it is open for writing on the terminal, the copies of"
+                  " descriptors 1 and 2 that the runner keeps, or the stream that the runner prints"
+                  " through, or through a file that it opens by name, such as /dev/tty or a path under"
+                  " /proc that names a descriptor of another process; a process that holds that output"
+                  " from before the hold, such as a child process that code started at import, which"
+                  " writes to it whenever it writes; a case that undoes the hold, by pointing"
+                  " descriptor 1 or 2 elsewhere, or that changes what the runner prints, by changing"
+                  " the runner, its result, or what record_lines() reads, such as PRODUCED; and a run"
+                  " that does not go through the runner: through another runner, such as python3 -m"
+                  " unittest, or with --check or --write, where what a case of GeneratedSection that"
+                  " --check runs writes, and a traceback of an error, are printed as Python prints"
+                  " them. There a traceback or a message can hold a checkout path or a temporary folder"
+                  " path, and an address that such a path holds. A crash of the interpreter"
                   " while the descriptors are held prints none of what the run wrote, since the held"
                   " file goes with the process. A label that leaked into the history of an older pull"
                   " request and was removed later is held for the maintainer and is out of scope for"
@@ -1767,9 +1827,13 @@ def render():
                   " reports each such file in the same way, and names each case of GeneratedSection"
                   " that does not hold; run with --write, it reads both, checks that each can be read"
                   " and written and holds 1 start marker before 1 end marker, and only then writes the"
-                  " section into each, 1 after the other. A mirror whose write goes wrong after the"
-                  " other mirror was written leaves the 2 apart, and the suite names that mirror by its"
-                  " path and the category of its error."),
+                  " section into each that does not hold it already, 1 after the other, the suite"
+                  " source first. Each write replaces the whole file, and an OSError in a write does"
+                  " not stop the next: it can leave its mirror empty or holding only part of its text,"
+                  " the other mirror is written all the same, before or after it, so the 2 are left"
+                  " apart, and the suite names the mirror whose write went wrong by its path and the"
+                  " category of its error. Any other exception in a write, such as a"
+                  " KeyboardInterrupt, stops --write where it is raised, with a traceback."),
         GENERATED_END,
     )
     return "\n\n".join(blocks)
@@ -1866,8 +1930,12 @@ def write_sections(root):
     Every mirror is read, and its section found, before any is written. When a mirror cannot be
     read, cannot be written, or holds no single pair of markers, no mirror is written, and 1 line
     names each such mirror by its repository-relative path, with the category of its error or a
-    fixed phrase, never its text; else the lines are empty. A write that fails after an earlier
-    write has gone through is reported the same way, by path and category.
+    fixed phrase, never its text; else the lines are empty. Then each mirror whose section is not
+    render() is written, in the order of MIRRORS, by Path.write_bytes(), which replaces the whole
+    file. An OSError in a write does not stop the next write: it can leave that mirror empty or
+    holding only part of its text, and the other mirror is written all the same, before or after
+    it; 1 line names that mirror by its path and the category of its error. Any other exception
+    is not caught.
     """
     want = render().encode("ascii")
     lines = []
@@ -4309,14 +4377,23 @@ class RedRunOutput(unittest.TestCase):
     the token too. The child must exit 1 and name the planted case after its category, FAIL or
     ERROR, or, for an exception that escapes the run, print the 1 line of RedactingRunner for it,
     and neither its standard output nor its standard error may hold the token, or the words of
-    the planted case where it gives verify() an address as adjacent literals. So a revert of
-    RedactingRunner in the __main__ block, of the hold of file descriptors 1 and 2, or of the path
-    of RedactedResult that the route takes, fails the case. The other cases pin which literals
-    record_lines() prints as they are, and that CI and tools/run_all_checks.sh run this suite as
-    that script.
+    the planted case where it gives verify() an address as adjacent literals. A planted case that
+    writes output must have its record print the line HELD_OUTPUT with the sha256 of exactly what
+    it wrote, and any other must print no such line. So a revert of RedactingRunner in the
+    __main__ block, of the hold of file descriptors 1 and 2, of the line that states the digest of
+    held output, or of the path of RedactedResult that the route takes, fails the case. The other
+    cases pin which literals record_lines() prints as they are, and that CI and
+    tools/run_all_checks.sh run this suite as that script.
     """
 
-    def check_planted_run(self, name, category, named=None, held=()):
+    def check_planted_run(self, name, category, named=None, held=(), wrote=0):
+        """Run the planted case name as CI runs the suite, and check what the child prints.
+
+        wrote is the number of times that the case writes its planted text and a line feed: when
+        it is 1 or more, the output must hold the line HELD_OUTPUT with the sha256 of that text
+        repeated so many times, so the record of the case states the digest of what it wrote; when
+        it is 0, the output must hold no such line.
+        """
         token = secrets.token_hex(16)
         with tempfile.TemporaryDirectory(prefix="planted-" + token + "-") as folder:
             text = str(Path(folder) / caught("planted-" + token, PLACEHOLDER_DOMAIN))
@@ -4333,6 +4410,13 @@ class RedRunOutput(unittest.TestCase):
         named = named if named is not None else category + ": __main__.PlantedFailure." + name
         verify(self, named.encode("ascii") in output,
                "the output does not name the planted case after its category")
+        if wrote:
+            line = HELD_OUTPUT + hashlib.sha256(((text + "\n") * wrote).encode("utf-8")).hexdigest()
+            verify(self, line.encode("ascii") in output.split(b"\n"),
+                   "the output does not hold the digest of what the planted case wrote")
+        else:
+            verify(self, not (HELD_OUTPUT.encode("ascii") in output),
+                   "the output holds a digest of output that the planted case does not write")
 
     def test_an_assert_statement_prints_no_planted_text(self):
         self.check_planted_run("test_an_assert_statement", "FAIL")
@@ -4359,19 +4443,19 @@ class RedRunOutput(unittest.TestCase):
         self.check_planted_run("test_words_that_are_no_literal", "FAIL")
 
     def test_output_that_a_failing_case_writes_prints_no_planted_text(self):
-        self.check_planted_run("test_output_that_a_failing_case_writes", "FAIL")
+        self.check_planted_run("test_output_that_a_failing_case_writes", "FAIL", wrote=2)
 
     def test_a_write_to_file_descriptor_1_prints_no_planted_text(self):
-        self.check_planted_run("test_a_write_to_file_descriptor_1", "FAIL")
+        self.check_planted_run("test_a_write_to_file_descriptor_1", "FAIL", wrote=1)
 
     def test_a_write_to_file_descriptor_2_prints_no_planted_text(self):
-        self.check_planted_run("test_a_write_to_file_descriptor_2", "FAIL")
+        self.check_planted_run("test_a_write_to_file_descriptor_2", "FAIL", wrote=1)
 
     def test_output_of_a_child_process_prints_no_planted_text(self):
-        self.check_planted_run("test_output_of_a_child_process", "FAIL")
+        self.check_planted_run("test_output_of_a_child_process", "FAIL", wrote=2)
 
     def test_a_print_to_the_streams_that_python_started_with_prints_no_planted_text(self):
-        self.check_planted_run("test_a_print_to_the_streams_that_python_started_with", "FAIL")
+        self.check_planted_run("test_a_print_to_the_streams_that_python_started_with", "FAIL", wrote=2)
 
     def test_words_assembled_from_adjacent_literals_print_no_planted_text(self):
         self.check_planted_run("test_words_assembled_from_adjacent_literals", "FAIL",
@@ -4384,17 +4468,25 @@ class RedRunOutput(unittest.TestCase):
     def test_a_literal_that_gives_a_candidate_or_is_not_printable_ascii_is_no_printed_word(self):
         """literal_words() keeps a literal of verify() only when its decoded text is printable ASCII
         and gives no candidate, so adjacent literals or an escape that assemble an address, and a
-        literal that holds a control character, are printed only as their sha256."""
+        literal that holds a control character, are printed only as their sha256. A literal that
+        writes a lone surrogate as an escape is left out with no error, and label() and
+        named_subtest() name a text that holds a lone surrogate, as os.fsdecode() gives for a byte
+        that is not valid UTF-8, by the digest of its surrogatepass encoding."""
         source = "\n".join((
             "verify(self, False, 'plain words')",
             "verify(self, False, 'planted' '" + "@" + "' 'adjacent-literals.zz')",
             "verify(self, False, 'planted\\x40adjacent-literals.zz')",
             "verify(self, False, 'a tab\\there')",
             "verify(self, False, 'a letter \\xe9')",
+            "verify(self, False, 'a lone surrogate \\ud800')",
             "verify(self, False, words)",
             ""))
         verify(self, not candidates(source.encode("utf-8")), "the source of the case gives a candidate")
         verify(self, literal_words(source) == frozenset({"plain words"}), "the 2 values differ")
+        raw = os.fsdecode(b"raw\xff.txt")
+        verify(self, label(raw) == "sha256 " + sha256_prefix(raw.encode("utf-8", "surrogatepass")),
+               "label() does not name a text with a lone surrogate by its digest", raw)
+        verify(self, named_subtest(self, row=raw) is not None, "named_subtest() gives no subtest")
         verify(self, literal_words("verify(") == frozenset(), "the value is not empty")
         verify(self, "the planted case writes its text and fails" in verify_words(), "the value is not held")
 
@@ -4579,10 +4671,12 @@ def main(argv):
     included, so a table or a claim whose kind the scan does not give, and a module docstring
     that Python loads without the section, fail it as the drift does. --write checks that
     each mirror can be read and written and holds 1 pair of markers, and only then writes
-    render() into each, 1 after the other; else it writes none and prints 1 line for each mirror
-    that it cannot use, naming its path and the category of its error or a fixed phrase. A write
-    that goes wrong after the other mirror was written leaves the 2 apart, and is named the same
-    way.
+    render() into each that does not hold it already, 1 after the other; else it writes none and
+    prints 1 line for each mirror that it cannot use, naming its path and the category of its
+    error or a fixed phrase. Each write replaces the whole file, and an OSError in a write does
+    not stop the next: it can leave its mirror empty or holding only part of its text, the other
+    mirror is written all the same, before or after it, and the mirror is named the same way.
+    Any other exception in a write stops --write with a traceback.
     """
     if argv == ["--check"]:
         lines = drift(ROOT) + failing_cases()

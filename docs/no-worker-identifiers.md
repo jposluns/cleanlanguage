@@ -96,7 +96,7 @@ comment, lies outside the input of the scan, so no case pins it, and tools/check
 carries no identifier pattern today. The digest of a hit or of a path name lets a reader who
 already holds a guess of the address confirm the guess; it does not reveal the address. The
 suite holds a path name back only from its own output, and the scan cannot keep a name out of
-the output of git or any other tool. Run as a script, as CI and tools/run_all_checks.sh run it,
+the output of Git or any other tool. Run as a script, as CI and tools/run_all_checks.sh run it,
 the suite prints each failed case or subtest through its own runner, which prints only the name
 of the case, a parameter of a subtest that is an integer, a truth value, or None, the category
 of the failure, and, for a failure of verify(), its words where they are a literal of the source
@@ -110,16 +110,32 @@ printed, and the record of a failed case that wrote output holds only the digest
 An exception that escapes the run, such as a KeyboardInterrupt, prints 1 fixed line, with the
 name of its type where that type is a builtin of Python, and the suite exits with status 1. So a
 temporary folder path or a checkout path reaches the CI log through no failure. Only these
-routes lie outside it: text printed before the runner holds the descriptors, while the suite
-loads, such as a traceback of an error at import; text printed after the runner points them
-back, such as a finalizer or a warning at interpreter exit; a case that undoes the hold itself,
-by pointing descriptor 1 or 2 elsewhere, or by writing to the stream that the runner prints
-through or to a copy of descriptor 1 or 2 that the runner keeps; and a run through another
-runner, such as python3 -m unittest. There a traceback or a message can hold a checkout path or
-a temporary folder path, and an address that such a path holds. A crash of the interpreter while
-the descriptors are held prints none of what the run wrote, since the held file goes with the
-process. A label that leaked into the history of an older pull request and was removed later is
-held for the maintainer and is out of scope for the rule's enforcement.
+routes lie outside it, each a way that a byte can reach the output that descriptors 1 and 2
+name, or the terminal, other than through those 2 descriptors while they are held: text written
+before the runner holds the descriptors, as the interpreter starts, while the suite loads, or
+while unittest reads its arguments and loads the cases, such as a traceback of an error at
+import or a usage message; text written after the runner points them back, by any code, such as
+a thread that a case started, a finalizer, a function run at exit, or a warning at interpreter
+exit, and text that a case left in a buffer that the runner does not flush, such as a stream
+that the case opened on descriptor 1 or 2 or the output buffer of the C library, which reaches
+the output when it is flushed after that; a case that writes to the output other than through
+descriptors 1 and 2, itself or through a child process that it starts: through a descriptor or a
+stream open on that output from before the hold, such as 1 that code opened at import, 1
+inherited from the process that started the suite, descriptor 0 where it is open for writing on
+the terminal, the copies of descriptors 1 and 2 that the runner keeps, or the stream that the
+runner prints through, or through a file that it opens by name, such as /dev/tty or a path under
+/proc that names a descriptor of another process; a process that holds that output from before
+the hold, such as a child process that code started at import, which writes to it whenever it
+writes; a case that undoes the hold, by pointing descriptor 1 or 2 elsewhere, or that changes
+what the runner prints, by changing the runner, its result, or what record_lines() reads, such
+as PRODUCED; and a run that does not go through the runner: through another runner, such as
+python3 -m unittest, or with --check or --write, where what a case of GeneratedSection that
+--check runs writes, and a traceback of an error, are printed as Python prints them. There a
+traceback or a message can hold a checkout path or a temporary folder path, and an address that
+such a path holds. A crash of the interpreter while the descriptors are held prints none of what
+the run wrote, since the held file goes with the process. A label that leaked into the history
+of an older pull request and was removed later is held for the maintainer and is out of scope
+for the rule's enforcement.
 
 Accepted false failures, each pinned by the case or cases named in brackets after it:
 
@@ -149,7 +165,11 @@ only each file with digests or the category of its error, when either differs or
 Run with --check, the suite reports each such file in the same way, and names each case of
 GeneratedSection that does not hold; run with --write, it reads both, checks that each can be
 read and written and holds 1 start marker before 1 end marker, and only then writes the section
-into each, 1 after the other. A mirror whose write goes wrong after the other mirror was written
-leaves the 2 apart, and the suite names that mirror by its path and the category of its error.
+into each that does not hold it already, 1 after the other, the suite source first. Each write
+replaces the whole file, and an OSError in a write does not stop the next: it can leave its
+mirror empty or holding only part of its text, the other mirror is written all the same, before
+or after it, so the 2 are left apart, and the suite names the mirror whose write went wrong by
+its path and the category of its error. Any other exception in a write, such as a
+KeyboardInterrupt, stops --write where it is raised, with a traceback.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->
