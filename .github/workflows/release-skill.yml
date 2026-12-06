@@ -525,10 +525,32 @@ jobs:
           # no text a reader would see (white space of any kind, HTML comments
           # and markup alone), before this run pushes or moves a tag or
           # creates a release.
+          #
+          # The recovery it prints works from the state this run read. The
+          # commit this run built has no usable notes, so a re-run of this
+          # run, which builds the same commit, is refused the same way: the
+          # fix is a new commit on main, released under the same tag. When
+          # the tag is already on origin (a tag push started this run, or an
+          # earlier run pushed it), a dispatch from main without the force
+          # input refuses to move it and a plain push of it is rejected, so
+          # the recovery first deletes it or moves it with the force input.
+          notes_recovery() {
+            echo "A re-run of this run builds the same commit ${built_commit} and is refused the same way. To recover, first land a commit on main that adds the high-level notes for version ${VERSION} as ${notes}." >&2
+            if [ "${RELEASE_DATED}" = "1" ]; then
+              echo "If you will publish on a UTC day other than ${RELEASE_DATE}, re-stamp the Released line (and the renderings) for that day in the same commit." >&2
+            fi
+            if [ -z "${remote_tag_sha}" ]; then
+              echo "The tag ${RELEASE_TAG} is not on origin, so then dispatch this workflow from main with tag ${RELEASE_TAG}, or push ${RELEASE_TAG} at the new commit (git tag -f ${RELEASE_TAG} <commit>, then git push origin refs/tags/${RELEASE_TAG})." >&2
+            else
+              echo "The tag ${RELEASE_TAG} is on origin at ${remote_tag_sha}, so then do one of these:" >&2
+              echo "  - delete the remote tag (git push origin --delete refs/tags/${RELEASE_TAG}) and release again, either by pushing ${RELEASE_TAG} at the new commit (git tag -f ${RELEASE_TAG} <commit>, then git push origin refs/tags/${RELEASE_TAG}) or by dispatching this workflow from main with tag ${RELEASE_TAG};" >&2
+              echo "  - or dispatch this workflow from main with tag ${RELEASE_TAG} and the force input; with no published release, force only moves the unpublished tag to the new commit, and without it that dispatch refuses to move the tag." >&2
+            fi
+          }
           notes="release-notes/${VERSION}.md"
           if ! python3 -I tools/release-notes-text.py "${notes}"; then
             echo "Refusing to publish ${RELEASE_TAG}: the release notes file ${notes} is missing, is not a regular file, or has no text a reader would see (see the reason above). No release was created." >&2
-            echo "To recover, land a commit on main that adds the high-level notes for version ${VERSION} as ${notes}. The tag ${RELEASE_TAG} may already be on origin: a tag push started this run, or an earlier run pushed it. If it is not, release again. If it is, delete the remote tag (git push origin --delete refs/tags/${RELEASE_TAG}) and release again, or dispatch this workflow from main with tag ${RELEASE_TAG} and the force input, which with no published release only moves the unpublished tag to the new commit." >&2
+            notes_recovery
             exit 1
           fi
           if [ "${release_exists}" -eq 0 ] && [ "${RELEASE_DATED}" = "1" ]; then

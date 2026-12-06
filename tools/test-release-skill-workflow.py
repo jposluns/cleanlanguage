@@ -86,10 +86,19 @@ not UTF-8 or has no text a reader would see. NotesStepTest pins that refusal
 for each form in NOTES_REFUSED, checking each run before the next one starts;
 a witness case shows that every form passes the step once the check is
 replaced by a no-op, and another shows that a change of state in one form
-that is not the last is seen. ChainedRunTest shows that a dispatch at the tag
-of a published release verifies it with no notes file, and NotesTextTest pins
-the checker on its own. Residual: the checker reads whether a reader sees a
-word, not what the text says; its content is reviewed with the version bump.
+that is not the last is seen. The refusal ends with the recovery lines of
+notes_recovery for the state the run read: the tag not on origin, on origin
+at the built commit after a tag push, or on origin at another commit; a case
+shows that each way they name publishes a new commit from the state a
+refused tag push leaves, and that a dispatch from main without the force
+input does not. NotesVersionTest runs the publish step at SECOND_VERSION, so
+a notes path written out for the fixture version 1.0.15 fails there.
+ChainedRunTest shows that a dispatch at the tag of a published release
+verifies it with no notes file, and NotesTextTest pins the checker on its
+own. tools/check-portable-text-sync.sh runs the same checker on the notes of
+the SKILL.md version on every pull request and push to main. Residual: the
+checker reads whether a reader sees a word, not what the text says; its
+content is reviewed with the version bump.
 
 They run offline: nothing reaches GitHub or any network.
 """
@@ -194,18 +203,53 @@ OTHER_COMMIT = "d" * 40
 # The release notes of the fixture release, kept as release-notes/1.0.15.md
 # in the working directory of every step run.
 NOTES_TEXT = "- Updated the skill.\n"
-# The refusal line of the publish step for a release notes file that the
-# release notes checker refuses, with the fixture version and tag.
-NOTES_REFUSAL = ("Refusing to publish v1.0.15: the release notes file release-notes/1.0.15.md is missing, is not"
-                 " a regular file, or has no text a reader would see (see the reason above). No release was"
-                 " created.")
-# The recovery line that follows it.
-NOTES_RECOVERY = ("To recover, land a commit on main that adds the high-level notes for version 1.0.15 as"
-                  " release-notes/1.0.15.md. The tag v1.0.15 may already be on origin: a tag push started this"
-                  " run, or an earlier run pushed it. If it is not, release again. If it is, delete the remote"
-                  " tag (git push origin --delete refs/tags/v1.0.15) and release again, or dispatch this"
-                  " workflow from main with tag v1.0.15 and the force input, which with no published release"
-                  " only moves the unpublished tag to the new commit.")
+# A second release version, which NotesVersionTest runs the publish step at,
+# so a notes path written out for the fixture version 1.0.15 in place of the
+# version of the run fails there.
+SECOND_VERSION = "2.3.7"
+
+
+def notes_refusal(version: str) -> str:
+    """The refusal line of the publish step for a release notes file that the
+    release notes checker refuses, at version and its tag."""
+    return (f"Refusing to publish v{version}: the release notes file release-notes/{version}.md is missing, is"
+            " not a regular file, or has no text a reader would see (see the reason above). No release was"
+            " created.")
+
+
+# The refusal line at the fixture version.
+NOTES_REFUSAL = notes_refusal("1.0.15")
+
+
+def notes_recovery(version: str, remote_tag: str = "", released: str = "2026-11-15") -> list[str]:
+    """The recovery lines that follow the refusal line, in order, for a run at
+    version that built COMMIT, with the tag on origin at remote_tag (empty
+    when it is not on origin) and the Released date released (empty for an
+    undated release). Each way it names works from that state: a re-run of
+    the refused run builds the same commit, so each way releases a new commit
+    on main under the same tag, and a tag that is on origin is first deleted
+    or moved with the force input."""
+    tag, notes = f"v{version}", f"release-notes/{version}.md"
+    lines = [f"A re-run of this run builds the same commit {COMMIT} and is refused the same way. To recover,"
+             f" first land a commit on main that adds the high-level notes for version {version} as {notes}."]
+    if released:
+        lines.append(f"If you will publish on a UTC day other than {released}, re-stamp the Released line (and"
+                     " the renderings) for that day in the same commit.")
+    if not remote_tag:
+        lines.append(f"The tag {tag} is not on origin, so then dispatch this workflow from main with tag {tag},"
+                     f" or push {tag} at the new commit (git tag -f {tag} <commit>, then git push origin"
+                     f" refs/tags/{tag}).")
+    else:
+        lines += [f"The tag {tag} is on origin at {remote_tag}, so then do one of these:",
+                  f"  - delete the remote tag (git push origin --delete refs/tags/{tag}) and release again,"
+                  f" either by pushing {tag} at the new commit (git tag -f {tag} <commit>, then git push origin"
+                  f" refs/tags/{tag}) or by dispatching this workflow from main with tag {tag};",
+                  f"  - or dispatch this workflow from main with tag {tag} and the force input; with no"
+                  " published release, force only moves the unpublished tag to the new commit, and without it"
+                  " that dispatch refuses to move the tag."]
+    return lines
+
+
 # The prefix of every reason the release notes checker prints.
 NOTES_REASON = "release-notes-text: "
 
@@ -2114,12 +2158,7 @@ NOTES_CHECK = (
     "echo \"Refusing to publish ${RELEASE_TAG}: the release notes file ${notes} is missing, is not a regular"
     " file, or has no text a reader would see (see the reason above). No release was created.\" >"
     + chr(38) + "2",
-    "echo \"To recover, land a commit on main that adds the high-level notes for version ${VERSION} as"
-    " ${notes}. The tag ${RELEASE_TAG} may already be on origin: a tag push started this run, or an earlier"
-    " run pushed it. If it is not, release again. If it is, delete the remote tag (git push origin --delete"
-    " refs/tags/${RELEASE_TAG}) and release again, or dispatch this workflow from main with tag"
-    " ${RELEASE_TAG} and the force input, which with no published release only moves the unpublished tag to"
-    " the new commit.\" >" + chr(38) + "2",
+    "notes_recovery",
     "exit 1",
     "fi",
 )
@@ -3115,15 +3154,20 @@ class NotesStepTest(WorkflowStepTest):
             code, out, err = self.run_step(PUBLISH, script_text)
             yield form, code, out, err
 
-    def refusal_problems(self, code, err):
+    def refusal_problems(self, code, err, version="1.0.15", remote_tag="", released="2026-11-15"):
         """What the run just made did wrong for a refused notes file, as a
-        list of texts, empty when it refused as it should."""
+        list of texts, empty when it refused as it should: the error output
+        must hold a reason of the checker and end with the refusal line and
+        exactly the recovery lines of notes_recovery for the state of the run."""
         problems = []
         if code != 1:
             problems.append(f"exit {code}, not 1")
-        for text in (NOTES_REASON, NOTES_REFUSAL, NOTES_RECOVERY):
-            if text not in err:
-                problems.append(f"no {text!r} in the error output")
+        if NOTES_REASON not in err:
+            problems.append(f"no {NOTES_REASON!r} in the error output")
+        expected = [notes_refusal(version), *notes_recovery(version, remote_tag, released)]
+        ending = err.splitlines()[-len(expected):]
+        if ending != expected:
+            problems.append(f"the error output ends {ending}, not {expected}")
         calls = self.calls()
         if any(is_mutation(c) for c in calls):
             problems.append(f"a tag operation or a release creation: {calls}")
@@ -3199,6 +3243,119 @@ class NotesStepTest(WorkflowStepTest):
                 self.assertEqual(code, 0, err)
                 self.assertNotIn(NOTES_REFUSAL, err)
                 self.assertEqual((self.state / "notes").read_text(encoding="utf-8"), text)
+
+    def test_the_recovery_fits_where_the_tag_is_on_origin(self):
+        # The recovery names the ways that work from the state the run read:
+        # the tag not on origin, on a dispatch; on origin at the built
+        # commit, on a tag push; and on origin at another commit, on a
+        # dispatch after an earlier run pushed it. refusal_problems requires
+        # the error output to end with exactly the lines for that state.
+        for event, remote_tag in (("workflow_dispatch", ""), ("push", COMMIT), ("workflow_dispatch", OTHER_COMMIT)):
+            with self.subTest(event=event, remote_tag=remote_tag):
+                self.reset_calls()
+                self.runner["GITHUB_EVENT_NAME"] = event
+                self.set_state(status="404", remote_tag=remote_tag or None, local_tag=None)
+                self.notes("1.0.15", None)
+                code, _out, err = self.run_step(PUBLISH)
+                self.assertEqual(self.refusal_problems(code, err, remote_tag=remote_tag), [], err)
+
+    def test_an_undated_release_is_not_told_to_re_stamp(self):
+        # An undated release has no Released line, so its recovery names no
+        # re-stamp.
+        self.carried.update(RELEASE_DATED="0", RELEASE_DATE="")
+        self.set_state(status="404")
+        self.notes("1.0.15", None)
+        code, _out, err = self.run_step(PUBLISH)
+        self.assertEqual(self.refusal_problems(code, err, released=""), [], err)
+        self.assertNotIn("re-stamp", err)
+
+    def test_each_way_the_recovery_names_publishes_a_new_commit(self):
+        # From the state a refused tag push leaves, the tag on origin at the
+        # built commit and no release, each way the recovery names publishes
+        # a new commit that carries the notes under the same tag, and the
+        # dispatch from main without the force input, which the recovery
+        # warns against, refuses to move the tag. Each row: the way, the
+        # event of the run that follows it, where the tag is on origin when
+        # that run starts (the user's push of the tag at the new commit
+        # started the run of the first way), the force input, and the exit.
+        new = "e" * 40
+        ways = (
+            ("delete the tag, then push it at the new commit", "push", new, "false", 0),
+            ("delete the tag, then dispatch from main", "workflow_dispatch", None, "false", 0),
+            ("dispatch from main with the force input", "workflow_dispatch", COMMIT, "true", 0),
+            ("dispatch from main without the force input", "workflow_dispatch", COMMIT, "false", 1),
+        )
+        for way, event, remote_tag, force, expected in ways:
+            with self.subTest(way):
+                self.reset_calls()
+                self.runner.update(GITHUB_EVENT_NAME=event, GITHUB_SHA=new)
+                self.inputs["force"] = force
+                self.notes("1.0.15", NOTES_TEXT)
+                self.set_state(status="404", commit=new, remote_tag=remote_tag, local_tag=None, notes=None)
+                code, _out, err = self.run_step(PUBLISH)
+                self.assertEqual(code, expected, err)
+                creates = [c for c in self.calls() if is_create(c)]
+                self.assertEqual(len(creates), 1 - expected, self.calls())
+                if expected == 0:
+                    self.assertEqual((self.state / "remote_tag").read_text(encoding="utf-8"), new)
+                    self.assertEqual((self.state / "notes").read_text(encoding="utf-8"), NOTES_TEXT)
+                else:
+                    self.assertIn("refusing to move it without the force input", err)
+                    self.assertEqual((self.state / "remote_tag").read_text(encoding="utf-8"), COMMIT)
+
+
+# The notes of the release at SECOND_VERSION, unlike NOTES_TEXT.
+SECOND_NOTES_TEXT = "- Updated the examples guide.\n"
+
+
+class NotesVersionTest(WorkflowStepTest):
+    """The publish step at SECOND_VERSION, a version other than the fixture
+    version 1.0.15 of every other step run, on a dispatch and on a tag push.
+    A notes path written out for 1.0.15 in place of the version of the run,
+    in the notes check or in the --notes-file argument of the create call,
+    fails here."""
+
+    EVENTS = (("workflow_dispatch", None), ("push", COMMIT))
+
+    def setUp(self):
+        super().setUp()
+        tag = "v" + SECOND_VERSION
+        self.skill(f"Version: {SECOND_VERSION}  \nReleased: 2026-11-15  \n")
+        self.ref_name = tag
+        self.inputs = {"tag": tag, "force": "false"}
+        self.carried = {"VERSION": SECOND_VERSION, "RELEASE_DATED": "1", "RELEASE_DATE": "2026-11-15"}
+
+    def run_at(self, event, remote_tag):
+        self.reset_calls()
+        self.runner["GITHUB_EVENT_NAME"] = event
+        self.set_state(status="404", remote_tag=remote_tag, local_tag=None, notes=None)
+        return self.run_step(PUBLISH)
+
+    def test_the_release_is_created_with_the_notes_file_of_its_version(self):
+        self.notes("1.0.15", NOTES_TEXT)
+        self.notes(SECOND_VERSION, SECOND_NOTES_TEXT)
+        for event, remote_tag in self.EVENTS:
+            with self.subTest(event):
+                code, _out, err = self.run_at(event, remote_tag)
+                self.assertEqual(code, 0, err)
+                creates = [c for c in self.calls() if is_create(c)]
+                self.assertEqual(len(creates), 1, self.calls())
+                args = creates[0][1]
+                self.assertEqual(args[args.index("--notes-file") + 1:], [f"release-notes/{SECOND_VERSION}.md"], args)
+                self.assertEqual((self.state / "notes").read_text(encoding="utf-8"), SECOND_NOTES_TEXT)
+
+    def test_the_notes_of_another_version_do_not_stand_in(self):
+        # With the notes of 1.0.15 present and those of the run's version
+        # missing, the run is refused, and the refusal and the recovery name
+        # the run's version.
+        self.notes("1.0.15", NOTES_TEXT)
+        self.notes(SECOND_VERSION, None)
+        for event, remote_tag in self.EVENTS:
+            with self.subTest(event):
+                code, _out, err = self.run_at(event, remote_tag)
+                problems = NotesStepTest.refusal_problems(self, code, err, version=SECOND_VERSION,
+                                                          remote_tag=remote_tag or "")
+                self.assertEqual(problems, [], err)
 
 
 class NotesTextTest(unittest.TestCase):

@@ -56,6 +56,24 @@ the last paragraph).
   characters such as a zero-width space, HTML comments and markup with
   no words are refused. The check reads whether a reader sees a word,
   not what the words say; the notes are reviewed with the version bump.
+- Recovery. A refused run says that no release was created and gives
+  a recovery that works from the state it read. A re-run of it builds
+  the same commit and is refused again, so each way it names releases a
+  new commit on main that adds the notes (and re-stamps the Released
+  line if the UTC day of publication will differ) under the same tag.
+  With the tag not on origin, that is a dispatch from main or a push of
+  the tag at the new commit. With the tag on origin, as after a tag
+  push, the run names the commit it is at and gives 2 ways: delete the
+  remote tag and then push it at the new commit or dispatch from main,
+  or dispatch from main with the force input, since a dispatch without
+  it refuses to move the tag.
+- Pull request check. tools/check-portable-text-sync.sh, which
+  portable-text-sync.yml runs on every pull request and push to main
+  and tools/run_all_checks.sh runs too, now ends by running the same
+  checker on release-notes/<version>.md for the version in SKILL.md.
+  So a version bump without its notes fails on its pull request, not
+  only at release time after the tag is on origin. --update does not
+  check the notes, so a bump can be recorded before its notes exist.
 - Tests. In tools/test-release-skill-workflow.py the create row of
   CALL_FORMS names --notes-file release-notes/<VERSION>.md, and every
   step run has the notes checker and a notes file for its fixture
@@ -66,15 +84,32 @@ the last paragraph).
   publishes; a second witness adds a tag write before the check for the
   folder form only, which is not the last form, and shows that the case
   sees it there and nowhere else; 8 texts with words are published as
-  the notes, and the notes of another version do not count; a chained
-  run of the validate, determine, package and publish steps verifies a
-  published release with no notes file, on a dispatch at the tag and on
-  a tag push; and NotesTextTest runs the checker on its own. With the
-  old white-space-only test in place of the checker, the refusal case
-  failed for 9 of its 15 forms; with the notes check back in the
-  validate step, the chained verification case failed on both events;
-  and with the case helper back to running every form before the checks
-  read the state, the second witness failed.
+  the notes, and the notes of another version do not count; a refused
+  run ends with exactly the recovery lines for the 3 states of the tag
+  it can read, and an undated one is not told to re-stamp; from the
+  state a refused tag push leaves, each of the 3 ways of recovery
+  publishes a new commit, and a dispatch from main without the force
+  input refuses to move the tag; NotesVersionTest runs the publish step
+  at a second version, 2.3.7, on both events; a chained run of the
+  validate, determine, package and publish steps verifies a published
+  release with no notes file, on a dispatch at the tag and on a tag
+  push; and NotesTextTest runs the checker on its own. In
+  tools/test-portable-text-release-date.sh every recorded fixture has
+  the notes of its version, and 7 new cases check the gate's notes
+  check, which fails on missing notes, notes of white space alone, the
+  notes of another version, notes through a symbolic link and a missing
+  checker.
+- Cases that fail without the fixes. With the old white-space-only test
+  in place of the checker, the refusal case failed for 9 of its 15
+  forms; with the notes check back in the validate step, the chained
+  verification case failed on both events; with the case helper back to
+  running every form before the checks read the state, the second
+  witness failed; with the workflow before the recovery change, 7 of
+  the 10 notes cases failed; with the notes check or the --notes-file
+  argument written out as release-notes/1.0.15.md, a second-version
+  case failed on both events, where the suite with 1 version caught
+  neither change; and with the sync gate before its notes check, 6 of
+  its 7 new cases failed.
 - README and HANDOFF. README.md called the releases page the full
   changelog, which high-level notes no longer make it. It now calls
   the page the release history and says where the notes are kept, and

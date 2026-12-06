@@ -4,7 +4,10 @@
 The release workflow passes ``release-notes/<version>.md`` to the create call
 with ``--notes-file``, and GitHub renders it as Markdown on the release page.
 Before the create call, the publish step runs this check on that file, and
-refuses to publish when it fails.
+refuses to publish when it fails. ``tools/check-portable-text-sync.sh`` runs
+it on the notes of the version in SKILL.md on every pull request and push to
+``main``, so a version bump without its notes fails there, before any tag is
+pushed.
 
 The file passes only when all of these hold:
 
