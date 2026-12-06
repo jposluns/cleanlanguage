@@ -3008,7 +3008,7 @@ def check_release_flip(failures: list[str]) -> int:
         for needed in ("zip, version 9.8.7", "for example <code>cleanlanguage-9.8.7.zip</code>"):
             if needed not in install:
                 failures.append(f"release flip: install page lacks {needed!r}")
-        if "appears here once" in verify:
+        if "appears here after" in verify:
             failures.append("release flip: the verify page with a published checksum says it is not yet published")
     return 1
 
@@ -3027,8 +3027,8 @@ def check_release_placeholder(failures: list[str]) -> int:
             failures.append(f"release placeholder: exit {result.returncode}: {result.stderr.strip()}")
             return 1
         verify = (out / "verify/index.html").read_text(encoding="utf-8")
-        for needed in ("<p>The checksum for version 9.8.7 appears here once that version is published; compare the "
-                       "checksum of your file with it then.</p>",
+        for needed in ("<p>The checksum for version 9.8.7 appears here after that version is published, once a "
+                       "separate site update adds it; compare the checksum of your file with it then.</p>",
                        '<p class="lbl size">zip, version 9.8.7</p>', "sha256sum cleanlanguage-9.8.7.zip"):
             if needed not in verify:
                 failures.append(f"release placeholder: verify page lacks {needed!r}")
@@ -3280,7 +3280,7 @@ PIN_VERSION = "9.8.7"
 PIN_CHECKSUM = "0123456789abcdef" * 4
 PIN_DATE = "2000-01-02"
 VERIFY_PAGE_PIN = {
-    "placeholder": "137f79ea77ed5e354941ff3520bcad91defec0df706c9d7749519f868b11e660",
+    "placeholder": "f2eb8044c6df902e5d538ee5eaba6a65e1351492dc81501114008a6ec9765f5a",
     "published": "c7ef33701394e47259306e882e7e7ddf4aa0fff4e9e608cfce2a55d40d2363a4",
 }
 SITE_CSS_PIN = None

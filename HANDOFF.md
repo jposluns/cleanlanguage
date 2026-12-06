@@ -10,8 +10,9 @@ is not part of this repository and is not published.
 **Public release history is on the
 [releases page](https://github.com/jposluns/cleanlanguage/releases).** Every
 tagged release is produced by `.github/workflows/release-skill.yml`, so the
-releases page records what actually shipped. `README.md` names it as the full
-changelog.
+releases page records what actually shipped. From version 1.0.16 its notes are
+high level, taken from `release-notes/<version>.md`, and `README.md` names it
+as the release history.
 
 **Contributor rules live in repository guidance.** [`CLAUDE.md`](CLAUDE.md) holds
 the merge and writing conventions, [`.claude/`](.claude/CLAUDE.md) holds the

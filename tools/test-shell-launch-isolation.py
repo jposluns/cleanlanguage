@@ -408,7 +408,7 @@ EXCEPTIONS = (
      '-c and the quote, and the program loads and runs the file in its isolated interpreter'),
     ('tools/test-portable-text-release-date.sh',
      literal(
-         'for t in check-portable-text-sync.sh build-portable-text.py skill-version.py skill-release-date.py skill-release-date-client.py       portable-text-skill-source.sha256 build-site.py check-install-page.py sitemap-config.json; do',
+         'for t in check-portable-text-sync.sh build-portable-text.py skill-version.py skill-release-date.py skill-release-date-client.py       portable-text-skill-source.sha256 build-site.py check-install-page.py sitemap-config.json release-notes-text.py; do',
          'expect_fail_line "an undated version with a 4301-digit part relays the extractor reason"   "tools/skill-release-date.py rejected the version ${long_version} as malformed: skill-release-date: a part of the version has more than 4300 digits: \'${long_version}\'"',
          'rm -f "${work}/tools/skill-release-date.py"',
          'expect_fail "a missing extractor is reported as unavailable" "tools/skill-release-date.py is unavailable or broken"',
@@ -424,12 +424,14 @@ EXCEPTIONS = (
          'expect_fail_without "a broken extract reply is reported as unavailable (${mode})"     "tools/skill-release-date.py is unavailable or crashed (exit 16) reading ${skill}, so its Released line could not be checked."     "Malformed Released"',
          'rm -f "${work}/tools/skill-release-date-client.py"',
          'expect_fail "a missing client is reported as unavailable" "tools/skill-release-date.py is unavailable or broken (probe exit 2)"',
+         'rm -f "${work}/tools/release-notes-text.py"',
          'grep -F -- "skill-release-date.py" "$1" | cmp -s - "${allowed_mentions}"',
          'grep -F -- "skill-release-date-client.py" "$1" | cmp -s - "${allowed_client}"',
      ),
      (),
-     'names the extractor, the client or the files a for loop copies with cp, as an expected message, a loop word, '
-     'an operand of cp, rm, mv, grep or a redirection, or a grep pattern; no .py token on the line is a launch'),
+     'names the extractor, the client, the release notes checker or the files a for loop copies with cp, as an '
+     'expected message, a loop word, an operand of cp, rm, mv, grep or a redirection, or a grep pattern; no .py '
+     'token on the line is a launch'),
     ('tools/test-portable-text-release-date.sh',
      literal(
          'python3 -I - "${work}/tools/skill-release-date.py" "$1" "$2" <<"PYBREAK"',
