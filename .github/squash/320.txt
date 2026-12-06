@@ -17,7 +17,10 @@ The comment above wf_shape is now the one statement of the check:
   check weakens it for itself; ci-status.py reads a skipped required
   Actions job as a failure because a workflow that passes the check
   holds nothing that could skip the job; and the job's name: line is
-  written plain with nothing after it.
+  written plain with nothing after it. It states the 2 step keys
+  apart: a step that an if: skips does not run, and a step that
+  continue-on-error: lets fail can run its check and fail while the
+  job still succeeds.
 - Each of the 4 workflows replaces its restatement with 1 comment
   line, the value of WF_POINTER in the suite. ci-status-test.yml keeps
   its own trigger fact: no paths filter, so the job runs on every pull
@@ -37,20 +40,25 @@ once and a line with each of the 9 phrases of RESTATED, such as
 allow-list or own copy, and the suite holds SHAPE_ANCHOR nowhere else;
 when the check reads 1 distinct workflow for each job of the shape
 loop and each of them holds WF_POINTER exactly once; when ci-status.py
-holds PY_POINTER exactly once, in its module docstring; and when
-neither those 4 workflows nor ci-status.py holds a line with a phrase
-of RESTATED, in any letter case. A file that cannot be read fails,
-even when grep prints a count beside its error, and so does a check
-that names no file. 65 cases cover the check.
+holds PY_POINTER exactly once, in its module docstring as Python reads
+it with ast.get_docstring, in triple double or triple single quotes;
+and when neither those 4 workflows nor ci-status.py holds a line with
+a phrase of RESTATED, in any letter case. A file that cannot be read
+fails, even when grep prints a count beside its error, and so does a
+check that names no file. 70 cases cover the check.
 tools/test-shell-launch-isolation.py gains 1 exception, for the line
 that gives grep the path of ci-status.py; that line starts no Python.
 
 Residual: a restatement in other words, or in a file that holds no
 pointer, is not caught, and a sentence of the statement can be removed
 while each phrase of RESTATED stays on a line of it. A step line that
-holds a phrase, such as a run line that names Docker, fails though
-wf_shape admits it. .github/workflows/pr-text.yml still names 4
-features of its own workflow that the check refuses.
+holds a phrase fails though wf_shape admits it. A name: line can be
+reworded, and a run: line can run a script that holds the command,
+but a uses: line cannot be reworded, so a step that uses an action
+whose name holds a phrase, such as docker/setup-qemu-action, cannot be
+added to those 4 workflows while that phrase is in RESTATED.
+.github/workflows/pr-text.yml still names 4 features of its own
+workflow that the check refuses.
 
 wf_shape and the code of tools/ci-status.py do not change. No step,
 run line or digest changes, so SCRIPT_SHA256 in
@@ -67,14 +75,17 @@ ci-status.py does not hold PY_POINTER, nor does its docstring, and 7
 of its lines hold a phrase of RESTATED. With the 4 workflows of main
 it exits 1 with 8 failures: no workflow holds WF_POINTER, and each
 holds lines with a phrase of RESTATED. With the whole change it exits
-0, prints 1278 ok lines, and ends with:
+0, prints 1283 ok lines, and ends with:
 
     all ci-status github-actions fail-safe tests pass
 
-The suite exits 1 on each of 17 mutants of the new check, among them
+The suite exits 1 on each of 20 mutants of the new check, among them
 a pointer check that reads only the first workflow, a wf_shape comment
 cut to its anchor line, a renamed wf_shape, an anchor moved off the
-wf_shape comment, and PY_POINTER moved out of the docstring. A
+wf_shape comment, PY_POINTER moved out of the docstring, a docstring
+block read line by line between triple double quotes, and a
+placed_check that matches part of a line. It exits 0 with the
+docstring of ci-status.py in triple single quotes. A
 sentence removed from the wf_shape comment still passes while each
 phrase of RESTATED stays on a line of it: that comment is where the
 statement is meant to change.

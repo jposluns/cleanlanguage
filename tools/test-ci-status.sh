@@ -1855,23 +1855,27 @@ run_err_case "every missing required check is named, in order" \
 # workflow that could skip the job or its steps, or pass over a failed step. A
 # job skipped by an if:, or by a failed job it needs, concludes skipped.
 # ci-status.py reads that as a failure for a required Actions job, because a
-# workflow that passes this check holds nothing that could skip the job. A step
-# skipped by an if: or allowed to fail leaves the job successful, so such a job
-# would read green without running its checks. The job display name is also the
-# only 4-space-indented name: line, written plain with nothing after it, so a
-# quoted name, a comment after the name or a second name: line indented 4 spaces
-# fails; it is a name of REQUIRED_ACTIONS_JOBS as the gate holds it; and
-# named_elsewhere (below) does not find it in another file of the workflow
-# folder. A renamed job, a filter that leaves a commit without the
-# check, or any key or line outside that shape fails here, instead of leaving a
-# required check that never registers, so that a commit whose other checks pass
-# reads pending at every reading and never green, or a reading that is green
-# though the job's checks did not run. In CI this check runs only in the CI
-# status tests job (.github/workflows/ci-status-test.yml) on every pull request
-# and every push to main, and ci-status.py insists on that job, so a commit on
-# which it has not run, or has not passed, does not read green through
-# ci-status. That job runs the pull request's own copy of this suite, so a pull
-# request that weakens the check weakens it for itself.
+# workflow that passes this check holds nothing that could skip the job. The
+# two step keys act in different ways. A step that an if: skips does not run,
+# and the job can still succeed, so such a job could read green though the
+# check of that step did not run. A step that continue-on-error: lets fail can
+# run its check and fail, and the job still succeeds when its other steps
+# succeed, so such a job could read green though that check failed. The job
+# display name is also the only 4-space-indented name: line, written plain with
+# nothing after it, so a quoted name, a comment after the name or a second
+# name: line indented 4 spaces fails; it is a name of REQUIRED_ACTIONS_JOBS as
+# the gate holds it; and named_elsewhere (below) does not find it in another
+# file of the workflow folder. A renamed job, a filter that leaves a commit
+# without the check, or any key or line outside that shape fails here, instead
+# of leaving a required check that never registers, so that a commit whose
+# other checks pass reads pending at every reading and never green, or a
+# reading that is green though a check of the job did not run or failed. In CI
+# this check runs only in the CI status tests job
+# (.github/workflows/ci-status-test.yml) on every pull request and every push
+# to main, and ci-status.py insists on that job, so a commit on which it has not
+# run, or has not passed, does not read green through ci-status. That job runs
+# the pull request's own copy of this suite, so a pull request that weakens the
+# check weakens it for itself.
 # Residual: what the commands the steps run and the pinned actions do, including
 # anything they write for later steps, such as a BASH_ENV line in the GITHUB_ENV
 # file, and what the other jobs of the workflow run, are not checked, so a step
@@ -2256,17 +2260,22 @@ fi
 # anchor line, or that is no longer on wf_shape. Each workflow of the shape loop
 # holds the comment line WF_POINTER exactly once, and the check reads 1 distinct
 # workflow for each job of the shape loop. ci-status.py holds the line
-# PY_POINTER exactly once, in its module docstring. No line of those 4
-# workflows or of ci-status.py holds a phrase of RESTATED, in any letter case.
-# Each phrase names a part of the statement that those files restated before
-# this change, and no pointer needs one, so a copy put back beside a pointer
-# fails here. The check reads every line, not only comments, so a step line
-# that holds a phrase, such as a run: line that names docker, fails too, though
-# wf_shape admits it, and must be reworded. A file that cannot be read fails,
-# and so does a list that names no file, such as a shape loop that names no
-# workflow. Residual: a restatement in other words, or in a file that holds no
-# pointer, is not caught, and a sentence of the statement can be removed while
-# each phrase of RESTATED stays on a line of the statement.
+# PY_POINTER exactly once, in its module docstring as Python reads it. No line
+# of those 4 workflows or of ci-status.py holds a phrase of RESTATED, in any
+# letter case. Each phrase names a part of the statement that those files
+# restated before this change, and no pointer needs one, so a copy put back
+# beside a pointer fails here. The check reads every line, not only comments,
+# so a step line that holds a phrase fails too, though wf_shape admits it. A
+# name: line can be reworded, and a run: line, such as one that runs docker,
+# can instead run a script that holds the command, since the check does not
+# read that script. A uses: line cannot be reworded, so a step that uses an
+# action whose name holds a phrase, such as docker/setup-qemu-action, cannot
+# be added to those 4 workflows while that phrase is in RESTATED. A file that
+# cannot be read fails, and so does a list that names no file, such as a shape
+# loop that names no workflow. Residual: a restatement in other words, or in a
+# file that holds no pointer, is not caught, and a sentence of the statement
+# can be removed while each phrase of RESTATED stays on a line of the
+# statement.
 WF_POINTER='# tools/test-ci-status.sh checks the shape of this workflow, as its wf_shape comment states.'
 PY_POINTER='The comment on its wf_shape function states that check, and nothing here restates it.'
 SHAPE_ANCHOR='# This comment is the one statement of the check.'
@@ -2343,30 +2352,38 @@ restated_check() {
 # nothing and fail when FILE is not a file that can be read or holds no such
 # block. The statement block is the run of lines that start with # and end
 # straight above the line wf_shape() {. The docstring block is the module
-# docstring of a Python file: after any #! line, blank lines and comments, the
-# next line starts with """, which opens it, and the next """ closes it.
+# docstring of a Python file as Python reads it: ast.get_docstring, with no
+# cleaning, on the module that ast.parse makes of the bytes of FILE. So a
+# docstring opened with """ or with ''' counts, and a file that Python cannot
+# parse, or whose first statement is not a string literal alone, such as a
+# string with a method call or an operator after it, holds no docstring block.
 block_of() {
-  local kind="$1" file="$2" line block="" open=0
+  local kind="$1" file="$2" line block=""
   if [ ! -f "$file" ] || [ ! -r "$file" ]; then return 1; fi
+  case "$kind" in
+    statement) ;;
+    docstring)
+      python3 -I - "$file" 2>/dev/null <<'PY'
+import ast
+import sys
+
+try:
+    with open(sys.argv[1], "rb") as fh:
+        doc = ast.get_docstring(ast.parse(fh.read(), sys.argv[1]), clean=False)
+except Exception:
+    sys.exit(1)
+if doc is None:
+    sys.exit(1)
+sys.stdout.buffer.write((doc + "\n").encode("utf-8", "backslashreplace"))
+PY
+      return ;;
+    *) return 1 ;;
+  esac
   while IFS= read -r line || [ -n "$line" ]; do
-    case "$kind" in
-      statement)
-        case "$line" in
-          '#'*) block+="$line"$'\n' ;;
-          'wf_shape() {') printf '%s' "$block"; return 0 ;;
-          *) block="" ;;
-        esac ;;
-      docstring)
-        if [ "$open" = 0 ]; then
-          case "$line" in
-            '' | '#'*) continue ;;
-            '"""'*) open=1 line="${line#'"""'}" ;;
-            *) return 1 ;;
-          esac
-        fi
-        case "$line" in *'"""'*) printf '%s%s\n' "$block" "${line%%'"""'*}"; return 0 ;; esac
-        block+="$line"$'\n' ;;
-      *) return 1 ;;
+    case "$line" in
+      '#'*) block+="$line"$'\n' ;;
+      'wf_shape() {') printf '%s' "$block"; return 0 ;;
+      *) block="" ;;
     esac
   done 2>/dev/null < "$file"
   return 1
@@ -2539,6 +2556,10 @@ if check_tmp="$(mktemp -d)" && [ -d "$check_tmp" ]; then
   else printf 'FAIL a count that grep prints for a block with an error is used (printed %s)\n' "$stub_got"; fails=$((fails + 1)); fi
   printf '%s\n' "$WF_POINTER" "        run: echo Docker documentation" > "$check_tmp/run.yml"
   run_check_case "a run line that holds a phrase of the statement fails" "FAIL |1" restated_check "$check_tmp/run.yml"
+  printf '%s\n' "$WF_POINTER" "        uses: docker/setup-qemu-action@0123456789abcdef0123456789abcdef01234567" \
+    > "$check_tmp/uses.yml"
+  run_check_case "a uses: line that names a docker/ action fails the restatement check" "FAIL |1" \
+    restated_check "$check_tmp/uses.yml"
   printf '%s\n' 'x=1' '# the statement' "# ${RESTATED[*]}" "$SHAPE_ANCHOR" 'wf_shape() {' > "$check_tmp/stated.sh"
   printf '%s\n' "$SHAPE_ANCHOR" 'wf_shape() {' > "$check_tmp/anchor.sh"
   printf '%s\n' "# ${RESTATED[*]:1}" "$SHAPE_ANCHOR" 'wf_shape() {' > "$check_tmp/short.sh"
@@ -2547,6 +2568,7 @@ if check_tmp="$(mktemp -d)" && [ -d "$check_tmp" ]; then
     > "$check_tmp/above.sh"
   printf '%s\n' "# ${RESTATED[*]}" "$SHAPE_ANCHOR" 'wf_form() {' > "$check_tmp/renamed.sh"
   printf '%s\n' "# ${RESTATED[*]}" "$SHAPE_ANCHOR" "$SHAPE_ANCHOR" 'wf_shape() {' > "$check_tmp/doubled.sh"
+  printf '%s\n' "# ${RESTATED[*]}" "# x $SHAPE_ANCHOR" 'wf_shape() {' > "$check_tmp/inline.sh"
   run_check_case "a statement that holds the anchor once passes" "ok |0" \
     placed_check SHAPE_ANCHOR "$SHAPE_ANCHOR" statement "$check_tmp/stated.sh"
   run_check_case "an anchor parted from wf_shape by a blank line fails" "FAIL |1" \
@@ -2557,6 +2579,8 @@ if check_tmp="$(mktemp -d)" && [ -d "$check_tmp" ]; then
     placed_check SHAPE_ANCHOR "$SHAPE_ANCHOR" statement "$check_tmp/renamed.sh"
   run_check_case "a statement that holds the anchor twice fails" "FAIL |1" \
     placed_check SHAPE_ANCHOR "$SHAPE_ANCHOR" statement "$check_tmp/doubled.sh"
+  run_check_case "a statement that holds the anchor only inside a longer line fails" "FAIL |1" \
+    placed_check SHAPE_ANCHOR "$SHAPE_ANCHOR" statement "$check_tmp/inline.sh"
   run_check_case "a folder in place of the suite fails the placement check" "FAIL |1" \
     placed_check SHAPE_ANCHOR "$SHAPE_ANCHOR" statement "$check_tmp/folder.yml"
   run_check_case "a path that names nothing fails the placement check" "FAIL |1" \
@@ -2571,6 +2595,9 @@ if check_tmp="$(mktemp -d)" && [ -d "$check_tmp" ]; then
   printf '%s\n' '#!/bin/false' '"""Title."""' 'x = """' "$PY_POINTER" '"""' > "$check_tmp/after-gate"
   printf '%s\n' 'x = 1' '"""' "$PY_POINTER" '"""' > "$check_tmp/code-gate"
   printf '%s\n' '"""Title.' "$PY_POINTER" > "$check_tmp/open-gate"
+  printf '%s\n' '#!/bin/false' "'''Title." '' "$PY_POINTER" "'''" 'x = 1' > "$check_tmp/single-gate"
+  printf '%s\n' '"""Title.' "$PY_POINTER" '""".strip()' > "$check_tmp/call-gate"
+  printf '%s\n' '"""Title.' "x $PY_POINTER" '"""' > "$check_tmp/inline-gate"
   run_check_case "a module docstring that holds the pointer passes" "ok |0" \
     placed_check PY_POINTER "$PY_POINTER" docstring "$check_tmp/doc-gate"
   run_check_case "a pointer after the module docstring fails" "FAIL |1" \
@@ -2579,6 +2606,12 @@ if check_tmp="$(mktemp -d)" && [ -d "$check_tmp" ]; then
     placed_check PY_POINTER "$PY_POINTER" docstring "$check_tmp/code-gate"
   run_check_case "a pointer in a docstring that never closes fails" "FAIL |1" \
     placed_check PY_POINTER "$PY_POINTER" docstring "$check_tmp/open-gate"
+  run_check_case "a module docstring in triple single quotes that holds the pointer passes" "ok |0" \
+    placed_check PY_POINTER "$PY_POINTER" docstring "$check_tmp/single-gate"
+  run_check_case "a pointer in a first string that a method call makes no docstring fails" "FAIL |1" \
+    placed_check PY_POINTER "$PY_POINTER" docstring "$check_tmp/call-gate"
+  run_check_case "a docstring that holds the pointer only inside a longer line fails" "FAIL |1" \
+    placed_check PY_POINTER "$PY_POINTER" docstring "$check_tmp/inline-gate"
   run_check_case "a check that reads 1 workflow for each job passes" "ok |0" wired_check 4 a.yml b.yml c.yml d.yml
   run_check_case "a check that reads 1 workflow for 4 jobs fails" "FAIL |1" wired_check 4 a.yml
   run_check_case "a check that reads a workflow twice fails" "FAIL |1" wired_check 4 a.yml b.yml c.yml c.yml
