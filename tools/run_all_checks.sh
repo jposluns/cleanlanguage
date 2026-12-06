@@ -79,7 +79,12 @@
 # it finds the repository root by parameter expansion, not dirname, puts no
 # pipe on the command of a run line, and reads what python3 -I prints through
 # a command substitution. It keeps the mode in the positional parameters,
-# which no command inherits: 1 parameter in select mode, none without it.
+# which no command inherits: 1 parameter in select mode, none without it. It
+# tests their count with arithmetic, not with [, so with no argument a
+# function [ that the environment defines sees the calls that it saw before
+# select mode. A diagnostic of bash that names a line of this script, as when
+# a command cannot be run, names a later line than before select mode, since
+# the code of select mode stands before the code that runs with no argument.
 #
 # tools/test-run-all-checks.py fails when a run text that it reads is neither a
 # command line here nor one of its listed exceptions, when a command line here
@@ -105,7 +110,7 @@
 # or later.
 set -uo pipefail
 
-if [ "$#" -gt 0 ]; then
+if (($# > 0)); then
   # The state and the functions of select mode, unset so that no variable or
   # function of the environment presets them and no command inherits them.
   unset -v select_roster select_chosen select_ran select_text select_name \
@@ -442,7 +447,7 @@ run python3 -I tools/test-tools-sys-path.py
 run python3 -I tools/test-action-pins.py
 run python3 -I tools/test-run-all-checks.py
 
-if [ "$#" -gt 0 ]; then
+if (($# > 0)); then
   select_finish
 fi
 if [ "${#failed[@]}" -gt 0 ]; then

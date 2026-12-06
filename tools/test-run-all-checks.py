@@ -29,7 +29,12 @@ it; a reading case requires that. A command line that is neither such a run text
 an exception fails, so does a command line that repeats, and so does an entry of EXCEPTIONS that
 names no step of a selected workflow. The step of workflow-isolation.yml that runs this test gives it
 REQUIRE_FLAG, and its run text with that flag is an entry of EXCEPTIONS, so a workflow that drops
-the flag leaves that entry naming no step, and the coverage fails; a gating case requires that.
+the flag leaves that entry naming no step, and the coverage fails; a gating case requires that. Of
+that step and its job the coverage reads every key. The step may carry no key but name, shell with
+the value bash, and run, and its job no key but name, runs-on and steps, so an if:,
+continue-on-error, timeout-minutes, env, needs, environment or other key that can stop the step
+running or hide its failure fails the coverage, naming the key; 10 gating cases require that, 1 for
+each of 10 such keys on the step or its job.
 
 Behaviour. Each case copies the script into a temporary tree whose tools/ folder holds a stub in
 place of each script a command line names, beside a copy of plugin-validate.yml and a skill folder
@@ -50,7 +55,10 @@ and the other commands each run once, in order; a claude that reports another ve
 claude, makes the script exit 1, naming plugin_manifests, without any validation, while the other
 commands each run once, in order. As on main, a case in which a command fails looks for the lines
 that name it, "==> exit RC: CMD" and, but for the cases of another version and of no claude,
-"  CMD (exit RC)", in the standard output and the standard error together. With REQUIRE_FLAG each
+"  CMD (exit RC)", in the standard output and the standard error together, their bytes joined and
+then decoded, and a failure shows the end of that text. A Python stub notes its file descriptors
+above 2 only for a case that asks for them, so with no argument no stub calls fstat on them, as on
+main. With REQUIRE_FLAG each
 case also requires that the standard output is exactly what the script printed before select mode:
 1 line "==> CMD" per run line, in order, after a failed one "==> exit RC: CMD", and then "==> every
 command passed" or the count of failed commands and 1 line "  CMD (exit RC)" for each; and that the
@@ -97,7 +105,11 @@ and each Python stub inherits each of those names with the value that a Python s
 in the same environment inherits, as a command did before select mode; a select-mode run of 2
 lines passes as above, no Python stub inherits a variable of that state or the exported function,
 and each inherits the 2 variables unchanged; and in both no Python stub inherits any file
-descriptor above 2. Each of these refusals exits 2 before any call, with no output, exactly 1 line
+descriptor above 2. A run with no argument, with a function [ that a file named by BASH_ENV defines,
+which notes each call that the script makes, passes as above, and the function notes exactly the
+calls that the script made before select mode: for each run line the test of its exit status, and
+before it, for plugin_manifests, the test of the pin, and then the test of the failures at the end.
+Each of these refusals exits 2 before any call, with no output, exactly 1 line
 "run_all_checks: select mode refused: CAUSE" on standard error, its cause pinned, and no argument
 run as shell text: select alone, which selects no run line; a first argument other than select, a
 run line given without select, and an empty first argument; select given twice; an unknown
@@ -123,7 +135,10 @@ read, on the workflow, a job or a step, can set what a step runs in, or whether,
 long it runs, such as its shell, runner, container, condition, environment (GH_TOKEN for the live
 release checksum check), time limit or paths filter; the script runs the run text with bash, from
 the repository root, in this machine's environment and on every change, whatever such a key sets,
-and the test passes it. A run text is compared whole, so the same command written another way in a
+and the test passes it. On the step that gives this test REQUIRE_FLAG and on its job, only the
+keys named above pass; a key of workflow-isolation.yml itself is not read here, and
+tools/test-portable-text-sync-workflow.py pins its top-level keys.
+A run text is compared whole, so the same command written another way in a
 workflow is reported as missing, a safe failure. A pull_request trigger selects its workflow
 whatever its filters. The selection reads only which filters a push trigger holds and, of branches
 and branches-ignore, their entries as text, so the test also selects a class of workflows whatever
@@ -138,9 +153,15 @@ read error of the script's own file only where it cannot be opened; a read error
 is given by a function that stands in for python3. The environment cases inspect only the Python
 stubs. The case of an empty working folder sees only the entries of the 3 folders that it watches,
 so a file that a run writes in another folder, such as one named by a fixed path rather than
-TMPDIR, is not found. 5 gating cases run the probe, the phase, the coverage and the printing of
-this test in its own process; the 2 others run the whole test again, with a bash that differs from
-the one on this PATH only in its answer to BASH_PROBE.
+TMPDIR, is not found. 17 gating cases run the probe, the phase, the coverage and the printing of
+this test in its own process; the 6 others run the whole test, or a copy of it, again, with a bash
+that differs from the one on this PATH only in its answer to BASH_PROBE and, for 4 of them, in
+exiting SABOTAGE for a select-mode run of a script named run_all_checks.sh. The positive-path case
+reads only 2 of the failures that the select-mode cases then print, and the select-mode cases that
+start the script through bash -s or bash -c are not spoiled. MUTANTS holds 3 mutations; another
+mutation that stops the select-mode cases, such as one that also stops the gating cases or drops
+the positive-path case, is caught by none of these cases, and only the pinned run text and review
+cover it.
 
 The host and the gate. With no argument, as the run with no argument of tools/run_all_checks.sh
 starts it, the test runs what it ran on main and no more: the digest, the reading cases, the
@@ -152,19 +173,31 @@ finds a bash on PATH that runs BASH_PROBE to its end and prints present, as a ba
 arrays and printf -v does, bash 3.1 and later, and a python3 on PATH that runs PYTHON_PROBE to its
 end and prints present, as one with os.pread does. A probe that runs to its end and prints absent
 is a failure that names the phase and the flag. A probe whose command is not on PATH, cannot be
-started, does not end within 60 seconds, is ended by a signal, exits with another status or prints
-anything else is a failure that names the probe. A phase that runs and counts no case is a
-failure. The gating cases run under REQUIRE_FLAG where the probe finds select mode runnable, since
-2 of them start the test again. 7 gating cases require these: a probe whose bash names an
-interpreter that is missing, and one whose bash is ended by SIGKILL, each fail, naming the probe; a
+started, does not end within 60 seconds, is ended by a signal, writes anything to its standard
+error, exits with another status or prints anything else is a failure that names the probe. A
+phase that runs and counts no case is a failure. The gating cases run under REQUIRE_FLAG where the
+probe finds select mode runnable, since 6 of them start the test again; main decides that from
+argv, not from the value of required that it gives the select-mode phase, so a test that stops
+honouring required still runs them. 23 gating cases require these: a probe whose bash names an
+interpreter that is missing, one whose bash is ended by SIGKILL, and one whose bash or whose
+python3 prints present and writes a line to its standard error, each fail, naming the probe; a
 probe that prints absent fails the phase with REQUIRE_FLAG, naming the phase, and leaves it silent
 without it; a phase that counts no case fails; the coverage of a copy of the workflows whose step
 of this test lacks REQUIRE_FLAG fails, naming that entry of EXCEPTIONS, while the coverage of the
-unchanged copy passes; the test run with no argument on a PATH whose bash exits 1 for BASH_PROBE
-exits 0, printing only the summary line; and the test run with REQUIRE_FLAG on a PATH whose bash
-prints absent for it exits 1, printing only the line that names the phase and the flag, which a
-main that stopped passing the flag through to select_phase would not print. A gating case reached
-inside a run of the test that a gating case starts fails rather than starting it again.
+unchanged copy passes; the coverage of a copy whose step of this test or its job carries 1 of the 10
+keys of REFUSED_KEYS gives exactly 1 failure, naming that key; the test run with no argument on a
+PATH whose bash exits 1 for BASH_PROBE exits 0, printing only the summary line; the test run with
+REQUIRE_FLAG on a PATH whose bash prints absent for it exits 1, printing only the line that names
+the phase and the flag, which a main that stopped passing the flag through to select_phase would
+not print; the positive-path case, the test run with REQUIRE_FLAG on a PATH whose bash prints
+present for BASH_PROBE and exits SABOTAGE for each select-mode run of the script, exits 1 with an
+empty standard error and prints the failures of the select-mode case of the first run line alone
+and of the refusal of select alone, and no failure of the phase as a whole, which a test that
+skipped select_phase where the probe succeeds, whose select_behaviour returned before any case or
+that ignored required would not print; and for each of the 3 mutations of MUTANTS, a copy of the
+test with it, run in the same way, exits 1 with an empty standard error and without those
+failures, so the positive-path case rejects it. A gating case reached inside a run of the test that
+a gating case starts fails rather than starting it again.
 
 Exit 0 when every case passes, printing 1 summary line of the form that it had on main, which counts
 the workflows, run steps, command lines, behaviour cases and reading cases and no select-mode or
@@ -177,6 +210,7 @@ it are printed.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import re
@@ -199,7 +233,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "d091f282e7dca019dc523a1ca1234059ed76410bfa1df512e8f5d067a0225581"
+SCRIPT_SHA256 = "e3f51d5b5f00792ce99be134c6cf50e27eab9421b27ea99ba4cd2ad39713579a"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 # The argument with which CI runs this test, under which the select-mode cases are required, and the
@@ -207,6 +241,13 @@ PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 REQUIRE_FLAG = "--require-select"
 SELF_RUN = "python3 -I tools/test-run-all-checks.py"
 FLAGGED_RUN = f"{SELF_RUN} {REQUIRE_FLAG}"
+# The workflow whose step runs FLAGGED_RUN; the keys that such a step may carry, each with the value
+# that it must have, or None for any value; and the keys that its job may carry. Any other key on
+# the step or its job fails the coverage, since if, continue-on-error, timeout-minutes, env, needs,
+# environment and such keys can stop the step running or hide its failure.
+FLAGGED_WORKFLOW = "workflow-isolation.yml"
+FLAGGED_STEP_KEYS = {"name": None, "shell": "bash", "run": None}
+FLAGGED_JOB_KEYS = ("name", "runs-on", "steps")
 STAGED_RUN = "\n".join((
     "set -euo pipefail",
     'staged="$(mktemp -d)"',
@@ -225,7 +266,7 @@ EXCEPTIONS = {
     ("pr-text.yml", 'python3 -I tools/check-pr-text.py --event "$GITHUB_EVENT_PATH"'):
         ("python3 -I tools/test-check-pr-text.py",
          "the suite runs the gate's --event mode on payload fixtures, not on the pull request's own payload"),
-    ("workflow-isolation.yml", FLAGGED_RUN):
+    (FLAGGED_WORKFLOW, FLAGGED_RUN):
         (SELF_RUN, "CI requires the select-mode cases through the flag; the script runs this test as on main"),
 }
 RUN_LINE = re.compile(r"run (.+)")
@@ -282,11 +323,30 @@ def need(value, kinds: tuple, what: str):
     return value
 
 
+def flagged_keys(workflow: str, job_id, job: dict, index: int, step: dict) -> list:
+    """The failures for the step of FLAGGED_WORKFLOW at index of job job_id that runs FLAGGED_RUN:
+    1 for each key of its job outside FLAGGED_JOB_KEYS, and 1 for each key of the step outside
+    FLAGGED_STEP_KEYS or with another value than the one it names."""
+    found = []
+    for key in job:
+        if key not in FLAGGED_JOB_KEYS:
+            found.append(f"{workflow} job {job_id}: the job of the step that gives this test {REQUIRE_FLAG} carries "
+                         f"the key {key!r}, which can stop the step running or hide its failure; it may carry only "
+                         f"{', '.join(FLAGGED_JOB_KEYS)}")
+    for key, value in step.items():
+        if key not in FLAGGED_STEP_KEYS or FLAGGED_STEP_KEYS[key] not in (None, value):
+            found.append(f"{workflow} job {job_id} step {index}: the step that gives this test {REQUIRE_FLAG} carries "
+                         f"the key {key!r} with the value {value!r:.100}, which can stop it running or hide its "
+                         "failure; it may carry only name, shell: bash and run")
+    return found
+
+
 def read_workflow(path: Path):
     """None when the workflow at path is not selected; otherwise (failures, run steps) for it. It
     raises on a file that it cannot read; a document, jobs value or job that is not a mapping raises
     where this function reads it as one, and a steps value that is not a list raises when iterated
-    or yields an item that is not a mapping, which need refuses."""
+    or yields an item that is not a mapping, which need refuses. A step of FLAGGED_WORKFLOW that
+    runs FLAGGED_RUN adds the failures of flagged_keys."""
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not selected(need(doc.get(True, doc.get("on")), (str, list, dict), "the on: value")):
         return None
@@ -307,6 +367,8 @@ def read_workflow(path: Path):
                     failures.append(f"{path.name} job {job_id} step {index}: it runs in "
                                     f"{step['working-directory']!r}, not the repository root")
                 steps.append((path.name, job_id, index, str(step["run"]).strip()))
+                if path.name == FLAGGED_WORKFLOW and steps[-1][3] == FLAGGED_RUN:
+                    failures += flagged_keys(path.name, job_id, job, index, step)
     return failures, steps
 
 
@@ -392,15 +454,17 @@ def coverage(failures: list, folder: Path = WORKFLOWS) -> tuple:
     return count, len(steps), lines
 
 
-# The Python stub. Before it opens a file it notes its open file descriptors above 2; with
-# RUN_ALL_CHECKS_PROBE set it appends to that file its name, those descriptors and, for each of the
-# names in RUN_ALL_CHECKS_PROBE_NAMES that its environment holds, the name and its value in hex;
-# with RUN_ALL_CHECKS_SAY set to its name, an equals sign and a text, it writes that text to its
-# standard output.
+# The Python stub. Only with RUN_ALL_CHECKS_PROBE set, before it opens a file, it notes its open
+# file descriptors above 2, so a stub of a run that asks for no probe calls fstat on no descriptor
+# above 2, as on main; it then appends to that file its name, those descriptors and, for each of
+# the names in RUN_ALL_CHECKS_PROBE_NAMES that its environment holds, the name and its value in
+# hex. With RUN_ALL_CHECKS_SAY set to its name, an equals sign and a text, it writes that text to
+# its standard output.
 PY_STUB = '''import os, stat, sys
 NAME = {name!r}
+probe = os.environ.get("RUN_ALL_CHECKS_PROBE")
 fds = []
-for fd in range(3, 1024):
+for fd in range(3, 1024) if probe else ():
     try:
         os.fstat(fd)
     except OSError:
@@ -413,7 +477,6 @@ def pipe(fd):
         return False
 with open(os.environ["RUN_ALL_CHECKS_LOG"], "a") as log:
     log.write("%s|%s|%d%d\\n" % (NAME, " ".join(sys.argv[1:]), pipe(1), pipe(2)))
-probe = os.environ.get("RUN_ALL_CHECKS_PROBE")
 if probe:
     names = os.environ.get("RUN_ALL_CHECKS_PROBE_NAMES", "").split()
     held = [n + "=" + os.environb[n.encode()].hex() for n in names if n.encode() in os.environb]
@@ -539,7 +602,9 @@ def make_tree(tmp: Path, lines: list, claude: bool, pin_bytes: bytes, script=Non
 def run_case(lines: list, pinned: tuple, codes: str = "", version=None, claude: bool = True,
              cdpath: bool = False, fail: str = "", extra=None, probe=()):
     """Run the script with no argument in a stub tree: (exit status, log lines, standard output,
-    standard error, probe lines). With cdpath, the script is started by a relative path from the
+    standard error, probe lines, output), where output is the bytes of the standard output and the
+    standard error joined and then decoded, as on main, so a character whose bytes the 2 streams
+    split decodes as on main. With cdpath, the script is started by a relative path from the
     tree, with CDPATH naming another folder that holds a tools folder, where a cd that consulted
     CDPATH would land. With fail, the validation of the stub claude whose folder argument matches
     that pattern exits 1. extra maps further variables of the environment to their values; probe
@@ -567,8 +632,9 @@ def run_case(lines: list, pinned: tuple, codes: str = "", version=None, claude: 
         log = (tmp / "log").read_text(encoding="utf-8").splitlines()
         log = [re.sub(r"plugin validate \S+/skills --strict", "plugin validate STAGED --strict", l) for l in log]
         probed = (tmp / "probe").read_text(encoding="utf-8").splitlines() if (tmp / "probe").exists() else []
+        output = ((tmp / "out").read_bytes() + (tmp / "err").read_bytes()).decode("utf-8", "replace")
         return (code, log, (tmp / "out").read_bytes().decode("utf-8", "replace"),
-                (tmp / "err").read_bytes().decode("utf-8", "replace"), probed)
+                (tmp / "err").read_bytes().decode("utf-8", "replace"), probed, output)
 
 
 def reference_probe(lines: list, pinned: tuple, stub: str, extra: dict, probe: tuple) -> list:
@@ -646,6 +712,16 @@ READ_FAILS = (
 )
 # A file that BASH_ENV names, whose function cd fails.
 CD_FAILS = "cd() { return 1; }\n"
+# A file that BASH_ENV names, whose function [ appends the arguments of each call that the script
+# makes, not a stub, as 1 line to the file that RUN_ALL_CHECKS_BRACKETS names, then runs the builtin [.
+BRACKETS = (
+    "[() {\n"
+    "  case $0 in\n"
+    "    */run_all_checks.sh) builtin printf '%s\\n' \"$*\" >> \"$RUN_ALL_CHECKS_BRACKETS\" ;;\n"
+    "  esac\n"
+    "  builtin [ \"$@\"\n"
+    "}\n"
+)
 
 
 def pass_line(total: int) -> str:
@@ -984,7 +1060,7 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
 
     cases += 1
     label = "variables of select mode and of its earlier draft preset in the environment of a run with no argument"
-    code, log, out, err, probed = run_case(lines, pinned, extra=preset, probe=DEFAULT_PROBED)
+    code, log, out, err, probed, _ = run_case(lines, pinned, extra=preset, probe=DEFAULT_PROBED)
     if code != 0 or calls(log) != expected_calls(lines) or out != serial_output(run_lines, {}) or err or piped(log):
         failures.append(f"{label}: the script exits {code} with the calls {calls(log)!r}, not 0 with every command "
                         f"once in order and the output of a run with no argument\n{(out + err)[-2000:]}")
@@ -999,6 +1075,28 @@ def select_behaviour(lines: list, failures: list, pinned: tuple) -> int:
         changed = [e for e in probed if e.split("|", 1)[1] != seen]
         failures.append(f"{label}: the Python stubs inherited {changed[:3]!r:.1000}, or {len(probed)} probe lines, "
                         f"not {len(python)}, were written, where a stub run by bash -c inherits {seen!r:.500}")
+
+    # With no argument, a function [ sees exactly the calls that the script made before select mode:
+    # the test of each run line's status, the test of the pin in plugin_manifests and the test of
+    # the failures at the end, so the tests of the mode make no call of [.
+    cases += 1
+    label = "a function [ that BASH_ENV defines, in a run with no argument"
+    wanted = [entry for line in run_lines
+              for entry in ([f"-z {pinned[1]} ]"] if line == "plugin_manifests" else []) + ["0 -ne 0 ]"]]
+    wanted.append("0 -gt 0 ]")
+    with tempfile.TemporaryDirectory() as name:
+        (Path(name) / "bash-env").write_text(BRACKETS, encoding="utf-8")
+        (Path(name) / "brackets").write_text("", encoding="utf-8")
+        code, log, out, err, _, _ = run_case(lines, pinned, extra={
+            "BASH_ENV": str(Path(name) / "bash-env"), "RUN_ALL_CHECKS_BRACKETS": str(Path(name) / "brackets")})
+        noted = (Path(name) / "brackets").read_text(encoding="utf-8").splitlines()
+    if code != 0 or calls(log) != expected_calls(lines) or out != serial_output(run_lines, {}) or err \
+            or noted != wanted:
+        failures.append(f"{label}: the script exits {code} with the calls {calls(log)[:3]!r} and the function [ "
+                        f"notes {noted[:3]!r:.300} ... {noted[-3:]!r:.300} ({len(noted)} calls), not 0 with every "
+                        f"command once in order, the output of a run with no argument and the {len(wanted)} calls "
+                        f"{wanted[:3]!r} ... {wanted[-3:]!r} that the script made before select mode\n"
+                        f"{(out + err)[-1000:]}")
 
     cases += 1
     label = "variables of select mode and of its earlier draft preset in the environment of a select-mode run"
@@ -1049,9 +1147,9 @@ def behaviour(lines: list, failures: list, pinned: tuple, strict: bool = False) 
             failures.append(f"{label}: the standard error is {err[-2000:]!r}, not {wanted_err!r}")
 
     cases += 1
-    code, log, out, err, _ = run_case(lines, pinned)
+    code, log, out, err, _, output = run_case(lines, pinned)
     if code != 0:
-        failures.append(f"every command passing: the script exits {code}, not 0\n{(out + err)[-2000:]}")
+        failures.append(f"every command passing: the script exits {code}, not 0\n{output[-2000:]}")
     if calls(log) != want:
         failures.append(f"every command passing: the calls are {calls(log)!r}, not {want!r}")
     exact("every command passing", out, err, {})
@@ -1059,11 +1157,11 @@ def behaviour(lines: list, failures: list, pinned: tuple, strict: bool = False) 
         failures.append(f"every command passing: a pipe reached {piped(log)!r}")
 
     cases += 1
-    code, log, out, err, _ = run_case(lines, pinned, cdpath=True)
+    code, log, out, err, _, output = run_case(lines, pinned, cdpath=True)
     label = "a CDPATH naming another tools folder"
     if code != 0 or calls(log) != want:
         failures.append(f"{label}: the script exits {code} with the calls "
-                        f"{calls(log)!r}, not 0 with every command once in order\n{(out + err)[-2000:]}")
+                        f"{calls(log)!r}, not 0 with every command once in order\n{output[-2000:]}")
     exact(label, out, err, {})
     if piped(log):
         failures.append(f"{label}: a pipe reached {piped(log)!r}")
@@ -1071,13 +1169,12 @@ def behaviour(lines: list, failures: list, pinned: tuple, strict: bool = False) 
     for status, line in ((1, stubs[0]), (2, stubs[len(stubs) // 2]), (3, stubs[-1])):
         cases += 1
         name = stub_name(line)[0]
-        code, log, out, err, _ = run_case(lines, pinned, codes=f"{name}={status}")
+        code, log, out, err, _, output = run_case(lines, pinned, codes=f"{name}={status}")
         label = f"{name} exiting {status}"
         if code != 1:
             failures.append(f"{label}: the script exits {code}, not 1")
         if calls(log) != want:
             failures.append(f"{label}: the calls are {calls(log)!r}, not every command once in order")
-        output = out + err
         if f"==> exit {status}: {line}" not in output or f"  {line} (exit {status})" not in output:
             failures.append(f"{label}: the output does not name the failed command {line!r}")
         exact(label, out, err, {line: status})
@@ -1087,14 +1184,13 @@ def behaviour(lines: list, failures: list, pinned: tuple, strict: bool = False) 
     plugin = [l for l in lines if l == "plugin_manifests"]
     for folder, pattern in VALIDATIONS:
         cases += 1
-        code, log, out, err, _ = run_case(lines, pinned, fail=pattern)
+        code, log, out, err, _, output = run_case(lines, pinned, fail=pattern)
         label = f"a validation of {folder} exiting 1"
         if code != 1:
             failures.append(f"{label}: the script exits {code}, not 1")
         if calls(log) != want or not plugin:
             failures.append(f"{label}: the calls are {calls(log)!r}, not every command and validation once in "
                             "order, or no plugin_manifests runs")
-        output = out + err
         if "==> exit 1: plugin_manifests" not in output or "  plugin_manifests (exit 1)" not in output:
             failures.append(f"{label}: the output does not name plugin_manifests as failed")
         exact(label, out, err, {"plugin_manifests": 1})
@@ -1107,13 +1203,13 @@ def behaviour(lines: list, failures: list, pinned: tuple, strict: bool = False) 
             ("no claude", {"claude": False},
              f"run_all_checks: claude is not installed; install @anthropic-ai/claude-code@{pinned[1]}\n")):
         cases += 1
-        code, log, out, err, _ = run_case(lines, pinned, **kwargs)
+        code, log, out, err, _, output = run_case(lines, pinned, **kwargs)
         validations = [c for c in calls(log) if c.startswith("claude|plugin validate")]
         if code != 1:
             failures.append(f"{label}: the script exits {code}, not 1")
         if validations or not plugin:
             failures.append(f"{label}: the script ran {validations!r}, or runs no plugin_manifests")
-        if "==> exit 1: plugin_manifests" not in out + err:
+        if "==> exit 1: plugin_manifests" not in output:
             failures.append(f"{label}: the output does not name plugin_manifests as failed")
         exact(label, out, err, {"plugin_manifests": 1}, wanted_err)
         others = [c for c in calls(log) if not c.startswith("claude|")]
@@ -1240,8 +1336,9 @@ def select_probe(bash=None, python=None) -> tuple:
     """(skip, error) for bash and python3, found on PATH as the cases find them unless given: (None,
     None) when both run their probe to its end and print present; (the reason, None) when 1 runs
     it to its end and prints absent, the only skip; (None, the cause, naming the probe) when 1 is
-    not on PATH, cannot be started, does not end within 60 seconds, is ended by a signal, exits
-    with another status or prints anything else, which is a failure, never a skip."""
+    not on PATH, cannot be started, does not end within 60 seconds, is ended by a signal, writes
+    anything to its standard error, exits with another status or prints anything else, which is a
+    failure, never a skip."""
     for name, given, argv in (("bash", bash, ["-c", BASH_PROBE]), ("python3", python, ["-I", "-c", PYTHON_PROBE])):
         found = given or shutil.which(name)
         if found is None:
@@ -1250,6 +1347,9 @@ def select_probe(bash=None, python=None) -> tuple:
             done = subprocess.run([found, *argv], stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
         except (OSError, subprocess.SubprocessError) as error:
             return None, f"the probe of {name} cannot be run to its end: {type(error).__name__}"
+        if done.stderr:
+            return None, (f"the probe of {name} exits {done.returncode} and prints {done.stdout[:200]!r} and "
+                          f"{done.stderr[:200]!r} on standard error, which it must leave empty")
         if done.returncode == 0 and done.stdout == b"absent\n":
             return f"{name} lacks what select mode needs, as its probe reports", None
         if done.returncode != 0 or done.stdout != b"present\n":
@@ -1264,7 +1364,7 @@ def select_phase(lines: list, failures: list, pinned, probe: tuple, required: bo
     failure that names the phase and REQUIRE_FLAG only when required; a phase that runs and counts
     no case is a failure. main runs the probe and this phase only under REQUIRE_FLAG, passing
     required through, so a skip that says nothing is reached only by a gating case, and a main that
-    no longer passed required through would make the gating case of the CLI fail."""
+    no longer passed required through would make a gating case of the CLI fail."""
     skip, error = probe
     if error is not None:
         failures.append(f"{SELECT_LABEL}: {error}, which is a failure, not a skip")
@@ -1294,14 +1394,50 @@ def report(failures: list, summary) -> tuple:
 # A variable that the gating cases of the CLI set for the run of this test that they start, so that
 # a gating case reached inside that run fails rather than starting this test again.
 CLI_CHILD = "RUN_ALL_CHECKS_GATE_CHILD"
+# The exit status of the bash of cli_start, with sabotage, for a run of a script named
+# run_all_checks.sh whose first argument is select, as each select-mode case that starts the
+# script by its path runs it, so that each such case fails.
+SABOTAGE = 97
+# Mutations of this test, each (label, the text that it replaces, its replacement). Each stops the
+# select-mode cases from running under REQUIRE_FLAG on a host where the probe succeeds, while the
+# test still exits 0 when nothing else fails; the positive-path case catches each, and a gating case
+# for each runs a copy of this test with it and requires that the positive-path check rejects it.
+MUTANTS = (
+    ("select_phase() skipped where the probe succeeds",
+     "            if pinned is not None:\n                select_phase(",
+     "            if pinned is not None and probe != (None, None):\n                select_phase("),
+    ("select_behaviour() returning 1 before any case",
+     '    the count of cases run."""\n    run_lines = script_units()\n',
+     '    the count of cases run."""\n    return 1\n    run_lines = script_units()\n'),
+    ("required ignored after the argument check",
+     "    required = REQUIRE_FLAG in argv\n",
+     "    required = REQUIRE_FLAG in argv\n    required = False\n"),
+)
+# Keys that the coverage refuses on the step of FLAGGED_WORKFLOW that runs FLAGGED_RUN, or on its
+# job, each (the key, where, the text of the workflow that the case replaces, its replacement).
+FLAGGED_STEP_TEXT = f"        shell: bash\n        run: {FLAGGED_RUN}\n"
+FLAGGED_JOB_TEXT = "  check:\n    runs-on:"
+REFUSED_KEYS = (
+    ("if", "step", FLAGGED_STEP_TEXT, "        if: ${{ false }}\n" + FLAGGED_STEP_TEXT),
+    ("continue-on-error", "step", FLAGGED_STEP_TEXT, FLAGGED_STEP_TEXT + "        continue-on-error: true\n"),
+    ("timeout-minutes", "step", FLAGGED_STEP_TEXT, FLAGGED_STEP_TEXT + "        timeout-minutes: 1\n"),
+    ("env", "step", FLAGGED_STEP_TEXT, FLAGGED_STEP_TEXT + "        env:\n          PYTHONWARNINGS: ignore\n"),
+    ("shell", "step", FLAGGED_STEP_TEXT, FLAGGED_STEP_TEXT.replace("shell: bash", 'shell: "true {0}"')),
+    ("if", "job", FLAGGED_JOB_TEXT, "  check:\n    if: ${{ false }}\n    runs-on:"),
+    ("continue-on-error", "job", FLAGGED_JOB_TEXT, "  check:\n    continue-on-error: true\n    runs-on:"),
+    ("needs", "job", FLAGGED_JOB_TEXT, "  check:\n    needs: other\n    runs-on:"),
+    ("timeout-minutes", "job", FLAGGED_JOB_TEXT, "  check:\n    timeout-minutes: 1\n    runs-on:"),
+    ("environment", "job", FLAGGED_JOB_TEXT, "  check:\n    environment: release\n    runs-on:"),
+)
 
 
-def cli_run(folder: Path, args: tuple, answer: str) -> tuple:
-    """Run this test as a separate process with the arguments args, as CI and the run with no
-    argument start it, on a PATH whose bash runs the shell text answer for the command line of
-    BASH_PROBE and runs every other command line as the bash of this machine does: (exit status,
-    or "timed out", standard output, standard error). The other commands of the PATH are those of
-    NEEDED, as the stub trees link them."""
+def cli_start(folder: Path, args: tuple, answer: str, test=None, sabotage: bool = False):
+    """Start this test, or the copy of it at test, as a separate process with the arguments args,
+    as CI and the run with no argument start it, on a PATH whose bash runs the shell text answer
+    for the command line of BASH_PROBE and runs every other command line as the bash of this
+    machine does; with sabotage, that bash exits SABOTAGE for a script named run_all_checks.sh
+    whose first argument is select. The other commands of the PATH are those of NEEDED, as the stub
+    trees link them. The process, which cli_end waits for."""
     real = os.path.realpath(shutil.which("bash") or "/bin/bash")
     bin_dir = folder / "bin"
     bin_dir.mkdir()
@@ -1311,15 +1447,20 @@ def cli_run(folder: Path, args: tuple, answer: str) -> tuple:
             raise RuntimeError(f"{name} is not on PATH")
         if name != "bash":
             (bin_dir / name).symlink_to(os.path.realpath(found))
+    spoil = f'case ${{1-}}:${{2-}} in *run_all_checks.sh:select) exit {SABOTAGE} ;; esac\n' if sabotage else ""
     (bin_dir / "bash").write_text(
         f'#!{real}\nif [ "$#" -eq 2 ] && [ "$1" = -c ] && [ "$2" = {shlex.quote(BASH_PROBE)} ]; then\n'
-        f'  {answer}\nfi\nexec {shlex.quote(real)} "$@"\n', encoding="utf-8")
+        f'  {answer}\nfi\n{spoil}exec {shlex.quote(real)} "$@"\n', encoding="utf-8")
     (bin_dir / "bash").chmod(0o755)
     (folder / "tmp").mkdir()
     env = {"PATH": str(bin_dir), "HOME": str(folder), "TMPDIR": str(folder / "tmp"), CLI_CHILD: "1"}
-    child = subprocess.Popen([sys.executable, "-I", str(Path(__file__).resolve()), *args], cwd=folder, env=env,
-                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                             start_new_session=True)
+    return subprocess.Popen([sys.executable, "-I", str(test or Path(__file__).resolve()), *args], cwd=folder,
+                            env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            start_new_session=True)
+
+
+def cli_end(child) -> tuple:
+    """(exit status, or "timed out", standard output, standard error) of a process of cli_start."""
     try:
         out, err = child.communicate(timeout=900)
     except subprocess.TimeoutExpired:
@@ -1329,12 +1470,43 @@ def cli_run(folder: Path, args: tuple, answer: str) -> tuple:
     return child.returncode, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
 
 
+def mutated_copy(folder: Path, old: str, new: str):
+    """A tree in folder with a copy of this test in which old, at its first place, is replaced by
+    new, beside copies of the script and of the workflows, so the copy reads them as this test
+    reads its own; the path of that copy, or None when this test does not hold old."""
+    source = Path(__file__).read_text(encoding="utf-8")
+    if old not in source:
+        return None
+    (folder / "tree" / "tools").mkdir(parents=True)
+    shutil.copy2(SCRIPT, folder / "tree" / "tools" / "run_all_checks.sh")
+    shutil.copytree(WORKFLOWS, folder / "tree" / ".github" / "workflows")
+    test = folder / "tree" / "tools" / "test-run-all-checks.py"
+    test.write_text(source.replace(old, new, 1), encoding="utf-8")
+    return test
+
+
+def reached(result: tuple, first: str) -> bool:
+    """Whether a run of this test with REQUIRE_FLAG, started by cli_start with sabotage and a probe
+    that succeeds, reached and checked real select-mode cases: it exits 1 with an empty standard
+    error, names no failure of the phase as a whole, and prints the failures of the case of the run
+    line first alone and of the refusal of select alone, each with the script exiting SABOTAGE."""
+    code, out, err = result
+    printed = out.splitlines()
+    return (code == 1 and not err and not any(l.startswith(f"FAIL: {SELECT_LABEL}:") for l in printed)
+            and f"FAIL: select mode with only {first!r}: the script exits {SABOTAGE}, not 3" in printed
+            and any(l.startswith("FAIL: select mode refusing select alone, which selects no run line: the script "
+                                 f"exits {SABOTAGE} with") for l in printed))
+
+
 def gating(failures: list) -> int:
-    """The gating cases: a probe that cannot be started and one ended by a signal, a probe that
-    prints absent with and without REQUIRE_FLAG, a phase that counts no case, the coverage of a
-    copy of the workflows whose step of this test lacks REQUIRE_FLAG, and 2 runs of this test as a
-    separate process: with no argument on a PATH whose bash fails the probe, and with REQUIRE_FLAG
-    on a PATH whose bash prints absent for it. The count of cases run."""
+    """The gating cases: probes that cannot be started, are ended by a signal or write to their
+    standard error, a probe that prints absent with and without REQUIRE_FLAG, a phase that counts
+    no case, the coverage of copies of the workflows whose step of this test lacks REQUIRE_FLAG or
+    carries a key of REFUSED_KEYS, and runs of this test, or of a copy of it, as separate
+    processes: with no argument on a PATH whose bash fails the probe; with REQUIRE_FLAG on a PATH
+    whose bash prints absent for it; and, as the positive-path case, with REQUIRE_FLAG on a PATH
+    whose bash prints present for it and spoils each select-mode run of the script, once for this
+    test and once for a copy with each mutation of MUTANTS. The count of cases run."""
     summary = ("OK: 19 workflows, 88 run steps, 77 command lines in tools/run_all_checks.sh, 10 behaviour cases, "
                "17 reading cases")
     cases = 0
@@ -1347,23 +1519,33 @@ def gating(failures: list) -> int:
 
     with tempfile.TemporaryDirectory() as name:
         folder = Path(name)
+        sh = shutil.which("sh") or "/bin/sh"
         missing = folder / "missing-interpreter"
         missing.write_text(f"#!{name}/no-such-interpreter\n", encoding="utf-8")
         missing.chmod(0o755)
         killed = folder / "killed"
-        killed.write_text(f"#!{shutil.which('sh') or '/bin/sh'}\nkill -KILL $$\n", encoding="utf-8")
+        killed.write_text(f"#!{sh}\nkill -KILL $$\n", encoding="utf-8")
         killed.chmod(0o755)
         absent = folder / "absent"
-        absent.write_text(f"#!{shutil.which('sh') or '/bin/sh'}\necho absent\n", encoding="utf-8")
+        absent.write_text(f"#!{sh}\necho absent\n", encoding="utf-8")
         absent.chmod(0o755)
+        warned = folder / "warned"
+        warned.write_text(f"#!{sh}\necho present\necho probe warning >&2\n", encoding="utf-8")
+        warned.chmod(0o755)
         probes = {what: select_probe(bash=str(path)) for what, path in
-                  (("missing", missing), ("killed", killed), ("absent", absent))}
+                  (("missing", missing), ("killed", killed), ("absent", absent), ("warned", warned))}
+        probes["warned python3"] = select_probe(python=str(warned))
 
-        for what, start in (("missing", "the probe of bash cannot be run to its end: "),
-                            ("killed", f"the probe of bash exits {-signal.SIGKILL} and prints b''")):
+        for what, start, how in (
+                ("missing", "the probe of bash cannot be run to its end: ", "whose bash names an interpreter that is "
+                 "missing"),
+                ("killed", f"the probe of bash exits {-signal.SIGKILL} and prints b''", "whose bash is ended by SIGKILL"),
+                ("warned", "the probe of bash exits 0 and prints b'present\\n' and b'probe warning\\n' on standard "
+                 "error", "whose bash prints present and writes a line to its standard error"),
+                ("warned python3", "the probe of python3 exits 0 and prints b'present\\n' and b'probe warning\\n' on "
+                 "standard error", "whose python3 prints present and writes a line to its standard error")):
             cases += 1
-            label = (f"this test's gate, for a probe whose bash "
-                     f"{'names an interpreter that is missing' if what == 'missing' else 'is ended by SIGKILL'}")
+            label = f"this test's gate, for a probe {how}"
             found, behaved, ran = phase(probes[what], False)
             printed, code = report(found, summary)
             wanted = f"FAIL: {SELECT_LABEL}: {start}"
@@ -1395,52 +1577,105 @@ def gating(failures: list) -> int:
             failures.append(f"{label}, {'with' if required else 'without'} {REQUIRE_FLAG}: the test prints "
                             f"{printed!r} and exits {code}, not 1 line naming the phase and exit 1")
 
-    cases += 1
-    label = f"this test's gate, for a workflow step of this test without {REQUIRE_FLAG}"
     with tempfile.TemporaryDirectory() as name:
         folder = Path(name) / "workflows"
         shutil.copytree(WORKFLOWS, folder)
         found_as_is = []
         coverage(found_as_is, folder)
-        isolation = folder / "workflow-isolation.yml"
+        isolation = folder / FLAGGED_WORKFLOW
         text = isolation.read_text(encoding="utf-8")
+
+        cases += 1
+        label = f"this test's gate, for a workflow step of this test without {REQUIRE_FLAG}"
         dropped = text.replace(f"run: {FLAGGED_RUN}\n", f"run: {SELF_RUN}\n")
         if dropped == text:
-            failures.append(f"{label}: workflow-isolation.yml holds no line 'run: {FLAGGED_RUN}', so the case cannot "
-                            "run")
+            failures.append(f"{label}: {FLAGGED_WORKFLOW} holds no line 'run: {FLAGGED_RUN}', so the case cannot run")
         else:
             isolation.write_text(dropped, encoding="utf-8")
             found = []
             coverage(found, folder)
-            wanted = f"the exception for workflow-isolation.yml {FLAGGED_RUN[:40]!r} names no step of a selected workflow"
+            wanted = f"the exception for {FLAGGED_WORKFLOW} {FLAGGED_RUN[:40]!r} names no step of a selected workflow"
             if found_as_is or found != [wanted]:
                 failures.append(f"{label}: the coverage of the copy as it is gives {found_as_is!r}, and of the copy "
                                 f"without the flag {found!r}, not none and then only {wanted!r}")
 
-    # The CLI as a whole: with no argument the test runs no probe, so a bash that fails it leaves
-    # main's output and exit 0; with REQUIRE_FLAG a bash that prints absent fails the test, naming
-    # the phase, which it does only while main passes the flag through to select_phase.
+        # A key on the step or its job that can stop the step running or hide its failure fails the
+        # coverage, with 1 failure that names the key; the copy as it is gives none.
+        for key, where, old, new in REFUSED_KEYS:
+            cases += 1
+            label = f"this test's gate, for a key {key!r} on the {where} of the workflow step of this test"
+            changed = text.replace(old, new, 1)
+            if old not in text or changed == text:
+                failures.append(f"{label}: {FLAGGED_WORKFLOW} does not hold {old!r}, so the case cannot run")
+                continue
+            isolation.write_text(changed, encoding="utf-8")
+            found = []
+            coverage(found, folder)
+            start = f"{FLAGGED_WORKFLOW} job check{' step ' if where == 'step' else ': '}"
+            if found_as_is or len(found) != 1 or not found[0].startswith(start) \
+                    or f"carries the key {key!r}" not in found[0]:
+                failures.append(f"{label}: the coverage of the copy as it is gives {found_as_is!r}, and of the copy "
+                                f"with the key {found!r:.1000}, not none and then 1 failure starting {start!r} that "
+                                f"names the key")
+
+    # The CLI as a whole, each run started at once and then waited for: with no argument the test
+    # runs no probe, so a bash that fails it leaves main's output and exit 0; with REQUIRE_FLAG a
+    # bash that prints absent fails the test, naming the phase, which it does only while main passes
+    # the flag through to select_phase; and with REQUIRE_FLAG, a bash that prints present for the
+    # probe and spoils each select-mode run of the script, the test fails the select-mode cases,
+    # which it does only while main reaches select_phase, honours the flag and select_behaviour runs
+    # its cases. A copy of this test with each mutation of MUTANTS must not do so.
     skip_line = (f"FAIL: {SELECT_LABEL}: {REQUIRE_FLAG} requires them, but they cannot run here: bash lacks what "
                  "select mode needs, as its probe reports\n")
-    for args, answer, label in (
-            ((), "exit 1", "this test's gate, for a run of this test with no argument where the probe of bash fails"),
-            ((REQUIRE_FLAG,), "echo absent; exit 0",
-             f"this test's gate, for a run of this test with {REQUIRE_FLAG} where the probe of bash prints absent")):
-        cases += 1
-        if os.environ.get(CLI_CHILD):
-            failures.append(f"{label}: it was reached inside the run of this test that such a case starts")
-            continue
-        with tempfile.TemporaryDirectory() as name:
-            code, out, err = cli_run(Path(name), args, answer)
-        if args:
-            good = code == 1 and out == skip_line and not err
-            wanted = f"exit 1 and only {skip_line!r}"
-        else:
-            good = code == 0 and out.endswith("\n") and MAIN_SUMMARY.fullmatch(out[:-1]) is not None and not err
-            wanted = "exit 0 and only the summary line of main's form"
-        if not good:
-            failures.append(f"{label}: the test exits {code} and prints {out[-1500:]!r} and {err[-500:]!r} on "
-                            f"standard error, not {wanted}")
+    first = script_units()[0]
+    present = "echo present; exit 0"
+    runs = [((), "exit 1", None, False, "no argument",
+             f"this test's gate, for a run of this test with no argument where the probe of bash fails"),
+            ((REQUIRE_FLAG,), "echo absent; exit 0", None, False, "absent",
+             f"this test's gate, for a run of this test with {REQUIRE_FLAG} where the probe of bash prints absent"),
+            ((REQUIRE_FLAG,), present, None, True, "reached",
+             f"this test's gate, for a run of this test with {REQUIRE_FLAG} where the probe of bash prints present "
+             f"and each select-mode run of the script exits {SABOTAGE}")]
+    runs += [((REQUIRE_FLAG,), present, (old, new), True, "mutant",
+              f"this test's gate, for a run of a copy of this test with the mutation {what}, with {REQUIRE_FLAG}, "
+              f"where the probe of bash prints present and each select-mode run of the script exits {SABOTAGE}")
+             for what, old, new in MUTANTS]
+    with contextlib.ExitStack() as stack:
+        started = []
+        for args, answer, mutation, sabotage, kind, label in runs:
+            cases += 1
+            if os.environ.get(CLI_CHILD):
+                failures.append(f"{label}: it was reached inside the run of this test that such a case starts")
+                continue
+            folder = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+            test = None
+            if mutation is not None:
+                test = mutated_copy(folder, *mutation)
+                if test is None:
+                    failures.append(f"{label}: this test does not hold {mutation[0]!r}, so the mutation cannot be "
+                                    "made")
+                    continue
+            started.append((kind, label, cli_start(folder, args, answer, test, sabotage)))
+        for kind, label, child in started:
+            result = cli_end(child)
+            code, out, err = result
+            if kind == "no argument":
+                good = code == 0 and out.endswith("\n") and MAIN_SUMMARY.fullmatch(out[:-1]) is not None and not err
+                wanted = "exit 0 and only the summary line of main's form"
+            elif kind == "absent":
+                good = code == 1 and out == skip_line and not err
+                wanted = f"exit 1 and only {skip_line!r}"
+            elif kind == "reached":
+                good = reached(result, first)
+                wanted = (f"exit 1 with an empty standard error, the failures of the select-mode cases of {first!r} "
+                          "alone and of select alone, and no failure of the phase as a whole")
+            else:
+                good = code == 1 and not err and not reached(result, first)
+                wanted = ("exit 1, an empty standard error and none of the failures of the select-mode cases that the "
+                          "run of this test prints, so that the positive-path case catches the mutation")
+            if not good:
+                failures.append(f"{label}: the test exits {code} and prints {out[-1500:]!r} and {err[-500:]!r} on "
+                                f"standard error, not {wanted}")
     return cases
 
 
@@ -1465,10 +1700,12 @@ def main(argv: list) -> int:
             probe = select_probe()
             if pinned is not None:
                 select_phase(lines, failures, pinned, probe, required)
-            # The gating cases run this test again; where the probe does not find select mode
-            # runnable, the test already fails, and a run of them would start it once more.
-            if probe == (None, None):
-                gating(failures)
+        # The gating cases run this test again; where the probe does not find select mode runnable,
+        # the test already fails, and a run of them would start it once more. They read argv, not
+        # required, so a test that stops honouring required still runs them, and the positive-path
+        # case then finds that the select-mode cases did not run.
+        if REQUIRE_FLAG in argv and select_probe() == (None, None):
+            gating(failures)
         # The line has the form of the line of this test on main, since the run with no argument
         # prints it through its last run line, so it counts no select-mode or gating case.
         summary = (f"OK: {count} workflows, {steps} run steps, {len(lines)} command lines in "
