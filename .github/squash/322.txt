@@ -49,8 +49,8 @@ link to .baseline/pin.toml and the logo artwork sentence's link to
 site/assets/baseline/logos both name the commit on main that moved
 the site to baseline 1.16.0, the installed baseline, whose notice the
 page states. The repository's history shows that at that commit the
-pin file is the same blob, and the logo folder the same tree, as at
-the head, so each link shows the files the page is built from. Before,
+pin file is the same blob, and the logo folder the same tree, as on
+the branch, so each link shows the files the page is built from. Before,
 the logo files link named a commit of the baseline 1.13.0 move, but
 the template's notice keeps 1.13.0 and earlier under their earlier
 terms. The test suite does not check the linked commit, because a CI
