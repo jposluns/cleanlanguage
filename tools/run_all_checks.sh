@@ -57,7 +57,9 @@
 # selected and every selected command passed, so that a selected run never
 # reads as the full pass of exit 0; 1 when a selected command failed, when a
 # selected run line was never run, or when a line of its summary could not be
-# written; and 2 for each refusal above. Its standard output holds "==> CMD"
+# written; and 2 for each refusal above. A run whose standard output is closed,
+# with SIGPIPE at its default, is ended by that signal, possibly before any
+# selected command runs, and never exits 3. Its standard output holds "==> CMD"
 # before each selected command, the lines that name what failed, the summary,
 # and last 1 fixed line: "run_all_checks: select-v1: N of N selected commands
 # passed" for exit 3, or, for exit 1, "run_all_checks: select-v1: F of N
@@ -68,11 +70,18 @@
 # writes no file of its own: a caller that wants a record redirects the
 # standard output to a file that it owns and records the exit status itself.
 #
-# Select mode first unsets each variable and function of select mode, all
-# named select_ and a word, so the environment presets none of them and no
-# command that it runs inherits one. It reads no environment variable to
-# choose its run lines. With no argument, the script runs every run line, as
-# described above, as it did before select mode, and defines, sets and unsets
+# Select mode first clears allexport, which bash can inherit through
+# SHELLOPTS, so that no assignment or function of select mode is exported and,
+# where the caller exports SHELLOPTS, the SHELLOPTS that a command inherits no
+# longer names allexport. It then unsets each variable and function of select
+# mode, all named select_ and a word, so the environment presets none of them
+# and no command that it runs inherits one. It runs each selected command as
+# the condition of an if, where bash ignores errexit, so an errexit inherited
+# through SHELLOPTS neither ends select mode nor turns a command's status into
+# its verdict, though a bash that it runs still inherits that errexit. It
+# reads no environment variable to choose its run lines. With no argument, the
+# script runs every run line, as described above, as it did before select
+# mode, clears no shell option, and defines, sets and unsets
 # no variable or function that it did not before select mode, so each command
 # inherits what it inherited before, a variable or function named select_ and
 # a word included. Select mode itself runs only bash builtins and python3 -I;
@@ -107,10 +116,17 @@
 # at once. The argument limit of the system bounds a selection. A process of
 # the same user, or root, can still interfere with the run, this script or the
 # repository. Select mode needs a bash with += on arrays and printf -v, bash 3.1
-# or later.
+# or later. With no argument, an errexit that bash inherits through SHELLOPTS
+# ends the run at the first failed command, with that command's nonzero status,
+# as on main. Under bash -x the trace also shows the 2 tests of the argument
+# count. Select mode clears allexport and is not ended by an inherited errexit.
+# Other shell options inherited through SHELLOPTS or BASHOPTS were not tested.
 set -uo pipefail
 
 if (($# > 0)); then
+  # allexport, which bash can inherit through SHELLOPTS, cleared before any
+  # assignment or function of select mode, so that no command inherits one.
+  set +o allexport
   # The state and the functions of select mode, unset so that no variable or
   # function of the environment presets them and no command inherits them.
   unset -v select_roster select_chosen select_ran select_text select_name \
@@ -233,15 +249,21 @@ sys.stdout.buffer.write(data + b".")
   }
 
   # select_run COMMAND...: run the command, unpiped, only when it is selected,
-  # and record a nonzero exit. It declares no local variable, since a command
-  # inherits the exported value of a local one.
+  # and record a nonzero exit. It runs the command as the condition of an if,
+  # where bash ignores errexit, so an errexit inherited through SHELLOPTS does
+  # not turn the command's status into the exit status of the script. It
+  # declares no local variable, since a command inherits the exported value of
+  # a local one.
   select_run() {
     select_name="$*"
     for select_entry in ${select_chosen[@]+"${select_chosen[@]}"}; do
       if [ "$select_entry" = "$select_name" ]; then
         printf '==> %s\n' "$select_name"
-        "$@"
-        select_rc=$?
+        if "$@"; then
+          select_rc=0
+        else
+          select_rc=$?
+        fi
         select_ran+=("$select_name")
         if [ "$select_rc" -ne 0 ]; then
           printf '==> exit %s: %s\n' "$select_rc" "$select_name"

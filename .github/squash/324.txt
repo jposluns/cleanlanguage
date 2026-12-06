@@ -21,29 +21,36 @@ when it waits for the script: 3 when at least 1 run line was selected
 and every selected command passed, so a selected run never reads as the
 full pass of exit 0; 1 when a selected command failed, when a selected
 line was never run, or when a line of the summary could not be
-written; and 2 for every refusal. Before it runs any command, select
-mode refuses with 1 line on standard error when the first argument is
-not select, when select is the only argument, so that nothing is
-selected, when an argument repeats an earlier one or is no run line of
-the script, an empty one included, when it cannot run python3 -I, when
-its own file cannot be read, is not a regular file, holds a NUL byte
-or holds no run line, and when it cannot enter the repository root. An
-unknown argument is an error, never a skip. The output holds the "==>"
-lines and the summary as before, then 1 fixed last line:
-"run_all_checks: select-v1: N of N selected commands passed" for exit
-3, or "run_all_checks: select-v1: F of N selected commands failed: "
-and the failed entries for exit 1. That line confirms the verdict and
-names what failed; a caller reads it as the last line only, never by
-searching the output, since a check's own output can hold any line.
+written; and 2 for every refusal. A run whose standard output is
+closed, with SIGPIPE at its default, is ended by that signal, possibly
+before any selected command runs, and never exits 3. Before it runs any
+command, select mode refuses with 1 line on standard error when the
+first argument is not select, when select is the only argument, so
+that nothing is selected, when an argument repeats an earlier one or
+is no run line of the script, an empty one included, when it cannot
+run python3 -I, when its own file cannot be read, is not a regular
+file, holds a NUL byte or holds no run line, and when it cannot enter
+the repository root. An unknown argument is an error, never a skip.
+The output holds the "==>" lines and the summary as before, then 1
+fixed last line: "run_all_checks: select-v1: N of N selected commands
+passed" for exit 3, or "run_all_checks: select-v1: F of N selected
+commands failed: " and the failed entries for exit 1. That line
+confirms the verdict and names what failed; a caller reads it as the
+last line only, never by searching the output, since a check's own
+output can hold any line.
 
 Select mode writes no file. It reads its run lines from its own file
 through python3 -I, which opens the file without waiting, checks that
 it is a regular file and reads it to the end, so a read error is a
 refusal, never a shorter list. It reads no environment variable to
-choose its run lines, and it unsets its own variables and functions,
-all named select_ and a word, so no command inherits them. Select mode
-itself runs only bash builtins and python3 -I and needs bash 3.1 or
-later.
+choose its run lines. It first clears allexport, which bash can
+inherit through SHELLOPTS, then unsets its own variables and
+functions, all named select_ and a word, so no command inherits them.
+It runs each selected command as the condition of an if, where bash
+ignores errexit, so an errexit inherited through SHELLOPTS neither
+ends select mode nor turns a command's status into its verdict. Select
+mode itself runs only bash builtins and python3 -I and needs bash 3.1
+or later.
 
 With no argument, the script runs the same commands in the same order
 and prints exactly what it printed on main, needing nothing that main
@@ -51,74 +58,79 @@ did not; a command inherits what it inherited on main. A first argument
 other than select, which main ignored, is now a refusal with exit 2.
 The script tests the count of its arguments with arithmetic, not with
 [, so a function [ that the environment defines sees the calls that it
-saw on main. 1 known difference remains, in the diagnostics of the
+saw on main. 2 known differences remain, in the diagnostics of the
 shell only: a diagnostic of bash that names a line of the script, as
 for a check that cannot be executed, names a later line than on main
-(line 314 where main gives line 54), since the code of select mode
-stands before the code that runs with no argument. It does not change
-the standard output or the exit status of the script.
+(line 336 where main gives line 54), since the code of select mode
+stands before the code that runs with no argument, and under bash -x
+the trace also shows the 2 tests of the argument count. Neither
+changes the standard output or the exit status of the script.
 
 tools/test-run-all-checks.py with no argument, as the last run line of
 the script starts it, runs what it ran on main and no more, with the
 checks of main: no capability probe, no select-mode case and no gating
 case, so a host where the probe fails gives main's output and exit
-status. The step of workflow-isolation.yml now gives the test
+status. It prints its success summary without a flush, as on main.
+The step of workflow-isolation.yml now gives the test
 --require-select. Under that flag its 10 behaviour cases also pin their
-whole output, and it adds 111 select-mode cases and 26 gating cases,
+whole output, and it adds 113 select-mode cases and 21 gating cases,
 which its summary line does not count, so that line keeps the form and
 the counts that it has on main. With no argument its failures read the
 standard output and the standard error joined and then decoded, as on
 main, and its Python stubs call fstat on no file descriptor above 2.
 The select-mode cases cover each of the 74 run lines alone, every run
-line in reverse order, failing commands, a PATH that holds only bash
-and python3, 3 starting folders, a run from an empty folder that
-leaves its working folder, its temporary folder and the tree with the
-same entries and modification times, a stub that prints the exact pass
-form and exits 7, a selected line that never runs, a standard output
-that nothing reads, variables of select mode preset in the environment
-with and without arguments, a function [ that sees exactly the 76
-calls of main's script in a run with no argument, and 22 refusals,
-each with its exact line on standard error, 1 of them of /dev/null as
-the script's own file. Under the flag, the capability probe runs once,
-and the phase, the ledger and the gating cases all read that 1 result.
-A probe that prints absent, cannot be started, does not end, is ended
-by a signal, writes to its standard error or prints anything but
-present is a failure, and so is a phase that runs no case.
+line in reverse order, failing commands, an errexit and an allexport
+inherited through SHELLOPTS, a PATH that holds only bash and python3,
+3 starting folders, a run from an empty folder that leaves its working
+folder, its temporary folder and the tree with the same entries and
+modification times, a stub that prints the exact pass form and exits
+7, a selected line that never runs, a standard output that nothing
+reads, variables of select mode preset in the environment with and
+without arguments, a function [ that sees exactly the 76 calls of
+main's script in a run with no argument, and 22 refusals, each with
+its exact line on standard error, 1 of them of /dev/null as the
+script's own file. Under the flag, the capability probe runs once, and
+the phase, the ledger and the gating cases all read that 1 result. A
+probe that prints absent, cannot be started, does not end, is ended by
+a signal, writes to its standard error or prints anything but present
+is a failure, and so is a phase that runs no case.
 
-The test counts what it ran. The table SELECT_CASES declares every
-select-mode case, 1 entry standing for the case of each run line
-alone, and each case records its identity in a ledger when its run has
-ended. Under the flag, where the probe succeeds, main compares the
-ledger with that table whether or not it called the phase, and fails
-with 1 line for each registered case that did not run, naming it, for
-each case that ran but is not registered, and for each case that ran
-more than once. It reads the flag from its arguments for that, not
-from required. 1 gating case pins the ledger itself.
+The gate of the self-test changed after a 2nd premise review. Each fix
+to the select-mode gating drew a new finding of the same shape: an
+edited copy of the test that ran fewer select-mode cases and still
+exited 0. No check inside a test can prove that an edit of that same
+test ran every case, since CI reads only the exit status that the
+test's own code computes, and the same edit can disable the check. So
+an edit to the self-test is a matter for review, and closed checks
+cover what the test can prove: that the committed test runs every case
+of its table, that host conditions fail the CI command rather than
+skip the cases, and that workflow edits fail it. The positive-path
+case and the table of edited copies of the test are gone.
 
-8 gating cases run the whole test, or a copy of it, again: with no
-argument on a PATH whose bash fails the probe it exits 0 with only its
-summary line; with the flag on a PATH whose bash prints absent it
-exits 1, naming the phase and the flag; and, as the positive path,
-with the flag on a PATH whose bash prints present for the first probe
-only, fails each later probe and exits 97 for each select-mode run of
-the script, it exits 1 with the failures of real select-mode cases and
-reaches the gating cases, so a later probe decides nothing. 5 of these
-run copies of the test, each with 1 change from the table SKIPS, and
-each copy must fail with exactly 1 ledger line for each case that the
-change skips: 1 case removed, a return after the first case that
-passes, the call of select_phase removed, select_behaviour returning 1
-before any case, and required set to False. The run text of the step
-with the flag is an exception of the coverage, so a workflow that
-drops the flag fails it. That step may carry no key but name, shell:
-bash and run, and its job no key but name, runs-on and steps, so the
-coverage and tools/test-portable-text-sync-workflow.py each fail an
-if:, continue-on-error, timeout-minutes, env, needs, environment or
-other key there that can stop the step running or hide its failure; 10
-gating cases pin 10 such keys. The guard also holds the job of its own
-step to those keys. Its checks of the flagged step are subtests of 2
-of its tests of main, so it still runs 17 tests, and its standard
-error on a pass differs from main's only in the time that unittest
-reports. The step's name, and so its check name, does not change.
+The table SELECT_CASES declares every select-mode case, 1 entry
+standing for the case of each run line alone, and each case records
+its identity in a ledger when its run has ended. Under the flag, where
+the probe succeeds, main compares the ledger with that table and fails
+with 1 line for each registered case that did not run, for each case
+that ran but is not registered, and for each case that ran more than
+once, so the table and the cases cannot drift apart. 1 gating case
+pins the ledger itself. 3 gating cases run the whole test again: with
+no argument on a PATH whose bash fails the probe it exits 0 with only
+its summary line; with the flag on a PATH whose bash prints absent it
+exits 1, naming the phase and the flag; and with no argument and its
+standard output on /dev/full it writes no traceback. The run text of
+the step with the flag is an exception of the coverage, so a workflow
+that drops the flag fails it. That step may carry no key but name,
+shell: bash and run, and its job no key but name, runs-on and steps,
+so the coverage and tools/test-portable-text-sync-workflow.py each
+fail an if:, continue-on-error, timeout-minutes, env, needs,
+environment or other key there that can stop the step running or hide
+its failure; 10 gating cases pin 10 such keys. The guard also holds
+the job of its own step to those keys. Its checks of the flagged step
+are subtests of 2 of its tests of main, so it still runs 17 tests, and
+its standard error on a pass differs from main's only in the time that
+unittest reports. The step's name, and so its check name, does not
+change.
 
 Residual: nothing derives the selection from a change, so a selection
 that leaves out an affected check passes. Select mode keeps no durable
@@ -126,12 +138,20 @@ record: a caller that wants one captures the output and the exit
 status itself and owns that file. A check's output can hold a line of
 the form of the last line. Nothing serializes 2 select runs at once.
 The argument limit bounds a selection. A process of the same user, or
-root, can still interfere with the run. The ledger shows that each
-case ran, not that it checks what its label says. A test change that
-made the test ignore --require-select wherever it reads it would run
-it as with no argument, and one that removed both the ledger and the
-gating cases of SKIPS would leave no case to catch it, so only the
-pinned run text and review cover them.
+root, can still interfere with the run. The self-test is not a witness
+of itself: an edit to it can make the CI command exit 0 after running
+fewer select-mode cases, or none, by discarding its arguments, by
+exiting early, by recording a case without checking it, or by printing
+the summary line itself. No check in the test can detect every such
+edit, so an edit to it is a matter for review. A reviewer of a change
+to main, select_phase, select_behaviour, check or report confirms that
+--require-select still reaches the phase, that each case of
+SELECT_CASES still runs and checks its result, and that the exit
+status still comes from report. The ledger shows that a case ran, not
+that it checked what its label says. With no argument, an errexit that
+bash inherits through SHELLOPTS ends the run at the first failed
+command, with that command's nonzero status, as on main. Other shell
+options inherited through SHELLOPTS or BASHOPTS were not tested.
 
 python3 -I tools/test-run-all-checks.py exits 0 and prints:
 
