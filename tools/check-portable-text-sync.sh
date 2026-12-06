@@ -41,11 +41,16 @@
 # number other than the version of the file. The checker prints its reason
 # before the message of this gate; a reason about a line names the first
 # line that breaks a rule. It checks the shape of the notes only; what they
-# say is checked by review with the version bump. The workflow refuses only
-# at release time, after a tag push has put the tag on origin, so a version
-# bump without its notes fails here, on its pull request, instead. --update
-# does not check the notes, so a bump can be recorded before its notes are
-# written.
+# say, and whether they describe the release, is checked by human review, in
+# the reviewed pull request that adds the notes and in the maintainer's merge
+# of it. The check job of portable-text-sync.yml runs this gate on every pull
+# request and push to main, apart from the release workflow and its
+# triggers, so missing or invalid notes of a version bump are reported here,
+# on its pull request. The release workflow checks the notes again in its
+# publish step, before its own tag operations and the create call: on a
+# dispatch, before it pushes or moves the tag; on a tag push, after that push
+# has already put the tag on origin. --update does not check the notes, so a
+# bump can be recorded before its notes are written.
 #
 # Usage:
 #   tools/check-portable-text-sync.sh            Check; exit non-zero on drift.

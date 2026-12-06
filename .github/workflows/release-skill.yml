@@ -520,17 +520,22 @@ jobs:
           # the notes are required only where this run would publish: a
           # dispatch at the tag that verifies a published release needs no
           # notes file. The public release notes are the file
-          # release-notes/<version>.md, kept in the repository and reviewed
-          # with the version bump; the create call passes it with
-          # --notes-file, so no generated list of pull request titles reaches
-          # the release. Before this run pushes or moves a tag or creates a
-          # release, the release notes checker refuses a file that is
-          # missing, is not a regular file, lies behind a symbolic link, or
-          # does not follow the release notes format: a first line that
-          # names its version, then bullet lines of plain text from a closed
-          # set of characters, none of which names another version number.
-          # It checks that shape only; what the notes say is checked by
-          # review with the version bump.
+          # release-notes/<version>.md, kept in the repository; the create
+          # call passes it with --notes-file, so no generated list of pull
+          # request titles reaches the release. Before this step's own tag
+          # operations and the create call, the release notes checker
+          # refuses a file that is missing, is not a regular file, lies
+          # behind a symbolic link, or does not follow the release notes
+          # format: a first line that names its version, then bullet lines
+          # of plain text from a closed set of characters, none of which
+          # names another version number. On a dispatch it refuses before
+          # this run pushes or moves the tag; on a tag push, that push has
+          # already put the tag on origin when this run starts. The portable
+          # text check runs the same checker on every pull request and push
+          # to main, apart from this workflow. It checks that shape only;
+          # what the notes say, and whether they describe this release, is
+          # checked by human review, in the reviewed pull request that adds
+          # the notes and in the maintainer's merge of it.
           #
           # The recovery it prints works from the state this run read. The
           # commit this run built has no usable notes, so a re-run of this

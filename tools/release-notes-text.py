@@ -15,12 +15,18 @@ other words mean.
 
 The release workflow passes ``release-notes/<version>.md`` to the create call
 with ``--notes-file``, and GitHub renders it as Markdown on the release page.
-Before the create call, the publish step runs this check on that file, and
-refuses to publish when it fails. ``tools/check-portable-text-sync.sh`` runs
-it on the notes of the version in SKILL.md on every pull request and push to
-``main``, so a version bump without its notes fails there, before any tag is
-pushed. In both places the version is the one SKILL.md names, which the
-workflow also requires the tag to name.
+The publish step runs this check on that file before its own tag operations
+and the create call, and refuses to publish when it fails: on a dispatch, it
+refuses before it pushes or moves the tag; on a tag push, that push has
+already put the tag on origin when the run starts, and the refusal leaves the
+tag there with no release. ``tools/check-portable-text-sync.sh``, which the
+``check`` job of ``portable-text-sync.yml`` runs on every pull request and
+push to ``main``, apart from the release workflow and its triggers, runs it
+on the notes of the version in SKILL.md, so missing or invalid notes of a
+version bump are reported there, on its pull request. That job is not a
+required check, so its failure does not by itself block a merge. In both
+places the version is the one SKILL.md names, which the workflow also
+requires the tag to name.
 
 The format is an allowlist: the file passes only when all of these hold.
 The checker reads the lines in order and, on each line, its rules in the

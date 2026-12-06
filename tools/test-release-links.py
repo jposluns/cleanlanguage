@@ -442,6 +442,22 @@ class ReleaseSourceTest(unittest.TestCase):
              "carries the not-yet-published note outside the download block"),
             ("the earlier note in a comment", "<!-- It appears here once that version is published. -->",
              "carries the not-yet-published note outside the download block"),
+            # Read in its letters: a default ignorable code point, which a browser does not show, inside a word, or the
+            # end of 1 paragraph and the start of the next with no white space between them, does not hide it.
+            ("the earlier note with a soft hyphen", "<p>It appears h&shy;ere once that version is published.</p>",
+             "carries the not-yet-published note outside the download block"),
+            ("the earlier note with a zero width joiner and a Hangul filler",
+             "<p>It appears h&zwj;ere once that ver\u3164sion is published.</p>",
+             "carries the not-yet-published note outside the download block"),
+            ("the earlier note split between 2 paragraphs",
+             "<p>It appears here once that</p><p>version is published.</p>",
+             "carries the not-yet-published note outside the download block"),
+            ("the earlier note with a soft hyphen in an aria-label",
+             '<h2 aria-label="It appears h&shy;ere once that version is published.">Check</h2>',
+             "carries the not-yet-published note outside the download block"),
+            ("the note with a soft hyphen",
+             "<p>It appears h&shy;ere after that version is published, once a separate site update adds it.</p>",
+             "carries the not-yet-published note outside the download block"),
             # In an attribute value, decoded: a character reference in the value hides the sentence from the page
             # as written, and no attribute value is part of the text.
             ("the earlier note in an aria-label with a character reference",
@@ -546,6 +562,12 @@ class ReleaseSourceTest(unittest.TestCase):
              "carries the not-yet-published note outside the download block"),
             ("the earlier note in an aria-label after the block",
              outside(page, '<h2 aria-label="It appears h&#101;re once that version is published.">Check</h2>'),
+             "carries the not-yet-published note outside the download block"),
+            ("the earlier note with a soft hyphen after the block",
+             outside(page, "<p>It appears h&shy;ere once that version is published.</p>"),
+             "carries the not-yet-published note outside the download block"),
+            ("the earlier note split between 2 paragraphs after the block",
+             outside(page, "<p>It appears here once that</p><p>version is published.</p>"),
              "carries the not-yet-published note outside the download block"),
         ):
             with self.subTest(label):
@@ -1925,6 +1947,29 @@ class WholePageTest(unittest.TestCase):
                 with self.subTest(f"{attribute}, {state}"):
                     page = self.publish(checksum)
                     self.assertIn(attribute, page)
+                    code, output = self.gate_run()
+                    self.assertEqual(code, 1, output)
+                    self.assertIn("site/verify/index.html carries the not-yet-published note outside the download "
+                                  f"block, but site-src/release.json {state}", output)
+                    self.assertNotIn("is not the page tools/build-site.py renders", output)
+        source.write_text(original, encoding="utf-8")
+
+    def test_the_earlier_note_in_regenerated_text_fails(self):
+        # The earlier note in the text before the download block, written in the page source with a soft hyphen in a
+        # word and then split between 2 paragraphs with no white space between them, and regenerated: the page is the
+        # render, and only the rule's reading of the letters of the text refuses it, in either state.
+        source = self.root / "site-src/pages/verify.html"
+        original = source.read_text(encoding="utf-8")
+        anchor = '<p class="lbl sec">How</p>'
+        self.assertEqual(original.count(anchor), 1)
+        for text in ("<p>It appears h&shy;ere once that version is published.</p>",
+                     "<p>It appears here once that</p><p>version is published.</p>"):
+            source.write_text(original.replace(anchor, text + "\n" + anchor), encoding="utf-8")
+            for checksum, state in ((ZEROS, "holds the zero placeholder"), (SUM, "holds a published checksum")):
+                with self.subTest(f"{text}, {state}"):
+                    page = self.publish(checksum)
+                    self.assertIn(text, page)
+                    self.assertLess(page.index(text), page.index('<p class="lbl blk">Step 1</p>'))
                     code, output = self.gate_run()
                     self.assertEqual(code, 1, output)
                     self.assertIn("site/verify/index.html carries the not-yet-published note outside the download "

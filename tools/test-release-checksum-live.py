@@ -22,7 +22,8 @@ is pinned to the copy that check-release-links.py carries. The page must also
 be the generator's whole render for the version and checksum it shows:
 elsewhere the fixture page stands in for that render, and WholePageTest runs
 the real generator on a copy of its inputs, on each page form that its cases
-list and on a page source that carries the earlier note in an attribute. Once
+list and on a page source that carries the earlier note in an attribute or,
+with a soft hyphen or split between 2 paragraphs, in its text. Once
 the release SKILL.md names is published, its Released line (item 26) must name
 the UTC day of the release published_at record, checked for the release
 SKILL.md names whatever version the site names, and that release must be
@@ -1352,6 +1353,20 @@ class ConditionalPassTest(unittest.TestCase):
              mixed + noted),
             ("the earlier note split by markup in a comment",
              outside(pending, "<!-- It appears <b>here</b> once that\nversion is published. -->\n"), mixed + noted),
+            # Read in its letters: a default ignorable code point, which a browser does not show, inside a word, or the
+            # end of 1 paragraph and the start of the next with no white space between them, does not hide it.
+            ("the earlier note with a soft hyphen",
+             outside(pending, "<p>It appears h&shy;ere once that version is published.</p>\n"), mixed + noted),
+            ("the earlier note with a zero width joiner and a Hangul filler",
+             outside(pending, "<p>It appears h&zwj;ere once that ver\u3164sion is published.</p>\n"), mixed + noted),
+            ("the earlier note split between 2 paragraphs",
+             outside(pending, "<p>It appears here once that</p><p>version is published.</p>\n"), mixed + noted),
+            ("the earlier note with a soft hyphen in an aria-label",
+             outside(pending, '<h2 aria-label="It appears h&shy;ere once that version is published.">Check</h2>\n'),
+             mixed + noted),
+            ("the note with a soft hyphen",
+             outside(pending, "<p>It appears h&shy;ere after that version is published, once a separate site update "
+                              "adds it.</p>\n"), mixed + noted),
             # In an attribute value, decoded: a character reference in the value hides the sentence from the page
             # as written, and no attribute value is part of the text.
             ("the earlier note in an aria-label with a character reference",
@@ -1440,6 +1455,12 @@ class ConditionalPassTest(unittest.TestCase):
              "carries the not-yet-published note outside the download block"),
             ("the earlier note in an aria-label after the block",
              outside(page, '<h2 aria-label="It appears h&#101;re once that version is published.">Check</h2>'),
+             "carries the not-yet-published note outside the download block"),
+            ("the earlier note with a soft hyphen after the block",
+             outside(page, "<p>It appears h&shy;ere once that version is published.</p>"),
+             "carries the not-yet-published note outside the download block"),
+            ("the earlier note split between 2 paragraphs after the block",
+             outside(page, "<p>It appears here once that</p><p>version is published.</p>"),
              "carries the not-yet-published note outside the download block"),
             ("the whole block hidden", page[:start] + "<div hidden>" + page[start:end] + "</div>" + page[end:], placed),
             ("the whole block in a comment", page[:start] + "<!--" + page[start:end] + "-->" + page[end:], placed),
@@ -4971,11 +4992,12 @@ class SharedPlaceholderRuleTest(unittest.TestCase):
 
         # The rule, its rendering of the download block, the reader of the parsed page and the reading of
         # site/_redirects.
-        for name in ("download_block_problems", "download_block", "PageReader", "checksum_paths", "targets_checksum"):
+        for name in ("download_block_problems", "download_block", "PageReader", "checksum_paths", "targets_checksum",
+                     "letters"):
             with self.subTest(name):
                 self.assertEqual(definition(MODULE_PATH, name), definition(links_path, name))
-        for name in ("PENDING_VERSION", "DISPLAYED_SUM", "PENDING_NOTE", "PUBLISHED_WORDING", "REJECTING_STEP", "HEX64",
-                     "HEX_GROUPS"):
+        for name in ("PENDING_VERSION", "DISPLAYED_SUM", "PENDING_NOTE", "IGNORABLE", "PUBLISHED_WORDING",
+                     "REJECTING_STEP", "HEX64", "HEX_GROUPS"):
             with self.subTest(name):
                 ours, theirs = getattr(gate, name), getattr(links, name)
                 self.assertEqual((ours.pattern, ours.flags), (theirs.pattern, theirs.flags))
@@ -5177,6 +5199,29 @@ class WholePageTest(unittest.TestCase):
                 with self.subTest(f"{attribute}, {state}"):
                     page = self.publish(checksum)
                     self.assertIn(attribute, page)
+                    code, output = self.gate_run()
+                    self.assertEqual(code, 3, output)
+                    self.assertIn("carries the not-yet-published note outside the download block", output)
+                    self.assertNotIn("is not the page tools/build-site.py renders", output)
+        source.write_text(original, encoding="utf-8")
+
+    def test_the_earlier_note_in_regenerated_text_exits_3(self):
+        # The earlier note in the text before the download block, written in the page source with a soft hyphen in a
+        # word and then split between 2 paragraphs with no white space between them, and regenerated: the page is the
+        # render, and only the rule's reading of the letters of the text refuses it, in either state, before any
+        # release is read.
+        source = self.root / "site-src/pages/verify.html"
+        original = source.read_text(encoding="utf-8")
+        anchor = '<p class="lbl sec">How</p>'
+        self.assertEqual(original.count(anchor), 1)
+        for text in ("<p>It appears h&shy;ere once that version is published.</p>",
+                     "<p>It appears here once that</p><p>version is published.</p>"):
+            source.write_text(original.replace(anchor, text + "\n" + anchor), encoding="utf-8")
+            for checksum, state in (("0" * 64, "placeholder"), (self.SUM, "published")):
+                with self.subTest(f"{text}, {state}"):
+                    page = self.publish(checksum)
+                    self.assertIn(text, page)
+                    self.assertLess(page.index(text), page.index('<p class="lbl blk">Step 1</p>'))
                     code, output = self.gate_run()
                     self.assertEqual(code, 3, output)
                     self.assertIn("carries the not-yet-published note outside the download block", output)

@@ -46,20 +46,39 @@ paragraph).
   the checksum is not yet published; the messages of both gates and the
   exit-code list of the live check describe the note the same way. The
   placeholder digest of VERIFY_PAGE_PIN in tools/test-build-site.py is
-  updated for this sentence alone, the only change to the page besides
-  its date. The verify and disclosure pages, their site.json entries and
-  their sitemap lastmod carry 2026-12-06; the install page keeps
-  2026-12-05. With the old phrase back in the generator, 3 release links
-  tests, the release links check, the site build check and 2 site test
-  checks failed. Outside the download block, both gates refuse the old
+  updated because the placeholder render now carries the new sentence;
+  compared with the placeholder render of the old wording, that sentence
+  is its only change. Against main, which carries the published state of
+  1.0.15, the committed page also moves its version, download link and
+  file names to 1.0.16 and takes the placeholder state of the download
+  block: the step 1 lead loses its checksum sentence, the size label
+  loses SHA-256, the note replaces the checksum sentence, the checksum
+  and the link to the checksum file, and step 3, which only the
+  published state has, is gone. Its modified date is 2026-12-06. The
+  verify and disclosure pages, their site.json entries and their sitemap
+  lastmod carry 2026-12-06; the install page keeps 2026-12-05. With the
+  old phrase back in the generator, the release links tests ended with
+  12 failures in 11 tests and the release links check and the site build
+  check failed; on an earlier revision, 2 site test checks failed too.
+- Old sentence. Outside the download block, both gates refuse the old
   sentence as well as the new one: PENDING_NOTE, which both carry
-  verbatim, also matches "appears here once that version is published",
-  and both gates match it in the page as written, in its decoded text
-  and comments, and in each decoded attribute value, such as an
-  aria-label or a title. New cases of both gates' tests pin it in the
-  placeholder and the published state, among them a page regenerated
-  from a source that carries the old sentence in an attribute with a
-  character reference.
+  verbatim, also matches "appears here once that version is published".
+  Both gates match either sentence in the letters of the page as
+  written, of its decoded text and comments, and of each decoded
+  attribute value, such as an aria-label or a title: the characters that
+  Python counts as letters, in order and in any letter case, once
+  Unicode's default ignorable code points are removed. So white space,
+  punctuation, digits, a soft hyphen, a zero width joiner or a Hangul
+  filler between the letters does not hide it, and neither does, in the
+  decoded text, the markup between 2 paragraphs. A letter replaced by a
+  letter of another script that looks the same, a letter added or left
+  out, a sentence that a script or a stylesheet builds, or a reworded
+  promise is not caught; for those written in the page, the whole-page
+  pin is the check. New cases of both gates' tests pin this in the
+  placeholder and the published state, among them pages regenerated from
+  a source that carries the old sentence in an attribute with a
+  character reference, in its text with a soft hyphen, or in its text
+  split between 2 paragraphs with no white space between them.
 - Generated files. tools/check-portable-text-sync.sh --update records
   the new skill-source hash, and tools/generate-sitemap.py --write
   moves the lastmod of the restamped pages.
@@ -134,17 +153,21 @@ paragraph).
   delete the remote tag and then push it at the new commit or dispatch
   from main, or dispatch from main with the force input, since a
   dispatch without it refuses to move the tag.
-- Pull request check. tools/check-portable-text-sync.sh, which the
-  check job of portable-text-sync.yml runs on every pull request and
-  push to main and tools/run_all_checks.sh runs too, ends by running
-  the same checker on release-notes/<version>.md for the version in
-  SKILL.md, so a version bump without valid notes fails that job on its
-  pull request. Its header comment now lists the format. That job is
-  not a required check: the required checks in CLAUDE.md and the checks
-  tools/ci-status.sh insists on do not include it, and this change
-  leaves that list to the maintainer, so a red result there does not by
-  itself block a merge. --update does not check the notes, so a bump
-  can be recorded before its notes exist.
+- Pull request check. tools/check-portable-text-sync.sh, which the check
+  job of portable-text-sync.yml runs on every pull request and push to
+  main and tools/run_all_checks.sh runs too, ends by running the same
+  checker on release-notes/<version>.md for the version in SKILL.md, so
+  a version bump without valid notes fails that job on its pull request.
+  That job runs apart from the release workflow and its triggers; the
+  publish step checks the notes again before its own tag operations and
+  the create call: on a dispatch, before it pushes or moves the tag; on
+  a tag push, after that push has put the tag on origin. Its header
+  comment now lists the format. That job is not a required check: the
+  required checks in CLAUDE.md and the checks tools/ci-status.sh insists
+  on do not include it, and this change leaves that list to the
+  maintainer, so a red result there does not by itself block a merge.
+  --update does not check the notes, so a bump can be recorded before
+  its notes exist.
 - Tests. In tools/test-release-skill-workflow.py the create row of
   CALL_FORMS names --notes-file release-notes/<VERSION>.md, and every
   step run has the notes checker and a notes file for its fixture
@@ -202,12 +225,16 @@ paragraph).
   added to the set on its own, failed the case of every code point, and
   letters read as lowercase only failed the bullet line of capitals.
   With the clause on the published-release check taken out of the dated
-  recovery line, 46 subtests failed; with both gates matching the new
-  checksum sentence alone, their cases of the old sentence failed; and
-  with both gates reading no attribute value for the notes, their new
-  attribute cases failed. In the revision that added the version number
-  rule, the checker of the revision before it made the 3 notes test
-  classes end with 7 failures.
+  recovery line, 46 subtests failed. With the gates of the previous
+  revision, which do not read the letters, each new case of a soft
+  hyphen, a zero width joiner and a Hangul filler, or 2 paragraphs
+  failed, 11 subtests in each suite; with the default ignorable code
+  points kept in the letters, the Hangul filler case failed in each;
+  with both gates matching the new checksum sentence alone, their cases
+  of the old sentence failed; and with both gates reading no attribute
+  value for the note, their attribute cases failed. In the revision that
+  added the version number rule, the checker of the revision before it
+  made the 3 notes test classes end with 7 failures.
 - README and HANDOFF. README.md called the releases page the full
   changelog, which high-level notes no longer make it. It now calls
   the page the release history and says where the notes are kept, and
@@ -224,7 +251,7 @@ tools/set-release-links.py with that --date,
 tools/check-portable-text-sync.sh --update and
 tools/generate-sitemap.py --write, and the release run from that commit
 must pass its last check before the create call by 23:50:00 UTC on that
-same day. The re-stamp from 2026-12-05 to 2026-12-06 was
-made that way and moved the modified date of 1 page, the instructions
-page, which embeds the full text with its Released line, and that
-page's lastmod in site/sitemap.xml, and no other page.
+same day. The re-stamp from 2026-12-05 to 2026-12-06 was made that way
+and moved the modified date of 1 page, the instructions page, which
+embeds the full text with its Released line, and that page's lastmod in
+site/sitemap.xml, and no other page.
