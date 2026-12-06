@@ -42,10 +42,23 @@ NOTICE.md and cleanlanguage/NOTICE.md; the ?v= tokens of the 18
 generated pages, with the sitemap and modified dates unchanged; both
 VERIFY_PAGE_PIN digests in tools/test-build-site.py, since the pinned
 verify page carries the ?v= tokens and changes in nothing else; the
-comments that named baseline 1.16.0 where their claims still hold for
-1.17.0, in tools/build-site.py, tools/test-build-site.py and
-.baseline/site-card.toml; the re-pinned tools/install-page-rules.txt;
-and this file.
+licence page pin LICENCE_PAGE_SHA256 in the same file, described
+below; the comments that named baseline 1.16.0 where their claims
+still hold for 1.17.0, in tools/build-site.py, tools/test-build-site.py
+and .baseline/site-card.toml; the re-pinned
+tools/install-page-rules.txt; and this file.
+
+LICENCE_PAGE_SHA256, the pin of the whole served
+site/license/index.html, is updated by the procedure at that constant,
+from
+  d6f79d72f1c43614a86ccaee6877d582b8c30b8fb56e2d354a8e192291c14cd5
+to
+  8c64791dc381fc437bca811ef67d4e6a6b44c277896bef0449ec952a344b96d2
+The licence page is 1 of the 18 generated pages, so its 5 ?v= tokens
+now name 1.17.0. With those tokens set back to 1.16.0, the page hashes
+to the old digest, so apart from them it is byte for byte the page the
+old digest pinned, and its statement and summary of the licence are
+unchanged.
 
 Gates, each exit 0: check-baseline-pin.py (41 files match),
 test-baseline-pin.py (175 cases), check-palette.py (0 failing checks),
