@@ -92,11 +92,25 @@ feed, a carriage return, or the escape byte that starts a terminal escape sequen
 backslash, is written as a backslash escape, so each failure is 1 line of printable text and no
 control character of a path name reaches the CI log. On a red run, the tree case prints every
 failure in full, 1 to a line after a count, and never through a list comparison, which unittest
-shortens when it is long, so no failure is dropped from the CI log. Every assertion of this suite
-fails through verify(), whose message is fixed words written in the call, or a report of
-REPORTERS such as that of the tree case, with digests at most, and every subtest is named through
-named_subtest(), which names a text as label() gives it; a case reads the source of this suite
-with ast and fails on any other way to fail a case or name a subtest.
+shortens when it is long, so no failure is dropped from the CI log.
+
+Output of a red run. Run as a script, as CI and tools/run_all_checks.sh run it, the suite gives
+unittest.main() its own runner, RedactingRunner, whose result, RedactedResult, decides at the
+point of output what a failure prints, whatever raised it. For each failed case or subtest it
+prints only the name of the case, each parameter of a subtest that is an int, a bool, or None,
+the category FAIL or ERROR, and the lines that record_lines() gives: for a failure of verify(),
+its words where they are a literal that this source gives verify(), each line that scan(),
+drift(), or docstring_drift() returned in the run, the count line of a report, and the sha256 of
+each other line and of each value compared; for any other exception, a bare assert statement, an
+AssertionError however raised, an assertion method of unittest, or an error of a library call
+among them, a fixed phrase and the name of its type where builtins holds that type. It never
+prints a traceback, the message of an exception, or a value that a case compared, and it holds
+back what a case writes to sys.stdout or sys.stderr. Each subtest is named through
+named_subtest(), which names a text as label() gives it, but the runner prints a text parameter
+only as its sha256. What this does not cover: text printed while the suite loads, before
+unittest.main() starts the runner; output that a child process writes to the file descriptors
+itself; and a run through another runner, such as python3 -m unittest or an in-process
+unittest.TestResult, which prints or holds tracebacks and messages as unittest does.
 
 It fails closed: a git ls-files that fails, that cannot be started, or that lists no path, a git
 cat-file that fails or that cannot be started, a reply of either that scan() cannot read, and a
@@ -214,12 +228,20 @@ comment, lies outside the input of the scan, so no case pins it, and tools/check
 carries no identifier pattern today. The digest of a hit or of a path name lets a reader who
 already holds a guess of the address confirm the guess; it does not reveal the address. The
 suite holds a path name back only from its own output, and the scan cannot keep a name out of
-the output of git or any other tool. On a red run, unittest also prints a traceback for each
-failed case, which holds the absolute path of the suite file in the checkout, and a failed
-self-check can print the values that it compared, the path of its temporary folder among them,
-so a checkout path or a temporary folder path that holds an address reaches the CI log. A label
-that leaked into the history of an older pull request and was removed later is held for the
-maintainer and is out of scope for the rule's enforcement.
+the output of git or any other tool. Run as a script, as CI and tools/run_all_checks.sh run it,
+the suite prints each failed case or subtest through its own runner, which prints only the name
+of the case, a parameter of a subtest that is a number, a truth value, or None, the category of
+the failure, and, for a failure of verify(), its words where they are a literal of the source,
+the lines that the scan or the drift check returned, and digests; for any other exception it
+prints a fixed phrase and the name of its type where that type is a builtin of Python, and it
+never prints a traceback, the message of an exception, or a value that a self-check compared,
+and it holds back what a case writes. So a temporary folder path or a checkout path reaches the
+CI log through no failure. Text printed while the suite loads, before its runner starts, output
+that a child process writes itself, and a run through another runner, such as python3 -m
+unittest, lie outside this: there a traceback or a message can hold a checkout path or a
+temporary folder path, and an address that such a path holds. A label that leaked into the
+history of an older pull request and was removed later is held for the maintainer and is out of
+scope for the rule's enforcement.
 
 Accepted false failures, each pinned by the case or cases named in brackets after it:
 
@@ -254,6 +276,7 @@ both only when each can be read and written and holds 1 start marker before 1 en
 """
 import ast
 import base64
+import builtins
 import bz2
 import contextlib
 import errno
@@ -263,6 +286,7 @@ import io
 import lzma
 import os
 import re
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -1054,7 +1078,7 @@ RULE_MAIN_CHARACTERS = 11579
 # pin was last reviewed. A change of the tables, of claims(), or of render() that changes what the
 # section states, a row or a sentence removed or added among them, fails the rule case until this
 # pin changes with it, so each change of the binding text is an edit of this line.
-SECTION_SHA256 = "37f0fa9bdb1137619ca60f9412295f6f164d950cdf15ef6ea6458748a7bbff92"
+SECTION_SHA256 = "27ac781f11066de9c22c1737bb2f7fd9ce988c7dd4633d381b184a37edaebde1"
 # The sentence that replaces main's lines 75 to 143, read with each run of whitespace as 1 space;
 # its link is relative to the folder of the rule.
 RULE_POINTER = ("The generated section of [`" + PAGE + "`](../../../" + PAGE + "), from its start"
@@ -1156,23 +1180,28 @@ def label(text, _candidates=candidates):
     return "sha256 " + digest(data)
 
 
-# The functions whose lines a red run may print in full, each with the functions whose output it
-# may be given: tree_report() prints what scan() returns, and mirror_report() what drift() and
-# docstring_drift() return. Each line of those names a path, a line number, a digest, or a fixed
-# category, never the text of a file, of a hit, or of the section.
-REPORTERS = {"tree_report": ("scan",), "mirror_report": ("drift", "docstring_drift"),
-             "breach_report": ("unrouted",)}
+class Failed(AssertionError):
+    """The failure that verify() raises: its words and the full sha256 of each value it compared.
+
+    Its text, as an in-process unittest result holds it, is the words and then each digest;
+    RedactingRunner prints neither that text nor the words as given, only what record_lines()
+    gives for it.
+    """
+
+    def __init__(self, words, digests):
+        self.words = words if isinstance(words, str) else repr(words)
+        self.digests = tuple(digests)
+        super().__init__(" ".join([self.words] + ["sha256 " + value for value in self.digests]))
 
 
 def verify(case, holds, words, *values):
-    """The 1 way that an assertion of this suite fails: unless holds, raise the failure of case.
+    """The way that an assertion of this suite fails: unless holds, raise Failed for case.
 
-    Its message is words, then, for each of values, sha256 and the full sha256 of that value, its
-    bytes, its text in UTF-8, or the UTF-8 of its repr(). words is a text written in the call,
-    or the call of a function of REPORTERS on what its producers returned, as
-    test_every_assertion_reports_digests_categories_or_fixed_words reads the source of this suite.
-    So no failure of this suite prints a row of a table, a fixture, or the text of a file or of
-    the section, whatever the values compared.
+    Its record is words, then, for each of values, the full sha256 of that value, its bytes, its
+    text in UTF-8, or the UTF-8 of its repr(). words is a text written in the call, or a report of
+    tree_report() or mirror_report(). What a failure prints is decided by RedactedResult and
+    record_lines(), not here: a text that the call gives as its words reaches the output only
+    where it is a literal of verify() in this source or a line that a producer returned.
     """
     if holds:
         return
@@ -1184,8 +1213,8 @@ def verify(case, holds, words, *values):
             data = value.encode("utf-8", "backslashreplace")
         else:
             data = repr(value).encode("utf-8", "backslashreplace")
-        shown.append("sha256 " + hashlib.sha256(data).hexdigest())
-    raise case.failureException(" ".join([words] + shown))
+        shown.append(hashlib.sha256(data).hexdigest())
+    raise Failed(words, shown)
 
 
 def named_subtest(case, /, **params):
@@ -1205,88 +1234,211 @@ def named_subtest(case, /, **params):
     return case.subTest(**named)
 
 
-def asserting(name):
-    """True when name is an attribute through which unittest checks or fails a case."""
-    return name.startswith(("assert", "failIf", "failUnless")) or name in ("fail", "failureException")
+VERIFY_WORDS = []
 
 
-def unrouted(source):
-    """(line, breach) for each place of the Python source that can fail or name a case in other words.
+def verify_words():
+    """The texts that the source of this suite gives verify() as its words, each a literal.
 
-    Read with ast, never run: an attribute whose name starts with assert, failIf, or failUnless,
-    or is fail, outside verify(); failureException or AssertionError outside verify(); subTest
-    outside named_subtest(); getattr(), setattr(), or delattr() given 1 of those names as a
-    literal; print() outside main(); and a call of verify() whose words, its 3rd argument, are
-    neither a literal text nor the call of a function of REPORTERS on names that the same
-    function, or the module, binds from a call of a producer of that reporter. Each breach is a
-    fixed phrase.
+    Read with ast from the file of this suite, never run: each is the 3rd argument of a call of
+    verify() where that argument is a text written in the source, which is tracked and scanned
+    as every other file is. Empty when the file cannot be read or parsed.
     """
-    tree = ast.parse(source)
-    found = []
-
-    def bound(scope, producers):
-        names = set()
-        for node in ast.walk(scope):
-            if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)
-                    and isinstance(node.value.func, ast.Name) and node.value.func.id in producers):
-                for target in node.targets:
-                    elements = target.elts if isinstance(target, ast.Tuple) else [target]
-                    names.update(element.id for element in elements if isinstance(element, ast.Name))
-        return names
-
-    def words_breach(call, scope):
-        if len(call.args) < 3 or call.keywords or any(isinstance(arg, ast.Starred) for arg in call.args[:3]):
-            return "a call of verify() that gives no words"
-        words = call.args[2]
-        if isinstance(words, ast.Constant) and isinstance(words.value, str):
-            return None
-        if isinstance(words, ast.Call) and isinstance(words.func, ast.Name) and words.func.id in REPORTERS:
-            names = bound(scope, REPORTERS[words.func.id])
-            if not words.keywords and words.args and all(isinstance(arg, ast.Name) and arg.id in names
-                                                          for arg in words.args):
-                return None
-            return "a report given what its producers did not return"
-        return "verify() given words that are neither a literal nor a report"
-
-    def visit(node, owner, scope):
-        for child in ast.iter_child_nodes(node):
-            inner_owner, inner_scope = owner, scope
-            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
-                inner_scope = child
-                if owner is None and isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    inner_owner = child.name if isinstance(node, ast.Module) else ""
-            breach = None
-            if isinstance(child, ast.Attribute):
-                if child.attr == "subTest" and owner != "named_subtest":
-                    breach = "a subtest named outside named_subtest()"
-                elif child.attr == "failureException" and owner != "verify":
-                    breach = "a failure raised outside verify()"
-                elif asserting(child.attr) and child.attr != "failureException":
-                    breach = "an assertion method outside verify()"
-            elif isinstance(child, ast.Name) and child.id == "AssertionError" and owner != "verify":
-                breach = "a failure raised outside verify()"
-            elif isinstance(child, ast.Call) and isinstance(child.func, ast.Name):
-                name = child.func.id
-                if (name in ("getattr", "setattr", "delattr") and len(child.args) > 1
-                        and isinstance(child.args[1], ast.Constant) and isinstance(child.args[1].value, str)
-                        and (asserting(child.args[1].value) or child.args[1].value == "subTest")):
-                    breach = "an assertion method named through getattr()"
-                elif name == "print" and owner != "main":
-                    breach = "a print outside main()"
-                elif name == "verify":
-                    breach = words_breach(child, scope)
-            if breach:
-                found.append((child.lineno, breach))
-            visit(child, inner_owner, inner_scope)
-
-    visit(tree, None, tree)
-    return sorted(set(found))
+    if not VERIFY_WORDS:
+        try:
+            tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, SyntaxError, ValueError):
+            tree = ast.Module(body=[], type_ignores=[])
+        VERIFY_WORDS.append(frozenset(
+            node.args[2].value for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "verify"
+            and len(node.args) > 2 and isinstance(node.args[2], ast.Constant) and isinstance(node.args[2].value, str)))
+    return VERIFY_WORDS[0]
 
 
-def breach_report(breaches):
-    """The message of a red guard case: a count, then each breach of unrouted(), 1 to a line."""
-    return "\n".join(["{} place(s) fail or name a case in other words:".format(len(breaches))]
-                     + ["line {}: {}".format(line, breach) for line, breach in breaches])
+# Each line that scan(), drift(), or docstring_drift() has returned in this process, which
+# record_lines() prints as it is. Each such line names a path, a line number, a digest, or a fixed
+# category, as each of those functions states, never the text of a file, of a hit, or of the
+# section. Only producing() adds to it, around those 3 functions.
+PRODUCED = set()
+# The count line that starts a report of tree_report() or of mirror_report(): fixed words and counts.
+REPORT_HEADS = (re.compile(r"[0-9]+ failure\(s\) in [0-9]+ files read:"),
+                re.compile(r"[0-9]+ mirror\(s\) differ from the generated section:"))
+DIGEST_TEXT = re.compile(r"[0-9a-f]{64}")
+DOTTED_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
+HOLDER_NAME = re.compile(r"(?:setUpClass|tearDownClass|setUpModule|tearDownModule) \(" + DOTTED_NAME.pattern + r"\)")
+
+
+def producing(function, lines):
+    """function, with each text line that lines() takes from what it returns added to PRODUCED."""
+    def produced(*args, **kwargs):
+        result = function(*args, **kwargs)
+        PRODUCED.update(line for line in lines(result) if type(line) is str)
+        return result
+    produced.__name__, produced.__doc__, produced.__wrapped__ = function.__name__, function.__doc__, function
+    return produced
+
+
+def text_digest(value):
+    """sha256 and the full sha256 of value: of its UTF-8 when it is a text, else of its repr()."""
+    try:
+        text = str.__str__(value) if isinstance(value, str) else repr(value)
+    except Exception:
+        text = ""
+    return "sha256 " + hashlib.sha256(text.encode("utf-8", "backslashreplace")).hexdigest()
+
+
+def record_lines(error):
+    """The lines that RedactedResult prints for the exception error of a failed case or subtest.
+
+    For Failed, raised by verify(): its words where they are 1 of verify_words(); else each line
+    of them that PRODUCED holds or that is the count line of a report, and, in place of each other
+    line, a fixed phrase and its sha256; then each digest of a value compared. For any other
+    exception: a fixed phrase, with the name of its type where builtins holds that type. So no
+    message of an exception, no traceback, and no value that a case compared reaches the output.
+    """
+    if isinstance(error, Failed):
+        words = error.words if type(error.words) is str else ""
+        if words in verify_words():
+            lines = [words]
+        else:
+            lines = [line if line in PRODUCED or any(head.fullmatch(line) for head in REPORT_HEADS)
+                     else "a line that is no literal of verify() and that no producer returned, "
+                     + text_digest(line) for line in words.split("\n")]
+        return lines + ["sha256 " + value if type(value) is str and DIGEST_TEXT.fullmatch(value)
+                        else "a value that is no digest" for value in error.digests]
+    kind = type(error)
+    if getattr(builtins, kind.__name__, None) is kind:
+        return ["an exception that is no failure of verify(), its message and traceback held back: "
+                + kind.__name__]
+    return ["an exception that is no failure of verify(), of a type that builtins does not hold, its"
+            " message and traceback held back"]
+
+
+def dotted(text):
+    """text as it is when it is ASCII identifiers joined by dots, or a class or module fixture
+    name of unittest, else as text_digest() gives it."""
+    if type(text) is str and (DOTTED_NAME.fullmatch(text) or HOLDER_NAME.fullmatch(text)):
+        return text
+    return text_digest(text)
+
+
+def case_name(test):
+    """The name under which RedactedResult prints test: its id, and for a subtest its parameters.
+
+    An id, and a parameter name, that is not ASCII identifiers joined by dots is printed as its
+    sha256. A parameter value is printed as it is when its type is int or bool, or when it is
+    None, and as its sha256 otherwise, a text included; the message of a subtest is printed as its
+    sha256 too.
+    """
+    case = getattr(test, "test_case", None)
+    if not isinstance(case, unittest.TestCase):
+        return dotted(test.id())
+    parts = [dotted(case.id())]
+    message = getattr(test, "_message", None)
+    if message is not None and message is not getattr(unittest.case, "_subtest_msg_sentinel", None):
+        parts.append("[" + text_digest(message) + "]")
+    params = getattr(test, "params", None)
+    for key, value in (params.items() if hasattr(params, "items") else ()):
+        if value is None or type(value) is bool:
+            shown = "None" if value is None else ("True" if value else "False")
+        elif type(value) is int:
+            shown = int.__repr__(value)
+        else:
+            shown = text_digest(value)
+        parts.append(dotted(key) + "=" + shown)
+    return " ".join(parts)
+
+
+class RedactedResult(unittest.TextTestResult):
+    """The result of RedactingRunner, which decides at the point of output what a failure prints.
+
+    addFailure(), addError(), and addSubTest() each record a failed case or subtest by
+    case_name() and the lines of record_lines() alone, whatever the exception, and printErrors()
+    prints only those, under FAIL or ERROR; the message of the exception, its traceback, and the
+    values that the case compared are never formatted. None of them asks unittest to mirror what
+    the case wrote, so, with the buffer that RedactingRunner sets, that output is dropped. A skip
+    and an expected failure are recorded with fixed words, and each duration by case_name().
+    """
+
+    def getDescription(self, test):
+        return case_name(test)
+
+    def failed(self, shown, test, err):
+        if getattr(self, "failfast", False):
+            self.stop()
+        failure_type = getattr(test, "failureException", None)
+        if not (isinstance(failure_type, type) and issubclass(failure_type, BaseException)):
+            failure_type = AssertionError
+        failure = isinstance(err[0], type) and issubclass(err[0], failure_type)
+        (self.failures if failure else self.errors).append((shown, "\n".join(record_lines(err[1]))))
+        word = "FAIL" if failure else "ERROR"
+        if self.showAll:
+            self.stream.writeln(("\n  " + case_name(shown) + " ... " if shown is not test else "") + word)
+        elif self.dots:
+            self.stream.write(word[0])
+        self.stream.flush()
+
+    def addFailure(self, test, err):
+        self.failed(test, test, err)
+
+    def addError(self, test, err):
+        self.failed(test, test, err)
+
+    def addSubTest(self, test, subtest, err):
+        if err is not None:
+            self.failed(subtest, test, err)
+
+    def addSkip(self, test, reason):
+        self.skipped.append((test, "skipped, its reason held back"))
+        if self.showAll:
+            self.stream.writeln("skipped")
+        elif self.dots:
+            self.stream.write("s")
+        self.stream.flush()
+
+    def addExpectedFailure(self, test, err):
+        self.expectedFailures.append((test, "an expected failure, its record held back"))
+        if self.showAll:
+            self.stream.writeln("expected failure")
+        elif self.dots:
+            self.stream.write("x")
+        self.stream.flush()
+
+    def addDuration(self, test, elapsed):
+        if hasattr(self, "collectedDurations"):
+            self.collectedDurations.append((case_name(test), elapsed))
+
+
+class RedactingRunner(unittest.TextTestRunner):
+    """The runner that this suite gives unittest.main(): RedactedResult, with each case buffered."""
+
+    resultclass = RedactedResult
+
+    def __init__(self, *args, **kwargs):
+        kwargs.pop("resultclass", None)
+        kwargs.update(buffer=True, tb_locals=False)
+        super().__init__(*args, **kwargs)
+
+
+class Lines(io.StringIO):
+    """A text stream that a RedactedResult run in process writes to, as a runner's stream is."""
+
+    def writeln(self, text=""):
+        self.write(text + "\n")
+
+
+def redacted_run(test):
+    """(result, output) of the case test run under RedactedResult in process.
+
+    output is what RedactingRunner would print for its failures and errors: each name and its
+    lines, as printErrors() writes them.
+    """
+    stream = Lines()
+    result = RedactedResult(stream, False, 0)
+    test.run(result)
+    result.printErrors()
+    return result, stream.getvalue()
 
 
 # What a line of drift() names besides its mirror, by the words that the drift claim states for it:
@@ -1409,11 +1561,20 @@ def render():
                   " or of a path name lets a reader who already holds a guess of the address confirm"
                   " the guess; it does not reveal the address. The suite holds a path name back only"
                   " from its own output, and the scan cannot keep a name out of the output of git or"
-                  " any other tool. On a red run, unittest also prints a traceback for each failed"
-                  " case, which holds the absolute path of the suite file in the checkout, and a failed"
-                  " self-check can print the values that it compared, the path of its temporary folder"
-                  " among them, so a checkout path or a temporary folder path that holds an address"
-                  " reaches the CI log. A label that leaked into the history of an older pull request"
+                  " any other tool. Run as a script, as CI and tools/run_all_checks.sh run it, the"
+                  " suite prints each failed case or subtest through its own runner, which prints only"
+                  " the name of the case, a parameter of a subtest that is a number, a truth value, or"
+                  " None, the category of the failure, and, for a failure of verify(), its words where"
+                  " they are a literal of the source, the lines that the scan or the drift check"
+                  " returned, and digests; for any other exception it prints a fixed phrase and the name"
+                  " of its type where that type is a builtin of Python, and it never"
+                  " prints a traceback, the message of an exception, or a value that a self-check"
+                  " compared, and it holds back what a case writes. So a temporary folder path or a"
+                  " checkout path reaches the CI log through no failure. Text printed while the suite"
+                  " loads, before its runner starts, output that a child process writes itself, and a"
+                  " run through another runner, such as python3 -m unittest, lie outside this: there"
+                  " a traceback or a message can hold a checkout path or a temporary folder path, and"
+                  " an address that such a path holds. A label that leaked into the history of an older pull request"
                   " and was removed later is held for the maintainer and is out of scope for the"
                   " rule's enforcement."),
         paragraph("Accepted false failures, each pinned by the case or cases named in brackets after"
@@ -1446,15 +1607,24 @@ def section(data):
     return data[first:last + len(end)]
 
 
+# A block quote marker or a list marker at the start of a line, with the spaces or tabs before it,
+# as CommonMark reads the containers that a line opens or continues.
+CONTAINER_MARKER = re.compile(r"[ \t]*(?:>|[-+*](?=[ \t]|$)|[0-9]{1,9}[.)](?=[ \t]|$))")
+
+
 def page_breaks(text):
-    """Each fixed reason why Markdown would not render the generated section of the page text as prose.
+    """Each fixed reason why Markdown might not render the generated section of the page text as prose.
 
     The section itself is render(), whose lines start with no 4 spaces; what can change how it
     renders lies before it. So the start marker must start its line, after a blank line or at
-    the start of the page, and the lines before it must leave open no fenced code block, of 3
-    or more backticks or tildes, closed only by a fence of the same character and at least the
-    same length, no HTML comment, and no raw HTML block of pre, script, style, or textarea, each
-    read as CommonMark reads it from a line indented less than 4 spaces. Empty when none applies.
+    the start of the page, and no line before it may start a fence or an HTML block: once the
+    block quote markers, list markers, spaces, and tabs at its start are left out, no such line
+    may start with 3 or more backticks or tildes, or with a less-than sign. That bars, closed or
+    not and however deep in a container it lies, every fenced code block and each of the 7 kinds
+    of HTML block of CommonMark, a comment, a processing instruction, a declaration, and CDATA
+    among them, with no model of where CommonMark ends each; a line that CommonMark does not
+    read as such a start, such as a fence whose info string holds a backtick, is barred as well.
+    Empty when none applies.
     """
     lines = text.split("\n")
     marked = [index for index, line in enumerate(lines) if GENERATED_START in line]
@@ -1466,33 +1636,21 @@ def page_breaks(text):
         reasons.append("the start marker does not start its line")
     if at and lines[at - 1].strip():
         reasons.append("the line before the start marker is not blank")
-    fence = comment = raw = None
     for line in lines[:at]:
-        stripped = line.lstrip(" ")
-        shallow = len(line) - len(stripped) < 4
-        if fence:
-            if shallow and re.fullmatch(re.escape(fence[0]) + "{" + str(len(fence)) + ",}[ \t]*", stripped):
-                fence = None
-        elif comment:
-            if "-->" in line:
-                comment = None
-        elif raw:
-            if re.search("</" + raw + ">", line, re.IGNORECASE):
-                raw = None
-        elif shallow and re.match(r"`{3,}|~{3,}", stripped):
-            fence = re.match(r"`{3,}|~{3,}", stripped).group(0)
-        elif shallow and stripped.startswith("<!--") and "-->" not in stripped[4:]:
-            comment = True
-        elif shallow and re.match(r"<(pre|script|style|textarea)(?:[\s>]|$)", stripped, re.IGNORECASE):
-            tag = re.match(r"<(pre|script|style|textarea)", stripped, re.IGNORECASE).group(1).lower()
-            if not re.search("</" + tag + ">", stripped, re.IGNORECASE):
-                raw = tag
-    if fence:
-        reasons.append("a fenced code block before the start marker is still open")
-    if comment:
-        reasons.append("an HTML comment before the start marker is still open")
-    if raw:
-        reasons.append("a raw HTML block before the start marker is still open")
+        rest = line
+        match = CONTAINER_MARKER.match(rest)
+        while match and match.end():
+            rest = rest[match.end():]
+            match = CONTAINER_MARKER.match(rest)
+        rest = rest.lstrip(" \t")
+        if re.match(r"`{3,}|~{3,}", rest):
+            reason = "a line before the start marker starts a fence"
+        elif rest.startswith("<"):
+            reason = "a line before the start marker starts an HTML block"
+        else:
+            continue
+        if reason not in reasons:
+            reasons.append(reason)
     return reasons
 
 
@@ -2767,8 +2925,9 @@ class FixtureRepository(unittest.TestCase):
         """The tree case, run on a repository with more failures than unittest shows in a diff.
 
         The failures, as a list, are longer than the default diff limit of unittest, so a list
-        comparison would shorten them. The output of the run must hold every failure that the
-        scan returns as a whole line, and no address.
+        comparison would shorten them. The output of the run, through RedactingRunner as CI runs
+        it, must hold the count line and every failure that the scan returns as a whole line, and
+        no address.
         """
         line, _ = self.address_line()
         for index in range(40):
@@ -2779,10 +2938,10 @@ class FixtureRepository(unittest.TestCase):
         stream = io.StringIO()
         tree_case = unittest.defaultTestLoader.loadTestsFromTestCase(NoWorkerIdentifiersInTree)
         with mock.patch.dict(globals(), {"ROOT": self.root, "ALLOWLIST": {}}):
-            result = unittest.TextTestRunner(stream=stream, verbosity=0).run(tree_case)
+            result = RedactingRunner(stream=stream, verbosity=0).run(tree_case)
         verify(self, (result.testsRun, len(result.failures), len(result.errors)) == (1, 1, 0), "the 2 values differ")
         lines = stream.getvalue().splitlines()
-        verify(self, "AssertionError: 40 failure(s) in 40 files read:" in lines, "the value is not held")
+        verify(self, "40 failure(s) in 40 files read:" in lines, "the value is not held")
         dropped = [failure for failure in failures if failure not in lines]
         verify(self, len(dropped) == 0, "a failure is dropped from the output")
         self.check_no_address(lines)
@@ -2809,13 +2968,13 @@ class FixtureRepository(unittest.TestCase):
         stream = io.StringIO()
         tree_case = unittest.defaultTestLoader.loadTestsFromTestCase(NoWorkerIdentifiersInTree)
         with mock.patch.dict(globals(), {"ROOT": self.root, "ALLOWLIST": {}}):
-            result = unittest.TextTestRunner(stream=stream, verbosity=0).run(tree_case)
+            result = RedactingRunner(stream=stream, verbosity=0).run(tree_case)
         verify(self, (result.testsRun, len(result.failures), len(result.errors)) == (1, 1, 0), "the 2 values differ")
         output = stream.getvalue()
         raw = sorted({"0x{:02x}".format(ord(char)) for char in output if char in self.RAW_CONTROLS})
         verify(self, raw == [], "raw control characters in the output")
         lines = output.split("\n")
-        verify(self, "AssertionError: {} failure(s) in {} files read:".format(len(names), len(names)) in lines,
+        verify(self, "{} failure(s) in {} files read:".format(len(names), len(names)) in lines,
                "the value is not held")
         dropped = [failure for failure in failures if failure not in lines]
         verify(self, len(dropped) == 0, "a failure is not a whole line of the output")
@@ -2901,6 +3060,13 @@ def mirror_report(mirrors, loaded):
     return "\n".join(["{} mirror(s) differ from the generated section:".format(len(lines))] + lines)
 
 
+# The 3 producers whose lines a red run prints in full, each wrapped so that what it returns is
+# added to PRODUCED; a line that a case gives a report from anywhere else is printed as its sha256.
+scan = producing(scan, lambda result: result[0])
+drift = producing(drift, list)
+docstring_drift = producing(docstring_drift, list)
+
+
 class NoWorkerIdentifiersInTree(unittest.TestCase):
     """Every tracked file of this repository holds no hit outside the allowlist.
 
@@ -2917,10 +3083,10 @@ class NoWorkerIdentifiersInTree(unittest.TestCase):
 class GeneratedSection(unittest.TestCase):
     """The generated section, its 2 mirrors, its case tables, and the pointers of the rule and the workflow.
 
-    No assertion of these cases prints the text of a file or of the section when it fails: each
-    fails through verify(), with fixed words, digests, or a report of REPORTERS, and each subtest
-    is named through named_subtest(), as test_every_assertion_reports_digests_categories_or_fixed_words
-    reads the source of this suite.
+    Each assertion of these cases fails through verify(), with fixed words, digests, or a report
+    of tree_report() or mirror_report(), and each subtest is named through named_subtest(); what
+    a failure prints, as RedactingRunner runs it, is what RedactedResult gives, never the text of
+    a file or of the section.
     """
 
     def test_each_mirror_holds_the_generated_section(self):
@@ -3437,11 +3603,12 @@ class GeneratedSection(unittest.TestCase):
             verify(self, drift(root) == [], "the 2 values differ")
 
     def test_a_red_run_of_these_cases_prints_no_text_of_a_file_or_of_the_section(self):
-        """A failure of these cases names no text of a mirror, the rule, the section, or a table row.
+        """A failure of these cases, as RedactedResult prints it, names no text of a mirror, the rule, the section, or a row.
 
-        The drift, rule, maintainer-decision, and section cases are each run on a doctored input
-        that holds a sentinel and makes it fail, and their failure output must not hold the
-        sentinel. Then a row of RESIDUAL_TEXT_FORMS and a clause of FALSE_FAILURES are each given
+        Each case below is run in process under RedactedResult, through redacted_run(), and its
+        output is what RedactingRunner would print for it. The drift, rule, maintainer-decision,
+        and section cases are each run on a doctored input that holds a sentinel and makes it
+        fail, and their failure output must not hold the sentinel. Then a row of RESIDUAL_TEXT_FORMS and a clause of FALSE_FAILURES are each given
         words that hold an address, assembled at run time, and a verdict word; a claim is given
         the address; 2 labels and a clause are given a kind that holds the address; and a table is
         added whose name holds it. Each case that reads what is changed is run on each change, the
@@ -3467,12 +3634,10 @@ class GeneratedSection(unittest.TestCase):
                          "test_a_maintainer_decision_reaches_only_what_it_reaches_on_main",
                          "test_the_section_names_every_row_and_holds_only_printable_tables"):
                 with named_subtest(self, case=case):
-                    result = unittest.TestResult()
                     with mock.patch.object(module, "ROOT", root), \
                             mock.patch.object(module, "render", lambda: fake), \
                             mock.patch.dict(module.__dict__, {"__doc__": sentinel + "\n" + fake + "\n"}):
-                        GeneratedSection(case).run(result)
-                    output = "\n".join(str(test) + "\n" + text for test, text in result.failures + result.errors)
+                        result, output = redacted_run(GeneratedSection(case))
                     verify(self, result.testsRun == 1, "the case is not run 1 time")
                     verify(self, result.failures and not result.errors, "the doctored input gives no failure")
                     verify(self, not (sentinel in output), "the failure output holds the text of its input")
@@ -3516,10 +3681,8 @@ class GeneratedSection(unittest.TestCase):
         for key, change, must_fail, may_pass in changes:
             for case in must_fail + may_pass:
                 with named_subtest(self, change=key, case=case):
-                    result = unittest.TestResult()
                     with mock.patch.dict(module.__dict__, change):
-                        GeneratedSection(case).run(result)
-                    output = "\n".join(str(test) + "\n" + text for test, text in result.failures + result.errors)
+                        result, output = redacted_run(GeneratedSection(case))
                     verify(self, result.testsRun == 1, "the case is not run 1 time")
                     verify(self, not result.errors, "the malformed table gives an error")
                     if case in must_fail:
@@ -3547,53 +3710,12 @@ class GeneratedSection(unittest.TestCase):
                                       ("write", "test_write_sections_checks_every_mirror_before_it_writes_any",
                                        {"write_sections": written})):
                 with named_subtest(self, change=key, case=case):
-                    result = unittest.TestResult()
                     with mock.patch.dict(module.__dict__, change):
-                        GeneratedSection(case).run(result)
-                    output = "\n".join(str(test) + "\n" + text for test, text in result.failures + result.errors)
+                        result, output = redacted_run(GeneratedSection(case))
                     verify(self, result.testsRun == 1 and result.failures and not result.errors,
                            "the doctored input gives no failure")
                     verify(self, not (sentinel in output or address in output or "sentinel-worker" in output),
                            "the failure output holds the text of its input")
-
-    def test_every_assertion_reports_digests_categories_or_fixed_words(self):
-        """No place of this suite can fail a case, or name a subtest, in words other than verify() allows.
-
-        unrouted() reads the source of this suite with ast and must find no breach, so every
-        assertion and failure of every class of this suite goes through verify(), with words that
-        are a literal or a report of REPORTERS, and every subtest through named_subtest(). The
-        reader is first checked on samples: each that passes a row, a fixture, or a text to
-        assertEqual, assertIn, fail, failureException, AssertionError, subTest, getattr, print, or
-        verify() as its words gives its breach, and each that verify() allows gives none. A red
-        run names each breach by its line number and a fixed phrase.
-        """
-        samples = (
-            ("self.assertEqual(row, text)\n", ["an assertion method outside verify()"]),
-            ("self.assertIn(row, text)\n", ["an assertion method outside verify()"]),
-            ("self.fail(text)\n", ["an assertion method outside verify()"]),
-            ("raise self.failureException(text)\n", ["a failure raised outside verify()"]),
-            ("raise AssertionError(text)\n", ["a failure raised outside verify()"]),
-            ("with self.subTest(row=text):\n    pass\n", ["a subtest named outside named_subtest()"]),
-            ("getattr(self, 'assertEqual')(row, text)\n", ["an assertion method named through getattr()"]),
-            ("print(text)\n", ["a print outside main()"]),
-            ("verify(self, row == text, text)\n", ["verify() given words that are neither a literal nor a report"]),
-            ("verify(self, row == text, 'row {}'.format(row))\n",
-             ["verify() given words that are neither a literal nor a report"]),
-            ("verify(self, row == text)\n", ["a call of verify() that gives no words"]),
-            ("verify(self, not rows, tree_report(rows, 1))\n", ["a report given what its producers did not return"]),
-            ("rows = drift(root)\nverify(self, not rows, tree_report(rows, 1))\n",
-             ["a report given what its producers did not return"]),
-            ("verify(self, row == text, 'the row differs', row, text)\n", []),
-            ("def case(self):\n    failures, read = scan(ROOT, ALLOWLIST)\n"
-             "    verify(self, not failures, tree_report(failures, read))\n", []),
-            ("with named_subtest(self, row=text):\n    pass\n", []),
-        )
-        for number, (source, breaches) in enumerate(samples, 1):
-            with named_subtest(self, sample=number):
-                verify(self, [breach for _, breach in unrouted(source)] == breaches,
-                       "the reader does not give the breach of the sample")
-        breaches = unrouted(Path(__file__).read_text(encoding="utf-8"))
-        verify(self, not breaches, breach_report(breaches))
 
     def test_a_published_example_read_only_inside_a_longer_text_fails(self):
         """A published example that its case reads only as a part of a longer tag fails the parity case.
@@ -3636,27 +3758,38 @@ class GeneratedSection(unittest.TestCase):
         """Markdown renders the generated section of the page as prose and lists, not as code or a comment.
 
         page_breaks() must give no reason for the page: its start marker starts its line after a
-        blank line, and the lines before it leave no fenced code block, HTML comment, or raw HTML
-        block open. It is first checked on the page with the section put inside a fence, a tilde
-        fence, an HTML comment, and a pre block, each opened before the start marker and closed
-        after the end marker, and with the start marker indented 4 spaces; each must give a reason.
-        A red run names each reason by a fixed phrase.
+        blank line, and no line before it starts a fence or an HTML block. It is first checked on
+        the page with the section put inside a fence, a tilde fence, an HTML comment, a pre block,
+        a processing instruction, CDATA, and a declaration, each opened before the start marker
+        and closed after the end marker; with a line whose fence info string holds a backtick
+        before a fence that CommonMark opens; with a div block that holds a fence line before a
+        fence that CommonMark opens; with a fence inside a list item inside a block quote; and with
+        the start marker indented 4 spaces. Each must give its reasons, in order. A red run names
+        each reason by a fixed phrase.
         """
         text = (ROOT / PAGE).read_text(encoding="utf-8")
         verify(self, page_breaks(text) == [], "Markdown does not render the section of the page as prose")
+        fence = "a line before the start marker starts a fence"
+        html = "a line before the start marker starts an HTML block"
         doctored_pages = (
-            ("```\n\n", "\n\n```", "a fenced code block before the start marker is still open"),
-            ("~~~~\n\n", "\n\n~~~~", "a fenced code block before the start marker is still open"),
-            ("<!--\n\n", "\n\n-->", "an HTML comment before the start marker is still open"),
-            ("<pre>\n\n", "\n\n</pre>", "a raw HTML block before the start marker is still open"),
-            ("    ", "", "the start marker does not start its line"),
+            ("```\n\n", "\n\n```", [fence]),
+            ("~~~~\n\n", "\n\n~~~~", [fence]),
+            ("<!--\n\n", "\n\n-->", [html]),
+            ("<pre>\n\n", "\n\n</pre>", [html]),
+            ("<?x\n\n", "\n\n?>", [html]),
+            ("<![CDATA[\n\n", "\n\n]]>", [html]),
+            ("<!X\n\n", "\n\n>", [html]),
+            ("```a`b\n```\n\n", "\n\n```", [fence]),
+            ("<div>\n```\n\n```\n\n", "\n\n```", [html, fence]),
+            ("> - ```\n\n", "", [fence]),
+            ("    ", "", ["the start marker does not start its line"]),
         )
-        for number, (before, after, reason) in enumerate(doctored_pages, 1):
+        for number, (before, after, reasons) in enumerate(doctored_pages, 1):
             with named_subtest(self, doctored=number):
                 doctored = text.replace(GENERATED_START, before + GENERATED_START, 1).replace(
                     GENERATED_END, GENERATED_END + after, 1)
-                verify(self, page_breaks(doctored) == [reason],
-                       "the reader does not give the reason of a doctored page")
+                verify(self, page_breaks(doctored) == reasons,
+                       "the reader does not give the reasons of a doctored page")
 
     def test_the_rule_is_main_but_for_1_sentence_that_makes_the_page_section_part_of_it(self):
         """The rule is its text on main, but for RULE_POINTER in place of main's lines 75 to 143.
@@ -3871,6 +4004,149 @@ class GeneratedSection(unittest.TestCase):
         verify(self, not (sentinel in output.getvalue()), "--check prints the text of the docstring")
 
 
+# The environment variable through which RedRunOutput gives each case of PlantedFailure its text.
+PLANTED_VARIABLE = "NO_WORKER_IDENTIFIERS_PLANTED_TEXT"
+RUN_ALL_CHECKS = "tools/run_all_checks.sh"
+# A select graphic rendition sequence, which a runner may write around a category to colour it.
+COLOUR_SEQUENCE = re.compile(rb"\x1b\[[0-9;]*m")
+
+
+class PlantedFailure(unittest.TestCase):
+    """Cases that each fail through 1 route, with a planted text in what they raise, compare, or write.
+
+    load_tests() leaves them out of every run of this suite by its module; RedRunOutput runs each
+    by its name in a child process, as CI runs this suite, with the planted text in
+    PLANTED_VARIABLE.
+    """
+
+    def planted(self):
+        return os.environ.get(PLANTED_VARIABLE, "planted-text")
+
+    def setUp(self):
+        if self._testMethodName == "test_an_error_in_set_up":
+            raise KeyError(self.planted())
+
+    def test_an_assert_statement(self):
+        text = self.planted()
+        assert text == "", text
+
+    def test_an_assertion_error_raised(self):
+        raise AssertionError(self.planted())
+
+    def test_an_assert_equal(self):
+        self.assertEqual(self.planted(), "")
+
+    def test_an_uncaught_exception_of_a_library_call(self):
+        Path(self.planted()).read_bytes()
+
+    def test_a_failing_subtest(self):
+        with self.subTest(row=self.planted()):
+            self.fail(self.planted())
+
+    def test_an_error_in_set_up(self):
+        """Never reached, since setUp() raises first."""
+
+    def test_a_report_given_lines_that_no_producer_returned(self):
+        failures, read = scan(ROOT, ALLOWLIST)
+        failures = [self.planted()]
+        verify(self, not failures, tree_report(failures, read))
+
+    def test_words_that_are_no_literal(self):
+        verify(self, False, "the planted text " + self.planted())
+
+    def test_output_that_a_failing_case_writes(self):
+        sys.stdout.write(self.planted() + "\n")
+        sys.stderr.write(self.planted() + "\n")
+        verify(self, False, "the planted case writes its text and fails")
+
+
+def without_planted(tests):
+    """The suite tests with every case of PlantedFailure left out, at any depth."""
+    kept = unittest.TestSuite()
+    for test in tests:
+        if isinstance(test, unittest.TestSuite):
+            kept.addTest(without_planted(test))
+        elif not isinstance(test, PlantedFailure):
+            kept.addTest(test)
+    return kept
+
+
+def load_tests(loader, tests, pattern):
+    """Every case of this module but those of PlantedFailure, which RedRunOutput runs by name."""
+    return without_planted(tests)
+
+
+class RedRunOutput(unittest.TestCase):
+    """A red run prints the name of a case, its category, and record_lines() only, as CI runs it.
+
+    Each case but the last runs 1 case of PlantedFailure by its name in a child process, through
+    the command line that CI and tools/run_all_checks.sh run, with that name added. The planted
+    text is a path inside a temporary folder whose name holds a random token, and the last part
+    of that path is an address assembled at run time that holds the token too. The child must
+    exit 1 and name the planted case after its category, FAIL or ERROR, and neither its standard
+    output nor its standard error may hold the token. So a revert of RedactingRunner in the
+    __main__ block, or of the path of RedactedResult that the route takes, fails the case. The
+    last case pins that CI and tools/run_all_checks.sh run this suite as that script.
+    """
+
+    def check_planted_run(self, name, category):
+        token = secrets.token_hex(16)
+        with tempfile.TemporaryDirectory(prefix="planted-" + token + "-") as folder:
+            text = str(Path(folder) / caught("planted-" + token, PLACEHOLDER_DOMAIN))
+            env = {key: value for key, value in os.environ.items() if key != "FORCE_COLOR"}
+            env.update({PLANTED_VARIABLE: text, "NO_COLOR": "1"})
+            done = subprocess.run([sys.executable, "-I", str(ROOT / SUITE), "PlantedFailure." + name],
+                                  cwd=str(ROOT), env=env, capture_output=True, stdin=subprocess.DEVNULL,
+                                  timeout=300)
+        output = COLOUR_SEQUENCE.sub(b"", done.stdout + b"\n" + done.stderr)
+        verify(self, done.returncode == 1, "the planted case does not exit 1")
+        verify(self, not (token.encode("ascii") in output), "the output holds the planted text")
+        verify(self, (category + ": __main__.PlantedFailure." + name).encode("ascii") in output,
+               "the output does not name the planted case after its category")
+
+    def test_an_assert_statement_prints_no_planted_text(self):
+        self.check_planted_run("test_an_assert_statement", "FAIL")
+
+    def test_an_assertion_error_raised_prints_no_planted_text(self):
+        self.check_planted_run("test_an_assertion_error_raised", "FAIL")
+
+    def test_an_assert_equal_prints_no_planted_text(self):
+        self.check_planted_run("test_an_assert_equal", "FAIL")
+
+    def test_an_uncaught_exception_of_a_library_call_prints_no_planted_text(self):
+        self.check_planted_run("test_an_uncaught_exception_of_a_library_call", "ERROR")
+
+    def test_a_failing_subtest_prints_no_planted_text(self):
+        self.check_planted_run("test_a_failing_subtest", "FAIL")
+
+    def test_an_error_in_set_up_prints_no_planted_text(self):
+        self.check_planted_run("test_an_error_in_set_up", "ERROR")
+
+    def test_a_report_given_lines_that_no_producer_returned_prints_no_planted_text(self):
+        self.check_planted_run("test_a_report_given_lines_that_no_producer_returned", "FAIL")
+
+    def test_words_that_are_no_literal_print_no_planted_text(self):
+        self.check_planted_run("test_words_that_are_no_literal", "FAIL")
+
+    def test_output_that_a_failing_case_writes_prints_no_planted_text(self):
+        self.check_planted_run("test_output_that_a_failing_case_writes", "FAIL")
+
+    def test_ci_and_run_all_checks_run_this_suite_as_its_script_with_no_argument(self):
+        """The workflow and tools/run_all_checks.sh each run this suite as its script, 1 time.
+
+        Each holds the run line of this suite, python3 -I and its path with no argument, exactly
+        1 time, and every other line of each that names its path is a comment, so neither runs
+        it through another runner, such as python3 -m unittest, which would print tracebacks and
+        messages as unittest does.
+        """
+        for rel, run_line in ((WORKFLOW, "run: python3 -I " + SUITE), (RUN_ALL_CHECKS, "run python3 -I " + SUITE)):
+            with named_subtest(self, file=rel):
+                lines = [line.strip() for line in (ROOT / rel).read_text(encoding="utf-8").split("\n")]
+                verify(self, lines.count(run_line) == 1, "the file does not run this suite as its script 1 time")
+                verify(self, all(line == run_line or line.startswith("#") for line in lines if SUITE in line),
+                       "a line of the file names this suite outside a comment and its run line")
+
+
 def github_glob(pattern):
     """The regular expression of the paths filter pattern: ** any run of folders, * no slash."""
     out = ""
@@ -4051,4 +4327,4 @@ def main(argv):
 if __name__ == "__main__":
     if sys.argv[1:] in (["--check"], ["--write"]):
         sys.exit(main(sys.argv[1:]))
-    unittest.main()
+    unittest.main(testRunner=RedactingRunner)

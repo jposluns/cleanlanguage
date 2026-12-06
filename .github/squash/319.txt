@@ -6,10 +6,11 @@ that passes, the 3 residual text forms, the 9 compressions and
 encodings, the 6 places that are not read, and the 4 accepted false
 failures. Each case that runs a table runs 1 subtest for each row,
 named with the words of the row, or with their digest where the words
-hold an address, so the test names stay descriptive. Each row of the
-last 2 tables names the cases that pin it, and each accepted false
-failure is built from clauses that carry a kind and the texts that
-show it.
+hold an address, so the test names stay descriptive in process; the
+runner of the suite prints a text parameter by its sha256. Each row
+of the last 2 tables names the cases that pin it, and each accepted
+false failure is built from clauses that carry a kind and the texts
+that show it.
 
 render() builds 1 section from those tables, between a start marker
 and an end marker that both name the suite. The module docstring and
@@ -76,22 +77,20 @@ Add the GeneratedSection cases:
 - the section says where each place of a local run lies;
 - a section needs exactly 1 start marker before exactly 1 end marker;
 - --write checks every mirror before it writes any;
-- a red run of the drift, rule, decision and section cases prints no
-  text of its input, and a row, a clause, a claim, a kind or a table
-  name that holds an address reaches no failure output, subtest names
-  included, nor does an address in the pointer paragraph of the
-  workflow or in a mirror that a broken write leaves;
-- no place of the suite fails a case or names a subtest in other
-  words than verify() and named_subtest() allow, as its source read
-  with ast shows;
+- a red run of the drift, rule, decision and section cases, as the
+  runner of the suite prints it, holds no text of its input, and a
+  row, a clause, a claim, a kind or a table name that holds an address
+  reaches no such output, subtest names included, nor does an address
+  in the pointer paragraph of the workflow or in a mirror that a
+  broken write leaves;
 - the rule is its text on main but for that 1 sentence, kept as 1
   paragraph, holds neither marker and stays within 11,579 characters,
   and the section has the sha256 that SECTION_SHA256 pins;
 - each clause of the rule or the section that holds the words
   maintainer decision is 1 of the 2 that main names;
-- the page says that its section is part of the rule, and Markdown
-  renders that section as prose: no fence, HTML comment or raw HTML
-  block opened before its start marker is left open;
+- the page says that its section is part of the rule, and no line
+  before its start marker starts a fence or an HTML block of any kind,
+  closed or not, inside a block quote or a list item or not;
 - the workflow comment holds the pointer 1 time, as a paragraph of
   its own, and no listed word of a restatement;
 - the link check workflow runs on a change to the page or the rule:
@@ -107,12 +106,43 @@ place that is not read with no row; it now pins the submodule row with
 test_the_content_of_a_submodule_is_not_read, as a separate observation
 of a submodule object that the repository does not hold.
 
-Route every assertion of the suite through 1 helper, verify(), whose
-message is fixed words written in the call, with digests at most, or
-a report of the tree, drift or guard case, and name every subtest
-through named_subtest(), so no failure prints a row, a fixture, or
-the text of a file or of the section. What each assertion checks is
-unchanged.
+Route every assertion of the suite through 1 helper, verify(), which
+raises Failed with fixed words written in the call, or a report of
+the tree or drift case, and the sha256 of each value compared, and
+name every subtest through named_subtest(). What each assertion
+checks is unchanged.
+
+Decide what a failure prints at the point of output. Run as a script,
+as CI and tools/run_all_checks.sh run it, the suite gives
+unittest.main() its own runner, RedactingRunner, and its result,
+RedactedResult. For each failed case or subtest it prints only the
+name of the case, each parameter that is an int, a bool or None, the
+category FAIL or ERROR, and record_lines(): for Failed, words that are
+a literal of verify() in the source, lines that scan(), drift() or
+docstring_drift() returned in the run, the count line of a report, and
+digests, with the sha256 of any other line in its place; for any
+other exception, a fixed phrase and the name of its type where
+builtins holds it. It never prints a traceback, an exception message
+or a compared value, and it buffers each case and drops what the case
+wrote. So a bare assert, an AssertionError raised by any route, an
+assertion method of unittest, an error of a library call, an error in
+setUp() and a report given lines that no producer returned all fall
+under 1 rule. Retire the source guard and its case
+(test_every_assertion_reports_digests_categories_or_fixed_words),
+which this makes redundant.
+
+Add the RedRunOutput cases: each runs 1 case of PlantedFailure, which
+the default run leaves out, by its name in a child process, through
+the run line of CI, with a planted path inside a temporary folder that
+ends in an address, both holding a random token; the child exits 1,
+names the case after its category, and prints the token on neither
+stream. There is 1 for each of a bare assert, a raised AssertionError,
+assertEqual, an uncaught exception of a library call, a failing
+subtest, an error in setUp(), a report given lines that no producer
+returned, words that are no literal, and output that a failing case
+writes; each fails when RedactingRunner is taken out of the __main__
+block. A 10th case pins the run line of the suite in the workflow and
+in tools/run_all_checks.sh.
 
 Retire the case that parsed the 2 lists out of the docstring
 (test_this_docstring_states_each_caught_spelling_and_example): the
@@ -130,4 +160,4 @@ section of the page. Add docs/**/*.md to both path filters of
 Add 2 developer modes, --check and --write, which CI does not run:
 --check also names each GeneratedSection case that does not pass. The
 suite keeps its run line, so tools/run_all_checks.sh and its pinned
-sha256 do not change.
+sha256 do not change, and that run line now runs RedactingRunner.

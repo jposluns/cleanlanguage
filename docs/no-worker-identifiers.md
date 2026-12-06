@@ -96,12 +96,20 @@ comment, lies outside the input of the scan, so no case pins it, and tools/check
 carries no identifier pattern today. The digest of a hit or of a path name lets a reader who
 already holds a guess of the address confirm the guess; it does not reveal the address. The
 suite holds a path name back only from its own output, and the scan cannot keep a name out of
-the output of git or any other tool. On a red run, unittest also prints a traceback for each
-failed case, which holds the absolute path of the suite file in the checkout, and a failed
-self-check can print the values that it compared, the path of its temporary folder among them,
-so a checkout path or a temporary folder path that holds an address reaches the CI log. A label
-that leaked into the history of an older pull request and was removed later is held for the
-maintainer and is out of scope for the rule's enforcement.
+the output of git or any other tool. Run as a script, as CI and tools/run_all_checks.sh run it,
+the suite prints each failed case or subtest through its own runner, which prints only the name
+of the case, a parameter of a subtest that is a number, a truth value, or None, the category of
+the failure, and, for a failure of verify(), its words where they are a literal of the source,
+the lines that the scan or the drift check returned, and digests; for any other exception it
+prints a fixed phrase and the name of its type where that type is a builtin of Python, and it
+never prints a traceback, the message of an exception, or a value that a self-check compared,
+and it holds back what a case writes. So a temporary folder path or a checkout path reaches the
+CI log through no failure. Text printed while the suite loads, before its runner starts, output
+that a child process writes itself, and a run through another runner, such as python3 -m
+unittest, lie outside this: there a traceback or a message can hold a checkout path or a
+temporary folder path, and an address that such a path holds. A label that leaked into the
+history of an older pull request and was removed later is held for the maintainer and is out of
+scope for the rule's enforcement.
 
 Accepted false failures, each pinned by the case or cases named in brackets after it:
 
