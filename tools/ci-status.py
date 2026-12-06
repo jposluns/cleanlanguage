@@ -93,8 +93,8 @@ of such a job can skip it. For the Cloudflare build, skipped and neutral count a
 GitHub counts them for a required check. Residual: a Cloudflare build that concludes skipped
 or neutral without building therefore reads green.
 
-tools/test-ci-status.sh checks the shape of the workflow of each of the 4 Actions jobs.
-The comment on its wf_shape function states that check, and nothing here restates it.
+A test suite checks the shape of the workflow of each of the 4 Actions jobs.
+The wf_shape comment in tools/test-ci-status.sh states the shape check; nothing here restates it.
 
 The commit is named only by its full 40-character hexadecimal sha, folded to
 lower case and used as given. Every other value, an abbreviation of any length,

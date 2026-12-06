@@ -387,8 +387,9 @@ EXCEPTIONS = (
     ('tools/test-ci-status.sh',
      literal('pointer_gate="${here}/ci-status.py"'),
      (),
-     'the path of the gate, whose lines the pointer check reads with grep as text; no .py token on the line '
-     'is a launch'),
+     'the path of the gate, whose lines the pointer check reads with grep as text and whose module docstring '
+     'the python3 -I program of block_of reads with ast.parse, which parses the file and does not run it; no '
+     '.py token on the line is a launch'),
     ('tools/test-ci-status.sh',
      literal(
          '% (show(starts), show(deadlines), show(gh_deadlines), show(kills), show(returns), now()))\'     '

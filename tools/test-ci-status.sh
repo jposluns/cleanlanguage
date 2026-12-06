@@ -1856,7 +1856,7 @@ run_err_case "every missing required check is named, in order" \
 # job skipped by an if:, or by a failed job it needs, concludes skipped.
 # ci-status.py reads that as a failure for a required Actions job, because a
 # workflow that passes this check holds nothing that could skip the job. The
-# two step keys act in different ways. A step that an if: skips does not run,
+# 2 step keys act in different ways. A step that an if: skips does not run,
 # and the job can still succeed, so such a job could read green though the
 # check of that step did not run. A step that continue-on-error: lets fail can
 # run its check and fail, and the job still succeeds when its other steps
@@ -2272,12 +2272,15 @@ fi
 # action whose name holds a phrase, such as docker/setup-qemu-action, cannot
 # be added to those 4 workflows while that phrase is in RESTATED. A file that
 # cannot be read fails, and so does a list that names no file, such as a shape
-# loop that names no workflow. Residual: a restatement in other words, or in a
-# file that holds no pointer, is not caught, and a sentence of the statement
+# loop that names no workflow. Each pointer names the suite and wf_shape on 1
+# line, so a pointer that names another file or function fails. Residual: the
+# check reads only how many times a workflow holds WF_POINTER, not where, so the
+# line can stand anywhere in the workflow; a restatement in other words, or in a
+# file that holds no pointer, is not caught; and a sentence of the statement
 # can be removed while each phrase of RESTATED stays on a line of the
 # statement.
 WF_POINTER='# tools/test-ci-status.sh checks the shape of this workflow, as its wf_shape comment states.'
-PY_POINTER='The comment on its wf_shape function states that check, and nothing here restates it.'
+PY_POINTER='The wf_shape comment in tools/test-ci-status.sh states the shape check; nothing here restates it.'
 SHAPE_ANCHOR='# This comment is the one statement of the check.'
 RESTATED=('allow-list' 'permissions block' 'on: block' 'continue-on-error' 'named_elsewhere' '4 spaces' '4-space'
   'docker' 'own copy')
@@ -2477,6 +2480,9 @@ run_pointer_case "a workflow that holds the pointer line twice counts 2" 2 "$WF_
 $WF_POINTER"
 run_pointer_case "an indented pointer line does not count" 0 "  $WF_POINTER"
 run_pointer_case "a pointer line with more text after it does not count" 0 "$WF_POINTER more"
+run_pointer_case "a pointer line that names another suite does not count" 0 \
+  "${WF_POINTER/tools\/test-ci-status.sh/tools\/test-ci-shape.sh}"
+run_pointer_case "a pointer line that names another function does not count" 0 "${WF_POINTER/wf_shape/wf_form}"
 run_pointer_case "a workflow that cannot be read prints no count" ""
 # run_restated_case NAME WANT [TEXT]: restated_lines on a file holding TEXT, or
 # on a path that names nothing when TEXT is not given, must print WANT.
@@ -2598,6 +2604,9 @@ if check_tmp="$(mktemp -d)" && [ -d "$check_tmp" ]; then
   printf '%s\n' '#!/bin/false' "'''Title." '' "$PY_POINTER" "'''" 'x = 1' > "$check_tmp/single-gate"
   printf '%s\n' '"""Title.' "$PY_POINTER" '""".strip()' > "$check_tmp/call-gate"
   printf '%s\n' '"""Title.' "x $PY_POINTER" '"""' > "$check_tmp/inline-gate"
+  printf '%s\n' '"""Title.' "${PY_POINTER/tools\/test-ci-status.sh/tools\/test-ci-shape.sh}" '"""' \
+    > "$check_tmp/suite-gate"
+  printf '%s\n' '"""Title.' "${PY_POINTER/wf_shape/wf_form}" '"""' > "$check_tmp/function-gate"
   run_check_case "a module docstring that holds the pointer passes" "ok |0" \
     placed_check PY_POINTER "$PY_POINTER" docstring "$check_tmp/doc-gate"
   run_check_case "a pointer after the module docstring fails" "FAIL |1" \
@@ -2612,6 +2621,10 @@ if check_tmp="$(mktemp -d)" && [ -d "$check_tmp" ]; then
     placed_check PY_POINTER "$PY_POINTER" docstring "$check_tmp/call-gate"
   run_check_case "a docstring that holds the pointer only inside a longer line fails" "FAIL |1" \
     placed_check PY_POINTER "$PY_POINTER" docstring "$check_tmp/inline-gate"
+  run_check_case "a docstring whose pointer names another suite fails" "FAIL |1" \
+    placed_check PY_POINTER "$PY_POINTER" docstring "$check_tmp/suite-gate"
+  run_check_case "a docstring whose pointer names another function fails" "FAIL |1" \
+    placed_check PY_POINTER "$PY_POINTER" docstring "$check_tmp/function-gate"
   run_check_case "a check that reads 1 workflow for each job passes" "ok |0" wired_check 4 a.yml b.yml c.yml d.yml
   run_check_case "a check that reads 1 workflow for 4 jobs fails" "FAIL |1" wired_check 4 a.yml
   run_check_case "a check that reads a workflow twice fails" "FAIL |1" wired_check 4 a.yml b.yml c.yml c.yml

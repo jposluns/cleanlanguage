@@ -29,7 +29,8 @@ The comment above wf_shape is now the one statement of the check:
 - The docstring of tools/ci-status.py drops both of its passages on
   the check, including where the check runs in CI and that the job
   runs the pull request's own copy of the suite, and holds the line
-  PY_POINTER instead. It keeps its own facts: it insists on the CI
+  PY_POINTER instead, which names the suite and wf_shape on 1 line,
+  as WF_POINTER does. It keeps its own facts: it insists on the CI
   status tests job, the job that runs the check, and another workflow
   can name a job in a form that the check does not read. Only the
   docstring of tools/ci-status.py changes.
@@ -45,14 +46,20 @@ it with ast.get_docstring, in triple double or triple single quotes;
 and when neither those 4 workflows nor ci-status.py holds a line with
 a phrase of RESTATED, in any letter case. A file that cannot be read
 fails, even when grep prints a count beside its error, and so does a
-check that names no file. 70 cases cover the check.
+check that names no file. A pointer that names another file or
+another function fails. 74 cases cover the check.
 tools/test-shell-launch-isolation.py gains 1 exception, for the line
-that gives grep the path of ci-status.py; that line starts no Python.
+that sets the path of ci-status.py. The pointer check reads that file
+with grep as text, and the python3 -I program of block_of reads its
+module docstring with ast.parse, which parses the file and does not
+run it, so no .py token on the line is a launch.
 
-Residual: a restatement in other words, or in a file that holds no
-pointer, is not caught, and a sentence of the statement can be removed
-while each phrase of RESTATED stays on a line of it. A step line that
-holds a phrase fails though wf_shape admits it. A name: line can be
+Residual: the check reads how many times a workflow holds WF_POINTER,
+not where, so the line can stand anywhere in the workflow. A
+restatement in other words, or in a file that holds no pointer, is not
+caught, and a sentence of the statement can be removed while each
+phrase of RESTATED stays on a line of it. A step line that holds a
+phrase fails though wf_shape admits it. A name: line can be
 reworded, and a run: line can run a script that holds the command,
 but a uses: line cannot be reworded, so a step that uses an action
 whose name holds a phrase, such as docker/setup-qemu-action, cannot be
@@ -75,7 +82,7 @@ ci-status.py does not hold PY_POINTER, nor does its docstring, and 7
 of its lines hold a phrase of RESTATED. With the 4 workflows of main
 it exits 1 with 8 failures: no workflow holds WF_POINTER, and each
 holds lines with a phrase of RESTATED. With the whole change it exits
-0, prints 1283 ok lines, and ends with:
+0, prints 1287 ok lines, and ends with:
 
     all ci-status github-actions fail-safe tests pass
 
@@ -84,8 +91,10 @@ a pointer check that reads only the first workflow, a wf_shape comment
 cut to its anchor line, a renamed wf_shape, an anchor moved off the
 wf_shape comment, PY_POINTER moved out of the docstring, a docstring
 block read line by line between triple double quotes, and a
-placed_check that matches part of a line. It exits 0 with the
-docstring of ci-status.py in triple single quotes. A
+placed_check that matches part of a line. The mutants ran before the
+4 cases for a pointer that names another suite or another function
+were added, and a case can only add to the failures. The suite exits
+0 with the docstring of ci-status.py in triple single quotes. A
 sentence removed from the wf_shape comment still passes while each
 phrase of RESTATED stays on a line of it: that comment is where the
 statement is meant to change.
