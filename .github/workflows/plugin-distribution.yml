@@ -9,9 +9,13 @@ name: Plugin distribution
 # This is not a required check. The required checks are named in the root
 # CLAUDE.md, and adding this one to them is the maintainer's decision alone.
 #
-# Neither trigger carries a paths filter, so the check reports on every pull
-# request and on every push to main. tools/run_all_checks.sh runs the same 2
-# commands, and tools/test-run-all-checks.py requires that it does.
+# Neither trigger carries a paths filter, so the triggers ask GitHub for a run
+# of this check on each pull request event of the default activity types and on
+# each push to main. The triggers do not guarantee a run: for example, GitHub
+# starts no run for a head commit whose message carries a skip marker, and no
+# new run for a pull request whose merge with main has conflicts.
+# tools/run_all_checks.sh runs the same 2 commands, and
+# tools/test-run-all-checks.py requires that it does.
 
 on:
   pull_request:

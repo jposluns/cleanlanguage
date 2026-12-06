@@ -54,10 +54,12 @@ whose Actions gates had not started). So a pass is confirmed only when two
 consecutive readings have the identical set of checks and conclusions. This costs
 one interval on every green result, whether or not --wait was given.
 
-This repository runs, on every pull request and every push to main, 4 GitHub Actions jobs
-whose display names are Plugin manifests, Skill discovery, Agent Plugins manifest and CI
-status tests, and the external Cloudflare Pages build. CLAUDE.md lists the Cloudflare build
-and the first 3 Actions jobs as the checks required on main. The tool insists on all 5, so
+The workflows of this repository ask GitHub for a run of 4 GitHub Actions jobs, whose display
+names are Plugin manifests, Skill discovery, Agent Plugins manifest and CI status tests, on
+pull request events and on each push to main; the fifth check is the external Cloudflare
+Pages build. None of the 5 is certain to run on a given commit, as the causes of a missing
+check below show. CLAUDE.md lists the Cloudflare build and the first 3 Actions jobs as the
+checks required on main. The tool insists on all 5, so
 CI status tests, the job that runs the workflow shape check below, also gates every reading
 through this tool, though GitHub does not require it for a merge. Each Actions job is
 matched by its exact display name (case-sensitive and untrimmed) together with the
@@ -73,7 +75,7 @@ pinned id. The 4 Actions jobs are matched by app slug and display name alone; th
 is not compared. A passing reading missing any of the 5 means that check has not registered
 (a malformed branch, a head whose commit message carries a skip marker, a pull request head
 whose merge with main has conflicts, a commit older than the workflow that runs the check,
-such as a main commit from before CI status tests ran on every push, or the external check
+such as a main commit from before CI status tests ran on pushes to main, or the external check
 still building); such a reading is downgraded from pass to pending, never to a red, and the
 message naming the missing check says that it runs on every pull request and push, which is
 untrue of such a head with a skip marker or with conflicts, and of such an older commit. A
@@ -82,39 +84,19 @@ name and an app cannot tell which workflow produced a run, so a pull request tha
 one of those workflows and adds another job with the same display name satisfies the check;
 GitHub's own app-pinned required check has the same limit. Within the same residual, another
 workflow can name a job after one of the 4 display names in a form that the shape check does
-not read. tools/test-ci-status.sh requires the name: lines indented exactly 4 spaces in each
-of the 4 workflows to be the one plain name: line of its job, and reads the other .yml and
-.yaml files of the workflow folder, those whose names start with a dot included, line by
-line as text, failing a folder that it cannot list, a file that it cannot read and a line
-that holds that display name, plain or quoted, as the value of a name: key in the form that
-its named_elsewhere function describes; a job named in another form, such as a quoted key, a
-block scalar or an expression, is not seen. The tool reads the check runs the API returns
-under its default filter, the latest runs, so whether such a job can take the place of a
-failed run of the real job in a reading depends on how the API selects the latest runs,
-which this tool does not control. Pointing --repo at a repository that does not run all 5
-unconditionally would downgrade a legitimate green to pending. For the 4 GitHub Actions
-jobs, any conclusion other than success reads as a failure (exit 1), skipped and neutral
-included, because the shape check admits no key that could skip such a job; for the
-Cloudflare build, skipped and neutral count as passed, as GitHub counts them for a required
-check. Residual: a Cloudflare build that concludes skipped or neutral without building
-therefore reads green. For the 4 Actions jobs, tools/test-ci-status.sh reads each workflow
-with an allow-list that fails closed: the on: block holds only a pull_request trigger with
-nothing under it and a push trigger filtered to main alone; the permissions block is exactly
-contents: read; a top-level env, if present, holds only CLAUDE_CODE_VERSION, set to a dotted
-version number such as 2.1.310; and the job with a required display name holds only name,
-runs-on set to ubuntu-latest, and steps. Each step holds an optional name and either uses:
-naming an owner/repo action pinned to a full 40-character commit sha, or run: with shell:
-bash, and nothing else. So that check refuses any if:, needs: or continue-on-error: key, any
-other runner or shell, any local or docker action, and any environment variable such as
-BASH_ENV or SHELLOPTS set in the workflow, any of which could otherwise skip the job or its
-steps, or pass over a failed step, and still read as passing; any line outside that shape
-fails the check. In CI that check runs in the CI status tests job of
-.github/workflows/ci-status-test.yml on every pull request and every push to main, and this
-tool insists on that job, so a commit on which it has not run, or has not passed, never
-reads green. That job runs the pull request's own copy of tools/test-ci-status.sh, so a pull
-request that weakens the check weakens it for itself. What the commands the steps run and
-the pinned actions do, including anything they write for later steps, and what the other
-jobs of the workflow run, are not checked.
+not read. The tool reads the check runs the API returns under its default filter, the latest
+runs, so whether such a job can take the place of a failed run of the real job in a reading
+depends on how the API selects the latest runs, which this tool does not control. Pointing
+--repo at a repository that does not run all 5 would downgrade a legitimate green to pending.
+For the 4 GitHub Actions jobs, any conclusion other than success reads as a
+failure (exit 1), skipped and neutral included, because either can mean that the job's steps
+did not run; the statement of the shape check, named below, says why nothing in the workflow
+of such a job can skip it. For the Cloudflare build, skipped and neutral count as passed, as
+GitHub counts them for a required check. Residual: a Cloudflare build that concludes skipped
+or neutral without building therefore reads green.
+
+A test suite checks the shape of the workflow of each of the 4 Actions jobs.
+The wf_shape comment in tools/test-ci-status.sh states the shape check; nothing here restates it.
 
 The commit is named only by its full 40-character hexadecimal sha, folded to
 lower case and used as given. Every other value, an abbreviation of any length,
@@ -569,10 +551,11 @@ def verdict_of(checks) -> str:
     return "pass"
 
 
-# The checks this repository runs on every pull request and every push to main, and
-# on which this tool insists: the 4 github-actions jobs Plugin manifests, Skill
-# discovery, Agent Plugins manifest and CI status tests, and the external Cloudflare
-# Pages build. CLAUDE.md lists the Cloudflare build and the first 3 Actions jobs as
+# The checks on which this tool insists, none of them certain to run on a given
+# commit: the 4 github-actions jobs Plugin manifests, Skill discovery, Agent Plugins
+# manifest and CI status tests, for which the workflows of this repository ask GitHub
+# for a run on pull request events and on each push to main, and the external
+# Cloudflare Pages build. CLAUDE.md lists the Cloudflare build and the first 3 Actions jobs as
 # the checks required on main; the tool also insists on CI status tests, the job
 # that runs the workflow shape check. Any conclusion of an Actions job other than
 # success reads as a failure (verdict_of). A passing reading missing any of them
