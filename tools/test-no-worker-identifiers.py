@@ -108,9 +108,14 @@ phrase and the name of its type where builtins holds that type. It never prints 
 message of an exception, or a value that a case compared. It buffers sys.stdout and sys.stderr
 for each case, and for the whole run it points file descriptors 1 and 2 at a private temporary
 file and prints through a copy of the descriptor of its own stream, so what a case, a fixture, a
-child process that inherits the descriptors, a finalizer, or a warning writes during the run is
-never printed; the record of a failed case that wrote output gains 1 line with the sha256 of
-that output. An exception that escapes the run, such as a KeyboardInterrupt, which unittest
+child process that inherits the descriptors, a finalizer, or a warning writes during the run to
+those 2 descriptors while they are held, or to the buffers of unittest, is not printed; the
+record of a failed case that wrote there gains 1 line with the sha256 of that output. A write to
+sys.stdout or sys.stderr after a case binds either to another stream does not reach those
+buffers, and is printed where that stream leads. The generated section below states, for each
+case of PlantedFailure, the kinds of item that its red run prints on each stream, and
+test_each_route_prints_only_what_the_section_states runs each of them and compares what it
+sees. An exception that escapes the run, such as a KeyboardInterrupt, which unittest
 does not catch, prints 1 fixed line, with the name of its type where builtins holds that type,
 and makes the process exit with status 1. Each subtest is named through named_subtest(), which
 names a text as label() gives it, but the runner prints a text parameter only as its sha256.
@@ -130,7 +135,8 @@ through descriptors 1 and 2, itself or through a child process that it starts: t
 descriptor or a stream open on that output from before the hold, such as 1 that code opened at
 import, 1 inherited from the process that started the suite, descriptor 0 where it is open for
 writing on the terminal, the copies of descriptors 1 and 2 that the runner keeps, or the stream
-that the runner prints through, or through a file that it opens by name, such as /dev/tty or a
+that the runner prints through, each of which the case can also bind to sys.stdout or
+sys.stderr, or through a file that it opens by name, such as /dev/tty or a
 path under /proc that names a descriptor of another process. A process that holds that output
 from before the hold, such as a child process that code started at import, which writes to it
 whenever it writes. A case that undoes the hold, by pointing descriptor 1 or 2 elsewhere, or
@@ -258,46 +264,142 @@ comment, lies outside the input of the scan, so no case pins it, and tools/check
 carries no identifier pattern today. The digest of a hit or of a path name lets a reader who
 already holds a guess of the address confirm the guess; it does not reveal the address. The
 suite holds a path name back only from its own output, and the scan cannot keep a name out of
-the output of Git or any other tool. Run as a script, as CI and tools/run_all_checks.sh run it,
-the suite prints each failed case or subtest through its own runner, which prints only the name
-of the case, a parameter of a subtest that is an integer, a truth value, or None, the category
-of the failure, and, for a failure of verify(), its words where they are a literal of the source
-that is printable ASCII and gives no candidate, the lines that the scan or the drift check
-returned, and digests; for any other exception it prints a fixed phrase and the name of its type
-where that type is a builtin of Python, and it never prints a traceback, the message of an
-exception, or a value that a self-check compared. For the whole run, it points file descriptors
-1 and 2 at a private temporary file, so what a case, a fixture, a child process, a finalizer, or
-a warning writes to sys.stdout, sys.stderr, or either descriptor while the cases run is never
-printed, and the record of a failed case that wrote output holds only the digest of that output.
-An exception that escapes the run, such as a KeyboardInterrupt, prints 1 fixed line, with the
-name of its type where that type is a builtin of Python, and the suite exits with status 1. So a
-temporary folder path or a checkout path reaches the CI log through no failure. Only these
-routes lie outside it, each a way that a byte can reach the output that descriptors 1 and 2
-name, or the terminal, other than through those 2 descriptors while they are held: text written
-before the runner holds the descriptors, as the interpreter starts, while the suite loads, or
-while unittest reads its arguments and loads the cases, such as a traceback of an error at
-import or a usage message; text written after the runner points them back, by any code, such as
-a thread that a case started, a finalizer, a function run at exit, or a warning at interpreter
-exit, and text that a case left in a buffer that the runner does not flush, such as a stream
-that the case opened on descriptor 1 or 2 or the output buffer of the C library, which reaches
-the output when it is flushed after that; a case that writes to the output other than through
-descriptors 1 and 2, itself or through a child process that it starts: through a descriptor or a
-stream open on that output from before the hold, such as 1 that code opened at import, 1
-inherited from the process that started the suite, descriptor 0 where it is open for writing on
-the terminal, the copies of descriptors 1 and 2 that the runner keeps, or the stream that the
-runner prints through, or through a file that it opens by name, such as /dev/tty or a path under
-/proc that names a descriptor of another process; a process that holds that output from before
-the hold, such as a child process that code started at import, which writes to it whenever it
-writes; a case that undoes the hold, by pointing descriptor 1 or 2 elsewhere, or that changes
-what the runner prints, by changing the runner, its result, or what record_lines() reads, such
-as PRODUCED; and a run that does not go through the runner: through another runner, such as
-python3 -m unittest, or with --check or --write, where what a case of GeneratedSection that
---check runs writes, and a traceback of an error, are printed as Python prints them. There a
-traceback or a message can hold a checkout path or a temporary folder path, and an address that
-such a path holds. A crash of the interpreter while the descriptors are held prints none of what
-the run wrote, since the held file goes with the process. A label that leaked into the history
-of an older pull request and was removed later is held for the maintainer and is out of scope
-for the rule's enforcement.
+the output of Git or any other tool.
+
+Run as a script, as CI and tools/run_all_checks.sh run it, the suite prints each failed case or
+subtest through its own runner. For the whole run, the runner points file descriptors 1 and 2 at
+a private temporary file, and unittest buffers sys.stdout and sys.stderr for each case; what
+reaches those descriptors while they are held, or those buffers, stays in the file or the
+buffer, and the record of a failed case that wrote there gains the sha256 of what it wrote. What
+a red run prints is stated here as it is observed, not as it is meant:
+test_each_route_prints_only_what_the_section_states runs the case of PlantedFailure named in
+brackets for each of these 20 routes as CI runs the suite, in a child process, with a planted
+text that is a path inside a temporary folder and ends in an address, sorts each line of its
+standard error and of its standard output that is not blank into a kind, and does not hold when
+the kinds that it sees for a route differ from those stated for it here. The frame is the mark
+of the outcome of the case, F or E; rules of equals signs or hyphens; the count of cases run and
+the time that they took; and the outcome line, FAILED and the count of failures or errors. Each
+route, and the kinds of item that reach each stream:
+
+- a bare assert statement (test_an_assert_statement). Standard error: the frame; the category of
+  the failure and the id of the case; a fixed phrase and the name of the type of the exception,
+  which builtins holds. Standard output: nothing.
+- an AssertionError that the case raises (test_an_assertion_error_raised). Standard error: the
+  frame; the category of the failure and the id of the case; a fixed phrase and the name of the
+  type of the exception, which builtins holds. Standard output: nothing.
+- assertEqual() of unittest (test_an_assert_equal). Standard error: the frame; the category of
+  the failure and the id of the case; a fixed phrase and the name of the type of the exception,
+  which builtins holds. Standard output: nothing.
+- an uncaught exception of a library call that reads the planted text as a path
+  (test_an_uncaught_exception_of_a_library_call). Standard error: the frame; the category of the
+  failure and the id of the case; a fixed phrase and the name of the type of the exception,
+  which builtins holds. Standard output: nothing.
+- a raw subTest() of unittest whose parameters hold an integer, a truth value, None, and the
+  planted text (test_a_failing_subtest). Standard error: the frame; the category of the failure
+  and the id of the case, with each parameter of its subtest shown as it is where it is an
+  integer, a truth value, or None, and as its sha256 where it is a text; a fixed phrase and the
+  name of the type of the exception, which builtins holds. Standard output: nothing.
+- an error in setUp() (test_an_error_in_set_up). Standard error: the frame; the category of the
+  failure and the id of the case; a fixed phrase and the name of the type of the exception,
+  which builtins holds. Standard output: nothing.
+- a failing verify() call that compares the planted text
+  (test_a_failing_verify_that_compares_a_value). Standard error: the frame; the category of the
+  failure and the id of the case; the words that the case gave verify(), a literal of the source
+  that is printable ASCII and gives no candidate; the sha256 of the value that verify()
+  compared. Standard output: nothing.
+- a report given lines that no producer returned
+  (test_a_report_given_lines_that_no_producer_returned). Standard error: the frame; the category
+  of the failure and the id of the case; the count line of the report; a fixed phrase and the
+  sha256 of each line of the words of verify() that is no literal and that no producer returned.
+  Standard output: nothing.
+- a report of the scan of a repository whose file holds the planted text
+  (test_a_report_of_the_scan). Standard error: the frame; the category of the failure and the id
+  of the case; the count line of the report; each line that the scan returned, which names a
+  path inside the scanned repository, a line number, and the digest of a hit. Standard output:
+  nothing.
+- a report of the drift check of mirrors whose section holds the planted text
+  (test_a_report_of_the_drift_check). Standard error: the frame; the category of the failure and
+  the id of the case; the count line of the report; each line that the drift check returned,
+  which names the repository-relative path of a mirror and digests. Standard output: nothing.
+- words of verify() that are no literal (test_words_that_are_no_literal). Standard error: the
+  frame; the category of the failure and the id of the case; a fixed phrase and the sha256 of
+  each line of the words of verify() that is no literal and that no producer returned. Standard
+  output: nothing.
+- words of verify() that adjacent literals assemble into an address
+  (test_words_assembled_from_adjacent_literals). Standard error: the frame; the category of the
+  failure and the id of the case; a fixed phrase and the sha256 of each line of the words of
+  verify() that is no literal and that no producer returned. Standard output: nothing.
+- output that the case writes to sys.stdout and sys.stderr while unittest buffers them
+  (test_output_that_a_failing_case_writes). Standard error: the frame; the category of the
+  failure and the id of the case; the words that the case gave verify(), a literal of the source
+  that is printable ASCII and gives no candidate; the sha256 of what the case wrote, held back.
+  Standard output: nothing.
+- a write to file descriptor 1 (test_a_write_to_file_descriptor_1). Standard error: the frame;
+  the category of the failure and the id of the case; the words that the case gave verify(), a
+  literal of the source that is printable ASCII and gives no candidate; the sha256 of what the
+  case wrote, held back. Standard output: nothing.
+- a write to file descriptor 2 (test_a_write_to_file_descriptor_2). Standard error: the frame;
+  the category of the failure and the id of the case; the words that the case gave verify(), a
+  literal of the source that is printable ASCII and gives no candidate; the sha256 of what the
+  case wrote, held back. Standard output: nothing.
+- output of a child process that inherits descriptors 1 and 2 (test_output_of_a_child_process).
+  Standard error: the frame; the category of the failure and the id of the case; the words that
+  the case gave verify(), a literal of the source that is printable ASCII and gives no
+  candidate; the sha256 of what the case wrote, held back. Standard output: nothing.
+- a print to the 2 streams that Python started with
+  (test_a_print_to_the_streams_that_python_started_with). Standard error: the frame; the
+  category of the failure and the id of the case; the words that the case gave verify(), a
+  literal of the source that is printable ASCII and gives no candidate; the sha256 of what the
+  case wrote, held back. Standard output: nothing.
+- an exception of a type that builtins does not hold
+  (test_an_exception_of_a_type_that_builtins_does_not_hold). Standard error: the frame; the
+  category of the failure and the id of the case; a fixed phrase that says that builtins does
+  not hold the type of the exception. Standard output: nothing.
+- a KeyboardInterrupt that escapes the runner (test_an_exception_that_escapes_the_runner).
+  Standard error: 1 fixed line with the name of the type of the exception that escaped the run.
+  Standard output: nothing.
+- writes to sys.stdout and sys.stderr after the case binds them to streams on 2 descriptors that
+  it inherited from the process that started the suite, open on its output from before the hold
+  (test_writes_to_streams_bound_from_before_the_hold). Standard error: the frame; the category
+  of the failure and the id of the case; the words that the case gave verify(), a literal of the
+  source that is printable ASCII and gives no candidate; a line of other text; the planted text,
+  a path inside a temporary folder that ends in an address. Standard output: a line of other
+  text; the planted text, a path inside a temporary folder that ends in an address.
+
+Of these routes, by the case that runs each, other text reaches the output only through
+test_writes_to_streams_bound_from_before_the_hold, the planted text only through
+test_writes_to_streams_bound_from_before_the_hold, and the path of the checkout through none.
+
+Routes that bypass the hold lie outside what the runner holds back, and what they write reaches
+the output as it is written, a traceback, the message of an exception, a checkout path, a
+temporary folder path, or an address that such a path holds included; of them, only the last
+route above, which binds sys.stdout and sys.stderr to such streams, is observed. Each is a way
+that a byte can reach the output that descriptors 1 and 2 name, or the terminal, other than
+through those 2 descriptors while they are held or the buffers of unittest: text written before
+the runner holds the descriptors, as the interpreter starts, while the suite loads, or while
+unittest reads its arguments and loads the cases, such as a traceback of an error at import or a
+usage message; text written after the runner points them back, by any code, such as a thread
+that a case started, a finalizer, a function run at exit, or a warning at interpreter exit, and
+text that a case left in a buffer that the runner does not flush, such as a stream that the case
+opened on descriptor 1 or 2 or the output buffer of the C library, which reaches the output when
+it is flushed after that; a case that writes to the output other than through descriptors 1 and
+2, itself or through a child process that it starts: through a descriptor or a stream open on
+that output from before the hold, such as 1 that code opened at import, 1 inherited from the
+process that started the suite, descriptor 0 where it is open for writing on the terminal, the
+copies of descriptors 1 and 2 that the runner keeps, or the stream that the runner prints
+through, each of which the case can also bind to sys.stdout or sys.stderr, or through a file
+that it opens by name, such as /dev/tty or a path under /proc that names a descriptor of another
+process; a process that holds that output from before the hold, such as a child process that
+code started at import, which writes to it whenever it writes; a case that undoes the hold, by
+pointing descriptor 1 or 2 elsewhere, or that changes what the runner prints, by changing the
+runner, its result, or what record_lines() reads, such as PRODUCED; and a run that does not go
+through the runner: through another runner, such as python3 -m unittest, or with --check or
+--write, where what a case of GeneratedSection that --check runs writes, and a traceback of an
+error, are printed as Python prints them. There a traceback or a message can hold a checkout
+path or a temporary folder path, and an address that such a path holds. A crash of the
+interpreter while the descriptors are held prints none of what the run wrote, since the held
+file goes with the process. A label that leaked into the history of an older pull request and
+was removed later is held for the maintainer and is out of scope for the rule's enforcement.
 
 Accepted false failures, each pinned by the case or cases named in brackets after it:
 
@@ -328,11 +430,12 @@ Run with --check, the suite reports each such file in the same way, and names ea
 GeneratedSection that does not hold; run with --write, it reads both, checks that each can be
 read and written and holds 1 start marker before 1 end marker, and only then writes the section
 into each that does not hold it already, 1 after the other, the suite source first. Each write
-replaces the whole file, and an OSError in a write does not stop the next: it can leave its
-mirror empty or holding only part of its text, the other mirror is written all the same, before
-or after it, so the 2 are left apart, and the suite names the mirror whose write went wrong by
-its path and the category of its error. Any other exception in a write, such as a
-KeyboardInterrupt, stops --write where it is raised, with a traceback.
+replaces the whole file, and an OSError in a write does not stop the writes after it: it can
+leave its mirror empty or truncated, holding only part of its text, a later mirror whose section
+differs is still written, so the 2 can be left apart, and the suite names the mirror whose write
+went wrong by its path, the words write failed, the file may be empty or truncated, and the
+category of its error. Any other exception in a write, such as a KeyboardInterrupt, stops
+--write where it is raised, with a traceback.
 
 <!-- generated from the case labels of tools/test-no-worker-identifiers.py: end -->
 """
@@ -1140,7 +1243,7 @@ RULE_MAIN_CHARACTERS = 11579
 # pin was last reviewed. A change of the tables, of claims(), or of render() that changes what the
 # section states, a row or a sentence removed or added among them, fails the rule case until this
 # pin changes with it, so each change of the binding text is an edit of this line.
-SECTION_SHA256 = "c0337c24d66fac695fae9b2f4f4a0865142325dadc26f15ed4d7584d6f8738f3"
+SECTION_SHA256 = "dc5daeaaa305242721e23a229f0cbfe99148e6fc3547c30f28a9089fc6ea1f0f"
 # The sentence that replaces main's lines 75 to 143, read with each run of whitespace as 1 space;
 # its link is relative to the folder of the rule.
 RULE_POINTER = ("The generated section of [`" + PAGE + "`](../../../" + PAGE + "), from its start"
@@ -1378,7 +1481,9 @@ def record_lines(error):
 
     For Failed, raised by verify(): its words where they are 1 of verify_words(); else each line
     of them that PRODUCED holds or that is the count line of a report, and, in place of each other
-    line, a fixed phrase and its sha256; then each digest of a value compared. For any other
+    line, a fixed phrase and its sha256; then each digest of a value compared, as sha256 and 64
+    hexadecimal digits, or, for a value of a Failed that verify() did not raise that is no such
+    digest, the sha256 that text_digest() gives for it. For any other
     exception: a fixed phrase, with the name of its type where builtins holds that type. So no
     message of an exception, no traceback, and no value that a case compared reaches the output.
     """
@@ -1391,7 +1496,7 @@ def record_lines(error):
                      else "a line that is no literal of verify() and that no producer returned, "
                      + text_digest(line) for line in words.split("\n")]
         return lines + ["sha256 " + value if type(value) is str and DIGEST_TEXT.fullmatch(value)
-                        else "a value that is no digest" for value in error.digests]
+                        else text_digest(value) for value in error.digests]
     kind = type(error)
     if getattr(builtins, kind.__name__, None) is kind:
         return ["an exception that is no failure of verify(), its message and traceback held back: "
@@ -1469,6 +1574,170 @@ HELD_OUTPUT = "what the case wrote, held back: sha256 "
 # The words of the 1 line that RedactingRunner prints when an exception escapes the run, then a
 # colon and the name of its type where builtins holds that type, or fixed words where it does not.
 ESCAPED_RUN = "the run stopped on an exception that escaped the runner, its message and traceback held back"
+# The kinds of item that a red run of 1 case of PlantedFailure was observed to print, by key: the
+# words that the section gives the kind, and the pattern of a whole line of that kind, or None for
+# a kind that output_kinds() finds another way. A line of none of these kinds is other text; blank
+# lines are no item. The section names a kind only where a row of OUTPUT_ROUTES states it, and
+# test_each_route_prints_only_what_the_section_states runs each route and compares what it sees.
+OUTPUT_KINDS = (
+    ("mark", "the mark of the outcome of the case, F or E", r"[FE]"),
+    ("rule", "rules of equals signs or hyphens", r"=+|-+"),
+    ("ran", "the count of cases run and the time that they took", r"Ran [0-9]+ tests? in [0-9]+\.[0-9]+s"),
+    ("outcome", "the outcome line, FAILED and the count of failures or errors",
+     r"FAILED \((?:failures|errors)=[0-9]+\)"),
+    ("case", "the category of the failure and the id of the case",
+     r"(?:FAIL|ERROR): __main__\.PlantedFailure\.[A-Za-z0-9_]+"),
+    ("subtest", "the category of the failure and the id of the case, with each parameter of its"
+     " subtest shown as it is where it is an integer, a truth value, or None, and as its sha256 where"
+     " it is a text", r"(?:FAIL|ERROR): __main__\.PlantedFailure\.[A-Za-z0-9_]+"
+     r"(?: [A-Za-z_][A-Za-z0-9_]*=(?:-?[0-9]+|True|False|None|sha256 [0-9a-f]{64}))+"),
+    ("words", "the words that the case gave verify(), a literal of the source that is printable ASCII"
+     " and gives no candidate", None),
+    ("value", "the sha256 of the value that verify() compared", r"sha256 [0-9a-f]{64}"),
+    ("head", "the count line of the report", "|".join(head.pattern for head in REPORT_HEADS)),
+    ("scan", "each line that the scan returned, which names a path inside the scanned repository, a"
+     " line number, and the digest of a hit",
+     r"[A-Za-z0-9_.-][A-Za-z0-9_./-]*:[0-9]+: email-shaped text, sha256 [0-9a-f]{16}"),
+    ("drift", "each line that the drift check returned, which names the repository-relative path of a"
+     " mirror and digests", "(?:" + "|".join(re.escape(rel) for rel in MIRRORS) + ")"
+     r": section sha256 [0-9a-f]{16}, not the generated sha256 [0-9a-f]{16}"),
+    ("unproduced", "a fixed phrase and the sha256 of each line of the words of verify() that is no"
+     " literal and that no producer returned",
+     r"a line that is no literal of verify\(\) and that no producer returned, sha256 [0-9a-f]{64}"),
+    ("builtin", "a fixed phrase and the name of the type of the exception, which builtins holds",
+     r"an exception that is no failure of verify\(\), its message and traceback held back: [A-Za-z_][A-Za-z0-9_]*"),
+    ("foreign", "a fixed phrase that says that builtins does not hold the type of the exception",
+     re.escape("an exception that is no failure of verify(), of a type that builtins does not hold, its"
+               " message and traceback held back")),
+    ("held", "the sha256 of what the case wrote, held back", re.escape(HELD_OUTPUT) + r"[0-9a-f]{64}"),
+    ("escaped", "1 fixed line with the name of the type of the exception that escaped the run",
+     re.escape(ESCAPED_RUN) + r": [A-Za-z_][A-Za-z0-9_]*"),
+    ("other", "a line of other text", None),
+    ("planted", "the planted text, a path inside a temporary folder that ends in an address", None),
+    ("checkout", "the path of the checkout", None),
+)
+# The kinds of the frame that unittest prints around the record of a failed case, and FRAME, the
+# short name under which the rows of OUTPUT_ROUTES give them.
+FRAME_KINDS = ("mark", "rule", "ran", "outcome")
+FRAME = FRAME_KINDS
+# Each route by which a case of this suite can go red, as observed through its case of
+# PlantedFailure run as CI runs the suite: (the words that the section gives it, the name of that
+# case, the kinds of OUTPUT_KINDS that reach standard error, the kinds that reach standard output).
+# The section states these kinds and no other, and
+# test_each_route_prints_only_what_the_section_states does not hold when what a run prints differs.
+OUTPUT_ROUTES = (
+    ("a bare assert statement", "test_an_assert_statement", FRAME + ("case", "builtin"), ()),
+    ("an AssertionError that the case raises", "test_an_assertion_error_raised", FRAME + ("case", "builtin"), ()),
+    ("assertEqual() of unittest", "test_an_assert_equal", FRAME + ("case", "builtin"), ()),
+    ("an uncaught exception of a library call that reads the planted text as a path",
+     "test_an_uncaught_exception_of_a_library_call", FRAME + ("case", "builtin"), ()),
+    ("a raw subTest() of unittest whose parameters hold an integer, a truth value, None, and the"
+     " planted text", "test_a_failing_subtest", FRAME + ("subtest", "builtin"), ()),
+    ("an error in setUp()", "test_an_error_in_set_up", FRAME + ("case", "builtin"), ()),
+    ("a failing verify() call that compares the planted text", "test_a_failing_verify_that_compares_a_value",
+     FRAME + ("case", "words", "value"), ()),
+    ("a report given lines that no producer returned", "test_a_report_given_lines_that_no_producer_returned",
+     FRAME + ("case", "head", "unproduced"), ()),
+    ("a report of the scan of a repository whose file holds the planted text",
+     "test_a_report_of_the_scan", FRAME + ("case", "head", "scan"), ()),
+    ("a report of the drift check of mirrors whose section holds the planted text",
+     "test_a_report_of_the_drift_check", FRAME + ("case", "head", "drift"), ()),
+    ("words of verify() that are no literal", "test_words_that_are_no_literal", FRAME + ("case", "unproduced"), ()),
+    ("words of verify() that adjacent literals assemble into an address",
+     "test_words_assembled_from_adjacent_literals", FRAME + ("case", "unproduced"), ()),
+    ("output that the case writes to sys.stdout and sys.stderr while unittest buffers them",
+     "test_output_that_a_failing_case_writes", FRAME + ("case", "words", "held"), ()),
+    ("a write to file descriptor 1", "test_a_write_to_file_descriptor_1", FRAME + ("case", "words", "held"), ()),
+    ("a write to file descriptor 2", "test_a_write_to_file_descriptor_2", FRAME + ("case", "words", "held"), ()),
+    ("output of a child process that inherits descriptors 1 and 2", "test_output_of_a_child_process",
+     FRAME + ("case", "words", "held"), ()),
+    ("a print to the 2 streams that Python started with",
+     "test_a_print_to_the_streams_that_python_started_with", FRAME + ("case", "words", "held"), ()),
+    ("an exception of a type that builtins does not hold", "test_an_exception_of_a_type_that_builtins_does_not_hold",
+     FRAME + ("case", "foreign"), ()),
+    ("a KeyboardInterrupt that escapes the runner", "test_an_exception_that_escapes_the_runner", ("escaped",), ()),
+    ("writes to sys.stdout and sys.stderr after the case binds them to streams on 2 descriptors that it"
+     " inherited from the process that started the suite, open on its output from before the hold",
+     "test_writes_to_streams_bound_from_before_the_hold", FRAME + ("case", "words", "other", "planted"),
+     ("other", "planted")),
+)
+
+
+def output_kinds(data, token):
+    """The keys of OUTPUT_KINDS for what the bytes data, 1 stream of a planted run, holds.
+
+    Each line that is not blank gives the first kind whose pattern matches the whole line, or
+    words where it is 1 of verify_words(), or other; then planted where data holds token, the
+    random token of the planted text, and checkout where it holds the path of this checkout.
+    """
+    patterns = [(key, re.compile(pattern)) for key, _, pattern in OUTPUT_KINDS if pattern is not None]
+    found = set()
+    text = data.decode("utf-8", "backslashreplace")
+    for line in text.split("\n"):
+        line = line.rstrip("\r")
+        if not line:
+            continue
+        key = next((key for key, pattern in patterns if pattern.fullmatch(line)), None)
+        if key is None:
+            key = "words" if line in verify_words() else "other"
+        found.add(key)
+    if token.encode("ascii") in data:
+        found.add("planted")
+    if os.fsencode(str(ROOT)) in data:
+        found.add("checkout")
+    return found
+
+
+def route_items(keys):
+    """The words of the kinds keys, in the order of OUTPUT_KINDS, the frame as 1 item, or nothing."""
+    keys = set(keys)
+    items = []
+    if set(FRAME_KINDS) <= keys:
+        items.append("the frame")
+        keys -= set(FRAME_KINDS)
+    items += [words for key, words, _ in OUTPUT_KINDS if key in keys]
+    return "; ".join(items) if items else "nothing"
+
+
+def route_bullets():
+    """1 bullet for each row of OUTPUT_ROUTES: its words and case, then what reaches each stream."""
+    return "\n".join(textwrap.fill("{} ({}). Standard error: {}. Standard output: {}.".format(
+        words, name, route_items(error), route_items(output)), SECTION_WIDTH, initial_indent="- ",
+        subsequent_indent="  ", break_long_words=False, break_on_hyphens=False)
+        for words, name, error, output in OUTPUT_ROUTES)
+
+
+def routes_holding(key):
+    """The name of the case of each row of OUTPUT_ROUTES that states the kind key on either stream."""
+    return [name for _, name, error, output in OUTPUT_ROUTES if key in error or key in output]
+
+
+def listed(items):
+    """items as a list in words: none, 1 item, 2 joined by and, or more as series() gives them."""
+    items = list(items)
+    if not items:
+        return "none"
+    if len(items) == 1:
+        return items[0]
+    if len(items) == 2:
+        return items[0] + " and " + items[1]
+    return series(items)
+
+
+# The case that runs each row of OUTPUT_ROUTES and compares what it sees with what the row states.
+ROUTES_CASE = "test_each_route_prints_only_what_the_section_states"
+
+
+def reached(key):
+    """How the kind key reaches the output on the rows of OUTPUT_ROUTES, in words."""
+    routes = routes_holding(key)
+    return "only through " + listed(routes) if routes else "through none"
+
+
+def frame_words():
+    """The words of the kinds of the frame, in the order of OUTPUT_KINDS, joined by semicolons."""
+    items = [words for key, words, _ in OUTPUT_KINDS if key in FRAME_KINDS]
+    return "; ".join(items[:-1]) + "; and " + items[-1]
 
 
 class RedactedResult(unittest.TextTestResult):
@@ -1772,24 +2041,32 @@ def render():
                   " or of a path name lets a reader who already holds a guess of the address confirm"
                   " the guess; it does not reveal the address. The suite holds a path name back only"
                   " from its own output, and the scan cannot keep a name out of the output of Git or"
-                  " any other tool. Run as a script, as CI and tools/run_all_checks.sh run it, the"
-                  " suite prints each failed case or subtest through its own runner, which prints only"
-                  " the name of the case, a parameter of a subtest that is an integer, a truth value, or"
-                  " None, the category of the failure, and, for a failure of verify(), its words where"
-                  " they are a literal of the source that is printable ASCII and gives no candidate, the"
-                  " lines that the scan or the drift check returned, and digests; for any other"
-                  " exception it prints a fixed phrase and the name of its type where that type is a"
-                  " builtin of Python, and it never prints a traceback, the message of an exception, or"
-                  " a value that a self-check compared. For the whole run, it points file descriptors 1"
-                  " and 2 at a private temporary file, so what a case, a fixture, a child process, a"
-                  " finalizer, or a warning writes to sys.stdout, sys.stderr, or either descriptor"
-                  " while the cases run is never printed, and the record of a failed case that wrote"
-                  " output holds only the digest of that output. An exception that escapes the run, such as a"
-                  " KeyboardInterrupt, prints 1 fixed line, with the name of its type where that type"
-                  " is a builtin of Python, and the suite exits with status 1. So a temporary folder"
-                  " path or a checkout path reaches the CI log through no failure. Only these routes"
-                  " lie outside it, each a way that a byte can reach the output that descriptors 1 and 2"
-                  " name, or the terminal, other than through those 2 descriptors while they are held:"
+                  " any other tool."),
+        paragraph("Run as a script, as CI and tools/run_all_checks.sh run it, the suite prints each"
+                  " failed case or subtest through its own runner. For the whole run, the runner points"
+                  " file descriptors 1 and 2 at a private temporary file, and unittest buffers"
+                  " sys.stdout and sys.stderr for each case; what reaches those descriptors while they"
+                  " are held, or those buffers, stays in the file or the buffer, and the record of a"
+                  " failed case that wrote there gains the sha256 of what it wrote. What a red run"
+                  " prints is stated here as it is observed, not as it is meant: " + ROUTES_CASE
+                  + " runs the case of PlantedFailure named in brackets for each of these {} routes as"
+                  " CI runs the suite, in a child process, with a planted text that is a path inside a"
+                  " temporary folder and ends in an address, sorts each line of its standard error and"
+                  " of its standard output that is not blank into a kind, and does not hold when the"
+                  " kinds that it sees for a route differ from those stated for it here. The frame is"
+                  " {}. Each route, and the kinds of item that reach each stream:".format(
+                      len(OUTPUT_ROUTES), frame_words())),
+        route_bullets(),
+        paragraph("Of these routes, by the case that runs each, other text reaches the output {}, the"
+                  " planted text {}, and the path of the checkout {}.".format(
+                      *(reached(key) for key in ("other", "planted", "checkout")))),
+        paragraph("Routes that bypass the hold lie outside what the runner holds back, and what they"
+                  " write reaches the output as it is written, a traceback, the message of an"
+                  " exception, a checkout path, a temporary folder path, or an address that such a path"
+                  " holds included; of them, only the last route above, which binds sys.stdout and"
+                  " sys.stderr to such streams, is observed. Each is a way that a byte can reach the"
+                  " output that descriptors 1 and 2 name, or the terminal, other than through those 2"
+                  " descriptors while they are held or the buffers of unittest:"
                   " text written before the runner holds the descriptors, as the interpreter starts,"
                   " while the suite loads, or while unittest reads its arguments and loads the cases,"
                   " such as a traceback of an error at import or a usage message; text written after"
@@ -1803,7 +2080,8 @@ def render():
                   " such as 1 that code opened at import, 1 inherited from the process that started"
                   " the suite, descriptor 0 where it is open for writing on the terminal, the copies of"
                   " descriptors 1 and 2 that the runner keeps, or the stream that the runner prints"
-                  " through, or through a file that it opens by name, such as /dev/tty or a path under"
+                  " through, each of which the case can also bind to sys.stdout or sys.stderr,"
+                  " or through a file that it opens by name, such as /dev/tty or a path under"
                   " /proc that names a descriptor of another process; a process that holds that output"
                   " from before the hold, such as a child process that code started at import, which"
                   " writes to it whenever it writes; a case that undoes the hold, by pointing"
@@ -1829,9 +2107,10 @@ def render():
                   " and written and holds 1 start marker before 1 end marker, and only then writes the"
                   " section into each that does not hold it already, 1 after the other, the suite"
                   " source first. Each write replaces the whole file, and an OSError in a write does"
-                  " not stop the next: it can leave its mirror empty or holding only part of its text,"
-                  " the other mirror is written all the same, before or after it, so the 2 are left"
-                  " apart, and the suite names the mirror whose write went wrong by its path and the"
+                  " not stop the writes after it: it can leave its mirror empty or truncated, holding"
+                  " only part of its text, a later mirror whose section differs is still written, so"
+                  " the 2 can be left apart, and the suite names the mirror whose write went wrong by"
+                  " its path, the words write failed, the file may be empty or truncated, and the"
                   " category of its error. Any other exception in a write, such as a"
                   " KeyboardInterrupt, stops --write where it is raised, with a traceback."),
         GENERATED_END,
@@ -1932,10 +2211,10 @@ def write_sections(root):
     names each such mirror by its repository-relative path, with the category of its error or a
     fixed phrase, never its text; else the lines are empty. Then each mirror whose section is not
     render() is written, in the order of MIRRORS, by Path.write_bytes(), which replaces the whole
-    file. An OSError in a write does not stop the next write: it can leave that mirror empty or
-    holding only part of its text, and the other mirror is written all the same, before or after
-    it; 1 line names that mirror by its path and the category of its error. Any other exception
-    is not caught.
+    file. An OSError in a write does not stop the writes after it: it can leave that mirror empty
+    or truncated, holding only part of its text, and a later mirror whose section is not render()
+    is still written; 1 line names that mirror by its path, the words write failed, the file may
+    be empty or truncated, and the category of its error. Any other exception is not caught.
     """
     want = render().encode("ascii")
     lines = []
@@ -1961,7 +2240,8 @@ def write_sections(root):
             try:
                 path.write_bytes(data.replace(found, want, 1))
             except OSError as error:
-                lines.append("{}: not written: {}".format(rel, error_category(error)))
+                lines.append("{}: write failed, the file may be empty or truncated: {}".format(
+                    rel, error_category(error)))
     return lines
 
 
@@ -3363,10 +3643,11 @@ class GeneratedSection(unittest.TestCase):
         order and each 1 time, and each must pass, so a subtest cannot appear or vanish while the
         section stays. Each row holds 1 or more texts, and its subtest must read each of them
         through candidates(), so a row with no text, or a row whose subtest reads another row's
-        texts, fails. Run again with candidates() giving the wrong result for the texts of the
-        rows, each subtest must fail, so a subtest that reads its texts but no longer checks the
-        result fails. Each row of ENCODINGS must give ENCODED_PLAIN back through the decoder that
-        its name names, and through no other, so a row whose name and encoder differ fails. A case
+        texts, fails. Run again 1 time for each distinct text of the rows, with candidates()
+        giving the wrong result for that text alone, the subtest of each row that holds it must
+        fail and every other subtest must pass, so a subtest that reads its texts but checks the
+        result for only some of them fails. Each row of ENCODINGS must give ENCODED_PLAIN back
+        through the decoder that its name names, and through no other, so a row whose name and encoder differ fails. A case
         that is skipped counts as not run, never as a confirmation. Each case that a row names is a
         test of this suite. The cases of every class of this suite whose name says that a place is
         not read are exactly the cases that the rows of NOT_READ name.
@@ -3404,19 +3685,25 @@ class GeneratedSection(unittest.TestCase):
                         verify(self, texts and all(texts), "the row holds no text")
                         verify(self, all(text in read for text in texts),
                                "the subtest of the row does not read the texts of its row")
-                # The case again, with candidates() giving the wrong result for each text of every
-                # row, no candidate where the label is DENIED and 1 where it is ALLOWED, and its
-                # real result for any other bytes, so that the checks of the case outside its
-                # subtests still hold: each subtest must fail, so a subtest that reads its texts but
-                # no longer checks what the scan gives for them fails this case.
-                wrong = {text for row in TABLES[name] for text in self.row_texts(name, row)}
+                # The case again, 1 time for each distinct text of the rows, with candidates()
+                # giving the wrong result for that text alone, no candidate where the label is
+                # DENIED and 1 where it is ALLOWED, and its real result for any other bytes, so
+                # that the checks of the case outside its subtests still hold: the subtest of each
+                # row that holds the text must fail and every other subtest must pass, so a
+                # subtest that reads its texts but checks the result for only some of them fails
+                # this case.
                 given = [] if kind == "DENIED" else [(0, 0, [(0, 0)])]
-                inverted = SubtestRecorder()
-                with mock.patch.object(module, "candidates",
-                                       lambda data: list(given) if bytes(data) in wrong else real(data)):
-                    PatternSelfCheck(case).run(inverted)
-                verify(self, inverted.subtests == [((label(row),), False) for row in rows],
-                       "a subtest of the case passes when the scan gives the wrong result for its row")
+                texts = [self.row_texts(name, row) for row in TABLES[name]]
+                missed = []
+                for wrong in sorted({text for each in texts for text in each}):
+                    inverted = SubtestRecorder()
+                    with mock.patch.object(module, "candidates",
+                                           lambda data, wrong=wrong: list(given) if bytes(data) == wrong else real(data)):
+                        PatternSelfCheck(case).run(inverted)
+                    if inverted.subtests != [((label(row),), wrong not in each) for row, each in zip(rows, texts)]:
+                        missed.append(wrong)
+                verify(self, not missed,
+                       "a subtest of the case passes when the scan gives the wrong result for 1 text of its row")
         decoders = self.decoders()
         for number, (name, encode) in enumerate(ENCODINGS, 1):
             with named_subtest(self, table="ENCODINGS", row=number):
@@ -3579,9 +3866,12 @@ class GeneratedSection(unittest.TestCase):
         The parity case fails when a text that a clause shows is removed from the texts of the
         clause, when a clause publishes an example that it does not show, and when a row of
         another table publishes an example. The link case fails when the pull_request trigger gains
-        a branches or a types setting, and when the job gains a condition, its if key bare, in
-        single quotes, or in double quotes. The page case fails when the section of the page is put
-        inside a fence opened before its start marker. Each must make its case fail with no error.
+        a branches or a types setting, when the job gains a condition, its if key bare, in single
+        quotes, or in double quotes, and when the run line of the checker is only text inside a
+        here-document of the run value of its step. The page case fails when the section of the
+        page is put inside a fence opened before its start marker. The table case fails when the
+        case of PASSING_SPELLINGS reads every text of each row but checks the result for its first
+        text only. Each must make its case fail with no error.
         """
         module = sys.modules[__name__]
         real = render()
@@ -3608,6 +3898,19 @@ class GeneratedSection(unittest.TestCase):
         page = (ROOT / PAGE).read_text(encoding="utf-8")
         rule_case = "test_the_rule_is_main_but_for_1_sentence_that_makes_the_page_section_part_of_it"
         parity = "test_each_row_that_names_cases_is_what_those_cases_observe"
+
+        class FirstTextOnly(PatternSelfCheck):
+            """PatternSelfCheck with a case of PASSING_SPELLINGS that reads every text of each row
+            but checks the result for its first text only."""
+
+            def test_each_example_of_a_spelling_that_passes_gives_no_candidate(self):
+                verify(self, len(hits_in(caught(EXAMPLE_LOCAL, self.PLACEHOLDER_DOMAIN).encode("ascii"))) == 1,
+                       "the 2 values differ")
+                for form, texts in PASSING_SPELLINGS:
+                    with named_subtest(self, form=label(form)):
+                        found = [candidates(text.encode("utf-8")) for text in texts]
+                        verify(self, found[0] == [], "the 2 values differ")
+
         link = "test_the_link_check_workflow_runs_on_a_change_to_the_page_or_the_rule"
         changes = (
             ("caught part removed", rule_case, {"CAUGHT_PARTS": caught_parts,
@@ -3636,8 +3939,13 @@ class GeneratedSection(unittest.TestCase):
                 "    runs-on:", "    'if': false\n    runs-on:", 1)}),
             ("a double-quoted condition on the job", link, {}, {LINK_WORKFLOW: workflow.replace(
                 "    runs-on:", '    "if": false\n    runs-on:', 1)}),
+            ("run text in a here-document", link, {}, {LINK_WORKFLOW: workflow.replace(
+                "        run: python3 -I tools/check-links.py\n",
+                "        run: |\n          cat <<'EOF'\n          run: python3 -I tools/check-links.py\n          EOF\n", 1)}),
             ("page section fenced", "test_the_page_renders_its_section_as_markdown_prose", {}, {PAGE: page.replace(
                 GENERATED_START, "```\n\n" + GENERATED_START, 1).replace(GENERATED_END, GENERATED_END + "\n\n```", 1)}),
+            ("assertion dropped within a row", "test_each_table_row_is_a_subtest_or_names_a_case_and_each_table_has_a_label",
+             {"PatternSelfCheck": FirstTextOnly}, {}),
         )
         for key, case, change, files in changes:
             with named_subtest(self, change=key):
@@ -3771,6 +4079,12 @@ class GeneratedSection(unittest.TestCase):
                     if name != "ENCODINGS":
                         pins = " (" + " and ".join(row[1]) + ")" if name in ("NOT_READ", "FALSE_FAILURES") else ""
                         rows.add(" ".join(row[0].split()) + pins)
+        for number, (words, name, error, output) in enumerate(OUTPUT_ROUTES, 1):
+            route = "{} ({}). Standard error: {}. Standard output: {}".format(
+                words, name, route_items(error), route_items(output))
+            with named_subtest(self, table="OUTPUT_ROUTES", row=number):
+                verify(self, verdicts(route) == set(), "the row holds a verdict word")
+            rows.add(" ".join(route.split()))
         seen = set()
         for block in blocks:
             if block.startswith("- "):
@@ -3839,7 +4153,10 @@ class GeneratedSection(unittest.TestCase):
 
         A mirror with no markers, and a mirror that is missing, each leave the other mirror stale
         and give 1 line that names only the path and a fixed phrase or category. With both mirrors
-        stale and readable, both are rewritten and drift() then reports none.
+        stale and readable, both are rewritten and drift() then reports none. With both stale
+        again and a write of the suite source that stops with ENOSPC after 100 bytes, the 1 line
+        names the suite source with write failed, the file may be empty or truncated, and ENOSPC,
+        the suite source holds those 100 bytes, and the page is still written.
         """
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -3867,6 +4184,23 @@ class GeneratedSection(unittest.TestCase):
             verify(self, (root / PAGE).read_bytes() == (b"page\n" + render().encode("ascii") + b"\n"),
                    "the 2 values differ")
             verify(self, drift(root) == [], "the 2 values differ")
+            (root / SUITE).write_bytes(b"head\n" + stale + b"\ntail\n")
+            (root / PAGE).write_bytes(b"page\n" + stale + b"\n")
+            real_write = Path.write_bytes
+
+            def full(path, data):
+                if path == root / SUITE:
+                    with open(path, "wb") as handle:
+                        handle.write(data[:100])
+                    raise OSError(errno.ENOSPC, "no space left")
+                return real_write(path, data)
+            with mock.patch.object(Path, "write_bytes", full):
+                lines = write_sections(root)
+            verify(self, lines == [SUITE + ": write failed, the file may be empty or truncated: ENOSPC"],
+                   "the 2 values differ")
+            verify(self, len((root / SUITE).read_bytes()) == 100, "the 2 values differ")
+            verify(self, (root / PAGE).read_bytes() == (b"page\n" + render().encode("ascii") + b"\n"),
+                   "the 2 values differ")
 
     def test_a_red_run_of_these_cases_prints_no_text_of_a_file_or_of_the_section(self):
         """A failure of these cases, as RedactedResult prints it, names no text of a mirror, the rule, the section, or a row.
@@ -4196,9 +4530,19 @@ class GeneratedSection(unittest.TestCase):
         pull_request trigger holds its paths filter alone, and the push trigger its paths filter
         and a branches filter of main alone, so a branches, types, or tags setting that narrows when
         the workflow runs fails the case; no line of the workflow holds an if key, bare or in single
-        or double quotes, at its start or after a space, an opening brace, or a comma, and a step
-        runs tools/check-links.py.
+        or double quotes, at its start or after a space, an opening brace, or a comma, and exactly
+        1 step has the run value python3 -I tools/check-links.py, as step_runs() reads the run key
+        of each step, so the run line held as text in a here-document or another block of a step
+        does not count. step_runs() is first checked on fixed workflows, among them that form.
         """
+        verify(self, step_runs("jobs:\n  a:\n    steps:\n      - name: x\n        run: echo 1\n"
+                               "      - run: echo 2\n") == ["echo 1", "echo 2"], "the 2 values differ")
+        verify(self, step_runs("jobs:\n  a:\n    steps:\n      - name: x\n        run: |\n          cat <<'EOF'\n"
+                               "          run: echo 1\n          EOF\n") == ["|"], "the 2 values differ")
+        for number, text in enumerate(("jobs:\n  a:\n    steps:\n      - name: x\n       run: echo 1\n",
+                                       "jobs:\n  a:\n    steps:\n      name: x\n"), 1):
+            with named_subtest(self, steps_fail_closed=number):
+                verify(self, step_runs(text) is None, "the value is not None")
         verify(self, reaches(["docs/**/*.md"], PAGE), "the condition does not hold")
         verify(self, not reaches(["docs/**/*.md", "!" + PAGE], PAGE), "the condition holds")
         verify(self, reaches(["!docs/**", "docs/**/*.md"], PAGE), "the condition does not hold")
@@ -4247,7 +4591,9 @@ class GeneratedSection(unittest.TestCase):
         lines = [line.strip() for line in text.split("\n")]
         verify(self, not any(re.search(r"""(?:^|[\s{,])(["']?)if\1[ \t]*:""", line) for line in lines),
                "the workflow holds a condition")
-        verify(self, "run: python3 -I tools/check-links.py" in lines, "no step runs tools/check-links.py")
+        runs = step_runs(text)
+        verify(self, runs is not None and runs.count("python3 -I tools/check-links.py") == 1,
+               "no step has the run value python3 -I tools/check-links.py")
 
     def test_check_runs_every_case_of_this_class(self):
         """--check runs the drift case too, so it fails where only the loaded module docstring differs.
@@ -4272,6 +4618,11 @@ class GeneratedSection(unittest.TestCase):
 
 # The environment variable through which RedRunOutput gives each case of PlantedFailure its text.
 PLANTED_VARIABLE = "NO_WORKER_IDENTIFIERS_PLANTED_TEXT"
+# The environment variable that names the 2 descriptors that each planted run inherits beside 1 and
+# 2, open on the files that receive its standard output and its standard error.
+PLANTED_DESCRIPTORS = "NO_WORKER_IDENTIFIERS_PLANTED_DESCRIPTORS"
+# Each planted run of this process, by the name of its case, as planted_run() gives it.
+PLANTED_RUNS = {}
 RUN_ALL_CHECKS = "tools/run_all_checks.sh"
 # A select graphic rendition sequence, which a runner may write around a category to colour it.
 COLOUR_SEQUENCE = re.compile(rb"\x1b\[[0-9;]*m")
@@ -4282,7 +4633,9 @@ class PlantedFailure(unittest.TestCase):
 
     load_tests() leaves them out of every run of this suite by its module; RedRunOutput runs each
     by its name in a child process, as CI runs this suite, with the planted text in
-    PLANTED_VARIABLE.
+    PLANTED_VARIABLE. They keep a bare assert statement, assertEqual(), self.fail(), and a raw
+    subTest() on purpose, as routes that the runner must redact; every other case of this suite
+    asserts through verify() and names its subtests through named_subtest().
     """
 
     def planted(self):
@@ -4306,8 +4659,46 @@ class PlantedFailure(unittest.TestCase):
         Path(self.planted()).read_bytes()
 
     def test_a_failing_subtest(self):
-        with self.subTest(row=self.planted()):
+        with self.subTest(number=1, flag=True, empty=None, row=self.planted()):
             self.fail(self.planted())
+
+    def test_a_failing_verify_that_compares_a_value(self):
+        verify(self, self.planted() == "", "the planted value is not empty", self.planted())
+
+    def test_a_report_of_the_scan(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            git_bytes(root, "init", "-q")
+            (root / "notes.txt").write_text("by " + self.planted() + "\n", encoding="utf-8")
+            git_bytes(root, "add", "notes.txt")
+            failures, read = scan(root, {})
+        verify(self, not failures, tree_report(failures, read))
+
+    def test_a_report_of_the_drift_check(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for rel in MIRRORS:
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text(GENERATED_START + "\n" + self.planted() + "\n" + GENERATED_END + "\n",
+                                        encoding="utf-8")
+            mirrors = drift(root)
+        verify(self, not mirrors, mirror_report(mirrors, []))
+
+    def test_an_exception_of_a_type_that_builtins_does_not_hold(self):
+        raise subprocess.CalledProcessError(1, [self.planted()], output=self.planted())
+
+    def test_writes_to_streams_bound_from_before_the_hold(self):
+        out, err = (int(number) for number in os.environ[PLANTED_DESCRIPTORS].split())
+        buffers = sys.stdout, sys.stderr
+        with open(out, "w", encoding="utf-8", closefd=False) as early_out, \
+                open(err, "w", encoding="utf-8", closefd=False) as early_err:
+            sys.stdout, sys.stderr = early_out, early_err
+            try:
+                print(self.planted(), file=sys.stdout, flush=True)
+                print(self.planted(), file=sys.stderr, flush=True)
+            finally:
+                sys.stdout, sys.stderr = buffers
+        verify(self, False, "the planted case writes its text and fails")
 
     def test_an_error_in_set_up(self):
         """Never reached, since setUp() raises first."""
@@ -4351,6 +4742,37 @@ class PlantedFailure(unittest.TestCase):
         raise KeyboardInterrupt(self.planted())
 
 
+def planted_run(name):
+    """(text, token, exit status, standard output, standard error) of the case name of PlantedFailure.
+
+    The case is run by its name in a child process, through the command line that CI and
+    tools/run_all_checks.sh run, with that name added, and with the planted text in
+    PLANTED_VARIABLE: a path inside a temporary folder whose name holds token, a random token,
+    and whose last part is an address, assembled at run time, that holds the token too. Its
+    standard output and its standard error each go to a file, which the child also inherits as
+    1 more descriptor, named in PLANTED_DESCRIPTORS, as a descriptor open on its output from
+    before the hold. Each output is read as bytes, with colour sequences left out. Each name is
+    run 1 time in this process, and later calls give the same run.
+    """
+    if name not in PLANTED_RUNS:
+        token = secrets.token_hex(16)
+        with tempfile.TemporaryDirectory(prefix="planted-" + token + "-") as folder, \
+                tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+            text = str(Path(folder) / caught("planted-" + token, PLACEHOLDER_DOMAIN))
+            env = {key: value for key, value in os.environ.items() if key != "FORCE_COLOR"}
+            env.update({PLANTED_VARIABLE: text, PLANTED_DESCRIPTORS: "{} {}".format(out.fileno(), err.fileno()),
+                        "NO_COLOR": "1"})
+            done = subprocess.run([sys.executable, "-I", str(ROOT / SUITE), "PlantedFailure." + name],
+                                  cwd=str(ROOT), env=env, stdout=out, stderr=err, stdin=subprocess.DEVNULL,
+                                  pass_fds=(out.fileno(), err.fileno()), timeout=300)
+            streams = []
+            for stream in (out, err):
+                stream.seek(0)
+                streams.append(COLOUR_SEQUENCE.sub(b"", stream.read()))
+        PLANTED_RUNS[name] = (text, token, done.returncode) + tuple(streams)
+    return PLANTED_RUNS[name]
+
+
 def without_planted(tests):
     """The suite tests with every case of PlantedFailure left out, at any depth."""
     kept = unittest.TestSuite()
@@ -4381,9 +4803,12 @@ class RedRunOutput(unittest.TestCase):
     writes output must have its record print the line HELD_OUTPUT with the sha256 of exactly what
     it wrote, and any other must print no such line. So a revert of RedactingRunner in the
     __main__ block, of the hold of file descriptors 1 and 2, of the line that states the digest of
-    held output, or of the path of RedactedResult that the route takes, fails the case. The other
-    cases pin which literals record_lines() prints as they are, and that CI and
-    tools/run_all_checks.sh run this suite as that script.
+    held output, or of the path of RedactedResult that the route takes, fails the case.
+    test_each_route_prints_only_what_the_section_states runs every case of PlantedFailure the
+    same way, through planted_run(), and compares the kinds of item that reach each stream with
+    the row of OUTPUT_ROUTES that the section states. The other cases pin which literals
+    record_lines() prints as they are, and that CI and tools/run_all_checks.sh run this suite as
+    that script.
     """
 
     def check_planted_run(self, name, category, named=None, held=(), wrote=0):
@@ -4394,16 +4819,9 @@ class RedRunOutput(unittest.TestCase):
         repeated so many times, so the record of the case states the digest of what it wrote; when
         it is 0, the output must hold no such line.
         """
-        token = secrets.token_hex(16)
-        with tempfile.TemporaryDirectory(prefix="planted-" + token + "-") as folder:
-            text = str(Path(folder) / caught("planted-" + token, PLACEHOLDER_DOMAIN))
-            env = {key: value for key, value in os.environ.items() if key != "FORCE_COLOR"}
-            env.update({PLANTED_VARIABLE: text, "NO_COLOR": "1"})
-            done = subprocess.run([sys.executable, "-I", str(ROOT / SUITE), "PlantedFailure." + name],
-                                  cwd=str(ROOT), env=env, capture_output=True, stdin=subprocess.DEVNULL,
-                                  timeout=300)
-        output = COLOUR_SEQUENCE.sub(b"", done.stdout + b"\n" + done.stderr)
-        verify(self, done.returncode == 1, "the planted case does not exit 1")
+        text, token, status, out, err = planted_run(name)
+        output = out + b"\n" + err
+        verify(self, status == 1, "the planted case does not exit 1")
         verify(self, not (token.encode("ascii") in output), "the output holds the planted text")
         verify(self, not any(words.encode("ascii") in output for words in held),
                "the output holds the planted words")
@@ -4464,6 +4882,36 @@ class RedRunOutput(unittest.TestCase):
     def test_an_exception_that_escapes_the_runner_prints_no_planted_text(self):
         self.check_planted_run("test_an_exception_that_escapes_the_runner", "ERROR",
                                named=ESCAPED_RUN + ": KeyboardInterrupt")
+
+    def test_each_route_prints_only_what_the_section_states(self):
+        """Each route of OUTPUT_ROUTES prints on each stream exactly the kinds that its row states.
+
+        The routes are exactly the cases of PlantedFailure, each named 1 time, and each kind that a
+        row states is a key of OUTPUT_KINDS. Each case is run through planted_run(), as CI runs the
+        suite, must exit 1, and each line of its standard error and of its standard output that is
+        not blank is sorted into a kind by output_kinds(), with planted where a stream holds the
+        token of the planted text and checkout where it holds the path of this checkout. The kinds
+        seen on each stream must be the kinds that the row states for it, no more and no fewer, so
+        the section, which render() builds from these rows, states what a red run prints, and a
+        change of the runner that prints another kind, or 1 fewer, on any route does not hold here
+        until the row, and so the section, changes with it. A red run names the route by the
+        number of its row only.
+        """
+        names = unittest.defaultTestLoader.getTestCaseNames(PlantedFailure)
+        routes = [name for _, name, _, _ in OUTPUT_ROUTES]
+        verify(self, sorted(routes) == sorted(names) and len(set(routes)) == len(routes),
+               "the routes are not the cases of PlantedFailure, each 1 time")
+        keys = {key for key, _, _ in OUTPUT_KINDS}
+        verify(self, all(set(error) | set(output) <= keys for _, _, error, output in OUTPUT_ROUTES),
+               "a route states a kind that OUTPUT_KINDS does not hold")
+        for number, (_, name, error, output) in enumerate(OUTPUT_ROUTES, 1):
+            with named_subtest(self, route=number):
+                _, token, status, out, err = planted_run(name)
+                verify(self, status == 1, "the planted case does not exit 1")
+                verify(self, output_kinds(err, token) == set(error),
+                       "the kinds that reach standard error are not those that the route states")
+                verify(self, output_kinds(out, token) == set(output),
+                       "the kinds that reach standard output are not those that the route states")
 
     def test_a_literal_that_gives_a_candidate_or_is_not_printable_ascii_is_no_printed_word(self):
         """literal_words() keeps a literal of verify() only when its decoded text is printable ASCII
@@ -4628,6 +5076,50 @@ def trigger_keys(text):
     return {name: keys for name, keys in triggers.items() if name in ("pull_request", "push")}
 
 
+def step_runs(text):
+    """The run value of each step of each job of the workflow text, in order, or None.
+
+    A steps list is the lines indented further than a line steps: alone; each step starts with a
+    dash and a space at 1 depth, the first line of the list, and its keys lie at the depth of the
+    text after that dash, the first on the dash line itself. A key run: gives its value as it
+    stands on its line, so a block scalar gives | or > and the lines of the block, which lie
+    deeper, are no key; any line deeper than the keys belongs to the value of the key before it.
+    So text that holds a run line inside a here-document or another block is not taken for a
+    step. None, so that the case fails closed, when the first line of a list, or a line at its
+    depth, is no dash and space, or when a line lies shallower than the first dash or between the
+    dash and the keys. A list at the depth of steps: itself is not read, so it gives no run.
+    """
+    def depth(line):
+        return len(line) - len(line.lstrip(" "))
+
+    lines = [line for line in text.split("\n") if line.strip() and not line.strip().startswith("#")]
+    runs = []
+    for index, line in enumerate(lines):
+        if line.strip() != "steps:":
+            continue
+        dash = None
+        for item in lines[index + 1:]:
+            if depth(item) <= depth(line):
+                break
+            if dash is None:
+                dash = depth(item)
+                if not item.lstrip(" ").startswith("- "):
+                    return None
+            if depth(item) == dash:
+                if not item.lstrip(" ").startswith("- "):
+                    return None
+                key_line = item[dash + 2:]
+            elif depth(item) == dash + 2:
+                key_line = item[dash + 2:]
+            elif depth(item) > dash + 2:
+                continue
+            else:
+                return None
+            if key_line.startswith("run:"):
+                runs.append(key_line[len("run:"):].strip())
+    return runs
+
+
 def reaches(patterns, rel):
     """True when the paths filter patterns, read in order, includes the path rel.
 
@@ -4674,8 +5166,9 @@ def main(argv):
     render() into each that does not hold it already, 1 after the other; else it writes none and
     prints 1 line for each mirror that it cannot use, naming its path and the category of its
     error or a fixed phrase. Each write replaces the whole file, and an OSError in a write does
-    not stop the next: it can leave its mirror empty or holding only part of its text, the other
-    mirror is written all the same, before or after it, and the mirror is named the same way.
+    not stop the writes after it: it can leave its mirror empty or truncated, a later mirror that
+    needs the section is still written, and the mirror whose write failed is named by its path,
+    the words write failed, the file may be empty or truncated, and the category of its error.
     Any other exception in a write stops --write with a traceback.
     """
     if argv == ["--check"]:
