@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "cleanlanguage",
-  "version": "1.0.15",
+  "version": "1.0.16",
   "description": "Draft, rewrite, proofread, adapt, and audit prose to the Clean Language editorial standard.",
   "author": {
     "name": "Jeff Posluns",
@@ -9,6 +9,6 @@
   },
   "homepage": "https://cleanlanguage.ai/",
   "repository": "https://github.com/jposluns/cleanlanguage",
-  "license": "CC-BY-SA-4.0",
+  "license": "Apache-2.0",
   "keywords": ["writing", "editing", "prose", "style", "editorial-standard"]
 }

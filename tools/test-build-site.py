@@ -1223,8 +1223,8 @@ SOURCE_REFUSALS = [
     # new a, where the parser reads the block inside the a. The value paragraph's own link is written as text, so no
     # a starts inside the a.
     ("an a around the value region", lambda root: (
-        edit(root, HOME, '<a href="{{base}}license/">free to use under CC BY-SA 4.0</a>',
-             "free to use under CC BY-SA 4.0"),
+        edit(root, HOME, '<a href="{{base}}license/">free to use under the Apache License 2.0</a>',
+             "free to use under the Apache License 2.0"),
         edit(root, HOME, VALUE_REGION, '<a href="{{base}}install/">' + VALUE_REGION),
         edit(root, HOME, VALUE_END, VALUE_END + "</a>")), "the region and the block each with exactly the ancestors"),
     ("a div around the value region", lambda root: (
@@ -2128,7 +2128,8 @@ def check_about_block(failures: list[str]) -> int:
         # A browser's adoption agency moves the block out of an a around the value region and the block, and its
         # label into a new a; no element may wrap either, the a, a details or any other.
         ("an a around the value region and the block", [
-            ('<a href="/license/">free to use under CC BY-SA 4.0</a>', "free to use under CC BY-SA 4.0"),
+            ('<a href="/license/">free to use under the Apache License 2.0</a>',
+             "free to use under the Apache License 2.0"),
             (value, '<a href="/install/">' + value), (block, block + "</a>")], block_rule),
         ("an open details around the value region and the block",
             [(value, "<details open><summary>x</summary>" + value), (block, block + "</details>")], block_rule),
@@ -3007,7 +3008,7 @@ def check_release_flip(failures: list[str]) -> int:
         for needed in ("zip, version 9.8.7", "for example <code>cleanlanguage-9.8.7.zip</code>"):
             if needed not in install:
                 failures.append(f"release flip: install page lacks {needed!r}")
-        if "appears here once" in verify:
+        if "appears here after" in verify:
             failures.append("release flip: the verify page with a published checksum says it is not yet published")
     return 1
 
@@ -3026,8 +3027,8 @@ def check_release_placeholder(failures: list[str]) -> int:
             failures.append(f"release placeholder: exit {result.returncode}: {result.stderr.strip()}")
             return 1
         verify = (out / "verify/index.html").read_text(encoding="utf-8")
-        for needed in ("<p>The checksum for version 9.8.7 appears here once that version is published; compare the "
-                       "checksum of your file with it then.</p>",
+        for needed in ("<p>The checksum for version 9.8.7 appears here after that version is published, once a "
+                       "separate site update adds it; compare the checksum of your file with it then.</p>",
                        '<p class="lbl size">zip, version 9.8.7</p>', "sha256sum cleanlanguage-9.8.7.zip"):
             if needed not in verify:
                 failures.append(f"release placeholder: verify page lacks {needed!r}")
@@ -3279,8 +3280,8 @@ PIN_VERSION = "9.8.7"
 PIN_CHECKSUM = "0123456789abcdef" * 4
 PIN_DATE = "2000-01-02"
 VERIFY_PAGE_PIN = {
-    "placeholder": "be8649475d2b70681e9640c5ac00faab4e03b48e3437af1b7ed2c728b0868808",
-    "published": "d1d2764af5b8b524877203bf59b8fb31cde64c7f17a4d5864eee249ee268c055",
+    "placeholder": "f2eb8044c6df902e5d538ee5eaba6a65e1351492dc81501114008a6ec9765f5a",
+    "published": "c7ef33701394e47259306e882e7e7ddf4aa0fff4e9e608cfce2a55d40d2363a4",
 }
 SITE_CSS_PIN = None
 PIN_PROCEDURE = ("if the change is intended, follow the update procedure at VERIFY_PAGE_PIN in tools/test-build-site.py: "
@@ -3548,11 +3549,25 @@ LICENCE_SIGNATURE = (
 LICENCE_CALLOUT = (
     '<div class="callout"><p>Jeff Posluns prefers to publish openly and releases each project under the licence '
     'that best fits it: open source licences for software,'
-    ' and Creative Commons licences for documentation and content.</p></div>'
+    ' and Creative Commons licences for documentation and content.</p>'
+    '<p>This project, its documentation and this site are under the Apache License 2.0.</p></div>'
 )
-LICENCE_CLAUSE = "the shared site template is not"
+# The pin of the whole served licence page: the sha256 of site/license/index.html, the page under the Apache License,
+# Version 2.0, as committed and as the copied generator builds it, with nothing normalized, so any change to the page
+# fails until the pin is updated on purpose. To update it: read the whole page, confirm that it states the licence and
+# summarizes it as the licence text reads, replace the digest in the same commit as the change, and name the update in
+# the pull request description.
+LICENCE_PAGE_SHA256 = "d6f79d72f1c43614a86ccaee6877d582b8c30b8fb56e2d354a8e192291c14cd5"
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
 LICENCE_BUILD = "the build of the copied generator"
+
+
+def licence_pin_problems(label: str, data: bytes) -> list[str]:
+    """A problem when the bytes of a licence page are not the pinned page, LICENCE_PAGE_SHA256."""
+    digest = hashlib.sha256(data).hexdigest()
+    if digest == LICENCE_PAGE_SHA256:
+        return []
+    return [f"{label} is not the pinned page: sha256 {digest}, not LICENCE_PAGE_SHA256 {LICENCE_PAGE_SHA256}"]
 
 
 def licence_page_problems(root: Path, out: Path) -> list[str]:
@@ -3570,11 +3585,11 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
     if LICENCE_SIGNATURE not in (out / "index.html").read_text(encoding="utf-8"):
         problems.append("the footer signature is not the lower-case text of the reference markup, with its spans and "
                         "aria-label")
-    page = (out / "license" / "index.html").read_text(encoding="utf-8")
+    data = (out / "license" / "index.html").read_bytes()
+    page = data.decode("utf-8")
     if LICENCE_CALLOUT not in page:
         problems.append("the licence page does not hold the owner's callout sentence")
-    if LICENCE_CLAUSE not in page:
-        problems.append("the licence page does not hold the clause that excepts the shared site template")
+    problems += licence_pin_problems("the built licence page", data)
     held = [term for term in LICENCE_ABSENT if term in page]
     if held:
         problems.append(f"the licence page holds {', '.join(held)}")
@@ -3585,16 +3600,16 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     """The footer signature of baseline 1.16.0 and the licence page in the owner's form, which departs from baseline
     1.16.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
     page's signature tile carries the lower-case visible text of the reference markup, with its spans and aria-label;
-    license/index.html holds the owner's callout sentence and the clause that excepts the shared site template, and
-    holds none of LICENCE_ABSENT. Each of 6 flips, made in a fresh scratch root and rebuilt before the assertions, must
-    fail with this case's own message and never with a build error: 1 capital restored in the copied generator's
-    signature; main's template item restored whole in the page source, which must fail naming both of the LICENCE_ABSENT
-    terms it holds, the first and the third; the first term of LICENCE_ABSENT added to the page source; the second term
-    added there, outside the callout; the 17 callout bytes restored; and the template clause removed. It counts as 1
-    case."""
-    clause = ("; the shared site template is not: its licence and its attribution notices travel with its files, "
-              'served at <a href="{{base}}assets/baseline/LICENSE">assets/baseline/LICENSE</a> and '
-              '<a href="{{base}}assets/baseline/NOTICE.md">assets/baseline/NOTICE.md</a>.')
+    license/index.html holds the owner's callout sentence, is byte for byte the pinned page (LICENCE_PAGE_SHA256), and
+    holds none of LICENCE_ABSENT; the served site/license/index.html must be the pinned page as well. Each of 6 flips,
+    made in a fresh scratch root and rebuilt before the assertions, must fail with this case's own message and never
+    with a build error: 1 capital restored in the copied generator's signature; main's template item restored whole in
+    the page source, which must fail naming both of the LICENCE_ABSENT terms it holds, the first and the third; the
+    first term of LICENCE_ABSENT added to the page source; the second term added there, outside the callout; the 17
+    callout bytes restored; and the closing sentence of the summary shortened, which only the pin refuses. It counts
+    as 1 case."""
+    failures += [f"licence page: {problem}" for problem in licence_pin_problems(
+        "the served site/license/index.html", (REPO_ROOT / "site" / "license" / "index.html").read_bytes())]
     # The second item of the Parts list on main's site-src/pages/license.html line 9, whole, as the change removed it,
     # with the first term of LICENCE_ABSENT split as that constant splits it.
     item = ('<li>The shared site template files under <code>assets/baseline/</code>: ' 'CC' '0 1.0 Universal (<a '
@@ -3612,13 +3627,14 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
          "the footer signature"),
         ("main's template item restored whole", "site-src/pages/license.html", "</li></ul>", "</li>" + item + "</ul>",
          "the licence page holds " "CC" "0, The shared site template files"),
-        ("the first term of LICENCE_ABSENT added", "site-src/pages/license.html", ": Apache License 2.0 (",
-         ": Apache License 2.0 or " "CC" "0 1.0 (", "the licence page holds " "CC" "0"),
-        ("the second term of LICENCE_ABSENT added", "site-src/pages/license.html", ": Apache License 2.0 (",
-         ": Apache License 2.0 or " "public " "domain (", "the licence page holds " "public " "domain"),
+        ("the first term of LICENCE_ABSENT added", "site-src/pages/license.html", " Version 2.0 (SPDX: ",
+         " Version 2.0 or " "CC" "0 1.0 (SPDX: ", "the licence page holds " "CC" "0"),
+        ("the second term of LICENCE_ABSENT added", "site-src/pages/license.html", " Version 2.0 (SPDX: ",
+         " Version 2.0 or " "public " "domain (SPDX: ", "the licence page holds " "public " "domain"),
         ("the 17 callout bytes restored", "site-src/pages/license.html", "for software, and ",
          "for software, and " + "public " "domain or ", "the owner's callout sentence"),
-        ("the template clause removed", "site-src/pages/license.html", clause, ".", "excepts the shared site template"),
+        ("the closing sentence of the summary shortened", "site-src/pages/license.html",
+         "this is a summary, not legal advice.", "this is a summary.", "is not the pinned page"),
     ]
     for name, relative, old, new, expected in [(None, None, None, None, None)] + flips:
         with tempfile.TemporaryDirectory() as scratch:

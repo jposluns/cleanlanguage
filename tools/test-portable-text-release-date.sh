@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
 # Tests the Released-line checks (item 26, G1 and G2) in
-# tools/check-portable-text-sync.sh, and its 29000-character label on the
-# generated full file (case 10).
+# tools/check-portable-text-sync.sh, its 29000-character label on the
+# generated full file (case 10), and its last check, of the release notes of
+# the skill's version (case 11).
 #
 # G1: the skill must carry a well-formed "Released: YYYY-MM-DD" line directly
 # after its Version line when its version sorts above the undated baseline
@@ -32,17 +33,21 @@
 # the check it targets, or when the last line of that output does not hold
 # the text that the case pins for it, by default the same text;
 # expect_fail_without also fails when the output holds the text that the case
-# names as absent, and expect_fail_line pins its text as the whole last line.
+# names as absent, expect_fail_line pins its text as the whole last line, and
+# expect_notes_fail, for the notes cases, also pins the checker's reason as
+# the whole line before it.
 # The gate stops at the first check that fails and prints nothing after that
-# check's message, and it compares the source hash last, after
+# check's message, and it compares the source hash after
 # build-portable-text.py --check and check_common, with a message of several
-# lines when the hash differs and a closing line when it matches. So if the
+# lines when the hash differs, then checks the release notes, with a message
+# line when they fail and a closing line when they pass. So if the
 # targeted check printed its message but did not stop the gate, a later
 # check's message, the hash message or the closing line would follow it, and
 # the case would fail.
 #
 # A case that expects the gate to pass first records the source hash with
-# --update --force inside the copy, which also regenerates the site pages with
+# --update --force inside the copy, after writing the release notes of the
+# fixture's version (record), which also regenerates the site pages with
 # tools/build-site.py, so the copy carries the generator's inputs and a
 # site-src/release.json that names the fixture's version; its "records" result
 # fails when that update exits non-zero. expect_pass then fails when the gate
@@ -74,7 +79,7 @@ fresh() {
   mkdir -p "${work}/tools" "${work}/cleanlanguage/skills" "${work}/site/downloads" "${work}/.baseline"
   local t
   for t in check-portable-text-sync.sh build-portable-text.py skill-version.py skill-release-date.py skill-release-date-client.py \
-      portable-text-skill-source.sha256 build-site.py check-install-page.py sitemap-config.json; do
+      portable-text-skill-source.sha256 build-site.py check-install-page.py sitemap-config.json release-notes-text.py; do
     cp -p "${repo_root}/tools/${t}" "${work}/tools/${t}"
   done
   cp -R "${repo_root}/cleanlanguage/skills/cleanlanguage" "${work}/cleanlanguage/skills/cleanlanguage"
@@ -145,9 +150,24 @@ regen() {
   (cd "${work}" && python3 -I tools/build-portable-text.py >/dev/null)
 }
 
-record() {
+# notes_match_skill: write release-notes/<version>.md for the fixture skill's
+# version, so the gate's last check, of the release notes, passes.
+notes_match_skill() {
+  local version
+  version="$(cd "${work}" && python3 -I tools/skill-version.py "${skill}")"
+  mkdir -p "${work}/release-notes"
+  printf -- '<!-- Release notes of version %s -->\n- Updated the skill.\n' "${version}" > "${work}/release-notes/${version}.md"
+}
+
+# record_without_notes: record the source hash, writing no release notes.
+record_without_notes() {
   release_matches_skill
   (cd "${work}" && tools/check-portable-text-sync.sh --update --force >/dev/null 2>&1)
+}
+
+record() {
+  notes_match_skill
+  record_without_notes
 }
 
 # An undated fixture at version $1: every Released line is stripped, whatever
@@ -606,6 +626,110 @@ undated_fixture 1.0.14
 if pad_full 29001; then
   expect_fail_line "a full file of 29001 characters is over its label" \
     "${full} is 29001 chars, over its 29000 label."
+fi
+
+# 11. The release notes of the skill's version, the gate's last check, after
+#     the source hash: release-notes/<version>.md must pass the release notes
+#     checker. record writes the notes of the fixture's version, so each case
+#     above that expects a pass has them, at the versions 1.0.14, 1.0.9,
+#     1.00.14 and 1.0.15, and a notes path written out for 1 version fails
+#     the others. Each case below records first and then changes only the
+#     notes or the checker, so only the notes check can fail, and its message
+#     must be the whole last line of the output. Where the checker runs, the
+#     line before it must be exactly the reason the checker gives, so a gate
+#     that hid that reason, which its message points to, fails too.
+notes_line() { # version
+  printf '%s' "SKILL.md names version $1, but its release notes file release-notes/$1.md is missing, is not a regular file, or does not follow the release notes format, whose first line names version $1 (see the reason above). Commit the high-level notes of version $1 as release-notes/$1.md with the version bump: the release workflow publishes that file as the notes of v$1 and refuses to publish without it."
+}
+notes="${work}/release-notes/1.0.15.md"
+
+# expect_notes_fail LABEL REASON: the gate fails with the notes line of 1.0.15
+# as its whole last line, and the line before it is exactly REASON.
+expect_notes_fail() {
+  local before
+  expect_fail_line "$1" "$(notes_line 1.0.15)"
+  before="$(tail -n 2 "${gate_out}" | sed -n 1p)"
+  if [ "${before}" = "$2" ]; then pass "$1 (with the reason)"; else
+    fail "$1 (the line before the last is not [$2]: $(cat "${gate_out}"))"
+  fi
+}
+
+# 11a. --update records a bump whose notes are not written yet, and the gate
+#      then fails on the missing notes.
+dated_fixture
+if record_without_notes; then pass "a bump without notes records"; else fail "a bump without notes records"; fi
+expect_notes_fail "missing release notes fail" "release-notes-text: release-notes does not exist"
+
+# 11b. Notes of white space alone, Unicode white space included, fail.
+dated_fixture
+if record; then
+  printf '<!-- Release notes of version 1.0.15 -->\n \n\302\240\n\t\n' > "${notes}"
+  expect_notes_fail "release notes of white space alone fail" \
+    "release-notes-text: release-notes/1.0.15.md line 2 is neither empty nor a bullet line ('- ' and then text)"
+else
+  fail "dated 1.0.15 fixture records (blank notes)"
+fi
+
+# 11c. The notes of another version do not stand in for the notes of the
+#      skill's version.
+dated_fixture
+if record; then
+  mv "${notes}" "${work}/release-notes/1.0.14.md"
+  expect_notes_fail "the release notes of another version do not count" \
+    "release-notes-text: release-notes/1.0.15.md does not exist"
+else
+  fail "dated 1.0.15 fixture records (other notes)"
+fi
+
+# 11d. The notes of another version under the name of the skill's version
+#      fail: the first line names 1.0.14, not 1.0.15.
+dated_fixture
+if record; then
+  printf -- '<!-- Release notes of version 1.0.14 -->\n- Updated the skill.\n' > "${notes}"
+  expect_notes_fail "the release notes of another version under its name fail" \
+    "release-notes-text: release-notes/1.0.15.md line 1 is not '<!-- Release notes of version 1.0.15 -->', so the file does not name version 1.0.15 as its own"
+else
+  fail "dated 1.0.15 fixture records (notes of another version)"
+fi
+
+# 11e. Notes with markup that can hide text fail on its first character
+#      outside the closed set of the format.
+dated_fixture
+if record; then
+  printf -- '<!-- Release notes of version 1.0.15 -->\n- Updated the skill.\n- Fixed [notes](https://example.com/notes)\n' > "${notes}"
+  expect_notes_fail "release notes with markup fail" \
+    "release-notes-text: release-notes/1.0.15.md line 3 holds '[' (U+005B), which is not one of the characters release notes may hold"
+else
+  fail "dated 1.0.15 fixture records (notes with markup)"
+fi
+
+# 11f. Notes reached through a symbolic link fail.
+dated_fixture
+if record; then
+  mv "${notes}" "${work}/release-notes/elsewhere.md"
+  ln -s elsewhere.md "${notes}"
+  expect_notes_fail "release notes through a symbolic link fail" \
+    "release-notes-text: release-notes/1.0.15.md is a symbolic link"
+else
+  fail "dated 1.0.15 fixture records (linked notes)"
+fi
+
+# 11g. A missing checker fails the gate; it is never read as a pass.
+dated_fixture
+if record; then
+  rm -f "${work}/tools/release-notes-text.py"
+  expect_fail_line "a missing release notes checker fails" "$(notes_line 1.0.15)"
+else
+  fail "dated 1.0.15 fixture records (no checker)"
+fi
+
+# 11h. A passing gate names the notes of the skill's version, at a version
+#      other than 1.0.15, in its closing line.
+undated_fixture 1.0.14
+if record && run_gate && last_line_holds "the release notes of version 1.0.14 are in release-notes/1.0.14.md."; then
+  pass "a passing gate names the release notes of version 1.0.14"
+else
+  fail "a passing gate names the release notes of version 1.0.14 ($(cat "${gate_out}"))"
 fi
 
 if [ "${fails}" -ne 0 ]; then

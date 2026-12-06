@@ -132,6 +132,10 @@ jobs:
         shell: bash
         run: python3 -I tools/test-ask-mode-guard.py
 
+      - name: Run the repository helper conventions guard tests
+        shell: bash
+        run: python3 -I tools/test-helper-conventions-guard.py
+
       - name: Check /flow's mode text and its 7 pinned rule paragraphs for a literal regression
         shell: bash
         run: python3 -I tools/check-flow-mode.py
