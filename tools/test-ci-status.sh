@@ -1861,18 +1861,20 @@ run_err_case "every missing required check is named, in order" \
 # check of that step did not run. A step that continue-on-error: lets fail can
 # run its check and fail, and the job still succeeds when its other steps
 # succeed, so such a job could read green though that check failed. The job
-# display name is also the only 4-space-indented name: line, written plain with
-# nothing after it, so a quoted name, a comment after the name or a second
-# name: line indented 4 spaces fails; it is a name of REQUIRED_ACTIONS_JOBS as
-# the gate holds it; and named_elsewhere (below) does not find it in another
-# file of the workflow folder. A renamed job, a filter that leaves a commit
-# without the check, or any key or line outside that shape fails here, instead
-# of leaving a required check that never registers, so that a commit whose
-# other checks pass reads pending at every reading and never green, or a
-# reading that is green though a check of the job did not run or failed. In CI
-# this check runs only in the CI status tests job
-# (.github/workflows/ci-status-test.yml) on every pull request and every push
-# to main, and ci-status.py insists on that job, so a commit on which it has not
+# display name is also on the only line of the workflow that starts with
+# 4 spaces, name: and a space, and the rest of that line is the display name
+# alone, written plain, so a quoted name, a comment after the name or a second
+# line that starts that way fails; this rule does not read a 4-space-indented
+# name: line with no space after the colon. The display name is also a name of
+# REQUIRED_ACTIONS_JOBS as the gate holds it, and named_elsewhere (below) does
+# not find it in another file of the workflow folder. A renamed job, a filter
+# that leaves a commit without the check, or any key or line outside that shape
+# fails here, instead of leaving a required check that never registers, so that
+# a commit whose other checks pass reads pending at every reading and never
+# green, or a reading that is green though a check of the job did not run or
+# failed. In CI this check runs only in the CI status tests job
+# (.github/workflows/ci-status-test.yml) on every pull request and every push to
+# main, and ci-status.py insists on that job, so a commit on which it has not
 # run, or has not passed, does not read green through ci-status. That job runs
 # the pull request's own copy of this suite, so a pull request that weakens the
 # check weakens it for itself.
@@ -2255,30 +2257,30 @@ fi
 # The pointer check. The comment above wf_shape is the one statement of the
 # shape check: the block of comment lines that runs straight into the line
 # wf_shape() {. That block holds the line SHAPE_ANCHOR exactly once and a line
-# with each phrase of RESTATED, and the suite holds SHAPE_ANCHOR nowhere else,
-# so that a pointer cannot name a statement that is gone, that is cut to its
-# anchor line, or that is no longer on wf_shape. Each workflow of the shape loop
-# holds the comment line WF_POINTER exactly once, and the check reads 1 distinct
-# workflow for each job of the shape loop. ci-status.py holds the line
-# PY_POINTER exactly once, in its module docstring as Python reads it. No line
-# of those 4 workflows or of ci-status.py holds a phrase of RESTATED, in any
-# letter case. Each phrase names a part of the statement that those files
-# restated before this change, and no pointer needs one, so a copy put back
-# beside a pointer fails here. The check reads every line, not only comments,
-# so a step line that holds a phrase fails too, though wf_shape admits it. A
-# name: line can be reworded, and a run: line, such as one that runs docker,
-# can instead run a script that holds the command, since the check does not
-# read that script. A uses: line cannot be reworded, so a step that uses an
-# action whose name holds a phrase, such as docker/setup-qemu-action, cannot
-# be added to those 4 workflows while that phrase is in RESTATED. A file that
-# cannot be read fails, and so does a list that names no file, such as a shape
-# loop that names no workflow. Each pointer names the suite and wf_shape on 1
-# line, so a pointer that names another file or function fails. Residual: the
-# check reads only how many times a workflow holds WF_POINTER, not where, so the
-# line can stand anywhere in the workflow; a restatement in other words, or in a
-# file that holds no pointer, is not caught; and a sentence of the statement
-# can be removed while each phrase of RESTATED stays on a line of the
-# statement.
+# with each phrase of RESTATED, in any letter case, and no other line of the
+# suite is SHAPE_ANCHOR, so that a pointer cannot name a statement that is
+# gone, that is cut to its anchor line, or that is no longer on wf_shape. Each
+# workflow of the shape loop holds the comment line WF_POINTER exactly once,
+# and the check reads 1 distinct workflow for each job of the shape loop.
+# ci-status.py holds the line PY_POINTER exactly once, in its module docstring
+# as Python reads it. No line of those 4 workflows or of ci-status.py holds a
+# phrase of RESTATED, in any letter case. Each phrase names a part of the
+# statement that those files restated before this change, and no pointer needs
+# one, so a copy put back beside a pointer fails here. The check reads every
+# line, not only comments, so a step line that holds a phrase fails too, though
+# wf_shape admits it. A name: line can be reworded, and a run: line, such as
+# one that runs docker, can instead run a script that holds the command, since
+# the check does not read that script. A uses: line cannot be reworded, so a
+# step that uses an action whose name holds a phrase, such as
+# docker/setup-qemu-action, cannot be added to those 4 workflows while that
+# phrase is in RESTATED. A file that cannot be read fails, and so does a list
+# that names no file, such as a shape loop that names no workflow. Each pointer
+# names the suite and wf_shape on 1 line, so a pointer that names another file
+# or function fails. Residual: the check reads only how many times a workflow
+# holds WF_POINTER, not where, so the line can stand anywhere in the workflow;
+# a restatement in other words, or in a file that holds no pointer, is not
+# caught; and a sentence of the statement can be removed while each phrase of
+# RESTATED stays on a line of the statement.
 WF_POINTER='# tools/test-ci-status.sh checks the shape of this workflow, as its wf_shape comment states.'
 PY_POINTER='The wf_shape comment in tools/test-ci-status.sh states the shape check; nothing here restates it.'
 SHAPE_ANCHOR='# This comment is the one statement of the check.'
@@ -2311,8 +2313,8 @@ restated_lines() {
 }
 # pointer_check NAME LINE FILE...: for each FILE, print an ok line when FILE
 # holds LINE, which is named NAME, exactly once, and otherwise a FAIL line with
-# the count, which adds 1 to fails. With no FILE, print a FAIL line, which adds
-# 1 to fails.
+# the count, or unreadable when pointer_lines prints no count, which adds 1 to
+# fails. With no FILE, print a FAIL line, which adds 1 to fails.
 pointer_check() {
   local name="$1" line="$2" file got
   shift 2
@@ -2332,8 +2334,8 @@ pointer_check() {
 }
 # restated_check FILE...: for each FILE, print an ok line when no line of FILE
 # holds a phrase of RESTATED, and otherwise a FAIL line with the count of such
-# lines, which adds 1 to fails. With no FILE, print a FAIL line, which adds 1
-# to fails.
+# lines, or unreadable when restated_lines prints no count, which adds 1 to
+# fails. With no FILE, print a FAIL line, which adds 1 to fails.
 restated_check() {
   local file got
   if [ "$#" -eq 0 ]; then
@@ -2509,7 +2511,8 @@ else printf 'FAIL an empty list of phrases prints %s, want nothing\n' "$restated
 # run_check_case NAME WANT FUNCTION ARG...: FUNCTION ARG..., run with fails at 0
 # in a subshell, must print lines whose first words, each followed by a space,
 # then a bar and the fails it ends with, make WANT, such as "ok FAIL |1". The
-# files that the cases name are in the folder check_tmp, made below.
+# paths that the cases give point into the folder check_tmp, made below, except
+# the names that the wired_check cases give, which wired_check only counts.
 run_check_case() {
   local name="$1" want="$2" got
   shift 2
