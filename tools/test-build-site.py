@@ -4835,8 +4835,8 @@ GUARD_REFUSALS = (
     ("a template inside foreignObject",
      lambda root: guard_home(root, '<svg><foreignObject><template><meta name="robots" content="noindex">'
                                    '</template></foreignObject></svg>'), "template start tag inside svg"),
-    ("a template after an svg that held a desc",
-     lambda root: guard_home(root, '<svg><desc>A mark</desc></svg><template></template>'),
+    ("a template after an svg whose desc held a start tag",
+     lambda root: guard_home(root, '<svg><desc><b>A mark</b></desc></svg><template></template>'),
      "or after one that held an integration point"),
     ("a robots meta after an svg end tag inside an svg script",
      lambda root: guard_home(root, '<svg><script></svg><meta name="robots" content="noindex"></script>'),
@@ -4862,6 +4862,11 @@ GUARD_PASSES = (
      lambda root: guard_home(root, '<template/><meta name="robots" content="noindex"></template>')),
     ("a robots meta inside a template after a closed svg",
      lambda root: guard_home(root, '<svg></svg><template><meta name="robots" content="noindex"></template>')),
+    ("an accessible svg title", lambda root: guard_home(root, '<svg><title>A mark</title></svg>')),
+    ("a script holding a < after an svg that held a desc",
+     lambda root: guard_home(root, '<svg><desc>A mark</desc></svg><script>if (1 < 2) {}</script>')),
+    ("a template after an svg that held a desc",
+     lambda root: guard_home(root, '<svg><desc>A mark</desc></svg><template></template>')),
 )
 
 

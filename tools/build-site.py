@@ -3149,15 +3149,20 @@ class RobotsMetaScan(HTMLParser):
     ``template`` start tag met while an ``svg`` or ``math`` is open, inside an inert template or not, opens nothing
     inert and is counted in ``unread``, and the main guard refuses the page. An ``svg`` or ``math`` opens at its start
     tag without a self-closing slash, anywhere in the page, and closes only at its end tag while it is the innermost
-    open one and no integration point has opened inside it; an integration point never closes. Any other reading
-    keeps it open, which can only refuse more pages. A ``template`` end tag closes one open inert template.
+    open one. An integration point opens the same way while an ``svg`` or ``math`` is open, and closes at its end tag
+    while it is the innermost open one and no start tag has come inside it, as an HTML parser then closes it too; once
+    a start tag comes inside it, it never closes. Any other reading keeps it open, which can only refuse more pages. A
+    ``template`` end tag closes one open inert template.
 
-    A known residual of that reading: telling where an integration point ends would need the tree construction of a
-    full HTML parser, so after an ``svg`` or ``math`` that held one (an accessible ``desc``, say), every later
-    ``template`` start tag on the page counts in ``unread``, even one outside any ``svg`` or ``math``. That refuses
-    such a page, never passes one; the generator writes no inline ``svg`` but the theme switch, so only a hand edit
-    can meet it. A RAW_TEXT start tag met while an ``svg`` or ``math`` is open counts in ``raw_text``, and the main
-    guard refuses the page, as html.parser would read the tags inside it as text."""
+    A known residual of that reading: telling where an integration point that held a start tag ends would need the
+    tree construction of a full HTML parser, so after an ``svg`` or ``math`` with such an integration point (an
+    accessible ``desc`` holding a ``b``, say), every later ``template`` start tag on the page counts in ``unread``,
+    even one outside any ``svg`` or ``math``. That refuses such a page, never passes one; the generator writes no
+    inline ``svg`` but the theme switch, so only a hand edit can meet it. A RAW_TEXT start tag met while an ``svg`` or
+    ``math`` is open counts in ``raw_text``, and the main guard refuses the page, as html.parser would read the tags
+    inside it as text. The count is taken back at its own end tag when html.parser read only text without a ``<``
+    between the two (an accessible ``title``, say), as no tag can hide there; a ``<`` written as a character
+    reference in a ``title`` or ``textarea`` still counts, a refusal of a harmless page that is also a residual."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -3165,17 +3170,24 @@ class RobotsMetaScan(HTMLParser):
         self.templates = 0
         self.unread = 0
         self.raw_text = 0
-        # The open svg and math elements, innermost last; an empty string marks an integration point inside them.
+        # The RAW_TEXT element just counted in raw_text, until any other tag or text with a "<" comes after it.
+        self.raw_open: str | None = None
+        # The open svg and math elements and the integration points inside them, innermost last; an empty string
+        # marks an integration point that held a start tag, which never closes.
         self.foreign: list[str] = []
 
     def _start(self, tag: str, attrs: list[tuple[str, str | None]], closed: bool) -> None:
+        self.raw_open = None
+        if self.foreign and self.foreign[-1] in INTEGRATION_POINTS:
+            self.foreign[-1] = ""
         if tag in RAW_TEXT and self.foreign:
             self.raw_text += 1
+            self.raw_open = tag
         if tag in FOREIGN_ROOTS and not closed:
             self.foreign.append(tag)
             return
         if tag in INTEGRATION_POINTS and self.foreign and not closed:
-            self.foreign.append("")
+            self.foreign.append(tag)
             return
         if tag == "template":
             if self.foreign:
@@ -3196,8 +3208,15 @@ class RobotsMetaScan(HTMLParser):
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self._start(tag, attrs, closed=True)
 
+    def handle_data(self, data: str) -> None:
+        if "<" in data:
+            self.raw_open = None
+
     def handle_endtag(self, tag: str) -> None:
-        if tag in FOREIGN_ROOTS and self.foreign and self.foreign[-1] == tag:
+        if tag == self.raw_open:
+            self.raw_text -= 1
+        self.raw_open = None
+        if self.foreign and self.foreign[-1] == tag:
             self.foreign.pop()
         elif tag == "template" and self.templates:
             self.templates -= 1
