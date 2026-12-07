@@ -48,8 +48,10 @@ cd "${repo_root}"
 # tools/check-inline-code.py exits 3 on any version outside its
 # SUPPORTED_PYTHONS, so .python-version at the repository root names a 3.14
 # release, which tools/check-python-version.py holds the GitHub runner to. The
-# version line below, and the pass or fail line of tools/check-inline-code.py,
-# show the version a run used (site/README.md).
+# version line below shows the version a run used. Of the lines of
+# tools/check-inline-code.py, its pass or fail line shows it too, and its
+# diagnostic for an unsupported version gives the major and minor version
+# only; on that exit 3 it writes no pass or fail line (site/README.md).
 python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 11))' || {
   echo "pages-build: Python 3.11 or later is required (tomllib); found $(python3 --version 2>&1)." >&2
   exit 1

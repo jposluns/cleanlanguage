@@ -23,7 +23,7 @@ name: Pages build
 # tools/run_all_checks.sh, which runs bash
 # tools/pages-build.sh, is to pass before every merge, so gate coverage before
 # merge rests on that local battery, and the Pages build command of
-# cleanlanguage_site is none. That run is a procedural step that the
+# cleanlanguage_site is none. The local run is a procedural step that the
 # orchestrator carries out and records; no check in this tree enforces it, a
 # residual that the same decision keeps (CLAUDE.md). This departs from the
 # pinned baseline row .baseline/SPECIFICATION.md:66, which asks the Pages build

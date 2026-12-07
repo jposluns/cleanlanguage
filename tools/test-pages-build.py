@@ -76,7 +76,7 @@ except ImportError:
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "pages-build.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading the change.
-SCRIPT_SHA256 = "ba3775e36857ebcf84d775b24342cf8b65e022a96c383654a592454bf1e9010d"
+SCRIPT_SHA256 = "2bc2546a761ed0df5d4c7555ece753683e2fb7a46f0be7e8ce993931ec1baab9"
 PYTHON_VERSION_FILE = REPO_ROOT / ".python-version"
 INLINE_GATE = REPO_ROOT / "tools" / "check-inline-code.py"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"

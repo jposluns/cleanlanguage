@@ -523,9 +523,10 @@ What it verifies
    or another ``og:image``) fails until ``HEAD_PIN`` changes with the pages.
 10. No server entry point that Cloudflare Pages runs, no Wrangler
     configuration file that it reads, and none of the root files named
-    below that a Pages build image can read before the build command, at
-    the root of the repository that the build runs on, exists
-    (``SERVER_ENTRIES``), as a file, a directory or a link: ``functions`` at
+    below that a Pages build image can read before the build command at the
+    root of the repository that it builds exists in this checkout
+    (``SERVER_ENTRIES``, each resolved from this checkout's root), as a
+    file, a directory or a link: ``functions`` at
     the repository root, where Pages reads Pages Functions (a
     ``functions/_middleware.js`` can answer any request to the site),
     ``site/_worker.js``, a Worker that Pages runs in place of serving the
@@ -1190,12 +1191,13 @@ REQUESTED_FILES = ("favicon.ico",)
 # whose source lies under 1 of LOADED_SEGMENTS may have (redirect_problems()).
 REDIRECT_TARGETS = "assets/baseline/logos/"
 # Check 10: the server entry points that Cloudflare Pages runs when they are present, and that can redirect, rewrite or
-# replace any response: a Pages Function directory at the repository root, and a Worker in the output directory, as a
-# file or a directory; and the Wrangler configuration files that Pages reads at the repository root as the project's
-# configuration, which can change what it serves; and a root package.json, whose install scripts the build image can
-# run before the build command, and the root files from which it can choose its Python (runtime.txt) or install
-# dependencies (requirements.txt, Pipfile and Gemfile) before the build command (an inference, not verified). None
-# exists at this commit; the gate refuses each.
+# replace any response: a Pages Function directory at the root of the repository that Pages builds from, and a Worker
+# in the output directory, as a file or a directory; and the Wrangler configuration files that Pages reads at that
+# root as the project's configuration, which can change what it serves; and a root package.json, whose install
+# scripts the build image can run before the build command, and the root files from which it can choose its Python
+# (runtime.txt) or install dependencies (requirements.txt, Pipfile and Gemfile) before the build command (an
+# inference, not verified). This repository is no longer the Pages source (site/README.md), so no Pages build reads
+# these here; the gate resolves each from this checkout's root and refuses it. None exists at this commit.
 SERVER_ENTRIES = (
     "functions", "site/_worker.js", "wrangler.toml", "wrangler.json", "wrangler.jsonc", "package.json", "runtime.txt",
     "requirements.txt", "Pipfile", "Gemfile",

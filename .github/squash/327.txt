@@ -25,20 +25,21 @@ and the merge condition for the 6 offline site gates is a local run of
 them, not their GitHub run: tools/run_all_checks.sh, which runs bash
 tools/pages-build.sh, is to pass before every merge. CLAUDE.md and the
 flow merge rule name that local battery as a merge condition. The GitHub
-Actions run of the gates
-(pages-build.yml) is not a merge condition, and ci-status does not
-insist on it; gate coverage before merge rests on the local battery.
-A run of it can still block a green reading: ci-status reads every run
-that GitHub reports, so a completed run of it that does not pass turns
-a reading red, and an unfinished one keeps the reading from green.
-That run is a procedural step that the orchestrator carries out and
-records; no check in this tree enforces it, a residual that the
-same decision keeps. This departs from the pinned baseline row
-.baseline/SPECIFICATION.md:66. CLAUDE.md, site/README.md and the
-pages-build.yml comments say so. The gates are to run on the exact tree
-at each export to cleanlanguage_site and refuse to push on any failure;
-that export check lands in a later reviewed change. Residual: a direct
-push to cleanlanguage_site that skips the export is not gated.
+Actions run of the gates (pages-build.yml) is not a merge condition, and
+ci-status does not insist on it, but a run of it can still block a green
+reading: ci-status reads every run that GitHub reports, so a completed
+run of it whose conclusion is not success, neutral or skipped turns a
+reading red, and an unfinished one keeps the reading from green; a
+missing run of it blocks nothing. Gate coverage before merge rests on
+the local battery. The local run of it is a procedural step that the
+orchestrator carries out and records; no check in this tree enforces
+it, a residual that the same decision keeps. This departs from the
+pinned baseline row .baseline/SPECIFICATION.md:66. CLAUDE.md,
+site/README.md and the pages-build.yml comments say so. The gates are
+to run on the exact tree at each export to cleanlanguage_site and refuse
+to push on any failure; that export check lands in a later reviewed
+change. Residual: a direct push to cleanlanguage_site that skips the
+export is not gated.
 
 site/README.md now says that Pages builds the site from
 cleanlanguage_site, that this repository's pull requests get no Pages
@@ -51,10 +52,13 @@ digest; no gate command of the script changed. Docstrings of
 tools/check-python-version.py, tools/check-inline-code.py,
 tools/check-install-page.py, tools/build-site.py and
 tools/test-pages-build.py drop the old Pages wording; check 10 of
-tools/check-install-page.py states that no Pages build image reads this
+tools/check-install-page.py states that the gate resolves each entry
+from this checkout's root, that no Pages build image reads this
 repository's root files now and that the gate does not inspect
-cleanlanguage_site or its deployment configuration. site/README.md
-says which check-inline-code lines name the Python version. GATE_SHA256 in
-tools/test-install-page.py records the new digest of
+cleanlanguage_site or its deployment configuration; the comment above
+its SERVER_ENTRIES says the first 2 of those too. site/README.md and a
+comment of tools/pages-build.sh say which check-inline-code lines name
+the Python version. GATE_SHA256 in tools/test-install-page.py records
+the new digest of
 tools/check-install-page.py, whose change is to its module docstring
-only; READER_SHA256 is unchanged.
+and that comment only; READER_SHA256 is unchanged.
