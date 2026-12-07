@@ -3126,90 +3126,126 @@ X_ROBOTS_TAG_LINE = re.compile(r"x-robots-tag[ \t]*:", re.I)
 # bingbot, baiduspider), alone or with a hyphenated suffix (googlebot-news, googlebot-image), and the crawler tokens
 # that end in neither (yandex and names that start with it, such as yandeximages, and slurp).
 ROBOTS_META_NAME = re.compile(r"robots|[a-z0-9]*(?:bot|spider)(?:-[a-z0-9-]+)?|yandex[a-z0-9-]*|slurp")
-# The elements that start foreign content (SVG and MathML). Inside them a template start tag makes a foreign element
-# that an HTML parser honours a self-closing slash on and does not make inert.
-FOREIGN_ROOTS = {"svg", "math"}
-# The SVG and MathML elements that can switch their content back to HTML (integration points), by tag name only and
-# in either namespace, so the set errs towards treating an element as one.
-INTEGRATION_POINTS = {"foreignobject", "desc", "title", "mi", "mo", "mn", "ms", "mtext", "annotation-xml"}
-# The elements whose content html.parser reads as text up to their end tag wherever they sit. Inside svg or math an
-# HTML parser reads their content as markup, so an svg or math end tag and a meta inside them are real tags there.
+# The SVG elements the site's pages carry: svg, path and circle, all in SCHEME_SWITCH (the only inline svg a page
+# may carry). title and desc are also read inside an svg, holding text only.
+SVG_ELEMENTS = {"svg", "path", "circle"}
+SVG_TEXT_ONLY = {"title", "desc"}
+# The elements the scan does not read at all: any of them refuses the page.
+REFUSED_ELEMENTS = {"math", "template"}
+# The elements a noscript may hold: only p, the one element in the noscript of site-src/pages/instructions.html:7
+# (site/instructions/index.html:75).
+NOSCRIPT_ELEMENTS = {"p"}
+# A start or end tag of a NOSCRIPT_ELEMENTS element with plain attributes: a lowercase name and, if any value, one in
+# double quotes holding no <, >, & or double quote, and no self-closing slash.
+NOSCRIPT_PLAIN_TAG = re.compile(r'</?[a-z]+(?:[ \t\n]+[a-z][a-z0-9-]*(?:="[^"<>&]*")?)*[ \t\n]*>')
+# Where an HTML parser with scripting on ends a noscript's content, read as raw text: at the first </noscript followed
+# by a blank, a slash or a >, in any letter case.
+NOSCRIPT_RAW_END = re.compile(r"</noscript[\t\n\f\r />]", re.I)
+# The elements whose content html.parser reads as text up to their end tag, as an HTML parser does outside foreign
+# content when the start tag has no self-closing slash.
 RAW_TEXT = {"script", "style", "xmp", "iframe", "noembed", "noframes", "plaintext", "textarea", "title"}
 
 
 class RobotsMetaScan(HTMLParser):
     """The robots metas of a committed page as the main guard reads them: an active ``meta`` start tag (or
     self-closing tag) whose ``name`` attribute, in any letter case, with any quoting and in any attribute order, is a
-    ROBOTS_META_NAME. Text inside a comment is not a tag, and a ``meta`` inside an inert ``template`` (until its end
-    tag, as tools/web_metadata.py reads active metadata) is not active, so neither is read. A ``template`` start tag
-    with a self-closing slash still opens an inert template, as an HTML parser ignores that slash.
+    ROBOTS_META_NAME. The scan builds no tree. It reads only markup on which html.parser and an HTML parser agree,
+    and it notes in ``refusals`` anything else, which refuses the page:
 
-    Whether a ``template`` inside ``svg`` or ``math`` is inert depends on how an HTML parser builds the tree of
-    foreign content and its integration points (such as ``foreignObject``), which this scan does not model. So a
-    ``template`` start tag met while an ``svg`` or ``math`` is open, inside an inert template or not, opens nothing
-    inert and is counted in ``unread``, and the main guard refuses the page. An ``svg`` or ``math`` opens at its start
-    tag without a self-closing slash, anywhere in the page, and closes only at its end tag while it is the innermost
-    open one. An integration point opens the same way while an ``svg`` or ``math`` is open, and closes at its end tag
-    while it is the innermost open one and no start tag has come inside it, as an HTML parser then closes it too; once
-    a start tag comes inside it, it never closes. Any other reading keeps it open, which can only refuse more pages. A
-    ``template`` end tag closes one open inert template.
+    - inside an ``svg``, any element but SVG_ELEMENTS and SVG_TEXT_ONLY, an end tag that does not close the
+      innermost open element, a ``title`` or ``desc`` holding a tag, and text holding a ``<``;
+    - any ``math`` or ``template`` element, any CDATA or other marked section, and any comment that is not a plain
+      ``<!--`` ... ``-->`` form (text that holds no ``--``, does not start with ``>`` or ``-`` and does not end with
+      ``-``);
+    - outside an ``svg``, a RAW_TEXT start tag with a self-closing slash, and a ``script`` whose text holds ``<!--``;
+    - a ``noscript`` but one outside any ``svg`` and ``template``, not self-closing, holding only NOSCRIPT_ELEMENTS
+      tags written as NOSCRIPT_PLAIN_TAG and text without a ``<``, and closed by its own end tag. So a ``noscript``
+      holding a comment, a ``meta``, ``link`` or ``base``, a RAW_TEXT element, a declaration or processing
+      instruction, or another ``noscript`` refuses the page.
 
-    A known residual of that reading: telling where an integration point that held a start tag ends would need the
-    tree construction of a full HTML parser, so after an ``svg`` or ``math`` with such an integration point (an
-    accessible ``desc`` holding a ``b``, say), every later ``template`` start tag on the page counts in ``unread``,
-    and every later RAW_TEXT start tag counts in ``raw_text`` as below, even one outside any ``svg`` or ``math``. That
-    refuses such a page, never passes one; the generator writes no inline ``svg`` but the theme switch, so only a hand
-    edit can meet it. A RAW_TEXT start tag without a self-closing slash met while an ``svg`` or ``math`` is open
-    counts in ``raw_text``, and the main guard refuses the page, as html.parser would read the tags inside it as
-    text. With the slash, an HTML parser honours it on a foreign element and html.parser opens no raw text either,
-    so it is not counted there. The count is taken back at its own end tag when html.parser read only text without
-    a ``<`` between the two (an accessible ``title``, say), as no tag can hide there; a ``<`` written as a character
-    reference in a ``title`` or ``textarea`` still counts, a refusal of a harmless page that is also a residual.
+    The scan reads a ``noscript``'s content with scripting off, as markup. An HTML parser with scripting on reads it
+    as raw text up to NOSCRIPT_RAW_END, and the page is refused when that end is not where the scan's ``noscript`` end
+    tag starts, so that both readings resume at the same place.
 
-    Some markup html.parser reads otherwise than an HTML parser, so that a tag one reads as active the other reads
-    as text; each such place counts in ``misread``, and the main guard refuses the page. They are a marked section
-    such as ``<![CDATA[`` whose text holds a ``>`` (in HTML content an HTML parser ends it at its first ``>``), a
-    comment whose text starts with ``>`` or ``->`` (an HTML parser reads ``<!-->`` and ``<!--->`` as a whole empty
-    comment), and a RAW_TEXT or ``noscript`` start tag with a self-closing slash outside any ``svg`` or ``math`` or
-    just inside an integration point that held a start tag, as an HTML parser ignores the slash there and reads what
-    follows as text. With ``scripting`` true the scan reads a ``noscript``'s content as text, as an HTML parser with
-    scripting on does, and with it false as markup (robots_meta_scan reads a page both ways)."""
+    Outside an ``svg`` a RAW_TEXT element is read as html.parser reads it, as text up to its end tag. Residuals: a
+    ``<`` written as a character reference in an svg ``title`` or ``desc`` or in a ``noscript`` refuses a harmless
+    page, and so does any ``template`` or ``math``."""
 
-    def __init__(self, scripting: bool = False) -> None:
-        super().__init__(convert_charrefs=True, scripting=scripting)
+    def __init__(self, text: str = "") -> None:
+        super().__init__(convert_charrefs=True, scripting=False)
         self.names: list[str] = []
+        self.refusals: list[str] = []
+        # The open elements of the svg being read, outermost first; empty outside any svg.
+        self.svg: list[str] = []
+        # The RAW_TEXT element open outside any svg, until its end tag.
+        self.raw: str | None = None
+        # The open template elements, as an HTML parser ignores a self-closing slash on one.
         self.templates = 0
-        self.unread = 0
-        self.raw_text = 0
-        self.misread = 0
-        # The RAW_TEXT element just counted in raw_text, until any other tag or text with a "<" comes after it.
-        self.raw_open: str | None = None
-        # The open svg and math elements and the integration points inside them, innermost last; an empty string
-        # marks an integration point that held a start tag, which never closes.
-        self.foreign: list[str] = []
+        # The page text and where each of its lines starts, to find where a noscript's content starts and ends.
+        self.text = text
+        self.line_starts = [0] + [i + 1 for i, char in enumerate(text) if char == "\n"]
+        # Where the content of the open noscript starts in text; None outside any noscript.
+        self.noscript: int | None = None
+
+    def refuse(self, reason: str) -> None:
+        if reason not in self.refusals:
+            self.refusals.append(reason)
+
+    def position(self) -> int:
+        """Where the markup being handled starts in ``text``."""
+        line, column = self.getpos()
+        return self.line_starts[line - 1] + column
+
+    def _noscript_start(self, closed: bool) -> None:
+        if self.svg:
+            self.refuse("a noscript element inside svg")
+        elif self.templates:
+            self.refuse("a noscript element inside a template")
+        elif self.noscript is not None:
+            self.refuse("a noscript element inside a noscript")
+        elif closed:
+            self.refuse("a self-closing noscript tag")
+        else:
+            self.noscript = self.position() + len(self.get_starttag_text() or "")
+
+    def _noscript_end(self) -> None:
+        start, self.noscript = self.noscript, None
+        assert start is not None
+        raw_end = NOSCRIPT_RAW_END.search(self.text, start)
+        if raw_end is None or raw_end.start() != self.position():
+            self.refuse("a noscript that scripting on and scripting off end at different places")
 
     def _start(self, tag: str, attrs: list[tuple[str, str | None]], closed: bool) -> None:
-        self.raw_open = None
-        if self.foreign and self.foreign[-1] in INTEGRATION_POINTS:
-            self.foreign[-1] = ""
-        if tag in RAW_TEXT and self.foreign and not closed:
-            self.raw_text += 1
-            self.raw_open = tag
-        if closed and (tag in RAW_TEXT or tag == "noscript") and (not self.foreign or self.foreign[-1] == ""):
-            self.misread += 1
-        if tag in FOREIGN_ROOTS and not closed:
-            self.foreign.append(tag)
+        if tag == "noscript":
+            self._noscript_start(closed)
             return
-        if tag in INTEGRATION_POINTS and self.foreign and not closed:
-            self.foreign.append(tag)
-            return
+        if self.noscript is not None:
+            if tag not in NOSCRIPT_ELEMENTS:
+                self.refuse(f"a {tag} element inside a noscript")
+            elif closed or not NOSCRIPT_PLAIN_TAG.fullmatch(self.get_starttag_text() or ""):
+                self.refuse("a noscript tag without plain attributes")
         if tag == "template":
-            if self.foreign:
-                self.unread += 1
-            else:
-                self.templates += 1
+            self.templates += 1
+        if tag in REFUSED_ELEMENTS:
+            self.refuse(f"a {tag} element")
+        elif self.svg:
+            if self.svg[-1] in SVG_TEXT_ONLY:
+                self.refuse(f"a tag inside an svg {self.svg[-1]}")
+            elif tag not in SVG_ELEMENTS and tag not in SVG_TEXT_ONLY:
+                self.refuse(f"a {tag} element inside svg")
+            elif not closed:
+                self.svg.append(tag)
             return
-        if tag != "meta" or self.templates:
+        elif tag == "svg":
+            if not closed:
+                self.svg.append(tag)
+            return
+        elif tag in RAW_TEXT:
+            if closed:
+                self.refuse(f"a self-closing {tag} tag")
+            else:
+                self.raw = tag
+        if tag != "meta":
             return
         for key, value in attrs:
             name = (value or "").strip().lower()
@@ -3222,43 +3258,61 @@ class RobotsMetaScan(HTMLParser):
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self._start(tag, attrs, closed=True)
 
+    def handle_endtag(self, tag: str) -> None:
+        self.raw = None
+        if tag == "noscript" and self.noscript is not None:
+            self._noscript_end()
+            return
+        if self.noscript is not None:
+            if tag not in NOSCRIPT_ELEMENTS:
+                self.refuse(f"a {tag} end tag inside a noscript")
+            elif not (end := NOSCRIPT_PLAIN_TAG.match(self.text, self.position())) or not end.group().startswith("</"):
+                self.refuse("a noscript tag without plain attributes")
+        if tag == "template" and self.templates:
+            self.templates -= 1
+        if self.svg:
+            if tag == self.svg[-1]:
+                self.svg.pop()
+            else:
+                self.refuse(f"a {tag} end tag inside svg that does not close its innermost open element")
+
     def handle_data(self, data: str) -> None:
-        if "<" in data:
-            self.raw_open = None
+        if self.svg and "<" in data:
+            self.refuse("text holding a < inside svg")
+        if self.noscript is not None and "<" in data:
+            self.refuse("text holding a < inside a noscript")
+        if self.raw == "script" and "<!--" in data:
+            self.refuse("a script holding <!--")
 
     def handle_comment(self, data: str) -> None:
-        if data.startswith((">", "->")):
-            self.misread += 1
+        if self.noscript is not None:
+            self.refuse("a comment inside a noscript")
+        plain = "--" not in data and not data.startswith((">", "-")) and not data.endswith("-")
+        if not plain or f"<!--{data}-->" not in self.rawdata:
+            self.refuse("a comment that is not a plain <!-- --> form")
+
+    def handle_decl(self, decl: str) -> None:
+        if self.noscript is not None:
+            self.refuse("a declaration or processing instruction inside a noscript")
+
+    def handle_pi(self, data: str) -> None:
+        if self.noscript is not None:
+            self.refuse("a declaration or processing instruction inside a noscript")
 
     def unknown_decl(self, data: str) -> None:
-        if ">" in data:
-            self.misread += 1
+        self.refuse("a CDATA or other marked section")
 
-    def handle_endtag(self, tag: str) -> None:
-        if tag == self.raw_open:
-            self.raw_text -= 1
-        self.raw_open = None
-        if self.foreign and self.foreign[-1] == tag:
-            self.foreign.pop()
-        elif tag == "template" and self.templates:
-            self.templates -= 1
+    def close(self) -> None:
+        super().close()
+        if self.noscript is not None:
+            self.refuse("a noscript that scripting on and scripting off end at different places")
 
 
 def robots_meta_scan(text: str) -> RobotsMetaScan:
-    """``text`` read to its end by a RobotsMetaScan with scripting off and by one with scripting on, as an HTML parser
-    can read a ``noscript`` either way: the first scan, holding each name the second found that it lacks, and the
-    larger of the two counts in ``unread``, ``raw_text`` and ``misread``."""
-    scans = []
-    for scripting in (False, True):
-        scan = RobotsMetaScan(scripting)
-        scan.feed(text)
-        scan.close()
-        scans.append(scan)
-    scan, other = scans
-    scan.names += [name for name in other.names if name not in scan.names]
-    scan.unread = max(scan.unread, other.unread)
-    scan.raw_text = max(scan.raw_text, other.raw_text)
-    scan.misread = max(scan.misread, other.misread)
+    """``text`` read to its end by a RobotsMetaScan."""
+    scan = RobotsMetaScan(text)
+    scan.feed(text)
+    scan.close()
     return scan
 
 
@@ -3286,10 +3340,8 @@ def main_guard_problems(root: Path) -> list[str]:
     """The main merge guard: what a pull request into main must not carry from the draft branch. A ``"preview"``
     member of site-src/site.json that is true or not a boolean, any site/ entry named ``draft`` in any letter case, an
     ``X-Robots-Tag`` line in a site/_headers rule that covers every path (all_paths_robots_lines), or a robots meta
-    (RobotsMetaScan) on a committed page that site.json does not mark ``noindex``, or a ``template`` start tag inside
-    ``svg`` or ``math`` on such a page, or after one that held an integration point (RobotsMetaScan ``unread``), or
-    a RAW_TEXT start tag in the same places (RobotsMetaScan ``raw_text``), or markup that html.parser reads otherwise
-    than an HTML parser (RobotsMetaScan ``misread``)."""
+    (RobotsMetaScan) on a committed page that site.json does not mark ``noindex``, or on such a page markup that
+    RobotsMetaScan does not read (its ``refusals``)."""
     config = read_json(root, SRC / "site.json")
     problems = []
     if "preview" in config and not isinstance(config["preview"], bool):
@@ -3313,18 +3365,9 @@ def main_guard_problems(root: Path) -> list[str]:
             if scan.names:
                 problems.append(f"site/{name} carries a robots meta ({', '.join(scan.names)}), but site-src/site.json "
                                 "does not mark it noindex")
-            if scan.unread:
-                problems.append(f"site/{name} has a template start tag inside svg or math, or after one that held an "
-                                "integration point, so the guard cannot tell whether the robots metas after it are "
-                                "active")
-            if scan.raw_text:
-                problems.append(f"site/{name} has a script, style, title or other raw text start tag inside svg or "
-                                "math, or after one that held an integration point, so the guard cannot tell whether "
-                                "the robots metas after it are active")
-            if scan.misread:
-                problems.append(f"site/{name} has a CDATA section, an abrupt comment (<!--> or <!--->) or a "
-                                "self-closing raw text tag, which html.parser reads otherwise than an HTML parser, so "
-                                "the guard cannot tell whether the robots metas after it are active")
+            for reason in scan.refusals:
+                problems.append(f"site/{name} has {reason}, which the guard does not read, so it cannot tell "
+                                "whether the robots metas on the page are active")
     return problems
 
 
