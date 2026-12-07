@@ -2,8 +2,8 @@ This is the Clean Language skill, written out as rules. Apply it to the writing 
 
 # Clean Language
 
-Version: 1.0.16  
-Released: 2026-12-06  
+Version: 1.0.17  
+Released: 2026-12-07  
 Author: Jeff Posluns  
 Website: https://cleanlanguage.ai/  
 GitHub: https://github.com/jposluns/cleanlanguage  
