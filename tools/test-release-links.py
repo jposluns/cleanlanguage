@@ -73,7 +73,12 @@ headers_gate_spec.loader.exec_module(headers_gate)
 
 SUM = "2b57d83fcbe567d5d617a8d2416770e5a832002aa5f01e196ef6d1bcd12f1336"
 URL = "https://github.com/jposluns/cleanlanguage/releases/download/v{v}/cleanlanguage-{v}.zip"
-INSTALL = '<a href="' + URL + '">cleanlanguage-{v}.zip</a><p class="lbl size">zip, version {v}</p><p>for example <code>cleanlanguage-{v}.zip</code></p>'
+PLUGIN_URL = "https://github.com/jposluns/cleanlanguage/releases/download/v{v}/cleanlanguage-plugin-{v}.zip"
+SUMS_URL = "https://github.com/jposluns/cleanlanguage/releases/download/v{v}/SHA256SUMS"
+# The install page carries 1 GitHub plugin zip link and 1 SHA256SUMS link naming the release (check 8).
+PLUGIN_LINKS = '<a href="' + PLUGIN_URL + '">cleanlanguage-plugin-{v}.zip</a><a href="' + SUMS_URL + '">SHA256SUMS</a>'
+INSTALL = ('<a href="' + URL + '">cleanlanguage-{v}.zip</a><p class="lbl size">zip, version {v}</p><p>for example <code>cleanlanguage-{v}.zip</code></p>'
+           + PLUGIN_LINKS)
 ZEROS = "0" * 64
 OTHER = "0123456789abcdef" * 4
 
@@ -234,6 +239,30 @@ class ReleaseSourceTest(unittest.TestCase):
         code, output = self.run_gate()
         self.assertEqual(code, 1)
         self.assertIn("site/install/index.html names no release version", output)
+
+    def test_the_install_page_carries_1_plugin_zip_link_and_1_sums_link(self):
+        # The success line counts the plugin zip and SHA256SUMS links, and the install page must carry exactly 1 of
+        # each naming the release: both pointed at the general releases page, as a review probe did, fails.
+        code, output = self.run_gate()
+        self.assertEqual(code, 0, output)
+        self.assertIn(", and 2 plugin zip and SHA256SUMS links across 1 file)", output)
+        releases = "https://github.com/jposluns/cleanlanguage/releases"
+        page = INSTALL.format(v="1.0.14")
+        plugin, sums = PLUGIN_URL.format(v="1.0.14"), SUMS_URL.format(v="1.0.14")
+        for label, changed, counts in (
+            ("both at the releases page", page.replace(plugin, releases).replace(sums, releases),
+             ("0 plugin zip", "0 SHA256SUMS")),
+            ("the plugin zip link at the releases page", page.replace(plugin, releases), ("0 plugin zip",)),
+            ("the SHA256SUMS link at the releases page", page.replace(sums, releases), ("0 SHA256SUMS",)),
+            ("a second plugin zip link", page + f'<a href="{plugin}">again</a>', ("2 plugin zip",)),
+        ):
+            with self.subTest(label):
+                self.write(gate.INSTALL_PAGE, changed)
+                code, output = self.run_gate()
+                self.assertEqual(code, 1, output)
+                for count in counts:
+                    self.assertIn(f"site/install/index.html carries {count} links naming release v1.0.14, not 1",
+                                  output)
 
     # The reports of the verify page rule (download_block_problems), and the end of each in either state.
     BLOCK = "site/verify/index.html does not carry the download block that tools/build-site.py writes for this state"
@@ -668,7 +697,7 @@ class VersionParseTest(unittest.TestCase):
         gate.RELEASE_JSON.write_text(
             '{"version": "1.0.14", "tag": "v1.0.14", "checksum": "%s"}' % ("a" * 64), encoding="utf-8"
         )
-        gate.INSTALL_PAGE.write_text("<p>zip, version 1.0.14</p>", encoding="utf-8")
+        gate.INSTALL_PAGE.write_text("<p>zip, version 1.0.14</p>" + PLUGIN_LINKS.format(v="1.0.14"), encoding="utf-8")
         gate.REPO_ROOT = root
         gate.SITE_ROOT = root / "site"
         gate.SKILL = root / "SKILL.md"

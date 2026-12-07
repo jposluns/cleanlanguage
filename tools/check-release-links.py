@@ -44,7 +44,9 @@ What it verifies
    ``tools/set-release-links.py`` and ``tools/build-site.py`` refuse it. A real
    SHA-256 has that many 0 digits with a probability of about 10^-58.
 8. On the install and verify pages, every ``version X.Y.Z`` label names that
-   version, and each page names the release at least once. The verify page is
+   version, and each page names the release at least once. The install page
+   carries exactly 1 GitHub plugin zip link and 1 SHA256SUMS link naming the
+   release (plugin_link_counts). The verify page is
    in 1 of 2 states, chosen by ``release.json``, and is checked against what
    the generator writes for that state. The gate is whole-page equality: the
    committed ``site/verify/index.html`` must equal, byte for byte, the page
@@ -419,6 +421,8 @@ def main() -> int:
 
     problems: list[str] = []
     found: dict[str, list[str]] = {}
+    # The files of the GitHub plugin zip (and .sha256) and SHA256SUMS links, 1 entry per link, for the success line.
+    plugin_found: list[str] = []
 
     def collect_site_files(root: Path) -> list[Path]:
         # Walk site/ with os.scandir so every listing or classification error
@@ -489,6 +493,7 @@ def main() -> int:
                 problems.append(f"{relative} uses tag {tag} for version {version}")
         for hit in PLUGIN_RELEASE_URL.finditer(text):
             url_spans.append(hit.span())
+            plugin_found.append(relative)
             tag = hit.group("tag")
             if hit.group("sums") is not None:
                 if tag != f"v{expected}":
@@ -603,6 +608,7 @@ def main() -> int:
         return 1
 
     places = sum(len(v) for v in found.values())
+    plugin_files = len(set(plugin_found))
     state = (
         "the verify page says the checksum appears after that version is published, once a separate site update "
         "adds it"
@@ -610,7 +616,9 @@ def main() -> int:
     )
     print(
         f"Every release link on the site names version {expected} "
-        f"({places} across {len(set(sum(found.values(), [])))} files), "
+        f"({places} across {len(set(sum(found.values(), [])))} files, "
+        f"and {len(plugin_found)} plugin zip and SHA256SUMS links across {plugin_files} "
+        f"file{'' if plugin_files == 1 else 's'}), "
         f"and {state}."
     )
     return 0
@@ -660,6 +668,12 @@ def check_release_source(expected: str, redirects: str) -> tuple[list[str], bool
             problems.append(f"{relative} names no release version")
         for version in sorted(labels - {expected}):
             problems.append(f"{relative} names version {version}, but SKILL.md says {expected}")
+        # The install page carries exactly 1 GitHub plugin zip link and 1 SHA256SUMS link naming the release, so a
+        # page that drops either, or points it elsewhere, such as at the general releases page, fails.
+        if page == INSTALL_PAGE:
+            for kind, count in plugin_link_counts(text, expected).items():
+                if count != 1:
+                    problems.append(f"{relative} carries {count} {kind} links naming release v{expected}, not 1")
         # The generator refuses a checksum close to the placeholder, which is reported above, so it renders no page.
         if (page != VERIFY_PAGE or not isinstance(checksum, str) or not SHA256.match(checksum)
                 or near_placeholder(checksum)):
@@ -700,6 +714,20 @@ def check_release_source(expected: str, redirects: str) -> tuple[list[str], bool
                 problems.append(f"{relative} shows a checksum other than site-src/release.json")
     near = isinstance(checksum, str) and bool(SHA256.match(checksum)) and near_placeholder(checksum)
     return problems, checksum == PLACEHOLDER, near, staged
+
+
+def plugin_link_counts(text: str, expected: str) -> dict[str, int]:
+    """The number of GitHub plugin zip links (the zip, not its .sha256) and of SHA256SUMS links in ``text`` that name
+    release v``expected``, by kind; check 8 requires 1 of each on the install page."""
+    counts = {"plugin zip": 0, "SHA256SUMS": 0}
+    for hit in PLUGIN_RELEASE_URL.finditer(text):
+        if hit.group("tag") != f"v{expected}":
+            continue
+        if hit.group("sums") is not None:
+            counts["SHA256SUMS"] += 1
+        elif hit.group("version") == expected and not hit.group(0).endswith(".sha256"):
+            counts["plugin zip"] += 1
+    return counts
 
 
 def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list[str], bool]:

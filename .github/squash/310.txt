@@ -59,7 +59,9 @@ The live checksum check and check-release-links open each hosted or
 downloaded SHA256SUMS, manifest and zip with O_NOFOLLOW and read it only
 when the opened file is a regular file. check-release-links also holds
 each GitHub plugin zip link and SHA256SUMS link on the site, the install
-page's 2 links among them, to the SKILL.md version and its tag.
+page's 2 links among them, to the SKILL.md version and its tag. It also
+holds each bare cleanlanguage-plugin-<version>.zip name on an HTML page
+to the release.
 
 The install page and INSTALL.md gain the section "Install the plugin in
 your AI development tool", after the Claude routes in INSTALL.md and
