@@ -118,8 +118,11 @@ jobs:
         run: |
           set -euo pipefail
           # Item 26: the SKILL.md Released line must name the UTC day the
-          # release is first published, and that is checked BEFORE anything is
-          # published. A new release (HTTP 404) is published today, so the
+          # release is first published. Before anything is published, it is
+          # checked against the UTC day on the runner's clock; the day GitHub
+          # records is read back only after the release is created, so a
+          # mismatch found then is reported on a release that already
+          # exists. A new release (HTTP 404) is published today, so the
           # expected date is the UTC day now, read once here. An existing
           # release (HTTP 200: a re-run) keeps its first publication day, so
           # the expected date is the UTC day of its published_at, interpreted
@@ -513,6 +516,64 @@ jobs:
               exit 1
             fi
           fi
+          # Only a release that is not yet published reaches this point, so
+          # the notes are required only where this run would publish: a
+          # dispatch at the tag that verifies a published release needs no
+          # notes file. The public release notes are the file
+          # release-notes/<version>.md, kept in the repository; the create
+          # call passes it with --notes-file, so no generated list of pull
+          # request titles reaches the release. Before this step's own tag
+          # operations and the create call, the release notes checker
+          # refuses a file that is missing, is not a regular file, lies
+          # behind a symbolic link, or does not follow the release notes
+          # format: a first line that names its version, then bullet lines
+          # of plain text from a closed set of characters, none of which
+          # names another version number. On a dispatch it refuses before
+          # this run pushes or moves the tag; on a tag push, that push has
+          # already put the tag on origin when this run starts. The portable
+          # text check runs the same checker on every pull request and push
+          # to main, apart from this workflow. It checks that shape only;
+          # what the notes say, and whether they describe this release, is
+          # checked by human review, in the reviewed pull request that adds
+          # the notes and in the maintainer's merge of it.
+          #
+          # The recovery it prints works from the state this run read. The
+          # commit this run built has no usable notes, so a re-run of this
+          # run, which builds the same commit, cannot publish. On the same
+          # UTC day it stops at this notes check again unless an earlier
+          # check stops it first. For a dated release on a later UTC day an
+          # earlier check stops it before this one: while the release is not
+          # published, the Released date check of the package step; once it
+          # is published on another day, the Released date check of the
+          # determine step; and once it is published on the Released day,
+          # the published-release branch above, since the tag no longer
+          # resolves to the commit this run built. The fix is a new commit on
+          # main, released under the same tag. When the tag is already on
+          # origin (a tag push started this run, or an earlier run pushed
+          # it), a dispatch from main without the force input refuses to move
+          # it and a plain push of it is rejected, so the recovery first
+          # deletes it or moves it with the force input.
+          notes_recovery() {
+            if [ "${RELEASE_DATED}" = "1" ]; then
+              echo "A re-run of this run builds the same commit ${built_commit} and cannot publish. On ${RELEASE_DATE} (UTC) it stops at this notes check again unless an earlier check stops it first. On a later UTC day an earlier check stops it before this one: the Released date check, or, once the release is published on ${RELEASE_DATE}, the check of the published release. To recover, first land a commit on main that adds the high-level notes for version ${VERSION} as ${notes}." >&2
+              echo "If you will publish on a UTC day other than ${RELEASE_DATE}, re-stamp the Released line (and the renderings) for that day in the same commit." >&2
+            else
+              echo "A re-run of this run builds the same commit ${built_commit} and stops at this notes check again unless an earlier check stops it first. To recover, first land a commit on main that adds the high-level notes for version ${VERSION} as ${notes}." >&2
+            fi
+            if [ -z "${remote_tag_sha}" ]; then
+              echo "The tag ${RELEASE_TAG} is not on origin, so then dispatch this workflow from main with tag ${RELEASE_TAG}, or push ${RELEASE_TAG} at the new commit (git tag -f ${RELEASE_TAG} <commit>, then git push origin refs/tags/${RELEASE_TAG})." >&2
+            else
+              echo "The tag ${RELEASE_TAG} is on origin at ${remote_tag_sha}, so then do one of these:" >&2
+              echo "  - delete the remote tag (git push origin --delete refs/tags/${RELEASE_TAG}) and release again, either by pushing ${RELEASE_TAG} at the new commit (git tag -f ${RELEASE_TAG} <commit>, then git push origin refs/tags/${RELEASE_TAG}) or by dispatching this workflow from main with tag ${RELEASE_TAG};" >&2
+              echo "  - or dispatch this workflow from main with tag ${RELEASE_TAG} and the force input; with no published release, force only moves the unpublished tag to the new commit, and without it that dispatch refuses to move the tag." >&2
+            fi
+          }
+          notes="release-notes/${VERSION}.md"
+          if ! python3 -I tools/release-notes-text.py "${notes}"; then
+            echo "Refusing to publish ${RELEASE_TAG}: the release notes file ${notes} is missing, is not a regular file, or does not follow the release notes format, whose first line names version ${VERSION} (see the reason above). No release was created." >&2
+            notes_recovery
+            exit 1
+          fi
           if [ "${release_exists}" -eq 0 ] && [ "${RELEASE_DATED}" = "1" ]; then
             # Item 26: an early window check, before any tag operation, so a
             # run that is already too late does not push a tag it cannot use.
@@ -560,7 +621,7 @@ jobs:
             "dist/cleanlanguage-${VERSION}.zip" \
             "dist/cleanlanguage-${VERSION}.zip.sha256" \
             --title "Clean Language ${RELEASE_TAG}" \
-            --generate-notes
+            --notes-file "release-notes/${VERSION}.md"
           # Item 26, item 57: the first-publication readback, dated or not.
           confirm_published_release "First-publication readback"
 

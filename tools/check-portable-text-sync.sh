@@ -28,6 +28,30 @@
 # cleanlanguage-instructions.md and cleanlanguage-instructions-29k.md are byte-equal, and that every
 # size-labelled file is within its label.
 #
+# Last, after the source hash, it checks the release notes of the skill's
+# version: release-notes/<version>.md, which the release workflow publishes
+# with --notes-file, must pass the release notes checker that the workflow
+# runs before it publishes, tools/release-notes-text.py. It refuses a file
+# that is missing, is not a regular file, lies behind a symbolic link or is
+# not named <version>.md, and one that does not follow the release notes
+# format: valid UTF-8 with a line feed at the end of every line, a first
+# line that is exactly "<!-- Release notes of version <version> -->" for the
+# version in its name, then empty lines and at least 1 bullet line of plain
+# text from a closed set of characters with at least 1 letter and no version
+# number other than the version of the file. The checker prints its reason
+# before the message of this gate; a reason about a line names the first
+# line that breaks a rule. It checks the shape of the notes only; what they
+# say, and whether they describe the release, is checked by human review, in
+# the reviewed pull request that adds the notes and in the maintainer's merge
+# of it. The check job of portable-text-sync.yml runs this gate on every pull
+# request and push to main, apart from the release workflow and its
+# triggers, so missing or invalid notes of a version bump are reported here,
+# on its pull request. The release workflow checks the notes again in its
+# publish step, before its own tag operations and the create call: on a
+# dispatch, before it pushes or moves the tag; on a tag push, after that push
+# has already put the tag on origin. --update does not check the notes, so a
+# bump can be recorded before its notes are written.
+#
 # Usage:
 #   tools/check-portable-text-sync.sh            Check; exit non-zero on drift.
 #   tools/check-portable-text-sync.sh --update   Regenerate, verify, record the hash.
@@ -230,4 +254,11 @@ Computed: ${computed}
 EOF
   exit 1
 fi
-echo "Portable files reconciled with the skill source (${computed}); generated files are current."
+# check_common has read a valid version from SKILL.md, so this read succeeds.
+skill_version="$(version_of cleanlanguage/skills/cleanlanguage/SKILL.md)"
+notes="release-notes/${skill_version}.md"
+if ! python3 -I tools/release-notes-text.py "${notes}"; then
+  echo "SKILL.md names version ${skill_version}, but its release notes file ${notes} is missing, is not a regular file, or does not follow the release notes format, whose first line names version ${skill_version} (see the reason above). Commit the high-level notes of version ${skill_version} as ${notes} with the version bump: the release workflow publishes that file as the notes of v${skill_version} and refuses to publish without it." >&2
+  exit 1
+fi
+echo "Portable files reconciled with the skill source (${computed}); generated files are current; the release notes of version ${skill_version} are in ${notes}."

@@ -26,11 +26,12 @@ fails.
 Behaviour:
   - Reads the version and displayed checksum from ``site/verify/index.html``.
     While ``site-src/release.json`` holds the zero placeholder of a version
-    bump, the page shows no checksum and says that it appears once the
-    version is published; the version is read from that note and the site
-    checksum is taken as the placeholder. When that version has a published
-    release whose zip and ``.sha256`` the gate can download and read, with a
-    well-formed manifest that the zip hashes to, the page fails as drift.
+    bump, the page shows no checksum and says that it appears after the
+    version is published, once a separate site update adds it; the version is
+    read from that note and the site checksum is taken as the placeholder.
+    When that version has a published release whose zip and ``.sha256`` the
+    gate can download and read, with a well-formed manifest that the zip
+    hashes to, the page fails as drift.
     When the release is published but the gate cannot download or read those
     assets, the manifest is malformed or the zip does not hash to it, or
     when the release status cannot be read or is neither 200 nor 404, the
@@ -67,30 +68,39 @@ Behaviour:
     "Staging at /draft/ and promotion" in ``.baseline/README.md``, of which
     ``tools/build-site.py --base / --promote`` is 1 step. Every page that is
     not the render is refused, whether or not a draft is staged. For a clearer
-    report, the gate first
-    applies the rule that ``tools/check-release-links.py`` also applies
-    (download_block_problems), and reports the equality only for a page that
-    keeps it: the page carries the download block that ``tools/build-site.py``
-    renders for that version and checksum (download_block) exactly once, byte
-    for byte, where build() writes it, and no other part of the page,
-    comments, scripts and hidden elements included, carries the checksum
-    element's id, the class ``sum``, the not-yet-published note, "published
+    report, the gate first applies the rule that
+    ``tools/check-release-links.py`` also applies (download_block_problems),
+    and reports the equality only for a page that keeps it: the page carries
+    the download block that ``tools/build-site.py`` renders for that version
+    and checksum (download_block) exactly once, byte for byte, where build()
+    writes it, and no other part of the page, comments, scripts and hidden
+    elements included, carries the checksum element's id, the class ``sum``,
+    the not-yet-published note or the earlier note it replaced (that the
+    checksum "appears here once that version is published"), "published
     checksum" wording, a 64 digit hexadecimal value (in its text, also in
     groups split by whitespace, hyphens or colons), a link to a ``.sha256``
     file or to a path that ``site/_redirects`` sends there, or a step that
-    tells the reader not to install the file. A page whose comments nest too
-    deeply for the rule's reader breaks the rule too, never an uncaught
-    RecursionError. ``site/_redirects`` is a
-    required file in either state. A page that is not the render or breaks the
-    rule, or shows the placeholder as the published checksum, is refused
-    before any release is read, and the gate also stops there when the
-    generator cannot render the block or, for any reason it refuses a build,
-    the page. A page that passes is the
-    render, so it shows the checksum it was read by in its checksum element,
-    or the note for the zero placeholder; when the gate can download and
-    read the published release's zip and ``.sha256``, with a well-formed
-    manifest that the zip hashes to, the comparison below holds that
-    checksum, or the placeholder, to the published one.
+    tells the reader not to install the file. Either note is refused in the
+    page as written, in its decoded text and comments, and in each decoded
+    attribute value, such as an ``aria-label`` or a ``title``, when the letters
+    of that text spell it in order, in any letter case. A character that is not
+    a letter between them is ignored, such as white space, punctuation or a
+    default ignorable code point such as a soft hyphen or a zero width joiner,
+    and in the decoded text so is the markup between them, the end of 1
+    paragraph and the start of the next included. A letter replaced by a letter
+    of another script that looks the same, or a letter added or left out, still
+    hides the note from the rule. A page whose comments nest too deeply for
+    the rule's reader breaks the rule too, never an uncaught RecursionError.
+    ``site/_redirects`` is a required file in either state. A page that is not
+    the render or breaks the rule, or shows the placeholder as the published
+    checksum, is refused before any release is read, and the gate also stops
+    there when the generator cannot render the block or, for any reason it
+    refuses a build, the page. A page that passes is the render, so it shows
+    the checksum it was read by in its checksum element, or the note for the
+    zero placeholder; when the gate can download and read the published
+    release's zip and ``.sha256``, with a well-formed manifest that the zip
+    hashes to, the comparison below holds that checksum, or the placeholder, to
+    the published one.
   - The equality holds the page to the generator, not the generator to what
     it should write. A change to ``site-src/pages/verify.html``, to the
     generator code that renders the page, or to what its head loads, made in
@@ -189,13 +199,15 @@ Exit codes:
      Released line is well formed, and present above the undated baseline)
   1  drift or inconsistency: the release the site names is published, the gate
      can download and read its zip and ``.sha256``, the manifest is well formed
-     and the zip hashes to it, and the site shows a different checksum or says
-     that the checksum is not yet published, or the site names an unreleased
-     version that is not the current skill version, or it shows a checksum as
-     published while the release the site names and its tag do not exist, or
-     the SKILL.md Released date disagrees with the UTC day of the
-     ``published_at`` record of the release SKILL.md names, or the Released
-     line is missing above the undated baseline (also in the pre-tag window)
+     and the zip hashes to it, and the site shows a different checksum or
+     carries the note that the checksum appears after that version is
+     published, once a separate site update adds it, or the site names an
+     unreleased version that is not the current skill version, or it shows a
+     checksum as published while the release the site names and its tag do
+     not exist, or the SKILL.md Released date disagrees with the UTC day of
+     the ``published_at`` record of the release SKILL.md names, or the
+     Released line is missing above the undated baseline (also in the pre-tag
+     window)
   2  could not verify: a gh call that cannot be run or whose status or value
      the gate cannot read; a status other than 200 or 404 for a release or a
      tag the gate reads; a tag the gate reads that exists with no published
@@ -344,12 +356,23 @@ REPO = "jposluns/cleanlanguage"
 DISPLAYED_SUM = re.compile(r'<code class="sum" id="published-checksum">([^<]*)</code>')
 DISPLAYED_VERSION = re.compile(r"published checksum for version ([0-9][0-9.]*) is")
 # The verify page's note while site-src/release.json holds the zero placeholder (tools/build-site.py, sum_tokens).
-PENDING_VERSION = re.compile(r"The checksum for version ([0-9][0-9.]*) appears here once that version is published; "
-                             r"compare the checksum of your file with it then\.")
+PENDING_VERSION = re.compile(r"The checksum for version ([0-9][0-9.]*) appears here after that version is published, "
+                             r"once a separate site update adds it; compare the checksum of your file with it then\.")
 PLACEHOLDER = "0" * 64
 # What download_block_problems refuses outside the download block, as tools/check-release-links.py reads it, and the
-# address of the verify page, against which it resolves a relative link.
-PENDING_NOTE = re.compile(r"appears\s+here\s+once\s+that\s+version\s+is\s+published", re.I)
+# address of the verify page, against which it resolves a relative link. PENDING_NOTE matches the note and the
+# earlier note it replaced, which said that the checksum "appears here once that version is published", in the
+# letters (letters) of the page as written, of its decoded text and comments, and of each decoded attribute value, so
+# white space, punctuation and a code point of IGNORABLE, such as a soft hyphen, between them do not hide it, nor, in
+# the decoded text, the markup between 2 paragraphs.
+PENDING_NOTE = re.compile(r"appearshere(?:afterthatversionispublishedonceaseparatesiteupdateaddsit|"
+                          r"oncethatversionispublished)", re.I)
+# Unicode's default ignorable code points (Default_Ignorable_Code_Point), which a browser does not show: among them the
+# soft hyphen, the zero width space, joiner and non-joiner, the word joiner, the byte order mark, the Hangul fillers,
+# which Unicode classes as letters, and the variation selectors.
+IGNORABLE = re.compile(r"[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e"
+                       r"\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8\U0001bca0-\U0001bca3"
+                       r"\U0001d173-\U0001d17a\U000e0000-\U000e0fff]")
 PUBLISHED_WORDING = re.compile(r"published\s+checksum", re.I)
 REJECTING_STEP = re.compile(r"\bdo\s+not\s+install\b|\bdon['’]t\s+install\b", re.I)
 HEX64 = re.compile(r"[0-9a-fA-F]{64}")
@@ -1224,21 +1247,28 @@ def download_block(version: str, checksum: str) -> str:
         raise LookupError(f"tools/build-site.py could not render the verify page's download block: {detail}") from error
 
 
+def letters(source: str) -> str:
+    """The letters of ``source`` in order, as PENDING_NOTE reads them: each character that Python counts as a letter
+    (str.isalpha) and that is not in IGNORABLE, with every other character left out."""
+    return "".join(character for character in IGNORABLE.sub("", source) if character.isalpha())
+
+
 def download_block_problems(text: str, block: str, redirects: str) -> list[str]:
-    """The rule of the verify page in either state, one problem for each part ``text`` breaks: it carries
-    ``block``, the download block tools/build-site.py renders for that state (download_block), exactly once and
-    byte for byte, as a start tag that the parsed page opens inside exactly the elements that build() writes
-    around it (BLOCK_ANCESTORS), in a page with 1 html and 1 body start tag; and no other part of the page,
-    comments, scripts and hidden elements included, carries the checksum element's id, the class sum, the
-    not-yet-published note, "published checksum" wording, a 64 digit hexadecimal value (in the text, also in groups
-    split by whitespace, hyphens or colons, HEX_GROUPS), a link to a .sha256 file or to a path that ``redirects``
-    (site/_redirects) sends there, or a step that tells the reader not to install the file. It does not read the
-    meaning of other prose, so a reworded or contradicting step outside the block passes it, nor the stylesheet
-    and script files the page loads. tools/check-release-links.py and tools/check-release-checksum-live.py carry
-    this function, download_block, PageReader, checksum_paths, targets_checksum and the patterns and constants
-    they read verbatim, and tools/test-release-checksum-live.py requires that the 2 copies match. A page whose
-    comments nest too deeply for PageReader, which reads each comment's markup apart, is 1 problem, never an uncaught
-    RecursionError."""
+    """The rule of the verify page in either state, one problem for each part ``text`` breaks: it carries ``block``,
+    the download block tools/build-site.py renders for that state (download_block), exactly once and byte for byte,
+    as a start tag that the parsed page opens inside exactly the elements that build() writes around it
+    (BLOCK_ANCESTORS), in a page with 1 html and 1 body start tag; and no other part of the page, comments, scripts
+    and hidden elements included, carries the checksum element's id, the class sum, the not-yet-published note or the
+    earlier note it replaced (PENDING_NOTE, read in the letters of each part, also of a decoded attribute value such
+    as an aria-label or a title), "published checksum" wording, a 64 digit hexadecimal value (in the text, also in
+    groups split by whitespace, hyphens or colons, HEX_GROUPS), a link to a .sha256 file or to a path that
+    ``redirects`` (site/_redirects) sends there, or a step that tells the reader not to install the file. It does not
+    read the meaning of other prose, so a reworded or contradicting step outside the block passes it, nor the
+    stylesheet and script files the page loads.
+    tools/check-release-links.py and tools/check-release-checksum-live.py carry this function, download_block,
+    PageReader, checksum_paths, targets_checksum and the patterns and constants they read verbatim, and
+    tools/test-release-checksum-live.py requires that the 2 copies match. A page whose comments nest too deeply for
+    PageReader, which reads each comment's markup apart, is 1 problem, never an uncaught RecursionError."""
     found = text.count(block)
     if found != 1:
         return [f"does not carry the download block that tools/build-site.py writes for this state exactly once, "
@@ -1260,7 +1290,7 @@ def download_block_problems(text: str, block: str, redirects: str) -> list[str]:
             problems.append("carries the checksum element's id outside the download block")
         if "sum" in part.classes:
             problems.append("carries the class sum outside the download block")
-        if any(PENDING_NOTE.search(source) for source in sources):
+        if any(PENDING_NOTE.search(letters(source)) for source in (*sources, *part.values)):
             problems.append("carries the not-yet-published note outside the download block")
         if any(PUBLISHED_WORDING.search(source) for source in sources):
             problems.append('says "published checksum" outside the download block')
@@ -1475,7 +1505,8 @@ def check_site_checksum(load_code: int = 0) -> int:
             print(f"  - the verify page shows {site_sum} as the published checksum for version {version}")
             print(f"  - {situation}, so no checksum for {version} is published")
             print(
-                f"\nBefore the tag, the verify page can only say that the checksum is not yet published. Run "
+                f"\nBefore the tag, no checksum is published, so the verify page can only carry the note that the "
+                f"checksum appears after that version is published, once a separate site update adds it. Run "
                 f"tools/set-release-links.py for {version} with the zero placeholder checksum, and flip the site "
                 f"to the published checksum once release {tag} is published; see the release runbook."
             )
@@ -1538,7 +1569,8 @@ def check_site_checksum(load_code: int = 0) -> int:
     elif site_sum != claimed:
         print("Release checksum drift found:")
         if pending is not None:
-            print(f"  - the verify page says the checksum for version {version} is not yet published")
+            print(f"  - the verify page says the checksum for version {version} appears after that version is "
+                  f"published, once a separate site update adds it")
         else:
             print(f"  - the verify page shows {site_sum} for version {version}")
         print(f"  - the published {zip_name} is {claimed}")

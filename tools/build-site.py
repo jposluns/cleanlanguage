@@ -29,7 +29,8 @@ Sources
   from here, and the build refuses to run if it disagrees with the ``Version:``
   line of ``cleanlanguage/skills/cleanlanguage/SKILL.md``. While its checksum
   is the zero placeholder of a version bump, the verify page shows no checksum
-  and says that it appears once that version is published, and to compare the
+  and says that it appears after that version is published, once a separate
+  site update (the post-release checksum flip) adds it, and to compare the
   checksum of the downloaded file with it then (``sum_tokens()``).
   ``verify_download_block()`` renders the verify page's download block alone,
   which ``tools/check-release-links.py`` and
@@ -899,7 +900,7 @@ NEAR_PLACEHOLDER_ZEROS = 56
 # checksum while release.json holds the placeholder, and the start of the sentence that shows the published checksum.
 # D-4 of site-src/pages/disclosure.html quotes both, and tools/test-build-site.py fails if either is missing from that
 # entry.
-CHECKSUM_PENDING_NOTE = "appears here once that version is published"
+CHECKSUM_PENDING_NOTE = "appears here after that version is published, once a separate site update adds it"
 CHECKSUM_PUBLISHED_PHRASE = "The published checksum for version"
 # The verify page's download block in its source: steps 1 to 3, from the step 1 label to the end of the step 3 token
 # (verify_download_block()).
@@ -1008,9 +1009,9 @@ def release_tokens(version: str, tag: str, checksum: str) -> dict:
 def sum_tokens(version: str, checksum: str, sum_url: str) -> dict:
     """The verify page's checksum wording in each state of release.json, which tools/check-release-links.py and
     tools/check-release-checksum-live.py read: the published checksum, its file and the step that compares them;
-    or, while the checksum is the zero placeholder, a note that it appears once the version is published and that
-    tells the reader to compare the checksum of the file with it then, with no value called the published checksum,
-    no link to the checksum file and no step that rejects the download."""
+    or, while the checksum is the zero placeholder, a note that it appears after the version is published, once a
+    separate site update adds it, and that tells the reader to compare the checksum of the file with it then, with
+    no value called the published checksum, no link to the checksum file and no step that rejects the download."""
     if checksum == PLACEHOLDER_CHECKSUM:
         return {
             "release.sum_lead": "",
