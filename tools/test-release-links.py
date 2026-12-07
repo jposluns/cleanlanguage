@@ -935,6 +935,29 @@ class VersionParseTest(unittest.TestCase):
                 self.assertEqual(code, 1, out)
                 self.assertIn(expected, out)
 
+    def test_stale_bare_plugin_zip_name_fails(self):
+        # The plugin zip's name written out bare, as in the install page's hash commands, is held to the release as
+        # the skill zip's is; a name inside a plugin zip link is judged as a link, not again as a bare name.
+        base = "https://github.com/jposluns/cleanlanguage/releases/download/"
+
+        def page(link_version, bare_version):
+            return (f'<a href="{self._valid_url("1.0.14")}">dl</a>\n'
+                    f'<a href="{base}v{link_version}/cleanlanguage-plugin-{link_version}.zip">plugin</a>\n'
+                    f"<p>Run <code>sha256sum cleanlanguage-plugin-{bare_version}.zip</code></p>\n")
+
+        self._write_consistent_site(page("1.0.14", "1.0.14"))
+        code, out = self._run_gate()
+        self.assertEqual(code, 0, out)
+        self._write_consistent_site(page("1.0.14", "1.0.13"))
+        code, out = self._run_gate()
+        self.assertEqual(code, 1, out)
+        self.assertIn("site/install.html names the file cleanlanguage-plugin-1.0.13.zip, but SKILL.md says 1.0.14", out)
+        self._write_consistent_site(page("1.0.13", "1.0.14"))
+        code, out = self._run_gate()
+        self.assertEqual(code, 1, out)
+        self.assertIn("site/install.html links the plugin zip at version 1.0.13", out)
+        self.assertNotIn("names the file", out)
+
 
 def exclude_draft_home(root: Path) -> None:
     """Exclude the draft's home page from the sitemap under ``root``, as the draft branch does: tools/build-site.py

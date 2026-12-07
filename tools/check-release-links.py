@@ -34,7 +34,8 @@ What it verifies
    2 well-formed lines naming 1 version below the SKILL.md version (the
    pre-tag window), since check 9
    holds that line to the version the file names; in every other state, and
-   for every other file, the scan is as above.
+   for every other file, the scan is as above. The plugin zip's name
+   (``cleanlanguage-plugin-<version>.zip``) is held to it on every HTML page.
 7. ``site-src/release.json``, the 1 source of every version string the
    generated pages show, names the same version, the tag ``v<version>``, and a
    well-formed checksum that is the zero placeholder or not close to it: a
@@ -253,6 +254,7 @@ RELEASE_URL = re.compile(
     r"(?P<tag>[^/\"\s]+)/cleanlanguage-(?P<version>[0-9][0-9.]*)\.zip(?:\.sha256)?"
 )
 ZIP_NAME = re.compile(r"cleanlanguage-(?P<version>[0-9][0-9.]*)\.zip")
+PLUGIN_ZIP_NAME = re.compile(r"cleanlanguage-plugin-(?P<version>[0-9][0-9.]*)\.zip")
 # The GitHub plugin zip (and its .sha256) and SHA256SUMS links, which the install page carries: RELEASE_URL never
 # matches them, so they are checked on their own. SHA256SUMS names no version, so its tag is held to the release.
 PLUGIN_RELEASE_URL = re.compile(
@@ -486,6 +488,7 @@ def main() -> int:
             if tag != f"v{version}":
                 problems.append(f"{relative} uses tag {tag} for version {version}")
         for hit in PLUGIN_RELEASE_URL.finditer(text):
+            url_spans.append(hit.span())
             tag = hit.group("tag")
             if hit.group("sums") is not None:
                 if tag != f"v{expected}":
@@ -506,6 +509,15 @@ def main() -> int:
                     f"{relative} names the file cleanlanguage-{name.group('version')}.zip, "
                     f"but SKILL.md says {expected}"
                 )
+        # The plugin zip's bare name, on a page only: site/downloads/SHA256SUMS, site/_redirects and site/_headers
+        # name the hosted plugin zip, which in the pre-tag window is the previous release's, and check 9 and
+        # tools/check-headers.py hold them to it.
+        for name in PLUGIN_ZIP_NAME.finditer(text) if path.suffix == ".html" else ():
+            if any(start <= name.start() and name.end() <= end for start, end in url_spans):
+                continue
+            if name.group("version") != expected:
+                problems.append(f"{relative} names the file cleanlanguage-plugin-{name.group('version')}.zip, "
+                                f"but SKILL.md says {expected}")
 
     if not found:
         die(f"no release-asset URLs found under {SITE_ROOT.relative_to(REPO_ROOT)}")
