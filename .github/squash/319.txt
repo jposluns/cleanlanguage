@@ -1,0 +1,424 @@
+Generate the email check's disclosure from its case tables (#319)
+
+Move the case data of tools/test-no-worker-identifiers.py into
+module-level tables: the 4 caught parts, the 24 examples of a spelling
+that passes, the 3 residual text forms, the 9 compressions and
+encodings, the 7 places that are not read, and the 4 accepted false
+failures. Each case that runs a table runs 1 subtest for each row,
+named with the words of the row, or with their digest where the words
+give a candidate or are not printable ASCII. Each row of the last 2
+tables names the cases that pin it, and each accepted false failure is
+built from clauses that carry a kind and the texts that show it.
+
+render() builds 1 section from those tables, between a start marker
+and an end marker that both name the suite. The module docstring and
+a new page, docs/no-worker-identifiers.md, each hold it byte for byte,
+in place of 2 copies kept by hand whose wording had drifted. The
+section prints only DENIED and residual tables, as their labels give
+them, and names the case or cases that pin each row. The residual
+paragraphs sit inside the markers, and each fixed sentence of them
+that states a verdict is a claim whose kind the scan is run to
+observe. SECTION_SHA256 pins the sha256 of render(), so a change of
+what the binding section states is a change of that pin.
+
+Every Claude Code session loads
+.claude/rules/external/no-worker-identifiers.md at its start, and a
+maintainer rule kept outside this repository sets a target for the
+total of such files, so the rule no longer holds a copy. The rule
+keeps its text on main byte for byte, apart from main's lines 75 to
+143, the spellings that the scan catches, the residual and the
+accepted false failures. Those lines become 1 sentence: the generated
+section of the page states them and is part of the rule. The rule
+shrinks from 11,579 to 6,141 characters.
+
+Add the GeneratedSection cases:
+- each mirror holds the generated section, read as bytes and, for the
+  docstring, as Python loads it; a red run prints no text of a mirror;
+- each table has a label; each row of a table that a case runs is a
+  subtest of that case, in order, holds 1 or more texts, and passes,
+  and its subtest reads each of its texts; each encoding gives its
+  input back through the decoder that its name names and no other;
+  each case that a row names exists; each part of each place that is
+  not read is a key of its row; and the cases whose name says that a
+  place is not read are exactly those that the rows name;
+- each label gives DENIED or ALLOWED, and the label kind of each
+  table that a case runs is what the scan gives for each text of each
+  row;
+- each row of the caught parts, the passing spellings and the
+  residual forms, and each clause of the accepted false failures, is
+  bound by its words to a check of what its texts do;
+- a description changed while its fixture stays fails that check, or,
+  for a place that is not read, the place case;
+- a caught part or a passing example removed with its key, a
+  paragraph removed from the section, a sentence added to it, and the
+  pointer indented into a code block each fail the rule case; a shown
+  text removed from its clause, and an example published but not
+  shown, fail the parity case; a branches or a types setting on the
+  pull request trigger, a condition on the job, its if key bare or
+  quoted, and the run line of the checker held only as text in a
+  here-document of its step fail the link case; the page section put
+  inside a fence fails the page case; and a passing-spelling case that
+  reads every text of each row but checks the result for its first
+  text only, or checks each other text only by unpacking its result,
+  which raises an error and no assertion failure, fails the recorder
+  case;
+- each part of each place that is not read is what a case of its row
+  observes, in its fixture or in what its scan read;
+- each case that a row of accepted false failures names reads a text
+  of the row with its kind, and 1 that no other case reads, and fails
+  with an assertion failure, and with no error, when any 1 text of its
+  row that it reads gives, alone, the opposite result; each case that
+  a place that is not read names fails in the same way when the scan
+  of its row reports a failure in place of none; each example
+  that a clause publishes is a text that it shows, that a text of the
+  clause holds whole, and that a case of its row reads whole, never
+  only inside a longer tag such as v2.0.0-rc.abc;
+- a case of that row replaced by 1 that reads v2.0.0-rc.abc in place
+  of v2.0.0-rc.ab fails the parity case, and so does a case of the
+  1st or the 2nd row with its assertions removed, a case of the 1st
+  row that takes the first hit of its read and discards it, and so
+  meets an inverted read with an error and no assertion failure, a
+  case of the version tag row that keeps its read of v2.0.0-rc.ab but
+  does not check it, or 1 that runs as it is and meets the inverted
+  read of v2.0.0-rc.ab with an assertion failure and an error
+  together; the case of the untracked file with its checks of
+  the scan removed, or with an error raised when its scan reports a
+  failure, fails the place case;
+- each verdict of the section is a claim, a clause or a row whose
+  kind the scan gives, and the fixed text left holds no verdict; the
+  drift claim names both forms of what the drift case prints;
+- the section names every row as a whole item, prints only DENIED or
+  residual tables, and is ASCII, with no line over 100 characters and
+  no candidate;
+- the section says where each place of a local run lies;
+- a section needs exactly 1 start marker before exactly 1 end marker;
+- --write checks every mirror before it writes any, writes neither
+  while a mirror is a symbolic link, which it names, and a write of
+  the suite source that stops with ENOSPC is named as write failed,
+  the file is unchanged, and leaves the suite source as it was and no
+  new file beside it, while the page is still written and keeps its
+  permission bits;
+- --write writes no mirror while the folder of a mirror is read-only,
+  and names that mirror with its folder is not writable;
+- a red run of the drift, rule, decision and section cases, as
+  unittest formats it in process, holds no text of its input, the
+  drift case failing through mirror_report() on stale sections that
+  hold a sentinel; and every case of the class but 7 named ones is
+  run on a row, a clause, a claim, a kind or a table name that holds
+  an address, raises no error, and prints the address in no output,
+  subtest names included; nor does an address in the pointer
+  paragraph of the workflow or in a mirror that a broken write leaves
+  reach such output;
+- the rule is its text on main but for that 1 sentence, kept as 1
+  paragraph, holds neither marker and stays within 11,579 characters,
+  and the section has the sha256 that SECTION_SHA256 pins;
+- each clause of the rule or the section that holds the words
+  maintainer decision is 1 of the 2 that main names;
+- the page says that its section is part of the rule, and no line
+  before its start marker starts a fence or an HTML block of any kind,
+  closed or not, inside a block quote or a list item or not;
+- the workflow comment holds the pointer 1 time, as a paragraph of
+  its own, and no listed word of a restatement;
+- the link check workflow runs on a change to the page or the rule:
+  the filters of on.pull_request and on.push are read in order with
+  their exclusions, past blank and comment lines, and any other form
+  fails the case; the 2 triggers hold no setting but those filters
+  and the push branch main, no line holds an if key, bare or quoted,
+  and exactly 1 step has the run value python3 -I
+  tools/check-links.py, read from the run key of each step, so that
+  line held as text in a here-document does not count;
+- --check runs every case of the class, the drift case included, and
+  names a case that is skipped, in whole or in a subtest, or marked as
+  an expected failure, whatever its outcome.
+
+The new reverse check found that test_a_submodule_is_not_read pins a
+place that is not read with no row; it now pins a row of its own, the
+object that a submodule entry names, observed on an entry whose object
+the repository does not hold, beside the row of the content of a
+submodule, which test_the_content_of_a_submodule_is_not_read pins.
+
+Redact where the suite composes failure text from repository data,
+and state an exact residual for the output that it does not compose.
+Earlier rounds of this pull request gave unittest.main() a runner of
+the suite's own that held file descriptors 1 and 2 for the whole run,
+and listed in the binding section every route that bypassed that
+hold. After the targeted review round, a premise review found that
+list to be a completeness claim over a set that the suite cannot
+enumerate, and the output design changed to the one below.
+
+After the wide review round, the design follows advice sought under
+the convergence policy, on which 3 orchestrators agreed: 1 emit
+function, a source-level check, an end-to-end witness, and a residual
+of 2 sentences. The 2nd wide review round tightened each of these.
+After the 3rd, a 2nd premise review found that no static check of the
+source can prove that nothing but emit() writes to standard output or
+standard error, and this change adopts its design: the source-level
+check is a best-effort tripwire over a closed list of forms with a
+stated residual, and the end-to-end witness carries the guarantee on
+the paths that its planted cases exercise. After the 4th, that witness
+requires the whole standard error of its run to be an exact
+transcript, and composed() reads exactly the fields that the
+constructors of Digest give. After the 5th, a Digest and a Line cannot
+be changed once they are made, and emit() and the report helpers take
+a field only when its text is what its constructor gives for what the
+field was made from. After the 6th, the checks that a named case
+checks what it reads take only an assertion failure as evidence,
+never an error. After the 7th, the generated section states exactly
+which type of the error a failure of git names, --check reads each
+outcome that a run records, and each scan makes the text of a path 1
+time.
+
+The suite runs through stock unittest.main() again, after the --check
+and --write modes. Every failure line that it composes passes through
+1 function, emit(), which takes only a member of Category, a fixed
+enumeration of 29 line templates, and fields of the digest type
+Digest, which only its constructors make: a digest, a number, the
+category of an error, a mirror or a case named by the suite, or a path
+as path_label() names it, each of the kind that FIELD_KINDS names for
+its place. A Digest holds what its constructor read, its text and its
+kind, and raises AttributeError for an assignment to or a deletion of
+any attribute; emit() calls remade() again on what each field holds
+and composes the line from the texts that it gives, so a field whose
+text was set by hand to other text is refused. emit() raises TypeError
+for a plain string and for a field of another kind, returns a Line
+that holds its category and fields, which only emit() can make and
+which cannot be changed, and with show set prints the line. scan(),
+drift(), docstring_drift(), write_sections(), failing_cases(),
+tree_report() and mirror_report() compose through it, with the same
+text as before but for 1 case, stated below, and the 2 report helpers
+take only lines that emit() composed and that still hold what it
+composed. No case hands unittest repository text as a compared value,
+a message or a subtest parameter. Outside PlantedFailure, each
+assertion message is fixed words or a line of emit(): each assertion
+that compares a value is assertTrue(), the path cache case also uses
+assertRaises() with no message, and the tree and drift cases fail with
+a report of tree_report() or mirror_report(). In PlantedFailure, the
+planted scan and drift cases fail with such a report, the planted
+comparison compares 2 digests with assertEqual(), and the planted
+subtest fails with fixed words.
+Every subtest is named through named_subtest(), which names a text as
+label() gives it. label() encodes with surrogatepass, so a text that
+holds a lone surrogate is named by its digest and raises no error.
+What each assertion of main checks is unchanged.
+
+An OSError whose errno the errno module does not name, raised by
+either reader of git, git ls-files or git cat-file, is named by the
+name of its own type, as on main, such as ReaderError for a subclass
+of ConnectionError of that name that another module defines. The 1
+case: a type whose name is no ASCII identifier, such as 1 set by
+assignment, which can hold an address, or 1 with a letter outside
+ASCII, is named by the first type of its method resolution order
+that OS_ERRORS, OSError and its 15 subclasses in builtins, holds, so
+that no failure line copies such a name. The rule keeps
+main's words, the errno name or type of the error, and the generated
+section, which is part of the rule, states the same, so the binding
+text and the code agree and keep main's meaning. A case of each
+reader pins it with 3 subclasses of ConnectionError: 1 named
+ReaderError, 1 named TimeoutError, a name that is not in its method
+resolution order, each named by its own name, and 1 whose name holds
+an address, named ConnectionError.
+
+The generated section replaces its route paragraphs with a residual in
+fixed order, in short sentences. The 1st part says what the suite
+does: it writes each failure message as fixed words or composes it
+through emit() from a fixed category and fields of 1 digest type, each
+a digest or the word none, a number such as a count, a line number, an
+exit code of Git or the position of an allowlist entry, the category
+of an error, a mirror or a case, or a path that the scan passed,
+escaped when the field is made; and it names each subtest by
+parameters that are each a number, None, or a text, written as it is
+when it is printable ASCII and gives no candidate and otherwise as its
+digest. The 2nd part names the class it does not cover: output that
+the suite does not compose is not filtered; it includes a traceback,
+which holds the absolute path of the suite in the checkout, the lines
+of source that it names and the message of its exception, which can
+hold the path of a temporary folder, the values that unittest prints
+for a comparison, and a message of the interpreter, the framework or a
+tool; and it can hold any text that the run reads or that its
+environment gives it, so a checkout path or a temporary folder path
+that holds an address reaches the CI log, as main's rule said. The
+sentence on a
+label that leaked into the history of an older pull request stays as
+a paragraph of its own. The sentence on compressed or encoded content
+keeps main's qualifier, unless that content holds the address as it
+is.
+
+3 new cases guard emit(), and each fails when its change is undone:
+- emit() composes the line of its template and raises TypeError for a
+  plain string in place of a field or of the category, for a
+  template's text, a subclass of str, an int, a field of another kind,
+  a wrong number of fields, a Digest made other than through its
+  constructors, a Line made other than by emit(), and Digest.path()
+  given an empty path or hits of the name that hits_in() does not
+  give; each report helper refuses a plain string, a forged Line and a
+  Line whose fields were changed; for a field of each kind, an
+  assignment or a deletion raises AttributeError, as an assignment to
+  a Line does, and emit() and each report helper refuse the field once
+  its text, or what it was made from, is set by hand through
+  object.__setattr__(); composed() reads a fixed field only as a name
+  that Digest.fixed() takes; and composed() reads each line that
+  emit() composes from the constructors and no field that they cannot
+  give: no path whose name holds a hit, no escape that
+  printable_path() does not write, no number that str() does not
+  write, such as -0, 01 or a number with more digits than the limit of
+  Python lets str() write, and no error name outside the closed set
+  that error_category() gives;
+- scan() and tree_report() each make the text of a path 1 time in a
+  call, in path_texts_reused(), not 1 time for each line, and inside
+  it emit() and tree_report() still refuse a path field whose text was
+  set by hand; in a scratch probe, 10,000 hits under 1 path of 1,408
+  characters took 0.366 seconds in both together, against 4.094
+  before;
+- the suite's source is parsed, each name resolved through the imports
+  of the scope of its use and builtins, global and nonlocal followed,
+  so an alias and a name imported from a module give their full name;
+  the source holds no place, in the forms that the check reads,
+  through which it could write to standard output or standard error
+  other than emit(), a call of subprocess that captures both streams
+  through capture_output=True or through subprocess.PIPE,
+  subprocess.DEVNULL or subprocess.STDOUT written so at the call, an
+  alias of such a call bound and called in 1 function whose every call
+  through it captures, a text runner given a stream other than None,
+  sys.modules[__name__], or the body of the main block, whose test
+  must be exactly __name__ == "__main__"; and each failure message is
+  a string literal or a call of emit() or of a report helper. Each of
+  79 forms of such a place, such as write() after from os import
+  write, traceback.print_exc(), subprocess.run(['true'], stdout=1,
+  stderr=2), a capture target imported from subprocess by name,
+  setattr(subprocess, 'PIPE', 1), object.__setattr__(subprocess,
+  'PIPE', 1), subprocess.__setattr__('PIPE', 1),
+  sys.__dict__['stderr'], from sys import __dict__, import
+  unittest.runner, os.eventfd_write(2, 1), os.login_tty(3),
+  sys._getframe(0), sys.remote_exec(), an alias
+  bound under global and gzip.open('/dev/stderr', 'wt'), added to the
+  source fails
+  the check on its own line, and an alias imported in 1 function is
+  resolved there and nowhere else. A write in a form
+  outside that list is residual, as the paragraph on that residual
+  below states.
+
+4 cases prove the guarantee, each with a random token made for each
+run, and each fails when its change is undone:
+- the red tree case, kept from main and extended: an address in the
+  content of a file and in a path name, a path name with a line feed
+  and an escape byte, a path name with a bidirectional override, a
+  missing blob, a stale allowlist entry, and a git ls-files that
+  fails at a root inside a folder whose name is the address; every
+  failure is a whole line that composed() reads as a line of 1 of the
+  13 categories of scan(), and neither the token nor a raw control
+  character is printed;
+- 1 run of PlantedFailure, now 4 cases, in a child process as CI runs
+  the suite, both streams read in full as the bytes that it wrote: it
+  exits 1, no output holds the token, its standard output is empty,
+  and its standard error is exactly the transcript that
+  planted_transcript() gives, split at each line feed with no
+  character removed: the progress line, the separators, the header,
+  the traceback line, the frame line, the source line and the caret
+  line of each record, the line that counts the cases with its time,
+  the empty lines and the summary, each in the shape that the
+  transcript states, and the lines that each planted case composes,
+  each matched character for character: the scan and drift lines, the
+  assertEqual() lines of the 2 compared digests with its fixed words,
+  and the fixed words of the subtest, named by digest in its header;
+  each line of it in the format of emit() is a line that composed()
+  reads, and those lines hold the digest of the planted address; so a
+  planted comparison removed or replaced fails it, and so does a line
+  that emit() adds to a record or prints, such as a template line with
+  an empty place or a line of 70 hyphens that would end a record, an
+  extra record, an escape sequence and a carriage return;
+- the mirror case above, read through a plain unittest.TestResult;
+- a table row whose words hold an address names its failed subtest
+  by digest, and label() names a lone surrogate by digest.
+
+Removed with the capture: RedactingRunner, RedactedResult, the hold of
+descriptors 1 and 2 and its held-output line, the escaped-run line,
+Failed, verify(), the literal and producer plumbing behind
+record_lines(), OUTPUT_KINDS, OUTPUT_ROUTES and the route case, and 16
+of the 20 planted routes. The suite went from 5,186 lines to 4,402,
+had 4,713 with emit() and its 2 cases, had 5,265 after the 2nd wide
+review round, had 5,490 after the 3rd, had 5,896 after the 4th, had
+6,109 after the 5th, had 6,234 after the 6th, had 6,452 after the
+7th, and has 6,482 after the 8th. The earlier design
+also kept a stray print or
+a chatty child process out of the log, and gave the sha256 of what a
+failed case wrote; the source-level check now covers a stray print,
+and the rest is part of the residual.
+
+The residual of the source-level check, in the module docstring: the
+check names each use, resolved through the imports of the suite and
+through builtins within the scope of the use, of a name of the writer
+set outside the exemptions that the check lists, each import of a
+module that the set does not name by its full name, a star or a
+relative import, a call of the bare name getattr on a module,
+sys.modules, __builtins__, an unresolved read of a call of the bare
+name globals, a capture target of subprocess rebound by an assignment,
+a deletion, a call of the bare name setattr or delattr, or a call of an
+attribute __setattr__ or __delattr__, the __dict__, __setattr__, or
+__delattr__ of a module, as an attribute or as a name imported from
+it, and a buffered TestResult, so a write added to the suite in any of
+the listed forms
+fails it, and the check parses the suite and runs none of what it
+reads. A write in a form outside that list, such as a module reached
+as an attribute of another module, a writer carried as a value in a
+variable, a container, or a parameter, getattr(), globals(),
+setattr(), or delattr() reached by another name, such as
+builtins.getattr or an alias, a writer named in the body of a class or
+of the module before a later binding of its name, a name that a later
+Python adds to a listed module, or a field forged with
+object.__new__() whose slots hold text that its constructor gives, is
+not found by it, and it is caught only where the planted child run
+reads it on a real stream of a path that its cases exercise, while
+output that the suite does not compose stays unfiltered, as the
+generated section says.
+
+The residual of the end-to-end witness, in the module docstring: the
+transcript allows the progress line, 1 F for each planted case; for
+each record, a line of 70 equal signs, the header FAIL: with the name
+and the class of the case and, for the subtest case, its parameter as
+a digest, a line of 70 hyphens, the line Traceback (most recent call
+last):, 1 frame line that names the absolute path of the suite, the
+line of the failing statement and the case, the source line of that
+statement, a caret line of tildes and carets, which may be absent,
+and the empty line after the message; then a line of 70 hyphens, the
+line that counts the cases, of which only the time is matched by a
+pattern, as digits, an empty line, and the summary. Each is matched
+whole and in its place, as the stock runner of Python 3.14 writes it,
+and every other line is a line of a message that a planted case
+composes, compared character for character. The witness sees only the
+paths that its 4 planted cases exercise.
+
+Run each table-driven case again 1 time for each distinct text of
+its rows, with candidates() giving the wrong result for that text
+alone, and require the subtest of each row that holds the text to
+fail with an assertion failure, every other subtest to pass, and the
+run to raise no error, so a subtest that checks the result for only
+some of its texts, or that meets a wrong result with an error, fails
+the recorder case and --check.
+
+Retire the case that parsed the 2 lists out of the docstring
+(test_this_docstring_states_each_caught_spelling_and_example): the
+drift case replaces it with byte equality against render(), extends it
+to the page, and keeps its assertion that every other spelling of an
+address passes.
+
+Replace the 16-line restatement of the suite in the header comment of
+.github/workflows/orchestration-registry.yml with a pointer of 2
+sentences, which names the docstring, the rule and the generated
+section of the page. Add docs/**/*.md to both path filters of
+.github/workflows/link-check.yml. Add this message as
+.github/squash/319.txt.
+
+Add 2 developer modes, --check and --write, which CI does not run:
+--check also names each GeneratedSection case whose outcome is not a
+clean pass, a skipped case and a case marked as an expected failure
+among them, and --write checks both mirrors before it writes either,
+their access and that of their folders through os.access() alone,
+which makes no file and renames none, refuses a mirror that is a
+symbolic link and names it, then writes them
+1 after the other, each to a new file in its folder that is renamed
+over it. So an OSError in a write leaves that mirror as it was, and a
+failed write cannot leave the suite source that --write needs empty
+or truncated. The mirror is named with write failed, the file is
+unchanged, and the error does not stop a later write that a mirror
+needs, as the generated section states. The suite keeps its run line, so
+tools/run_all_checks.sh and its pinned sha256 do not change.
