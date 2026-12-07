@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # The offline site gates of cleanlanguage.ai, run in this repository by
-# tools/run_all_checks.sh before every merge and by
+# tools/run_all_checks.sh, which is to pass before every merge (a procedural
+# step that no check in this tree enforces, CLAUDE.md), and by
 # .github/workflows/pages-build.yml, whose run is not a merge condition. This
 # script was the Cloudflare Pages build command while this repository was the
 # Pages source. Pages now builds the site from the cleanlanguage_site

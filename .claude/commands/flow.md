@@ -325,7 +325,8 @@ read through `tools/ci-status.sh <sha>` (it reads the check-runs API; never rely
 AND only when no unresolved review thread requests changes. The battery is a procedural step: the
 orchestrator runs it and records its result before the merge, and no check in this tree enforces it, so
 neither GitHub nor `tools/ci-status.sh` can tell whether it ran or on which revision. That is a named
-residual, kept by the maintainer's decision of 2026-12-07 to keep the gates local, not in GitHub
+residual, kept by the maintainer's decision of 2026-12-07 that the merge condition for the gates is a
+local run of them, not their GitHub run
 (CLAUDE.md); add no GitHub check for it. Never a bypass flag. Generated artefacts (sitemap, portable
 text) are regenerated, never hand-edited. Commit identity is the maintainer's, with no AI
 author/co-author/session trailer.

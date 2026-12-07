@@ -550,12 +550,13 @@ What it verifies
     These residuals are accepted: a Pages project whose root
     directory, a dashboard setting, is not the repository root reads
     ``functions`` and a Wrangler configuration from that directory, which the
-    gate does not read; the build image reads other files at the repository
+    gate does not read; while this repository was the Pages source
+    (``site/README.md``), the build image read other files at the repository
     root before the build command, which this check does not refuse:
-    ``.python-version``, which is committed and chose its Python while this
-    repository was the Pages source (``site/README.md``), and any other file
-    by which it chooses a tool's version or installs dependencies, beyond
-    those refused above (which files those are is not verified here); nor does
+    ``.python-version``, which is committed and chose its Python then, and any
+    other file by which it chose a tool's version or installed dependencies,
+    beyond those refused above (which files those are is not verified
+    here); nor does
     it read a zone feature that can change the HTML in transit (Email Address
     Obfuscation, Rocket Loader or the automatic Web Analytics script, say), or
     whether Pages serves a file other than the 6 pages at an install page URL

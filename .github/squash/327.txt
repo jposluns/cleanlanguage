@@ -20,11 +20,12 @@ jobs, and its message for a missing check no longer says that the check
 runs on every pull request and push.
 
 By the maintainer's decision of 2026-12-07, recorded in the maintainer
-decision record, the 6 offline site gates run locally, not in GitHub:
-the Pages build command of cleanlanguage_site is none, and
-tools/run_all_checks.sh, which runs bash tools/pages-build.sh, is to
-pass before every merge. CLAUDE.md and the flow merge rule name that
-local battery as a merge condition. The GitHub Actions run of the gates
+decision record, the Pages build command of cleanlanguage_site is none,
+and the merge condition for the 6 offline site gates is a local run of
+them, not their GitHub run: tools/run_all_checks.sh, which runs bash
+tools/pages-build.sh, is to pass before every merge. CLAUDE.md and the
+flow merge rule name that local battery as a merge condition. The GitHub
+Actions run of the gates
 (pages-build.yml) is not a merge condition, and ci-status does not
 insist on it; gate coverage before merge rests on the local battery.
 That run is a procedural step that the orchestrator carries out and

@@ -15,8 +15,9 @@ name: Pages build
 # tools/ci-status.sh does not insist on it, though tools/ci-status.sh still
 # reads a run of it that GitHub reports, so a failed run turns a reading red
 # and an unfinished one keeps it pending. By the maintainer's decision of
-# 2026-12-07, recorded in the maintainer decision record, the gates run
-# locally, not in GitHub: tools/run_all_checks.sh, which runs bash
+# 2026-12-07, recorded in the maintainer decision record, the merge
+# condition for the gates is a local run of them, not their GitHub run:
+# tools/run_all_checks.sh, which runs bash
 # tools/pages-build.sh, is to pass before every merge, so gate coverage before
 # merge rests on that local battery, and the Pages build command of
 # cleanlanguage_site is none. That run is a procedural step that the
