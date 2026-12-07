@@ -3129,6 +3129,9 @@ ROBOTS_META_NAME = re.compile(r"robots|[a-z0-9]*(?:bot|spider)(?:-[a-z0-9-]+)?|y
 # The elements that start foreign content (SVG and MathML). Inside them a template start tag makes a foreign element
 # that an HTML parser honours a self-closing slash on and does not make inert.
 FOREIGN_ROOTS = {"svg", "math"}
+# The SVG and MathML elements that can switch their content back to HTML (integration points), by tag name only and
+# in either namespace, so the set errs towards treating an element as one.
+INTEGRATION_POINTS = {"foreignobject", "desc", "title", "mi", "mo", "mn", "ms", "mtext", "annotation-xml"}
 
 
 class RobotsMetaScan(HTMLParser):
@@ -3136,23 +3139,36 @@ class RobotsMetaScan(HTMLParser):
     self-closing tag) whose ``name`` attribute, in any letter case, with any quoting and in any attribute order, is a
     ROBOTS_META_NAME. Text inside a comment is not a tag, and a ``meta`` inside an inert ``template`` (until its end
     tag, as tools/web_metadata.py reads active metadata) is not active, so neither is read. A ``template`` start tag
-    with a self-closing slash still opens an inert template, as an HTML parser ignores that slash; inside ``svg`` or
-    ``math`` (foreign content, until the end tag of the element that opened it) a ``template`` start tag opens
-    nothing inert, so a ``<svg><template/></svg>`` does not hide the metas after it. Any ``template`` end tag closes
-    one open inert template, the reading that fails closed."""
+    with a self-closing slash still opens an inert template, as an HTML parser ignores that slash.
+
+    Whether a ``template`` inside ``svg`` or ``math`` is inert depends on how an HTML parser builds the tree of
+    foreign content and its integration points (such as ``foreignObject``), which this scan does not model. So a
+    ``template`` start tag met while an ``svg`` or ``math`` is open, inside an inert template or not, opens nothing
+    inert and is counted in ``unread``, and the main guard refuses the page. An ``svg`` or ``math`` opens at its start
+    tag without a self-closing slash, anywhere in the page, and closes only at its end tag while it is the innermost
+    open one and no integration point has opened inside it; an integration point never closes. Any other reading
+    keeps it open, which can only refuse more pages. A ``template`` end tag closes one open inert template."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.names: list[str] = []
         self.templates = 0
+        self.unread = 0
+        # The open svg and math elements, innermost last; an empty string marks an integration point inside them.
         self.foreign: list[str] = []
 
     def _start(self, tag: str, attrs: list[tuple[str, str | None]], closed: bool) -> None:
-        if tag in FOREIGN_ROOTS and not self.templates and not closed:
+        if tag in FOREIGN_ROOTS and not closed:
             self.foreign.append(tag)
             return
-        if tag == "template" and not self.foreign:
-            self.templates += 1
+        if tag in INTEGRATION_POINTS and self.foreign and not closed:
+            self.foreign.append("")
+            return
+        if tag == "template":
+            if self.foreign:
+                self.unread += 1
+            else:
+                self.templates += 1
             return
         if tag != "meta" or self.templates:
             return
@@ -3168,19 +3184,18 @@ class RobotsMetaScan(HTMLParser):
         self._start(tag, attrs, closed=True)
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in FOREIGN_ROOTS and tag in self.foreign:
-            while self.foreign.pop() != tag:
-                pass
+        if tag in FOREIGN_ROOTS and self.foreign and self.foreign[-1] == tag:
+            self.foreign.pop()
         elif tag == "template" and self.templates:
             self.templates -= 1
 
 
-def robots_meta_names(text: str) -> list[str]:
-    """The lower-cased ``name`` values of the robots metas in ``text`` (RobotsMetaScan)."""
+def robots_meta_scan(text: str) -> RobotsMetaScan:
+    """``text`` read by a RobotsMetaScan to its end."""
     scan = RobotsMetaScan()
     scan.feed(text)
     scan.close()
-    return scan.names
+    return scan
 
 
 def all_paths_robots_lines(text: str) -> list[int]:
@@ -3207,7 +3222,8 @@ def main_guard_problems(root: Path) -> list[str]:
     """The main merge guard: what a pull request into main must not carry from the draft branch. A ``"preview"``
     member of site-src/site.json that is true or not a boolean, any site/ entry named ``draft`` in any letter case, an
     ``X-Robots-Tag`` line in a site/_headers rule that covers every path (all_paths_robots_lines), or a robots meta
-    (RobotsMetaScan) on a committed page that site.json does not mark ``noindex``."""
+    (RobotsMetaScan) on a committed page that site.json does not mark ``noindex``, or a ``template`` start tag inside
+    ``svg`` or ``math`` on such a page (RobotsMetaScan ``unread``)."""
     config = read_json(root, SRC / "site.json")
     problems = []
     if "preview" in config and not isinstance(config["preview"], bool):
@@ -3227,10 +3243,13 @@ def main_guard_problems(root: Path) -> list[str]:
     }
     for name in existing_files(site):
         if name.endswith(".html") and name not in noindex:
-            names = robots_meta_names((site / name).read_text(encoding="utf-8"))
-            if names:
-                problems.append(f"site/{name} carries a robots meta ({', '.join(names)}), but site-src/site.json "
+            scan = robots_meta_scan((site / name).read_text(encoding="utf-8"))
+            if scan.names:
+                problems.append(f"site/{name} carries a robots meta ({', '.join(scan.names)}), but site-src/site.json "
                                 "does not mark it noindex")
+            if scan.unread:
+                problems.append(f"site/{name} has a template start tag inside svg or math, so the guard cannot tell "
+                                "whether the robots metas after it are active")
     return problems
 
 

@@ -963,8 +963,10 @@ run_case "Draft guard failing beside the other 5 green -> red" \
 # headed to main (--base main, the default) needs it; a commit headed to the
 # draft branch (--base draft), whose content Draft guard is meant to refuse and
 # where it never runs, is read on the other 5 alone. Without the base handling,
-# the first draft case reads pending (exit 2) and fails; were draft the default,
-# the default and --base main cases would read green and fail.
+# the first draft case reads pending (exit 2) and fails. The cases with no
+# --base option pin the default: were draft the default, those that leave Draft
+# guard out would read green and fail. The --base main cases pin only the
+# explicit option and pass whatever the default is.
 run_case "--base draft: the other 5 green without Draft guard -> green" \
   "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 0 --base draft
 run_case "--base main: the other 5 green without Draft guard -> not green" \
@@ -2127,7 +2129,9 @@ on = tree.get("on")
 # default activities and edited (a retarget onto main) on pull requests into main.
 # Those types include every activity that runs a bare pull_request trigger, so no
 # head pushed to a pull request into main goes without the check; a pull request
-# into another branch gets no run, so its head never reads green, a safe failure.
+# into another branch gets no run, so its head never reads green with the default
+# --base main, a safe failure; a pull request into draft is read with --base
+# draft, which does not insist on Draft guard.
 DRAFT_GUARD_PULL_REQUEST = {"types": ["edited", "opened", "reopened", "synchronize"], "branches": ["main"]}
 if not isinstance(on, dict) or set(on) != {"pull_request", "push"}:
     found.append("on-block")

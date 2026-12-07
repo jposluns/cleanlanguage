@@ -4821,6 +4821,20 @@ GUARD_REFUSALS = (
     ("a robots meta after a self-closing template in math",
      lambda root: guard_home(root, '<math><template /></math><meta name="robots" content="noindex">'),
      "carries a robots meta"),
+    ("a robots meta after a self-closing template in svg inside a template",
+     lambda root: guard_home(root, '<template><svg><template/></svg></template><meta name="robots" content="noindex">'),
+     "carries a robots meta"),
+    ("a robots meta after a template in math inside a template",
+     lambda root: guard_home(root, '<template><math><template></math></template><meta name="robots" content="noindex">'),
+     "carries a robots meta"),
+    ("a template inside svg inside a template",
+     lambda root: guard_home(root, '<template><svg><template/></svg></template>'), "template start tag inside svg"),
+    ("a template in svg after an svg end tag inside foreignObject",
+     lambda root: guard_home(root, '<svg><foreignObject><div></svg></div></foreignObject><template></svg>'
+                                   '<meta name="robots" content="noindex">'), "template start tag inside svg"),
+    ("a template inside foreignObject",
+     lambda root: guard_home(root, '<svg><foreignObject><template><meta name="robots" content="noindex">'
+                                   '</template></foreignObject></svg>'), "template start tag inside svg"),
 )
 
 # Changes the main guard must let through: each leaves the copy as main may carry it.

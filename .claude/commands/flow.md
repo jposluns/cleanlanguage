@@ -317,8 +317,10 @@ by grepping worker output.
 
 ## Gates and merge (cleanlanguage)
 
-Merge only via a PR merged on GREEN required checks, read through `tools/ci-status.sh <sha>` (it reads the
-check-runs API; the `actions/runs` and `commits/<sha>/status` endpoints are blind to the required
+Merge only via a PR merged on GREEN required checks, read through `tools/ci-status.sh --base <base> <sha>`,
+where `<base>` is the base the PR shows, `main` or `draft` (the tool does not read the base itself, and a PR
+into any other branch never reads green; the tool reads the check-runs API; the `actions/runs` and
+`commits/<sha>/status` endpoints are blind to the required
 Cloudflare Pages check, so never rely on them), AND only when no unresolved review thread requests changes. Never a
 bypass flag. Generated artefacts (sitemap, portable text) are regenerated, never hand-edited. Commit
 identity is the maintainer's, with no AI author/co-author/session trailer.
