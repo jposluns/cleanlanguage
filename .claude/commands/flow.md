@@ -320,7 +320,9 @@ by grepping worker output.
 Merge only via a PR merged on GREEN required checks (the GitHub Actions checks `Plugin manifests`,
 `Skill discovery` and `Agent Plugins manifest`; `tools/ci-status.sh` also insists on `CI status tests`),
 read through `tools/ci-status.sh <sha>` (it reads the check-runs API; never rely on the `actions/runs` or
-`commits/<sha>/status` endpoints), AND only when the local battery `bash tools/run_all_checks.sh`
+`commits/<sha>/status` endpoints; the GitHub Actions `Pages build` run is not a merge condition, but
+`tools/ci-status.sh` reads it when GitHub reports it, so a run of it that does not pass turns the reading
+red and an unfinished one keeps it from green), AND only when the local battery `bash tools/run_all_checks.sh`
 (which runs the 6 site gates through `bash tools/pages-build.sh`) has passed on the head to be merged,
 AND only when no unresolved review thread requests changes. The battery is a procedural step: the
 orchestrator runs it and records its result before the merge, and no check in this tree enforces it, so

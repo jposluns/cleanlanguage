@@ -17,7 +17,12 @@ merge a pull request that has unresolved review threads requesting changes.
 The 6 offline site gates of `tools/pages-build.sh` are not among those checks.
 The GitHub Actions run of them (the `Pages build` workflow) is not a merge
 condition: GitHub does not require it and `tools/ci-status.sh` does not insist
-on it. By the maintainer's decision of 2026-12-07, recorded in the maintainer
+on it. A run of it can still block a green reading: `tools/ci-status.sh` reads
+every run that GitHub reports, so a completed run of it whose conclusion is not
+success, neutral or skipped turns a reading red, and an unfinished run keeps
+the reading from green (pending, or red when another check has failed). A
+missing run of it blocks nothing. By the maintainer's decision of 2026-12-07,
+recorded in the maintainer
 decision record, the merge condition for the gates is a local run of them,
 not their GitHub run: before every merge, run
 `bash tools/run_all_checks.sh`, which runs `bash tools/pages-build.sh`, and do

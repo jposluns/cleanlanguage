@@ -523,7 +523,8 @@ What it verifies
    or another ``og:image``) fails until ``HEAD_PIN`` changes with the pages.
 10. No server entry point that Cloudflare Pages runs, no Wrangler
     configuration file that it reads, and none of the root files named
-    below that its build image can read before the build command exists
+    below that a Pages build image can read before the build command, at
+    the root of the repository that the build runs on, exists
     (``SERVER_ENTRIES``), as a file, a directory or a link: ``functions`` at
     the repository root, where Pages reads Pages Functions (a
     ``functions/_middleware.js`` can answer any request to the site),
@@ -546,11 +547,16 @@ What it verifies
     repository root, which sit outside ``site/``, nor a ``site/_worker.js``
     listed in ``static_files``. None exists at this commit. A correct future
     Function, Worker, Wrangler configuration or 1 of those root files fails
-    until this check changes with it.
-    These residuals are accepted: a Pages project whose root
-    directory, a dashboard setting, is not the repository root reads
-    ``functions`` and a Wrangler configuration from that directory, which the
-    gate does not read; while this repository was the Pages source
+    until this check changes with it. This repository is no longer the Pages
+    source (``site/README.md``), so no Pages build image reads its root files
+    now; ``site/_worker.js`` lies in ``site/``, which the export sends to
+    ``cleanlanguage_site``. The check still refuses each entry here.
+    These residuals are accepted: the gate reads only this checkout, and it
+    resolves each entry of ``SERVER_ENTRIES`` from this checkout's root, so it
+    does not inspect ``cleanlanguage_site``, the repository that Pages now
+    builds from, or its deployment configuration: its root directory, a
+    dashboard setting, and any ``functions`` or Wrangler configuration that
+    Pages reads there; while this repository was the Pages source
     (``site/README.md``), the build image read other files at the repository
     root before the build command, which this check does not refuse:
     ``.python-version``, which is committed and chose its Python then, and any

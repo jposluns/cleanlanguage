@@ -12,9 +12,12 @@ name: Pages build
 # in a Pages build image, so it proves nothing about such an image.
 #
 # This run is not a merge condition: GitHub does not require it and
-# tools/ci-status.sh does not insist on it, though tools/ci-status.sh still
-# reads a run of it that GitHub reports, so a failed run turns a reading red
-# and an unfinished one keeps it pending. By the maintainer's decision of
+# tools/ci-status.sh does not insist on it. A run of it can still block a green
+# reading: tools/ci-status.sh reads every run that GitHub reports, so a
+# completed run of it whose conclusion is not success, neutral or skipped turns
+# a reading red, and an unfinished run keeps the reading from green (pending,
+# or red when another check has failed). A missing run of it blocks nothing.
+# By the maintainer's decision of
 # 2026-12-07, recorded in the maintainer decision record, the merge
 # condition for the gates is a local run of them, not their GitHub run:
 # tools/run_all_checks.sh, which runs bash

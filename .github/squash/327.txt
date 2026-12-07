@@ -28,6 +28,9 @@ flow merge rule name that local battery as a merge condition. The GitHub
 Actions run of the gates
 (pages-build.yml) is not a merge condition, and ci-status does not
 insist on it; gate coverage before merge rests on the local battery.
+A run of it can still block a green reading: ci-status reads every run
+that GitHub reports, so a completed run of it that does not pass turns
+a reading red, and an unfinished one keeps the reading from green.
 That run is a procedural step that the orchestrator carries out and
 records; no check in this tree enforces it, a residual that the
 same decision keeps. This departs from the pinned baseline row
@@ -47,7 +50,11 @@ and SCRIPT_SHA256 in tools/test-pages-build.py records the script's new
 digest; no gate command of the script changed. Docstrings of
 tools/check-python-version.py, tools/check-inline-code.py,
 tools/check-install-page.py, tools/build-site.py and
-tools/test-pages-build.py drop the old Pages wording. GATE_SHA256 in
+tools/test-pages-build.py drop the old Pages wording; check 10 of
+tools/check-install-page.py states that no Pages build image reads this
+repository's root files now and that the gate does not inspect
+cleanlanguage_site or its deployment configuration. site/README.md
+says which check-inline-code lines name the Python version. GATE_SHA256 in
 tools/test-install-page.py records the new digest of
 tools/check-install-page.py, whose change is to its module docstring
 only; READER_SHA256 is unchanged.
