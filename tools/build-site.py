@@ -79,8 +79,8 @@ tab)" text; a draft page, any page while site.json sets ``"preview": true``,
 or a ``noindex`` page at base ``/``, without exactly 1 ``noindex, nofollow``
 robots meta, and an indexable page at base ``/`` with one while ``preview`` is
 not set; a JSON-LD block on a draft page, a preview page or a ``noindex``
-page (while ``preview`` is true, no page carries a canonical link or
-JSON-LD); a build without ``"preview": true`` while site.json lists any id
+page, and a canonical link on a preview page (while ``preview`` is true,
+no page carries a canonical link or JSON-LD); a build without ``"preview": true`` while site.json lists any id
 under ``provisional`` (a design awaiting the owner's ruling); a page
 of the ``/`` build with no ``modified`` date (and no ``--date``), or a date
 that is not ``YYYY-MM-DD``; a page without exactly 1 light and dark switch
@@ -1785,6 +1785,8 @@ class PageScan(HTMLParser):
         # element or text between them, before the head ends.
         self.body_at: tuple[int, int] | None = None
         self.robots: list[str] = []
+        # The link elements whose rel, in any letter case, includes canonical.
+        self.canonicals = 0
         # Where each element whose classes include about starts, inside an element of INERT_TAGS or not: on the
         # landing page, the row of the About block the generator writes; anywhere else, About markup.
         self.about_classes: list[tuple[int, int]] = []
@@ -2058,6 +2060,8 @@ class PageScan(HTMLParser):
         if tag == "link" and "stylesheet" in attrs.get("rel", "").lower().split():
             self.sheets.append(self.getpos())
         canonical = tag == "link" and attrs.get("rel") == "canonical"
+        if tag == "link" and "canonical" in attrs.get("rel", "").lower().split():
+            self.canonicals += 1
         for name in ("href", "src"):
             if name in attrs and not canonical:
                 self.links.append((tag, attrs[name]))
@@ -2735,6 +2739,8 @@ def validate(page_html: str, page: dict, config: dict, base: str) -> PageScan:
             problems.append("a JSON-LD block on a preview page")
         elif kind == "application/ld+json" and page.get("noindex"):
             problems.append("a JSON-LD block on a noindex page")
+    if preview_on(config) and scan.canonicals:
+        problems.append("a canonical link on a preview page")
     if base != "/" and scan.robots != ["noindex, nofollow"]:
         problems.append("a draft page must carry exactly 1 robots meta, noindex, nofollow")
     elif preview_on(config):
@@ -3111,31 +3117,43 @@ def existing_files(directory: Path) -> list[str]:
     return sorted(found)
 
 
-# The URL patterns of site/_headers that the main guard reads as covering every path: /*, /:splat and a host URL
-# ending in /* or /:splat.
-ALL_PATHS_PATTERN = re.compile(r"(?:https://[^/\s]+)?/(?:\*|:splat)")
+# The URL patterns of site/_headers that the main guard reads as covering every path: /*, /:splat and an http or
+# https host URL ending in /* or /:splat.
+ALL_PATHS_PATTERN = re.compile(r"(?:https?://[^/\s]+)?/(?:\*|:splat)", re.I)
 # A header line that sets X-Robots-Tag: the name in any letter case, with any blanks before the colon.
 X_ROBOTS_TAG_LINE = re.compile(r"x-robots-tag[ \t]*:", re.I)
+# A meta name the main guard reads as a robots meta: robots, or a crawler token ending in bot (googlebot, bingbot),
+# alone or with a hyphenated suffix (googlebot-news, googlebot-image).
+ROBOTS_META_NAME = re.compile(r"robots|[a-z0-9]*bot(?:-[a-z0-9-]+)?")
 
 
 class RobotsMetaScan(HTMLParser):
-    """The robots metas of a committed page as the main guard reads them: a ``meta`` start tag (or self-closing tag)
-    whose ``name`` attribute, in any letter case, with any quoting and in any attribute order, is ``robots`` or ends in
-    ``bot`` (a crawler-specific name such as ``googlebot``). Text inside a comment is not a tag, so it is not read."""
+    """The robots metas of a committed page as the main guard reads them: an active ``meta`` start tag (or
+    self-closing tag) whose ``name`` attribute, in any letter case, with any quoting and in any attribute order, is a
+    ROBOTS_META_NAME. Text inside a comment is not a tag, and a ``meta`` inside an inert ``template`` (until its end
+    tag, as tools/web_metadata.py reads active metadata) is not active, so neither is read."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.names: list[str] = []
+        self.templates = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag != "meta":
+        if tag == "template":
+            self.templates += 1
+            return
+        if tag != "meta" or self.templates:
             return
         for key, value in attrs:
             name = (value or "").strip().lower()
-            if key == "name" and (name == "robots" or name.endswith("bot")):
+            if key == "name" and ROBOTS_META_NAME.fullmatch(name):
                 self.names.append(name)
 
     handle_startendtag = handle_starttag
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "template" and self.templates:
+            self.templates -= 1
 
 
 def robots_meta_names(text: str) -> list[str]:
@@ -3149,15 +3167,15 @@ def robots_meta_names(text: str) -> list[str]:
 def all_paths_robots_lines(text: str) -> list[int]:
     """The line numbers of site/_headers lines that set X-Robots-Tag in a rule whose URL pattern covers every path
     (ALL_PATHS_PATTERN). A first-column line that is not a comment starts a rule, its first blank-separated token
-    being the pattern; a comment line (``#`` after any blanks) neither starts nor ends a rule; a blank line ends it.
-    A detach (``! X-Robots-Tag``) is not a set, so it is not reported."""
+    being the pattern; a comment line (``#`` after any blanks) and a blank line neither start nor end a rule, so a
+    header line after a blank line still counts under the pattern before it (tools/check-headers.py refuses such a
+    line; the guard reads it the way that fails closed). A detach (``! X-Robots-Tag``) is not a set, so it is not
+    reported."""
     found = []
     pattern = None
     for number, line in enumerate(text.split("\n"), 1):
         content = line.strip()
-        if not content:
-            pattern = None
-        elif content.startswith("#"):
+        if not content or content.startswith("#"):
             continue
         elif not line[0].isspace():
             pattern = content.split()[0]

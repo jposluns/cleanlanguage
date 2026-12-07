@@ -108,11 +108,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Generate or verify the sitemap.")
     parser.add_argument("--write", action="store_true", help="regenerate the sitemap file")
     parser.add_argument(
-        "--config", type=Path, default=DEFAULT_CONFIG, help="path to the sitemap config"
+        "--config", type=Path, default=None,
+        help="path to the sitemap config (default: tools/sitemap-config.json of the tree read)"
     )
+    # The tree the tool reads, for tests: the preview refusal and the engine both read
+    # this one tree, so a fixture tree is refused or checked by its own site.json and
+    # never by the site.json of the checkout the tool runs from.
+    parser.add_argument("--root", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    root = args.root.resolve() if args.root else REPO_ROOT
+    if args.config is None:
+        args.config = root / "tools" / "sitemap-config.json" if args.root else DEFAULT_CONFIG
 
-    if preview_set():
+    if preview_set(root / "site-src" / "site.json"):
         print(
             'generate-sitemap: site-src/site.json sets "preview": true; the sitemap is '
             "not generated or verified on a preview build, and sitemap.xml stays as main "
@@ -123,10 +131,10 @@ def main() -> int:
     try:
         config = engine.load_config(args.config)
         if args.write:
-            count = engine.write(config, REPO_ROOT)
+            count = engine.write(config, root)
             print(f"generate-sitemap: wrote {config['output']} with {count} pages.")
             return 0
-        ok, message = engine.verify(config, REPO_ROOT)
+        ok, message = engine.verify(config, root)
         print(f"generate-sitemap: {message}")
         return 0 if ok else 1
     except engine.EngineRunError as error:

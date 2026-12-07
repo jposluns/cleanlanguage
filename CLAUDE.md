@@ -7,11 +7,14 @@ checks are green, without waiting for further approval. On this repository the
 required checks are the Cloudflare Pages build and the GitHub Actions checks
 `Plugin manifests`, `Skill discovery`, and `Agent Plugins manifest`, each of the
 3 pinned to the GitHub Actions app. `tools/ci-status.sh` insists on those 4
-checks and also on the GitHub Actions check `CI status tests`. Of the 4 GitHub
-Actions checks it insists on, it reads any conclusion other than success,
-skipped and neutral included, as a failure. Do not merge while any required
-check is failing or still pending, and do not merge a pull request that has
-unresolved review threads requesting changes.
+checks and also on the GitHub Actions checks `CI status tests` and `Draft
+guard`. Of the 5 GitHub Actions checks it insists on, it reads any conclusion
+other than success, skipped and neutral included, as a failure. The ruleset for
+`main` does not require `CI status tests` or `Draft guard`; adding `Draft guard`
+to it is a maintainer action outside this repository. Do not merge until
+`tools/ci-status.sh` reads the head green, which includes `Draft guard`. Do not
+merge while any required check is failing or still pending, and do not merge a
+pull request that has unresolved review threads requesting changes.
 
 A pull request whose head commit message carries a skip marker such as `[skip
 ci]` gets no run of those GitHub Actions checks, and one whose merge with `main`

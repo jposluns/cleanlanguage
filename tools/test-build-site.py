@@ -3931,49 +3931,66 @@ def check_hosted_static_missing(failures: list[str]) -> int:
 
 
 def check_promotion_build(failures: list[str]) -> int:
-    with tempfile.TemporaryDirectory() as scratch:
+    """The promotion build, from the committed tree and from the V2 draft model (model_draft_tree)."""
+    for source in SOURCE_TREES:
+        promotion_build_problems(failures, source)
+    return 10
+
+
+def promotion_build_problems(failures: list[str], source: str) -> None:
+    def copy(scratch: str) -> Path:
         root = make_root(Path(scratch))
+        if source == SOURCE_TREES[1]:
+            model_draft_tree(root)
+        return root
+
+    with tempfile.TemporaryDirectory() as scratch:
+        root = copy(scratch)
         staged(root)
-        edit(root, "tools/sitemap-config.json", ', "draft/index.html"', "")
+        # A staged base with no draft index page: the page and its sitemap exclusion go, whatever the source carries.
+        drop_draft_page(root)
         result = run(root, "--base", "/")
         if result.returncode != 1 or "--promote" not in result.stderr:
-            failures.append("promotion build: a --base / override of a staged base wrote into site/ without --promote")
+            failures.append(f"promotion build from {source}: a --base / override of a staged base wrote into site/ "
+                            f"without --promote ({result.stderr.strip()[:200]})")
         result = run(root, "--base", "/", "--promote")
         if result.returncode != 0 or not (root / "site/index.html").is_file():
-            failures.append(f"promotion build: --base / --promote did not write site/: {result.stderr.strip()[:200]}")
+            failures.append(f"promotion build from {source}: --base / --promote did not write site/: "
+                            f"{result.stderr.strip()[:200]}")
     with tempfile.TemporaryDirectory() as scratch:
-        root = make_root(Path(scratch))
-        # The promotion state: neither "preview" nor "provisional", whatever the committed site.json sets.
+        root = copy(scratch)
+        # The promotion state: neither "preview" nor "provisional", and no draft index page or its sitemap
+        # exclusion, whatever the source sets.
         set_config(root, drop=("preview", "provisional"))
+        drop_draft_page(root)
         result = run(root)
         if result.returncode != 0:
-            failures.append(f"promotion build: the configured base / did not write site/ without --promote: {result.stderr.strip()[:200]}")
+            failures.append(f"promotion build from {source}: the configured base / did not write site/ without --promote: {result.stderr.strip()[:200]}")
         result = run(root, "--out", str(Path(scratch) / "bad"), "--date", "2026/11/03")
         if result.returncode != 1:
-            failures.append(f"promotion build: a malformed --date gave exit {result.returncode}, expected 1")
+            failures.append(f"promotion build from {source}: a malformed --date gave exit {result.returncode}, expected 1")
         out = Path(scratch) / "root"
         result = run(root, "--out", str(out), "--date", "2026-11-02")
         if result.returncode != 0:
-            failures.append(f"promotion build: exit {result.returncode}: {result.stderr.strip()}")
-            return 3
+            failures.append(f"promotion build from {source}: exit {result.returncode}: {result.stderr.strip()}")
+            return
         home = (out / "index.html").read_text(encoding="utf-8")
         for needed in ('<link rel="canonical" href="https://cleanlanguage.ai/">', '<link rel="apple-touch-icon" href="/assets/baseline/logos/cleanlanguage-touch.png">', '<meta name="author" content="Jeff Posluns">',
                        '<meta property="article:modified_time" content="2026-11-02">', '"@type": "Person"', 'href="/install/"'):
             if needed not in home:
-                failures.append(f"promotion build: the home page lacks {needed!r}")
+                failures.append(f"promotion build from {source}: the home page lacks {needed!r}")
         if "noindex" in home or "/draft/" in home:
-            failures.append("promotion build: the home page still carries draft paths or noindex")
+            failures.append(f"promotion build from {source}: the home page still carries draft paths or noindex")
         text = (out / "404.html").read_text(encoding="utf-8")
         if '<meta name="robots" content="noindex, nofollow">' not in text or "application/ld+json" in text:
-            failures.append("promotion build: 404.html must stay noindex without publish metadata")
+            failures.append(f"promotion build from {source}: 404.html must stay noindex without publish metadata")
         if (out / "draft").exists():
-            failures.append("promotion build: the / build wrote draft/, which the live site no longer carries")
+            failures.append(f"promotion build from {source}: the / build wrote draft/, which the live site no longer carries")
         config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
         for page in sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html")):
             text = (out / page).read_text(encoding="utf-8")
-            failures += [f"promotion build: {problem}" for problem in scheme_problems(page, text, "/", config)]
-            failures += [f"promotion build: {problem}" for problem in about_problems(page, text, "/")]
-    return 5
+            failures += [f"promotion build from {source}: {problem}" for problem in scheme_problems(page, text, "/", config)]
+            failures += [f"promotion build from {source}: {problem}" for problem in about_problems(page, text, "/")]
 
 
 def check_staged_build(failures: list[str]) -> int:
@@ -4549,7 +4566,8 @@ def head_rows(text: str) -> tuple[int, bool, bool]:
 def check_preview_rows(failures: list[str]) -> int:
     """A copy with "preview": true builds at base / with the preview rows on every page: exactly 1 robots meta, no
     canonical and no JSON-LD (new behaviour: the unmodified generator keys these only on the base and on per-page
-    noindex, so it fails this case)."""
+    noindex, so it fails this case); and validate(), called on the built home page, passes it as built and refuses it
+    with a canonical link or a JSON-LD block inserted (new behaviour)."""
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
         set_config(root, drop=("provisional",), preview=True)
@@ -4563,7 +4581,31 @@ def check_preview_rows(failures: list[str]) -> int:
         if not pages or wrong:
             failures.append(f"preview rows: {wrong or 'no pages'} lack exactly 1 robots meta with no canonical and no "
                             "JSON-LD while preview is true")
-    return 1
+            return 1
+        # validate() itself refuses a canonical link and a JSON-LD block on a preview page: the built home page passes
+        # as written and fails with either inserted into its head, whatever head() writes.
+        module = load_module(GENERATOR)
+        config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
+        page = next(p for p in config["pages"] if p["path"] == "")
+        home = (out / "index.html").read_text(encoding="utf-8")
+        for name, tag, phrase in (
+                ("as built", "", None),
+                ("a canonical link", '<link rel="canonical" href="https://cleanlanguage.ai/">',
+                 "a canonical link on a preview page"),
+                ("a canonical link with rel in upper case", '<link rel="Canonical" href="https://cleanlanguage.ai/">',
+                 "a canonical link on a preview page"),
+                ("a JSON-LD block", '<script type="application/ld+json">{}</script>', "a JSON-LD block on a preview page")):
+            try:
+                module.validate(home.replace("<head>", "<head>" + tag, 1), page, config, "/")
+                message = None
+            except module.BuildError as error:
+                message = str(error)
+            if phrase is None and message is not None:
+                failures.append(f"preview rows, validate() {name}: refused ({message[:300]})")
+            elif phrase is not None and (message is None or phrase not in message):
+                failures.append(f"preview rows, validate() with {name}: expected a refusal naming {phrase!r}, got "
+                                f"{(message or 'none')[:300]}")
+    return 5
 
 
 def check_promotion_rows(failures: list[str]) -> int:
@@ -4625,12 +4667,88 @@ def check_template_digest(failures: list[str]) -> int:
     return 1
 
 
-def guard_root(scratch: Path) -> Path:
-    """A copy of what the main guard reads: site-src/site.json and the whole committed site/."""
+PREVIEW_ROBOTS = '<meta name="robots" content="noindex, nofollow">'
+
+
+def model_draft_tree(root: Path) -> None:
+    """Turn the copy under ``root`` into a model of the plan's V2 draft tree, whatever state the committed tree is in:
+    "preview": true, a noindex draft index page at draft/ in site.json, its sitemap exclusion (when the copy holds
+    tools/sitemap-config.json), and, when the copy holds site/, a site/draft/index.html, an X-Robots-Tag line in the
+    /* rule of site/_headers and the preview robots meta on every committed page. Cases that must hold on the draft
+    branch run on this model as well as on the committed tree."""
+    config = set_config(root, preview=True)
+    template = next(page for page in config["pages"] if page.get("noindex"))
+    if not any(page["path"] == "draft/" for page in config["pages"]):
+        config["pages"].append(dict(template, id="draft", path="draft/", title="Draft", nav_label="Draft"))
+    set_config(root, pages=config["pages"])
+    if (root / "tools/sitemap-config.json").is_file():
+        exclude_draft_home(root)
+    site = root / "site"
+    if site.is_dir():
+        (site / "draft").mkdir(exist_ok=True)
+        # The draft index page as the generator writes the noindex page it is modelled on (a make_root copy holds
+        # no generated page, so a stand-in head carries the preview robots meta there).
+        if (site / template["path"]).is_file():
+            shutil.copyfile(site / template["path"], site / "draft/index.html")
+        else:
+            (site / "draft/index.html").write_text("<!doctype html>\n<html><head></head></html>\n", encoding="utf-8")
+        edit(root, "site/_headers", "/*\n", "/*\n  X-Robots-Tag: noindex\n")
+        for page in site.rglob("*.html"):
+            text = page.read_text(encoding="utf-8")
+            if PREVIEW_ROBOTS not in text:
+                page.write_text(text.replace("<head>", "<head>" + PREVIEW_ROBOTS, 1), encoding="utf-8")
+
+
+def drop_draft_page(root: Path) -> None:
+    """Remove the draft index page (any page under draft/) from the copy's site.json and its exclusion from
+    tools/sitemap-config.json, as promotion does; a no-op on a tree that carries neither."""
+    config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
+    set_config(root, pages=[page for page in config["pages"] if not page["path"].startswith("draft/")])
+    path = root / "tools/sitemap-config.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["exclude"] = [entry for entry in data["exclude"] if entry != "draft/index.html"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def main_state(root: Path) -> None:
+    """Put the guard copy under ``root`` into the controlled flag-off state main carries, whatever state its source
+    is in, so each guard case changes exactly 1 thing: no "preview" member, no page under draft/, no site/ entry
+    named draft in any letter case, no X-Robots-Tag line in the /* rule of site/_headers, and no preview robots meta
+    on a page site.json does not mark noindex. Independent of tools/build-site.py, so a fault there cannot hide
+    here."""
+    config = set_config(root, drop=("preview",))
+    config["pages"] = [page for page in config["pages"] if not page["path"].startswith("draft/")]
+    set_config(root, pages=config["pages"])
+    site = root / "site"
+    for entry in os.listdir(site):
+        if entry.lower() == "draft":
+            shutil.rmtree(site / entry)
+    headers = site / "_headers"
+    blocks = headers.read_text(encoding="utf-8").split("\n\n")
+    headers.write_text("\n\n".join(
+        "\n".join(line for line in block.split("\n") if not re.match(r"\s+x-robots-tag\s*:", line, re.I))
+        if block.split("\n", 1)[0].split()[0:1] == ["/*"] else block for block in blocks), encoding="utf-8")
+    noindex = {page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
+               for page in config["pages"] if page.get("noindex")}
+    for page in site.rglob("*.html"):
+        if page.relative_to(site).as_posix() not in noindex:
+            page.write_text(page.read_text(encoding="utf-8").replace(PREVIEW_ROBOTS, ""), encoding="utf-8")
+
+
+# The trees the main guard and promotion cases start from: the committed tree, and a model of the V2 draft tree.
+SOURCE_TREES = ("the committed tree", "the V2 draft model")
+
+
+def guard_root(scratch: Path, source: str = SOURCE_TREES[0]) -> Path:
+    """A copy of what the main guard reads, site-src/site.json and the whole committed site/, made into the V2 draft
+    model when ``source`` names it, then put into main's controlled flag-off state (main_state)."""
     root = scratch / "repo"
     (root / "site-src").mkdir(parents=True)
     shutil.copyfile(REPO_ROOT / "site-src/site.json", root / "site-src/site.json")
     shutil.copytree(REPO_ROOT / "site", root / "site", symlinks=True)
+    if source == SOURCE_TREES[1]:
+        model_draft_tree(root)
+    main_state(root)
     return root
 
 
@@ -4663,6 +4781,10 @@ GUARD_REFUSALS = (
     ("X-Robots-Tag in /:splat", lambda root: guard_headers(root, "/:splat\n  X-Robots-Tag: noindex"), "sets X-Robots-Tag"),
     ("X-Robots-Tag in a host /* rule",
      lambda root: guard_headers(root, "https://cleanlanguage.ai/*\n  X-Robots-Tag: noindex"), "sets X-Robots-Tag"),
+    ("X-Robots-Tag in an http host /* rule",
+     lambda root: guard_headers(root, "http://cleanlanguage.ai/*\n  X-Robots-Tag: noindex"), "sets X-Robots-Tag"),
+    ("X-Robots-Tag after a blank line in /*",
+     lambda root: guard_headers(root, "/*\n\n  X-Robots-Tag: noindex"), "sets X-Robots-Tag"),
     ("X-Robots-Tag in a /* rule with a trailing comment",
      lambda root: guard_headers(root, "/*  # every path\n  X-Robots-Tag: noindex"), "sets X-Robots-Tag"),
     ("the generated robots meta", lambda root: guard_home(root, '<meta name="robots" content="noindex, nofollow">'),
@@ -4677,6 +4799,11 @@ GUARD_REFUSALS = (
      lambda root: guard_home(root, '<META NAME = "ROBOTS" CONTENT="noindex" />'), "carries a robots meta"),
     ("a googlebot meta", lambda root: guard_home(root, '<meta name="googlebot" content="noindex">'),
      "carries a robots meta"),
+    ("a googlebot-news meta", lambda root: guard_home(root, '<meta name="googlebot-news" content="noindex">'),
+     "carries a robots meta"),
+    ("a robots meta after a closed template",
+     lambda root: guard_home(root, '<template></template><meta name="robots" content="noindex">'),
+     "carries a robots meta"),
 )
 
 # Changes the main guard must let through: each leaves the copy as main may carry it.
@@ -4686,25 +4813,51 @@ GUARD_PASSES = (
     ("a robots meta inside a comment", lambda root: guard_home(root, '<!-- <meta name="robots" content="noindex"> -->')),
     ("X-Robots-Tag on one file's rule", lambda root: guard_headers(root, "/robots.txt\n  X-Robots-Tag: noindex")),
     ("a detach of X-Robots-Tag in /*", lambda root: guard_headers(root, "/*\n  ! X-Robots-Tag")),
+    ("a robots meta inside an inert template",
+     lambda root: guard_home(root, '<template><meta name="robots" content="noindex"></template>')),
 )
 
 
+def check_draft_model(failures: list[str]) -> int:
+    """The V2 draft model (model_draft_tree) is what the main guard must refuse: --main-guard on it exits 1 naming
+    each of its 4 preview states, and main_state turns it back into a tree the guard passes."""
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch) / "repo"
+        (root / "site-src").mkdir(parents=True)
+        shutil.copyfile(REPO_ROOT / "site-src/site.json", root / "site-src/site.json")
+        shutil.copytree(REPO_ROOT / "site", root / "site", symlinks=True)
+        model_draft_tree(root)
+        result = run(root, "--main-guard")
+        for phrase in ('sets "preview": true', "site/draft/ exists", "sets X-Robots-Tag", "carries a robots meta"):
+            if result.returncode != 1 or phrase not in result.stdout:
+                failures.append(f"draft model: --main-guard exit {result.returncode}, expected 1 printing {phrase!r} "
+                                f"({result.stdout.strip()[:300]})")
+        main_state(root)
+        result = run(root, "--main-guard")
+        if result.returncode != 0:
+            failures.append(f"draft model: after main_state, --main-guard exit {result.returncode}, expected 0 "
+                            f"({result.stdout.strip()[:300]})")
+    return 2
+
+
 def check_main_guard(failures: list[str]) -> int:
-    """The main merge guard, --main-guard, on copies of the committed site.json and site/: each GUARD_REFUSALS change
-    exits 1 printing its problem (new behaviour), each GUARD_PASSES change exits 0, --main-guard with another option
-    exits 1, and a copy without site/_headers exits 3, as the guard fails closed."""
+    """The main merge guard, --main-guard, on copies of site.json and site/ in main's controlled flag-off state, made
+    from the committed tree and from the V2 draft model (guard_root): each GUARD_REFUSALS change exits 1 printing its
+    problem (new behaviour), each GUARD_PASSES change exits 0, --main-guard with another option exits 1, and a copy
+    without site/_headers exits 3, as the guard fails closed."""
     ran = 0
-    for name, change, phrase in GUARD_REFUSALS + tuple((n, c, None) for n, c in GUARD_PASSES):
-        ran += 1
-        with tempfile.TemporaryDirectory() as scratch:
-            root = guard_root(Path(scratch))
-            change(root)
-            result = run(root, "--main-guard")
-            expected = 0 if phrase is None else 1
-            if result.returncode != expected or (phrase is not None and phrase not in result.stdout):
-                failures.append(f"main guard, {name}: exit {result.returncode}, expected {expected}"
-                                f"{'' if phrase is None else f' printing {phrase!r}'} ({result.stdout.strip()[:300]} "
-                                f"{result.stderr.strip()[:200]})")
+    for source in SOURCE_TREES:
+        for name, change, phrase in GUARD_REFUSALS + tuple((n, c, None) for n, c in GUARD_PASSES):
+            ran += 1
+            with tempfile.TemporaryDirectory() as scratch:
+                root = guard_root(Path(scratch), source)
+                change(root)
+                result = run(root, "--main-guard")
+                expected = 0 if phrase is None else 1
+                if result.returncode != expected or (phrase is not None and phrase not in result.stdout):
+                    failures.append(f"main guard from {source}, {name}: exit {result.returncode}, expected {expected}"
+                                    f"{'' if phrase is None else f' printing {phrase!r}'} "
+                                    f"({result.stdout.strip()[:300]} {result.stderr.strip()[:200]})")
     with tempfile.TemporaryDirectory() as scratch:
         root = guard_root(Path(scratch))
         result = run(root, "--main-guard", "--check")
@@ -4719,14 +4872,17 @@ def check_main_guard(failures: list[str]) -> int:
 
 def check_guard_workflow(failures: list[str]) -> int:
     """.github/workflows/draft-guard.yml runs the main guard on every pull_request activity that can bring a change
-    to main: opened, edited (a retarget onto main), reopened and synchronize, into main, in a job named Draft guard
-    (the name branch protection must require), and runs exactly python3 -I tools/build-site.py --main-guard."""
+    to main: opened, edited (a retarget onto main), reopened and synchronize, into main, and on every push to main
+    (so tools/ci-status.sh, which insists on Draft guard, can read a push to main green), in a job named Draft guard
+    (the name tools/ci-status.sh insists on and branch protection must require), and runs exactly
+    python3 -I tools/build-site.py --main-guard."""
     text = (REPO_ROOT / ".github/workflows/draft-guard.yml").read_text(encoding="utf-8")
-    trigger = re.search(r"^on:\n  pull_request:\n    types: \[([^\]\n]*)\]\n    branches:\n      - main\n\n", text, re.M)
+    trigger = re.search(r"^on:\n  pull_request:\n    types: \[([^\]\n]*)\]\n    branches:\n      - main\n"
+                        r"  push:\n    branches:\n      - main\n\n", text, re.M)
     if trigger is None or set(trigger.group(1).replace(" ", "").split(",")) != {"opened", "edited", "reopened",
                                                                                    "synchronize"}:
         failures.append("guard workflow: the trigger is not pull_request into main with types opened, edited, "
-                        "reopened and synchronize")
+                        "reopened and synchronize, and push to main")
     if not re.search(r"^  guard:\n    name: Draft guard\n", text, re.M):
         failures.append("guard workflow: the guard job is not named Draft guard")
     if text.count("run: python3 -I tools/build-site.py --main-guard\n") != 1 or re.search(r"^\s*(if|continue-on-error):",
@@ -4804,6 +4960,7 @@ def main() -> int:
     ran += check_provisional_refusal(failures)
     ran += check_template_digest(failures)
     ran += check_main_guard(failures)
+    ran += check_draft_model(failures)
     ran += check_guard_workflow(failures)
     if failures:
         print("test-build-site: failures:")

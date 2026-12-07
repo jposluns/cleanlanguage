@@ -54,12 +54,17 @@ whose Actions gates had not started). So a pass is confirmed only when two
 consecutive readings have the identical set of checks and conclusions. This costs
 one interval on every green result, whether or not --wait was given.
 
-This repository runs, on every pull request and every push to main, 4 GitHub Actions jobs
-whose display names are Plugin manifests, Skill discovery, Agent Plugins manifest and CI
-status tests, and the external Cloudflare Pages build. CLAUDE.md lists the Cloudflare build
-and the first 3 Actions jobs as the checks required on main. The tool insists on all 5, so
-CI status tests, the job that runs the workflow shape check below, also gates every reading
-through this tool, though GitHub does not require it for a merge. Each Actions job is
+This repository runs, on every pull request into main and every push to main, 5 GitHub
+Actions jobs whose display names are Plugin manifests, Skill discovery, Agent Plugins
+manifest, CI status tests and Draft guard, and the external Cloudflare Pages build. The
+first 4 Actions jobs also run on a pull request into any other branch; Draft guard, the main
+merge guard of .github/workflows/draft-guard.yml, runs only on a pull request into main
+(opened, edited, reopened and synchronize) and on a push to main, so the head of a pull
+request into another branch never reads green through this tool, a safe failure. CLAUDE.md
+lists the Cloudflare build and the first 3 Actions jobs as the checks required on main. The
+tool insists on all 6, so CI status tests, the job that runs the workflow shape check below,
+and Draft guard also gate every reading through this tool, though GitHub does not require
+either for a merge. Each Actions job is
 matched by its exact display name (case-sensitive and untrimmed) together with the
 github-actions app slug, so a run of the same name from another app, or an unnamed
 github-actions job such as the sitemap check, never satisfies one; the Cloudflare build is
@@ -69,21 +74,23 @@ re-registers that app, a passing run of it no longer counts, so the reading cann
 green until the pin is updated: a passing reading reads pending, and a red reading still
 reads red. An app id that is neither an integer nor null makes the reading unreadable. Only
 the Cloudflare build is pinned by app id, and an absent or null app id never matches that
-pinned id. The 4 Actions jobs are matched by app slug and display name alone; their app id
-is not compared. A passing reading missing any of the 5 means that check has not registered
+pinned id. The 5 Actions jobs are matched by app slug and display name alone; their app id
+is not compared. A passing reading missing any of the 6 means that check has not registered
 (a malformed branch, a head whose commit message carries a skip marker, a pull request head
 whose merge with main has conflicts, a commit older than the workflow that runs the check,
-such as a main commit from before CI status tests ran on every push, or the external check
-still building); such a reading is downgraded from pass to pending, never to a red, and the
-message naming the missing check says that it runs on every pull request and push, which is
-untrue of such a head with a skip marker or with conflicts, and of such an older commit. A
+such as a main commit from before CI status tests or Draft guard ran on every push, the head
+of a pull request into a branch other than main, which gets no Draft guard run, or the
+external check still building); such a reading is downgraded from pass to pending, never to
+a red, and the message naming the missing check says that it runs on every pull request and
+push, which is untrue of such a head with a skip marker or with conflicts, of such an older
+commit, and, for Draft guard, of a pull request into another branch. A
 commit that legitimately ran none of them never reads green, a safe failure. Residual: a
 name and an app cannot tell which workflow produced a run, so a pull request that deletes
 one of those workflows and adds another job with the same display name satisfies the check;
 GitHub's own app-pinned required check has the same limit. Within the same residual, another
-workflow can name a job after one of the 4 display names in a form that the shape check does
+workflow can name a job after one of the 5 display names in a form that the shape check does
 not read. tools/test-ci-status.sh requires the name: lines indented exactly 4 spaces in each
-of the 4 workflows to be the one plain name: line of its job, and reads the other .yml and
+of the 5 workflows to be the one plain name: line of its job, and reads the other .yml and
 .yaml files of the workflow folder, those whose names start with a dot included, line by
 line as text, failing a folder that it cannot list, a file that it cannot read and a line
 that holds that display name, plain or quoted, as the value of a name: key in the form that
@@ -91,15 +98,17 @@ its named_elsewhere function describes; a job named in another form, such as a q
 block scalar or an expression, is not seen. The tool reads the check runs the API returns
 under its default filter, the latest runs, so whether such a job can take the place of a
 failed run of the real job in a reading depends on how the API selects the latest runs,
-which this tool does not control. Pointing --repo at a repository that does not run all 5
-unconditionally would downgrade a legitimate green to pending. For the 4 GitHub Actions
+which this tool does not control. Pointing --repo at a repository that does not run all 6
+unconditionally would downgrade a legitimate green to pending. For the 5 GitHub Actions
 jobs, any conclusion other than success reads as a failure (exit 1), skipped and neutral
 included, because the shape check admits no key that could skip such a job; for the
 Cloudflare build, skipped and neutral count as passed, as GitHub counts them for a required
 check. Residual: a Cloudflare build that concludes skipped or neutral without building
-therefore reads green. For the 4 Actions jobs, tools/test-ci-status.sh reads each workflow
-with an allow-list that fails closed: the on: block holds only a pull_request trigger with
-nothing under it and a push trigger filtered to main alone; the permissions block is exactly
+therefore reads green. For the 5 Actions jobs, tools/test-ci-status.sh reads each workflow
+with an allow-list that fails closed: the on: block holds only a pull_request trigger and a
+push trigger filtered to main alone, and the pull_request trigger holds nothing, except that
+for Draft guard it holds exactly types opened, edited, reopened and synchronize (the default
+activities and edited) and branches filtered to main alone; the permissions block is exactly
 contents: read; a top-level env, if present, holds only CLAUDE_CODE_VERSION, set to a dotted
 version number such as 2.1.310; and the job with a required display name holds only name,
 runs-on set to ubuntu-latest, and steps. Each step holds an optional name and either uses:
@@ -521,7 +530,7 @@ def read_checks(repo: str, full_sha: str, deadline: float):
                 slug = app.get("slug")
                 # An absent or null app id is tolerated. Only the Cloudflare Pages
                 # check is pinned by app id, and an absent or null id never matches
-                # that pinned id; the 4 Actions checks are matched by slug and name.
+                # that pinned id; the 5 Actions checks are matched by slug and name.
                 app_id = app.get("id")
                 if app_id is not None and (not isinstance(app_id, int) or isinstance(app_id, bool)):
                     raise Unreadable("check run app.id is not an integer")
@@ -569,12 +578,17 @@ def verdict_of(checks) -> str:
     return "pass"
 
 
-# The checks this repository runs on every pull request and every push to main, and
-# on which this tool insists: the 4 github-actions jobs Plugin manifests, Skill
-# discovery, Agent Plugins manifest and CI status tests, and the external Cloudflare
-# Pages build. CLAUDE.md lists the Cloudflare build and the first 3 Actions jobs as
-# the checks required on main; the tool also insists on CI status tests, the job
-# that runs the workflow shape check. Any conclusion of an Actions job other than
+# The checks this repository runs on every pull request into main and every push to
+# main, and on which this tool insists: the 5 github-actions jobs Plugin manifests,
+# Skill discovery, Agent Plugins manifest, CI status tests and Draft guard, and the
+# external Cloudflare Pages build. CLAUDE.md lists the Cloudflare build and the first
+# 3 Actions jobs as the checks required on main; the tool also insists on CI status
+# tests, the job that runs the workflow shape check, and on Draft guard, the main
+# merge guard of .github/workflows/draft-guard.yml, which runs on every pull request
+# into main (opened, edited, reopened and synchronize) and on every push to main.
+# Draft guard runs on no pull request into another branch, so through this tool the
+# head of such a pull request never reads green, a safe failure. Any conclusion of
+# an Actions job other than
 # success reads as a failure (verdict_of). A passing reading missing any of them
 # means that check has not registered yet (or the head carries a skip marker, the
 # pull request's merge with main has conflicts, the commit is older than the
@@ -613,6 +627,7 @@ REQUIRED_ACTIONS_JOBS = (
     ("Skill discovery", _actions_job("Skill discovery")),
     ("Agent Plugins manifest", _actions_job("Agent Plugins manifest")),
     ("CI status tests", _actions_job("CI status tests")),
+    ("Draft guard", _actions_job("Draft guard")),
 )
 
 REQUIRED_CHECKS = REQUIRED_ACTIONS_JOBS + (
