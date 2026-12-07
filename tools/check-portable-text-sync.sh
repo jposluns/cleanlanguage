@@ -109,7 +109,7 @@ relay_client() {
 }
 released_of() {
   local out rc=0
-  out="$(python3 -I tools/skill-release-date-client.py extract-file "$1" 2>&1)" || rc=$?
+  out="$(python3 -I -S tools/skill-release-date-client.py extract-file "$1" 2>&1)" || rc=$?
   case "${rc}" in
     0)
       if ! [[ "${out}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
@@ -120,11 +120,11 @@ released_of() {
       ;;
     13) ;;
     11)
-      echo "Malformed Released: line in $1: $(python3 -I tools/skill-release-date-client.py extract-file "$1" 2>&1 >/dev/null || true)" >&2
+      echo "Malformed Released: line in $1: $(python3 -I -S tools/skill-release-date-client.py extract-file "$1" 2>&1 >/dev/null || true)" >&2
       return 1
       ;;
     14)
-      echo "Could not read $1 for its Released line: $(python3 -I tools/skill-release-date-client.py extract-file "$1" 2>&1 >/dev/null || true)" >&2
+      echo "Could not read $1 for its Released line: $(python3 -I -S tools/skill-release-date-client.py extract-file "$1" 2>&1 >/dev/null || true)" >&2
       return 1
       ;;
     *)
@@ -162,7 +162,7 @@ check_common() {
   # spaces. The client is probed first (baseline), so a missing or broken tool
   # is reported as unavailable before any content is judged.
   local sr baseline requirement fr prc=0
-  baseline="$(python3 -I tools/skill-release-date-client.py baseline 2>&1)" || prc=$?
+  baseline="$(python3 -I -S tools/skill-release-date-client.py baseline 2>&1)" || prc=$?
   if [ "${prc}" -ne 0 ] || ! [[ "${baseline}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     relay_client "${baseline}"
     echo "tools/skill-release-date.py is unavailable or broken (probe exit ${prc}), so the Released lines could not be checked." >&2
@@ -171,7 +171,7 @@ check_common() {
   sr="$(released_of cleanlanguage/skills/cleanlanguage/SKILL.md)" || return 1
   if [ -z "${sr}" ]; then
     prc=0
-    requirement="$(python3 -I tools/skill-release-date-client.py requires-date "${sv}" 2>&1)" || prc=$?
+    requirement="$(python3 -I -S tools/skill-release-date-client.py requires-date "${sv}" 2>&1)" || prc=$?
     case "${prc}" in
       0) ;;
       11) echo "tools/skill-release-date.py rejected the version ${sv} as malformed: ${requirement}" >&2; return 1 ;;

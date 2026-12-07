@@ -113,7 +113,7 @@ def make_root(scratch: Path) -> Path:
 
 def run(root: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, "-I", str(GENERATOR), "--root", str(root), *args],
+        [sys.executable, "-I", "-S", str(GENERATOR), "--root", str(root), *args],
         capture_output=True,
         text=True,
     )
@@ -2435,7 +2435,7 @@ def check_generator_header(failures: list[str]) -> int:
             root = make_root(Path(scratch))
             mutant = root / "tools" / GENERATOR.name
             mutant.write_text(source[:at] + tail, encoding="utf-8")
-            result = subprocess.run([sys.executable, "-I", str(mutant), "--root", str(root), "--out", str(Path(scratch) / "out")],
+            result = subprocess.run([sys.executable, "-I", "-S", str(mutant), "--root", str(root), "--out", str(Path(scratch) / "out")],
                                     capture_output=True, text=True)
             if result.returncode != 1 or "the header block" not in result.stderr:
                 failures.append(f"generator header: {name} gave exit {result.returncode}, expected 1 with the "
@@ -2458,7 +2458,7 @@ def check_generator_about(failures: list[str]) -> int:
         mutant = root / "tools" / GENERATOR.name
         mutant.write_text(source.replace(old, f"return '{ABOUT_START} ' + ", 1), encoding="utf-8")
         out = Path(scratch) / "out"
-        result = subprocess.run([sys.executable, "-I", str(mutant), "--root", str(root), "--out", str(out)],
+        result = subprocess.run([sys.executable, "-I", "-S", str(mutant), "--root", str(root), "--out", str(out)],
                                 capture_output=True, text=True)
         if result.returncode != 0:
             failures.append(f"generator About: the mutant gave exit {result.returncode}, expected 0 "
@@ -2592,7 +2592,7 @@ def check_unreadable_reader(failures: list[str]) -> int:
                 failures.append(f"unreadable reader '{name}': the fault could not be made ({error})")
                 continue
             try:
-                result = subprocess.run([sys.executable, "-I", str(generator), "--root", str(root), "--out",
+                result = subprocess.run([sys.executable, "-I", "-S", str(generator), "--root", str(root), "--out",
                                          str(Path(scratch) / "out")], capture_output=True, text=True, timeout=60)
             except subprocess.TimeoutExpired:
                 failures.append(f"unreadable reader '{name}': no exit within 60 seconds, expected 3")
@@ -2614,7 +2614,7 @@ def check_helper_reader(failures: list[str]) -> int:
             (root / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(REPO_ROOT / relative, root / relative)
         try:
-            result = subprocess.run([sys.executable, "-I", str(root / "tools" / "test-build-site.py")],
+            result = subprocess.run([sys.executable, "-I", "-S", str(root / "tools" / "test-build-site.py")],
                                     capture_output=True, text=True, timeout=60)
         except subprocess.TimeoutExpired:
             failures.append("helper reader: no exit within 60 seconds, expected 1")
@@ -3575,7 +3575,7 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
     licence page, read only from ``out``, never from the committed site/."""
     generator = root / "tools" / GENERATOR.name
     try:
-        result = subprocess.run([sys.executable, "-I", str(generator), "--root", str(root), "--out", str(out)],
+        result = subprocess.run([sys.executable, "-I", "-S", str(generator), "--root", str(root), "--out", str(out)],
                                 capture_output=True, text=True, timeout=300)
     except subprocess.TimeoutExpired:
         return [f"{LICENCE_BUILD}: no exit within 300 seconds"]
@@ -4286,7 +4286,7 @@ def check_case_groups_called(failures: list[str]) -> int:
 def main() -> int:
     failures: list[str] = []
     ran = 0
-    code = subprocess.run([sys.executable, "-I", str(GENERATOR), "--check"], capture_output=True, text=True).returncode
+    code = subprocess.run([sys.executable, "-I", "-S", str(GENERATOR), "--check"], capture_output=True, text=True).returncode
     ran += 1
     if code != 0:
         failures.append(f"this repository: --check exit {code}, expected 0")

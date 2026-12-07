@@ -149,7 +149,7 @@ def main() -> int:
         for path in strays:
             print(f"check-palette: {path.relative_to(root)} exists, but this site sets no palette colours of its own.")
         return 1
-    command = [sys.executable, "-I", TOOL, "--site", SITE, "--palettes", (out / "assets/baseline/palettes.css").as_posix()]
+    command = [sys.executable, "-I", "-S", TOOL, "--site", SITE, "--palettes", (out / "assets/baseline/palettes.css").as_posix()]
     code = subprocess.run(command, cwd=root).returncode
     print(f"check-palette: the pinned palette gate exited {code}.")
     return code

@@ -2805,7 +2805,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertEqual(result, ("value", CURRENT), err)
         self.assertEqual(len(calls), 1)
         args, kwargs = calls[0]
-        self.assertEqual(args, [sys.executable, "-I", str(gate.RELEASE_DATE_TOOL), "--json"])
+        self.assertEqual(args, [sys.executable, "-I", "-S", str(gate.RELEASE_DATE_TOOL), "--json"])
         self.assertEqual(kwargs["env"], {})
         self.assertEqual(kwargs["cwd"], gate.RELEASE_DATE_TOOL.parent)
         self.assertIs(kwargs["start_new_session"], True)
@@ -3164,7 +3164,7 @@ class ConditionalPassTest(unittest.TestCase):
         # killed once the child has ended normally, and the group is killed
         # while the ended child is still unreaped.
         direct = (
-            "    grandchild = subprocess.Popen([sys.executable, \"-I\", \"-c\", \"import time; time.sleep(300)\"])\n"
+            "    grandchild = subprocess.Popen([sys.executable, \"-I\", \"-S\", \"-c\", \"import time; time.sleep(300)\"])\n"
             "    pid = grandchild.pid\n"
         )
         double = (
@@ -4324,9 +4324,9 @@ class ModuleLoadTest(unittest.TestCase):
             scratch = root / "tmp"
             scratch.mkdir()
             if wrapper is None:
-                command = [sys.executable, "-I", str(tools / MODULE_PATH.name)]
+                command = [sys.executable, "-I", "-S", str(tools / MODULE_PATH.name)]
             else:
-                command = [sys.executable, "-I", "-c", wrapper, str(tools / MODULE_PATH.name)]
+                command = [sys.executable, "-I", "-S", "-c", wrapper, str(tools / MODULE_PATH.name)]
             proc = subprocess.run(
                 command, capture_output=True, text=True, env={"PATH": str(empty), "TMPDIR": str(scratch)}, timeout=120,
             )
@@ -4497,11 +4497,18 @@ class ModuleLoadTest(unittest.TestCase):
     # --- Row 80: what extractor code does to its own process ends only the child
 
     def test_extractor_that_signals_its_own_process_exits_3(self):
-        # Without the child the gate itself would end by that signal.
+        # Without the child the gate itself would end by that signal. The extractor sets a soft
+        # core limit of 1, never above the hard limit it inherits, before the signal: a pipe core
+        # pattern ignores a soft limit of 0, and a soft limit of 1 makes the kernel abort the pipe
+        # dump, so the SIGSEGV case feeds no crash helper.
         for name in ("SIGKILL", "SIGSEGV"):
             with self.subTest(name):
                 code, err = self.run_with_extractor(extractor_with(
-                    f"def extract(text):\n    import os, signal\n    os.kill(os.getpid(), signal.{name})\n"
+                    "def extract(text):\n    import os, resource, signal\n"
+                    "    hard = resource.getrlimit(resource.RLIMIT_CORE)[1]\n"
+                    "    soft = 1 if hard == resource.RLIM_INFINITY else min(1, hard)\n"
+                    "    resource.setrlimit(resource.RLIMIT_CORE, (soft, hard))\n"
+                    f"    os.kill(os.getpid(), signal.{name})\n"
                 ))
                 self.assertEqual(code, 3, err)
                 self.assertIn(f"skill-release-date.py was killed by signal {name} in extract, "
@@ -4534,7 +4541,7 @@ class ModuleLoadTest(unittest.TestCase):
             "def extract(text):\n"
             "    import os, subprocess, time\n"
             "    here = Path(__file__).resolve().parent\n"
-            "    grandchild = subprocess.Popen([sys.executable, \"-I\", \"-c\", \"import time; time.sleep(300)\"])\n"
+            "    grandchild = subprocess.Popen([sys.executable, \"-I\", \"-S\", \"-c\", \"import time; time.sleep(300)\"])\n"
             "    with open(here / \"grandchild.pid.part\", \"w\", encoding=\"utf-8\") as handle:\n"
             "        handle.write(str(grandchild.pid))\n"
             "    os.replace(here / \"grandchild.pid.part\", here / \"grandchild.pid\")\n"
@@ -4637,7 +4644,7 @@ class ModuleLoadTest(unittest.TestCase):
         launch = (
             "import os, signal, sys\n"
             "signal.signal(signal.SIGCHLD, signal.{})\n"
-            "os.execv(sys.executable, [sys.executable, \"-I\", sys.argv[1]])\n"
+            "os.execv(sys.executable, [sys.executable, \"-I\", \"-S\", sys.argv[1]])\n"
         )
         body = EXTRACTOR_PATH.read_text(encoding="utf-8")
         for disposition in ("SIG_DFL", "SIG_IGN"):

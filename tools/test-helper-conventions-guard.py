@@ -389,7 +389,7 @@ class Behaviour(unittest.TestCase):
             self.fail("guard missing: {}".format(GUARD))
 
     def check(self, stdin, expected):
-        proc = subprocess.run([sys.executable, "-I", str(GUARD)], input=stdin.encode("utf-8"),
+        proc = subprocess.run([sys.executable, "-I", "-S", str(GUARD)], input=stdin.encode("utf-8"),
                               capture_output=True, timeout=TIMEOUT, check=False)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(proc.stderr.decode("utf-8"), "")

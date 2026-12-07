@@ -165,7 +165,7 @@ class AskModeGuard(unittest.TestCase):
 
     def run_guard(self, payload=ASK, mode_file=None, owner=None, extra=(), stdin=None):
         """Run the guard on payload with --mode-file and, unless owner is False, --expect-owner-uid."""
-        args = [sys.executable, "-I", str(GUARD), "--mode-file", str(mode_file or self.mode_file)]
+        args = [sys.executable, "-I", "-S", str(GUARD), "--mode-file", str(mode_file or self.mode_file)]
         if owner is not False:
             args += ["--expect-owner-uid", str(os.geteuid() if owner is None else owner)]
         args += list(extra)
@@ -175,7 +175,7 @@ class AskModeGuard(unittest.TestCase):
     def run_probe(self, probe, probe_args=(), mode_file=None):
         """Run a fault probe on the guard for the AskUserQuestion payload, with probe_args, then
         --mode-file and --expect-owner-uid; -B keeps the import from writing bytecode."""
-        args = [sys.executable, "-I", "-B", "-c", probe, str(GUARD)] + list(probe_args)
+        args = [sys.executable, "-I", "-S", "-B", "-c", probe, str(GUARD)] + list(probe_args)
         args += ["--mode-file", str(mode_file or self.mode_file),
                  "--expect-owner-uid", str(os.geteuid())]
         return subprocess.run(args, input=json.dumps(ASK), capture_output=True, text=True, timeout=30)
@@ -687,7 +687,7 @@ class ProductionDefaults(unittest.TestCase):
         # Every behaviour case passes --mode-file, so only this case fails when the mode file the
         # registered guard uses with no argument changes. A change to the owner uid it expects with
         # no argument fails this case and test_default_expects_root_owner.
-        result = subprocess.run([sys.executable, "-I", "-B", "-c", DEFAULTS_PROBE, str(GUARD)],
+        result = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", DEFAULTS_PROBE, str(GUARD)],
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout),

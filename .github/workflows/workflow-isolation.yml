@@ -33,7 +33,12 @@ name: Workflow launch isolation
 # whose branches-ignore holds a pattern that excludes main and one whose push
 # trigger holds only tags-ignore; its docstring names that class as a safe
 # failure where neither a pull request nor a push to main triggers such a
-# workflow. Each of those 3 files holds its gate's scope and residuals.
+# workflow. The eighth runs tools/test-child-launch-site.py, which checks
+# that each Python child that the suites start under tools/ runs with -I -S,
+# so site, and with it the Ubuntu apport exception hook, stays out of it,
+# and that no soft core limit of 0 is set, apart from the lines its
+# exception table names. Each of those 4 files holds its gate's scope and
+# residuals.
 #
 # This workflow carries no paths filter on purpose, as sitemap.yml explains: a
 # path-filtered required check never reports on a pull request outside its
@@ -95,3 +100,7 @@ jobs:
       - name: Check that tools/run_all_checks.sh covers the workflow run text that its test reads and fails when a command line fails
         shell: bash
         run: python3 -I tools/test-run-all-checks.py
+
+      - name: Check that each Python child the suites start runs with -I -S and that no soft core limit of 0 is set, apart from named exceptions
+        shell: bash
+        run: python3 -I tools/test-child-launch-site.py

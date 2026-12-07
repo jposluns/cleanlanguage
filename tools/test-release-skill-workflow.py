@@ -3530,7 +3530,7 @@ class NotesTextTest(unittest.TestCase):
         self._tmp.cleanup()
 
     def check(self, *args):
-        result = subprocess.run([sys.executable, "-I", str(NOTES_CHECKER), *args], cwd=self.work,
+        result = subprocess.run([sys.executable, "-I", "-S", str(NOTES_CHECKER), *args], cwd=self.work,
                                 capture_output=True, text=True, timeout=60)
         return result.returncode, result.stderr
 
@@ -3831,7 +3831,7 @@ TWO_LINE_BASELINE_CLIENT = (
     "    print(\"noise\")\n"
     "    raise SystemExit(0)\n"
     "real = os.path.join(os.path.dirname(os.path.abspath(__file__)), \"real-client.py\")\n"
-    "os.execv(sys.executable, [sys.executable, \"-I\", real, *sys.argv[1:]])\n"
+    "os.execv(sys.executable, [sys.executable, \"-I\", \"-S\", real, *sys.argv[1:]])\n"
 )
 
 
@@ -3879,7 +3879,7 @@ VALUE_AND_A_LINE_CLIENT = (
     "    print(\"X=1\")\n"
     "    raise SystemExit(0)\n"
     "real = os.path.join(os.path.dirname(os.path.abspath(__file__)), \"real-client.py\")\n"
-    "os.execv(sys.executable, [sys.executable, \"-I\", real, *sys.argv[1:]])\n"
+    "os.execv(sys.executable, [sys.executable, \"-I\", \"-S\", real, *sys.argv[1:]])\n"
 )
 
 

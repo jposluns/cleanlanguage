@@ -224,7 +224,7 @@ def build(root: Path) -> None:
 
 
 def run_gate(root: Path) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, "-I", str(GATE), str(root)], capture_output=True, text=True)
+    return subprocess.run([sys.executable, "-I", "-S", str(GATE), str(root)], capture_output=True, text=True)
 
 
 def run(root: Path) -> int:
@@ -913,7 +913,7 @@ def copy_run(root: Path, arguments: list[str], version: Path | None = None) -> s
     with the exit code TIMED_OUT."""
     tool = install_copy_tool(root)
     before = tree_state(root, version)
-    command = [sys.executable, "-I", str(tool), *arguments]
+    command = [sys.executable, "-I", "-S", str(tool), *arguments]
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=COPY_TIMEOUT)
     except subprocess.TimeoutExpired:
@@ -933,7 +933,7 @@ def copy_run(root: Path, arguments: list[str], version: Path | None = None) -> s
 
 def installed(root: Path, result: subprocess.CompletedProcess) -> str:
     """The path, relative to root, of the copy of the tool that copy_run() ran."""
-    return Path(result.args[2]).relative_to(root).as_posix()
+    return Path(result.args[3]).relative_to(root).as_posix()
 
 
 def run_copy(root: Path, package: dict[str, bytes], gate: bytes | None = None,

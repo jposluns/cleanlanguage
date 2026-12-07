@@ -325,7 +325,7 @@ def renew_gate_digest(test: Path, copy: Path) -> None:
 
 def run_command(script: Path, cwd: Path) -> tuple:
     """The exit status, standard output and standard error of script, a copy of the gate, run as CI runs it."""
-    done = subprocess.run([sys.executable, "-I", str(script)], cwd=cwd, capture_output=True, text=True,
+    done = subprocess.run([sys.executable, "-I", "-S", str(script)], cwd=cwd, capture_output=True, text=True,
                           errors="backslashreplace", timeout=120)
     return done.returncode, done.stdout, done.stderr
 
@@ -2163,7 +2163,7 @@ class PluginDistributionTest(unittest.TestCase):
             with self.subTest(shown=shown):
                 copy.write_text(_executed[MODULE_PATH].decode("utf-8") + f"\n{statement}\n", encoding="utf-8")
                 renew_gate_digest(test, copy)
-                done = subprocess.run([sys.executable, "-I", str(test), *LOADED_ONLY], cwd=self.root,
+                done = subprocess.run([sys.executable, "-I", "-S", str(test), *LOADED_ONLY], cwd=self.root,
                                       capture_output=True, text=True, errors="backslashreplace", timeout=120)
                 self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
                 self.assertEqual(done.stdout, "", done.stdout + done.stderr)
@@ -2181,7 +2181,7 @@ class PluginDistributionTest(unittest.TestCase):
             with self.subTest(statement=statement):
                 copy.write_text(_executed[MODULE_PATH].decode("utf-8") + f"\n{statement}\n", encoding="utf-8")
                 renew_gate_digest(test, copy)
-                done = subprocess.run([sys.executable, "-I", str(test), *LOADED_ONLY], cwd=self.root,
+                done = subprocess.run([sys.executable, "-I", "-S", str(test), *LOADED_ONLY], cwd=self.root,
                                       capture_output=True, text=True, errors="backslashreplace", timeout=120)
                 self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
                 self.assertEqual(done.stdout, "", done.stdout + done.stderr)
@@ -2215,12 +2215,12 @@ class PluginDistributionTest(unittest.TestCase):
             with self.subTest(mode=mode):
                 cached.write_bytes(importlib.util.MAGIC_NUMBER + flags.to_bytes(4, "little") + check
                                    + marshal.dumps(code))
-                done = subprocess.run([sys.executable, "-I", str(test), *LOADED_ONLY], cwd=self.root,
+                done = subprocess.run([sys.executable, "-I", "-S", str(test), *LOADED_ONLY], cwd=self.root,
                                       capture_output=True, text=True, errors="backslashreplace", timeout=120)
                 self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
                 self.assertEqual(done.stdout, "", done.stdout + done.stderr)
                 self.assertNotIn("cached", done.stderr, done.stderr)
-                control = subprocess.run([sys.executable, "-I", "-c", by_loader, str(copy)], cwd=self.root,
+                control = subprocess.run([sys.executable, "-I", "-S", "-c", by_loader, str(copy)], cwd=self.root,
                                          capture_output=True, text=True, errors="backslashreplace", timeout=120)
                 self.assertEqual((control.returncode, control.stdout, control.stderr), (0, "cached\n", ""))
 
@@ -2248,7 +2248,7 @@ class PluginDistributionTest(unittest.TestCase):
             with self.subTest(args=args):
                 (self.root / EXTRACTOR_REL).write_bytes(_executed[REAL_EXTRACTOR])
                 marker.unlink(missing_ok=True)
-                done = subprocess.run([sys.executable, "-I", str(test), *args], cwd=self.root,
+                done = subprocess.run([sys.executable, "-I", "-S", str(test), *args], cwd=self.root,
                                       capture_output=True, text=True, errors="backslashreplace", timeout=120)
                 self.assertEqual(done.returncode, code, done.stdout + done.stderr)
                 self.assertFalse(marker.exists(), done.stdout + done.stderr)
@@ -2527,7 +2527,7 @@ class PluginDistributionTest(unittest.TestCase):
         script.write_bytes(_executed[MODULE_PATH])
 
         def command():
-            done = subprocess.run([sys.executable, "-I", str(script)], cwd=self.root, capture_output=True,
+            done = subprocess.run([sys.executable, "-I", "-S", str(script)], cwd=self.root, capture_output=True,
                                   text=True, errors="backslashreplace", timeout=120)
             return done.returncode, done.stdout, done.stderr
 

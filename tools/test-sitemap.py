@@ -745,7 +745,7 @@ class SiblingLoadTest(unittest.TestCase):
                 for file in ("generate-sitemap.py", "web_metadata.py", "sitemap_engine.py"):
                     shutil.copyfile(Path(__file__).resolve().parent / file, tools / file)
                 fault(tools / "sitemap_engine.py")
-                result = subprocess.run([sys.executable, "-I", str(tools / "generate-sitemap.py")],
+                result = subprocess.run([sys.executable, "-I", "-S", str(tools / "generate-sitemap.py")],
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 3, result.stderr[-300:])
                 self.assertIn(f"generate-sitemap: tools/sitemap_engine.py {words}", result.stderr)

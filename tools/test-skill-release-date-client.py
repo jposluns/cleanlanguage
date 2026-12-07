@@ -135,7 +135,7 @@ UNREADABLE_STDIN_HOOK = (
 def run_client(*words: str, data: bytes | None = None, cwd: Path | None = None, client_path: Path = CLIENT,
                env: dict | None = None):
     proc = subprocess.run(
-        [sys.executable, "-I", str(client_path), *words],
+        [sys.executable, "-I", "-S", str(client_path), *words],
         input=data if data is not None else b"", capture_output=True, cwd=cwd, env=env,
     )
     return proc.returncode, proc.stdout.decode("utf-8", "replace"), proc.stderr.decode("utf-8", "replace")
@@ -143,7 +143,7 @@ def run_client(*words: str, data: bytes | None = None, cwd: Path | None = None, 
 
 def run_cli(*args: str, data: bytes | None = None, cwd: Path | None = None):
     proc = subprocess.run(
-        [sys.executable, "-I", str(EXTRACTOR), *args],
+        [sys.executable, "-I", "-S", str(EXTRACTOR), *args],
         input=data if data is not None else b"", capture_output=True, cwd=cwd,
     )
     return proc.returncode, proc.stdout.decode("utf-8", "replace"), proc.stderr.decode("utf-8", "replace")
@@ -1060,7 +1060,7 @@ class BoundsTest(unittest.TestCase):
                     os.close(reader)
                 (Path(tmp) / "own_end").write_text("10", encoding="utf-8")
                 tool = self.stub(tmp, GROUP_STUB)
-                proc = subprocess.run([sys.executable, "-I", str(tool)], cwd=tmp, capture_output=True)
+                proc = subprocess.run([sys.executable, "-I", "-S", str(tool)], cwd=tmp, capture_output=True)
                 wrote = os.read(alive, 1)
             finally:
                 os.close(alive)
@@ -1453,7 +1453,7 @@ class BoundsTest(unittest.TestCase):
         launch = (
             "import os, resource, sys\n"
             f"resource.setrlimit(resource.RLIMIT_FSIZE, {limits})\n"
-            "os.execv(sys.executable, [sys.executable, \"-I\", *sys.argv[1:]])\n"
+            "os.execv(sys.executable, [sys.executable, \"-I\", \"-S\", *sys.argv[1:]])\n"
         )
         report = (
             "import json, resource, sys\n"
@@ -1471,7 +1471,7 @@ class BoundsTest(unittest.TestCase):
                 pair = Pair(body)
                 try:
                     proc = subprocess.run(
-                        [sys.executable, "-I", "-c", launch, str(pair.client), *words],
+                        [sys.executable, "-I", "-S", "-c", launch, str(pair.client), *words],
                         capture_output=True, text=True, cwd=pair.root,
                     )
                 finally:
@@ -1620,7 +1620,7 @@ class InheritedSigchldTest(unittest.TestCase):
     LAUNCH = (
         "import os, signal, sys\n"
         "signal.signal(signal.SIGCHLD, signal.{})\n"
-        "os.execv(sys.executable, [sys.executable, \"-I\", *sys.argv[1:]])\n"
+        "os.execv(sys.executable, [sys.executable, \"-I\", \"-S\", *sys.argv[1:]])\n"
     )
 
     def test_an_ignored_sigchld_keeps_a_non_zero_exit_unavailable(self):
@@ -1633,7 +1633,7 @@ class InheritedSigchldTest(unittest.TestCase):
             for disposition in ("SIG_DFL", "SIG_IGN"):
                 with self.subTest(disposition):
                     proc = subprocess.run(
-                        [sys.executable, "-I", "-c", self.LAUNCH.format(disposition), str(pair.client), "baseline"],
+                        [sys.executable, "-I", "-S", "-c", self.LAUNCH.format(disposition), str(pair.client), "baseline"],
                         capture_output=True, text=True, cwd=pair.root,
                     )
                     self.assertEqual((proc.returncode, proc.stdout), (16, ""), proc.stderr)
@@ -1649,7 +1649,7 @@ class InheritedSigchldTest(unittest.TestCase):
         pair = Pair(EXTRACTOR.read_text(encoding="utf-8"))
         try:
             proc = subprocess.run(
-                [sys.executable, "-I", "-c", self.LAUNCH.format("SIG_IGN"), str(pair.client), "requires-date",
+                [sys.executable, "-I", "-S", "-c", self.LAUNCH.format("SIG_IGN"), str(pair.client), "requires-date",
                  "1.0.15"],
                 capture_output=True, text=True, cwd=pair.root,
             )
@@ -1673,7 +1673,7 @@ class InheritedSigchldTest(unittest.TestCase):
             "sys.exit(codes[0] if codes else 70)\n"
         )
         try:
-            proc = subprocess.run([sys.executable, "-I", "-c", script, str(pair.client)],
+            proc = subprocess.run([sys.executable, "-I", "-S", "-c", script, str(pair.client)],
                                   capture_output=True, text=True, cwd=pair.root)
             started = (pair.root / "started").exists()
         finally:
@@ -1700,7 +1700,7 @@ class IsolationTest(unittest.TestCase):
         pair = Pair(body)
         try:
             env = dict(os.environ, ROW89_CANARY="1", PYTHONPATH="/nowhere")
-            proc = subprocess.run([sys.executable, "-I", str(pair.client), "requires-date", "x"],
+            proc = subprocess.run([sys.executable, "-I", "-S", str(pair.client), "requires-date", "x"],
                                   capture_output=True, text=True, env=env, cwd=pair.root)
         finally:
             pair.close()
@@ -1758,7 +1758,7 @@ class SourceShapeTest(unittest.TestCase):
                                            "execv", "execve", "spawnv", "fork"):
                     popens.append((function.name, ast.unparse(node.func), ast.unparse(node.args[0])))
         self.assertEqual(popens, [("run_extractor", "subprocess.Popen",
-                                   "[executable, '-I', str(tool), '--json']")])
+                                   "[executable, '-I', '-S', str(tool), '--json']")])
         self.assertEqual(source.count(IMPORT_ANCHOR), 1)
         self.assertIn("env={}", source)
         self.assertIn("start_new_session=True", source)

@@ -514,7 +514,7 @@ def launch(args, check=CHECK, ascii_stdout=False, env=None, **streams):
     writes nothing to standard error, so a run that writes anything there fails the case that
     made it."""
     wrapper = ["-c", ASCII_STDOUT] if ascii_stdout else []
-    run = subprocess.run([sys.executable, "-I"] + wrapper + [str(check)] + args,
+    run = subprocess.run([sys.executable, "-I", "-S"] + wrapper + [str(check)] + args,
                          stderr=subprocess.PIPE, timeout=60, check=False, env=env, **streams)
     if run.stderr:
         raise AssertionError("expected nothing on standard error, found {!r}".format(
@@ -2325,7 +2325,7 @@ class Verdicts(unittest.TestCase):
                         streams = {"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE,
                                    "stderr": subprocess.PIPE}
                         streams[stream] = folder
-                        run = subprocess.run([sys.executable, "-I", str(CHECK), "-"], timeout=60,
+                        run = subprocess.run([sys.executable, "-I", "-S", str(CHECK), "-"], timeout=60,
                                              check=False, **streams)
                         self.assertEqual(run.returncode, 1, run.stderr)
                         if stream != "stdout":

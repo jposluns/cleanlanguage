@@ -859,7 +859,7 @@ class SiblingLoadTest(unittest.TestCase):
                     shutil.copyfile(Path(__file__).resolve().parent / file, tools / file)
                 fault(tools / "sitemap_engine.py")
                 gate = str(tools / "check-page-metadata.py")
-                result = subprocess.run([sys.executable, "-I", gate], capture_output=True, text=True)
+                result = subprocess.run([sys.executable, "-I", "-S", gate], capture_output=True, text=True)
                 self.assertEqual(result.returncode, 3, result.stderr[-300:])
                 refusal = f"check-page-metadata: tools/sitemap_engine.py {words}"
                 self.assertIn(refusal, result.stderr)
@@ -2457,7 +2457,7 @@ class SiblingNeedsTest(unittest.TestCase):
                         shutil.copyfile(Path(__file__).resolve().parent / file, tools / file)
                     with (tools / sibling).open("a", encoding="utf-8") as handle:
                         handle.write(f"\ndel {name}\n")
-                    result = subprocess.run([sys.executable, "-I", str(tools / "check-page-metadata.py")],
+                    result = subprocess.run([sys.executable, "-I", "-S", str(tools / "check-page-metadata.py")],
                                             capture_output=True, text=True)
                     self.assertEqual(result.returncode, 3, result.stderr[-300:])
                     self.assertIn(f"check-page-metadata: tools/{sibling} defines no {name}", result.stderr)
@@ -2688,7 +2688,7 @@ class GateGuardTest(_PatchedGateTest):
         # Run as a script with no git on PATH, the gate runs main() and
         # stops with exit 3.
         with tempfile.TemporaryDirectory() as empty:
-            result = subprocess.run([sys.executable, "-I", str(MODULE_PATH)], capture_output=True, text=True,
+            result = subprocess.run([sys.executable, "-I", "-S", str(MODULE_PATH)], capture_output=True, text=True,
                                     env={"PATH": empty})
         self.assertEqual(result.returncode, 3, result.stderr)
         self.assertIn("git could not be run", result.stderr)

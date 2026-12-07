@@ -64,7 +64,7 @@ Before it starts the child, the client resets SIGCHLD to its default
 disposition (reset_sigchld), because an ignored SIGCHLD, inherited across
 exec from the caller, makes the kernel reap the child as it ends, so its
 exit status is lost; when the reset fails, the client exits 16 and starts no
-child. The extractor runs as ``sys.executable -I skill-release-date.py
+child. The extractor runs as ``sys.executable -I -S skill-release-date.py
 --json`` with an empty environment, its own directory as the working
 directory and a session of its own. The request is its stdin and its stdout
 and stderr go to temporary files, so the client never blocks on a pipe and
@@ -403,7 +403,7 @@ def run_extractor(op: str, fields: dict, timeout: float = CHILD_TIMEOUT_SECONDS,
             stdin.seek(0)
             try:
                 proc = subprocess.Popen(
-                    [executable, "-I", str(tool), "--json"],
+                    [executable, "-I", "-S", str(tool), "--json"],
                     stdin=stdin, stdout=stdout, stderr=stderr, env={},
                     cwd=tool.parent, start_new_session=True, preexec_fn=limit_output,
                 )

@@ -2720,11 +2720,11 @@ class PageCheckCases(unittest.TestCase):
             env = environment(folder)
             values = ["--version", "1.0.1", "--tag", "v1.0.1", "--checksum", "0" * 64, "--date", DRY_DATE]
             for mode in ("--write", "--check"):
-                code, out, err = run_bounded(["python3", "-I", str(tool), *values, mode], env, folder)
+                code, out, err = run_bounded(["python3", "-I", "-S", str(tool), *values, mode], env, folder)
                 self.assertEqual(code, 0, f"the stand-in's set-release-links {mode} exited {code}\n{out}{err}")
             page = folder / "site" / "install" / "index.html"
             page.write_bytes(page.read_bytes().replace(b"\n", b"\r\n"))
-            code, out, err = run_bounded(["python3", "-I", str(tool), *values, "--check"], env, folder)
+            code, out, err = run_bounded(["python3", "-I", "-S", str(tool), *values, "--check"], env, folder)
             self.assertEqual(code, 1, f"the stand-in's check exited {code}, not 1, on a page turned to CRLF\n{out}{err}")
             self.assertEqual(last_line(err), "set-release-links: site/install/index.html is out of date",
                              "the last line of the standard error of the stand-in's check is not the message that "
@@ -3758,7 +3758,7 @@ class RepeatedTextCases(unittest.TestCase):
                 (root / "PR-BODY.md").write_text("A text that repeats none of the texts.\n", encoding="utf-8")
                 (root / "SQUASH-MSG").write_text(f"{subject}\n\nA text that repeats none of the texts.\n",
                                                  encoding="utf-8")
-                result = subprocess.run([sys.executable, "-I", str(root / "tools" / Path(__file__).name), case],
+                result = subprocess.run([sys.executable, "-I", "-S", str(root / "tools" / Path(__file__).name), case],
                                         cwd=root, capture_output=True, timeout=120, start_new_session=True)
                 stderr = result.stderr.decode("utf-8")
                 if passes:
@@ -3781,7 +3781,7 @@ class RepeatedTextCases(unittest.TestCase):
             shutil.copyfile(DRY_RUN, root / "tools" / DRY_RUN.name)
             shutil.copyfile(__file__, root / "tools" / Path(__file__).name)
             (root / "PR-BODY.md").write_text("A text that repeats none of the texts.\n", encoding="utf-8")
-            result = subprocess.run([sys.executable, "-I", str(root / "tools" / Path(__file__).name), case],
+            result = subprocess.run([sys.executable, "-I", "-S", str(root / "tools" / Path(__file__).name), case],
                                     cwd=root, capture_output=True, timeout=120, start_new_session=True)
             stderr = result.stderr.decode("utf-8")
             self.assertEqual(result.returncode, 0, stderr)

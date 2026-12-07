@@ -127,7 +127,7 @@ def make_root(scratch: Path) -> Path:
 
 
 def run(root: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, "-I", str(root / "tools" / GATE.name), *args],
+    return subprocess.run([sys.executable, "-I", "-S", str(root / "tools" / GATE.name), *args],
                           capture_output=True, text=True)
 
 

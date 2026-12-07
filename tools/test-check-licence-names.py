@@ -608,7 +608,7 @@ class Repo:
         if launch:
             # The mode, the root and the 2 values that the mode reads, then the gate.
             command = ["-c", LAUNCHER, *launch, *command]
-        done = subprocess.run([sys.executable, "-I", *command, *args], capture_output=True, env=env or self.env,
+        done = subprocess.run([sys.executable, "-I", "-S", *command, *args], capture_output=True, env=env or self.env,
                               cwd=self.base, stdin=subprocess.DEVNULL, timeout=120)
         return (done.returncode, done.stdout.decode("utf-8", "replace"),
                 done.stderr.decode("utf-8", "replace"))
@@ -700,7 +700,7 @@ class GateCase(unittest.TestCase):
         return self.stand_in
 
     def probe(self, mode: str, name: str, decoy: str):
-        done = subprocess.run([sys.executable, "-I", "-c", PROBE, str(GATE), mode, str(self.repo.root), name,
+        done = subprocess.run([sys.executable, "-I", "-S", "-c", PROBE, str(GATE), mode, str(self.repo.root), name,
                                str(self.repo.root / decoy)], capture_output=True, stdin=subprocess.DEVNULL,
                               env=self.repo.env, cwd=self.repo.base, timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", "replace"))
@@ -772,7 +772,7 @@ class Controls(GateCase):
                   "spec = importlib.util.spec_from_file_location('suite', sys.argv[1])\n"
                   "suite = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(suite)\n"
                   "print(suite.FOUND_GIT)\n")
-        done = subprocess.run([sys.executable, "-I", "-c", loader, str(SELF)], capture_output=True, cwd=place,
+        done = subprocess.run([sys.executable, "-I", "-S", "-c", loader, str(SELF)], capture_output=True, cwd=place,
                               env={"PATH": "bin"}, stdin=subprocess.DEVNULL, timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", "replace"))
         found = done.stdout.decode("utf-8", "replace").strip()
@@ -2560,7 +2560,7 @@ class TextRules(unittest.TestCase):
         # starts itself again before any case runs. A run that does not end within its bound fails.
         def suite(folder: str, *args: str, bound: int = 120) -> tuple:
             try:
-                done = subprocess.run([sys.executable, "-I", str(SELF), *args], capture_output=True,
+                done = subprocess.run([sys.executable, "-I", "-S", str(SELF), *args], capture_output=True,
                                       env={"LANG": "C.UTF-8"}, cwd=folder, stdin=subprocess.DEVNULL, timeout=bound)
             except subprocess.TimeoutExpired:
                 self.fail(f"the suite run with {args} did not end within {bound} seconds")
@@ -2703,7 +2703,7 @@ class Startup(unittest.TestCase):
         callers = ((("-X", "utf8=0"), {"LC_ALL": "C"}), ((), {"LANG": "C.UTF-8"}))
         for flags, env in callers:
             with self.subTest(env=env), tempfile.TemporaryDirectory() as folder:
-                done = subprocess.run([sys.executable, "-I", *flags, str(SELF),
+                done = subprocess.run([sys.executable, "-I", "-S", *flags, str(SELF),
                                        "Startup.test_file_names_are_written_in_utf8",
                                        "Startup.test_process_runs_in_the_c_locale"], capture_output=True,
                                       env=env, cwd=folder, stdin=subprocess.DEVNULL, timeout=60)
@@ -2734,7 +2734,7 @@ if __name__ == "__main__":
         # and makes those names UTF-8. Started so, the suite does not start itself again. Every argument is
         # passed on, the texts for review that it names included, and the working folder stays the same, so
         # a relative path names the same file.
-        os.execve(sys.executable, [sys.executable, "-I", "-X", "utf8", str(SELF), *sys.argv[1:]],
+        os.execve(sys.executable, [sys.executable, "-I", "-S", "-X", "utf8", str(SELF), *sys.argv[1:]],
                   FIXED_ENVIRONMENT)
     result = unittest.main(argv=[sys.argv[0], *ARGUMENTS], exit=False, verbosity=1).result
     if not result.testsRun:

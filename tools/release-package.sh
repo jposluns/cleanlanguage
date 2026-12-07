@@ -399,14 +399,14 @@ relay_client() {
   [ -z "$1" ] || printf '%s\n' "$1" >&2
 }
 probe_rc=0
-baseline="$(python3 -I tools/skill-release-date-client.py baseline 2>&1)" || probe_rc=$?
+baseline="$(python3 -I -S tools/skill-release-date-client.py baseline 2>&1)" || probe_rc=$?
 if [ "${probe_rc}" -ne 0 ] || ! [[ "${baseline}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   relay_client "${baseline}"
   fail "tools/skill-release-date.py is unavailable or broken (probe exit ${probe_rc}), so the Released line could not be checked"
 fi
 if [ -n "${release_date_given}" ]; then
   check_rc=0
-  checked="$(python3 -I tools/skill-release-date-client.py check-date "${release_date}" 2>&1)" || check_rc=$?
+  checked="$(python3 -I -S tools/skill-release-date-client.py check-date "${release_date}" 2>&1)" || check_rc=$?
   case "${check_rc}" in
     0)
       # The client prints the day it was given; anything else is refused.
@@ -426,7 +426,7 @@ fi
 # before any status was read.
 read_out="$(
   set +e
-  git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md | python3 -I tools/skill-release-date-client.py extract-stdin 2>&1
+  git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md | python3 -I -S tools/skill-release-date-client.py extract-stdin 2>&1
   statuses=("${PIPESTATUS[@]}")
   printf '\n%s %s' "${statuses[0]}" "${statuses[1]}"
 )"
@@ -452,7 +452,7 @@ case "${released_rc}" in
     fail "could not read cleanlanguage/skills/cleanlanguage/SKILL.md at HEAD for its Released line: the client could not read its input (exit 14)"
     ;;
   11)
-    fail "the Released line in cleanlanguage/skills/cleanlanguage/SKILL.md at HEAD is malformed: $(git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md | python3 -I tools/skill-release-date-client.py extract-stdin 2>&1 >/dev/null || true)"
+    fail "the Released line in cleanlanguage/skills/cleanlanguage/SKILL.md at HEAD is malformed: $(git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md | python3 -I -S tools/skill-release-date-client.py extract-stdin 2>&1 >/dev/null || true)"
     ;;
   *)
     relay_client "${released}"
@@ -465,7 +465,7 @@ if [ -z "${released}" ]; then
   # of it); the extractor decides the comparison. A given --release-date has
   # no line to check, so its absence fails here at any version.
   req_rc=0
-  requirement="$(python3 -I tools/skill-release-date-client.py requires-date "${version}" 2>&1)" || req_rc=$?
+  requirement="$(python3 -I -S tools/skill-release-date-client.py requires-date "${version}" 2>&1)" || req_rc=$?
   case "${req_rc}" in
     0) ;;
     11) fail "tools/skill-release-date.py rejected the version ${version} as malformed: ${requirement}" ;;

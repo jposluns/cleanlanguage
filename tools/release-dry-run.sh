@@ -584,7 +584,7 @@ PYDATE
 # both streams of the client (which writes the value on stdout on exit 0,
 # and only its message on stderr otherwise), so its reason is relayed.
 probe_rc=0
-probe="$(python3 -I tools/skill-release-date-client.py baseline 2>&1)" || probe_rc=$?
+probe="$(python3 -I -S tools/skill-release-date-client.py baseline 2>&1)" || probe_rc=$?
 case "${probe_rc}" in
   0) [[ "${probe}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "tools/skill-release-date.py is unavailable or broken (probe exit 0)" ;;
   *)
@@ -593,7 +593,7 @@ case "${probe_rc}" in
     ;;
 esac
 stamped_rc=0
-stamped="$(python3 -I tools/skill-release-date-client.py extract-file cleanlanguage/skills/cleanlanguage/SKILL.md)" || stamped_rc=$?
+stamped="$(python3 -I -S tools/skill-release-date-client.py extract-file cleanlanguage/skills/cleanlanguage/SKILL.md)" || stamped_rc=$?
 case "${stamped_rc}" in
   0) ;;
   11|13) fail "could not set the dry-run Released date in SKILL.md (client exit ${stamped_rc})" ;;

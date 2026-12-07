@@ -548,7 +548,7 @@ def planted_module_runs(root: Path, script: str) -> str | None:
         env = dict(os.environ, GIT_CEILING_DIRECTORIES=tmp)
         try:
             run = subprocess.run(
-                [sys.executable, "-I", "-B", str(tools / Path(script).name)],
+                [sys.executable, "-I", "-S", "-B", str(tools / Path(script).name)],
                 cwd=tmp, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=120,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:

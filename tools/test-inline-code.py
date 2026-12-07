@@ -386,7 +386,7 @@ SWITCH_RULES = [
 
 def run_version_probe(root: Path, probe: tuple) -> subprocess.CompletedProcess:
     """Run the gate copy in root through VERSION_PROBE under the faked version tuple probe."""
-    return subprocess.run([sys.executable, "-I", "-c", VERSION_PROBE, " ".join(map(str, probe)),
+    return subprocess.run([sys.executable, "-I", "-S", "-c", VERSION_PROBE, " ".join(map(str, probe)),
                            str(root / "tools" / GATE.name)], capture_output=True, text=True)
 
 
@@ -403,7 +403,7 @@ def main() -> int:
             root = make_root(Path(scratch))
             if fault:
                 fault(root)
-            result = subprocess.run([sys.executable, "-I", str(root / "tools" / GATE.name)], capture_output=True, text=True)
+            result = subprocess.run([sys.executable, "-I", "-S", str(root / "tools" / GATE.name)], capture_output=True, text=True)
             if result.returncode != expected or not all(needle in result.stdout for needle in needles):
                 failures.append(f"{name}: exit {result.returncode}, expected {expected}"
                                 f"{' with ' + ' and '.join(map(repr, needles)) if needles else ''}: "

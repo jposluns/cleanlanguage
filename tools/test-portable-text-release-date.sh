@@ -94,7 +94,7 @@ release_matches_skill() {
   python3 -I - "${work}" <<'PYREL'
 import json, subprocess, sys
 work = sys.argv[1]
-version = subprocess.run([sys.executable, "-I", work + "/tools/skill-version.py", work + "/cleanlanguage/skills/cleanlanguage/SKILL.md"],
+version = subprocess.run([sys.executable, "-I", "-S", work + "/tools/skill-version.py", work + "/cleanlanguage/skills/cleanlanguage/SKILL.md"],
                          capture_output=True, text=True, check=True).stdout.strip()
 path = work + "/site-src/release.json"
 release = json.load(open(path, encoding="utf-8"))
@@ -394,7 +394,7 @@ if sys.argv[1:2] == ["extract-file"]:
     print("noise")
     raise SystemExit(0)
 real = os.path.join(os.path.dirname(os.path.abspath(__file__)), "real-client.py")
-os.execv(sys.executable, [sys.executable, "-I", real, *sys.argv[1:]])
+os.execv(sys.executable, [sys.executable, "-I", "-S", real, *sys.argv[1:]])
 PYCLIENT
 last_pin="noise) for the Released line of ${skill}."
 expect_fail "a value that is not a bare day is not used" \
@@ -484,17 +484,18 @@ else
 fi
 # The client file name, checked the same way: the lines of the gate that
 # name skill-release-date-client.py are only the comment and the launches
-# listed here, each exactly "python3 -I tools/skill-release-date-client.py"
+# listed here, each exactly "python3 -I -S tools/skill-release-date-client.py"
 # and its arguments, so any other line that names it fails, one more launch
-# in the listed form among them.
+# in the listed form among them. -S keeps site, and with it the apport
+# exception hook, out of the client.
 allowed_client="${scratch}/allowed-client.txt"
 cat > "${allowed_client}" <<'ALLOWEDCLIENT'
 # the reading, run in its --json mode by tools/skill-release-date-client.py
-  out="$(python3 -I tools/skill-release-date-client.py extract-file "$1" 2>&1)" || rc=$?
-      echo "Malformed Released: line in $1: $(python3 -I tools/skill-release-date-client.py extract-file "$1" 2>&1 >/dev/null || true)" >&2
-      echo "Could not read $1 for its Released line: $(python3 -I tools/skill-release-date-client.py extract-file "$1" 2>&1 >/dev/null || true)" >&2
-  baseline="$(python3 -I tools/skill-release-date-client.py baseline 2>&1)" || prc=$?
-    requirement="$(python3 -I tools/skill-release-date-client.py requires-date "${sv}" 2>&1)" || prc=$?
+  out="$(python3 -I -S tools/skill-release-date-client.py extract-file "$1" 2>&1)" || rc=$?
+      echo "Malformed Released: line in $1: $(python3 -I -S tools/skill-release-date-client.py extract-file "$1" 2>&1 >/dev/null || true)" >&2
+      echo "Could not read $1 for its Released line: $(python3 -I -S tools/skill-release-date-client.py extract-file "$1" 2>&1 >/dev/null || true)" >&2
+  baseline="$(python3 -I -S tools/skill-release-date-client.py baseline 2>&1)" || prc=$?
+    requirement="$(python3 -I -S tools/skill-release-date-client.py requires-date "${sv}" 2>&1)" || prc=$?
 ALLOWEDCLIENT
 client_mentions_match() { # file: its lines that name the client are exactly the allowed ones
   grep -F -- "skill-release-date-client.py" "$1" | cmp -s - "${allowed_client}"
@@ -516,6 +517,8 @@ PROBE-END
 PROBE-END
 python3 -I tools/skill-release-date-client.py baseline
 PROBE-END
+python3 -I -S tools/skill-release-date-client.py baseline
+PROBE-END
 CLIENTPROBES
 probes_seen=0
 probes_caught=0
@@ -531,14 +534,14 @@ while IFS= read -r probe_line; do
 "
   fi
 done < "${client_probes}"
-if [ "${probes_seen}" -eq 7 ] && [ "${probes_caught}" -eq 7 ]; then
+if [ "${probes_seen}" -eq 8 ] && [ "${probes_caught}" -eq 8 ]; then
   pass "each other client launch form fails the client check (${probes_caught} of ${probes_seen})"
 else
-  fail "each other client launch form fails the client check (${probes_caught} of ${probes_seen} caught, 7 expected)"
+  fail "each other client launch form fails the client check (${probes_caught} of ${probes_seen} caught, 8 expected)"
 fi
 if mentions_match "${repo_root}/tools/check-portable-text-sync.sh" \
     && client_mentions_match "${repo_root}/tools/check-portable-text-sync.sh" \
-    && [ "$(grep -Fo "python3 -I tools/skill-release-date-client.py" "${repo_root}/tools/check-portable-text-sync.sh" | wc -l)" -eq 5 ]; then
+    && [ "$(grep -Fo "python3 -I -S tools/skill-release-date-client.py" "${repo_root}/tools/check-portable-text-sync.sh" | wc -l)" -eq 5 ]; then
   pass "every extractor launch in the gate goes through the client"
 else
   fail "every extractor launch in the gate goes through the client"

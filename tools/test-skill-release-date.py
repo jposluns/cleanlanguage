@@ -210,7 +210,7 @@ def reply_bytes(reply: dict) -> str:
 def run(data: bytes | None = None, *args: str, stdin: bool = False):
     """Run the extractor CLI. With ``data`` and no ``stdin``, write it to a file
     and pass the path; with ``stdin``, pipe it in. Returns (code, out, err)."""
-    cmd = [sys.executable, "-I", str(EXTRACTOR), *args]
+    cmd = [sys.executable, "-I", "-S", str(EXTRACTOR), *args]
     if data is None:
         proc = subprocess.run(cmd, capture_output=True)
     elif stdin:
@@ -283,9 +283,9 @@ class ExtractorCliTest(unittest.TestCase):
         # argument, one that starts with a single "-" included, names a file.
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "-SKILL.md").write_text(VALID, encoding="utf-8")
-            proc = subprocess.run([sys.executable, "-I", str(EXTRACTOR), "-SKILL.md"], cwd=tmp, capture_output=True)
+            proc = subprocess.run([sys.executable, "-I", "-S", str(EXTRACTOR), "-SKILL.md"], cwd=tmp, capture_output=True)
             self.assertEqual((proc.returncode, proc.stdout, proc.stderr), (0, b"2026-11-15\n", b""))
-            proc = subprocess.run([sys.executable, "-I", str(EXTRACTOR), "-x"], cwd=tmp, capture_output=True)
+            proc = subprocess.run([sys.executable, "-I", "-S", str(EXTRACTOR), "-x"], cwd=tmp, capture_output=True)
         self.assertEqual((proc.returncode, proc.stdout), (4, b""), proc.stderr)
         self.assertTrue(proc.stderr.startswith(b"skill-release-date: could not read -x: "), proc.stderr)
 
@@ -352,7 +352,7 @@ class ExtractorCliTest(unittest.TestCase):
             path = Path(tmp) / "SKILL.md"
             path.write_text(VALID, encoding="utf-8")
             proc = subprocess.run(
-                [sys.executable, "-I", "-c", CRASH_RUNNER, str(EXTRACTOR), str(path)],
+                [sys.executable, "-I", "-S", "-c", CRASH_RUNNER, str(EXTRACTOR), str(path)],
                 capture_output=True, text=True,
             )
         self.assertEqual(proc.returncode, 6, proc.stderr)
@@ -539,7 +539,7 @@ class ExtractorCliTest(unittest.TestCase):
         # under --json, and a part of that length still compares.
         def run_lowered(*args: str, data: bytes = b""):
             proc = subprocess.run(
-                [sys.executable, "-I", "-X", "int_max_str_digits=640", str(EXTRACTOR), *args],
+                [sys.executable, "-I", "-S", "-X", "int_max_str_digits=640", str(EXTRACTOR), *args],
                 input=data, capture_output=True,
             )
             return proc.returncode, proc.stdout.decode("utf-8", "replace"), proc.stderr.decode("utf-8", "replace")
@@ -560,7 +560,7 @@ class ExtractorCliTest(unittest.TestCase):
         # length, so a 5000-digit part compares as a value, never exit 6.
         def run_unlimited(*args: str, data: bytes = b""):
             proc = subprocess.run(
-                [sys.executable, "-I", "-c", NO_LIMIT_RUNNER, str(EXTRACTOR), *args],
+                [sys.executable, "-I", "-S", "-c", NO_LIMIT_RUNNER, str(EXTRACTOR), *args],
                 input=data, capture_output=True,
             )
             return proc.returncode, proc.stdout.decode("utf-8", "replace"), proc.stderr.decode("utf-8", "replace")
@@ -924,7 +924,7 @@ class JsonModeTest(unittest.TestCase):
         ):
             with self.subTest(label):
                 proc = subprocess.run(
-                    [sys.executable, "-I", "-c", JSON_CRASH_RUNNER, target, kind, str(EXTRACTOR)],
+                    [sys.executable, "-I", "-S", "-c", JSON_CRASH_RUNNER, target, kind, str(EXTRACTOR)],
                     input=data, capture_output=True,
                 )
                 self.assertEqual(proc.returncode, 6, proc.stderr)
@@ -949,7 +949,7 @@ class JsonModeTest(unittest.TestCase):
                     (("--json",), request("requires_release_date", version)),
                 ):
                     proc = subprocess.run(
-                        [sys.executable, "-I", "-c", JSON_CRASH_RUNNER, "sys.get_int_max_str_digits", kind,
+                        [sys.executable, "-I", "-S", "-c", JSON_CRASH_RUNNER, "sys.get_int_max_str_digits", kind,
                          str(EXTRACTOR), *args],
                         input=data, capture_output=True,
                     )
@@ -978,7 +978,7 @@ class JsonModeTest(unittest.TestCase):
                 encoding="utf-8",
             )
             proc = subprocess.run(
-                [sys.executable, "-I", str(copy), "--json"],
+                [sys.executable, "-I", "-S", str(copy), "--json"],
                 input=request("unrouted", "2026-11-15T23:59:59Z"), capture_output=True,
             )
         self.assertEqual((proc.returncode, proc.stdout), (6, b""), proc.stderr)
@@ -1117,7 +1117,7 @@ class JsonModeTest(unittest.TestCase):
         ):
             with self.subTest(label):
                 proc = subprocess.run(
-                    [sys.executable, "-I", "-c", JSON_CRASH_RUNNER, target, kind, str(EXTRACTOR)],
+                    [sys.executable, "-I", "-S", "-c", JSON_CRASH_RUNNER, target, kind, str(EXTRACTOR)],
                     input=data, capture_output=True,
                 )
                 self.assertEqual(proc.returncode, 6, proc.stderr)
@@ -1487,7 +1487,7 @@ class BuilderCarriesReleasedTest(unittest.TestCase):
             version_line = lines[index]
             skill.write_text("\n".join(lines), encoding="utf-8")
             proc = subprocess.run(
-                [sys.executable, "-I", str(root / "tools" / "build-portable-text.py")],
+                [sys.executable, "-I", "-S", str(root / "tools" / "build-portable-text.py")],
                 capture_output=True, text=True,
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)

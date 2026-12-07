@@ -279,7 +279,7 @@ def version_tool_problems() -> list[str]:
             if text is not None:
                 (root / ".python-version").write_text(text, encoding="utf-8")
             result = subprocess.run(
-                [sys.executable, "-I", str(root / "tools" / VERSION_TOOL.name)], capture_output=True, text=True
+                [sys.executable, "-I", "-S", str(root / "tools" / VERSION_TOOL.name)], capture_output=True, text=True
             )
             output = result.stdout + result.stderr
             if result.returncode != want or output.count("\n") != 1 or not all(n in output for n in needles):

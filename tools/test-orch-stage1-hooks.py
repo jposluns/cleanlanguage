@@ -168,7 +168,7 @@ class HookHarness(unittest.TestCase):
         env["HOME"] = str(self.store / "home")
         env["XDG_STATE_HOME"] = str(self.store / "xdg")
         result = subprocess.run(
-            [sys.executable, "-I", str(HOOK), action],
+            [sys.executable, "-I", "-S", str(HOOK), action],
             input=json.dumps(payload), capture_output=True, text=True, env=env,
         )
         return result

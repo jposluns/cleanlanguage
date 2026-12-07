@@ -66,7 +66,7 @@ def make_root(scratch: Path) -> Path:
 
 
 def run(root: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run([sys.executable, "-I", str(root / "tools" / WRAPPER.name)],
+    return subprocess.run([sys.executable, "-I", "-S", str(root / "tools" / WRAPPER.name)],
                           capture_output=True, text=True)
 
 

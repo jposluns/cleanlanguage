@@ -2261,7 +2261,7 @@ class GeneratorLoadTest(unittest.TestCase):
                     else:
                         shutil.copyfile(source, target)
                 exits(code)(root / "tools/build-site.py")
-                result = subprocess.run([sys.executable, "-I", str(root / "tools/check-release-links.py")],
+                result = subprocess.run([sys.executable, "-I", "-S", str(root / "tools/check-release-links.py")],
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
                 # main() renders the download block before the whole page, so the block's refusal is the one shown.

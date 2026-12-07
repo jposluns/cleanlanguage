@@ -5969,7 +5969,7 @@ def checked_load_problems() -> list[str]:
         runs = [("that is unchanged", same, (), "")] + list(stops)
         for label, place, parts, named in runs:
             code, wanted = (1, (str(place / GATE.name), *parts)) if parts else (0, ())
-            result = subprocess.run([sys.executable, "-I", "-c", probe, str(place / GATE.name)], capture_output=True,
+            result = subprocess.run([sys.executable, "-I", "-S", "-c", probe, str(place / GATE.name)], capture_output=True,
                                     text=True)
             if result.returncode != code or not all(part in result.stderr for part in wanted):
                 problems.append(f"CHECKED_LOAD on a copy of the gate {label}: exit {result.returncode}, expected {code}"
@@ -6253,7 +6253,7 @@ def version_problems() -> list[str]:
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))
             probe = VERSION_PROBE.format(*version)
-            result = subprocess.run([sys.executable, "-I", "-c", probe, str(root / "tools" / GATE.name)],
+            result = subprocess.run([sys.executable, "-I", "-S", "-c", probe, str(root / "tools" / GATE.name)],
                                     capture_output=True, text=True)
             refusal = OWN_REFUSAL.format(*version[:2])
             if result.returncode != 3 or result.stdout or result.stderr.splitlines() != [refusal]:
@@ -6267,7 +6267,7 @@ def version_problems() -> list[str]:
             problems.append(f"{INLINE_GATE} has no SUPPORTED_PYTHONS line to change.")
             return problems
         (root / INLINE_GATE).write_text(text, encoding="utf-8")
-        result = subprocess.run([sys.executable, "-I", str(root / "tools" / GATE.name)], capture_output=True, text=True)
+        result = subprocess.run([sys.executable, "-I", "-S", str(root / "tools" / GATE.name)], capture_output=True, text=True)
         lines = result.stderr.splitlines()
         if (result.returncode != 3 or result.stdout or len(lines) != 1
                 or not lines[0].startswith(f"check-install-page: {INLINE_GATE} ")):
@@ -6690,10 +6690,10 @@ def letter_case_problems() -> list[str]:
 def run_gate(name: str, root: Path, expected) -> list[str]:
     """The failure of the case name unless the gate, or the case's probe of PROBED, run on the copy at root as a
     separate process, exits with expected's code and, where expected is (code, words), its output holds those words."""
-    command = [sys.executable, "-I", str(root / "tools" / GATE.name)]
+    command = [sys.executable, "-I", "-S", str(root / "tools" / GATE.name)]
     if name in PROBED:
         probe, paths = PROBED[name]
-        command[2:2] = ["-c", probe]
+        command[3:3] = ["-c", probe]
         command += [str(root / path) for path in paths]
     result = subprocess.run(command, capture_output=True, text=True)
     code, words = expected if isinstance(expected, tuple) else (expected, "")

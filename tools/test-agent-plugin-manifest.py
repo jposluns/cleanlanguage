@@ -445,7 +445,7 @@ class AgentPluginManifestTest(unittest.TestCase):
         1 with ``needle`` within FIFO_TIMEOUT seconds; on timeout, kill the
         process group, so a reader the gate started ends too."""
         proc = subprocess.Popen(
-            [sys.executable, "-I", "-c", DRIVER, str(MODULE_PATH), str(gate.REPO_ROOT)],
+            [sys.executable, "-I", "-S", "-c", DRIVER, str(MODULE_PATH), str(gate.REPO_ROOT)],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
         )
         try:

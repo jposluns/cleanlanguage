@@ -570,7 +570,7 @@ def applied_cap(cap: int) -> int:
 
 def run_release_date_child(op: str, arg: str | None = None) -> dict:
     """Run the extractor once, as ``skill-release-date.py --json`` under
-    ``sys.executable -I``, for the op ``op`` with ``arg``, and return its
+    ``sys.executable -I -S``, for the op ``op`` with ``arg``, and return its
     reply, checked against the contract (RELEASE_DATE_CONTRACT and
     REPLY_KEYS).
 
@@ -651,7 +651,7 @@ def run_release_date_child(op: str, arg: str | None = None) -> dict:
             stdin.seek(0)
             try:
                 proc = subprocess.Popen(
-                    [executable, "-I", str(RELEASE_DATE_TOOL), "--json"],
+                    [executable, "-I", "-S", str(RELEASE_DATE_TOOL), "--json"],
                     stdin=stdin, stdout=stdout, stderr=stderr, env={},
                     cwd=RELEASE_DATE_TOOL.parent, start_new_session=True,
                     preexec_fn=limit_output,

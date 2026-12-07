@@ -287,7 +287,7 @@ def run_hook(name):
     payload = json.loads(path.read_text(encoding="utf-8"))
     with tempfile.TemporaryDirectory(prefix="gate-weakening-") as cwd:
         payload["cwd"] = cwd
-        proc = subprocess.run([sys.executable, "-I", str(HOOK), "gate_weakening"],
+        proc = subprocess.run([sys.executable, "-I", "-S", str(HOOK), "gate_weakening"],
                               input=json.dumps(payload), capture_output=True, text=True,
                               cwd=cwd, timeout=TIMEOUT)
     return proc, payload

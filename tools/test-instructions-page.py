@@ -690,7 +690,7 @@ def main() -> int:
             root = build(scratch, fault, name, failures)
             if root is None:
                 continue
-            result = subprocess.run([sys.executable, "-I", str(root / "tools" / GATE.name)], capture_output=True, text=True)
+            result = subprocess.run([sys.executable, "-I", "-S", str(root / "tools" / GATE.name)], capture_output=True, text=True)
             code, words, out_words = (expected + ("",) * 2)[:3] if isinstance(expected, tuple) else (expected, "", "")
             traceback = "Traceback" in result.stderr
             if result.returncode != code or words not in result.stderr or out_words not in result.stdout or traceback:
@@ -703,7 +703,7 @@ def main() -> int:
             root = build(scratch, fault, name, failures)
             if root is None:
                 continue
-            result = subprocess.run([sys.executable, "-I", str(root / "tools" / GATE.name)], capture_output=True, text=True)
+            result = subprocess.run([sys.executable, "-I", "-S", str(root / "tools" / GATE.name)], capture_output=True, text=True)
             lines = result.stderr.splitlines()
             if result.returncode != -signal.SIGINT or not lines or lines[-1] != "KeyboardInterrupt" or result.stdout:
                 failures.append(f"{name}: exit {result.returncode}, expected {-signal.SIGINT} with stderr ending in "
@@ -711,7 +711,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as scratch:
         root = build(scratch, None, "another Python version", failures)
         if root is not None:
-            result = subprocess.run([sys.executable, "-I", "-c", VERSION_PROBE, str(root / "tools" / GATE.name)],
+            result = subprocess.run([sys.executable, "-I", "-S", "-c", VERSION_PROBE, str(root / "tools" / GATE.name)],
                                     capture_output=True, text=True)
             if result.returncode != 3 or not result.stderr.startswith(VERSION_WORDS) or "Traceback" in result.stderr:
                 failures.append(f"another Python version: exit {result.returncode}, "
@@ -726,7 +726,7 @@ def main() -> int:
             if root is None:
                 continue
             try:
-                result = subprocess.run([sys.executable, "-I", str(root / "tools" / SUITE.name), INNER],
+                result = subprocess.run([sys.executable, "-I", "-S", str(root / "tools" / SUITE.name), INNER],
                                         capture_output=True, text=True, timeout=SUITE_TIMEOUT)
             except subprocess.TimeoutExpired:
                 failures.append(f"{name}: the copy of the suite did not finish within {SUITE_TIMEOUT} s")

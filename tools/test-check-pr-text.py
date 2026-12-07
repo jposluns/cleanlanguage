@@ -170,10 +170,13 @@ DEEP_STACK = 1024 * 1024
 # that sets RLIMIT_AS, its address space, to the memory limit given as its first argument;
 # when its second argument is not "-", the soft stack limit given there; RLIMIT_CPU to a soft
 # limit of the seconds given as its third argument, which sends SIGXCPU, and a hard limit
-# CPU_GRACE s above it, which sends SIGKILL; and RLIMIT_CORE to a soft limit of 0, so a child
-# that SIGXCPU ends writes no core file. Each limit is never above the hard limit it inherits.
-# It then sets CHILD_MARK in its environment and replaces itself with python3 run with the rest
-# of its arguments. Each process the child starts inherits each limit and the mark, and a limit
+# CPU_GRACE s above it, which sends SIGKILL; and RLIMIT_CORE to a soft limit of 1. A soft limit
+# of 0 does not stop a pipe core-pattern helper such as apport; a soft limit of 1 makes the
+# kernel abort the pipe dump, as tools/test-release-package-dist.py already relies on, so a
+# child that SIGXCPU ends feeds no helper. Each limit is never above the hard limit it inherits,
+# so a hard limit of 0 still gives 0. It then sets CHILD_MARK in its environment and replaces
+# itself with python3 -S, which skips site and with it the apport exception hook, run with the
+# rest of its arguments, which carry -I. Each process the child starts inherits each limit and the mark, and a limit
 # set below an inherited one is the lower of the 2; RLIMIT_CPU bounds the CPU time of each
 # process on its own, not the sum over a tree, and not the time a process waits or sleeps.
 # run_child() enforces the wall timeout, from the process that starts the child.
@@ -194,10 +197,9 @@ LIMIT_LAUNCH = ("import os, resource, sys\n"
                 "cpu = int(sys.argv[3])\n"
                 "resource.setrlimit(resource.RLIMIT_CPU,\n"
                 "                   cap(resource.RLIMIT_CPU, cpu, cpu + " + str(CPU_GRACE) + "))\n"
-                "resource.setrlimit(resource.RLIMIT_CORE,\n"
-                "                   (0, resource.getrlimit(resource.RLIMIT_CORE)[1]))\n"
+                "resource.setrlimit(resource.RLIMIT_CORE, cap(resource.RLIMIT_CORE, 1))\n"
                 "os.environ['" + CHILD_MARK + "'] = '1'\n"
-                "os.execv(sys.executable, [sys.executable, *sys.argv[4:]])\n")
+                "os.execv(sys.executable, [sys.executable, '-S', *sys.argv[4:]])\n")
 # The memory limit of each gate child and the default wall timeout of a gate child, from runs
 # under each stack limit made on the drafting machine when these values were chosen and not
 # repeated since: the largest and slowest gate child, the gate on the 5460060-byte input of the
@@ -276,7 +278,7 @@ ORPHAN_BOUND = 5
 UNDECODABLE_PARENT = (
     "import os, subprocess, sys, time\n"
     "fd, folder, spin = int(sys.argv[1]), sys.argv[2], sys.argv[3]\n"
-    "subprocess.Popen([sys.executable, '-I', '-B', '-c', spin, str(fd), folder],\n"
+    "subprocess.Popen([sys.executable, '-I', '-S', '-B', '-c', spin, str(fd), folder],\n"
     "                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,\n"
     "                 stderr=subprocess.DEVNULL, pass_fds=(fd,))\n"
     "path = os.path.join(folder, 'grandchild.pid')\n"
@@ -368,7 +370,7 @@ def run_child(args, *, memory, timeout, cwd, stack=None, cpu=GATE_CPU, **options
     that cpu_hit() reads as ended by its CPU limit, are returned. For each, 1 line that starts
     with LIMIT_HIT and names the limit goes to standard error, where the sweep reads it.
     """
-    command = [sys.executable, "-I", "-B", "-c", LIMIT_LAUNCH, str(memory),
+    command = [sys.executable, "-I", "-S", "-B", "-c", LIMIT_LAUNCH, str(memory),
                "-" if stack is None else str(stack), str(cpu), *map(str, args)]
     outermost = os.environ.get(CHILD_MARK) != "1"
     with subprocess.Popen(command, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -2102,8 +2104,8 @@ class OutputAndHonestTexts(GateCase):
         self.assertIn("outermost = os.environ.get(CHILD_MARK) != '1'", assigned)
         command = next(node.value for node in ast.walk(child) if isinstance(node, ast.Assign)
                        and ast.unparse(node.targets[0]) == "command")
-        self.assertEqual([ast.unparse(item) for item in command.elts[:5]],
-                         ["sys.executable", "'-I'", "'-B'", "'-c'", "LIMIT_LAUNCH"])
+        self.assertEqual([ast.unparse(item) for item in command.elts[:6]],
+                         ["sys.executable", "'-I'", "'-S'", "'-B'", "'-c'", "LIMIT_LAUNCH"])
         self.assertEqual([arg.arg for arg in child.args.kwonlyargs[:2]], ["memory", "timeout"])
         self.assertEqual(child.args.kw_defaults[:2], [None, None])
         self.assertIn("resource.setrlimit(resource.RLIMIT_AS", LIMIT_LAUNCH)

@@ -71,9 +71,9 @@ LAUNCH_PROBES = (
 
 # Row 89: the client file name, checked the same way. In a caller, the
 # lines that name it are only the comments and the launches listed with
-# the caller, each launch exactly "python3 -I tools/skill-release-date-
-# client.py" and its arguments, so any other line that names it fails:
-# a launch without -I, with another interpreter word, quoted or from a
+# the caller, each launch exactly "python3 -I -S tools/skill-release-
+# date-client.py" and its arguments, so any other line that names it fails:
+# a launch without -I -S, with another interpreter word, quoted or from a
 # variable, over a continuation line, by its shebang, or 1 more launch in
 # the listed form. Residual: a launch that builds the name from parts or
 # reads it from a variable is not seen.
@@ -94,6 +94,7 @@ CLIENT_LAUNCH_PROBES = (
     'tools/skill-release-date-client.py baseline',
     '"${PYTHON:-python3}" -I tools/skill-release-date-client.py baseline',
     'python3 -I tools/skill-release-date-client.py baseline',
+    'python3 -I -S tools/skill-release-date-client.py baseline',
 )
 
 # The lines of release-package.sh and release-dry-run.sh that name the
@@ -101,16 +102,16 @@ CLIENT_LAUNCH_PROBES = (
 PACKAGER_CLIENT_MENTIONS = (
     '#      tools/skill-release-date-client.py, and fails on a malformed',
     '# tools/skill-release-date-client.py (row 89). The client gives a content',
-    'baseline="$(python3 -I tools/skill-release-date-client.py baseline 2>&1)" || probe_rc=$?',
-    '  checked="$(python3 -I tools/skill-release-date-client.py check-date "${release_date}" 2>&1)" || check_rc=$?',
-    '  git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md | python3 -I tools/skill-release-date-client.py extract-stdin 2>&1',
-    '    fail "the Released line in cleanlanguage/skills/cleanlanguage/SKILL.md at HEAD is malformed: $(git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md | python3 -I tools/skill-release-date-client.py extract-stdin 2>&1 >/dev/null || true)"',
-    '  requirement="$(python3 -I tools/skill-release-date-client.py requires-date "${version}" 2>&1)" || req_rc=$?',
+    'baseline="$(python3 -I -S tools/skill-release-date-client.py baseline 2>&1)" || probe_rc=$?',
+    '  checked="$(python3 -I -S tools/skill-release-date-client.py check-date "${release_date}" 2>&1)" || check_rc=$?',
+    '  git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md | python3 -I -S tools/skill-release-date-client.py extract-stdin 2>&1',
+    '    fail "the Released line in cleanlanguage/skills/cleanlanguage/SKILL.md at HEAD is malformed: $(git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md | python3 -I -S tools/skill-release-date-client.py extract-stdin 2>&1 >/dev/null || true)"',
+    '  requirement="$(python3 -I -S tools/skill-release-date-client.py requires-date "${version}" 2>&1)" || req_rc=$?',
 )
 DRY_RUN_CLIENT_MENTIONS = (
     '# The client, tools/skill-release-date-client.py, runs the extractor in its',
-    'probe="$(python3 -I tools/skill-release-date-client.py baseline 2>&1)" || probe_rc=$?',
-    'stamped="$(python3 -I tools/skill-release-date-client.py extract-file cleanlanguage/skills/cleanlanguage/SKILL.md)" || stamped_rc=$?',
+    'probe="$(python3 -I -S tools/skill-release-date-client.py baseline 2>&1)" || probe_rc=$?',
+    'stamped="$(python3 -I -S tools/skill-release-date-client.py extract-file cleanlanguage/skills/cleanlanguage/SKILL.md)" || stamped_rc=$?',
 )
 
 # The lines of release-package.sh and release-dry-run.sh that name the
@@ -255,7 +256,7 @@ LONG_BLOB_GIT = (
 # writes the id and closes the file before it returns, and the packager waits
 # for the client, so the file is complete when the run ends.
 LINGERING_CHILD_HOOK = (
-    "_lingering = subprocess.Popen([sys.executable, '-I', '-c', 'import time\\nwhile True: time.sleep(3600)',\n"
+    "_lingering = subprocess.Popen([sys.executable, '-I', '-S', '-c', 'import time\\nwhile True: time.sleep(3600)',\n"
     "                               {pids!r}],\n"
     "                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,\n"
     "                              stderr=subprocess.DEVNULL)\n"
@@ -1246,7 +1247,7 @@ def background_child(ready: Path, leave_group: bool = False) -> str:
     """A shell command that runs ``BACKGROUND_CHILD`` with ``ready`` as its
     file; with ``leave_group`` it starts a session of its own first."""
     code = BACKGROUND_CHILD.format(leave_group="os.setsid()\n" if leave_group else "")
-    return shlex.join([sys.executable, "-I", "-c", code, str(ready)])
+    return shlex.join([sys.executable, "-I", "-S", "-c", code, str(ready)])
 
 
 def wait_until_ready(ready: Path, seconds: float = 30) -> int:
@@ -1646,7 +1647,7 @@ class CallerLaunchTest(unittest.TestCase):
                 text = path.read_text(encoding="utf-8")
                 self.assertEqual(extractor_mentions(text), list(mentions))
                 self.assertEqual(client_mentions(text), list(client))
-                self.assertEqual(text.count("python3 -I tools/skill-release-date-client.py"), launches)
+                self.assertEqual(text.count("python3 -I -S tools/skill-release-date-client.py"), launches)
 
     def test_every_direct_launch_form_fails_the_check(self):
         for path, mentions in ((PACKAGER, PACKAGER_MENTIONS), (DRY_RUN, DRY_RUN_MENTIONS)):
