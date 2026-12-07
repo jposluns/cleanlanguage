@@ -317,9 +317,10 @@ by grepping worker output.
 
 ## Gates and merge (cleanlanguage)
 
-Merge only via a PR merged on GREEN required checks, read through `tools/ci-status.sh <sha>` (it reads the
-check-runs API; the `actions/runs` and `commits/<sha>/status` endpoints are blind to the required
-Cloudflare Pages check, so never rely on them), AND only when no unresolved review thread requests changes. Never a
+Merge only via a PR merged on GREEN required checks (the GitHub Actions checks `Plugin manifests`,
+`Skill discovery` and `Agent Plugins manifest`; `tools/ci-status.sh` also insists on `CI status tests`),
+read through `tools/ci-status.sh <sha>` (it reads the check-runs API; never rely on the `actions/runs` or
+`commits/<sha>/status` endpoints), AND only when no unresolved review thread requests changes. Never a
 bypass flag. Generated artefacts (sitemap, portable text) are regenerated, never hand-edited. Commit
 identity is the maintainer's, with no AI author/co-author/session trailer.
 

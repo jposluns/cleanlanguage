@@ -5,13 +5,14 @@
 # structurally and fail-closed); tools/ci-status.sh is a thin wrapper that execs
 # it, so these tests drive the wrapper exactly as callers do.
 #
-# The gate reports a pass only after two identical readings. It insists on 5
+# The gate reports a pass only after two identical readings. It insists on 4
 # checks: the GitHub Actions jobs Plugin manifests, Skill discovery, Agent Plugins
 # manifest and CI status tests, each matched by its exact display name together
 # with the github-actions app slug and read as a failure on any conclusion other
-# than success, and the external Cloudflare Pages build, matched by the exact app
-# slug cloudflare-workers-and-pages and app id 85455 of the Cloudflare app,
-# whatever its name. A passing reading missing any of them is downgraded to
+# than success. It no longer insists on the Cloudflare Pages build (slug
+# cloudflare-workers-and-pages, app id 85455); a run of it is read for its verdict
+# like any other run, and the cases below fail if it is required again or if any
+# of the 4 is dropped. A passing reading missing any of them is downgraded to
 # pending, never a red; an unnamed or differently named github-actions run, or a
 # required name posted by another app, does not count. Presence is read from the
 # same reading as the verdict, and the reading is FAIL-CLOSED: a malformed page
@@ -75,8 +76,10 @@ C1=0c83f120fcc4630694465bcf89f7415a21d54dba
 C1_UPPER=0C83F120FCC4630694465BCF89F7415A21D54DBA
 C2=1111111111111111111111111111111111111111
 
-# The 5 required checks, each green, as JSON fragments; every green fixture is
-# built from them.
+# The 4 required checks, each green, and CF, a green run of the Cloudflare Pages
+# app, which is not required and stays in many fixtures as an extra run, as
+# readings taken while the project built its site carried it; as JSON
+# fragments, from which every green fixture is built.
 PM_OK='{"status":"completed","conclusion":"success","name":"Plugin manifests","app":{"slug":"github-actions"}}'
 SD_OK='{"status":"completed","conclusion":"success","name":"Skill discovery","app":{"slug":"github-actions"}}'
 APM_OK='{"status":"completed","conclusion":"success","name":"Agent Plugins manifest","app":{"slug":"github-actions"}}'
@@ -85,7 +88,7 @@ CF='{"status":"completed","conclusion":"success","name":"Cloudflare Pages","app"
 REQ_GA="${PM_OK},${SD_OK},${APM_OK},${CST_OK}"
 # runs FRAGMENT...: one check-runs page holding the fragments in order.
 runs() { local IFS=,; printf '{"check_runs":[%s]}' "$*"; }
-# head_runs HEAD: the 5 required checks, each carrying "head_sha":HEAD, where
+# head_runs HEAD: the 4 required checks and CF, each carrying "head_sha":HEAD, where
 # HEAD is raw JSON.
 head_runs() {
   local f out=()
@@ -106,8 +109,8 @@ CLOUDFLARE_ONLY='{"check_runs":[
   {"status":"completed","conclusion":"success","name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85455}}
 ]}'
 GA_IN_PROGRESS="$(runs '{"status":"in_progress","conclusion":null,"name":"Plugin manifests","app":{"slug":"github-actions"}}' "$SD_OK" "$APM_OK" "$CST_OK" "$CF")"
-# A red reading: Plugin manifests failed, beside the other 4 required checks
-# green. A wait that reaches it ends at once (exit 1), whatever time is left.
+# A red reading: Plugin manifests failed, beside the other 3 required checks
+# and CF green. A wait that reaches it ends at once (exit 1), whatever time is left.
 GA_RED="$(runs '{"status":"completed","conclusion":"failure","name":"Plugin manifests","app":{"slug":"github-actions"}}' "$SD_OK" "$APM_OK" "$CST_OK" "$CF")"
 EMPTY_CONCLUSION='{"check_runs":[
   {"status":"completed","conclusion":"success","name":"check","app":{"slug":"github-actions"}},
@@ -122,9 +125,9 @@ INJECT_NL_US='{"check_runs":[
   {"status":"completed","conclusion":"success","name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85455}}
 ]}'
 # A required name followed by a unit separator and the github-actions slug,
-# under a null app, beside the other 4 required checks green. A reader that took
+# under a null app, beside the other 3 required checks green. A reader that took
 # the name and slug from the name text (as the earlier shell reader, which split
-# delimited records, could be made to) would see all 5 and call the reading
+# delimited records, could be made to) would see all 4 and call the reading
 # green; the tool takes the slug only from the app object, so the Plugin
 # manifests check stays missing.
 FORGE_US="$(runs '{"status":"completed","conclusion":"success","name":"Plugin manifests\u001fgithub-actions","app":null}' "$SD_OK" "$APM_OK" "$CST_OK" "$CF")"
@@ -686,7 +689,7 @@ GH
 }
 
 
-run_case "all 5 required checks present -> green" "$GA_PRESENT" "" "" 0
+run_case "all 4 required checks present -> green" "$GA_PRESENT" "" "" 0
 run_case "only external check, no github-actions -> not green" "$CLOUDFLARE_ONLY" "" "" 2
 run_case "unfinished required check -> not green" "$GA_IN_PROGRESS" "" "" 2
 run_case "unreadable check-runs read -> not green" "$GA_PRESENT" "" "f" 3
@@ -721,7 +724,7 @@ run_case "completed check with null conclusion is not green" "$EMPTY_CONCLUSION"
 run_case "text in a name cannot fabricate github-actions presence" "$INJECT_US" "" "" 2
 run_case "newline and text in a name cannot fabricate presence" "$INJECT_NL_US" "" "" 2
 # These 2 carry a required name with separators and a slug appended, under a
-# null app or a null slug, beside the other 4 required checks green, so a reader
+# null app or a null slug, beside the other 3 required checks green, so a reader
 # that took the name or slug from the name text would read green (exit 0); the
 # tool reads Plugin manifests as missing and names it.
 run_err_case "required name with a separator and slug under a null app does not count" \
@@ -741,8 +744,8 @@ DUP_KEY='{"check_runs":[{"status":"completed","conclusion":"failure","name":"req
 # A page declaring total_count 2 but delivering one run (truncation): the missing
 # run could be failing, so the reading must be rejected.
 TRUNCATED='{"total_count":2,"check_runs":[{"status":"completed","conclusion":"success","name":"ga","app":{"slug":"github-actions"}}]}'
-# The 4 required github-actions checks present but the required Cloudflare Pages
-# check ABSENT: not green until the required check registers.
+# The 4 required github-actions checks present and no Cloudflare Pages run: green,
+# because the Cloudflare build is no longer required.
 MISSING_CLOUDFLARE="{\"total_count\":4,\"check_runs\":[${REQ_GA}]}"
 # A duplicate check-run id pads the list to match total_count while hiding a run.
 DUP_ID='{"total_count":3,"check_runs":[{"id":1,"status":"completed","conclusion":"success","name":"pm","app":{"slug":"github-actions"}},{"id":2,"status":"completed","conclusion":"success","name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85455}},{"id":2,"status":"completed","conclusion":"success","name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85455}}]}'
@@ -758,9 +761,6 @@ SURROGATE='{"total_count":1,"check_runs":[{"status":"completed","conclusion":"su
 # A green reading with an EXTRA passing check: a different set than GA_PRESENT
 # (both carry the required checks), used to exercise a changing-but-green set.
 GA_PLUS_EXTRA="$(runs "$REQ_GA" "$CF" '{"status":"completed","conclusion":"success","name":"extra","app":{"slug":"github-actions"}}')"
-# The real Cloudflare app on this repository, as its live check-runs show: slug
-# cloudflare-workers-and-pages and app id 85455. The required-check match is exact.
-REAL_CLOUDFLARE="$(runs "$REQ_GA" '{"status":"completed","conclusion":"success","name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85455}}')"
 # A digit-only timeout with a leading zero (08) is base-10, not octal: it does not
 # error, and a green commit still confirms green.
 run_case "leading-zero timeout is base 10, not octal -> green" "$GA_PRESENT" "" "" 0 --wait --timeout 08
@@ -814,9 +814,12 @@ run_bytes_case "non-UTF-8 output is rejected fail-closed" 3
 # With 2 seconds left and a gh that would end 60 seconds after it starts, this
 # case asserts the kill at the deadline, 1002.0, and exit 3.
 run_cut_off_case "gh read exceeding the wait deadline is not green" 2.000 "2.0 seconds"
-# The required Cloudflare Pages check absent -> not green even with the 4 required
-# github-actions checks green (a partial reading is not confirmed).
-run_case "required Cloudflare check absent -> not green" "$MISSING_CLOUDFLARE" "" "" 2
+# The Cloudflare Pages build is not required: the 4 required github-actions checks
+# green, with no Cloudflare run, confirm green and name no missing check. A gate
+# that required the Cloudflare build again would read this pending (exit 2).
+CASE_ABSENT="not registered" run_case "Cloudflare build absent, 4 required checks green -> green" \
+  "$MISSING_CLOUDFLARE" "" "" 0
+run_case "the 4 required checks alone, with no other run -> green" "$(runs "$REQ_GA")" "" "" 0
 # A duplicate check-run id must not pad the count to hide a run.
 run_case "duplicate check-run id is rejected fail-closed" "$DUP_ID" "" "" 3
 # total_count as an explicit null is malformed.
@@ -918,17 +921,14 @@ CASE_NEEDLE="$(printf '  %-28s %s' "Plugin manifests" in_progress)" CASE_NO_KILL
 run_case "zero-timeout wait window fails closed" "$GA_IN_PROGRESS" "" "" 3 --wait --timeout 0
 CASE_NEEDLE="check read failed for 0000000000000000000000000000000000000000: the wait window closed before the read" \
   run_case "zero-timeout wait window says it closed before the read" "$GA_IN_PROGRESS" "" "" 3 --wait --timeout 0
-# The real Cloudflare app (slug cloudflare-workers-and-pages, app id 85455)
-# satisfies the required Cloudflare check -> green (regression: a pin on a slug or
-# id that the live check-runs do not show would false-red every real commit).
-run_case "real cloudflare-workers-and-pages slug satisfies the required check" "$REAL_CLOUDFLARE" "" "" 0
 # With --timeout 10 and --interval 30, this case asserts that a pending wait
 # exits at 1010.0, not a whole interval past it. The fake clock of
 # run_deadline_stop_case, not the elapsed time, says when it stopped, and no
 # step of that case waits in real time.
 run_deadline_stop_case "wait stops near the deadline, not a whole interval past it"
 
-# The required set is the 4 named GitHub Actions jobs and the Cloudflare build.
+# The required set is the 4 named GitHub Actions jobs; a Cloudflare run beside
+# them stands in for none of them.
 # An Actions job counts only when a run carries its exact display name and the
 # github-actions app slug; every run, duplicates included, still feeds the
 # verdict of the reading.
@@ -1116,9 +1116,11 @@ CASE_NEEDLE="required check(s) Plugin manifests not registered" \
 CASE_NEEDLE="required check(s) Plugin manifests not registered" CASE_THIRD="$GA_RED" \
   run_case "required check missing from later readings of a wait -> not green" \
   "$GA_PRESENT" "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "g a a t" 1 --wait --timeout 30
-CASE_NEEDLE="required check(s) Cloudflare Pages not registered" CASE_THIRD="$GA_RED" \
-  run_case "Cloudflare build missing from later readings of a wait -> not green" \
-  "$GA_PRESENT" "$(runs "$REQ_GA")" "g a a t" 1 --wait --timeout 30
+# The Cloudflare build is not required, so a wait whose later readings lack it
+# confirms green on 2 identical readings and names no missing check.
+CASE_ABSENT="not registered" \
+  run_case "Cloudflare build missing from later readings of a wait -> green" \
+  "$GA_PRESENT" "$(runs "$REQ_GA")" "g a a" 0 --wait --timeout 30
 # The missing-check message belongs to a passing reading alone: a pending or red
 # reading that also lacks a required check is reported as pending or red, and
 # the message is not written.
@@ -1128,8 +1130,8 @@ CASE_ABSENT="not registered" run_case "red reading lacking a required check does
   "$(runs '{"status":"completed","conclusion":"failure","name":"Plugin manifests","app":{"slug":"github-actions"}}' "$SD_OK" "$APM_OK" "$CST_OK")" "" "" 1
 # The downgrade holds at every reading size: a reading of 6, 12, 100 or 300
 # runs, the extra runs all green, still lacks Plugin manifests and is not green.
-# many_runs N: Skill discovery, Agent Plugins manifest, CI status tests and the
-# Cloudflare build, green, then N - 4 green extra runs named extra 5 to extra N.
+# many_runs N: Skill discovery, Agent Plugins manifest, CI status tests and CF,
+# green, then N - 4 green extra runs named extra 5 to extra N.
 many_runs() {
   local i out=("$SD_OK" "$APM_OK" "$CST_OK" "$CF")
   for ((i = 5; i <= $1; i++)); do
@@ -1141,8 +1143,6 @@ for size in 6 12 100 300; do
   CASE_NEEDLE="required check(s) Plugin manifests not registered" \
     run_case "reading of $size runs missing a required check -> not green" "$(many_runs "$size")" "" "" 2
 done
-run_case "Cloudflare build under another name is matched by its app slug and app id -> green" \
-  "$(runs "$REQ_GA" '{"status":"completed","conclusion":"success","name":"Pages build","app":{"slug":"cloudflare-workers-and-pages","id":85455}}')" "" "" 0
 # A green commit status is never read: the only gh call is the check-runs read.
 run_log_case "a green commit status never stands in for a missing required check" "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" 2
 run_log_case "a green reading makes only the paginated check-runs call" "$GA_PRESENT" 0
@@ -1224,7 +1224,7 @@ run_err_case "a non-string app slug is named on standard error" \
   '{"check_runs":[{"status":"completed","conclusion":"success","name":"x","app":{"slug":7}}]}' 3 \
   "check read failed for 0000000000000000000000000000000000000000: non-string check field app.slug"
 # conclusion, name, app.slug and the app object are nullable: each, null or absent
-# on an extra run beside the 5 green required checks, reads as an empty value,
+# on an extra run beside the 4 green required checks and CF, reads as an empty value,
 # never as a malformed reading. A completed run with no conclusion is a failure,
 # so the conclusion cases use an unfinished run, which reads pending (exit 2).
 run_case "extra run with a null name -> green" \
@@ -1270,7 +1270,7 @@ CASE_NEEDLE="required check(s) Plugin manifests not registered" \
 # checked only some runs would read it as green, pending or red, or fail with
 # another message; the whole reading must be unreadable, and the message must name
 # what is wrong.
-# bad_at FIELD VALUE INDEX: the 5 green required checks and a green extra run, in
+# bad_at FIELD VALUE INDEX: the 4 green required checks, CF and a green extra run, in
 # that order, with FIELD of the run at INDEX (0 to 5) set to the raw JSON VALUE.
 # FIELD is status, conclusion, name, app.slug, app.id, app (the whole app object) or
 # head_sha, which is added to that run alone. Any other INDEX changes no run. Each
@@ -1331,17 +1331,16 @@ for concl in cancelled stale action_required timed_out startup_failure; do
   run_case "required check concluding $concl -> red" "$(bad_at conclusion "\"$concl\"" 0)" "" "" 1
 done
 # A required GitHub Actions job passes only on success: each of the 4, runs 0 to
-# 3 of bad_at, in turn concluding skipped or neutral, beside the other 4
-# required checks green, reads red, because such a job may not have run its
-# steps. The Cloudflare build, run 4, keeps the reading GitHub gives a required
-# check: concluding skipped or neutral, it passes, which is the residual that
-# the ci-status.py docstring discloses.
+# 3 of bad_at, in turn concluding skipped or neutral, beside the other runs
+# green, reads red, because such a job may not have run its steps. The
+# Cloudflare run, run 4, is not required and keeps the reading GitHub gives any
+# check: concluding skipped or neutral, it passes.
 for concl in skipped neutral; do
   for idx in 0 1 2 3; do
-    run_case "required Actions job $idx concluding $concl beside the other 4 green -> red" \
+    run_case "required Actions job $idx concluding $concl beside the other runs green -> red" \
       "$(bad_at conclusion "\"$concl\"" "$idx")" "" "" 1
   done
-  run_case "Cloudflare build concluding $concl beside the other 4 green -> green" \
+  run_case "Cloudflare run concluding $concl beside the other runs green -> green" \
     "$(bad_at conclusion "\"$concl\"" 4)" "" "" 0
 done
 # A run counts as finished only when its status is completed: a queued or
@@ -1377,8 +1376,8 @@ run_err_case "empty check_runs is not treated as a pass" '{"total_count":0,"chec
 
 # Every per-run check applies whatever the other fields of its run hold. A real
 # check run always carries a large integer id and the head_sha of its commit, so
-# the decisive run below carries the id 31234567890, and it follows the 5 green
-# required checks, the first of them with the id 31234567880. Each check is made
+# the decisive run below carries the id 31234567890, and it follows the 4 green
+# required checks and CF, the first of them with the id 31234567880. Each check is made
 # on that run with one other field of it changed in turn: the id left out,
 # head_sha naming the commit read, each status, each conclusion, each form of the
 # app and its slug, and each form of the name, except the field the check reads.
@@ -1592,12 +1591,12 @@ done
 # one decisive run at late positions of a 300-run reading served as 1 page and
 # as 3 pages of 100: runs 0, 6, 49, 50, 99, 100, 101 and 299 of the 1-page
 # reading, and runs 100 and 199 (the first and last of page 2) and 200 and 299
-# (the first and last of page 3) of the 3-page reading. The 5 green required
-# checks are runs 1 to 5. At each position the decisive run is, in turn, a
-# head_sha of another commit, each malformed field, a check run that is not an
+# (the first and last of page 3) of the 3-page reading. The 4 green required
+# checks are runs 1 to 4, and CF is run 5. At each position the decisive run
+# is, in turn, a head_sha of another commit, each malformed field, a check run that is not an
 # object, an id that is not an integer, a repeat of the id of run 1 (at every
 # position but run 0), a failed run (red), an unfinished run (pending, and no
-# required check is named as missing), and one of the 5 required checks moved
+# required check is named as missing), and one of the 4 required checks moved
 # there from its own run (green); 2 readings that differ only in the conclusion
 # of that run do not confirm (the second differs from the first, so the tool
 # reads again, and that third read fails: exit 3, where a reader that compared
@@ -1661,10 +1660,10 @@ big_bad() {
   printf '{%s"status":%s,"conclusion":%s,"name":%s,"app":%s}' "$pre" "$st" "$cn" "$nm" "$app"
 }
 big_req=("1=$PM_OK" "2=$SD_OK" "3=$APM_OK" "4=$CST_OK" "5=$CF")
-req_json=("$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")
-req_names=("Plugin manifests" "Skill discovery" "Agent Plugins manifest" "CI status tests" "Cloudflare Pages")
-# big_one PAGES INDEX RAW: the 300-run reading in PAGES pages, with the 5 green
-# required checks at runs 1 to 5 and the run at INDEX replaced by RAW.
+req_json=("$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK")
+req_names=("Plugin manifests" "Skill discovery" "Agent Plugins manifest" "CI status tests")
+# big_one PAGES INDEX RAW: the 300-run reading in PAGES pages, with the 4 green
+# required checks at runs 1 to 4, CF at run 5 and the run at INDEX replaced by RAW.
 big_one() { big_reading 300 "$1" "${big_req[@]}" "$2=$3"; }
 # big_where PAGES INDEX: that position in words.
 big_where() { printf 'run %s of 300 on page %s of %s' "$2" "$(( $2 / (300 / $1) + 1 ))" "$1"; }
@@ -1704,11 +1703,11 @@ for at in 1:0 1:6 1:49 1:50 1:99 1:100 1:101 1:299 3:100 3:199 3:200 3:299; do
     "$(big_one "$pages" "$idx" "$(big_bad conclusion '"failure"' "$idx")")" "" "" 1
   CASE_ABSENT="not registered" run_case "unfinished run on $where alone -> not green" \
     "$(big_one "$pages" "$idx" "$(big_bad status '"in_progress"' "$idx")")" "" "" 2
-  # One of the 5 required checks, in turn, moved here from its own run, which is
-  # left a green extra run.
-  k=$(( moved_n % 5 )); moved_n=$(( moved_n + 1 ))
-  moved=()
-  for j in 0 1 2 3 4; do
+  # One of the 4 required checks, in turn, moved here from its own run, which is
+  # left a green extra run; CF stays at run 5.
+  k=$(( moved_n % 4 )); moved_n=$(( moved_n + 1 ))
+  moved=("5=$CF")
+  for j in 0 1 2 3; do
     if [ "$j" -eq "$k" ]; then moved+=("$idx=${req_json[j]}"); else moved+=("$(( j + 1 ))=${req_json[j]}"); fi
   done
   run_case "required check ${req_names[k]} as $where is seen -> green" \
@@ -1729,8 +1728,8 @@ done
 
 # Exact matching of each required Actions job: a run counts only when its name is
 # the whole display name and its app slug is the whole github-actions slug. Each
-# near miss below replaces Plugin manifests beside the other 4 required checks
-# green, so a relaxed comparison (prefix, suffix, substring, trimmed or folded)
+# near miss below replaces Plugin manifests beside the other 3 required checks
+# and CF green, so a relaxed comparison (prefix, suffix, substring, trimmed or folded)
 # would read green (exit 0); the exact comparison reads it missing (exit 2).
 # near_pm NAME SLUG: that reading, with the Plugin manifests run named NAME under
 # app slug SLUG.
@@ -1750,21 +1749,23 @@ for near in "github-actions-x" "xgithub-actions" "github-action" "ithub-actions"
   CASE_NEEDLE="required check(s) Plugin manifests not registered" \
     run_case "near slug [$near] does not count -> not green" "$(near_pm "Plugin manifests" "$near")" "" "" 2
 done
-# The Cloudflare build is matched by the exact app slug and app id of the
-# Cloudflare app, so a run carrying the real app id under any other slug, whether
-# it shares a prefix, has text or whitespace before or after the real slug, uses a
-# compatibility form of a letter, or is in another letter case, does not count.
-for near in "xcloudflare-pages" " cloudflare-pages" "Cloudflare-pages" "pages-cloudflare" "cloudflar" \
-  "cloudflare-evil" "cloudflare" "cloudflare-pages" "cloudflare-workers-and-pages-x" \
-  "CLOUDFLARE-WORKERS-AND-PAGES" "cloudflare-workers-and-pages " "x-cloudflare-workers-and-pages" \
-  " cloudflare-workers-and-pages" "\\tcloudflare-workers-and-pages" "\\uff43loudflare-workers-and-pages"; do
-  CASE_NEEDLE="required check(s) Cloudflare Pages not registered" \
-    run_case "near Cloudflare slug [$near] with the app id 85455 does not count -> not green" \
-    "$(runs "$REQ_GA" "{\"status\":\"completed\",\"conclusion\":\"success\",\"name\":\"Cloudflare Pages\",\"app\":{\"slug\":\"$near\",\"id\":85455}}")" "" "" 2
+# The Cloudflare Pages build is not required. A green run of the Cloudflare app,
+# under its real slug and app id or any other, neither stands in for a missing
+# required Actions job (pending, and only that job is named) nor is needed: the 4
+# required checks green beside it, or without it, read green, and no Cloudflare
+# check is named as missing. A gate that required the Cloudflare build again
+# would read the green cases pending (exit 2) and name it.
+for app in '{"slug":"cloudflare-workers-and-pages","id":85455}' '{"slug":"cloudflare-pages","id":85455}' \
+  '{"slug":"cloudflare-workers-and-pages","id":85456}' '{"slug":"cloudflare-workers-and-pages"}' \
+  '{"slug":"cloudflare-workers-and-pages","id":null}'; do
+  cf_run="{\"status\":\"completed\",\"conclusion\":\"success\",\"name\":\"Cloudflare Pages\",\"app\":$app}"
+  CASE_ABSENT="not registered" \
+    run_case "4 required checks beside a Cloudflare run with the app $app -> green" \
+    "$(runs "$REQ_GA" "$cf_run")" "" "" 0
+  CASE_NEEDLE="required check(s) Plugin manifests not registered" CASE_ABSENT="Cloudflare Pages not registered" \
+    run_case "a Cloudflare run with the app $app does not stand in for Plugin manifests -> not green" \
+    "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$cf_run")" "" "" 2
 done
-# The name is not consulted: a run of the real app with an empty name counts.
-run_case "Cloudflare build with an empty name is matched by its app slug and app id -> green" \
-  "$(runs "$REQ_GA" '{"status":"completed","conclusion":"success","name":"","app":{"slug":"cloudflare-workers-and-pages","id":85455}}')" "" "" 0
 # An integer app id on a github-actions run is valid: the 4 required Actions jobs
 # carrying the github-actions app id 15368 still count.
 run_case "github-actions runs carrying the app id 15368 still count -> green" \
@@ -1773,32 +1774,13 @@ run_case "github-actions runs carrying the app id 15368 still count -> green" \
     '{"status":"completed","conclusion":"success","name":"Agent Plugins manifest","app":{"slug":"github-actions","id":15368}}' \
     '{"status":"completed","conclusion":"success","name":"CI status tests","app":{"slug":"github-actions","id":15368}}' \
     "$CF")" "" "" 0
-# The slug cloudflare alone, with the real app id, does not count.
-CASE_NEEDLE="required check(s) Cloudflare Pages not registered" \
-  run_case "Cloudflare app slug of exactly cloudflare does not count -> not green" \
-  "$(runs "$REQ_GA" '{"status":"completed","conclusion":"success","name":"Cloudflare Pages","app":{"slug":"cloudflare","id":85455}}')" "" "" 2
-# The real slug with another app id (including the negated one, and the ids that
-# equal it modulo 2**32 and 2**64), with no app id, or with a null app id is not the
-# Cloudflare app, so the reading stays pending.
-for spec in '85456|,"id":85456' '-85455|,"id":-85455' '4295052751|,"id":4295052751' \
-  '18446744073709637071|,"id":18446744073709637071' 'absent|' 'null|,"id":null'; do
-  CASE_NEEDLE="required check(s) Cloudflare Pages not registered" \
-    run_case "real Cloudflare slug with app id [${spec%%|*}] does not count -> not green" \
-    "$(runs "$REQ_GA" "{\"status\":\"completed\",\"conclusion\":\"success\",\"name\":\"Cloudflare Pages\",\"app\":{\"slug\":\"cloudflare-workers-and-pages\"${spec#*|}}}")" "" "" 2
-done
-# The real slug and the real app id on 2 different runs are not the Cloudflare
-# app: each run must carry both.
-CASE_NEEDLE="required check(s) Cloudflare Pages not registered" \
-  run_case "real Cloudflare slug and real app id on different runs do not count -> not green" \
-  "$(runs "$REQ_GA" '{"status":"completed","conclusion":"success","name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85456}}' \
-    '{"status":"completed","conclusion":"success","name":"Cloudflare Pages","app":{"slug":"cloudflare-pages","id":85455}}')" "" "" 2
-# A run that is not the pinned app is still read for its verdict: if Cloudflare
-# renames the app (another slug) or re-registers it (another app id), a failed
-# build of it reads red, never pending.
-run_case "failed run of a renamed Cloudflare app (slug cloudflare-pages) -> red" \
-  "$(runs "$REQ_GA" '{"status":"completed","conclusion":"failure","name":"Cloudflare Pages","app":{"slug":"cloudflare-pages","id":85455}}')" "" "" 1
-run_case "failed run of a re-registered Cloudflare app (app id 85456) -> red" \
-  "$(runs "$REQ_GA" '{"status":"completed","conclusion":"failure","name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85456}}')" "" "" 1
+# A run that is not required is still read for its verdict: a failed or
+# unfinished Cloudflare run beside the 4 required checks green reads red or
+# pending, never green.
+run_case "failed Cloudflare run beside the 4 required checks green -> red" \
+  "$(runs "$REQ_GA" '{"status":"completed","conclusion":"failure","name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85455}}')" "" "" 1
+run_case "unfinished Cloudflare run beside the 4 required checks green -> not green" \
+  "$(runs "$REQ_GA" '{"status":"in_progress","conclusion":null,"name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85455}}')" "" "" 2
 # The app id is checked whatever the slug: a non-integer app id under an app with
 # no slug, or with a null slug, makes the whole reading unreadable.
 for app in '{"id":"9"}' '{"slug":null,"id":"9"}'; do
@@ -1810,15 +1792,19 @@ done
 # boolean, a number with a fraction part or an exponent, an array or an object)
 # makes the whole reading unreadable.
 for app_id in '"85455"' true false 85455.0 85455e0 '[]' '{}' '[85455]'; do
-  run_err_case "Cloudflare app id [$app_id] is not an integer -> unreadable" \
+  run_err_case "app id [$app_id] of a Cloudflare run is not an integer -> unreadable" \
     "$(runs "$REQ_GA" "{\"status\":\"completed\",\"conclusion\":\"success\",\"name\":\"Cloudflare Pages\",\"app\":{\"slug\":\"cloudflare-workers-and-pages\",\"id\":${app_id}}}")" 3 \
     "check read failed for 0000000000000000000000000000000000000000: check run app.id is not an integer"
 done
-# Every required check missing: the message names all 5, in their declared order,
-# and the commit read.
+# Every required check missing: the message names all 4, in their declared order,
+# then the commit read, and nothing else, so a fifth required name (such as
+# Cloudflare Pages) after CI status tests fails the case.
 run_err_case "every missing required check is named, in order" \
   '{"check_runs":[{"status":"completed","conclusion":"success","name":"check","app":{"slug":"github-actions"}}]}' 2 \
-  "required check(s) Plugin manifests, Skill discovery, Agent Plugins manifest, CI status tests, Cloudflare Pages not registered for 0000000000000000000000000000000000000000 though they run on every PR and push here; not green"
+  "required check(s) Plugin manifests, Skill discovery, Agent Plugins manifest, CI status tests not registered for 0000000000000000000000000000000000000000 though they run on every PR and push here; not green"
+CASE_NEEDLE="required check(s) Plugin manifests, Skill discovery, Agent Plugins manifest, CI status tests not registered" \
+  CASE_ABSENT="Cloudflare Pages not registered" run_case "only a Cloudflare run: the 4 Actions checks are named, Cloudflare is not" \
+  "$CLOUDFLARE_ONLY" "" "" 2
 
 # The declared required names follow the workflows, and each workflow asks for a
 # run of its job on pull request events and on pushes to main, as the on: block
