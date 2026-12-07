@@ -24,7 +24,10 @@ Rules, each returning findings as (file, line, rule, text):
    (a) every list display text that opens with sys.executable must continue with "-I", "-S"
    (either quote); (b) after joining
    backslash-continued lines, each line of the constant is held to rule 3's named-tool line test.
-   A finding names the physical line of the source literal that holds the match start.
+   A finding names the physical line of the source literal that holds the match start. In a
+   literal that spans lines, that line is the literal's first line plus the newlines of the
+   value before the match, so an escaped newline or a backslash-newline inside such a literal
+   can shift the named line; an exception entry matches the text of the line named.
    (c) interpreter in text: in every f-string and every chain of +, an interpreter head of rule 1
    (sys.executable or an alias of it) placed into the text must be followed there by text that
    opens, after an optional quote, with -I -S or -IS. After #! it must be followed by -IS, since
@@ -37,9 +40,12 @@ Rules, each returning findings as (file, line, rule, text):
    stdin-program launch, with no ; & | ` or $( and no other python word between them, is data and
    is not read; a later command on the same joined line is read. (c) on raw physical lines, not
    joined ones, the body of the first here-document whose operator (<<TAG, <<'TAG', <<"TAG" or
-   <<-TAG, with a tag of letters, digits and underscores) follows a stdin-program launch on the
-   same line, even one that belongs to a later command there, is parsed as Python and held to
-   rules 1, 2 and 4; a body that does not parse is a finding.
+   <<-TAG, with a tag of one or more letters, digits and underscores that ends the word) follows
+   a stdin-program launch on the same line, even one that belongs to a later command there, is
+   parsed as Python and held to rules 1, 2 and 4; a body that does not parse is a finding. The
+   scan fails closed: when the first << operator after the launch (not <<<) is not one of those
+   forms, such as a tag that holds a hyphen or a quoted or escaped tag of another shape, or when
+   no later line closes it, that line is a finding and the scan resumes on the next line.
 4. core limit: a soft core limit of 0. In code, a call whose func ends in setrlimit, whose first
    argument is an attribute RLIMIT_CORE and whose second is a tuple or list display headed by the
    constant 0; in the string constants of rule 2, the pattern CORE_ZERO, whose every separator
@@ -69,7 +75,7 @@ with one space between words. It does not read a shell launch of any other tools
 as ``python3 -I tools/skill-version.py``; a ``python3 -I -c`` launch; a launch of a script by a
 variable or a path outside tools/; a stdin-program launch with other spacing, another option,
 -IS, a versioned interpreter word, or with no -I; a here-document whose operator is not on the
-physical line of its stdin-program launch, or whose tag holds a hyphen; a here-document that
+physical line of its stdin-program launch, or a second here-document on that line; one that
 cat or another command writes to a file that a later command runs; or shell text inside Python
 constants other than rule 2(b)'s named-tool line test. Rule 4 does not see a zero passed through a
 helper such as cap(), an RLIMIT_CORE name imported unqualified (in code or in program text), or a
@@ -81,18 +87,26 @@ Known launches outside the scope (a list of what is known, not a bound: unlisted
 not checked). These carry -S, but the check does not read them, so a removal is not caught:
 tools/test-portable-text-release-date.sh:150, 157 and 326; the stand-in client re-exec at
 tools/test-portable-text-release-date.sh:397, in the file that cat writes at :390;
-tools/test-ci-status.sh:324 and 3089; tools/release-package.sh:325, 516, 521, 523 and 529; and
-tools/release-dry-run.sh:617. These keep -I alone: tools/release-package.sh:574, whose program
-imports PyYAML from the site directories that -S removes; tools/pages-build.sh:57, the gate
+tools/test-ci-status.sh:324, 513, 573, 625, 2587, 3043, 3070, 3072, 3089, 3115, 3188, 3297,
+3384 and 3447; tools/release-package.sh:325, 516, 521, 523 and 529; and
+tools/release-dry-run.sh:617. These pass the caller's arguments to an interpreter reached by a
+resolved path, so their flags are the caller's: the stand-in python3 wrappers that
+tools/test-ci-status.sh:2823 and 2860 write, and the fixture wrappers that
+tools/test-release-dry-run-refs.py:996 and 2124 write. These only print the version, which
+exits before site runs: tools/pages-build.sh:46 and 49. These keep -I alone:
+tools/release-package.sh:574, whose program imports PyYAML from the site directories that -S
+removes; tools/pages-build.sh:57, the gate
 launch ``python3 -I "$@"`` that tools/test-shell-launch-isolation.py pins; the
 ``python3 -I tools/skill-version.py`` launches at tools/check-portable-text-sync.sh:85 and
 tools/release-dry-run.sh:536, a spelling that tools/test-version-selectors.sh pins; and, not
 changed in this round, tools/ci-status.sh:196 and 259, tools/pages-build.sh:45,
 tools/check-portable-text-sync.sh:233, 234, 236, 242 and 260, tools/release-dry-run.sh:734, 740,
-753 to 757, 761 to 763 and 833, tools/test-ci-status.sh:513, 573, 625, 2587, 3043, 3070, 3072,
-3115, 3188, 3297, 3384 and 3447, the top-level suite launches in tools/run_all_checks.sh, the
+753 to 757, 761 to 763 and 833, the top-level suite launches in tools/run_all_checks.sh, the
 fixture wrapper text that tools/test-release-dry-run-refs.py:1477, 3221, 3278 and 3331 writes,
-and the planted command text at tools/test-release-package-dist.py:728.
+and the planted command text at tools/test-release-package-dist.py:728. The check reads only
+tools/; launches elsewhere are neither read nor listed, such as the child launches of the vendored
+hook in plugin/aiqt-guardrails-hooks/hooks/scripts/aiqt_hooks.py (for example :14253, which
+carries -I -B without -S).
 """
 
 from __future__ import annotations
@@ -119,7 +133,8 @@ NO_SITE_BEFORE = re.compile(r"(?:^|(?<=[ \t(|&;!`\"']))python3 -I -S $")
 STDIN_LAUNCH = re.compile(r"(?:^|(?<=[ \t(|&;!`\"']))python3 -I (?:-S )?-(?=\s|$)")
 STDIN_WITH_SITE = re.compile(r"(?:^|(?<=[ \t(|&;!`\"']))python3 -I -(?=\s|$)")
 COMMAND_BREAK = re.compile(r"[;&|`\n]|\$\(")
-HERE_DOC = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+HERE_OP = re.compile(r"(?<!<)<<(?!<)")
+HERE_DOC = re.compile(r"<<(-?)[ \t]*(?:'([A-Za-z0-9_]+)'|\"([A-Za-z0-9_]+)\"|([A-Za-z0-9_]+))(?=[\s;&|<>()]|$)")
 TAIL_OK = re.compile(r"[\"']?[ \t]+-(?:I[ \t]+-S|IS)(?=\s|$)")
 SHEBANG_TAIL_OK = re.compile(r" -IS(?=\s|$)")
 
@@ -325,23 +340,34 @@ def python_findings(source: str) -> list[tuple[int, str]]:
                   + interpolation_findings(tree))
 
 
-def here_doc_bodies(lines: list[str]) -> list[tuple[int, str]]:
-    """(index of the first body line, body) of each here-document that a stdin-program launch reads."""
+def here_doc_bodies(lines: list[str]) -> list[tuple[int, str | None]]:
+    """(index of the first body line, body) of each here-document that a stdin-program launch reads.
+
+    Fails closed: when the first here-document operator after the launch has a tag that the
+    named forms do not read, or no line closes it, the entry is (line number, None) and the scan
+    resumes on the next line, so no line after it is skipped."""
     out, index = [], 0
     while index < len(lines):
         line = lines[index]
-        launch = STDIN_LAUNCH.search(line)
-        doc = HERE_DOC.search(line, launch.end()) if launch and not line.lstrip().startswith("#") else None
+        launch = STDIN_LAUNCH.search(line) if not line.lstrip().startswith("#") else None
+        op = HERE_OP.search(line, launch.end()) if launch else None
         index += 1
-        if doc is None:
+        if op is None:
             continue
-        strip = line[doc.start():doc.start() + 3] == "<<-"
-        start = index
-        while index < len(lines) and (lines[index].lstrip("\t") if strip else lines[index]) != doc.group(2):
-            index += 1
-        body = [part.lstrip("\t") if strip else part for part in lines[start:index]]
-        out.append((start, "\n".join(body)))
-        index += 1
+        doc = HERE_DOC.match(line, op.start())
+        if doc is None:
+            out.append((index, None))
+            continue
+        strip, tag = doc.group(1) == "-", doc.group(2) or doc.group(3) or doc.group(4)
+        end = index
+        while end < len(lines) and (lines[end].lstrip("\t") if strip else lines[end]) != tag:
+            end += 1
+        if end == len(lines):
+            out.append((index, None))
+            continue
+        body = [part.lstrip("\t") if strip else part for part in lines[index:end]]
+        out.append((index, "\n".join(body)))
+        index = end + 1
     return out
 
 
@@ -355,6 +381,9 @@ def shell_findings(text: str) -> list[tuple[int, str]]:
         if shell_line_bad(line):
             found.append((index + 1, "3: named-tool launch without python3 -I -S"))
     for start, body in here_doc_bodies(text.split("\n")):
+        if body is None:
+            found.append((start, "3: here-document after a stdin-program launch that the check cannot read"))
+            continue
         try:
             inner = python_findings(body)
         except SyntaxError:
@@ -646,6 +675,21 @@ class ChildLaunchSiteTest(unittest.TestCase):
         fixed = body.replace("'-I',", "'-I', '-S',")
         self.assertEqual(shell_findings("python3 -I -S - <<'PY'\n" + fixed + "PY\necho done\n"), [])
         self.assertTrue(shell_findings("python3 -I -S - <<'PY'\nif (:\nPY\n"))
+
+    def test_rule_3_here_document_fails_closed(self):
+        body = "import subprocess, sys\nsubprocess.run([" + EXE + ", '-I', 'x.py'])\n"
+        unread = "3: here-document after a stdin-program launch that the check cannot read"
+        for tag in ("PY-TAG", "'PY-TAG'", "\\PY", "'PY"):
+            text = "python3 -I -S - <<" + tag + "\nx\nPY\npython3 -I -S - <<'REAL'\n" + body + "REAL\n"
+            self.assertEqual(shell_findings(text), [(1, unread), (6, "here-document argv display without"
+                                                                    " -I -S after the interpreter")], tag)
+        text = "python3 -I -S - <<PY-TAG\nx\nPY-TAG\npython3 -I -S - <<'REAL'\n" + body + "REAL\n"
+        self.assertEqual([line for line, _ in shell_findings(text)], [1, 6])
+        self.assertEqual(shell_findings("python3 -I -S - <<'PY'\nprint(1)\n"), [(1, unread)])
+        self.assertEqual(shell_findings("python3 -I -S - <<<'print(1)'\n"), [])
+        for tag in ("'7PY'", "7PY", "\"_9\""):
+            text = "python3 -I -S - <<" + tag + "\n" + body + tag.strip("'\"") + "\n"
+            self.assertEqual([line for line, _ in shell_findings(text)], [3], tag)
 
     def test_rule_2c(self):
         head = "import sys\np = "

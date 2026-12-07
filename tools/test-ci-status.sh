@@ -510,7 +510,7 @@ run_cut_off_case() {
   printf '#!/usr/bin/env bash\necho "unexpected gh call" >&2; exit 1\n' > "$bin/gh"
   chmod +x "$bin/gh"
   local got=0
-  PATH="$bin:$PATH" python3 -I -B -c "$FAKE_CLOCK_GATE"'
+  PATH="$bin:$PATH" python3 -I -S -B -c "$FAKE_CLOCK_GATE"'
 left, GH_STARTS, KILLED = float(sys.argv[4]), float(sys.argv[5]), float(sys.argv[6])
 FROZEN = sys.argv[7] == "1"
 START, DEADLINE = 1000.0, 1002.0  # the start, the start plus --timeout 2
@@ -570,7 +570,7 @@ run_deadline_stop_case() {
   printf '#!/usr/bin/env bash\necho "unexpected gh call" >&2; exit 1\n' > "$bin/gh"
   chmod +x "$bin/gh"
   local got=0
-  PATH="$bin:$PATH" python3 -I -B -c "$FAKE_CLOCK_GATE"'
+  PATH="$bin:$PATH" python3 -I -S -B -c "$FAKE_CLOCK_GATE"'
 START, DEADLINE, READ = 1000.0, 1010.0, 3.0  # the start, the start plus --timeout 10, the read time
 with open(tmp + "/def.json", "rb") as f:
     GH_OUTPUT = f.read()
@@ -622,7 +622,7 @@ run_clock_case() {
   printf '#!/usr/bin/env bash\necho "unexpected gh call" >&2; exit 1\n' > "$bin/gh"
   chmod +x "$bin/gh"
   local got=0
-  PATH="$bin:$PATH" python3 -I -B -c "$FAKE_CLOCK_GATE"'
+  PATH="$bin:$PATH" python3 -I -S -B -c "$FAKE_CLOCK_GATE"'
 plan, flags = sys.argv[4].split(), sys.argv[5:]
 no_kill = bool(os.environ.get("CASE_NO_KILL"))  # set on the case, so the shell exports it
 end = os.environ.get("CASE_END", "")
@@ -2584,7 +2584,7 @@ GH
     *" link "*)
       mkdir -p "$tmp/elsewhere"
       ln -s "$tools/ci-status.py" "$tmp/elsewhere/ci-status.py"
-      entry=(python3 -I "$tmp/elsewhere/ci-status.py") ;;
+      entry=(python3 -I -S "$tmp/elsewhere/ci-status.py") ;;
     *" wraplink "*)
       mkdir -p "$tmp/elsewhere"
       ln -s "$tools/ci-status.sh" "$tmp/elsewhere/ci-status.sh"
@@ -2722,7 +2722,7 @@ done
 # directory that holds a planted ci-status.py, which records that it ran. The
 # planted file must never run. RESOLVE is a space-separated list: noreadlink (a
 # readlink first on PATH that exits 1), nopyresolve (a python3 first on PATH that
-# exits 1 for python3 -I -c and runs the real python3 otherwise), nopy (the tools
+# exits 1 for python3 -I -c or -I -S -c, else runs the real python3), nopy (the tools
 # directory holds ci-status.sh only). A further token may name how the wrapper is
 # invoked: sourced (bash -c sources it, so $0 is bash, then prints after=<status>;
 # the caller must keep running and see status 3), stdin (bash -s reads it from a
@@ -2819,7 +2819,7 @@ GH
       local real_py; real_py="$(command -v python3)"
       cat > "$bin/python3" <<PY
 #!/usr/bin/env bash
-if [ "\${1:-}" = "-I" ] && [ "\${2:-}" = "-c" ]; then exit 1; fi
+if [ "\${1:-}" = "-I" ] && { [ "\${2:-}" = "-c" ] || { [ "\${2:-}" = "-S" ] && [ "\${3:-}" = "-c" ]; }; }; then exit 1; fi
 exec "$real_py" "\$@"
 PY
       chmod +x "$bin/python3" ;;
@@ -3040,7 +3040,7 @@ GH
 signal.signal(signal.SIGCHLD, signal.SIG_IGN)
 os.execvp(sys.argv[1], sys.argv[1:])'
   case "$mode" in
-    sigchld) PATH="$bin:$PATH" python3 -I -c "$launch" bash "$ci" --repo owner/name --interval 1 "$C1" > /dev/null 2>&1 ;;
+    sigchld) PATH="$bin:$PATH" python3 -I -S -c "$launch" bash "$ci" --repo owner/name --interval 1 "$C1" > /dev/null 2>&1 ;;
   esac
   local got=$?
   if [ "$got" -eq "$want" ]; then printf "ok   %s (exit %s)\n" "$name" "$got";
@@ -3067,9 +3067,9 @@ os.dup2(w, 2)
 os.close(w)
 os.execvp(sys.argv[1], sys.argv[1:])'
   case "$mode" in
-    exec) python3 -I -c "$launch" bash "$tools/ci-status.sh" "$C1" > "$tmp/out" ;;
+    exec) python3 -I -S -c "$launch" bash "$tools/ci-status.sh" "$C1" > "$tmp/out" ;;
     sourced)
-      python3 -I -c "$launch" bash -c '. "$1" "${@:2}"; s=$?; printf "after=%s\n" "$s"; exit "$s"' \
+      python3 -I -S -c "$launch" bash -c '. "$1" "${@:2}"; s=$?; printf "after=%s\n" "$s"; exit "$s"' \
         bash "$tools/ci-status.sh" "$C1" > "$tmp/out" ;;
   esac
   local got=$? ok=1 why=""
@@ -3112,7 +3112,7 @@ case "\$*" in *check-runs*) cat "$tmp/def.json"; exit 1;; *"repo view"*) printf 
 GH
   chmod +x "$bin/gh"
   local got=0
-  PATH="$bin:$PATH" python3 -I -B -c 'import importlib.util, os, sys
+  PATH="$bin:$PATH" python3 -I -S -B -c 'import importlib.util, os, sys
 path = sys.argv[1]
 spec = importlib.util.spec_from_file_location("ci_status_under_test", path)
 mod = importlib.util.module_from_spec(spec)
@@ -3185,7 +3185,7 @@ esac
 GH
   chmod +x "$bin/gh"
   local got=0
-  PATH="$bin:$PATH" python3 -I -B -c 'import importlib.util, os, signal, sys, time
+  PATH="$bin:$PATH" python3 -I -S -B -c 'import importlib.util, os, signal, sys, time
 path, mode, own = sys.argv[1], sys.argv[3], sys.argv[4]
 spec = importlib.util.spec_from_file_location("ci_status_under_test", path)
 mod = importlib.util.module_from_spec(spec)
@@ -3294,7 +3294,7 @@ esac
 GH
   chmod +x "$bin/gh"
   local got=0
-  PATH="$bin:$PATH" python3 -I -B -c 'import importlib.util, os, sys, time
+  PATH="$bin:$PATH" python3 -I -S -B -c 'import importlib.util, os, sys, time
 path, flag, own = sys.argv[1], sys.argv[3], sys.argv[4]
 spec = importlib.util.spec_from_file_location("ci_status_under_test", path)
 mod = importlib.util.module_from_spec(spec)
@@ -3381,7 +3381,7 @@ esac
 GH
   chmod +x "$bin/gh"
   local got=0
-  PATH="$bin:$PATH" python3 -I -B -c 'import importlib.util, sys, time, types
+  PATH="$bin:$PATH" python3 -I -S -B -c 'import importlib.util, sys, time, types
 path = sys.argv[1]
 spec = importlib.util.spec_from_file_location("ci_status_under_test", path)
 mod = importlib.util.module_from_spec(spec)
@@ -3444,7 +3444,7 @@ esac
 GH
   chmod +x "$bin/gh"
   local got=0
-  PATH="$bin:$PATH" python3 -I -B -c 'import importlib.util, os, signal, sys, time, types
+  PATH="$bin:$PATH" python3 -I -S -B -c 'import importlib.util, os, signal, sys, time, types
 signal.alarm(60)
 path = sys.argv[1]
 spec = importlib.util.spec_from_file_location("ci_status_under_test", path)
