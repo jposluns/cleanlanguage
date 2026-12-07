@@ -43,6 +43,23 @@ Use this when Skills are unavailable.
 Use the Clean Language instructions in project knowledge for every response unless I explicitly tell you not to.
 ```
 
+## Install the plugin in your AI development tool
+
+In Claude Code, add the Clean Language repository as a plugin marketplace, then install the plugin from it:
+
+```text
+/plugin marketplace add jposluns/cleanlanguage
+/plugin install cleanlanguage@cleanlanguage
+```
+
+The marketplace command installs the plugin as it is currently published in the repository. It is not pinned to a release tag, so it can be newer than the plugin of a given release.
+
+Releases from the one that added the plugin zip on also publish it with a checksum list; the releases page shows which releases carry it. The zip is the copy of a release that you can verify:
+
+1. Download the plugin zip, `cleanlanguage-plugin-<version>.zip`, and the checksum list, `SHA256SUMS`, from the [releases page](https://github.com/jposluns/cleanlanguage/releases) into the same folder.
+2. Check the zip against the list: run `sha256sum cleanlanguage-plugin-<version>.zip` (on a Mac, `shasum -a 256 cleanlanguage-plugin-<version>.zip`; on Windows, in PowerShell, `Get-FileHash cleanlanguage-plugin-<version>.zip`) and compare the result with the line for that file in `SHA256SUMS`. Letter case does not matter: PowerShell prints the hash in upper case, while `SHA256SUMS` is in lower case, so compare the letters and digits and ignore the case. If they differ, delete the zip and download it again.
+3. Extract the zip. It holds the `cleanlanguage/` plugin folder of that release, with both plugin manifests, so you can read and keep the exact files of that version. These instructions give no step to install the plugin from the zip; install it with the marketplace commands above.
+
 ## ChatGPT
 
 ChatGPT can use the same packaged Skill as Claude. Upload it once, and ChatGPT applies Clean Language when your request matches.

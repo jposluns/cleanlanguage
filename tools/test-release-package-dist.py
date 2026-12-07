@@ -3,11 +3,13 @@
 
 The packager is meant to work as follows, and the cases below check it at
 the builds and on the planted paths that they name. A build that passes
-every check writes dist/cleanlanguage.zip, dist/cleanlanguage-<version>.zip
-and a .sha256 beside each. A build that is refused at a check, or ended at
+every check writes dist/cleanlanguage.zip, dist/cleanlanguage-<version>.zip,
+dist/cleanlanguage-plugin-<version>.zip, a .sha256 beside each, and
+dist/SHA256SUMS, the 7 outputs. A build that is refused at a check, or ended at
 any point from its first removal on by a signal of TRAPPED_SIGNALS, each
 signal whose default action ends a process and that bash can trap, must
-leave no zip and no .sha256 in dist/, neither a new one nor one that an
+leave none of the 7 outputs in dist/ (no zip, no .sha256 and no
+SHA256SUMS), neither a new one nor one that an
 earlier build wrote, so that a reader cannot take a stale or unverified zip
 for the refused build; a removal that fails is the exception, and then the
 build fails and the output it could not remove stays. Apart from its own
@@ -18,7 +20,7 @@ gave; a folder with a work-folder name that an earlier build left stays. A
 build refuses with exit 1 a dist that is a symbolic link or that exists and
 is not a folder at the start, a dist that is a symbolic link after it makes
 dist/, and a symbolic link, folder, FIFO or other object that is not a
-regular file at 1 of the 4 names it writes, since its rename into dist/
+regular file at 1 of the 7 names it writes, since its rename into dist/
 would replace that object. It moves each output from its work folder to the
 folder that holds it, so a work folder moved away before the moves makes
 the build fail, and a folder put at an output name after the refusal makes
@@ -34,7 +36,15 @@ folder in the checkout is never touched. The clone carries the checkout's
 HEAD; the checkout's tools/release-package.sh, tools/skill-release-date.py
 and tools/skill-release-date-client.py are copied into it, so the code under
 test is the checkout's, uncommitted changes included. The test runs
-read-only git commands and git clone only; it sets core.autocrlf for 3
+read-only git commands and git clone only, but for cases 32, 33, 34 and
+41, each of which runs git commit in a 2nd clone of its own and never in
+the first, after git add in cases 32 to 34 and with git commit -a in
+case 41 (cases 33 and 34 also rewrite the packager copied into that 2nd
+clone), and cases 35 to 40 and the 4 cases of the plugin entry-list,
+top-level folder and required-entry refusals and of the SHA256SUMS
+grammar refusal, each of which rewrites the packager copied into a 2nd
+clone of its own and commits nothing;
+it sets core.attributesFile for 1 build of case 30 and core.autocrlf for 3
 builds, 1 in each of cases 3, 16 and 18, through the GIT_CONFIG_COUNT,
 GIT_CONFIG_KEY_0 and GIT_CONFIG_VALUE_0 variables of each such build's
 environment, never by a git config command. Each build runs with TMPDIR set
@@ -84,14 +94,15 @@ the size of a core file is 1 byte, so that a build that a signal ends,
 when the packager does not trap it, dumps no core.
 
 The near-miss plants are generated, not picked by hand (near_misses): from
-each of the 4 output names of the version at HEAD and from the 2 output
-names of SAMPLE_VERSION (1.0.0), whose version parts have 1 digit each,
-every name made by deleting 1 character, inserting 1 character of ALPHABET
-(a letter, a digit, a dot, a hyphen, an underscore) at any position,
-replacing 1 character by 1 of ALPHABET, or changing the letter case of 1
-letter, and the name in capital letters; and the 4 names that repeat an
-optional group of an output name (a second version part, a second
-.sha256). A name that is itself an output name is left out. Each is planted
+each of the 7 output names of the version at HEAD and from the 4 versioned
+output names of SAMPLE_VERSION (1.0.0), whose version parts have 1 digit
+each, every name made by deleting 1 character, inserting 1 character of
+ALPHABET (a letter, a digit, a dot, a hyphen, an underscore) at any
+position, replacing 1 character by 1 of ALPHABET, or changing the letter
+case of 1 letter, and the name in capital letters; the 6 names that repeat
+an optional group of an output name (a second version part, a second
+.sha256); and the unversioned cleanlanguage-plugin.zip and its .sha256,
+which no build writes. A name that is itself an output name is left out. Each is planted
 as a regular file. So a loosening of the name test of the removal that
 admits a name of this set removes a plant, and a case fails; a loosening
 that admits only names outside the set, such as a name 2 edits away, is not
@@ -106,8 +117,9 @@ leftover work folder must still hold its file. Before the refused build of
 case 2 and of case 3, before the build of case 4 and of case 10 that
 follows a good build, before the build of case 9 that follows a good build,
 and before each build of case 11 that receives a signal during its first
-removal, the test also plants the 2 outputs of an earlier build for each
-version of STALE_VERSIONS: 10.20.30, a version each of whose parts holds
+removal, the test also plants a stale SHA256SUMS and the 4 versioned
+outputs of an earlier build (skill and plugin zips and their .sha256
+files) for each version of STALE_VERSIONS: 10.20.30, a version each of whose parts holds
 the 10 digits in turn, and a version each of whose parts has 20 digits, so
 that a narrowing of the output test that drops a digit at any part, or
 takes fewer than 20 digits in a part, keeps a stale output, and a case
@@ -118,10 +130,10 @@ of REFERENCE_COMMIT, adapted by REFERENCE_EDITS to the licence copies
 cleanlanguage/LICENSE and cleanlanguage/NOTICE.md, which gives the
 reference digest. The cases, all in that clone:
 
-1. A good build with the checkout's packager exits 0, writes the 4 outputs,
-   and gives the reference digest for both zips with matching .sha256 files;
-   it keeps the planted paths. A good build with no dist/ exits 0 and writes
-   the 4 outputs.
+1. A good build with the checkout's packager exits 0, writes the 7 outputs,
+   and gives the reference digest for both skill zips with matching .sha256
+   files; it keeps the planted paths. A good build with no dist/ exits 0 and
+   writes the 7 outputs.
 2. After a good build, a build refused before the archive is made
    (--tag v0.0.0, --release-date 2020-01-01, and the unknown argument
    --bogus) leaves no zip and no .sha256 in dist/.
@@ -130,12 +142,12 @@ reference digest. The cases, all in that clone:
    .sha256 in dist/.
 4. After a good build, a build whose move of the .sha256 files into dist/
    fails, through a stand-in mv that refuses each move of a .sha256 file,
-   leaves no zip and no .sha256 in dist/, including the 2 zips it had
+   leaves no zip and no .sha256 in dist/, including the 3 zips it had
    already moved.
-5. In a good build, a stand-in mv records each of the 4 moves into dist/:
+5. In a good build, a stand-in mv records each of the 7 moves into dist/:
    each is `mv -fT -- <work>/<name> <work>/../<name>`, where <work> is a
-   folder of dist/ with a work-folder name, and both zips are in dist/
-   before either .sha256 is moved there.
+   folder of dist/ with a work-folder name, the 3 zips are in dist/ before
+   any .sha256 is moved there, and SHA256SUMS is moved last.
 6. In a good build, a stand-in unzip records that no output name is present
    in dist/ at any of its calls, so no output reaches dist/ before the checks
    that read the staged zip.
@@ -184,7 +196,7 @@ reference digest. The cases, all in that clone:
     paths, and a build refused by --bogus after it, with nothing planted
     again, leaves no zip and no .sha256 in dist/. With BASHOPTS=failglob, a
     good build that starts with an empty dist/, where nothing is planted,
-    writes the 4 outputs, and a build refused by --bogus after it leaves no
+    writes the 7 outputs, and a build refused by --bogus after it leaves no
     zip and no .sha256 in dist/.
 13. Under the first locale of WIDE_LOCALES in which a bash [0-9] takes an
     Arabic-Indic digit, a good build keeps the planted paths and 2 files
@@ -199,7 +211,7 @@ reference digest. The cases, all in that clone:
     a stand-in rm that fails at the work folder leaves it in place, and the
     build still exits 7 with no output in dist/. In a good build, a
     stand-in rm that fails at the work folder leaves it in place, and the
-    build still exits 0 with its 4 outputs. A build with that mv whose
+    build still exits 0 with its 7 outputs. A build with that mv whose
     process group receives any signal of TRAPPED_SIGNALS while a stand-in
     rm holds the first removal of its exit trap still exits 7, leaves no
     zip and no .sha256 in dist/, and leaves no work folder. The signal
@@ -273,16 +285,17 @@ reference digest. The cases, all in that clone:
     the zip into that folder; the folder is unchanged, and dist/ holds no
     zip and no .sha256.
 21. A stand-in cmp that, after its last call, moves the work folder out of
-    dist/ makes the build fail; the moved folder still holds src/ and the
-    4 staged files, so no move took place, and dist/ holds no output and
-    no work folder.
-22. In a good build with nothing planted, a stand-in zip records 1 call,
-    which writes cleanlanguage.zip in a folder of dist/ with a work-folder
-    name and runs in src/cleanlanguage/ of that folder; the build exits 0
-    and writes the 4 outputs.
+    dist/ makes the build fail; the moved folder still holds src/, plugin/
+    and the 7 staged files, so no move took place, and dist/ holds no
+    output and no work folder.
+22. In a good build with nothing planted, a stand-in zip records 2 calls:
+    the first writes cleanlanguage.zip in a folder of dist/ with a
+    work-folder name and runs in src/cleanlanguage/ of that folder, and the
+    second writes the plugin zip in the same folder and runs in plugin/ of
+    it.
 23. A good build started as `bash tools/release-package.sh` in the root of
     the clone, with CDPATH naming a folder outside the clone that holds
-    tools/ and dist/cleanlanguage.zip, exits 0 and writes the 4 outputs in
+    tools/ and dist/cleanlanguage.zip, exits 0 and writes the 7 outputs in
     the dist/ of the clone; the outside folder is unchanged.
 24. With a stand-in trap that records each call and passes it to the
     builtin, a good build traps each signal of TRAPPED_SIGNALS once, with
@@ -291,7 +304,7 @@ reference digest. The cases, all in that clone:
     each call and, at `kill -l NAME`, fails as bash does for a name that it
     does not know, for 1 of the 24 names of SIGNAL_NAMES, which the
     packager asks its shell for, at a time, and then for STKFLT, PWR, RTMIN
-    and RTMAX together, a good build exits 0, writes the 4 outputs and
+    and RTMAX together, a good build exits 0, writes the 7 outputs and
     keeps the planted paths; each call of the stand-in kill was
     `kill -l NAME` for a NAME of SIGNAL_NAMES, and 1 or more of them for a
     name that it does not know; and the build traps, and its exit trap
@@ -311,7 +324,7 @@ reference digest. The cases, all in that clone:
     bash does for an option that it does not know at each call that names
     that option, with the other 4 turned on through BASHOPTS, and with the
     stand-in trap of case 24, which also records the shell options that
-    BASHOPTS lists at each call, a good build exits 0, writes the 4 outputs
+    BASHOPTS lists at each call, a good build exits 0, writes the 7 outputs
     and keeps the planted paths; the build asked the stand-in shopt about
     that option; and at each trap that it set, its shell options held
     dotglob and none of the 5, so an option that the shell does not know
@@ -470,6 +483,69 @@ reference digest. The cases, all in that clone:
     that code, such as 1 that applies a pattern with match in place of
     fullmatch, is held only as far as the traces of the case and the
     calls that it feeds the reader hold it.
+28. A good build writes the plugin zip with exactly the git tree under
+    cleanlanguage/ as its file entries, both manifests and the nested
+    SKILL.md among them, each holding the bytes of its git blob; its
+    .sha256 in sha256sum form; SHA256SUMS equal to the 2 versioned .sha256
+    files joined in LC_ALL=C name order; and each skill zip entry equal to
+    its plugin zip entry.
+29. 2 good builds of 1 commit give the same plugin zip digest.
+30. After a good build, a build whose git attributes file (through
+    core.attributesFile) gives cleanlanguage/.claude-plugin/plugin.json
+    the attributes text eol=crlf is refused by the plugin zip's byte check
+    and leaves no output in dist/; the skill zip carries no manifest, so
+    only that check can refuse it.
+31. In a good build, a stand-in cmp that records its calls, with the
+    sha256 of each operand it reads, is called for each comparison of
+    cmp_comparisons, in its order and with its operands: once per skill zip
+    entry against its git blob, once for SHA256SUMS less its NUL bytes
+    against SHA256SUMS, once per plugin zip entry against its git blob, and
+    once more per skill zip entry, against its plugin zip entry, for the
+    comparison of the 2 archives. A stand-in unzip tags each operand that
+    it extracts with the name of its archive, and each call is matched to
+    its comparison by the shape of its arguments and the archive and bytes
+    of each operand, in the order of the packager's loops, so a missing,
+    extra or misplaced call fails the case with each comparison named
+    beside the number of calls it was given and the number it needs. A
+    cross-archive comparison whose plugin operand is read from the skill
+    zip fails it, and so does a swap of the skill zip's blob comparison and
+    the cross-archive comparison.
+32. In a 2nd clone, a commit that brings the skill zip to SKILL_FILE_LIMIT
+    (200) files builds the 7 outputs, and a commit that adds 1 more
+    reference is refused with the skill-only limit's message and leaves no
+    output in dist/.
+33. In a 2nd clone whose packager has the allowlist refusal and the skill
+    zip's entry-list refusal neutralized (REVERTED_CHECKS), the coordinated
+    revert that the skill-only limits defend against, a commit that adds
+    cleanlanguage/agents/SKILL.md is refused with the 1-SKILL.md limit's
+    message and leaves no output in dist/.
+34. In a 2nd clone with the same 2 refusals neutralized, a commit that adds
+    cleanlanguage/agents/.claude-plugin/plugin.json is refused with the
+    no-.claude-plugin/ limit's message and leaves no output in dist/.
+35. to 38. In a 2nd clone each, the packager's lines that shadow 1 older
+    refusal of the skill zip are reverted (assert_refusal_after_revert), and
+    the build is refused with that refusal's own message and leaves no
+    output in dist/: 35, the zip recipe run from src/ and the expected
+    list's prefix strip dropped, refused by the root-layout check; 36, the
+    move of references/ dropped and the expected list re-rooting SKILL.md
+    alone, refused by the skills/ check; 37, the removal of .claude-plugin/
+    and its expected-list filter dropped, refused by the root
+    .claude-plugin/ check; 38, the removal of the root plugin.json and its
+    expected-list filter dropped, refused by the Agent Plugins manifest
+    check.
+39. In a 2nd clone, with a byte appended to cleanlanguage/LICENSE in the
+    plugin layout folder and the plugin zip's blob comparison, the lines
+    that shadow it, made to compare each entry with itself, the build is
+    refused by the cross-archive check with its own message and leaves no
+    output in dist/.
+40. In a 2nd clone, a SHA256SUMS of 2 otherwise canonical lines whose 1st
+    digest starts with a character that is not lower-case hexadecimal (G,
+    or an upper-case A) is refused by the digest grammar of the SHA256SUMS
+    check and leaves no output in dist/.
+41. In a 2nd clone each, a commit that leaves the Claude Code manifest or
+    the Agent Plugins manifest at a version other than the SKILL.md version
+    is refused with a message that names that manifest and leaves no output
+    in dist/.
 
 Each case starts with no dist/ in the clone.
 
@@ -588,7 +664,17 @@ REFUSED_NAME = "exists and is not a regular file that the packager wrote"
 REMOVAL_FAILED = ("release-package: could not remove every earlier output from dist/; "
                   "any it could not remove is still there")
 LINKED_DIST = "release-package: dist is a symbolic link; the packager writes only into a real dist/ folder"
-OUTPUT_NAME = re.compile(r"cleanlanguage(-[0-9]+\.[0-9]+\.[0-9]+)?\.zip(\.sha256)?")
+OUTPUT_NAME = re.compile(r"cleanlanguage(-[0-9]+\.[0-9]+\.[0-9]+)?\.zip(\.sha256)?"
+                         r"|cleanlanguage-plugin-[0-9]+\.[0-9]+\.[0-9]+\.zip(\.sha256)?"
+                         r"|SHA256SUMS")
+# The skill-only limit (D-129) on the number of file entries of the skill zip.
+SKILL_FILE_LIMIT = 200
+# The 2 refusals of the packager that keep a 2nd SKILL.md and a nested
+# .claude-plugin/ entry out of the skill zip before its skill-only limits run:
+# the allowlist refusal and the skill zip's entry-list refusal. Cases 33 and
+# 34 replace each with "if false; then" in a clone of their own, the
+# coordinated revert that the limits defend against.
+REVERTED_CHECKS = ('if [ -n "${unexpected}" ]; then', 'if [ "${expected}" != "${actual}" ]; then')
 WORK_NAME = re.compile(r"\.release-package\.[A-Za-z0-9]{6}")
 # The GLOBIGNORE of the 2 cases that set it: a colon-separated list of dist/*,
 # which hides every entry from a glob dist/*, and *, which hides every
@@ -777,15 +863,22 @@ def edits(name: str) -> set:
 
 def near_misses(version: str) -> list:
     """The near misses of the output names of version and of
-    SAMPLE_VERSION, sorted, including the 4 names that repeat an optional
-    group. No name is an output name."""
+    SAMPLE_VERSION, sorted, including the 6 names that repeat an optional
+    group and the unversioned plugin zip and its .sha256, which no build
+    writes. No name is an output name."""
     outputs = ["cleanlanguage.zip"] + ["cleanlanguage-%s.zip" % v for v in (version, SAMPLE_VERSION)]
+    outputs += ["cleanlanguage-plugin-%s.zip" % v for v in (version, SAMPLE_VERSION)]
     outputs += [n + ".sha256" for n in outputs]
+    outputs.append("SHA256SUMS")
     made = set().union(*(edits(n) for n in outputs))
     made |= {"cleanlanguage-%s-%s.zip" % (version, version),
              "cleanlanguage-%s-%s.zip.sha256" % (version, version),
              "cleanlanguage.zip.sha256.sha256",
-             "cleanlanguage-%s.zip.sha256.sha256" % version}
+             "cleanlanguage-%s.zip.sha256.sha256" % version,
+             "cleanlanguage-plugin-%s-%s.zip" % (version, version),
+             "cleanlanguage-plugin-%s.zip.sha256.sha256" % version,
+             "cleanlanguage-plugin.zip",
+             "cleanlanguage-plugin.zip.sha256"}
 
     def usable(name: str) -> bool:
         return (name not in ("", ".", "..") and "/" not in name
@@ -1123,8 +1216,13 @@ class DistTests(unittest.TestCase):
         skill = git("-C", str(cls.clone), "show", "HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md")
         cls.version = next(line.split(":", 1)[1].strip() for line in skill.decode("utf-8").splitlines()
                            if line.startswith("Version:"))
-        cls.names = ["cleanlanguage-%s.zip" % cls.version, "cleanlanguage-%s.zip.sha256" % cls.version,
-                     "cleanlanguage.zip", "cleanlanguage.zip.sha256"]
+        cls.names = sorted(["cleanlanguage-%s.zip" % cls.version, "cleanlanguage-%s.zip.sha256" % cls.version,
+                            "cleanlanguage.zip", "cleanlanguage.zip.sha256",
+                            "cleanlanguage-plugin-%s.zip" % cls.version,
+                            "cleanlanguage-plugin-%s.zip.sha256" % cls.version, "SHA256SUMS"])
+        cls.plugin_name = "cleanlanguage-plugin-%s.zip" % cls.version
+        cls.tree_files = git("-C", str(cls.clone), "ls-tree", "-r", "--name-only", "HEAD", "--",
+                             "cleanlanguage").decode("utf-8").splitlines()
         cls.output_misses = near_misses(cls.version)
         reference = cls.clone / "tools" / "release-package-reference.sh"
         reference.write_bytes(reference_packager(
@@ -1135,6 +1233,24 @@ class DistTests(unittest.TestCase):
         cls.reference_digest = sha256(cls.dist / "cleanlanguage.zip")
         with zipfile.ZipFile(cls.dist / "cleanlanguage.zip") as archive:
             cls.entry_count = len([n for n in archive.namelist() if not n.endswith("/")])
+        # Each comparison by cmp that a good build makes, in the order of the
+        # packager, as (its name, its number of calls, the shape of the
+        # arguments of each call, and the operands its calls take, which case
+        # 31 reads from the outputs of its build): 1 call per skill zip entry
+        # against its git blob; 1 call, by the SHA256SUMS grammar check, of
+        # SHA256SUMS less its NUL bytes on standard input against SHA256SUMS;
+        # 1 call per plugin zip entry against its git blob; and 1 call per
+        # skill zip entry against its plugin zip entry. A comparison added to
+        # the packager or dropped from it changes this list in the same
+        # change. cmp_count, the sum, is the number of the last call, after
+        # which the stand-in cmp of cases 20 and 21 acts.
+        cls.cmp_comparisons = (
+            ("skill zip entry against its git blob", cls.entry_count, "2 pipes", "skill blobs"),
+            ("SHA256SUMS less its NUL bytes against SHA256SUMS", 1, "standard input and SHA256SUMS", "sums"),
+            ("plugin zip entry against its git blob", len(cls.tree_files), "2 pipes", "plugin blobs"),
+            ("skill zip entry against its plugin zip entry", cls.entry_count, "2 pipes", "cross"),
+        )
+        cls.cmp_count = sum(count for _, count, _, _ in cls.cmp_comparisons)
         reference.unlink()
         shutil.rmtree(cls.dist)
 
@@ -1295,10 +1411,14 @@ class DistTests(unittest.TestCase):
         self.assert_plants_kept()
 
     def plant_stale(self):
-        """Plant the outputs of an earlier build for each of STALE_VERSIONS."""
+        """Plant the versioned outputs of an earlier build for each of
+        STALE_VERSIONS, skill and plugin zips with their .sha256 files, and a
+        stale SHA256SUMS."""
         for version in STALE_VERSIONS:
-            (self.dist / ("cleanlanguage-%s.zip" % version)).write_bytes(b"stale")
-            (self.dist / ("cleanlanguage-%s.zip.sha256" % version)).write_bytes(b"stale\n")
+            for zip_name in ("cleanlanguage-%s.zip" % version, "cleanlanguage-plugin-%s.zip" % version):
+                (self.dist / zip_name).write_bytes(b"stale")
+                (self.dist / (zip_name + ".sha256")).write_bytes(b"stale\n")
+        (self.dist / "SHA256SUMS").write_bytes(b"stale\n")
 
     def assert_refused_leaves_nothing(self, *args: str, autocrlf: bool = False, path_prefix: str = "",
                                       reason: str):
@@ -1354,6 +1474,438 @@ class DistTests(unittest.TestCase):
                 self.assertEqual((self.dist / (name + ".sha256")).read_text(encoding="ascii"),
                                  "%s  %s\n" % (self.reference_digest, name))
 
+    @staticmethod
+    def plugin_entry(entry: str) -> str:
+        """The plugin zip entry that the skill zip entry entry comes from."""
+        if entry == "SKILL.md" or entry.startswith("references/"):
+            return "cleanlanguage/skills/cleanlanguage/" + entry
+        return "cleanlanguage/" + entry
+
+    def test_plugin_zip_and_sums(self):
+        """A good build writes cleanlanguage-plugin-<version>.zip whose file
+        entries are exactly the git tree under cleanlanguage/, both manifests
+        and the skills/cleanlanguage/ nesting included, each with the bytes of
+        its git blob; its .sha256 in sha256sum form; SHA256SUMS equal to the
+        2 versioned .sha256 files joined in LC_ALL=C name order; and each
+        skill zip entry equal to its plugin zip entry."""
+        self.good_build()
+        plugin = self.dist / self.plugin_name
+        with zipfile.ZipFile(plugin) as archive:
+            names = [n for n in archive.namelist() if not n.endswith("/")]
+            self.assertEqual(sorted(names), sorted(self.tree_files))
+            for required in ("cleanlanguage/.claude-plugin/plugin.json", "cleanlanguage/plugin.json",
+                             "cleanlanguage/skills/cleanlanguage/SKILL.md"):
+                self.assertIn(required, names)
+            for name in names:
+                self.assertEqual(archive.read(name), git("-C", str(self.clone), "cat-file", "blob", "HEAD:" + name),
+                                 "the plugin zip entry %s differs from its git blob" % name)
+            with zipfile.ZipFile(self.dist / "cleanlanguage.zip") as skill:
+                for entry in (n for n in skill.namelist() if not n.endswith("/")):
+                    self.assertEqual(skill.read(entry), archive.read(self.plugin_entry(entry)),
+                                     "the skill zip entry %s differs from the plugin zip" % entry)
+        self.assertEqual((self.dist / (self.plugin_name + ".sha256")).read_text(encoding="ascii"),
+                         "%s  %s\n" % (sha256(plugin), self.plugin_name))
+        manifests = sorted(["cleanlanguage-%s.zip.sha256" % self.version, self.plugin_name + ".sha256"],
+                           key=lambda n: n.encode("ascii"))
+        self.assertEqual((self.dist / "SHA256SUMS").read_bytes(),
+                         b"".join((self.dist / n).read_bytes() for n in manifests))
+
+    def test_plugin_zip_reproducible(self):
+        """2 good builds of the same commit give the same plugin zip digest."""
+        digests = []
+        for _ in range(2):
+            code, stderr = self.build()
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(outputs(self.dist), self.names)
+            digests.append(sha256(self.dist / self.plugin_name))
+        self.assertEqual(digests[0], digests[1], "2 builds of 1 commit gave different plugin zips")
+
+    def test_plugin_byte_check_refuses_attribute(self):
+        """After a good build, a build whose git attributes file gives the
+        Claude manifest text eol=crlf, a file that only the plugin zip
+        carries, is refused by the plugin zip's byte check and leaves no
+        output in dist/."""
+        attributes = self.outside("plugin-attributes") / "attributes"
+        attributes.write_bytes(b"cleanlanguage/.claude-plugin/plugin.json text eol=crlf\n")
+        self.good_build()
+        self.plant()
+        self.plant_stale()
+        code, stderr = self.build(extra={"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.attributesFile",
+                                         "GIT_CONFIG_VALUE_0": str(attributes)})
+        self.assertEqual(code, 1, stderr)
+        self.assertIn("archived cleanlanguage/.claude-plugin/plugin.json in the plugin zip differs from its git blob",
+                      stderr)
+        self.assertEqual(outputs(self.dist), [], "a refused build left output in dist/")
+        self.assert_plants_kept()
+
+    def test_cross_archive_comparisons(self):
+        """In a good build, a stand-in cmp records the calls of each
+        comparison of cmp_comparisons, in that order: each call is cmp -s
+        with arguments of the shape that its comparison names, 2 pipes
+        (/dev/fd/ paths) or - and a path whose last component is SHA256SUMS,
+        and with the operands it names, read from the outputs of the build:
+        the stand-in copies each operand and records the sha256 of each copy
+        before it runs the real cmp on the copies. Call k of a comparison
+        must compare the bytes of its k-th pair of operands, in the order of
+        the packager's loops (the entries in LC_ALL=C name order): a skill
+        zip entry and the git blob it comes from; SHA256SUMS less its NUL
+        bytes and SHA256SUMS; a plugin zip entry and its git blob; a skill
+        zip entry and its plugin zip entry. A stand-in unzip writes 1 tag
+        line naming the archive before the bytes of each unzip -p, and the
+        stand-in cmp removes it and records that archive for the operand, or
+        none for a git blob or SHA256SUMS, so each operand is bound to its
+        archive as well as to its bytes. The calls are given to the
+        comparisons in the order of the build, each taking at most its
+        number of calls, while each call's shape, archives and operands are
+        those of its comparison; a comparison with a number other than its
+        own, or a call left over, fails the case with each comparison named
+        beside the number it was given and the number it needs. So a
+        comparison that is missing, extra or moved fails the case, and so
+        does a cross-archive comparison whose plugin operand is read from the
+        skill zip (the same bytes, from the wrong archive), and a swap of the
+        skill zip's blob comparison and the cross-archive comparison."""
+        real = self.real("cmp")
+        bin_dir = Path(self.tmp.name) / "record-cmp-operands"
+        bin_dir.mkdir(exist_ok=True)
+        log = bin_dir / "calls.log"
+        if log.exists():
+            log.unlink()
+        first, second = bin_dir / "operand-1", bin_dir / "operand-2"
+        # The stand-in unzip writes, before the bytes of each unzip -p
+        # ARCHIVE ENTRY, 1 tag line that names the last component of ARCHIVE,
+        # so each operand that cmp reads names the archive it comes from. The
+        # stand-in cmp removes that line from its copy of each operand and
+        # records the archive it names, or - for an operand with no tag line
+        # (a git blob, or SHA256SUMS), before it hashes and compares the
+        # copies; every unzip -p of the packager is a cmp operand.
+        self.write_script(bin_dir / "unzip",
+                          "if [ \"$#\" = 3 ] && [ \"$1\" = -p ]; then printf 'unzip-archive %%s\\n' \"${2##*/}\"; fi\n"
+                          "exec %s \"$@\"\n" % sh_word(self.real("unzip")))
+        self.write_script(bin_dir / "cmp", self.recorder(log) +
+                          "source_of() {\n"
+                          "  if [ \"$(head -c 14 -- \"$1\")\" = 'unzip-archive ' ]; then\n"
+                          "    sed -n '1s/^unzip-archive //p' -- \"$1\"\n"
+                          "    tail -n +2 -- \"$1\" > \"$1.body\" && mv -- \"$1.body\" \"$1\"\n"
+                          "  else\n"
+                          "    printf '%%s\\n' -\n"
+                          "  fi\n"
+                          "}\n"
+                          "if [ \"$#\" != 3 ]; then record - - - - \"$@\"; exec %s \"$@\"; fi\n"
+                          "if [ \"$2\" = - ]; then cat > %s; else cat -- \"$2\" > %s; fi\n"
+                          "cat -- \"$3\" > %s\n"
+                          "source_1=\"$(source_of %s)\"\n"
+                          "source_2=\"$(source_of %s)\"\n"
+                          "record \"$source_1\" \"$(sha256sum < %s)\" \"$source_2\" \"$(sha256sum < %s)\" \"$@\"\n"
+                          "exec %s \"$1\" %s %s\n"
+                          % (sh_word(real), sh_word(first), sh_word(first), sh_word(second), sh_word(first),
+                             sh_word(second), sh_word(first), sh_word(second), sh_word(real), sh_word(first),
+                             sh_word(second)))
+        self.good_build(path_prefix=str(bin_dir))
+        skill_zip, plugin_zip = "cleanlanguage.zip", self.plugin_name
+
+        def digest(data: bytes) -> str:
+            return hashlib.sha256(data).hexdigest() + "  -"
+
+        def blob(path: str) -> bytes:
+            return git("-C", str(self.clone), "cat-file", "blob", "HEAD:" + path)
+
+        sums = (self.dist / "SHA256SUMS").read_bytes()
+        with zipfile.ZipFile(self.dist / "cleanlanguage.zip") as skill, \
+                zipfile.ZipFile(self.dist / self.plugin_name) as plugin:
+            skill_entries = sorted((n for n in skill.namelist() if not n.endswith("/")), key=os.fsencode)
+            plugin_entries = sorted((n for n in plugin.namelist() if not n.endswith("/")), key=os.fsencode)
+            # Each pair of operands as (the archive of the 1st, its digest, the
+            # archive of the 2nd, its digest), - standing for no archive.
+            operands = {
+                "skill blobs": [(skill_zip, digest(skill.read(entry)), "-", digest(blob(self.plugin_entry(entry))))
+                                for entry in skill_entries],
+                "sums": [("-", digest(sums.replace(b"\0", b"")), "-", digest(sums))],
+                "plugin blobs": [(plugin_zip, digest(plugin.read(entry)), "-", digest(blob(entry)))
+                                 for entry in plugin_entries],
+                "cross": [(skill_zip, digest(skill.read(entry)), plugin_zip,
+                           digest(plugin.read(self.plugin_entry(entry)))) for entry in skill_entries],
+            }
+        calls = []
+        for source_one, one, source_two, two, *args in self.records(log):
+            pair = (source_one, one, source_two, two)
+            if len(args) == 3 and args[0] == "-s" and all(arg.startswith("/dev/fd/") for arg in args[1:]):
+                calls.append(("2 pipes",) + pair)
+            elif len(args) == 3 and args[:2] == ["-s", "-"] and args[2].rsplit("/", 1)[-1] == "SHA256SUMS":
+                calls.append(("standard input and SHA256SUMS",) + pair)
+            else:
+                calls.append(("other operands %r" % (args,),) + pair)
+        index, given, needed = 0, [], []
+        for name, count, shape, key in self.cmp_comparisons:
+            self.assertEqual(len(operands[key]), count, "the build's outputs give %s %d pairs of operands, not %d"
+                             % (name, len(operands[key]), count))
+            start = index
+            while (index < len(calls) and index - start < count
+                   and calls[index] == (shape,) + operands[key][index - start]):
+                index += 1
+            given.append((name, index - start))
+            needed.append((name, count))
+        left = [call[0] for call in calls[index:]]
+        given.append(("calls of no comparison: %r" % (left,), len(calls) - index))
+        needed.append(("calls of no comparison: %r" % (left,), 0))
+        self.assertEqual(given, needed,
+                         "the build called cmp %d times, not %d; each comparison is listed with the number "
+                         "of calls it was given, each of its shape and with its next operands, then the number "
+                         "it needs" % (len(calls), self.cmp_count))
+
+    def test_skill_file_limit(self):
+        """In a 2nd clone of its own, a commit that adds references until the
+        skill zip holds SKILL_FILE_LIMIT files builds; a commit that adds 1
+        more is refused with the skill-only limit's message and leaves no
+        output in dist/."""
+        clone = Path(self.tmp.name) / "limit-clone"
+        if clone.exists():
+            shutil.rmtree(clone)
+        git("clone", "-q", "--no-local", "--no-hardlinks", str(self.clone), str(clone))
+        for name in TOOLS:
+            shutil.copyfile(self.clone / "tools" / name, clone / "tools" / name)
+        references = clone / "cleanlanguage" / "skills" / "cleanlanguage" / "references"
+        for count, expected in ((SKILL_FILE_LIMIT, 0), (SKILL_FILE_LIMIT + 1, 1)):
+            index = 0
+            while self.entry_count + index < count:
+                index += 1
+                path = references / ("limit-%03d.md" % index)
+                if not path.exists():
+                    path.write_bytes(b"# A reference the limit case adds\n")
+            git("-C", str(clone), "add", "--", "cleanlanguage")
+            git("-C", str(clone), "-c", "user.name=Test Maintainer", "-c", "user.email=", "commit", "-q",
+                "-m", "limit case: %d skill files" % count)
+            with self.subTest(files=count):
+                proc = subprocess.run(["bash", str(clone / "tools" / "release-package.sh")], cwd=str(clone),
+                                      env=self.packager_env(), stdin=subprocess.DEVNULL, capture_output=True,
+                                      text=True, timeout=BUILD_TIMEOUT, start_new_session=True)
+                self.assertEqual(proc.returncode, expected, proc.stderr)
+                if expected:
+                    self.assertIn("the skill zip holds %d files; the skill-only limit is %d"
+                                  % (count, SKILL_FILE_LIMIT), proc.stderr)
+                    self.assertEqual(outputs(clone / "dist"), [], "a refused build left output in dist/")
+                else:
+                    self.assertEqual(outputs(clone / "dist"), self.names)
+
+    def assert_limit_after_revert(self, folder: str, plant: str, reason: str):
+        """In a 2nd clone of its own named folder, neutralize the allowlist
+        refusal and the skill zip's entry-list refusal of the clone's
+        packager (REVERTED_CHECKS), commit the file plant under the clone's
+        cleanlanguage/ folder, and assert that the build is refused with
+        reason and leaves no output in dist/."""
+        clone = Path(self.tmp.name) / folder
+        if clone.exists():
+            shutil.rmtree(clone)
+        git("clone", "-q", "--no-local", "--no-hardlinks", str(self.clone), str(clone))
+        for name in TOOLS:
+            shutil.copyfile(self.clone / "tools" / name, clone / "tools" / name)
+        packager = clone / "tools" / "release-package.sh"
+        text = packager.read_text(encoding="utf-8")
+        for check in REVERTED_CHECKS:
+            self.assertEqual(text.count(check), 1, "the packager does not hold exactly 1 %r" % check)
+            text = text.replace(check, "if false; then")
+        packager.write_text(text, encoding="utf-8")
+        path = clone / "cleanlanguage" / plant
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"# A file the skill-only limit case plants\n")
+        git("-C", str(clone), "add", "--", "cleanlanguage")
+        git("-C", str(clone), "-c", "user.name=Test Maintainer", "-c", "user.email=", "commit", "-q",
+            "-m", "limit case: plant %s" % plant)
+        proc = subprocess.run(["bash", str(packager)], cwd=str(clone), env=self.packager_env(),
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=BUILD_TIMEOUT,
+                              start_new_session=True)
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertIn(reason, proc.stderr)
+        self.assertEqual(outputs(clone / "dist"), [], "a refused build left output in dist/")
+
+    def test_skill_md_limit_after_revert(self):
+        """With the allowlist and entry-list refusals neutralized, a 2nd
+        SKILL.md in the tree is refused by the 1-SKILL.md limit."""
+        self.assert_limit_after_revert("skill-md-clone", "agents/SKILL.md",
+                                       "release-package: the skill zip must hold exactly 1 SKILL.md entry, "
+                                       "but holds 2")
+
+    def test_nested_claude_plugin_after_revert(self):
+        """With the allowlist and entry-list refusals neutralized, a nested
+        .claude-plugin/ entry in the tree is refused by the no-.claude-plugin/
+        limit."""
+        self.assert_limit_after_revert("claude-plugin-clone", "agents/.claude-plugin/plugin.json",
+                                       "release-package: the skill zip must hold no .claude-plugin/ entry at "
+                                       "any depth")
+
+    def assert_refusal_after_revert(self, folder: str, edits: tuple, reason: str):
+        """In a 2nd clone of its own named folder, apply edits, pairs of a
+        text that the clone's packager must hold exactly once and its
+        replacement, which revert the lines that shadow 1 refusal, and assert
+        that the build is refused with reason and leaves no output in dist/.
+        Nothing is committed: the packager archives the clone's HEAD."""
+        clone = Path(self.tmp.name) / folder
+        if clone.exists():
+            shutil.rmtree(clone)
+        git("clone", "-q", "--no-local", "--no-hardlinks", str(self.clone), str(clone))
+        for name in TOOLS:
+            shutil.copyfile(self.clone / "tools" / name, clone / "tools" / name)
+        packager = clone / "tools" / "release-package.sh"
+        text = packager.read_text(encoding="utf-8")
+        for old, new in edits:
+            self.assertEqual(text.count(old), 1, "the packager does not hold exactly 1 %r" % old)
+            text = text.replace(old, new)
+        packager.write_text(text, encoding="utf-8")
+        proc = subprocess.run(["bash", str(packager)], cwd=str(clone), env=self.packager_env(),
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=BUILD_TIMEOUT,
+                              start_new_session=True)
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertIn(reason, proc.stderr)
+        self.assertEqual(outputs(clone / "dist"), [], "a refused build left output in dist/")
+
+    def test_root_layout_refusal_after_revert(self):
+        """With the zip recipe run from src/ and the expected list's prefix
+        strip dropped, the coordinated revert its comment names, the
+        cleanlanguage/-prefixed skill zip is refused by the root-layout
+        check."""
+        self.assert_refusal_after_revert("root-layout-clone", (
+            ('  cd -- "${work}/src/cleanlanguage"\n', '  cd -- "${work}/src"\n'),
+            (" \\\n      | sed 's#^cleanlanguage/##'\n", "\n"),
+        ), "release-package: the archive must place files at the root, but found cleanlanguage/-prefixed "
+           "entries")
+
+    def test_skills_subtree_refusal_after_revert(self):
+        """With the move of references/ out of skills/cleanlanguage/ dropped
+        and the expected list re-rooting SKILL.md alone, a skill zip that
+        keeps a skills/ subtree beside a root SKILL.md is refused by the
+        skills/ check."""
+        self.assert_refusal_after_revert("skills-subtree-clone", (
+            ('mv "${work}/src/cleanlanguage/skills/cleanlanguage/references" "${work}/src/cleanlanguage/references"\n'
+             'rmdir "${work}/src/cleanlanguage/skills/cleanlanguage"\n'
+             'rmdir "${work}/src/cleanlanguage/skills"\n', ""),
+            ("sed 's#^cleanlanguage/skills/cleanlanguage/#cleanlanguage/#'",
+             "sed 's#^cleanlanguage/skills/cleanlanguage/SKILL\\.md$#cleanlanguage/SKILL.md#'"),
+        ), "release-package: the archive must not carry a skills/ subtree")
+
+    def test_claude_plugin_refusal_after_revert(self):
+        """With the removal of .claude-plugin/ and the expected list's filter
+        of its manifest dropped, the skill zip is refused by the root
+        .claude-plugin/ check, before the D-129 check that also refuses it."""
+        self.assert_refusal_after_revert("claude-plugin-revert-clone", (
+            ('rm "${work}/src/cleanlanguage/.claude-plugin/plugin.json"\n'
+             'rmdir "${work}/src/cleanlanguage/.claude-plugin"\n', ""),
+            ("      | grep -Fvx 'cleanlanguage/.claude-plugin/plugin.json' \\\n", ""),
+        ), "release-package: the plugin manifest must not ship in the skill zip")
+
+    def test_agent_plugins_manifest_refusal_after_revert(self):
+        """With the removal of the root plugin.json and the expected list's
+        filter of it dropped, the skill zip is refused by the Agent Plugins
+        manifest check."""
+        self.assert_refusal_after_revert("plugin-json-clone", (
+            ('rm "${work}/src/cleanlanguage/plugin.json"\n', ""),
+            ("      | grep -Fvx 'cleanlanguage/plugin.json' \\\n", ""),
+        ), "release-package: the Agent Plugins manifest (plugin.json) must not ship in the skill zip")
+
+    # The plugin layout refusals. Every committed tree reaches them only
+    # through the skill zip steps, which need the same files, so each case
+    # edits the clone's packager instead of its tree.
+    PLUGIN_EXTRACT = 'git archive --format=tar HEAD cleanlanguage | tar -xf - -C "${work}/plugin"\n'
+    PLUGIN_EXPECTED = "plugin_expected=\"$(printf '%s\\n' \"${files}\" | LC_ALL=C sort)\""
+
+    def test_plugin_entry_list_refusal(self):
+        """With the root plugin.json removed from the plugin layout folder,
+        the plugin zip lacks a tree entry and is refused by the entry-list
+        check, which no earlier check shadows."""
+        self.assert_refusal_after_revert("plugin-entry-list-clone", (
+            (self.PLUGIN_EXTRACT, self.PLUGIN_EXTRACT + 'rm "${work}/plugin/cleanlanguage/plugin.json"\n'),
+        ), "release-package: the plugin archive entry list does not match the git tree:")
+
+    def test_plugin_top_level_refusal_after_revert(self):
+        """With the plugin zip recipe run from plugin/cleanlanguage/ and the
+        expected list's cleanlanguage/ prefix stripped, the coordinated revert
+        its comment names, the entry-list check passes and the plugin zip is
+        refused by the top-level folder check."""
+        self.assert_refusal_after_revert("plugin-top-level-clone", (
+            ('  cd -- "${work}/plugin"\n  find . -type f -printf',
+             '  cd -- "${work}/plugin/cleanlanguage"\n  find . -type f -printf'),
+            (self.PLUGIN_EXPECTED, self.PLUGIN_EXPECTED.replace(
+                "| LC_ALL=C sort", "| sed 's#^cleanlanguage/##' | LC_ALL=C sort")),
+        ), "release-package: every plugin archive entry must sit under 1 top-level cleanlanguage/ folder")
+
+    def test_plugin_required_entry_refusal_after_revert(self):
+        """With the root plugin.json removed from the plugin layout folder and
+        filtered from the expected list, the entry-list check passes and the
+        plugin zip is refused by the required-entry check."""
+        self.assert_refusal_after_revert("plugin-required-clone", (
+            (self.PLUGIN_EXTRACT, self.PLUGIN_EXTRACT + 'rm "${work}/plugin/cleanlanguage/plugin.json"\n'),
+            (self.PLUGIN_EXPECTED, self.PLUGIN_EXPECTED.replace(
+                "| LC_ALL=C sort", "| grep -Fvx 'cleanlanguage/plugin.json' | LC_ALL=C sort")),
+        ), "release-package: the plugin archive is missing cleanlanguage/plugin.json")
+
+    def test_sums_grammar_refusal(self):
+        """A SHA256SUMS whose last line has no LF, whose lines end with CR LF,
+        that holds a 3rd line, that ends with a NUL byte in place of its final
+        LF, or that holds a NUL byte after a name (a command substitution
+        drops NUL bytes) is refused by the SHA256SUMS grammar check and leaves
+        no output in dist/."""
+        joined = '  done <<< "${sums_order}" > SHA256SUMS\n'
+        for label, change in (("no final LF", "  truncate -s -1 SHA256SUMS\n"),
+                              ("CR LF", "  sed -i 's/$/\\r/' SHA256SUMS\n"),
+                              ("a 3rd line", "  printf '%s\\n' extra >> SHA256SUMS\n"),
+                              ("a NUL byte for the final LF",
+                               "  truncate -s -1 SHA256SUMS\n  printf '\\000' >> SHA256SUMS\n"),
+                              ("a NUL byte after a name", "  sed -i '1s/$/\\x00/' SHA256SUMS\n")):
+            with self.subTest(label):
+                self.assert_refusal_after_revert("sums-grammar-clone", ((joined, joined + change),),
+                                                 "release-package: SHA256SUMS must be exactly 2 LF-ended lines in "
+                                                 "sha256sum form naming the 2 versioned zips")
+
+    def test_sums_malformed_digest_refusal(self):
+        """A SHA256SUMS of 2 otherwise canonical LF-ended lines naming the 2
+        versioned zips, whose 1st digest has a character that is not
+        lower-case hexadecimal in its 1st place, is refused by the digest
+        grammar of the SHA256SUMS check and leaves no output in dist/."""
+        joined = '  done <<< "${sums_order}" > SHA256SUMS\n'
+        for label, change in (("an upper-case G", "  sed -i '1s/^./G/' SHA256SUMS\n"),
+                              ("an upper-case hexadecimal A", "  sed -i '1s/^./A/' SHA256SUMS\n")):
+            with self.subTest(label):
+                self.assert_refusal_after_revert("sums-digest-clone", ((joined, joined + change),),
+                                                 "release-package: SHA256SUMS must be exactly 2 LF-ended lines in "
+                                                 "sha256sum form naming the 2 versioned zips")
+
+    PLUGIN_BLOB_CMP = 'cmp -s <(unzip -p "${plugin_zip}" "${entry}") <(git cat-file blob "HEAD:${entry}")'
+
+    def test_cross_archive_refusal_after_revert(self):
+        """With a byte appended to cleanlanguage/LICENSE in the plugin layout
+        folder and the plugin zip's blob comparison made to compare each
+        entry with itself, the lines that shadow it, the skill zip and the
+        plugin zip differ in a shared file and the build is refused by the cross-archive check."""
+        self.assert_refusal_after_revert("cross-archive-clone", (
+            (self.PLUGIN_EXTRACT, self.PLUGIN_EXTRACT + "printf x >> \"${work}/plugin/cleanlanguage/LICENSE\"\n"),
+            (self.PLUGIN_BLOB_CMP, 'cmp -s <(unzip -p "${plugin_zip}" "${entry}") <(unzip -p "${plugin_zip}" '
+                                   '"${entry}")'),
+        ), "release-package: LICENSE in the skill zip differs from cleanlanguage/LICENSE in the plugin zip")
+
+    def test_stale_manifest_version_refusal(self):
+        """In a 2nd clone of its own, a commit that leaves 1 plugin manifest,
+        the Claude Code manifest or the Agent Plugins manifest, at a version
+        other than the SKILL.md version is refused with a message that names
+        that manifest, and leaves no output in dist/."""
+        for manifest in ("cleanlanguage/.claude-plugin/plugin.json", "cleanlanguage/plugin.json"):
+            with self.subTest(manifest):
+                clone = Path(self.tmp.name) / "stale-manifest-clone"
+                if clone.exists():
+                    shutil.rmtree(clone)
+                git("clone", "-q", "--no-local", "--no-hardlinks", str(self.clone), str(clone))
+                for name in TOOLS:
+                    shutil.copyfile(self.clone / "tools" / name, clone / "tools" / name)
+                path = clone / manifest
+                path.write_text(path.read_text(encoding="utf-8").replace(
+                    '"version": "%s"' % self.version, '"version": "0.0.1"', 1), encoding="utf-8")
+                git("-C", str(clone), "-c", "user.name=Test Maintainer", "-c", "user.email=", "commit", "-q",
+                    "-am", "stale manifest case: %s" % manifest)
+                proc = subprocess.run(["bash", str(clone / "tools" / "release-package.sh")], cwd=str(clone),
+                                      env=self.packager_env(), stdin=subprocess.DEVNULL, capture_output=True,
+                                      text=True, timeout=BUILD_TIMEOUT, start_new_session=True)
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                self.assertIn("release-package: %s version (0.0.1) does not match SKILL.md (%s)"
+                              % (manifest, self.version), proc.stderr)
+                self.assertEqual(outputs(clone / "dist"), [], "a refused build left output in dist/")
+
     def test_refused_tag_leaves_nothing(self):
         self.assert_refused_leaves_nothing("--tag", "v0.0.0", reason="does not match the tag (v0.0.0)")
 
@@ -1370,7 +1922,7 @@ class DistTests(unittest.TestCase):
     def refusing_mv(self, folder: str, code: int) -> str:
         """Write a stand-in mv that refuses any move of a .sha256 file with
         exit code, and runs the real mv for every other, so the build fails
-        after it has moved the 2 zips into dist/. Return its folder."""
+        after it has moved the 3 zips into dist/. Return its folder."""
         bin_dir = self.bin_dir(folder)
         self.write_script(bin_dir / "mv",
                           "for a in \"$@\"; do\n"
@@ -1412,16 +1964,21 @@ class DistTests(unittest.TestCase):
         self.assert_plants_kept()
 
     def test_moves_staged_zips_before_checksums(self):
-        """A stand-in mv records each move into dist/: each of the 4 is
+        """A stand-in mv records each move into dist/: each of the 7 is
         `mv -fT -- <work>/<name> <work>/../<name>`, where <work> is a folder
-        of dist/ with a work-folder name, and both zips are in dist/ before
-        either .sha256 is moved there."""
+        of dist/ with a work-folder name, the 3 zips are in dist/ before any
+        .sha256 is moved there, and SHA256SUMS is moved last, when the other
+        6 outputs are in dist/."""
         bin_dir, log = self.stand_in("mv")
         self.good_build(path_prefix=bin_dir)
         dist = os.path.realpath(self.dist)
         moves = [(present, args) for present, _, args in self.calls(log)
                  if args and OUTPUT_NAME.fullmatch(os.path.basename(args[-1]))]
-        self.assertEqual(len(moves), 4, "the moves into dist/ were %r" % moves)
+        self.assertEqual(len(moves), 7, "the moves into dist/ were %r" % moves)
+        self.assertEqual(os.path.basename(moves[-1][1][-1]), "SHA256SUMS",
+                         "SHA256SUMS was not the last move into dist/: %r" % moves)
+        self.assertEqual(sorted(moves[-1][0]), sorted(n for n in self.names if n != "SHA256SUMS"),
+                         "SHA256SUMS was moved into dist/ before the other outputs were there: %r" % moves)
         for present, args in moves:
             self.assertEqual(len(args), 4, "a move into dist/ was %r" % args)
             options, end, source, target = args
@@ -1434,7 +1991,7 @@ class DistTests(unittest.TestCase):
             self.assertEqual(target, folder + "/../" + name, "a move into dist/ was %r" % args)
             if name.endswith(".sha256"):
                 self.assertTrue(all(z in present for z in self.names if z.endswith(".zip")),
-                                "a .sha256 was moved into dist/ before both zips were there: %r" % moves)
+                                "a .sha256 was moved into dist/ before the 3 zips were there: %r" % moves)
         self.assertEqual(sorted(os.path.basename(args[-1]) for _, args in moves), self.names)
 
     def test_no_output_in_dist_during_checks(self):
@@ -1446,23 +2003,29 @@ class DistTests(unittest.TestCase):
             self.assertEqual(present, [], "unzip %r ran with %r already in dist/" % (args, present))
 
     def test_zip_runs_in_layout_folder(self):
-        """In a good build with nothing planted, a stand-in zip records 1
-        call, which writes cleanlanguage.zip in a folder of dist/ with a
-        work-folder name and runs in src/cleanlanguage/ of that folder. A
-        build that runs zip in another folder fails this case after 1
-        build."""
+        """In a good build with nothing planted, a stand-in zip records 2
+        calls: the first writes cleanlanguage.zip in a folder of dist/ with a
+        work-folder name and runs in src/cleanlanguage/ of that folder; the
+        second writes cleanlanguage-plugin-<version>.zip in the same folder
+        and runs in plugin/ of it, the 2nd git archive extraction. A build
+        that runs zip in another folder fails this case after 1 build."""
         bin_dir, log = self.stand_in("zip")
         code, stderr = self.build(path_prefix=bin_dir)
         calls = self.calls(log)
-        self.assertEqual(len(calls), 1, "the build called zip %d times: %r" % (len(calls), calls))
-        _, cwd, args = calls[0]
-        folder, name = os.path.split(args[-1])
-        self.assertEqual(name, "cleanlanguage.zip", "zip wrote %r" % args[-1])
-        self.assertTrue(WORK_NAME.fullmatch(os.path.basename(folder)), "zip wrote %r outside a work folder" % args[-1])
-        self.assertEqual(os.path.realpath(os.path.dirname(folder)), os.path.realpath(self.dist),
-                         "the work folder of zip is not in dist/: %r" % args[-1])
-        self.assertEqual(cwd, os.path.realpath(os.path.join(folder, "src", "cleanlanguage")),
-                         "zip ran in %s, not in src/cleanlanguage/ of its work folder" % cwd)
+        self.assertEqual(len(calls), 2, "the build called zip %d times: %r" % (len(calls), calls))
+        folders = []
+        for (_, cwd, args), (expected_name, layout) in zip(
+                calls, (("cleanlanguage.zip", ("src", "cleanlanguage")), (self.plugin_name, ("plugin",)))):
+            folder, name = os.path.split(args[-1])
+            folders.append(folder)
+            self.assertEqual(name, expected_name, "zip wrote %r" % args[-1])
+            self.assertTrue(WORK_NAME.fullmatch(os.path.basename(folder)),
+                            "zip wrote %r outside a work folder" % args[-1])
+            self.assertEqual(os.path.realpath(os.path.dirname(folder)), os.path.realpath(self.dist),
+                             "the work folder of zip is not in dist/: %r" % args[-1])
+            self.assertEqual(cwd, os.path.realpath(os.path.join(folder, *layout)),
+                             "zip ran in %s, not in %s/ of its work folder" % (cwd, "/".join(layout)))
+        self.assertEqual(folders[0], folders[1], "the 2 zip calls wrote into different work folders")
         self.assertEqual(code, 0, stderr)
         self.assertEqual(outputs(self.dist), self.names)
 
@@ -2129,7 +2692,7 @@ class DistTests(unittest.TestCase):
 
     def last_cmp(self, bin_dir: Path, action: str):
         """Write into bin_dir a stand-in cmp that runs the real cmp and, after
-        its call number entry_count, the last check before the moves, runs
+        its call number cmp_count, the last check before the moves, runs
         the sh lines of action."""
         count = bin_dir / "cmp-count"
         self.write_script(bin_dir / "cmp",
@@ -2141,7 +2704,7 @@ class DistTests(unittest.TestCase):
                           "%s"
                           "fi\n"
                           "exit \"$rc\"\n" % (sh_word(self.real("cmp")), sh_word(count), sh_word(count),
-                                              self.entry_count, action))
+                                              self.cmp_count, action))
 
     def test_folder_at_output_name_after_refusal_fails_move(self):
         """A stand-in cmp, after its last call, makes a folder holding KEEP
@@ -2162,8 +2725,8 @@ class DistTests(unittest.TestCase):
     def test_work_folder_moved_before_moves_fails(self):
         """A stand-in cmp, after its last call, moves the work folder into a
         folder outside the clone. The first move fails, since its source is
-        no longer at the path that mktemp gave; the moved folder holds src/
-        and the 4 staged files, and dist/ holds no output and no work
+        no longer at the path that mktemp gave; the moved folder holds src/,
+        plugin/ and the 7 staged files, and dist/ holds no output and no work
         folder."""
         bin_dir, log = self.trap_stand_ins()
         outside = self.outside("moved-work-parent")
@@ -2175,14 +2738,14 @@ class DistTests(unittest.TestCase):
         entries = sorted(outside.iterdir())
         self.assertEqual(len(entries), 1, "the outside folder holds %r" % entries)
         self.assertEqual(entries[0].name, self.work_folder(log).name)
-        self.assertEqual(sorted(p.name for p in entries[0].iterdir()), sorted(self.names + ["src"]))
+        self.assertEqual(sorted(p.name for p in entries[0].iterdir()), sorted(self.names + ["src", "plugin"]))
         self.assertEqual(outputs(self.dist), [], "dist/ holds %r" % outputs(self.dist))
 
     def test_relative_invocation_ignores_cdpath(self):
         """A good build started as `bash tools/release-package.sh` in the
         root of the clone, with CDPATH naming a folder outside the clone
         that holds tools/ and dist/cleanlanguage.zip, exits 0 and writes the
-        4 outputs in the dist/ of the clone; the outside folder is
+        7 outputs in the dist/ of the clone; the outside folder is
         unchanged. A cd to tools/.. that followed CDPATH would enter the
         outside folder, and the first removal would remove its zip."""
         decoy = self.outside("cdpath-decoy")
@@ -2265,7 +2828,7 @@ class DistTests(unittest.TestCase):
         exit trap ignores the same signals. With a stand-in kill as well that
         records each call and does not know 1 name of SIGNAL_NAMES at a time,
         and then the names of NON_LINUX_NAMES together, a good build exits 0,
-        writes the 4 outputs and keeps the plants; each call of the stand-in
+        writes the 7 outputs and keeps the plants; each call of the stand-in
         kill was `kill -l NAME` for a NAME of SIGNAL_NAMES, and 1 or more of
         them for a name that it does not know; and the build traps, and its
         exit trap ignores, each signal of TRAPPED_SIGNALS but that of a name
@@ -2318,7 +2881,7 @@ class DistTests(unittest.TestCase):
         """For each option of SHELL_OPTIONS_OFF, with a stand-in shopt that
         records each call and does not know that option, with the other 4
         turned on through BASHOPTS, and with a stand-in trap that records the
-        shell options at each call, a good build exits 0, writes the 4
+        shell options at each call, a good build exits 0, writes the 7
         outputs and keeps the plants; the build asked the stand-in shopt
         about that option; and at each trap that it set, its shell options
         held dotglob and none of SHELL_OPTIONS_OFF, so an option that the
@@ -3684,6 +4247,8 @@ class TraceReaderTests(unittest.TestCase):
         "REMOVAL_FAILED": "the error of the packager when it could not remove an earlier output",
         "LINKED_DIST": "the error of the packager when dist is a symbolic link",
         "OUTPUT_NAME": "the output names of the packager, which the dist cases match",
+        "SKILL_FILE_LIMIT": "the skill-only limit on the number of file entries of the skill zip",
+        "REVERTED_CHECKS": "the 2 refusals of the packager that cases 33 and 34 neutralize",
         "WORK_NAME": "the work-folder names of the packager, which the dist cases match",
         "GLOBIGNORE_VALUE": "the GLOBIGNORE of the 2 cases that set it",
         "SHELL_VARIABLES": "the variables of the environment that no build inherits",
@@ -4122,7 +4687,18 @@ class TraceReaderTests(unittest.TestCase):
                       "outside", "bin_dir", "write_script", "recorder", "records", "real", "plant",
                       "assert_plants_kept", "good_build", "plant_stale", "assert_refused_leaves_nothing", "stand_in",
                       "calls", "test_good_build_keeps_other_files", "test_good_build_without_dist",
-                      "test_good_build_matches_reference", "test_refused_tag_leaves_nothing",
+                      "test_good_build_matches_reference", "plugin_entry", "test_plugin_zip_and_sums",
+                      "test_plugin_zip_reproducible", "test_plugin_byte_check_refuses_attribute",
+                      "test_cross_archive_comparisons", "test_skill_file_limit", "assert_limit_after_revert",
+                      "test_skill_md_limit_after_revert", "test_nested_claude_plugin_after_revert",
+                      "assert_refusal_after_revert", "test_root_layout_refusal_after_revert",
+                      "test_skills_subtree_refusal_after_revert", "test_claude_plugin_refusal_after_revert",
+                      "test_agent_plugins_manifest_refusal_after_revert", "PLUGIN_EXTRACT", "PLUGIN_EXPECTED",
+                      "test_plugin_entry_list_refusal", "test_plugin_top_level_refusal_after_revert",
+                      "test_plugin_required_entry_refusal_after_revert", "test_sums_grammar_refusal",
+                      "test_sums_malformed_digest_refusal", "PLUGIN_BLOB_CMP",
+                      "test_cross_archive_refusal_after_revert", "test_stale_manifest_version_refusal",
+                      "test_refused_tag_leaves_nothing",
                       "test_refused_release_date_leaves_nothing", "test_refused_unknown_argument_leaves_nothing",
                       "test_autocrlf_build_leaves_nothing", "refusing_mv", "test_failed_move_leaves_nothing",
                       "refusing_rm", "test_failed_removal_of_output_refused",

@@ -91,8 +91,10 @@ Behaviour:
     of another script that looks the same, or a letter added or left out, still
     hides the note from the rule. A page whose comments nest too deeply for
     the rule's reader breaks the rule too, never an uncaught RecursionError.
-    ``site/_redirects`` is a required file in either state. A page that is not
-    the render or breaks the rule, or shows the placeholder as the published
+    ``site/_redirects`` is a required file in either state, read as bytes and
+    decoded as UTF-8, and one that holds a carriage return anywhere is refused,
+    naming its line, before the page is compared with the render. A page that
+    is not the render or breaks the rule, or shows the placeholder as the published
     checksum, is refused before any release is read, and the gate also stops
     there when the generator cannot render the block or, for any reason it
     refuses a build, the page. A page that passes is the render, so it shows
@@ -105,7 +107,7 @@ Behaviour:
     it should write. A change to ``site-src/pages/verify.html``, to the
     generator code that renders the page, or to what its head loads, made in
     the sources and regenerated, is refused above, before any release is
-    read, only when it fails one of the checks above, such as the check that
+    read, only when it fails 1 of the checks above, such as the check that
     the page carries the not-yet-published note or a checksum element and the
     sentence that names its version (which deleting ``{{release.sum_block}}``
     from ``site-src/pages/verify.html`` fails) or the rule above
@@ -135,7 +137,7 @@ Behaviour:
     ``tools/check-release-links.py`` names the
     stylesheet and script files the page loads and the gate that pins each.
   - If the release ``vX`` for that version is not published yet, the pass is
-    conditional. The site is ahead of the release in the one state this gate
+    conditional. The site is ahead of the release in the 1 state this gate
     passes only when it names the current skill version (``Version:`` in
     ``cleanlanguage/skills/cleanlanguage/SKILL.md``), the page carries the
     not-yet-published note, and the tag ``vX`` does not exist yet, which is the
@@ -158,7 +160,7 @@ Behaviour:
     more severe code wins. When the release status of the version the site
     names cannot be read, or is neither 200 nor 404, and SKILL.md names a
     different version, the release-date check below probes the release SKILL.md
-    names instead. One broken state stays invisible to this check: a bump that
+    names instead. 1 broken state stays invisible to this check: a bump that
     updated both the verify page and SKILL.md but whose tag was never pushed is
     indistinguishable from the pre-tag window by repository state alone.
   - If the release exists, downloads the version-named zip and its ``.sha256``,
@@ -187,6 +189,48 @@ Behaviour:
     immutability either. The meaning of ``published_at`` is an assumption,
     isolated in ``release_day_from_published_at`` in that tool; see its
     docstring.
+  - The hosted plugin side (plugin_side_code), in the state that the committed
+    ``site/downloads/SHA256SUMS`` records, is checked in the pre-tag window
+    and whenever the release the site names is published. The unhosted state,
+    that file absent: nothing is hosted, no gh call is made for the plugin
+    side, and no ``cleanlanguage-plugin*`` file under ``site/downloads/`` and
+    no line of ``site/_redirects`` naming ``cleanlanguage-plugin`` may be
+    committed. The pre-tag state, the page carrying the not-yet-published
+    note: the plugin side keeps the previously hosted version, so with no gh
+    call the file must be 2 lines in sha256sum form (SUMS_LINES) whose skill
+    line and plugin line name the same version, that version must be below
+    the SKILL.md version, and the committed plugin zip it names must hash to
+    its plugin line. In that window the hosted plugin zip and ``SHA256SUMS``
+    are bound only to each other and to that bound: no gate binds them to a
+    published release, since no gh call is made. The published state, the page
+    showing a published checksum of a published release: the file is held to
+    the same form, the same version rule and the same hash of the zip to its
+    line, and the gate also downloads that
+    release's ``cleanlanguage-plugin-<v>.zip.sha256`` and ``SHA256SUMS``
+    through the same release-asset route as the zip above
+    (published_plugin_assets), and requires the plugin line of the committed
+    ``SHA256SUMS`` to name that version and give the published digest, its
+    skill line to give the skill digest verified above (the published skill
+    zip hashing to its own manifest), the committed hosted zip to hash to the
+    plugin digest, and the committed ``SHA256SUMS`` to be byte-equal to the
+    published one.
+    A published asset the gate cannot download or read, or that is malformed,
+    stops only this comparison. Every check that needs only the committed
+    ``SHA256SUMS``, the hosted zip, SKILL.md and the verify page runs before
+    the state branch, in both hosted states, so a problem it finds is reported
+    before any stop of the download.
+    Like the verify page, these are files of the
+    checked-out commit; the gate fetches no page of the site. Each folder on
+    the path of a file read under ``site/`` (``site/`` and ``site/downloads/``)
+    is read with lstat first: a symbolic link there, also a broken one, or an
+    entry that is not a folder exits 3, so a link at ``site/downloads`` is never
+    read as the unhosted state; only an absent ``site/downloads/`` is.
+    Scope against check 9: in the pre-tag and published states, a 2nd plugin
+    zip under ``site/downloads/`` and the plugin latest line of
+    ``site/_redirects`` are held by check 9 (``tools/check-release-links.py``),
+    not by this gate; in the unhosted state this gate fails any committed
+    ``cleanlanguage-plugin*`` file under ``site/downloads/`` and any line of
+    ``site/_redirects`` naming ``cleanlanguage-plugin``.
 
 Requires the ``gh`` CLI and, in CI, ``GH_TOKEN`` with ``contents: read``.
 
@@ -207,50 +251,70 @@ Exit codes:
      not exist, or the SKILL.md Released date disagrees with the UTC day of
      the ``published_at`` record of the release SKILL.md names, or the
      Released line is missing above the undated baseline (also in the pre-tag
-     window)
+     window),
+     or the hosted plugin side breaks its state: in the unhosted state a plugin
+     file or plugin line is committed; in the pre-tag or published state the
+     committed ``site/downloads/SHA256SUMS`` is not 2 lines in sha256sum form,
+     its skill line and plugin line name different versions, or the hosted
+     zip it names does not hash to its plugin line; in the pre-tag state the
+     version that file names is not below the SKILL.md version (a SKILL.md
+     version that is not X.Y.Z exits 3, below); in the published state that file names
+     another version, its plugin line or the hosted zip differs from the
+     published plugin ``.sha256``, it is not byte-equal to the published
+     ``SHA256SUMS``, or its skill line differs from the skill digest verified
+     above (the published skill zip hashing to its own manifest), also when
+     it is byte-equal to a published ``SHA256SUMS`` that carries the same
+     skill line
   2  could not verify: a gh call that cannot be run or whose status or value
      the gate cannot read; a status other than 200 or 404 for a release or a
      tag the gate reads; a tag the gate reads that exists with no published
      release; for the release the site names, when it is published, a zip or
      ``.sha256`` the gate cannot download or read, a malformed manifest, or a
-     zip that does not hash to its manifest; or, for the release SKILL.md
-     names, when it is published and SKILL.md has a Released line or names a
-     version above the undated baseline, an ``immutable`` field that is not
-     exactly true, or, with a Released line, a ``published_at`` that is
-     malformed
-  3  a required file is missing, is not a regular file or could not be read;
-     the verify page, when it does not carry the not-yet-published note, has no
-     checksum element, shows a checksum that is not a 64 character lower-case
-     SHA-256 or that is the zero placeholder, or does not state which version
-     its checksum belongs to; the verify page is otherwise not the page the
-     generator writes for the state it shows, or the generator could not render
-     its download block or the page (see Behaviour); SKILL.md has no
-     ``Version:`` line, its first ``Version:`` line is not a bare X.Y.Z
-     version, or, when SKILL.md has no Released line, the extractor rejects
-     that version; the SKILL.md Released line is malformed; a call of
+     zip that does not hash to its manifest, and, in the published state, a
+     plugin ``.sha256`` or ``SHA256SUMS`` the gate cannot download or read or
+     that is malformed;
+     or, for the release SKILL.md names, when it is published and SKILL.md has
+     a Released line or names a version above the undated baseline, an
+     ``immutable`` field that is not exactly true, or, with a Released line, a
+     ``published_at`` that is malformed
+  3  a required file is missing, is not a regular file or could not be read,
+     among them, outside the unhosted state, ``site/downloads/SHA256SUMS`` and
+     the hosted plugin zip it names; ``site/_redirects`` is not UTF-8 or
+     holds a carriage return anywhere; in any state a ``site/downloads/``
+     that exists but cannot be listed, or a ``site/`` or ``site/downloads/``
+     (or any other folder on the path of a required file) that is a symbolic
+     link, also a broken one, or is not a folder; the verify page, when it does not carry the
+     not-yet-published note, has no checksum element, shows a checksum that is
+     not a 64 character lower-case SHA-256 or that is the zero placeholder, or
+     does not state which version its checksum belongs to; the verify page is
+     otherwise not the page the generator writes for the state it shows, or the
+     generator could not render its download block or the page (see Behaviour);
+     SKILL.md has no ``Version:`` line, its first ``Version:`` line is not a
+     bare X.Y.Z version, or, when SKILL.md has no Released line, the extractor
+     rejects that version; the SKILL.md Released line is malformed; a call of
      tools/skill-release-date.py, which runs in a child process, did not give a
      result the gate could accept (see run_release_date_child); or SIGCHLD
      could not be reset to its default disposition (see reset_sigchld)
 
 When the verify page passes its own checks and the release it names is
-published, the release-date check and the site-checksum comparison both run,
-and each reports any failure it finds, also when the comparison stops because
-the download fails, the downloaded assets cannot be read, or the manifest is
-malformed or undecodable, so neither failure hides the other. When that release
-returns a status other than 200 or 404, or a status that cannot be read while
-SKILL.md names a different version, and when the site names an unreleased
-version that is not the current skill version, the comparison does not run: the
-gate reports a release it could not verify, or the inconsistency, and the
-release-date check still runs. When SKILL.md names a different version from the
-site, that check reports any failure it finds; when it names the same version,
-it reads no release record, so it compares no date and no immutable field.
-Within the date check of a published release, a Released line missing above the
-undated baseline does not hide an immutable field that is not exactly true:
-both are reported and the more severe 2 wins. The extractor is probed inside
-main, not at import, so a probe that ends in exit 3 is reported and contributes
-3 while the checksum comparison still runs and reports. The gate then exits
-with the most severe code, the highest one (3 over 2 over 1 over 0), since 2
-and 3 mean a check could not complete.
+published, the release-date check, the site-checksum comparison and the check
+of the hosted plugin side all run, and each reports any failure it finds, also
+when the comparison stops because the download fails, the downloaded assets
+cannot be read, or the manifest is malformed or undecodable, so neither failure
+hides the other. When that release returns a status other than 200 or 404, or a
+status that cannot be read while SKILL.md names a different version, and when
+the site names an unreleased version that is not the current skill version, the
+comparison does not run: the gate reports a release it could not verify, or the
+inconsistency, and the release-date check still runs. When SKILL.md names a
+different version from the site, that check reports any failure it finds; when
+it names the same version, it reads no release record, so it compares no date
+and no immutable field. Within the date check of a published release, a
+Released line missing above the undated baseline does not hide an immutable
+field that is not exactly true: both are reported and the more severe 2 wins.
+The extractor is probed inside main, not at import, so a probe that ends in
+exit 3 is reported and contributes 3 while the checksum comparison still runs
+and reports. The gate then exits with the most severe code, the highest one (3
+over 2 over 1 over 0), since 2 and 3 mean a check could not complete.
 
 Before it starts any child, main resets SIGCHLD to its default
 disposition (reset_sigchld), because an ignored SIGCHLD, inherited across
@@ -268,10 +332,10 @@ for up to CHILD_TIMEOUT_SECONDS and then, after a kill, for up to
 REAP_GRACE_SECONDS more before it reaps the child, so these waits can hold
 the gate for up to their sum on each call (the residual below is outside
 these bounds). The gate takes a result from a child only when the child
-exits 0 and prints exactly one JSON object that matches the contract, and
+exits 0 and prints exactly 1 JSON object that matches the contract, and
 it reads only a bounded part of what the child prints (see RESULT_LIMIT).
-While the child runs, an ordinary write cannot grow any one file it writes
-past its cap: output_cap(limit) bytes, one byte past the larger read bound,
+While the child runs, an ordinary write cannot grow any 1 file it writes
+past its cap: output_cap(limit) bytes, 1 byte past the larger read bound,
 or a lower file size limit the caller set, soft or hard (applied_cap). The
 cap is RLIMIT_FSIZE, set in the child before exec as both its soft and its
 hard limit, so a child without CAP_SYS_RESOURCE, and any process it starts
@@ -305,7 +369,7 @@ group, by any means, can outlive the gate.
 Separation is not a sandbox. The child runs with the uid, filesystem, and
 network of the gate, so extractor code can do whatever that uid can do,
 including writing files, reaching the network, and signalling the gate.
-While the child runs, its ordinary writes cannot grow any one file past its
+While the child runs, its ordinary writes cannot grow any 1 file past its
 cap, except as the residuals above state, but the child can still reserve
 disk blocks past the end of a file, create any number of files and write
 to each up to the cap, and use CPU and memory. A signal
@@ -349,7 +413,33 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 VERIFY_PAGE = REPO_ROOT / "site" / "verify" / "index.html"
 REDIRECTS = REPO_ROOT / "site" / "_redirects"
 SKILL = REPO_ROOT / "cleanlanguage" / "skills" / "cleanlanguage" / "SKILL.md"
+DOWNLOADS = REPO_ROOT / "site" / "downloads"
 REPO = "jposluns/cleanlanguage"
+# site/downloads/SHA256SUMS, and the published SHA256SUMS, as tools/check-release-links.py reads it: the skill zip line
+# and then the plugin zip line, each in sha256sum form and ended by 1 LF; read as bytes, so a CR is refused.
+SUMS_LINES = re.compile(rb"([0-9a-f]{64})  cleanlanguage-([0-9]+\.[0-9]+\.[0-9]+)\.zip\n"
+                        rb"([0-9a-f]{64})  cleanlanguage-plugin-([0-9]+\.[0-9]+\.[0-9]+)\.zip\n")
+# The first release that publishes the plugin zip and SHA256SUMS on GitHub. From this version on, the install page
+# links to the plugin zip of the release it names, and the published state downloads that zip and checks it against
+# the published SHA256SUMS (github_plugin_zip_code).
+FIRST_PLUGIN_RELEASE = "1.0.17"
+
+
+def read_regular_nofollow(path: Path) -> bytes:
+    """The bytes of ``path``, opened without following a symbolic link in its last component (O_NOFOLLOW) and
+    read only when the opened descriptor is a regular file, so the file checked is the file read. A symbolic link
+    raises OSError (ELOOP); any other file that is not regular raises OSError naming that; an absent path raises
+    FileNotFoundError."""
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError(f"{path} is not a regular file")
+        chunks = []
+        while chunk := os.read(descriptor, 1 << 20):
+            chunks.append(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(descriptor)
 
 # The verify page's checksum element exactly as tools/build-site.py writes it, from which the gate reads the
 # checksum and the version that select the download block it requires (download_block_problems).
@@ -394,13 +484,13 @@ SHA256 = re.compile(r"^[0-9a-f]{64}$")
 SKILL_VERSION = re.compile(r"^Version:[ \t]*([0-9]+\.[0-9]+\.[0-9]+)[ \t]*$", re.M)
 VERSION_LINE = re.compile(r"^Version:[^\n]*", re.M)
 
-# The one shared strict Released-line extractor (item 26), run as a separate
+# The 1 shared strict Released-line extractor (item 26), run as a separate
 # python3 -I child with a JSON request and reply (see run_release_date_child)
 # so this gate applies the same grammar, the same baseline, and the same single
 # published_at interpretation as every other caller.
 RELEASE_DATE_TOOL = Path(__file__).resolve().parent / "skill-release-date.py"
 
-# Row 80: the bounds on one extractor child. CHILD_TIMEOUT_SECONDS applies to
+# Row 80: the bounds on 1 extractor child. CHILD_TIMEOUT_SECONDS applies to
 # each child separately (see the module docstring); on a timeout the gate
 # kills the process group of the child where it can, and exits 3. After a
 # kill, the gate waits at most REAP_GRACE_SECONDS to see the child end before
@@ -410,7 +500,7 @@ RELEASE_DATE_TOOL = Path(__file__).resolve().parent / "skill-release-date.py"
 # RESULT_LIMIT bytes plus ECHO_BYTES_PER_CHARACTER bytes for each character of
 # the request argument, so a longer stdout is refused and the memory a reply
 # takes stays bounded by the request the gate already holds.
-# ECHO_BYTES_PER_CHARACTER is the most bytes one character can take through
+# ECHO_BYTES_PER_CHARACTER is the most bytes 1 character can take through
 # repr and then ASCII JSON (a printable character outside the basic plane
 # becomes a surrogate pair of 2 \uXXXX escapes, 12 bytes); the allowance is
 # there so that a malformed message that echoes the argument keeps its verdict
@@ -475,12 +565,12 @@ class ReleaseDateMalformed(Exception):
 
 
 class _RepeatedKey(Exception):
-    """A JSON object in a reply names one key more than once."""
+    """A JSON object in a reply names 1 key more than once."""
 
 
 def _object_without_repeated_keys(pairs: list) -> dict:
     """Build a JSON object from its ``pairs``, refusing a repeated key, so
-    a reply is never read with the last of two values winning."""
+    a reply is never read with the last of 2 values winning."""
     keys = [key for key, _ in pairs]
     if len(set(keys)) != len(keys):
         raise _RepeatedKey()
@@ -547,9 +637,9 @@ def _kill_group(proc: subprocess.Popen, ended: bool) -> str | None:
 
 def output_cap(limit: int) -> int:
     """The size limit, in bytes, on each file the child writes, under
-    ordinary writes: one byte past the larger of the two read bounds
+    ordinary writes: 1 byte past the larger of the 2 read bounds
     (``limit + 1`` bytes of stdout and STDERR_LIMIT bytes of stderr), so a
-    reply one byte too long is still read and refused as too long. An
+    reply 1 byte too long is still read and refused as too long. An
     ordinary write cannot extend a file past the cap. For what the cap
     does not bound, see the residuals in the module docstring."""
     return max(limit + 1, STDERR_LIMIT) + 1
@@ -602,7 +692,7 @@ def run_release_date_child(op: str, arg: str | None = None) -> dict:
     exits 3.
 
     This function returns only a reply from a child that exits 0 and whose
-    stdout, within the bound (see RESULT_LIMIT), is exactly one ASCII JSON
+    stdout, within the bound (see RESULT_LIMIT), is exactly 1 ASCII JSON
     object, with no key repeated, that matches the contract. When it does
     not return, it exits 3 as unavailable, naming the reason and relaying at
     most STDERR_LIMIT bytes of the child stderr, or an exception passes
@@ -779,24 +869,103 @@ def probe_release_date_tool() -> int:
     return 0
 
 
+# The problems check_plugin_side has found and not yet reported. die and cannot_verify report them before their own
+# line, so a stop that ends the plugin side never hides a problem found before it.
+UNREPORTED_PLUGIN_PROBLEMS: list[str] = []
+
+
+def report_plugin_problems() -> None:
+    """Print each problem in UNREPORTED_PLUGIN_PROBLEMS under its heading, then empty the list."""
+    if UNREPORTED_PLUGIN_PROBLEMS:
+        print("Hosted plugin inconsistency found:")
+        for problem in UNREPORTED_PLUGIN_PROBLEMS:
+            print(f"  - {problem}")
+        sys.stdout.flush()
+        UNREPORTED_PLUGIN_PROBLEMS.clear()
+
+
+def version_key(version: str) -> tuple[int, int, int] | None:
+    """The X.Y.Z version as a tuple of 3 ints, so versions compare in 1 way, or None when it is not X.Y.Z or when a
+    component has more digits than int() reads (the interpreter's digit limit, 4,300 by default), so no caller can
+    raise there; every caller treats None as a version it cannot compare. tools/set-release-links.py,
+    tools/check-release-links.py and tools/check-release-checksum-live.py carry this function with the same text;
+    tools/test-release-links.py holds the 3 equal."""
+    match = re.fullmatch(r"([0-9]+)\.([0-9]+)\.([0-9]+)", version)
+    if match is None:
+        return None
+    try:
+        return int(match.group(1)), int(match.group(2)), int(match.group(3))
+    except ValueError:
+        return None
+
+
 def die(message: str) -> None:
+    report_plugin_problems()
     print(f"check-release-checksum-live: {message}", file=sys.stderr)
     raise SystemExit(3)
 
 
+def flip_steps() -> str:
+    """The steps of the post-release flip, which every piece of flip, publish or pin advice names by calling this:
+    the published release checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the
+    published plugin zip committed and the previous version's zip removed, in 1 pass. tools/set-release-links.py,
+    tools/check-release-links.py, tools/check-release-checksum-live.py and tools/build-site.py each carry it with
+    the same name and output, for the reason the FLIP_ADVICE_TOOLS comment of tools/test-release-links.py gives;
+    that file pins its output in each and holds every advice site of the 4 to a call of it."""
+    return ("the published release checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the "
+            "published plugin zip committed and the previous version's zip removed, in 1 pass")
+
+
 def cannot_verify(message: str) -> None:
+    report_plugin_problems()
     print(f"check-release-checksum-live: could not verify: {message}", file=sys.stderr)
     raise SystemExit(2)
 
 
+def require_real_folders(path: Path, missing_ok: bool = False, shown_path: str | None = None) -> bool:
+    """Exit 3 unless each folder on ``path`` below the tree root, ``path`` itself
+    included, is a real folder: each is read with lstat, so a symbolic link
+    (also a broken one) or any other entry that is not a folder is refused,
+    naming that folder (``path`` itself as ``shown_path`` when given), and never
+    followed. An absent folder exits 3 as missing, or, with ``missing_ok``,
+    returns False. Returns True when every folder is present."""
+    try:
+        parts = path.relative_to(REPO_ROOT).parts
+        folders = [REPO_ROOT.joinpath(*parts[:end]) for end in range(1, len(parts) + 1)]
+    except ValueError:
+        # A path outside the tree, as a test may set: path itself is still read with lstat.
+        folders = [path]
+    for current in folders:
+        shown = shown_path if shown_path and current == path else (
+            current.relative_to(REPO_ROOT).as_posix() if current.is_relative_to(REPO_ROOT) else str(current))
+        try:
+            mode = os.lstat(current).st_mode
+        except (FileNotFoundError, NotADirectoryError):
+            if missing_ok:
+                return False
+            die(f"{shown} does not exist")
+        except OSError as error:
+            die(f"{shown} could not be read: {type(error).__name__}: {error}")
+        if stat.S_ISLNK(mode):
+            die(f"{shown} is a symbolic link, not a folder")
+        if not stat.S_ISDIR(mode):
+            die(f"{shown} is not a folder")
+    return True
+
+
 def require_regular_file(path: Path, shown: str) -> None:
     """Exit 3 unless the required file ``path`` (named ``shown``) is a regular
-    file, naming the real reason. An absent path reads as missing; a stat that
+    file, naming the real reason. Each folder on its path below the tree root
+    is first read with lstat (require_real_folders), so a folder on the way
+    that is a symbolic link exits 3 and is never followed. An absent path
+    reads as missing; a stat that
     fails for another reason, such as a directory that cannot be searched, is
     reported as that error, never as a missing file, since ``Path.is_file``
-    reads any such error as False."""
+    reads any such error as False. The path itself is read with lstat, so a
+    symbolic link is not a regular file, even when it resolves to one."""
+    require_real_folders(path.parent)
     try:
-        mode = path.stat().st_mode
+        mode = os.lstat(path).st_mode
     except (FileNotFoundError, NotADirectoryError):
         die(f"{shown} does not exist")
     except OSError as error:
@@ -821,9 +990,9 @@ def api_status(path: str, what: str) -> int:
         cannot_verify("the gh CLI is not available")
     except (OSError, UnicodeError) as error:
         cannot_verify(f"could not read {what}: {error!r}")
-    # A status is three ASCII digits that end the line or are followed by a
+    # A status is 3 ASCII digits that end the line or are followed by a
     # space ("HTTP/2.0 404 Not Found"), so int never reads a digit of another
-    # script and a longer number is never cut to its first three digits.
+    # script and a longer number is never cut to its first 3 digits.
     codes = re.findall(r"^HTTP/[0-9.]+ ([0-9]{3})(?: |$)", proc.stdout + "\n" + proc.stderr, re.M)
     if not codes:
         cannot_verify(f"could not read {what} (gh exit {proc.returncode})")
@@ -1085,9 +1254,10 @@ def published_digest(tag: str, zip_name: str, manifest_name: str) -> str:
         manifest_path = Path(tmp) / manifest_name
         # A downloaded asset whose stat fails for a reason other than its
         # absence is reported as that error, never as a missing asset.
+        # Each is read with lstat, so a symbolic link is not a regular file.
         for asset in (zip_path, manifest_path):
             try:
-                present = stat.S_ISREG(asset.stat().st_mode)
+                present = stat.S_ISREG(os.lstat(asset).st_mode)
             except (FileNotFoundError, NotADirectoryError):
                 present = False
             except OSError as error:
@@ -1095,25 +1265,282 @@ def published_digest(tag: str, zip_name: str, manifest_name: str) -> str:
             if not present:
                 cannot_verify(f"release {tag} is missing {zip_name} or {manifest_name}")
 
-        # The manifest must be exactly one line: a 64-hex digest, two spaces, and
-        # the expected basename. A crafted path inside it cannot redirect the check.
+        # The manifest must be exactly a 64-hex digest, 2 spaces, the expected
+        # basename and 1 LF, read as bytes, the line tools/release-package.sh
+        # writes and the bytes the release workflow's verify_published_asset
+        # compares: a manifest without its final LF, with a CR or with any other
+        # byte is refused. A crafted path inside it cannot redirect the check.
+        # Both files are read with read_regular_nofollow, so a symbolic link
+        # put in place after the lstat above is refused, never followed.
         try:
-            lines = manifest_path.read_text(encoding="utf-8").splitlines()
-        except (OSError, UnicodeError) as error:
+            data = read_regular_nofollow(manifest_path)
+        except OSError as error:
             cannot_verify(f"could not read {manifest_name} from {tag}: {error!r}")
-        if len(lines) != 1:
-            cannot_verify(f"{manifest_name} is not exactly one line")
-        claimed = lines[0].split("  ")[0]
-        if not SHA256.match(claimed) or lines[0] != f"{claimed}  {zip_name}":
-            cannot_verify(f"{manifest_name} is not '<digest>  {zip_name}'")
+        manifest = re.fullmatch(rb"([0-9a-f]{64})  " + re.escape(zip_name.encode("ascii")) + rb"\n", data)
+        if manifest is None:
+            cannot_verify(f"{manifest_name} is not '<digest>  {zip_name}' and 1 LF")
+        claimed = manifest.group(1).decode("ascii")
 
-        computed = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+        computed = hashlib.sha256(read_regular_nofollow(zip_path)).hexdigest()
         if computed != claimed:
             cannot_verify(
                 f"published {zip_name} ({computed}) does not match its own "
                 f"manifest ({claimed}); the release is malformed"
             )
     return claimed
+
+
+def published_plugin_assets(tag: str, version: str) -> tuple[str, bytes]:
+    """Download the plugin ``.sha256`` and ``SHA256SUMS`` of release ``tag`` through the route published_digest uses,
+    and return the plugin digest and the bytes of ``SHA256SUMS``; exits 2 when either cannot be downloaded or read,
+    or is malformed: the manifest must be exactly ``<digest>  cleanlanguage-plugin-<version>.zip`` and 1 LF, the
+    line tools/release-package.sh writes, and ``SHA256SUMS`` must be 2 lines in sha256sum form (SUMS_LINES) that
+    both name ``version``."""
+    manifest_name = f"cleanlanguage-plugin-{version}.zip.sha256"
+    zip_name = manifest_name.removesuffix(".sha256")
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            gh(
+                "release", "download", tag, "--repo", REPO, "--dir", tmp, "--clobber",
+                "--pattern", manifest_name, "--pattern", "SHA256SUMS",
+            )
+        except subprocess.CalledProcessError as exc:
+            cannot_verify(f"could not download {manifest_name} / SHA256SUMS from {tag}: {exc.stderr.strip()}")
+        read = {}
+        for name in (manifest_name, "SHA256SUMS"):
+            asset = Path(tmp) / name
+            try:
+                present = stat.S_ISREG(os.lstat(asset).st_mode)
+            except (FileNotFoundError, NotADirectoryError):
+                present = False
+            except OSError as error:
+                cannot_verify(f"could not read {name} from {tag}: {type(error).__name__}: {error}")
+            if not present:
+                cannot_verify(f"release {tag} is missing {manifest_name} or SHA256SUMS")
+            try:
+                read[name] = read_regular_nofollow(asset)
+            except OSError as error:
+                cannot_verify(f"could not read {name} from {tag}: {type(error).__name__}: {error}")
+    manifest = re.fullmatch(rb"([0-9a-f]{64})  " + re.escape(zip_name.encode("ascii")) + rb"\n", read[manifest_name])
+    if manifest is None:
+        cannot_verify(f"the published {manifest_name} of {tag} is not '<digest>  {zip_name}' and 1 LF")
+    sums = SUMS_LINES.fullmatch(read["SHA256SUMS"])
+    if sums is None or sums.group(2) != sums.group(4) or sums.group(4).decode("ascii") != version:
+        cannot_verify(f"the published SHA256SUMS of {tag} is not 2 lines in sha256sum form naming the zips of {version}")
+    return manifest.group(1).decode("ascii"), read["SHA256SUMS"]
+
+
+def github_plugin_zip_code(tag: str, version: str, skill_digest: str | None = None) -> int:
+    """Download the GitHub plugin zip ``cleanlanguage-plugin-<version>.zip`` of release ``tag``, the file the install
+    page links to, with its published ``.sha256`` and the published ``SHA256SUMS``, and check that the zip hashes to
+    the digest of that ``.sha256`` and to the plugin line of that ``SHA256SUMS``, and that the skill line of that
+    ``SHA256SUMS`` gives ``skill_digest``, the skill digest the caller has verified, when given. Returns 0 when
+    every check holds; 2 (after reporting) when ``version`` is not X.Y.Z (nothing can be checked, so the gate fails
+    closed), when a file cannot be downloaded or read or is not a regular file, when the ``.sha256`` is not
+    '<digest>  <zip>' and 1 LF, when ``SHA256SUMS`` is not 2 lines in sha256sum form (SUMS_LINES) that both name
+    ``version``, or when a digest disagrees (the release is malformed). Each file is read with
+    read_regular_nofollow. A version below FIRST_PLUGIN_RELEASE publishes no plugin zip, so nothing is downloaded
+    and 0 is returned."""
+
+    def stop(message: str) -> int:
+        print(f"check-release-checksum-live: could not verify: {message}", file=sys.stderr)
+        return 2
+
+    key = version_key(version)
+    if key is None:
+        return stop(f"the version {version!r} is not X.Y.Z, so the GitHub plugin zip of {tag} cannot be checked")
+    if key < version_key(FIRST_PLUGIN_RELEASE):
+        return 0
+    zip_name = f"cleanlanguage-plugin-{version}.zip"
+    manifest_name = f"{zip_name}.sha256"
+    names = (zip_name, manifest_name, "SHA256SUMS")
+
+    read = {}
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                gh("release", "download", tag, "--repo", REPO, "--dir", tmp, "--clobber",
+                   "--pattern", zip_name, "--pattern", manifest_name, "--pattern", "SHA256SUMS")
+            except subprocess.CalledProcessError as exc:
+                return stop(f"could not download the GitHub plugin zip {zip_name} / {manifest_name} / SHA256SUMS "
+                            f"from {tag}: {(exc.stderr or '').strip()}")
+            for name in names:
+                try:
+                    read[name] = read_regular_nofollow(Path(tmp) / name)
+                except (FileNotFoundError, NotADirectoryError):
+                    return stop(f"release {tag} is missing the GitHub plugin zip {zip_name}, {manifest_name} or "
+                                f"SHA256SUMS")
+    except (OSError, UnicodeError) as error:
+        return stop(f"could not download or read the GitHub plugin zip {zip_name} / {manifest_name} / SHA256SUMS "
+                    f"from {tag}: {type(error).__name__}: {error}")
+    manifest = re.fullmatch(rb"([0-9a-f]{64})  " + re.escape(zip_name.encode("ascii")) + rb"\n", read[manifest_name])
+    if manifest is None:
+        return stop(f"the published {manifest_name} of {tag} is not '<digest>  {zip_name}' and 1 LF")
+    sums = SUMS_LINES.fullmatch(read["SHA256SUMS"])
+    if sums is None or sums.group(2) != sums.group(4) or sums.group(4).decode("ascii") != version:
+        return stop(f"the published SHA256SUMS of {tag} is not 2 lines in sha256sum form naming the zips of {version}")
+    computed = hashlib.sha256(read[zip_name]).hexdigest()
+    listed = sums.group(3).decode("ascii")
+    if computed != listed:
+        return stop(f"the GitHub plugin zip {zip_name} of {tag} hashes to {computed}, but the published SHA256SUMS "
+                    f"gives {listed}; the release is malformed")
+    manifest_digest = manifest.group(1).decode("ascii")
+    if computed != manifest_digest:
+        return stop(f"the GitHub plugin zip {zip_name} of {tag} hashes to {computed}, but the published "
+                    f"{manifest_name} gives {manifest_digest}; the release is malformed")
+    skill_listed = sums.group(1).decode("ascii")
+    if skill_digest is not None and skill_listed != skill_digest:
+        return stop(f"the skill line of the published SHA256SUMS of {tag} gives {skill_listed}, but the verified "
+                    f"skill zip digest is {skill_digest}; the release is malformed")
+    print(f"The GitHub plugin zip {zip_name} of release {tag} matches its published {manifest_name} and its line in "
+          f"the published SHA256SUMS.")
+    return 0
+
+
+def check_plugin_side(version: str, redirects: str, pending: bool, current: str | None = None,
+                      released: bool = False, skill_digest: str | None = None) -> int:
+    """Check the hosted plugin side in the state the committed site/downloads/SHA256SUMS records (see the module
+    docstring): the unhosted state with no gh call, the pre-tag state (``pending``, the page carrying the
+    not-yet-published note) with no gh call, and the published state against the plugin ``.sha256`` and
+    ``SHA256SUMS`` of release ``v<version>``, which the caller has found published; there the skill line of the
+    committed ``SHA256SUMS`` is also held to ``skill_digest``, the skill digest the caller has verified, when given.
+    ``released`` says the caller has
+    found release ``v<version>`` published while the page still carries the note (the site has not yet moved to it),
+    so the pre-tag report says the hosted version waits for the site to move to that release, never that the release
+    is not yet out. In the pre-tag state the hosted
+    version must be below ``current``, the SKILL.md version (read by skill_version when None); there the hosted zip
+    and SHA256SUMS are bound only to each other and to that bound, since no gh call is made. Returns 0, or 1 after
+    reporting each problem; exits 2 or 3 as die and cannot_verify do, as plugin_side_code does before it returns 2
+    for an uncaught read error. Every check that needs only local data (the SHA256SUMS form, its 2 lines naming 1
+    version, the hosted zip a regular file hashing to its line, the pre-tag bound, and the hosted version against
+    the verify page) runs before the state branch, so a problem it finds is reported before any stop of the download
+    (UNREPORTED_PLUGIN_PROBLEMS). In the pre-tag and published states, a 2nd plugin zip and the plugin latest line are
+    held by check 9 (tools/check-release-links.py), not here; in the unhosted state this gate fails any committed
+    plugin file or plugin line."""
+    # site/ and site/downloads/ are read with lstat first: a symbolic link there, also a broken one, exits 3 and is
+    # never read as the unhosted state; only a site/downloads/ that does not exist is.
+    try:
+        if require_real_folders(DOWNLOADS, missing_ok=True, shown_path="site/downloads"):
+            names = sorted(entry.name for entry in os.scandir(DOWNLOADS)
+                           if entry.name.startswith("cleanlanguage-plugin"))
+        else:
+            names = []
+    except FileNotFoundError:
+        names = []
+    except OSError as error:
+        die(f"site/downloads could not be listed: {type(error).__name__}: {error}")
+    sums_path = DOWNLOADS / "SHA256SUMS"
+    problems = UNREPORTED_PLUGIN_PROBLEMS
+    problems.clear()
+    try:
+        info = os.lstat(sums_path)
+    except (FileNotFoundError, NotADirectoryError):
+        info = None
+    except OSError as error:
+        die(f"site/downloads/SHA256SUMS could not be read: {type(error).__name__}: {error}")
+    if info is None:
+        # The unhosted state: nothing is hosted, so no gh call is made and no part of the plugin side may be
+        # committed.
+        absent = "but site/downloads/SHA256SUMS, the record of the hosted plugin zip, is absent"
+        problems += [f"site/downloads/{name} is committed, {absent}" for name in names]
+        problems += [f"site/_redirects holds the plugin line {line!r}, {absent}"
+                     for line in redirects.split("\n") if "cleanlanguage-plugin" in line]
+    else:
+        if not stat.S_ISREG(info.st_mode):
+            die("site/downloads/SHA256SUMS is not a regular file")
+        try:
+            committed = read_regular_nofollow(sums_path)
+        except OSError as error:
+            die(f"site/downloads/SHA256SUMS could not be read: {type(error).__name__}: {error}")
+        match = SUMS_LINES.fullmatch(committed)
+        if match is None:
+            problems.append("site/downloads/SHA256SUMS is not 2 lines in sha256sum form, '<sha256>  "
+                            "cleanlanguage-<version>.zip' and then '<sha256>  cleanlanguage-plugin-<version>.zip'")
+        else:
+            plugin_sum, hosted = match.group(3).decode("ascii"), match.group(4).decode("ascii")
+            skill_line_version = match.group(2).decode("ascii")
+            tag = f"v{version}"
+            # Every check that needs only local data runs here, before the state branch and so before the download.
+            # The pre-tag and published states: the skill line names the version the file names.
+            if skill_line_version != hosted:
+                problems.append(f"site/downloads/SHA256SUMS names the skill zip of version {skill_line_version} and "
+                                f"the plugin zip of version {hosted}; both lines must name the hosted version")
+            zip_name = f"cleanlanguage-plugin-{hosted}.zip"
+            zip_path = DOWNLOADS / zip_name
+            require_regular_file(zip_path, f"site/downloads/{zip_name}")
+            try:
+                digest = hashlib.sha256(read_regular_nofollow(zip_path)).hexdigest()
+            except OSError as error:
+                die(f"site/downloads/{zip_name} could not be read: {type(error).__name__}: {error}")
+            if digest != plugin_sum:
+                problems.append(f"site/downloads/{zip_name} hashes to {digest}, but site/downloads/SHA256SUMS "
+                                f"gives {plugin_sum}")
+            if pending:
+                # The pre-tag state: the hosted version is below the SKILL.md version (current), with no gh call.
+                current = skill_version() if current is None else current
+                if (version_key(current) is None or version_key(hosted) is None
+                        or not version_key(hosted) < version_key(current)):
+                    problems.append(f"site/downloads/SHA256SUMS names the plugin zip of version {hosted}, but SKILL.md "
+                                    f"says {current} and the verify page carries the not-yet-published note; in the "
+                                    f"pre-tag window the hosted version must be below the SKILL.md version")
+            elif hosted != version:
+                problems.append(f"site/downloads/SHA256SUMS names the plugin zip of version {hosted}, but the "
+                                f"verify page names release {tag}")
+            if pending:
+                # The pre-tag state: the plugin side keeps the previously hosted version, checked with no gh call.
+                if not problems:
+                    awaited = (f"the site moves to release v{version}, which is already out" if released
+                               else f"release v{version} is published")
+                    print(f"The hosted site/downloads/{zip_name} hashes to its line in site/downloads/SHA256SUMS; "
+                          f"the plugin side stays at version {hosted} until {awaited}.")
+            else:
+                # The published state: the committed plugin side is held to the release the site names; only the
+                # download and the comparisons with the published assets run here.
+                published, published_sums = published_plugin_assets(tag, version)
+                manifest_name = f"cleanlanguage-plugin-{version}.zip.sha256"
+                if plugin_sum != published:
+                    problems.append(f"the plugin line of site/downloads/SHA256SUMS gives {plugin_sum}, but the "
+                                    f"published {manifest_name} gives {published}")
+                if digest != published:
+                    problems.append(f"site/downloads/{zip_name} hashes to {digest}, but the published "
+                                    f"{manifest_name} gives {published}")
+                if committed != published_sums:
+                    problems.append(f"site/downloads/SHA256SUMS is not byte-equal to the published SHA256SUMS of "
+                                    f"release {tag}")
+                # The skill line is held to the skill digest the caller has verified (the published skill zip
+                # hashing to its own manifest), as the plugin line is held to the published plugin manifest.
+                skill_sum = match.group(1).decode("ascii")
+                if skill_digest is not None and skill_sum != skill_digest:
+                    problems.append(f"the skill line of site/downloads/SHA256SUMS gives {skill_sum}, but the "
+                                    f"published cleanlanguage-{version}.zip.sha256 gives {skill_digest}")
+                if not problems:
+                    print(f"The hosted site/downloads/{zip_name} and site/downloads/SHA256SUMS match the published "
+                          f"{manifest_name} and SHA256SUMS of release {tag}.")
+    if problems:
+        report_plugin_problems()
+        return 1
+    return 0
+
+
+def plugin_side_code(version: str, redirects: str, pending: bool, current: str | None = None,
+                     released: bool = False, skill_digest: str | None = None) -> int:
+    """Run check_plugin_side and return its code (0 or 1), or the code (2 or 3) it stopped with, after its own
+    report, so the caller can still report every other check. A download directory, a gh run or a read that fails
+    at the operating-system level is a comparison that cannot run (2), never an uncaught traceback."""
+    try:
+        return check_plugin_side(version, redirects, pending, current, released, skill_digest)
+    except SystemExit as stop:
+        if stop.code in (2, 3):
+            return stop.code
+        raise
+    except (OSError, UnicodeError) as error:
+        report_plugin_problems()
+        print(
+            f"check-release-checksum-live: could not verify: could not download or read the hosted plugin side of "
+            f"v{version}: {type(error).__name__}: {error}",
+            file=sys.stderr,
+        )
+        return 2
 
 
 class PageReader(HTMLParser):
@@ -1254,7 +1681,7 @@ def letters(source: str) -> str:
 
 
 def download_block_problems(text: str, block: str, redirects: str) -> list[str]:
-    """The rule of the verify page in either state, one problem for each part ``text`` breaks: it carries ``block``,
+    """The rule of the verify page in either state, 1 problem for each part ``text`` breaks: it carries ``block``,
     the download block tools/build-site.py renders for that state (download_block), exactly once and byte for byte,
     as a start tag that the parsed page opens inside exactly the elements that build() writes around it
     (BLOCK_ANCESTORS), in a page with 1 html and 1 body start tag; and no other part of the page, comments, scripts
@@ -1356,7 +1783,8 @@ def first_difference(written: bytes, rendered: bytes) -> str:
 
 
 def check_site_checksum(load_code: int = 0) -> int:
-    """Check the site checksum and the release date, returning the most
+    """Check the site checksum, the release date and, in the pre-tag window
+    and on a published release, the hosted plugin side, returning the most
     severe code of the checks that ran (0 to 3), or stopping with 2 or 3 when
     the gate cannot go on; main combines it with ``load_code``, the result of
     its extractor probe, which the pre-tag window also reads so that it says
@@ -1397,9 +1825,14 @@ def check_site_checksum(load_code: int = 0) -> int:
     # that breaks it is in neither state the generator writes.
     require_regular_file(REDIRECTS, str(REDIRECTS.relative_to(REPO_ROOT)))
     try:
-        redirects = REDIRECTS.read_text(encoding="utf-8")
+        redirects = REDIRECTS.read_bytes().decode("utf-8", errors="strict")
     except (OSError, UnicodeError) as error:
         die(f"{REDIRECTS.relative_to(REPO_ROOT)} could not be read: {type(error).__name__}: {error}")
+    # Read as bytes, not as text, which would translate a CR into an LF: a CR anywhere is refused, as check 9 of
+    # tools/check-release-links.py and tools/check-install-page.py refuse it.
+    if "\r" in redirects:
+        line = redirects[:redirects.index("\r")].count("\n") + 1
+        die(f"{REDIRECTS.relative_to(REPO_ROOT)} line {line} holds a carriage return; save it with LF line ends only")
     try:
         block = download_block(version, site_sum)
         rendered = rendered_verify_page(version, site_sum)
@@ -1460,7 +1893,8 @@ def check_site_checksum(load_code: int = 0) -> int:
             print(
                 f"\nA site legitimately ahead of its release names the current skill "
                 f"version. This looks like a typo or a stale bump; align the verify "
-                f"page with SKILL.md, or publish release {tag}."
+                f"page with SKILL.md, or publish release {tag} and then flip the site with "
+                f"tools/set-release-links.py using {flip_steps()}."
             )
             # The release SKILL.md names is still checked on its own terms, so
             # this inconsistency cannot hide a wrong date on a published release.
@@ -1507,8 +1941,9 @@ def check_site_checksum(load_code: int = 0) -> int:
             print(
                 f"\nBefore the tag, no checksum is published, so the verify page can only carry the note that the "
                 f"checksum appears after that version is published, once a separate site update adds it. Run "
-                f"tools/set-release-links.py for {version} with the zero placeholder checksum, and flip the site "
-                f"to the published checksum once release {tag} is published; see the release runbook."
+                f"tools/set-release-links.py for {version} with the zero placeholder checksum; once release {tag} is "
+                f"published, flip the site with tools/set-release-links.py using {flip_steps()}; see the release "
+                f"runbook."
             )
             return max(1, offline_release_line_code(situation))
         print(
@@ -1517,10 +1952,12 @@ def check_site_checksum(load_code: int = 0) -> int:
         )
         # The release and its tag are confirmed absent, so the Released line
         # is checked offline: a malformed line, or one missing above the
-        # undated baseline, is still reported in this window. The window says
-        # there is nothing to reconcile only when that check and the extractor
-        # probe both pass, so the gate then exits 0.
-        code = offline_release_line_code(situation)
+        # undated baseline, is still reported in this window, and so is the
+        # hosted plugin side, in the unhosted or pre-tag state, with no gh
+        # call. The window says there is nothing to reconcile only when those
+        # checks and the extractor probe all pass, so the gate then exits 0.
+        code = max(offline_release_line_code(situation), plugin_side_code(version, redirects, pending=True,
+                                                                          current=current))
         if max(load_code, code) == 0:
             print("Nothing to reconcile.")
         return code
@@ -1576,8 +2013,8 @@ def check_site_checksum(load_code: int = 0) -> int:
         print(f"  - the published {zip_name} is {claimed}")
         print(
             f"\nThe release {tag} is published but the site was not flipped to its "
-            f"checksum. Run the orchestrator's post-release site flip "
-            f"(tools/set-release-links.py with checksum {claimed}); see the release runbook."
+            f"checksum. Run the orchestrator's post-release site flip, tools/set-release-links.py with "
+            f"{flip_steps()}, where the published release checksum is {claimed}; see the release runbook."
         )
         checksum_code = 1
     else:
@@ -1586,7 +2023,17 @@ def check_site_checksum(load_code: int = 0) -> int:
             f"for release {tag}."
         )
         checksum_code = 0
-    return max(date_code, checksum_code)
+    # The hosted plugin side of this published release: the unhosted state makes no gh call, the pre-tag state (the
+    # page still carries the note) keeps the previously hosted version, and the published state is held to the
+    # release's plugin .sha256 and SHA256SUMS, with its skill line held to claimed, the skill digest verified above.
+    # A failure here hides neither report above, nor they it.
+    plugin_code = plugin_side_code(version, redirects, pending=pending is not None, released=True,
+                                   skill_digest=claimed)
+    # The GitHub plugin zip the install page links to, from FIRST_PLUGIN_RELEASE on, is downloaded and held to its
+    # published .sha256 and to the published SHA256SUMS in every hosting state, with the skill line of that
+    # SHA256SUMS held to claimed, so a missing or wrong GitHub zip, plugin .sha256 or skill line cannot pass.
+    github_code = github_plugin_zip_code(tag, version, skill_digest=claimed)
+    return max(date_code, checksum_code, plugin_code, github_code)
 
 
 def main() -> int:
