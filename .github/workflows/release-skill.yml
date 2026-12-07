@@ -24,7 +24,7 @@ permissions:
   contents: write
 
 concurrency:
-  # Serialize releases for a tag so two runs cannot interleave the tag and the
+  # Serialize releases for a tag so 2 runs cannot interleave the tag and the
   # release. A release in progress is never cancelled.
   group: release-skill-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
   cancel-in-progress: false
@@ -35,7 +35,7 @@ jobs:
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
       # The advice for a published release whose tag may lack the publish
-      # step, from one source: the determine and publish steps print this
+      # step, from 1 source: the determine and publish steps print this
       # value and the force input description repeats it verbatim, so the 3
       # copies cannot drift. Whatever the run ref, at the tag or away from it,
       # the determine step prints it when the published_at of an existing
@@ -50,7 +50,7 @@ jobs:
       # longer on origin, with <tag> replaced by the release tag.
       TAG_GONE_ADVICE: "The tag <tag> is no longer on origin, so no dispatch can select it as the run ref to verify the published release; cut a corrective new version."
       # Row 88: what every corrective-version remedy that a run can reach
-      # for an older release prints after it, from one source. Both steps
+      # for an older release prints after it, from 1 source. Both steps
       # print this value after each such remedy, and the force input
       # description ends with it verbatim. It is conditional in its own
       # words, so the readback prints it at a first publication too.
@@ -71,7 +71,7 @@ jobs:
           set -euo pipefail
           # The first Version: line is authoritative and must be a bare X.Y.Z,
           # the same strict rule the release gates apply; a malformed first line
-          # is rejected, never skipped to a later matching line. One shared strict
+          # is rejected, never skipped to a later matching line. 1 shared strict
           # extractor, the skill version reader, reads and validates it for every
           # site, so the workflow, the dry run, and the gate scripts agree byte
           # for byte (including on a NUL, which the old capture-then-sed form
@@ -127,10 +127,10 @@ jobs:
           # release (HTTP 200: a re-run) keeps its first publication day, so
           # the expected date is the UTC day of its published_at, interpreted
           # only by the release_day_from_published_at op of the release-date
-          # extractor, the one place that states the assumption about that
+          # extractor, the 1 place that states the assumption about that
           # field. Any other status fails closed. The packager compares this
           # date with the Released line at HEAD. This probe duplicates the one
-          # in the publish step on purpose (one purpose each), and the publish
+          # in the publish step on purpose (1 purpose each), and the publish
           # step re-checks the UTC day immediately before it creates a release
           # and reads the publication day back afterwards.
           #
@@ -296,7 +296,9 @@ jobs:
           }
           refuse_publish_window() {
             echo "Refusing to publish ${RELEASE_TAG}: its Released line (${RELEASE_DATE}) would not name the UTC day the release is published (see the reason above). No release was created." >&2
-            echo "The tag ${RELEASE_TAG} may already be on origin at ${built_commit}: a tag push started this run, or a dispatch pushed it before this check. To recover, first land a commit on main that re-stamps the Released line (and the renderings) for the UTC day you will publish on, then do one of these:" >&2
+            echo "The tag ${RELEASE_TAG} may already be on origin at ${built_commit}: a tag push started this run," \
+              "or a dispatch pushed it before this check. To recover, first land a commit on main that re-stamps" \
+              "the Released line (and the renderings) for the UTC day you will publish on, then do 1 of these:" >&2
             echo "  - delete the remote tag (git push origin --delete refs/tags/${RELEASE_TAG}) and release again, either by pushing ${RELEASE_TAG} at the new commit or by dispatching this workflow from main with tag ${RELEASE_TAG};" >&2
             echo "  - or dispatch this workflow from main with tag ${RELEASE_TAG} and the force input; with no published release, force only moves the unpublished tag to the new commit." >&2
             exit 1
@@ -452,7 +454,7 @@ jobs:
               # release is immutable); but prove the published release is COMPLETE and
               # SELF-CONSISTENT before the run ends. Each zip is bound to its
               # checksum by hashing the download DIRECTLY, and each manifest must
-              # be exactly one 64-hex digest and the matching basename, so a
+              # be exactly 1 digest of 64 hex digits and the matching basename, so a
               # crafted path inside a downloaded manifest cannot redirect the
               # check at another file. The published checksum, not a fresh local
               # build, is authoritative, so a runner-image zip/zlib change
@@ -461,7 +463,7 @@ jobs:
               # grep -q exits on its first match, so a here-string (not a printf
               # pipe) avoids a SIGPIPE that set -o pipefail would turn into a
               # present asset reported as missing on a long asset list.
-              for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256"; do
+              for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" SHA256SUMS; do
                 grep -qxF -- "${asset}" <<< "${published_assets}" || {
                   echo "Published release ${RELEASE_TAG} is missing the asset ${asset}." >&2
                   echo "This workflow never changes a published release, so it cannot be completed in place; cut a corrective new version." >&2
@@ -475,22 +477,30 @@ jobs:
                 --pattern "cleanlanguage.zip" \
                 --pattern "cleanlanguage.zip.sha256" \
                 --pattern "cleanlanguage-${VERSION}.zip" \
-                --pattern "cleanlanguage-${VERSION}.zip.sha256"
+                --pattern "cleanlanguage-${VERSION}.zip.sha256" \
+                --pattern "cleanlanguage-plugin-${VERSION}.zip" \
+                --pattern "cleanlanguage-plugin-${VERSION}.zip.sha256" \
+                --pattern "SHA256SUMS"
               verify_published_asset() {
                 zip="$1"; manifest="$2"
-                # The manifest must be EXACTLY one line: a 64-hex digest, the two
-                # spaces sha256sum writes, and the expected basename, nothing
-                # more. mapfile counts every line, so a trailing blank line or a
-                # second line is rejected, and the exact-string test rejects any
-                # trailing data after the name.
+                # The manifest must be EXACTLY the bytes sha256sum writes: a
+                # 64-hex digest, 2 spaces, the expected basename and 1 LF,
+                # nothing more. mapfile counts every line, so a trailing blank
+                # line or a 2nd line is rejected, and the exact-string test
+                # rejects any trailing data after the name, a CR included;
+                # mapfile also accepts a last line with no LF, so the final
+                # cmp binds the file to those bytes, LF included. The cmp of
+                # SHA256SUMS below then binds it to 2 LF-ended lines.
                 mapfile -t mlines < "${verify_dir}/${manifest}"
                 [ "${#mlines[@]}" -eq 1 ] \
-                  || { echo "Manifest ${manifest} is not exactly one line." >&2; return 1; }
+                  || { echo "Manifest ${manifest} is not exactly 1 line." >&2; return 1; }
                 claimed="${mlines[0]%%  *}"
                 printf '%s' "${claimed}" | grep -Eqx '[0-9a-f]{64}' \
                   || { echo "Manifest ${manifest} carries no valid sha256 digest." >&2; return 1; }
                 [ "${mlines[0]}" = "${claimed}  ${zip}" ] \
                   || { echo "Manifest ${manifest} is not exactly '<digest>  ${zip}'." >&2; return 1; }
+                cmp -s "${verify_dir}/${manifest}" <(printf '%s  %s\n' "${claimed}" "${zip}") \
+                  || { echo "Manifest ${manifest} does not end with the 1 LF sha256sum writes." >&2; return 1; }
                 computed="$(sha256sum "${verify_dir}/${zip}" | cut -d' ' -f1)"
                 [ "${computed}" = "${claimed}" ] \
                   || { echo "Published ${zip} (${computed}) does not match its published checksum (${claimed})." >&2; return 1; }
@@ -500,6 +510,15 @@ jobs:
                 || { echo "The published release ${RELEASE_TAG} fails verification against its own published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
               verify_published_asset "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" \
                 || { echo "The published release ${RELEASE_TAG} fails verification against its own published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
+              verify_published_asset "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" \
+                || { echo "The published release ${RELEASE_TAG} fails verification against its own published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
+              # SHA256SUMS must be exactly the 2 versioned manifests joined in
+              # LC_ALL=C name order (the skill zip's sorts first), each line
+              # byte-equal to its manifest; the manifests are bound to the
+              # downloaded bytes by verify_published_asset above, so SHA256SUMS
+              # is bound to them too.
+              cmp -s "${verify_dir}/SHA256SUMS" <(cat "${verify_dir}/cleanlanguage-${VERSION}.zip.sha256" "${verify_dir}/cleanlanguage-plugin-${VERSION}.zip.sha256") \
+                || { echo "The published SHA256SUMS of ${RELEASE_TAG} is not exactly the 2 versioned published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
               cmp -s "${verify_dir}/cleanlanguage.zip" "${verify_dir}/cleanlanguage-${VERSION}.zip" \
                 || { echo "The published stable and version-named zips of ${RELEASE_TAG} differ. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
               rm -rf "${verify_dir}"; trap - EXIT
@@ -620,8 +639,49 @@ jobs:
             dist/cleanlanguage.zip.sha256 \
             "dist/cleanlanguage-${VERSION}.zip" \
             "dist/cleanlanguage-${VERSION}.zip.sha256" \
+            "dist/cleanlanguage-plugin-${VERSION}.zip" \
+            "dist/cleanlanguage-plugin-${VERSION}.zip.sha256" \
+            dist/SHA256SUMS \
             --title "Clean Language ${RELEASE_TAG}" \
             --notes-file "release-notes/${VERSION}.md"
+          # The first-publication asset readback: every asset the create call
+          # uploaded is listed and downloaded back from the release, and each
+          # must be present, a regular file and byte-equal to the staged file
+          # in dist/ it was uploaded from, so the staged digests bind every
+          # published asset. A missing or altered upload refuses the run
+          # before it can end green; the release is already public then, and
+          # the remedy is a corrective new version.
+          published_assets="$(gh release view "${RELEASE_TAG}" --json assets --jq '.assets[].name')"
+          first_dir="$(mktemp -d)"
+          trap 'rm -rf "${first_dir}"' EXIT
+          gh release download "${RELEASE_TAG}" --dir "${first_dir}" --clobber \
+            --pattern "cleanlanguage.zip" \
+            --pattern "cleanlanguage.zip.sha256" \
+            --pattern "cleanlanguage-${VERSION}.zip" \
+            --pattern "cleanlanguage-${VERSION}.zip.sha256" \
+            --pattern "cleanlanguage-plugin-${VERSION}.zip" \
+            --pattern "cleanlanguage-plugin-${VERSION}.zip.sha256" \
+            --pattern "SHA256SUMS"
+          for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" SHA256SUMS; do
+            if ! grep -qxF -- "${asset}" <<< "${published_assets}" \
+              || [ -L "${first_dir}/${asset}" ] || [ ! -f "${first_dir}/${asset}" ] \
+              || [ -L "dist/${asset}" ] || [ ! -f "dist/${asset}" ] \
+              || ! cmp -s "dist/${asset}" "${first_dir}/${asset}"; then
+              echo "::error::Release ${RELEASE_TAG} is published, but its asset ${asset} does not read back as a regular file byte-equal to the staged dist/${asset}." >&2
+              echo "This workflow never changes a published release, so it cannot be corrected in place; cut a corrective new version." >&2
+              echo "${SUPERSEDED_RELEASE_ADVICE}" >&2
+              exit 1
+            fi
+          done
+          # The stable zip is an alias of the version-named zip, so the 2
+          # published zips must be byte-equal, as the re-run also requires.
+          cmp -s "${first_dir}/cleanlanguage.zip" "${first_dir}/cleanlanguage-${VERSION}.zip" || {
+            echo "::error::The published stable and version-named zips of ${RELEASE_TAG} differ. This workflow never republishes a published release; cut a corrective new version." >&2
+            echo "${SUPERSEDED_RELEASE_ADVICE}" >&2
+            exit 1
+          }
+          rm -rf "${first_dir}"; trap - EXIT
+          echo "First-publication asset readback: the 7 published assets of ${RELEASE_TAG} are byte-equal to the staged dist/ files."
           # Item 26, item 57: the first-publication readback, dated or not.
           confirm_published_release "First-publication readback"
 

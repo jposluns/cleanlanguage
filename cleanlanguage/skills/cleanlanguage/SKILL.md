@@ -5,8 +5,8 @@ description: Draft, rewrite, proofread, adapt, edit, review, or quality-assure p
 
 # Clean Language
 
-Version: 1.0.16  
-Released: 2026-12-06  
+Version: 1.0.17  
+Released: 2026-12-07  
 Author: Jeff Posluns  
 Website: https://cleanlanguage.ai/  
 GitHub: https://github.com/jposluns/cleanlanguage  

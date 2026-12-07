@@ -17,6 +17,10 @@ name: Link check
 # generator itself: site-src/**, .baseline/pin.toml, tools/sitemap-config.json,
 # tools/check-install-page.py (whose hiding reader the generator applies),
 # tools/build-site.py, and the files under site/ and the Markdown it reads.
+#
+# The gate tests also load tools/check-headers.py (check 7, which the writer
+# runs), tools/check-release-checksum-live.py (texts held equal to the writer's)
+# and tools/check-baseline-pin.py, so a change to any of them runs this workflow.
 
 on:
   pull_request:
@@ -35,6 +39,9 @@ on:
       - "tools/check-release-links.py"
       - "tools/set-release-links.py"
       - "tools/test-release-links.py"
+      - "tools/check-headers.py"
+      - "tools/check-release-checksum-live.py"
+      - "tools/check-baseline-pin.py"
       - ".github/workflows/link-check.yml"
   push:
     branches:
@@ -54,6 +61,9 @@ on:
       - "tools/check-release-links.py"
       - "tools/set-release-links.py"
       - "tools/test-release-links.py"
+      - "tools/check-headers.py"
+      - "tools/check-release-checksum-live.py"
+      - "tools/check-baseline-pin.py"
       - ".github/workflows/link-check.yml"
 
 permissions:
