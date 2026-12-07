@@ -3132,6 +3132,9 @@ FOREIGN_ROOTS = {"svg", "math"}
 # The SVG and MathML elements that can switch their content back to HTML (integration points), by tag name only and
 # in either namespace, so the set errs towards treating an element as one.
 INTEGRATION_POINTS = {"foreignobject", "desc", "title", "mi", "mo", "mn", "ms", "mtext", "annotation-xml"}
+# The elements whose content html.parser reads as text up to their end tag wherever they sit. Inside svg or math an
+# HTML parser reads their content as markup, so an svg or math end tag and a meta inside them are real tags there.
+RAW_TEXT = {"script", "style", "xmp", "iframe", "noembed", "noframes", "plaintext", "textarea", "title"}
 
 
 class RobotsMetaScan(HTMLParser):
@@ -3147,17 +3150,27 @@ class RobotsMetaScan(HTMLParser):
     inert and is counted in ``unread``, and the main guard refuses the page. An ``svg`` or ``math`` opens at its start
     tag without a self-closing slash, anywhere in the page, and closes only at its end tag while it is the innermost
     open one and no integration point has opened inside it; an integration point never closes. Any other reading
-    keeps it open, which can only refuse more pages. A ``template`` end tag closes one open inert template."""
+    keeps it open, which can only refuse more pages. A ``template`` end tag closes one open inert template.
+
+    A known residual of that reading: telling where an integration point ends would need the tree construction of a
+    full HTML parser, so after an ``svg`` or ``math`` that held one (an accessible ``desc``, say), every later
+    ``template`` start tag on the page counts in ``unread``, even one outside any ``svg`` or ``math``. That refuses
+    such a page, never passes one; the generator writes no inline ``svg`` but the theme switch, so only a hand edit
+    can meet it. A RAW_TEXT start tag met while an ``svg`` or ``math`` is open counts in ``raw_text``, and the main
+    guard refuses the page, as html.parser would read the tags inside it as text."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.names: list[str] = []
         self.templates = 0
         self.unread = 0
+        self.raw_text = 0
         # The open svg and math elements, innermost last; an empty string marks an integration point inside them.
         self.foreign: list[str] = []
 
     def _start(self, tag: str, attrs: list[tuple[str, str | None]], closed: bool) -> None:
+        if tag in RAW_TEXT and self.foreign:
+            self.raw_text += 1
         if tag in FOREIGN_ROOTS and not closed:
             self.foreign.append(tag)
             return
@@ -3223,7 +3236,8 @@ def main_guard_problems(root: Path) -> list[str]:
     member of site-src/site.json that is true or not a boolean, any site/ entry named ``draft`` in any letter case, an
     ``X-Robots-Tag`` line in a site/_headers rule that covers every path (all_paths_robots_lines), or a robots meta
     (RobotsMetaScan) on a committed page that site.json does not mark ``noindex``, or a ``template`` start tag inside
-    ``svg`` or ``math`` on such a page (RobotsMetaScan ``unread``)."""
+    ``svg`` or ``math`` on such a page (RobotsMetaScan ``unread``), or a RAW_TEXT start tag inside one (RobotsMetaScan
+    ``raw_text``)."""
     config = read_json(root, SRC / "site.json")
     problems = []
     if "preview" in config and not isinstance(config["preview"], bool):
@@ -3248,8 +3262,12 @@ def main_guard_problems(root: Path) -> list[str]:
                 problems.append(f"site/{name} carries a robots meta ({', '.join(scan.names)}), but site-src/site.json "
                                 "does not mark it noindex")
             if scan.unread:
-                problems.append(f"site/{name} has a template start tag inside svg or math, so the guard cannot tell "
-                                "whether the robots metas after it are active")
+                problems.append(f"site/{name} has a template start tag inside svg or math, or after one that held an "
+                                "integration point, so the guard cannot tell whether the robots metas after it are "
+                                "active")
+            if scan.raw_text:
+                problems.append(f"site/{name} has a script, style, title or other raw text start tag inside svg or "
+                                "math, so the guard cannot tell whether the robots metas after it are active")
     return problems
 
 
