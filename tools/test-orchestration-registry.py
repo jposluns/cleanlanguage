@@ -191,7 +191,7 @@ def _with_required_params(payload):
 def _run_full(path) -> subprocess.CompletedProcess:
     """Run the validator against `path`; return the completed process (exit code and stderr)."""
     return subprocess.run(
-        [sys.executable, "-I", str(VALIDATOR), str(path)],
+        [sys.executable, "-I", "-S", str(VALIDATOR), str(path)],
         capture_output=True, text=True,
     )
 
@@ -451,7 +451,7 @@ class Rejects(unittest.TestCase):
             p = Path(d) / "orchestration.json"
             p.write_bytes(b"\xff\xfe\x00")
             r = subprocess.run(
-                [sys.executable, "-I", str(VALIDATOR), str(p)], capture_output=True, text=True,
+                [sys.executable, "-I", "-S", str(VALIDATOR), str(p)], capture_output=True, text=True,
             )
             self.assertEqual(r.returncode, 1)
             self.assertIn("FAIL", r.stderr)
@@ -467,7 +467,7 @@ class Rejects(unittest.TestCase):
             p = Path(d) / "orchestration.json"
             p.write_bytes(b"[" * 100000 + b"]" * 100000)
             r = subprocess.run(
-                [sys.executable, "-I", str(VALIDATOR), str(p)], capture_output=True, text=True,
+                [sys.executable, "-I", "-S", str(VALIDATOR), str(p)], capture_output=True, text=True,
             )
             self.assertEqual(r.returncode, 1)
             self.assertIn("FAIL", r.stderr)
@@ -780,7 +780,7 @@ class Rejects(unittest.TestCase):
                 and ("record" in payload or "lease" in payload) and "state_dir" not in payload):
             payload = {**payload, "state_dir": self._ISO_STATE_DIR}
         with tempfile.TemporaryDirectory() as d:
-            r = subprocess.run([sys.executable, "-I", str(VALIDATOR), str(_write(d, payload))],
+            r = subprocess.run([sys.executable, "-I", "-S", str(VALIDATOR), str(_write(d, payload))],
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 1, r.stdout)
             self.assertIn("FAIL", r.stderr)
@@ -1220,7 +1220,7 @@ class Rejects(unittest.TestCase):
         # Run a copy of the gate from <tree>/tools (see _gate_copy), against a registry written in <tree>.
         gate = _gate_copy(tree, hooks_json)
         reg = _write(tree, payload)
-        return subprocess.run([sys.executable, "-I", str(gate), str(reg)], capture_output=True, text=True)
+        return subprocess.run([sys.executable, "-I", "-S", str(gate), str(reg)], capture_output=True, text=True)
 
     def test_yield_tools_with_absent_hooks_json_rejected(self):
         payload = {"version": 1, "state_dir": "/opt/x/orch-state", "yield_tools": ["ScheduleWakeup"]}
@@ -1478,7 +1478,7 @@ class EnumeratorOperandShape(unittest.TestCase):
                     build(tree)
                 gate = _gate_copy(tree)
                 reg = _write(d, payload)
-                r = subprocess.run([sys.executable, "-I", str(gate), str(reg)], capture_output=True, text=True)
+                r = subprocess.run([sys.executable, "-I", "-S", str(gate), str(reg)], capture_output=True, text=True)
                 self.assertEqual(r.returncode, code, r.stderr)
                 if needle:
                     self.assertIn(needle, r.stderr)
@@ -1511,7 +1511,7 @@ class EnumeratorOperandShape(unittest.TestCase):
                     reg = checkout / ".aiqt" / "orchestration.json"
                     reg.parent.mkdir(parents=True, exist_ok=True)
                     reg.write_text(json.dumps(payload), encoding="utf-8")
-                    r = subprocess.run([sys.executable, "-I", str(gate), str(reg)],
+                    r = subprocess.run([sys.executable, "-I", "-S", str(gate), str(reg)],
                                        capture_output=True, text=True)
                     self.assertNotIn("Traceback", r.stderr)
                     codes.append(r.returncode)
@@ -1552,7 +1552,7 @@ class SpecialFileInputs(unittest.TestCase):
 
     def _run_bounded(self, gate, reg):
         try:
-            return subprocess.run([sys.executable, "-I", str(gate), str(reg)], capture_output=True, text=True,
+            return subprocess.run([sys.executable, "-I", "-S", str(gate), str(reg)], capture_output=True, text=True,
                                   timeout=self.TIMEOUT)
         except subprocess.TimeoutExpired:
             self.fail("the gate did not exit within {} s for {!r}".format(self.TIMEOUT, str(reg)))

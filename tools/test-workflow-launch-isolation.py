@@ -117,8 +117,12 @@ The rule:
 5. Every launched script must exist, and the launches on lines that are not
    shell comments must number at least LAUNCH_FLOOR.
 6. Tempfile.py, msvcrt.py, nt.py and _winapi.py are planted beside a copy of
-   each script in PROBE_SCRIPTS, the copy runs under `-I`, and the scan fails
-   if a planted module ran.
+   each script in PROBE_SCRIPTS, the copy runs under `-I -S`, and the scan
+   fails if a planted module ran. The workflows launch these scripts with
+   `-I` alone; `-S` only skips site, which keeps the apport hook out of the
+   copy, and site imports none of the 4 planted names, so a planted module
+   that the `-I` launch would run still runs under `-I -S`. That last step is
+   an argument from the module names, not a run of the `-I` form.
 
 Refused by design, although some of them would run isolated: `python3.12 -I`,
 `/usr/bin/python3 -I`, `python3 -I -B`, `python3 -I -W error`, the
@@ -554,7 +558,7 @@ def planted_module_runs(root: Path, script: str) -> str | None:
         except (OSError, subprocess.TimeoutExpired) as exc:
             return f"{script}: the planted-module run did not complete ({exc})"
         if PLANT_MARKER.encode() in run.stdout + run.stderr or run.returncode == 97:
-            return f"{script}: a module planted beside it ran under python3 -I"
+            return f"{script}: a module planted beside it ran under python3 -I -S"
     return None
 
 

@@ -1615,7 +1615,7 @@ done
 # or a SIZE that PAGES does not divide, prints nothing and fails, so the case
 # built on it fails.
 big_reading() {
-  python3 -I - "$@" <<'PY'
+  python3 -I -S - "$@" <<'PY'
 import sys
 
 size, pages = int(sys.argv[1]), int(sys.argv[2])
@@ -1876,7 +1876,7 @@ run_err_case "every missing required check is named, in order" \
 # no line other than blank lines and comments, ends the check with that one word;
 # a failure of the checker itself exits non-zero with nothing on standard output.
 wf_shape() {
-  python3 -I - "$1" "$2" <<'PY'
+  python3 -I -S - "$1" "$2" <<'PY'
 import re
 import sys
 
@@ -2109,7 +2109,7 @@ wf_dir="${here}/../.github/workflows"
 # names print sorted, each followed by a semicolon; the function prints nothing
 # and fails when the gate cannot be loaded or a label and its matcher disagree.
 declared_jobs_of() {
-  python3 -I - "$1" <<'PY'
+  python3 -I -S - "$1" <<'PY'
 import importlib.util
 import sys
 

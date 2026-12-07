@@ -175,7 +175,7 @@ assert_eq "structural: each of the ${#structural_checks[@]} checks ran once for 
 # gates' VERSION_LINE and SKILL_VERSION patterns verbatim. Prints the version, or
 # empty for a reject. This is what every site (via skill-version.py) must agree with.
 gate_expect() { # file
-  python3 -I - "$1" <<'PY'
+  python3 -I -S - "$1" <<'PY'
 import io, re, sys
 data = open(sys.argv[1], "rb").read()
 try:
@@ -402,7 +402,7 @@ check_site() { # label site fixture expected want
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
 
-mapfile -t fixture_names < <(python3 -I - "${tmp}" <<'PY'
+mapfile -t fixture_names < <(python3 -I -S - "${tmp}" <<'PY'
 import os, sys
 d = sys.argv[1]
 fx = {

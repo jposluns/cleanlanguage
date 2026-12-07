@@ -20,13 +20,21 @@ Rules, each returning findings as (file, line, rule, text):
    Python joins from adjacent literals at parse time, and each literal part of an f-string).
    (a) every list display text that opens with sys.executable must continue with "-I", "-S"
    (either quote); (b) after joining
-   backslash-continued lines, each line of the constant is held to rule 3's line test. A finding
-   names the physical line of the source literal that holds the match start.
+   backslash-continued lines, each line of the constant is held to rule 3's named-tool line test.
+   A finding names the physical line of the source literal that holds the match start.
+   (c) interpreter in text: in every f-string and every chain of +, an interpreter head of rule 1
+   (sys.executable or an alias of it) placed into the text must be followed there by text that
+   opens, after an optional quote, with -I -S or -IS. After #! it must be followed by -IS, since
+   a shebang line passes its options as one argument. A field with a conversion or a format spec,
+   such as {executable!r}, quotes a value in a message and is not read.
 3. shell: in every tools/*.sh, after joining backslash-continued lines and skipping comment lines,
-   each line that names the extractor or the client by its tools/ path and holds a python or
-   pypy word must launch each named path as ``python3 -I -S <path>``. A
-   ``python3 -I -`` (or ``python3 -I -S -``) stdin-program launch passes the path as data and is
-   not read.
+   (a) each ``python3 -I -`` stdin-program launch must be ``python3 -I -S -``; (b) each line that
+   names the extractor or the client by its tools/ path and holds a python or pypy word must
+   launch each named path as ``python3 -I -S <path>``. A path that stands among the operands of a
+   stdin-program launch, with no ; & | ` or $( and no other python word between them, is data and
+   is not read; a later command on the same joined line is read. (c) the body of each
+   here-document that a stdin-program launch reads (<<TAG, <<'TAG', <<"TAG" or <<-TAG) is parsed
+   as Python and held to rules 1, 2 and 4; a body that does not parse is a finding.
 4. core limit: a soft core limit of 0. In code, a call whose func ends in setrlimit, whose first
    argument is an attribute RLIMIT_CORE and whose second is a tuple or list display headed by the
    constant 0; in the string constants of rule 2, the pattern CORE_ZERO, whose every separator
@@ -37,17 +45,25 @@ Rules, each returning findings as (file, line, rule, text):
 This file builds its own synthetic vectors from parts at run time, so that rules 2 and 4 do not
 read them in its own string constants.
 
-Residuals: the check reads text and syntax trees, not execution. An argv built from variables or
-concatenation, an interpreter reached through ${PYTHON}, a shebang line (such as an f-string
-``#!{sys.executable} -I`` written to a script), exec or eval, a multi-hop or conditional alias, an
-alias bound by unpacking or imported from another module, a path-qualified interpreter string
+No single control point exists: under -I the interpreter ignores every PYTHON* variable, the
+hook in /usr/lib/python3/dist-packages/apport_python_hook.py reads no variable that turns it off
+(only /etc/default/apport, a host file outside the battery), and RLIMIT_CORE does not reach a
+Python-level hook. Only -S, given at each launch, keeps sitecustomize and the hook out, so this
+check reads launch spellings, one rule per spelling class.
+
+Residuals: the check reads text and syntax trees, not execution. An argv built from variables,
+text joined by str.join, format() or %, an interpreter reached through ${PYTHON} or another
+shell variable, exec or eval, a multi-hop or conditional alias, an alias bound by unpacking, as a
+function parameter default or imported from another module, a path-qualified interpreter string
 such as /usr/bin/python3, a list headed by a wrapper rather than the interpreter, and a
-shell-mode command string are not proven isolated. Rule 2 scans each
-constant on its own, so text assembled at run time from several constants is read piecewise. A
-child that runs ``import site; site.main()`` itself passes. Python program text inside shell
-files (here-document helpers) is outside rules 1 and 2, and rule 3 sees only the extractor and
-the client. Rule 4 does not see a zero passed through a helper such as cap() or an unqualified
-RLIMIT_CORE in program text. -S disables only the Python-level hook: a fatal core signal still
+shell-mode command string are not proven isolated. Rule 2 scans each constant on its own, so
+text assembled at run time from several constants is read piecewise. A child that runs
+``import site; site.main()`` itself passes. Rule 3 reads shell launches of the extractor and the
+client by path and every stdin-program launch; a shell launch of any other tools/ script, such
+as ``python3 -I tools/skill-version.py``, is not read, and rule 3(a) does not read stdin-program
+launches written as text inside Python constants. Rule 4 does not see a zero passed through a
+helper such as cap(), an RLIMIT_CORE name imported unqualified (in code or in program text), or a
+zero bound to a name first. -S disables only the Python-level hook: a fatal core signal still
 enters the kernel core path wherever the soft core limit is not 1. The orchestration record
 launches and the product self re-execs keep -I alone (exception table).
 """
@@ -74,6 +90,11 @@ TOOL_PATH = re.compile(r"(?<![A-Za-z0-9_-])tools/skill-release-date(?:-client)?\
 PYTHON_WORD = re.compile(r"(?<!\.)(?:python|pypy)[0-9.]*(?![\w-])")
 NO_SITE_BEFORE = re.compile(r"(?:^|(?<=[ \t(|&;!`\"']))python3 -I -S $")
 STDIN_LAUNCH = re.compile(r"(?:^|(?<=[ \t(|&;!`\"']))python3 -I (?:-S )?-(?=\s|$)")
+STDIN_WITH_SITE = re.compile(r"(?:^|(?<=[ \t(|&;!`\"']))python3 -I -(?=\s|$)")
+COMMAND_BREAK = re.compile(r"[;&|`\n]|\$\(")
+HERE_DOC = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+TAIL_OK = re.compile(r"[\"']?[ \t]+-(?:I[ \t]+-S|IS)(?=\s|$)")
+SHEBANG_TAIL_OK = re.compile(r" -IS(?=\s|$)")
 
 
 def sys_names(tree: ast.AST) -> set[str]:
@@ -143,11 +164,61 @@ def join_continuations(text: str) -> list[tuple[int, str]]:
     return out
 
 
+def stdin_operand(prefix: str) -> bool:
+    """True when the text before a path ends inside the operands of a stdin-program launch."""
+    launches = list(STDIN_LAUNCH.finditer(prefix))
+    if not launches:
+        return False
+    rest = prefix[launches[-1].end():]
+    return not COMMAND_BREAK.search(rest) and not PYTHON_WORD.search(rest)
+
+
 def shell_line_bad(line: str) -> bool:
     """Rule 3's line test: True when the line launches a named tool other than as python3 -I -S."""
-    if not TOOL_PATH.search(line) or not PYTHON_WORD.search(line) or STDIN_LAUNCH.search(line):
+    if not TOOL_PATH.search(line) or not PYTHON_WORD.search(line):
         return False
-    return any(not NO_SITE_BEFORE.search(line[:m.start()]) for m in TOOL_PATH.finditer(line))
+    return any(not NO_SITE_BEFORE.search(line[:m.start()]) and not stdin_operand(line[:m.start()])
+               for m in TOOL_PATH.finditer(line))
+
+
+def add_chain(node: ast.AST, links: set[int]) -> list[ast.AST]:
+    """The operands of a chain of + in source order; links collects the + nodes of the chain."""
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        links.add(id(node))
+        return add_chain(node.left, links) + add_chain(node.right, links)
+    return [node]
+
+
+def text_of(node: ast.AST | None) -> str | None:
+    return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
+
+
+def interpolation_findings(tree: ast.AST) -> list[tuple[int, str]]:
+    """Rule 2c: an interpreter name placed into text by an f-string or by + must be followed there
+    by -I -S (or -IS); after #! it must be followed by -IS, the one argument a shebang carries."""
+    names = sys_names(tree)
+    aliases = executable_aliases(tree, names)
+    found, inner = [], set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.JoinedStr):
+            # A field with a conversion or a format spec ({x!r}) quotes a value in a message.
+            parts = [v.value if isinstance(v, ast.FormattedValue) and v.conversion == -1
+                     and v.format_spec is None else v for v in node.values]
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add) and id(node) not in inner:
+            parts = add_chain(node, inner)
+        else:
+            continue
+        if not any(text_of(part) is not None or isinstance(part, ast.JoinedStr) for part in parts):
+            continue
+        for i, part in enumerate(parts):
+            if isinstance(part, ast.Constant) or not is_head(part, names, aliases):
+                continue
+            before = text_of(parts[i - 1]) if i else None
+            after = text_of(parts[i + 1]) if i + 1 < len(parts) else None
+            tail = SHEBANG_TAIL_OK if (before or "").endswith("#!") else TAIL_OK
+            if after is None or not tail.match(after):
+                found.append((part.lineno, "2c: interpreter placed in text without -I -S"))
+    return found
 
 
 def literal_parts(source: str, node: ast.Constant) -> list[tuple[int, int, bool]]:
@@ -223,7 +294,28 @@ def core_limit_findings(tree: ast.AST) -> list[tuple[int, str]]:
 
 def python_findings(source: str) -> list[tuple[int, str]]:
     tree = ast.parse(source)
-    return sorted(argv_findings(tree) + program_text_findings(source, tree) + core_limit_findings(tree))
+    return sorted(argv_findings(tree) + program_text_findings(source, tree) + core_limit_findings(tree)
+                  + interpolation_findings(tree))
+
+
+def here_doc_bodies(lines: list[str]) -> list[tuple[int, str]]:
+    """(index of the first body line, body) of each here-document that a stdin-program launch reads."""
+    out, index = [], 0
+    while index < len(lines):
+        line = lines[index]
+        launch = STDIN_LAUNCH.search(line)
+        doc = HERE_DOC.search(line, launch.end()) if launch and not line.lstrip().startswith("#") else None
+        index += 1
+        if doc is None:
+            continue
+        strip = line[doc.start():doc.start() + 3] == "<<-"
+        start = index
+        while index < len(lines) and (lines[index].lstrip("\t") if strip else lines[index]) != doc.group(2):
+            index += 1
+        body = [part.lstrip("\t") if strip else part for part in lines[start:index]]
+        out.append((start, "\n".join(body)))
+        index += 1
+    return out
 
 
 def shell_findings(text: str) -> list[tuple[int, str]]:
@@ -231,9 +323,18 @@ def shell_findings(text: str) -> list[tuple[int, str]]:
     for index, line in join_continuations(text):
         if line.lstrip().startswith("#"):
             continue
+        if STDIN_WITH_SITE.search(line):
+            found.append((index + 1, "3: stdin-program launch without python3 -I -S"))
         if shell_line_bad(line):
             found.append((index + 1, "3: named-tool launch without python3 -I -S"))
-    return found
+    for start, body in here_doc_bodies(text.split("\n")):
+        try:
+            inner = python_findings(body)
+        except SyntaxError:
+            found.append((start, "3: here-document Python program that does not parse"))
+            continue
+        found.extend((start + line, "here-document " + reason) for line, reason in inner)
+    return sorted(found)
 
 
 def tree_findings(root: Path) -> list[tuple[str, int, str, str]]:
@@ -254,15 +355,12 @@ REG = "PY fixture row of the registry suite: hook-validated data or a deliberate
 SELF = "product self re-exec or its test: the record and hook forms stay -I only"
 PROBE = ("refused launch form held as a probe, or a workflow launch line or count pin that stays -I"
          " because top-level workflow launches keep -I alone")
-CHOKE = ("LIMIT_LAUNCH re-exec: every caller of run_child passes -I in the rest of the arguments, so"
-         " the final argv carries -S then -I")
 OWN = "this check's own probe, which runs the -I form alone on purpose"
 COMPARE = "a comparison with a parsed run line, not a launch"
 EXCEPTIONS: tuple[tuple[str, str, int, str], ...] = (
     ('migrate-todo-aei.py', 'os\\.execv\\(sys\\.executable, \\[sys\\.executable, "\\-I", os\\.path\\.abspath\\(__file__\\)\\] \\+ sys\\.argv\\[1:\\]\\)', 1, SELF),
     ('orch-enumerate-backlog.py', 'os\\.execv\\(sys\\.executable, \\[sys\\.executable, "\\-I", os\\.path\\.abspath\\(__file__\\)\\] \\+ sys\\.argv\\[1:\\]\\)', 1, SELF),
     ('orch_doctor.py', 'os\\.execv\\(sys\\.executable, \\[sys\\.executable, "\\-I", os\\.path\\.abspath\\(__file__\\)\\] \\+ sys\\.argv\\[1:\\]\\)', 1, SELF),
-    ('test-check-pr-text.py', '"os\\.execv\\(sys\\.executable, \\[sys\\.executable, \'\\-S\', \\*sys\\.argv\\[4:\\]\\]\\)\\\\n"\\)', 1, CHOKE),
     ('test-child-launch-site.py', 'child = subprocess\\.run\\(\\[sys\\.executable, \\*options, "\\-c", PROBE_PROGRAM\\], capture_output=True,', 1, OWN),
     ('test-orch-enumerate-backlog.py', 'return subprocess\\.run\\(\\[sys\\.executable, "\\-I", str\\(SCRIPT\\), \\*\\[str\\(a\\) for a in args\\]\\],', 3, REC),
     ('test-orch-enumerate-backlog.py', 'r = subprocess\\.run\\(\\[sys\\.executable, "\\-I", "\\-c", VALIDATE_PROG, str\\(HOOK\\)\\],', 1, REC),
@@ -335,6 +433,8 @@ EXCEPTIONS: tuple[tuple[str, str, int, str], ...] = (
     ('test-orch-stage2-hooks.py', '\\("an \\-X option whose value is \\-I, which leaves isolation off", \\[sys\\.executable, "\\-X\\-I"\\] \\+ rest\\),', 1, REC),
     ('test-orch-stage2-hooks.py', '\\("\\- in place of \\-I", \\[sys\\.executable, "\\-"\\] \\+ rest\\),', 1, REC),
     ('test-orch-stage2-hooks.py', '\\("I in place of \\-I", \\[sys\\.executable, "I"\\] \\+ rest\\),', 1, REC),
+    ('test-orch-stage2-hooks.py', '\\("a path that begins with this interpreter\'s path", \\[sys\\.executable \\+ "\\-other"\\] \\+ fixture\\[1:\\]\\),', 1, REC),
+    ('test-orch-stage2-hooks.py', '\\("a relative path that ends with this interpreter\'s path", \\["\\." \\+ sys\\.executable\\] \\+ fixture\\[1:\\]\\),', 1, REC),
     ('test-orch-stage2-hooks.py', 'unmarked_enumerator = \\{"argv": \\[sys\\.executable, "\\-I", "\\-c", "pass"\\]\\}', 1, REC),
     ('test-orch-stage2-hooks.py', '"argv": \\[sys\\.executable, "\\-I", "\\-c", SLEEPING_ENUM_FIXTURE\\], "timeout": 1\\}\\)\\)', 1, REC),
     ('test-orch-stage2-hooks.py', 'argv = \\[sys\\.executable, "\\-I", "\\-c", program\\]', 1, REC),
@@ -364,9 +464,6 @@ EXCEPTIONS: tuple[tuple[str, str, int, str], ...] = (
     ('test-orch-stage2-hooks.py', 'argv = \\[sys\\.executable, "\\-I", "\\-c", "import sys; print\\(sys\\.argv\\[1\\]\\)", line\\]', 1, REC),
     ('test-orch-stage2-hooks.py', 'return \\(\\[sys\\.executable, "\\-I", "\\-c", MARK_PROG, str\\(test\\.marker\\)\\],', 1, REC),
     ('test-orchestration-registry.py', '"argv": \\[PY, "\\-I", "tools/orch\\-enumerate\\-backlog\\.py", "/opt/x/private/TODO\\.md"\\],', 1, REG),
-    ('test-orchestration-registry.py', '\\[sys\\.executable, "\\-I", str\\(VALIDATOR\\), str\\(path\\)\\],', 1, REG),
-    ('test-orchestration-registry.py', '\\[sys\\.executable, "\\-I", str\\(VALIDATOR\\), str\\(p\\)\\], capture_output=True, text=True,', 2, REG),
-    ('test-orchestration-registry.py', 'r = subprocess\\.run\\(\\[sys\\.executable, "\\-I", str\\(VALIDATOR\\), str\\(_write\\(d, payload\\)\\)\\],', 1, REG),
     ('test-orchestration-registry.py', 'self\\._reject_stage2\\(\\{"enumerator": self\\._enum\\(argv=\\["python3", "\\-I", "tools/x\\.py"\\]\\)\\}\\)', 1, REG),
     ('test-orchestration-registry.py', 'for argv in \\(\\[PY, "tools/x\\.py", "/opt/x/private/TODO\\.md"\\],', 1, REG),
     ('test-orchestration-registry.py', '\\[PY\\]\\):', 1, REG),
@@ -379,12 +476,8 @@ EXCEPTIONS: tuple[tuple[str, str, int, str], ...] = (
     ('test-orchestration-registry.py', '\\[PY, "\\-I", "tools/enumerate\\.pyc"\\]\\)', 1, REG),
     ('test-orchestration-registry.py', 'r = self\\._run_stage2_enum\\(\\[PY, "\\-I", "tools/x\\.py", "/opt/x/private/TODO\\.md"\\]\\)', 1, REG),
     ('test-orchestration-registry.py', 'for name in \\("python", "python3", "python3\\.12", "python3\\.13t"\\):', 1, REG),
-    ('test-orchestration-registry.py', 'return subprocess\\.run\\(\\[sys\\.executable, "\\-I", str\\(gate\\), str\\(reg\\)\\], capture_output=True, text=True\\)', 1, REG),
     ('test-orchestration-registry.py', '"enumerator": \\{"argv": \\[PY, "\\-I"\\] \\+ list\\(argv_tail\\), "timeout": 5\\}\\}', 1, REG),
-    ('test-orchestration-registry.py', 'r = subprocess\\.run\\(\\[sys\\.executable, "\\-I", str\\(gate\\), str\\(reg\\)\\], capture_output=True, text=True\\)', 1, REG),
-    ('test-orchestration-registry.py', 'r = subprocess\\.run\\(\\[sys\\.executable, "\\-I", str\\(gate\\), str\\(reg\\)\\],', 1, REG),
     ('test-orchestration-registry.py', 'interpreters = \\[PY\\] \\+ \\(\\["/usr/bin/python3"\\] if os\\.path\\.exists\\("/usr/bin/python3"\\) else \\[\\]\\)', 1, REG),
-    ('test-orchestration-registry.py', 'return subprocess\\.run\\(\\[sys\\.executable, "\\-I", str\\(gate\\), str\\(reg\\)\\], capture_output=True, text=True,', 1, REG),
     ('test-release-skill-workflow.py', "'python3 \\-X utf8 tools/skill\\-release\\-date\\.py \\-\\-baseline',", 1, PROBE),
     ('test-release-skill-workflow.py', "'python3 \\-I \\\\\\\\\\\\n  tools/skill\\-release\\-date\\.py \\-\\-baseline',", 1, PROBE),
     ('test-release-skill-workflow.py', '\'"\\$\\{PYTHON:\\-python3\\}" tools/skill\\-release\\-date\\.py \\-\\-baseline\',', 1, PROBE),
@@ -507,9 +600,37 @@ class ChildLaunchSiteTest(unittest.TestCase):
         self.assertTrue(shell_findings("x=\"$(python3 -I " + CLIENT + " baseline)\"\n"))
         self.assertFalse(shell_findings("x=\"$(python3 -I -S " + CLIENT + " baseline)\"\n"))
         self.assertTrue(shell_findings("python3 -I \\\n  " + CLIENT + " baseline\n"))
-        self.assertFalse(shell_findings("python3 -I - \"" + CLIENT + "\" <<\"EOF\"\n"))
+        self.assertFalse(shell_findings("python3 -I -S - \"" + CLIENT + "\" <<\"EOF\"\nEOF\n"))
+        self.assertTrue(shell_findings("python3 -I - \"" + CLIENT + "\" <<\"EOF\"\nEOF\n"))
         self.assertFalse(shell_findings("# python3 -I " + CLIENT + "\n"))
         self.assertFalse(shell_findings("python3 -I tools/test-" + "skill-release-date.py\n"))
+
+    def test_rule_3_stdin_exemption_covers_only_its_own_command(self):
+        for joiner in ("; ", " && ", " | ", " &\n", " \\\n  && ", " $("):
+            text = "python3 -I -S - \"$x\" </dev/null" + joiner + "python3 -I " + CLIENT + " baseline\n"
+            self.assertTrue(shell_findings(text), text)
+        self.assertFalse(shell_findings("python3 -I -S - \"$x\" " + CLIENT + " </dev/null\n"))
+
+    def test_rule_3_here_document_program(self):
+        body = "import subprocess, sys\nsubprocess.run([" + EXE + ", '-I', 'x.py'])\n"
+        self.assertEqual([line for line, _ in shell_findings("python3 -I -S - <<'PY'\n" + body + "PY\n")],
+                         [3])
+        self.assertEqual(shell_findings("x=1\npython3 -I -S - \"$1\" <<-PY\n\tprint(1)\n\tPY\n"), [])
+        fixed = body.replace("'-I',", "'-I', '-S',")
+        self.assertEqual(shell_findings("python3 -I -S - <<'PY'\n" + fixed + "PY\necho done\n"), [])
+        self.assertTrue(shell_findings("python3 -I -S - <<'PY'\nif (:\nPY\n"))
+
+    def test_rule_2c(self):
+        head = "import sys\np = "
+        self.assertTrue(python_findings(head + "f'#!{" + EXE + "} -I\\n'\n"))
+        self.assertTrue(python_findings(head + "f'#!{" + EXE + "} -I -S\\n'\n"))
+        self.assertFalse(python_findings(head + "f'#!{" + EXE + "} -IS\\n'\n"))
+        self.assertTrue(python_findings(head + "'\"' + " + EXE + " + '\" -I -c x'\n"))
+        self.assertTrue(python_findings(head + "('( \"' + " + EXE + " + '\" -I -c ' + w)\n"))
+        self.assertFalse(python_findings(head + "'\"' + " + EXE + " + '\" -I -S -c x'\n"))
+        self.assertTrue(python_findings("import sys\nx = " + EXE + "\np = f'{x} -I -c y'\n"))
+        self.assertFalse(python_findings(head + "f'path {" + EXE + "!r} is not absolute'\n"))
+        self.assertFalse(python_findings(head + "[" + EXE + ", '-I', '-S'] + rest\n"))
 
     def test_rule_4(self):
         call = "setrlimit(resource.RLIMIT_CORE, ("

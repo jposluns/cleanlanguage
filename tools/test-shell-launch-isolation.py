@@ -428,11 +428,11 @@ EXCEPTIONS = (
      'token on the line is a launch'),
     ('tools/test-portable-text-release-date.sh',
      literal(
-         'python3 -I - "${work}/tools/skill-release-date.py" "$1" "$2" <<"PYBREAK"',
-         'python3 -I - "${work}/tools/skill-release-date.py" <<"PYCRASH"',
+         'python3 -I -S - "${work}/tools/skill-release-date.py" "$1" "$2" <<"PYBREAK"',
+         'python3 -I -S - "${work}/tools/skill-release-date.py" <<"PYCRASH"',
      ),
      (),
-     'the extractor path is an argument of the python3 -I - program that the here-document holds'),
+     'the extractor path is an argument of the python3 -I -S - program that the here-document holds'),
     ('tools/test-portable-text-release-date.sh',
      literal(
          '# return 1. The one shared strict extractor, tools/skill-release-date.py, does',

@@ -1743,7 +1743,7 @@ class ProtectedLineHistoryTest(unittest.TestCase):
         output = output.replace(b"{main}", main.encode("ascii"))
         output = output.replace(b"{blob}", self.git("rev-parse", "HEAD:site/index.html").strip().encode("ascii"))
         folder = Path(tempfile.mkdtemp(dir=self.scratch))
-        (folder / "git").write_text(f"#!{sys.executable} -I\n" + FAKE_GIT, encoding="utf-8")
+        (folder / "git").write_text(f"#!{sys.executable} -IS\n" + FAKE_GIT, encoding="utf-8")
         (folder / "git").chmod(0o755)
         os.environ.update(PAGE_METADATA_REAL_GIT=real, PAGE_METADATA_FAKE_ARGS="\n".join(prefix),
                           PAGE_METADATA_FAKE_OUTPUT=output.hex())

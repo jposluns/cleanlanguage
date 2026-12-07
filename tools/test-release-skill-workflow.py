@@ -965,7 +965,7 @@ class WorkflowStepTest(unittest.TestCase):
 
     @staticmethod
     def write_exec(path: Path, body: str):
-        path.write_text(f"#!{sys.executable} -I\n" + body, encoding="utf-8")
+        path.write_text(f"#!{sys.executable} -IS\n" + body, encoding="utf-8")
         path.chmod(0o755)
 
     def set_state(self, **values):
@@ -1684,7 +1684,7 @@ class HarnessTest(WorkflowStepTest):
                   "        except OSError:\n"
                   "            pass\n"
                   "    time.sleep(0.3)\n")
-        script = "\"" + sys.executable + "\" -I -c '" + writer + "' >/dev/null 2>&1 &\nexit 0\n"
+        script = "\"" + sys.executable + "\" -I -S -c '" + writer + "' >/dev/null 2>&1 &\nexit 0\n"
         start = time.monotonic()
         with self.assertRaises(self.failureException) as raised:
             self.run_step(PUBLISH, script)
@@ -1709,7 +1709,7 @@ class HarnessTest(WorkflowStepTest):
         # started, so the run passes, and a wait counted from the start of
         # the step would fail it.
         self.step_process_wait = 1
-        holder = "\"" + sys.executable + "\" -I -c 'import os, time; os.closerange(3, 255); time.sleep(2)' &\n"
+        holder = "\"" + sys.executable + "\" -I -S -c 'import os, time; os.closerange(3, 255); time.sleep(2)' &\n"
         with self.assertRaises(self.failureException) as raised:
             self.run_step(PUBLISH, holder + "sleep 1.5 >/dev/null 2>&1 &\nexit 0\n")
         self.assertIn(f"step {PUBLISH!r} left a process running 1 s after it exited", str(raised.exception))
@@ -2658,7 +2658,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
                   "        pass\n"
                   "with open(os.path.join(os.environ[\"FAKE_STATE\"], \"pipe_writes\"), \"w\") as handle:\n"
                   "    handle.write(str(count))\n")
-        script = ("( \"" + sys.executable + "\" -I -c '" + writer + "'; sleep 1; "
+        script = ("( \"" + sys.executable + "\" -I -S -c '" + writer + "'; sleep 1; "
                   + VCS + " tag v1.0.15 " + COMMIT + " ) >/dev/null 2>&1 &\nexit 1\n")
         code, _out, err = self.run_step(PUBLISH, script)
         self.assertEqual(code, 1, err)

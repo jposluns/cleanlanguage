@@ -175,8 +175,8 @@ DEEP_STACK = 1024 * 1024
 # kernel abort the pipe dump, as tools/test-release-package-dist.py already relies on, so a
 # child that SIGXCPU ends feeds no helper. Each limit is never above the hard limit it inherits,
 # so a hard limit of 0 still gives 0. It then sets CHILD_MARK in its environment and replaces
-# itself with python3 -S, which skips site and with it the apport exception hook, run with the
-# rest of its arguments, which carry -I. Each process the child starts inherits each limit and the mark, and a limit
+# itself with python3 -I -S, which skips site and with it the apport exception hook, run with the
+# rest of its arguments, whatever options they carry. Each process the child starts inherits each limit and the mark, and a limit
 # set below an inherited one is the lower of the 2; RLIMIT_CPU bounds the CPU time of each
 # process on its own, not the sum over a tree, and not the time a process waits or sleeps.
 # run_child() enforces the wall timeout, from the process that starts the child.
@@ -199,7 +199,7 @@ LIMIT_LAUNCH = ("import os, resource, sys\n"
                 "                   cap(resource.RLIMIT_CPU, cpu, cpu + " + str(CPU_GRACE) + "))\n"
                 "resource.setrlimit(resource.RLIMIT_CORE, cap(resource.RLIMIT_CORE, 1))\n"
                 "os.environ['" + CHILD_MARK + "'] = '1'\n"
-                "os.execv(sys.executable, [sys.executable, '-S', *sys.argv[4:]])\n")
+                "os.execv(sys.executable, [sys.executable, '-I', '-S', *sys.argv[4:]])\n")
 # The memory limit of each gate child and the default wall timeout of a gate child, from runs
 # under each stack limit made on the drafting machine when these values were chosen and not
 # repeated since: the largest and slowest gate child, the gate on the 5460060-byte input of the
@@ -2111,6 +2111,12 @@ class OutputAndHonestTexts(GateCase):
         self.assertIn("resource.setrlimit(resource.RLIMIT_AS", LIMIT_LAUNCH)
         self.assertIn("resource.setrlimit(resource.RLIMIT_CPU", LIMIT_LAUNCH)
         self.assertIn("os.environ['" + CHILD_MARK + "'] = '1'", LIMIT_LAUNCH)
+        # A soft core limit of 1, not 0, makes the kernel abort a pipe dump; the re-exec keeps
+        # -I -S whatever options the caller passes.
+        self.assertEqual(LIMIT_LAUNCH.count("resource.RLIMIT_CORE"), 2)
+        self.assertIn("resource.setrlimit(resource.RLIMIT_CORE, cap(resource.RLIMIT_CORE, 1))\n",
+                      LIMIT_LAUNCH)
+        self.assertTrue(LIMIT_LAUNCH.endswith("[sys.executable, '-I', '-S', *sys.argv[4:]])\n"))
 
     def test_every_removal_runs_whatever_the_case_does(self):
         # A file or folder that a case removes after other statements stays when one of them

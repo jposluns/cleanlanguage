@@ -372,7 +372,7 @@ done
 # file names none, as git reads it.
 attributes_file="$(git "${git_off[@]}" rev-parse --git-path info/attributes)" \
   || fail "could not find the info/attributes file of ${repo_root}"
-attributes_drivers="$(python3 -I - "${attributes_file}" <<'PYATTR'
+attributes_drivers="$(python3 -I -S - "${attributes_file}" <<'PYATTR'
 import sys
 try:
     with open(sys.argv[1], "rb") as attributes:
@@ -563,7 +563,7 @@ grep -qE "^Version:[[:space:]]*${dry_version}([[:space:]]|\$)" cleanlanguage/ski
 # Version line: insert the line when HEAD carries none (the undated baseline)
 # and replace its value otherwise, keeping the 2-space hard break. The
 # shared extractor then confirms the stamped value.
-python3 -I - "${dry_date}" <<'PYDATE'
+python3 -I -S - "${dry_date}" <<'PYDATE'
 import sys
 from pathlib import Path
 d = sys.argv[1]
@@ -606,7 +606,7 @@ esac
 # The plugin manifest carries the same version, and release-package.sh asserts the
 # 2 agree. A real release bumps both together, so the dry run must too, or it
 # would fail on a mismatch it created itself.
-python3 -I - "${dry_version}" <<'PYVER'
+python3 -I -S - "${dry_version}" <<'PYVER'
 import json, pathlib, sys
 v = sys.argv[1]
 p = pathlib.Path("cleanlanguage/.claude-plugin/plugin.json")
@@ -667,7 +667,7 @@ turn_off_filters "${tree_drivers%.}"
 # and verify pages in site-src/site.json, which the generator stamps into the
 # pages, and the same stamps in the committed pages and the sitemap. Publish
 # dates are left untouched.
-python3 -I - "${seed_date}" <<'PYSEED'
+python3 -I -S - "${seed_date}" <<'PYSEED'
 import sys, re, pathlib
 d = sys.argv[1]
 sj = pathlib.Path("site-src/site.json"); t = sj.read_text(encoding="utf-8")

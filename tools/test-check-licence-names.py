@@ -690,7 +690,7 @@ class GateCase(unittest.TestCase):
         folder.mkdir()
         script = folder / "git"
         record = self.repo.base / "git-environment.json"
-        script.write_text(f"#!{sys.executable} -I\nimport json, os, sys\n"
+        script.write_text(f"#!{sys.executable} -IS\nimport json, os, sys\n"
                           f"with open({str(record)!r}, 'w', encoding='utf-8') as out:\n"
                           "    json.dump(dict(os.environ), out)\n"
                           f"sys.stdout.buffer.write({stdout!r})\n"
