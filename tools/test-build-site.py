@@ -4847,6 +4847,39 @@ GUARD_REFUSALS = (
     ("a robots meta after an svg end tag inside an svg title",
      lambda root: guard_home(root, '<svg><title></svg><meta name="robots" content="noindex"></title>'),
      "raw text start tag inside svg"),
+    # Python 3.14.4's html.parser reads the CDATA section and the abrupt comments below to their ]]> and -->, so the
+    # meta in each is text to it, where an HTML parser ends the section or comment at its first > and reads the meta.
+    ("a robots meta after a CDATA section start",
+     lambda root: guard_home(root, '<![CDATA[><meta name="robots" content="noindex">]]>'),
+     "which html.parser reads otherwise"),
+    ("a robots meta after an abrupt comment <!-->",
+     lambda root: guard_home(root, '<!--><meta name="robots" content="noindex">-->'),
+     "which html.parser reads otherwise"),
+    ("a robots meta after an abrupt comment <!--->",
+     lambda root: guard_home(root, '<!---><meta name="robots" content="noindex">-->'),
+     "which html.parser reads otherwise"),
+    ("a robots meta after a self-closing title",
+     lambda root: guard_home(root, '<title/><script></title><meta name="robots" content="noindex"></script>'),
+     "which html.parser reads otherwise"),
+    ("a robots meta after a self-closing noscript",
+     lambda root: guard_home(root, '<noscript/><template></noscript><meta name="robots" content="noindex">'),
+     "which html.parser reads otherwise"),
+    # With scripting on, an HTML parser reads a noscript's content as text up to its end tag, so the meta after the
+    # first </noscript> in each is active; with scripting off html.parser reads it in a comment, a script or a quote.
+    ("a robots meta after a noscript end tag in a comment in a noscript",
+     lambda root: guard_home(root, '<noscript><!--</noscript><meta name="robots" content="noindex">--></noscript>'),
+     "carries a robots meta"),
+    ("a robots meta after a noscript end tag in a script in a noscript",
+     lambda root: guard_home(root, '<noscript><script></noscript><meta name="robots" content="noindex"></script>'
+                                   '</noscript>'), "carries a robots meta"),
+    ("a robots meta after a noscript end tag in a quote in a noscript",
+     lambda root: guard_home(root, '<noscript><p title="</noscript><meta name="robots" content="noindex">">'
+                                   '</noscript>'), "carries a robots meta"),
+    # A residual (tools/build-site.py RobotsMetaScan): the guard cannot tell where a desc that held a start tag ends,
+    # so it refuses this harmless page.
+    ("a script holding a < after an svg whose desc held a start tag",
+     lambda root: guard_home(root, '<svg><desc><b>A mark</b></desc></svg><script>if (1 < 2) {}</script>'),
+     "raw text start tag inside svg or math, or after one that held an integration point"),
 )
 
 # Changes the main guard must let through: each leaves the copy as main may carry it.
@@ -4867,6 +4900,9 @@ GUARD_PASSES = (
      lambda root: guard_home(root, '<svg><desc>A mark</desc></svg><script>if (1 < 2) {}</script>')),
     ("a template after an svg that held a desc",
      lambda root: guard_home(root, '<svg><desc>A mark</desc></svg><template></template>')),
+    ("a self-closing svg title", lambda root: guard_home(root, '<svg><title/></svg>')),
+    ("a self-closing svg script", lambda root: guard_home(root, '<svg><script/></svg>')),
+    ("a noscript holding a paragraph", lambda root: guard_home(root, '<noscript><p>Turn scripts on.</p></noscript>')),
 )
 
 

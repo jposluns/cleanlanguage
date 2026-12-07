@@ -3157,19 +3157,31 @@ class RobotsMetaScan(HTMLParser):
     A known residual of that reading: telling where an integration point that held a start tag ends would need the
     tree construction of a full HTML parser, so after an ``svg`` or ``math`` with such an integration point (an
     accessible ``desc`` holding a ``b``, say), every later ``template`` start tag on the page counts in ``unread``,
-    even one outside any ``svg`` or ``math``. That refuses such a page, never passes one; the generator writes no
-    inline ``svg`` but the theme switch, so only a hand edit can meet it. A RAW_TEXT start tag met while an ``svg`` or
-    ``math`` is open counts in ``raw_text``, and the main guard refuses the page, as html.parser would read the tags
-    inside it as text. The count is taken back at its own end tag when html.parser read only text without a ``<``
-    between the two (an accessible ``title``, say), as no tag can hide there; a ``<`` written as a character
-    reference in a ``title`` or ``textarea`` still counts, a refusal of a harmless page that is also a residual."""
+    and every later RAW_TEXT start tag counts in ``raw_text`` as below, even one outside any ``svg`` or ``math``. That
+    refuses such a page, never passes one; the generator writes no inline ``svg`` but the theme switch, so only a hand
+    edit can meet it. A RAW_TEXT start tag without a self-closing slash met while an ``svg`` or ``math`` is open
+    counts in ``raw_text``, and the main guard refuses the page, as html.parser would read the tags inside it as
+    text. With the slash, an HTML parser honours it on a foreign element and html.parser opens no raw text either,
+    so it is not counted there. The count is taken back at its own end tag when html.parser read only text without
+    a ``<`` between the two (an accessible ``title``, say), as no tag can hide there; a ``<`` written as a character
+    reference in a ``title`` or ``textarea`` still counts, a refusal of a harmless page that is also a residual.
 
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
+    Some markup html.parser reads otherwise than an HTML parser, so that a tag one reads as active the other reads
+    as text; each such place counts in ``misread``, and the main guard refuses the page. They are a marked section
+    such as ``<![CDATA[`` whose text holds a ``>`` (in HTML content an HTML parser ends it at its first ``>``), a
+    comment whose text starts with ``>`` or ``->`` (an HTML parser reads ``<!-->`` and ``<!--->`` as a whole empty
+    comment), and a RAW_TEXT or ``noscript`` start tag with a self-closing slash outside any ``svg`` or ``math`` or
+    just inside an integration point that held a start tag, as an HTML parser ignores the slash there and reads what
+    follows as text. With ``scripting`` true the scan reads a ``noscript``'s content as text, as an HTML parser with
+    scripting on does, and with it false as markup (robots_meta_scan reads a page both ways)."""
+
+    def __init__(self, scripting: bool = False) -> None:
+        super().__init__(convert_charrefs=True, scripting=scripting)
         self.names: list[str] = []
         self.templates = 0
         self.unread = 0
         self.raw_text = 0
+        self.misread = 0
         # The RAW_TEXT element just counted in raw_text, until any other tag or text with a "<" comes after it.
         self.raw_open: str | None = None
         # The open svg and math elements and the integration points inside them, innermost last; an empty string
@@ -3180,9 +3192,11 @@ class RobotsMetaScan(HTMLParser):
         self.raw_open = None
         if self.foreign and self.foreign[-1] in INTEGRATION_POINTS:
             self.foreign[-1] = ""
-        if tag in RAW_TEXT and self.foreign:
+        if tag in RAW_TEXT and self.foreign and not closed:
             self.raw_text += 1
             self.raw_open = tag
+        if closed and (tag in RAW_TEXT or tag == "noscript") and (not self.foreign or self.foreign[-1] == ""):
+            self.misread += 1
         if tag in FOREIGN_ROOTS and not closed:
             self.foreign.append(tag)
             return
@@ -3212,6 +3226,14 @@ class RobotsMetaScan(HTMLParser):
         if "<" in data:
             self.raw_open = None
 
+    def handle_comment(self, data: str) -> None:
+        if data.startswith((">", "->")):
+            self.misread += 1
+
+    def unknown_decl(self, data: str) -> None:
+        if ">" in data:
+            self.misread += 1
+
     def handle_endtag(self, tag: str) -> None:
         if tag == self.raw_open:
             self.raw_text -= 1
@@ -3223,10 +3245,20 @@ class RobotsMetaScan(HTMLParser):
 
 
 def robots_meta_scan(text: str) -> RobotsMetaScan:
-    """``text`` read by a RobotsMetaScan to its end."""
-    scan = RobotsMetaScan()
-    scan.feed(text)
-    scan.close()
+    """``text`` read to its end by a RobotsMetaScan with scripting off and by one with scripting on, as an HTML parser
+    can read a ``noscript`` either way: the first scan, holding each name the second found that it lacks, and the
+    larger of the two counts in ``unread``, ``raw_text`` and ``misread``."""
+    scans = []
+    for scripting in (False, True):
+        scan = RobotsMetaScan(scripting)
+        scan.feed(text)
+        scan.close()
+        scans.append(scan)
+    scan, other = scans
+    scan.names += [name for name in other.names if name not in scan.names]
+    scan.unread = max(scan.unread, other.unread)
+    scan.raw_text = max(scan.raw_text, other.raw_text)
+    scan.misread = max(scan.misread, other.misread)
     return scan
 
 
@@ -3255,8 +3287,9 @@ def main_guard_problems(root: Path) -> list[str]:
     member of site-src/site.json that is true or not a boolean, any site/ entry named ``draft`` in any letter case, an
     ``X-Robots-Tag`` line in a site/_headers rule that covers every path (all_paths_robots_lines), or a robots meta
     (RobotsMetaScan) on a committed page that site.json does not mark ``noindex``, or a ``template`` start tag inside
-    ``svg`` or ``math`` on such a page (RobotsMetaScan ``unread``), or a RAW_TEXT start tag inside one (RobotsMetaScan
-    ``raw_text``)."""
+    ``svg`` or ``math`` on such a page, or after one that held an integration point (RobotsMetaScan ``unread``), or
+    a RAW_TEXT start tag in the same places (RobotsMetaScan ``raw_text``), or markup that html.parser reads otherwise
+    than an HTML parser (RobotsMetaScan ``misread``)."""
     config = read_json(root, SRC / "site.json")
     problems = []
     if "preview" in config and not isinstance(config["preview"], bool):
@@ -3286,7 +3319,12 @@ def main_guard_problems(root: Path) -> list[str]:
                                 "active")
             if scan.raw_text:
                 problems.append(f"site/{name} has a script, style, title or other raw text start tag inside svg or "
-                                "math, so the guard cannot tell whether the robots metas after it are active")
+                                "math, or after one that held an integration point, so the guard cannot tell whether "
+                                "the robots metas after it are active")
+            if scan.misread:
+                problems.append(f"site/{name} has a CDATA section, an abrupt comment (<!--> or <!--->) or a "
+                                "self-closing raw text tag, which html.parser reads otherwise than an HTML parser, so "
+                                "the guard cannot tell whether the robots metas after it are active")
     return problems
 
 
