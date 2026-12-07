@@ -6,7 +6,7 @@ holds a stub in place of each gate. A stub records its name and arguments and
 exits with the code the case sets. The script runs as a separate process with
 bash, as .github/workflows/pages-build.yml runs it, but against the stubs.
 
-EXPECTED is the gate list for the Pages build command, the 5 gates the owner
+EXPECTED is the gate list of tools/pages-build.sh, the 5 gates the owner
 decided and the palette gate that baseline 1.6.0 makes mandatory, kept
 here apart from the script, so a gate dropped from the script, a changed
 argument (build-site.py without --check), a reordered list, or a skipped
@@ -20,11 +20,12 @@ which a reviewer sees.
 The cases pin the gates the script calls, not its other shell commands, so it
 also fails unless the sha256 of the committed script is SCRIPT_SHA256: a
 command added beside the gates, such as 1 that writes under site/ after them
-and so changes what Pages publishes, fails here. To change the script, read
-the whole change, confirm that it changes no file under site/ and still runs
-every gate of EXPECTED, then record the new digest in SCRIPT_SHA256 in the
-same pull request. The pin holds only where this test runs
-(.github/workflows/pages-build.yml), not in any build outside this repository.
+and so changes the tree that is exported, fails here. To change the script,
+read the whole change, confirm that it changes no file under site/ and still
+runs every gate of EXPECTED, then record the new digest in SCRIPT_SHA256 in
+the same pull request. The pin holds only where this test runs
+(tools/run_all_checks.sh and .github/workflows/pages-build.yml), not in any
+build or export outside this repository.
 
 It also reads .python-version at the repository root, which names the Python
 release for the site's gates (site/README.md), and fails if the file is missing,
@@ -75,7 +76,7 @@ except ImportError:
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "pages-build.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading the change.
-SCRIPT_SHA256 = "69644759d8261334ea3f0e4319ab904c4bfe9aadbaf794550ace768e658a2db4"
+SCRIPT_SHA256 = "3696f6e2577bfdd600007f199d8b3a0f5ec8cba6174ac769d0ce8b32926dec02"
 PYTHON_VERSION_FILE = REPO_ROOT / ".python-version"
 INLINE_GATE = REPO_ROOT / "tools" / "check-inline-code.py"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"

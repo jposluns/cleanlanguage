@@ -7,17 +7,29 @@ name: Pages build
 # (site/README.md), so here it runs as a GitHub Actions check. After the
 # checkout, one step checks that the runner's python3 is the release that
 # .python-version names, one runs the script's tests, which fail if the script
-# stops running a listed gate or stops failing when a gate exits 1 or 3, and
-# the last runs the script itself. On a pull request this runs the script, with
-# its gate list, before merge. It runs on the GitHub runner's python3, not in a
-# Pages build image, so it proves nothing about such an image; on a push to
-# main it runs after the merge.
+# stops running a listed gate or stops failing when a gate exits 1, 2 or 3, and
+# the last runs the script itself. It runs on the GitHub runner's python3, not
+# in a Pages build image, so it proves nothing about such an image.
 #
-# This workflow carries no paths filter on purpose, as sitemap.yml explains: a
-# path-filtered required check never reports on a pull request outside its
-# paths, and the gates read files across the repository. The checkout stays
-# shallow, so a gate that starts to need git history, and fails when that
-# history is missing, fails here on the pull request, before merge.
+# This run is not a merge condition: GitHub does not require it and
+# tools/ci-status.sh does not insist on it. By the maintainer's decision of
+# 2026-12-07, recorded in the maintainer decision record, the gates run
+# locally: tools/run_all_checks.sh runs bash tools/pages-build.sh before every
+# merge, so gate coverage before merge rests on that local battery, and the
+# Pages build command of cleanlanguage_site is none. This departs from the
+# pinned baseline row .baseline/SPECIFICATION.md:66, which asks the Pages build
+# command to run the gates and fail the deploy. The same gates are to run on
+# the exact tree at each export to cleanlanguage_site and refuse to push on any
+# failure; that export check lands in a later reviewed change. Residual: a
+# direct push to cleanlanguage_site that skips the export is not gated.
+#
+# The triggers ask GitHub for a run on pull request events and on each push to
+# main; GitHub starts no run for a head commit whose message carries a skip
+# marker, and no new run for a pull request whose merge with main has
+# conflicts. This workflow carries no paths filter, as sitemap.yml explains for
+# its own checks, since the gates read files across the repository. The
+# checkout stays shallow, so a gate that starts to need git history, and fails
+# when that history is missing, fails here.
 
 on:
   pull_request:

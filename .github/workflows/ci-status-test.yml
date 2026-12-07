@@ -12,9 +12,8 @@ name: CI status tests
 # run of that reading carries its whole display name under the github-actions
 # app, so text such as separators or a forged record inside a name cannot
 # fabricate it, though another job with the same display name does count; the
-# same set of checks
-# compares equal regardless of API order; and a wait does not overshoot its
-# deadline.
+# same set of checks compares equal regardless of API order; and a wait does
+# not overshoot its deadline.
 #
 # Neither trigger carries a paths filter, so the triggers ask GitHub for a run
 # of this job on each pull request event of the default activity types (opened,

@@ -61,9 +61,12 @@ checks required on main. The tool insists on all 4, so
 CI status tests, the job that runs the workflow shape check below, also gates every reading
 through this tool, though GitHub does not require it for a merge. The tool no longer insists
 on the Cloudflare Pages build. On 2026-12-06 the maintainer decided to move the site build to
-the separate repository cleanlanguage_site, and on 2026-12-07 the maintainer removed the
-Cloudflare Pages check from the required set of main; read back on 2026-12-07 at 13:45 UTC,
-that set is Plugin manifests, Skill discovery and Agent Plugins manifest. A run of any
+the separate repository cleanlanguage_site, and on 2026-12-07 the maintainer decided to remove
+the Cloudflare Pages check from the required set of main, leaving Plugin manifests, Skill
+discovery and Agent Plugins manifest; both decisions are recorded in the maintainer decision
+record. Nor does the tool insist on the Pages build workflow of this repository, which runs
+the 6 offline site gates: by the decision of 2026-12-07 those gates run locally, through
+tools/run_all_checks.sh before every merge (CLAUDE.md, site/README.md). A run of any
 other app, that build included, is still read for its verdict but is never required. Each
 Actions job is matched by its exact display name (case-sensitive and untrimmed) together
 with the github-actions app slug, so a run of the same name from another app, or an unnamed
@@ -557,10 +560,12 @@ def verdict_of(checks) -> str:
 # first 3 Actions jobs as the checks required on main; the tool also insists on CI
 # status tests, the job that runs the workflow shape check. The Cloudflare Pages
 # build is not in this list: on 2026-12-06 the maintainer decided to build the site
-# from the separate repository cleanlanguage_site, and on 2026-12-07 removed that
-# check from the required set of main (read back on 2026-12-07 at 13:45 UTC: Plugin
-# manifests, Skill discovery and Agent Plugins manifest). A run of it, like a run of
-# any other app, is read for its verdict but never required.
+# from the separate repository cleanlanguage_site, and on 2026-12-07 decided to remove
+# that check from the required set of main, leaving Plugin manifests, Skill discovery
+# and Agent Plugins manifest (both recorded in the maintainer decision record). A run
+# of it, like a run of any other app, is read for its verdict but never required. The
+# Pages build job of this repository, which runs the 6 offline site gates, is not in
+# this list either: those gates run locally before every merge (CLAUDE.md).
 # Any conclusion of an Actions job other than
 # success reads as a failure (verdict_of). A passing reading missing any of them
 # means that check has not registered yet (or the head carries a skip marker, the

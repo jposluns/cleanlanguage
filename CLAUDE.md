@@ -13,6 +13,22 @@ conclusion other than success, skipped and neutral included, as a failure. Do
 not merge while any required check is failing or still pending, and do not
 merge a pull request that has unresolved review threads requesting changes.
 
+The 6 offline site gates of `tools/pages-build.sh` are not among those checks.
+The GitHub Actions run of them (the `Pages build` workflow) is no longer a
+merge condition: GitHub does not require it and `tools/ci-status.sh` does not
+insist on it. By the maintainer's decision of 2026-12-07, recorded in the
+maintainer decision record, the gates run locally: before every merge, run
+`bash tools/run_all_checks.sh`, which runs `bash tools/pages-build.sh`, and do
+not merge unless it passes. Gate coverage before merge rests on that local
+battery. This departs from the pinned baseline row
+`.baseline/SPECIFICATION.md:66`, which asks each site's Cloudflare Pages build
+command to run the gates and fail the deploy; by the same decision the Pages
+build command of `cleanlanguage_site` is none. The same gates are to run on the
+exact tree at each export of `site/` to `cleanlanguage_site` and refuse to push
+on any failure; that export check lands in a later reviewed change and is not
+in this tree. Residual: a direct push to `cleanlanguage_site` that skips the
+export is not gated.
+
 A pull request whose head commit message carries a skip marker such as `[skip
 ci]` gets no run of those GitHub Actions checks, and one whose merge with `main`
 has conflicts gets no new run of them, so neither can merge until a commit that

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 #
 # The offline site gates of cleanlanguage.ai, run in this repository by
-# .github/workflows/pages-build.yml. This script was the Cloudflare Pages build
-# command while this repository was the Pages source. Pages now builds the
-# site from the cleanlanguage_site repository (the maintainer's decision of
-# 2026-12-06), and this repository does not record whether that build runs
-# this script (site/README.md).
+# tools/run_all_checks.sh before every merge and by
+# .github/workflows/pages-build.yml, whose run is not a merge condition. This
+# script was the Cloudflare Pages build command while this repository was the
+# Pages source. Pages now builds the site from the cleanlanguage_site
+# repository (the maintainer's decision of 2026-12-06), and its build command
+# is none (the maintainer's decision of 2026-12-07); both are recorded in the
+# maintainer decision record (site/README.md).
 #
 # This script changes no file under site/. It runs the 5 offline integrity
 # gates that the owner named on 2026-11-03 and the palette gate that baseline
@@ -30,7 +32,7 @@
 # tools/test-pages-build.py holds the expected gate list and fails if this
 # script stops running a gate, or stops failing when a gate exits 1, 2 or 3.
 #
-# Usage (as .github/workflows/pages-build.yml runs it):
+# Usage (as tools/run_all_checks.sh and .github/workflows/pages-build.yml run it):
 #   bash tools/pages-build.sh
 
 set -euo pipefail
@@ -73,4 +75,4 @@ gate tools/check-inline-code.py
 gate tools/build-site.py --check
 gate tools/check-palette.py
 
-echo "pages-build: every gate passed; Pages publishes site/ as committed."
+echo "pages-build: every gate passed."
