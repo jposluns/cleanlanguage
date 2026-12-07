@@ -1330,40 +1330,52 @@ def published_plugin_assets(tag: str, version: str) -> tuple[str, bytes]:
     return manifest.group(1).decode("ascii"), read["SHA256SUMS"]
 
 
-def github_plugin_zip_code(tag: str, version: str) -> int:
+def github_plugin_zip_code(tag: str, version: str, skill_digest: str | None = None) -> int:
     """Download the GitHub plugin zip ``cleanlanguage-plugin-<version>.zip`` of release ``tag``, the file the install
-    page links to, with the published ``SHA256SUMS``, and check that the zip hashes to the plugin line of that
-    ``SHA256SUMS``. Returns 0 when it does; 2 (after reporting) when either cannot be downloaded or read, is not a
-    regular file, when ``SHA256SUMS`` is not 2 lines in sha256sum form (SUMS_LINES) that both name ``version``, or
-    when the zip does not hash to its line (the release is malformed). Each file is read with
+    page links to, with its published ``.sha256`` and the published ``SHA256SUMS``, and check that the zip hashes to
+    the digest of that ``.sha256`` and to the plugin line of that ``SHA256SUMS``, and that the skill line of that
+    ``SHA256SUMS`` gives ``skill_digest``, the skill digest the caller has verified, when given. Returns 0 when
+    every check holds; 2 (after reporting) when ``version`` is not X.Y.Z (nothing can be checked, so the gate fails
+    closed), when a file cannot be downloaded or read or is not a regular file, when the ``.sha256`` is not
+    '<digest>  <zip>' and 1 LF, when ``SHA256SUMS`` is not 2 lines in sha256sum form (SUMS_LINES) that both name
+    ``version``, or when a digest disagrees (the release is malformed). Each file is read with
     read_regular_nofollow. A version below FIRST_PLUGIN_RELEASE publishes no plugin zip, so nothing is downloaded
     and 0 is returned."""
-    key = version_key(version)
-    if key is None or key < version_key(FIRST_PLUGIN_RELEASE):
-        return 0
-    zip_name = f"cleanlanguage-plugin-{version}.zip"
 
     def stop(message: str) -> int:
         print(f"check-release-checksum-live: could not verify: {message}", file=sys.stderr)
         return 2
+
+    key = version_key(version)
+    if key is None:
+        return stop(f"the version {version!r} is not X.Y.Z, so the GitHub plugin zip of {tag} cannot be checked")
+    if key < version_key(FIRST_PLUGIN_RELEASE):
+        return 0
+    zip_name = f"cleanlanguage-plugin-{version}.zip"
+    manifest_name = f"{zip_name}.sha256"
+    names = (zip_name, manifest_name, "SHA256SUMS")
 
     read = {}
     try:
         with tempfile.TemporaryDirectory() as tmp:
             try:
                 gh("release", "download", tag, "--repo", REPO, "--dir", tmp, "--clobber",
-                   "--pattern", zip_name, "--pattern", "SHA256SUMS")
+                   "--pattern", zip_name, "--pattern", manifest_name, "--pattern", "SHA256SUMS")
             except subprocess.CalledProcessError as exc:
-                return stop(f"could not download the GitHub plugin zip {zip_name} / SHA256SUMS from {tag}: "
-                            f"{(exc.stderr or '').strip()}")
-            for name in (zip_name, "SHA256SUMS"):
+                return stop(f"could not download the GitHub plugin zip {zip_name} / {manifest_name} / SHA256SUMS "
+                            f"from {tag}: {(exc.stderr or '').strip()}")
+            for name in names:
                 try:
                     read[name] = read_regular_nofollow(Path(tmp) / name)
                 except (FileNotFoundError, NotADirectoryError):
-                    return stop(f"release {tag} is missing the GitHub plugin zip {zip_name} or SHA256SUMS")
+                    return stop(f"release {tag} is missing the GitHub plugin zip {zip_name}, {manifest_name} or "
+                                f"SHA256SUMS")
     except (OSError, UnicodeError) as error:
-        return stop(f"could not download or read the GitHub plugin zip {zip_name} / SHA256SUMS from {tag}: "
-                    f"{type(error).__name__}: {error}")
+        return stop(f"could not download or read the GitHub plugin zip {zip_name} / {manifest_name} / SHA256SUMS "
+                    f"from {tag}: {type(error).__name__}: {error}")
+    manifest = re.fullmatch(rb"([0-9a-f]{64})  " + re.escape(zip_name.encode("ascii")) + rb"\n", read[manifest_name])
+    if manifest is None:
+        return stop(f"the published {manifest_name} of {tag} is not '<digest>  {zip_name}' and 1 LF")
     sums = SUMS_LINES.fullmatch(read["SHA256SUMS"])
     if sums is None or sums.group(2) != sums.group(4) or sums.group(4).decode("ascii") != version:
         return stop(f"the published SHA256SUMS of {tag} is not 2 lines in sha256sum form naming the zips of {version}")
@@ -1372,7 +1384,16 @@ def github_plugin_zip_code(tag: str, version: str) -> int:
     if computed != listed:
         return stop(f"the GitHub plugin zip {zip_name} of {tag} hashes to {computed}, but the published SHA256SUMS "
                     f"gives {listed}; the release is malformed")
-    print(f"The GitHub plugin zip {zip_name} of release {tag} matches its line in the published SHA256SUMS.")
+    manifest_digest = manifest.group(1).decode("ascii")
+    if computed != manifest_digest:
+        return stop(f"the GitHub plugin zip {zip_name} of {tag} hashes to {computed}, but the published "
+                    f"{manifest_name} gives {manifest_digest}; the release is malformed")
+    skill_listed = sums.group(1).decode("ascii")
+    if skill_digest is not None and skill_listed != skill_digest:
+        return stop(f"the skill line of the published SHA256SUMS of {tag} gives {skill_listed}, but the verified "
+                    f"skill zip digest is {skill_digest}; the release is malformed")
+    print(f"The GitHub plugin zip {zip_name} of release {tag} matches its published {manifest_name} and its line in "
+          f"the published SHA256SUMS.")
     return 0
 
 
@@ -2008,9 +2029,10 @@ def check_site_checksum(load_code: int = 0) -> int:
     # A failure here hides neither report above, nor they it.
     plugin_code = plugin_side_code(version, redirects, pending=pending is not None, released=True,
                                    skill_digest=claimed)
-    # The GitHub plugin zip the install page links to, from FIRST_PLUGIN_RELEASE on, is downloaded and held to the
-    # published SHA256SUMS in every hosting state, so a missing or wrong GitHub zip cannot pass.
-    github_code = github_plugin_zip_code(tag, version)
+    # The GitHub plugin zip the install page links to, from FIRST_PLUGIN_RELEASE on, is downloaded and held to its
+    # published .sha256 and to the published SHA256SUMS in every hosting state, with the skill line of that
+    # SHA256SUMS held to claimed, so a missing or wrong GitHub zip, plugin .sha256 or skill line cannot pass.
+    github_code = github_plugin_zip_code(tag, version, skill_digest=claimed)
     return max(date_code, checksum_code, plugin_code, github_code)
 
 

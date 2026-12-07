@@ -253,6 +253,12 @@ RELEASE_URL = re.compile(
     r"(?P<tag>[^/\"\s]+)/cleanlanguage-(?P<version>[0-9][0-9.]*)\.zip(?:\.sha256)?"
 )
 ZIP_NAME = re.compile(r"cleanlanguage-(?P<version>[0-9][0-9.]*)\.zip")
+# The GitHub plugin zip (and its .sha256) and SHA256SUMS links, which the install page carries: RELEASE_URL never
+# matches them, so they are checked on their own. SHA256SUMS names no version, so its tag is held to the release.
+PLUGIN_RELEASE_URL = re.compile(
+    r"https://github\.com/jposluns/cleanlanguage/releases/download/"
+    r"(?P<tag>[^/\"\s]+)/(?:cleanlanguage-plugin-(?P<version>[0-9][0-9.]*)\.zip(?:\.sha256)?|(?P<sums>SHA256SUMS))"
+)
 # site/downloads/SHA256SUMS as tools/set-release-links.py writes it (check 9).
 SUMS_LINES = re.compile(r"([0-9a-f]{64})  cleanlanguage-([0-9]+\.[0-9]+\.[0-9]+)\.zip\n"
                         r"([0-9a-f]{64})  cleanlanguage-plugin-([0-9]+\.[0-9]+\.[0-9]+)\.zip\n")
@@ -479,6 +485,17 @@ def main() -> int:
                 )
             if tag != f"v{version}":
                 problems.append(f"{relative} uses tag {tag} for version {version}")
+        for hit in PLUGIN_RELEASE_URL.finditer(text):
+            tag = hit.group("tag")
+            if hit.group("sums") is not None:
+                if tag != f"v{expected}":
+                    problems.append(f"{relative} links SHA256SUMS at tag {tag}, but SKILL.md says {expected}")
+                continue
+            version = hit.group("version")
+            if version != expected:
+                problems.append(f"{relative} links the plugin zip at version {version}, but SKILL.md says {expected}")
+            if tag != f"v{version}":
+                problems.append(f"{relative} uses tag {tag} for plugin zip version {version}")
         # A file name written out bare, outside a release URL, goes stale on a
         # release exactly as a link does. A name inside a URL is judged above.
         for name in ZIP_NAME.finditer(text):

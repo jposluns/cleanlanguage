@@ -909,6 +909,32 @@ class VersionParseTest(unittest.TestCase):
         self.assertIn("site/install.html links at version 1.0.13", out)
         self.assertNotIn("names the file", out)
 
+    def test_plugin_zip_and_sums_links_are_held_to_the_release(self):
+        # The install page's GitHub plugin zip and SHA256SUMS links: RELEASE_URL never matches them, so each is
+        # checked on its own; pointed at the current release they pass, and pointed at an older one each fails.
+        base = "https://github.com/jposluns/cleanlanguage/releases/download/"
+
+        def page(plugin_tag, plugin_version, sums_tag):
+            return (f'<a href="{self._valid_url("1.0.14")}">dl</a>\n'
+                    f'<a href="{base}{plugin_tag}/cleanlanguage-plugin-{plugin_version}.zip">plugin</a>\n'
+                    f'<a href="{base}{sums_tag}/SHA256SUMS">sums</a>\n')
+
+        self._write_consistent_site(page("v1.0.14", "1.0.14", "v1.0.14"))
+        code, out = self._run_gate()
+        self.assertEqual(code, 0, out)
+        for args, expected in (
+            (("v1.0.13", "1.0.13", "v1.0.14"),
+             "site/install.html links the plugin zip at version 1.0.13, but SKILL.md says 1.0.14"),
+            (("v1.0.13", "1.0.14", "v1.0.14"), "site/install.html uses tag v1.0.13 for plugin zip version 1.0.14"),
+            (("v1.0.14", "1.0.14", "v1.0.13"),
+             "site/install.html links SHA256SUMS at tag v1.0.13, but SKILL.md says 1.0.14"),
+        ):
+            with self.subTest(args):
+                self._write_consistent_site(page(*args))
+                code, out = self._run_gate()
+                self.assertEqual(code, 1, out)
+                self.assertIn(expected, out)
+
 
 def exclude_draft_home(root: Path) -> None:
     """Exclude the draft's home page from the sitemap under ``root``, as the draft branch does: tools/build-site.py

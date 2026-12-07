@@ -5033,30 +5033,98 @@ class ConditionalPassTest(unittest.TestCase):
         with mock.patch.object(gate, "FIRST_PLUGIN_RELEASE", CURRENT):
             return self.main_reports()
 
+    def github_zip_assets(self, zip_bytes=PLUGIN_BYTES, manifest_digest=PLUGIN_SUM, sums=None):
+        """The 3 GitHub plugin assets of release CURRENT: the zip, its .sha256 and SHA256SUMS."""
+        zip_name = f"cleanlanguage-plugin-{CURRENT}.zip"
+        return {zip_name: zip_bytes,
+                f"{zip_name}.sha256": f"{manifest_digest}  {zip_name}\n".encode("ascii"),
+                "SHA256SUMS": plugin_sums(CURRENT) if sums is None else sums}
+
     def test_published_state_downloads_the_github_plugin_zip_and_checks_it_against_sha256sums(self):
         zip_name = f"cleanlanguage-plugin-{CURRENT}.zip"
-        code, out, err = self.github_zip_case({zip_name: PLUGIN_BYTES, "SHA256SUMS": plugin_sums(CURRENT)})
+        code, out, err = self.github_zip_case(self.github_zip_assets())
         self.assertEqual(code, 0, (out, err))
-        self.assertIn([zip_name, "SHA256SUMS"], self.plugin_calls())
-        self.assertIn(f"The GitHub plugin zip {zip_name} of release v{CURRENT} matches its line in the published "
-                      f"SHA256SUMS.\n", out)
+        self.assertIn([zip_name, f"{zip_name}.sha256", "SHA256SUMS"], self.plugin_calls())
+        self.assertIn(f"The GitHub plugin zip {zip_name} of release v{CURRENT} matches its published "
+                      f"{zip_name}.sha256 and its line in the published SHA256SUMS.\n", out)
 
     def test_a_github_plugin_zip_that_does_not_hash_to_sha256sums_exits_2(self):
         zip_name = f"cleanlanguage-plugin-{CURRENT}.zip"
-        code, out, err = self.github_zip_case({zip_name: b"other bytes", "SHA256SUMS": plugin_sums(CURRENT)})
+        code, out, err = self.github_zip_case(self.github_zip_assets(zip_bytes=b"other bytes"))
         self.assertEqual(code, 2, (out, err))
         other = hashlib.sha256(b"other bytes").hexdigest()
         self.assertIn(f"{self.CV}the GitHub plugin zip {zip_name} of v{CURRENT} hashes to {other}, but the published "
                       f"SHA256SUMS gives {PLUGIN_SUM}; the release is malformed\n", err)
 
-    def test_a_missing_github_plugin_zip_or_sums_exits_2(self):
+    def test_a_github_plugin_sha256_that_disagrees_with_the_zip_exits_2(self):
+        # The zip matches SHA256SUMS, but its published .sha256 gives another digest: the gate reads the .sha256 too.
         zip_name = f"cleanlanguage-plugin-{CURRENT}.zip"
-        for assets in ({"SHA256SUMS": plugin_sums(CURRENT)}, {zip_name: PLUGIN_BYTES}):
-            with self.subTest(sorted(assets)):
+        code, out, err = self.github_zip_case(self.github_zip_assets(manifest_digest=OTHER_SUM))
+        self.assertEqual(code, 2, (out, err))
+        self.assertIn(f"{self.CV}the GitHub plugin zip {zip_name} of v{CURRENT} hashes to {PLUGIN_SUM}, but the "
+                      f"published {zip_name}.sha256 gives {OTHER_SUM}; the release is malformed\n", err)
+        self.assertNotIn("matches its published", out)
+
+    def test_a_malformed_github_plugin_sha256_exits_2(self):
+        zip_name = f"cleanlanguage-plugin-{CURRENT}.zip"
+        assets = self.github_zip_assets()
+        assets[f"{zip_name}.sha256"] = f"{PLUGIN_SUM}  {zip_name}".encode("ascii")
+        code, out, err = self.github_zip_case(assets)
+        self.assertEqual(code, 2, (out, err))
+        self.assertIn(f"{self.CV}the published {zip_name}.sha256 of v{CURRENT} is not '<digest>  {zip_name}' and "
+                      f"1 LF\n", err)
+
+    def test_a_github_sha256sums_skill_line_that_disagrees_with_the_verified_skill_digest_exits_2(self):
+        # The plugin side matches, but the skill line of the published SHA256SUMS is not the skill digest verified
+        # from the published skill zip and its manifest.
+        code, out, err = self.github_zip_case(self.github_zip_assets(sums=plugin_sums(CURRENT, skill_sum=OTHER_SUM)))
+        self.assertEqual(code, 2, (out, err))
+        self.assertIn(f"{self.CV}the skill line of the published SHA256SUMS of v{CURRENT} gives {OTHER_SUM}, but the "
+                      f"verified skill zip digest is {ZIP_SUM}; the release is malformed\n", err)
+        self.assertNotIn("matches its published", out)
+
+    def test_a_malformed_github_sha256sums_exits_2(self):
+        code, out, err = self.github_zip_case(self.github_zip_assets(sums=two_version_sums(CURRENT, AHEAD)))
+        self.assertEqual(code, 2, (out, err))
+        self.assertIn(f"{self.CV}the published SHA256SUMS of v{CURRENT} is not 2 lines in sha256sum form naming the "
+                      f"zips of {CURRENT}\n", err)
+
+    def test_a_failed_github_plugin_download_exits_2(self):
+        zip_name = f"cleanlanguage-plugin-{CURRENT}.zip"
+
+        def refused(*args, check=True):
+            if zip_name in args:
+                raise subprocess.CalledProcessError(1, ["gh", *args], "", "HTTP 502")
+            return self.fake_download(*args, check=check)
+
+        self.published_state_page()
+        gate.gh = refused
+        with mock.patch.object(gate, "FIRST_PLUGIN_RELEASE", CURRENT):
+            code, out, err = self.main_reports()
+        self.assertEqual(code, 2, (out, err))
+        self.assertIn(f"{self.CV}could not download the GitHub plugin zip {zip_name} / {zip_name}.sha256 / SHA256SUMS "
+                      f"from v{CURRENT}: HTTP 502\n", err)
+
+    def test_an_unparsable_version_fails_closed_in_the_github_plugin_zip_check(self):
+        # version_key gives None for a version that is not X.Y.Z: nothing can be checked, so the check exits 2 and
+        # downloads nothing, never 0.
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            code = gate.github_plugin_zip_code("v1.0", "1.0", skill_digest=ZIP_SUM)
+        self.assertEqual(code, 2)
+        self.assertIn(f"{self.CV}the version '1.0' is not X.Y.Z, so the GitHub plugin zip of v1.0 cannot be "
+                      f"checked\n", err.getvalue())
+        self.assertEqual(self.plugin_calls(), [])
+
+    def test_a_missing_github_plugin_zip_sha256_or_sums_exits_2(self):
+        zip_name = f"cleanlanguage-plugin-{CURRENT}.zip"
+        for missing in (zip_name, f"{zip_name}.sha256", "SHA256SUMS"):
+            assets = self.github_zip_assets()
+            del assets[missing]
+            with self.subTest(missing):
                 code, out, err = self.github_zip_case(assets)
                 self.assertEqual(code, 2, (out, err))
-                self.assertIn(f"{self.CV}release v{CURRENT} is missing the GitHub plugin zip {zip_name} or "
-                              f"SHA256SUMS\n", err)
+                self.assertIn(f"{self.CV}release v{CURRENT} is missing the GitHub plugin zip {zip_name}, "
+                              f"{zip_name}.sha256 or SHA256SUMS\n", err)
 
     def test_a_github_plugin_zip_that_is_a_symbolic_link_is_never_followed(self):
         zip_name = f"cleanlanguage-plugin-{CURRENT}.zip"
