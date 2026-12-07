@@ -751,5 +751,53 @@ class SiblingLoadTest(unittest.TestCase):
                 self.assertIn(f"generate-sitemap: tools/sitemap_engine.py {words}", result.stderr)
 
 
+class PreviewRefusalTest(unittest.TestCase):
+    """tools/generate-sitemap.py, copied with its siblings into a tree whose
+    site-src/site.json sets "preview": true, exits 1 in verify and in --write
+    mode, names the preview, and leaves the tree's sitemap.xml unwritten; a
+    "preview" that is not true or false exits 3; "preview": false and an absent
+    site.json both pass the refusal and reach the engine."""
+
+    def run_tool(self, site: object, *args: str) -> tuple[subprocess.CompletedProcess, Path]:
+        scratch = Path(self.scratch_dir())
+        tools = scratch / "tools"
+        tools.mkdir()
+        for file in ("generate-sitemap.py", "web_metadata.py", "sitemap_engine.py"):
+            shutil.copyfile(TOOLS_DIR / file, tools / file)
+        if site is not None:
+            (scratch / "site-src").mkdir()
+            (scratch / "site-src" / "site.json").write_text(site, encoding="utf-8")
+        result = subprocess.run([sys.executable, "-I", str(tools / "generate-sitemap.py"), *args],
+                                capture_output=True, text=True)
+        return result, scratch
+
+    def scratch_dir(self) -> str:
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        return holder.name
+
+    def test_preview_true_is_refused_in_both_modes(self):
+        for args in ((), ("--write",)):
+            with self.subTest(args=args):
+                result, scratch = self.run_tool('{"preview": true}\n', *args)
+                self.assertEqual(result.returncode, 1, result.stderr[-300:])
+                self.assertIn('sets "preview": true', result.stderr)
+                self.assertFalse((scratch / "site" / "sitemap.xml").exists())
+
+    def test_non_boolean_preview_is_refused(self):
+        for value in ('"true"', "1", "null", "[]"):
+            with self.subTest(value=value):
+                result, _ = self.run_tool('{"preview": %s}\n' % value)
+                self.assertEqual(result.returncode, 3, result.stderr[-300:])
+                self.assertIn("is not true or false", result.stderr)
+
+    def test_preview_false_or_absent_reaches_the_engine(self):
+        for site in ('{"preview": false}\n', "{}\n", None):
+            with self.subTest(site=site):
+                result, _ = self.run_tool(site)
+                self.assertNotIn("preview", result.stderr)
+                self.assertNotEqual(result.returncode, 1, result.stderr[-300:])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

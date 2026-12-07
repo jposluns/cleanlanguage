@@ -3111,34 +3111,89 @@ def existing_files(directory: Path) -> list[str]:
     return sorted(found)
 
 
-ROBOTS_META = re.compile(r'<meta\s+name="robots"', re.I)
+# The URL patterns of site/_headers that the main guard reads as covering every path: /*, /:splat and a host URL
+# ending in /* or /:splat.
+ALL_PATHS_PATTERN = re.compile(r"(?:https://[^/\s]+)?/(?:\*|:splat)")
+# A header line that sets X-Robots-Tag: the name in any letter case, with any blanks before the colon.
+X_ROBOTS_TAG_LINE = re.compile(r"x-robots-tag[ \t]*:", re.I)
+
+
+class RobotsMetaScan(HTMLParser):
+    """The robots metas of a committed page as the main guard reads them: a ``meta`` start tag (or self-closing tag)
+    whose ``name`` attribute, in any letter case, with any quoting and in any attribute order, is ``robots`` or ends in
+    ``bot`` (a crawler-specific name such as ``googlebot``). Text inside a comment is not a tag, so it is not read."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.names: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag != "meta":
+            return
+        for key, value in attrs:
+            name = (value or "").strip().lower()
+            if key == "name" and (name == "robots" or name.endswith("bot")):
+                self.names.append(name)
+
+    handle_startendtag = handle_starttag
+
+
+def robots_meta_names(text: str) -> list[str]:
+    """The lower-cased ``name`` values of the robots metas in ``text`` (RobotsMetaScan)."""
+    scan = RobotsMetaScan()
+    scan.feed(text)
+    scan.close()
+    return scan.names
+
+
+def all_paths_robots_lines(text: str) -> list[int]:
+    """The line numbers of site/_headers lines that set X-Robots-Tag in a rule whose URL pattern covers every path
+    (ALL_PATHS_PATTERN). A first-column line that is not a comment starts a rule, its first blank-separated token
+    being the pattern; a comment line (``#`` after any blanks) neither starts nor ends a rule; a blank line ends it.
+    A detach (``! X-Robots-Tag``) is not a set, so it is not reported."""
+    found = []
+    pattern = None
+    for number, line in enumerate(text.split("\n"), 1):
+        content = line.strip()
+        if not content:
+            pattern = None
+        elif content.startswith("#"):
+            continue
+        elif not line[0].isspace():
+            pattern = content.split()[0]
+        elif pattern is not None and ALL_PATHS_PATTERN.fullmatch(pattern) and X_ROBOTS_TAG_LINE.match(content):
+            found.append(number)
+    return found
 
 
 def main_guard_problems(root: Path) -> list[str]:
-    """The main merge guard: what a pull request into main must not carry from the draft branch. A
-    ``"preview": true`` in site-src/site.json, any path under site/draft/, an ``X-Robots-Tag`` line in the ``/*``
-    block of site/_headers, or a robots meta on a committed page that site.json does not mark ``noindex``."""
+    """The main merge guard: what a pull request into main must not carry from the draft branch. A ``"preview"``
+    member of site-src/site.json that is true or not a boolean, any site/ entry named ``draft`` in any letter case, an
+    ``X-Robots-Tag`` line in a site/_headers rule that covers every path (all_paths_robots_lines), or a robots meta
+    (RobotsMetaScan) on a committed page that site.json does not mark ``noindex``."""
     config = read_json(root, SRC / "site.json")
     problems = []
-    if preview_on(config):
+    if "preview" in config and not isinstance(config["preview"], bool):
+        problems.append(f'site-src/site.json sets "preview" to {config["preview"]!r}, which is not true or false')
+    elif preview_on(config):
         problems.append('site-src/site.json sets "preview": true')
-    if os.path.lexists(root / "site" / "draft"):
-        problems.append("site/draft/ exists")
-    block = None
-    for line in read_text(root, Path("site/_headers")).split("\n"):
-        if line and not line[0].isspace():
-            block = line.strip()
-        elif block == "/*" and line.strip().lower().startswith("x-robots-tag:"):
-            problems.append("site/_headers carries an X-Robots-Tag line in its /* block")
+    site = root / "site"
+    for entry in sorted(os.listdir(site)) if site.is_dir() else []:
+        if entry.lower() == "draft":
+            problems.append(f"site/{entry}/ exists")
+    for number in all_paths_robots_lines(read_text(root, Path("site/_headers"))):
+        problems.append(f"site/_headers line {number} sets X-Robots-Tag in a rule that covers every path")
     noindex = {
         page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
         for page in config.get("pages", [])
         if page.get("noindex")
     }
-    for name in existing_files(root / "site"):
+    for name in existing_files(site):
         if name.endswith(".html") and name not in noindex:
-            if ROBOTS_META.search((root / "site" / name).read_text(encoding="utf-8")):
-                problems.append(f"site/{name} carries a robots meta, but site-src/site.json does not mark it noindex")
+            names = robots_meta_names((site / name).read_text(encoding="utf-8"))
+            if names:
+                problems.append(f"site/{name} carries a robots meta ({', '.join(names)}), but site-src/site.json "
+                                "does not mark it noindex")
     return problems
 
 

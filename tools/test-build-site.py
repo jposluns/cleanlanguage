@@ -2755,16 +2755,19 @@ def check_clean_build(failures: list[str]) -> int:
             failures.append(f"clean build: exit {result.returncode}: {result.stderr.strip()}")
             return 1
         pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html"))
-        if len(pages) != 18:
-            failures.append(f"clean build: {len(pages)} pages, expected 18: {pages}")
         config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
+        # The head rows follow the committed "preview" value, read here and never set: absent (main, and after
+        # promotion), today's rows; true (the draft branch), the preview rows on every page. The page set, the
+        # noindex list, the draft output and the sitemap exclusion are today's only while preview is not set: the
+        # plan's V2 adds the draft index page (noindex, at draft/) and its sitemap exclusion beside "preview": true,
+        # and promotion removes them, so those 4 rows are pinned on the flag-off tree only.
+        preview = config.get("preview") is True
+        if not preview and len(pages) != 18:
+            failures.append(f"clean build: {len(pages)} pages, expected 18: {pages}")
         noindex = {p["path"] if p["path"].endswith(".html") else p["path"] + "index.html"
                    for p in config["pages"] if p.get("noindex")}
-        if noindex != {"404.html"}:
+        if not preview and noindex != {"404.html"}:
             failures.append(f"clean build: the noindex pages are {sorted(noindex)}, expected only 404.html")
-        # The head rows follow the committed "preview" value, read here and never set: absent (main, and after
-        # promotion), today's rows; true (the draft branch), the preview rows on every page.
-        preview = config.get("preview") is True
         # Every generated output equals its committed file, the comparison --check makes.
         for name in sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()):
             committed = REPO_ROOT / "site" / name
@@ -2800,10 +2803,10 @@ def check_clean_build(failures: list[str]) -> int:
             if stamp not in (out / page).read_text(encoding="utf-8"):
                 failures.append(f"clean build: {page} lacks its site.json modified date {stamp!r}")
         # Template 1.11.0: a draft is reviewed on the draft branch's own deployment, so the live build has no /draft/.
-        if (out / "draft").exists():
+        if not preview and (out / "draft").exists():
             failures.append("clean build: the / build wrote draft/, which the live site no longer carries")
         sitemap_config = json.loads((root / "tools/sitemap-config.json").read_text(encoding="utf-8"))
-        if "draft/index.html" in sitemap_config["exclude"]:
+        if not preview and "draft/index.html" in sitemap_config["exclude"]:
             failures.append("clean build: the sitemap config still excludes the removed draft holding page")
         checklist = (out / "checklist/index.html").read_text(encoding="utf-8")
         rail_labels = re.findall(r'<li><a href="#[^"]+">([^<]*)</a></li>', checklist.split('<nav class="rail"', 1)[1].split("</nav>", 1)[0])
@@ -3940,6 +3943,8 @@ def check_promotion_build(failures: list[str]) -> int:
             failures.append(f"promotion build: --base / --promote did not write site/: {result.stderr.strip()[:200]}")
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
+        # The promotion state: neither "preview" nor "provisional", whatever the committed site.json sets.
+        set_config(root, drop=("preview", "provisional"))
         result = run(root)
         if result.returncode != 0:
             failures.append(f"promotion build: the configured base / did not write site/ without --promote: {result.stderr.strip()[:200]}")
@@ -4620,6 +4625,116 @@ def check_template_digest(failures: list[str]) -> int:
     return 1
 
 
+def guard_root(scratch: Path) -> Path:
+    """A copy of what the main guard reads: site-src/site.json and the whole committed site/."""
+    root = scratch / "repo"
+    (root / "site-src").mkdir(parents=True)
+    shutil.copyfile(REPO_ROOT / "site-src/site.json", root / "site-src/site.json")
+    shutil.copytree(REPO_ROOT / "site", root / "site", symlinks=True)
+    return root
+
+
+def guard_headers(root: Path, rule: str) -> None:
+    """Append ``rule`` (a blank line, then its lines) to the copy's site/_headers."""
+    path = root / "site/_headers"
+    path.write_text(path.read_text(encoding="utf-8").rstrip("\n") + "\n\n" + rule + "\n", encoding="utf-8")
+
+
+def guard_home(root: Path, tag: str) -> None:
+    """Put ``tag`` into the copy's site/index.html, just after <head>."""
+    edit(root, "site/index.html", "<head>", "<head>" + tag)
+
+
+# Each rejection branch of the main guard (tools/build-site.py main_guard_problems): a name, the change to the copy,
+# and a phrase of the problem line it must print.
+GUARD_REFUSALS = (
+    ("preview true", lambda root: set_config(root, preview=True), 'sets "preview": true'),
+    ('preview "true"', lambda root: set_config(root, preview="true"), "which is not true or false"),
+    ("preview 1", lambda root: set_config(root, preview=1), "which is not true or false"),
+    ("preview null", lambda root: set_config(root, preview=None), "which is not true or false"),
+    ("site/draft/", lambda root: (root / "site/draft").mkdir(), "site/draft/ exists"),
+    ("site/Draft/", lambda root: (root / "site/Draft").mkdir(), "site/Draft/ exists"),
+    ("X-Robots-Tag in /*", lambda root: guard_headers(root, "/*\n  X-Robots-Tag: noindex"), "sets X-Robots-Tag"),
+    ("X-Robots-Tag after a comment line in /*",
+     lambda root: guard_headers(root, "/*\n# held out of indexes\n  X-Robots-Tag: noindex"), "sets X-Robots-Tag"),
+    ("X-Robots-Tag with a blank before the colon",
+     lambda root: guard_headers(root, "/*\n  X-Robots-Tag : noindex"), "sets X-Robots-Tag"),
+    ("x-robots-tag in lower case", lambda root: guard_headers(root, "/*\n  x-robots-tag: noindex"), "sets X-Robots-Tag"),
+    ("X-Robots-Tag in /:splat", lambda root: guard_headers(root, "/:splat\n  X-Robots-Tag: noindex"), "sets X-Robots-Tag"),
+    ("X-Robots-Tag in a host /* rule",
+     lambda root: guard_headers(root, "https://cleanlanguage.ai/*\n  X-Robots-Tag: noindex"), "sets X-Robots-Tag"),
+    ("X-Robots-Tag in a /* rule with a trailing comment",
+     lambda root: guard_headers(root, "/*  # every path\n  X-Robots-Tag: noindex"), "sets X-Robots-Tag"),
+    ("the generated robots meta", lambda root: guard_home(root, '<meta name="robots" content="noindex, nofollow">'),
+     "carries a robots meta"),
+    ("a robots meta with content first", lambda root: guard_home(root, '<meta content="noindex" name="robots">'),
+     "carries a robots meta"),
+    ("a single-quoted robots meta", lambda root: guard_home(root, "<meta name='robots' content='noindex'>"),
+     "carries a robots meta"),
+    ("an unquoted robots meta", lambda root: guard_home(root, "<meta name=robots content=noindex>"),
+     "carries a robots meta"),
+    ("a robots meta in upper case with blanks around =",
+     lambda root: guard_home(root, '<META NAME = "ROBOTS" CONTENT="noindex" />'), "carries a robots meta"),
+    ("a googlebot meta", lambda root: guard_home(root, '<meta name="googlebot" content="noindex">'),
+     "carries a robots meta"),
+)
+
+# Changes the main guard must let through: each leaves the copy as main may carry it.
+GUARD_PASSES = (
+    ("the committed tree", lambda root: None),
+    ("preview false", lambda root: set_config(root, preview=False)),
+    ("a robots meta inside a comment", lambda root: guard_home(root, '<!-- <meta name="robots" content="noindex"> -->')),
+    ("X-Robots-Tag on one file's rule", lambda root: guard_headers(root, "/robots.txt\n  X-Robots-Tag: noindex")),
+    ("a detach of X-Robots-Tag in /*", lambda root: guard_headers(root, "/*\n  ! X-Robots-Tag")),
+)
+
+
+def check_main_guard(failures: list[str]) -> int:
+    """The main merge guard, --main-guard, on copies of the committed site.json and site/: each GUARD_REFUSALS change
+    exits 1 printing its problem (new behaviour), each GUARD_PASSES change exits 0, --main-guard with another option
+    exits 1, and a copy without site/_headers exits 3, as the guard fails closed."""
+    ran = 0
+    for name, change, phrase in GUARD_REFUSALS + tuple((n, c, None) for n, c in GUARD_PASSES):
+        ran += 1
+        with tempfile.TemporaryDirectory() as scratch:
+            root = guard_root(Path(scratch))
+            change(root)
+            result = run(root, "--main-guard")
+            expected = 0 if phrase is None else 1
+            if result.returncode != expected or (phrase is not None and phrase not in result.stdout):
+                failures.append(f"main guard, {name}: exit {result.returncode}, expected {expected}"
+                                f"{'' if phrase is None else f' printing {phrase!r}'} ({result.stdout.strip()[:300]} "
+                                f"{result.stderr.strip()[:200]})")
+    with tempfile.TemporaryDirectory() as scratch:
+        root = guard_root(Path(scratch))
+        result = run(root, "--main-guard", "--check")
+        if result.returncode != 1 or "takes no other option" not in result.stderr:
+            failures.append(f"main guard, with --check: exit {result.returncode}, expected 1 ({result.stderr.strip()[:200]})")
+        (root / "site/_headers").unlink()
+        result = run(root, "--main-guard")
+        if result.returncode != 3:
+            failures.append(f"main guard, no site/_headers: exit {result.returncode}, expected 3 ({result.stderr.strip()[:200]})")
+    return ran + 2
+
+
+def check_guard_workflow(failures: list[str]) -> int:
+    """.github/workflows/draft-guard.yml runs the main guard on every pull_request activity that can bring a change
+    to main: opened, edited (a retarget onto main), reopened and synchronize, into main, in a job named Draft guard
+    (the name branch protection must require), and runs exactly python3 -I tools/build-site.py --main-guard."""
+    text = (REPO_ROOT / ".github/workflows/draft-guard.yml").read_text(encoding="utf-8")
+    trigger = re.search(r"^on:\n  pull_request:\n    types: \[([^\]\n]*)\]\n    branches:\n      - main\n\n", text, re.M)
+    if trigger is None or set(trigger.group(1).replace(" ", "").split(",")) != {"opened", "edited", "reopened",
+                                                                                   "synchronize"}:
+        failures.append("guard workflow: the trigger is not pull_request into main with types opened, edited, "
+                        "reopened and synchronize")
+    if not re.search(r"^  guard:\n    name: Draft guard\n", text, re.M):
+        failures.append("guard workflow: the guard job is not named Draft guard")
+    if text.count("run: python3 -I tools/build-site.py --main-guard\n") != 1 or re.search(r"^\s*(if|continue-on-error):",
+                                                                                           text, re.M):
+        failures.append("guard workflow: the step does not run the main guard exactly once, unconditionally")
+    return 3
+
+
 def main() -> int:
     failures: list[str] = []
     ran = 0
@@ -4688,6 +4803,8 @@ def main() -> int:
     ran += check_promotion_rows(failures)
     ran += check_provisional_refusal(failures)
     ran += check_template_digest(failures)
+    ran += check_main_guard(failures)
+    ran += check_guard_workflow(failures)
     if failures:
         print("test-build-site: failures:")
         for failure in failures:

@@ -88,8 +88,9 @@ def preview_set(path: Path = SITE_CONFIG) -> bool:
     """True when site-src/site.json sets "preview": true (the draft branch). The
     committed sitemap.xml then stays byte-identical to main's and is regenerated
     at promotion, so this tool refuses to run. An absent site.json sets no
-    preview; an unreadable or malformed one means that the check could not run
-    (exit 3)."""
+    preview; an unreadable or malformed one, or a "preview" member that is not
+    true or false, means that the check could not run (exit 3), as
+    tools/build-site.py refuses the same value."""
     try:
         config = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -98,6 +99,8 @@ def preview_set(path: Path = SITE_CONFIG) -> bool:
         _refuse(f"site-src/site.json could not be read: {error}")
     if not isinstance(config, dict):
         _refuse("site-src/site.json is not a JSON object")
+    if "preview" in config and not isinstance(config["preview"], bool):
+        _refuse(f"site-src/site.json preview {config['preview']!r} is not true or false")
     return config.get("preview") is True
 
 

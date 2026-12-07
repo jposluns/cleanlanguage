@@ -9,10 +9,12 @@ name: Draft guard
 # runs the check; see its main_guard_problems() for scope.
 #
 # A direct push bypasses Actions, so branch protection on main must require
-# this check.
+# this check (the job named Draft guard). The trigger lists edited beside the
+# default activities, so retargeting a pull request onto main runs the guard.
 
 on:
   pull_request:
+    types: [opened, edited, reopened, synchronize]
     branches:
       - main
 
@@ -21,6 +23,7 @@ permissions:
 
 jobs:
   guard:
+    name: Draft guard
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
