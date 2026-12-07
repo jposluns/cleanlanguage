@@ -3122,24 +3122,36 @@ def existing_files(directory: Path) -> list[str]:
 ALL_PATHS_PATTERN = re.compile(r"(?:https?://[^/\s]+)?/(?:\*|:splat)", re.I)
 # A header line that sets X-Robots-Tag: the name in any letter case, with any blanks before the colon.
 X_ROBOTS_TAG_LINE = re.compile(r"x-robots-tag[ \t]*:", re.I)
-# A meta name the main guard reads as a robots meta: robots, or a crawler token ending in bot (googlebot, bingbot),
-# alone or with a hyphenated suffix (googlebot-news, googlebot-image).
-ROBOTS_META_NAME = re.compile(r"robots|[a-z0-9]*bot(?:-[a-z0-9-]+)?")
+# A meta name the main guard reads as a robots meta: robots, a crawler token ending in bot or spider (googlebot,
+# bingbot, baiduspider), alone or with a hyphenated suffix (googlebot-news, googlebot-image), and the crawler tokens
+# that end in neither (yandex and names that start with it, such as yandeximages, and slurp).
+ROBOTS_META_NAME = re.compile(r"robots|[a-z0-9]*(?:bot|spider)(?:-[a-z0-9-]+)?|yandex[a-z0-9-]*|slurp")
+# The elements that start foreign content (SVG and MathML). Inside them a template start tag makes a foreign element
+# that an HTML parser honours a self-closing slash on and does not make inert.
+FOREIGN_ROOTS = {"svg", "math"}
 
 
 class RobotsMetaScan(HTMLParser):
     """The robots metas of a committed page as the main guard reads them: an active ``meta`` start tag (or
     self-closing tag) whose ``name`` attribute, in any letter case, with any quoting and in any attribute order, is a
     ROBOTS_META_NAME. Text inside a comment is not a tag, and a ``meta`` inside an inert ``template`` (until its end
-    tag, as tools/web_metadata.py reads active metadata) is not active, so neither is read."""
+    tag, as tools/web_metadata.py reads active metadata) is not active, so neither is read. A ``template`` start tag
+    with a self-closing slash still opens an inert template, as an HTML parser ignores that slash; inside ``svg`` or
+    ``math`` (foreign content, until the end tag of the element that opened it) a ``template`` start tag opens
+    nothing inert, so a ``<svg><template/></svg>`` does not hide the metas after it. Any ``template`` end tag closes
+    one open inert template, the reading that fails closed."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.names: list[str] = []
         self.templates = 0
+        self.foreign: list[str] = []
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag == "template":
+    def _start(self, tag: str, attrs: list[tuple[str, str | None]], closed: bool) -> None:
+        if tag in FOREIGN_ROOTS and not self.templates and not closed:
+            self.foreign.append(tag)
+            return
+        if tag == "template" and not self.foreign:
             self.templates += 1
             return
         if tag != "meta" or self.templates:
@@ -3149,10 +3161,17 @@ class RobotsMetaScan(HTMLParser):
             if key == "name" and ROBOTS_META_NAME.fullmatch(name):
                 self.names.append(name)
 
-    handle_startendtag = handle_starttag
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._start(tag, attrs, closed=False)
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._start(tag, attrs, closed=True)
 
     def handle_endtag(self, tag: str) -> None:
-        if tag == "template" and self.templates:
+        if tag in FOREIGN_ROOTS and tag in self.foreign:
+            while self.foreign.pop() != tag:
+                pass
+        elif tag == "template" and self.templates:
             self.templates -= 1
 
 

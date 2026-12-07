@@ -59,12 +59,21 @@ Actions jobs whose display names are Plugin manifests, Skill discovery, Agent Pl
 manifest, CI status tests and Draft guard, and the external Cloudflare Pages build. The
 first 4 Actions jobs also run on a pull request into any other branch; Draft guard, the main
 merge guard of .github/workflows/draft-guard.yml, runs only on a pull request into main
-(opened, edited, reopened and synchronize) and on a push to main, so the head of a pull
-request into another branch never reads green through this tool, a safe failure. CLAUDE.md
-lists the Cloudflare build and the first 3 Actions jobs as the checks required on main. The
-tool insists on all 6, so CI status tests, the job that runs the workflow shape check below,
-and Draft guard also gate every reading through this tool, though GitHub does not require
-either for a merge. Each Actions job is
+(opened, edited, reopened and synchronize) and on a push to main. CLAUDE.md lists the
+Cloudflare build and the first 3 Actions jobs as the checks required on main. By default,
+and with --base main, the tool insists on all 6, so CI status tests, the job that runs the
+workflow shape check below, and Draft guard also gate the reading, though GitHub does not
+require either for a merge. With --base draft, for the head of a pull request into the draft
+branch, the tool insists on the other 5 and not on Draft guard, which never runs on such a
+pull request: the draft branch holds the very content that
+Draft guard refuses on main, so insisting on it would block every merge into draft. A Draft
+guard run that does appear on such a head still counts like any other run, so a failed one
+reads red. --base names the branch the caller says the commit is headed to; the tool does
+not read the base of a pull request, so the caller must pass the base that the pull request
+shows, and a commit headed to main read with --base draft is read without Draft guard. Any
+value other than main or draft is refused (exit 3). The head of a pull request into any
+other branch gets no Draft guard run, so read with the default it never reads green, a safe
+failure. Each Actions job is
 matched by its exact display name (case-sensitive and untrimmed) together with the
 github-actions app slug, so a run of the same name from another app, or an unnamed
 github-actions job such as the sitemap check, never satisfies one; the Cloudflare build is
@@ -79,7 +88,8 @@ is not compared. A passing reading missing any of the 6 means that check has not
 (a malformed branch, a head whose commit message carries a skip marker, a pull request head
 whose merge with main has conflicts, a commit older than the workflow that runs the check,
 such as a main commit from before CI status tests or Draft guard ran on every push, the head
-of a pull request into a branch other than main, which gets no Draft guard run, or the
+of a pull request into a branch other than main read with --base main, which gets no Draft
+guard run, or the
 external check still building); such a reading is downgraded from pass to pending, never to
 a red, and the message naming the missing check says that it runs on every pull request and
 push, which is untrue of such a head with a skip marker or with conflicts, of such an older
@@ -158,7 +168,7 @@ such as GH_CONFIG_DIR and GH_TOKEN, reaches gh unchanged; like the rest of the
 caller environment it is trusted: PATH chooses python3 and gh, BASH_ENV runs
 code before ci-status.sh, and an exported function such as python3 replaces what
 ci-status.sh runs, so a planted ci-status.py can run and exit 0. --timeout,
---interval and --repo may each be given once; a second use is refused (exit 3).
+--interval, --repo and --base may each be given once; a second use is refused (exit 3).
 
 Output is part of the result. A standard output or standard error that is
 closed at start or not open for writing (bash, started with a standard stream
@@ -173,6 +183,8 @@ Usage:
   ci-status.py <sha> --wait              Poll until the checks settle.
   ci-status.py <sha> --wait --timeout 600 --interval 20
   ci-status.py <sha> --repo owner/name   Override the inferred repository.
+  ci-status.py <sha> --base draft        Read the head of a pull request into draft,
+                                         without insisting on Draft guard.
   ci-status.py [options] -- <sha>        A single -- ends option parsing.
 
 Exit codes:
@@ -240,8 +252,9 @@ def parse_args(argv):
     wait = False
     timeout = 900
     interval = 15
+    base = "main"
     options_ended = False
-    given = set()  # --timeout, --interval and --repo seen so far
+    given = set()  # --timeout, --interval, --repo and --base seen so far
     it = iter(argv)
     for arg in it:
         if options_ended or not arg.startswith("-"):
@@ -254,7 +267,7 @@ def parse_args(argv):
             options_ended = True
         elif arg == "--wait":
             wait = True
-        elif arg in ("--timeout", "--interval", "--repo"):
+        elif arg in ("--timeout", "--interval", "--repo", "--base"):
             # A repeated option would silently replace the earlier value.
             if arg in given:
                 die(f"more than one {arg} given")
@@ -263,15 +276,20 @@ def parse_args(argv):
                 timeout = _whole("--timeout", next(it, ""))
             elif arg == "--interval":
                 interval = _whole("--interval", next(it, ""))
+            elif arg == "--base":
+                base = next(it, "")
+                if base not in BASES:
+                    die(f"--base {ascii(base)} is not main or draft")
             else:
                 repo = _repo_name(next(it, ""), "--repo")
         else:
             die(f"unknown option {arg}")
     if sha is None:
-        die("usage: ci-status.py [--wait] [--timeout N] [--interval N] [--repo owner/name] [--] <sha>")
+        die("usage: ci-status.py [--wait] [--timeout N] [--interval N] [--repo owner/name] "
+            "[--base main|draft] [--] <sha>")
     if interval <= 0:
         die("--interval must be above zero")
-    return _commit_name(sha), repo, wait, timeout, interval
+    return _commit_name(sha), repo, wait, timeout, interval, base
 
 
 def _commit_name(value: str) -> str:
@@ -586,8 +604,12 @@ def verdict_of(checks) -> str:
 # tests, the job that runs the workflow shape check, and on Draft guard, the main
 # merge guard of .github/workflows/draft-guard.yml, which runs on every pull request
 # into main (opened, edited, reopened and synchronize) and on every push to main.
-# Draft guard runs on no pull request into another branch, so through this tool the
-# head of such a pull request never reads green, a safe failure. Any conclusion of
+# Draft guard runs on no pull request into another branch. The draft branch holds
+# the content Draft guard refuses on main, so for the head of a pull request into
+# draft (--base draft) the tool insists on every check here except Draft guard (BASE_EXEMPT);
+# the base is the caller's statement and is not read from GitHub. Read with the
+# default, --base main, the head of a pull request into another branch never reads
+# green, a safe failure. Any conclusion of
 # an Actions job other than
 # success reads as a failure (verdict_of). A passing reading missing any of them
 # means that check has not registered yet (or the head carries a skip marker, the
@@ -636,12 +658,21 @@ REQUIRED_CHECKS = REQUIRED_ACTIONS_JOBS + (
 )
 
 
+# The branches --base accepts, and for each the required checks it does not insist
+# on. Draft guard runs only for main, and the draft branch holds the content it
+# refuses, so a commit headed to draft is read without it.
+BASE_EXEMPT = {"main": frozenset(), "draft": frozenset({"Draft guard"})}
+BASES = tuple(BASE_EXEMPT)
+
+
 def _required_actions_job(c) -> bool:
     return any(matches(c) for _, matches in REQUIRED_ACTIONS_JOBS)
 
 
-def missing_required(checks) -> list:
-    return [label for label, matches in REQUIRED_CHECKS if not any(matches(c) for c in checks)]
+def missing_required(checks, base: str = "main") -> list:
+    exempt = BASE_EXEMPT[base]
+    return [label for label, matches in REQUIRED_CHECKS
+            if label not in exempt and not any(matches(c) for c in checks)]
 
 
 def snapshot(checks) -> str:
@@ -658,7 +689,7 @@ def report(checks, stream=sys.stdout) -> None:
 
 
 def main() -> int:
-    full_sha, repo, wait, timeout, interval = parse_args(sys.argv[1:])
+    full_sha, repo, wait, timeout, interval, base = parse_args(sys.argv[1:])
     # Create the deadline before the preflight call, gh repo view, so that the
     # wait window bounds that call too.
     deadline = time.time() + timeout
@@ -731,7 +762,7 @@ def main() -> int:
         last_checks = checks
         last_read_ok = True
         verdict = verdict_of(checks)
-        missing = missing_required(checks)
+        missing = missing_required(checks, base)
         if verdict == "pass" and missing:
             verdict = "pending"
             sys.stderr.write(

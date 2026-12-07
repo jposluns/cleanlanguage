@@ -4692,7 +4692,8 @@ def model_draft_tree(root: Path) -> None:
             shutil.copyfile(site / template["path"], site / "draft/index.html")
         else:
             (site / "draft/index.html").write_text("<!doctype html>\n<html><head></head></html>\n", encoding="utf-8")
-        edit(root, "site/_headers", "/*\n", "/*\n  X-Robots-Tag: noindex\n")
+        if "/*\n  X-Robots-Tag: noindex\n" not in (site / "_headers").read_text(encoding="utf-8"):
+            edit(root, "site/_headers", "/*\n", "/*\n  X-Robots-Tag: noindex\n")
         for page in site.rglob("*.html"):
             text = page.read_text(encoding="utf-8")
             if PREVIEW_ROBOTS not in text:
@@ -4723,11 +4724,17 @@ def main_state(root: Path) -> None:
     for entry in os.listdir(site):
         if entry.lower() == "draft":
             shutil.rmtree(site / entry)
+    # A first-column line that is neither blank nor a comment starts a rule, its first token the pattern; a comment
+    # line, before the pattern or inside the rule, neither starts nor ends one.
     headers = site / "_headers"
-    blocks = headers.read_text(encoding="utf-8").split("\n\n")
-    headers.write_text("\n\n".join(
-        "\n".join(line for line in block.split("\n") if not re.match(r"\s+x-robots-tag\s*:", line, re.I))
-        if block.split("\n", 1)[0].split()[0:1] == ["/*"] else block for block in blocks), encoding="utf-8")
+    kept, pattern = [], None
+    for line in headers.read_text(encoding="utf-8").split("\n"):
+        content = line.strip()
+        if content and not content.startswith("#") and not line[0].isspace():
+            pattern = content.split()[0]
+        if not (pattern == "/*" and re.match(r"\s+x-robots-tag\s*:", line, re.I)):
+            kept.append(line)
+    headers.write_text("\n".join(kept), encoding="utf-8")
     noindex = {page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
                for page in config["pages"] if page.get("noindex")}
     for page in site.rglob("*.html"):
@@ -4804,6 +4811,16 @@ GUARD_REFUSALS = (
     ("a robots meta after a closed template",
      lambda root: guard_home(root, '<template></template><meta name="robots" content="noindex">'),
      "carries a robots meta"),
+    ("a yandex meta", lambda root: guard_home(root, '<meta name="yandex" content="noindex">'), "carries a robots meta"),
+    ("a baiduspider meta", lambda root: guard_home(root, '<meta name="baiduspider" content="noindex">'),
+     "carries a robots meta"),
+    ("a slurp meta", lambda root: guard_home(root, '<meta name="slurp" content="noindex">'), "carries a robots meta"),
+    ("a robots meta after a self-closing template in svg",
+     lambda root: guard_home(root, '<svg><template/></svg><meta name="robots" content="noindex">'),
+     "carries a robots meta"),
+    ("a robots meta after a self-closing template in math",
+     lambda root: guard_home(root, '<math><template /></math><meta name="robots" content="noindex">'),
+     "carries a robots meta"),
 )
 
 # Changes the main guard must let through: each leaves the copy as main may carry it.
@@ -4815,6 +4832,10 @@ GUARD_PASSES = (
     ("a detach of X-Robots-Tag in /*", lambda root: guard_headers(root, "/*\n  ! X-Robots-Tag")),
     ("a robots meta inside an inert template",
      lambda root: guard_home(root, '<template><meta name="robots" content="noindex"></template>')),
+    ("a robots meta inside a template opened with a self-closing slash",
+     lambda root: guard_home(root, '<template/><meta name="robots" content="noindex"></template>')),
+    ("a robots meta inside a template after a closed svg",
+     lambda root: guard_home(root, '<svg></svg><template><meta name="robots" content="noindex"></template>')),
 )
 
 
@@ -4837,7 +4858,26 @@ def check_draft_model(failures: list[str]) -> int:
         if result.returncode != 0:
             failures.append(f"draft model: after main_state, --main-guard exit {result.returncode}, expected 0 "
                             f"({result.stdout.strip()[:300]})")
-    return 2
+        # The model is idempotent: on a tree that already is the model, it adds no second X-Robots-Tag line (the
+        # committed file's per-file rules carry their own, counted before the model runs).
+        headers = root / "site/_headers"
+        before = len(re.findall(r"x-robots-tag\s*:", headers.read_text(encoding="utf-8"), re.I))
+        model_draft_tree(root)
+        model_draft_tree(root)
+        count = len(re.findall(r"x-robots-tag\s*:", headers.read_text(encoding="utf-8"), re.I))
+        if count != before + 1:
+            failures.append(f"draft model: modelled twice, site/_headers has {count} X-Robots-Tag lines, expected "
+                            f"{before + 1}")
+        # main_state strips the /* rule's X-Robots-Tag even when a comment line comes just before the pattern.
+        main_state(root)
+        headers.write_text(headers.read_text(encoding="utf-8").rstrip("\n")
+                           + "\n\n# held out of indexes\n/*\n  X-Robots-Tag: noindex\n", encoding="utf-8")
+        main_state(root)
+        result = run(root, "--main-guard")
+        if result.returncode != 0:
+            failures.append(f"draft model: main_state left an X-Robots-Tag after a comment before /*, --main-guard "
+                            f"exit {result.returncode} ({result.stdout.strip()[:300]})")
+    return 4
 
 
 def check_main_guard(failures: list[str]) -> int:

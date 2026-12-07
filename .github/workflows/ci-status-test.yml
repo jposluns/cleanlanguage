@@ -31,7 +31,12 @@ name: CI status tests
 # in CI only in this job, which carries no paths filter, so it runs on every
 # pull request and every push to main, and tools/ci-status.sh insists on it: a
 # commit on which this job has not run, or has not passed, never reads green
-# through ci-status. The job runs the pull request's own copy of the tests, so a
+# through ci-status. The merge rule in CLAUDE.md reads a pull request into main
+# with tools/ci-status.sh <sha>, which also insists on Draft guard, and a pull
+# request into the draft branch with tools/ci-status.sh --base draft <sha>,
+# which insists on the other 5 checks and not on Draft guard: Draft guard runs
+# only for main, and the draft branch holds the content it refuses. The tests
+# pin both bases. The job runs the pull request's own copy of the tests, so a
 # pull request that weakens them also weakens this check of itself. What the
 # commands the steps run and the pinned actions do, including anything they
 # write for the steps after them, and what the other jobs of the workflow run,

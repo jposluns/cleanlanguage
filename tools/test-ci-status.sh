@@ -943,7 +943,9 @@ run_case "CI status tests missing -> not green" "$(runs "$PM_OK" "$SD_OK" "$APM_
 # reads pending and names it; a Draft guard run from another app, or under
 # another letter case, does not count; and Draft guard concluding skipped or
 # neutral reads red, as any required Actions job does. Each of these cases fails
-# if Draft guard is dropped from REQUIRED_ACTIONS_JOBS.
+# if Draft guard is dropped from REQUIRED_ACTIONS_JOBS, except the case of a
+# failing Draft guard below: any run that concludes failure reads red, required
+# or not, so that case pins the verdict only and fails on no such undo.
 run_case "Draft guard missing -> not green" "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 2
 run_err_case "a missing Draft guard is named on standard error" "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" 2 \
   "required check(s) Draft guard not registered"
@@ -957,6 +959,41 @@ for concl in skipped neutral; do
 done
 run_case "Draft guard failing beside the other 5 green -> red" \
   "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" '{"status":"completed","conclusion":"failure","name":"Draft guard","app":{"slug":"github-actions"}}' "$CF")" "" "" 1
+# The base of the change decides whether Draft guard is insisted on. A commit
+# headed to main (--base main, the default) needs it; a commit headed to the
+# draft branch (--base draft), whose content Draft guard is meant to refuse and
+# where it never runs, is read on the other 5 alone. Without the base handling,
+# the first draft case reads pending (exit 2) and fails; were draft the default,
+# the default and --base main cases would read green and fail.
+run_case "--base draft: the other 5 green without Draft guard -> green" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 0 --base draft
+run_case "--base main: the other 5 green without Draft guard -> not green" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 2 --base main
+CASE_NEEDLE="required check(s) Draft guard not registered" \
+  run_case "--base main: a missing Draft guard is named on standard error" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 2 --base main
+run_case "--base draft: all 6 green -> green" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" "" "" 0 --base draft
+run_case "--base draft: CI status tests missing -> not green" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CF")" "" "" 2 --base draft
+run_case "--base draft: Cloudflare Pages missing -> not green" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK")" "" "" 2 --base draft
+run_case "--base draft: a Draft guard run that failed still reads red" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" '{"status":"completed","conclusion":"failure","name":"Draft guard","app":{"slug":"github-actions"}}' "$CF")" "" "" 1 --base draft
+CASE_NEEDLE="required check(s) Plugin manifests, Skill discovery, Agent Plugins manifest, CI status tests, Cloudflare Pages not registered" \
+  run_case "--base draft: every missing required check but Draft guard is named, in order" \
+  '{"check_runs":[{"status":"completed","conclusion":"success","name":"check","app":{"slug":"github-actions"}}]}' "" "" 2 --base draft
+for bad_base in Draft feature "" "main " refs/heads/draft; do
+  CASE_NEEDLE="is not main or draft" \
+    run_case "--base $(printf '%q' "$bad_base") is refused" \
+    "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 3 --base "$bad_base"
+done
+CASE_NEEDLE="more than one --base given" \
+  run_case "a second --base is refused" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 3 --base main --base draft
+CASE_NEEDLE="is not main or draft" \
+  run_case "--base with no value is refused" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 3 --base
 run_err_case "a missing required check is named on standard error" "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" 2 \
   "required check(s) Plugin manifests not registered"
 run_case "required name from another app does not count -> not green" \
@@ -1871,7 +1908,9 @@ run_err_case "every missing required check is named, in order" \
 # include every activity that runs a bare pull_request trigger, so no head pushed
 # to a pull request into main goes without the check, and a pull request into
 # another branch gets no Draft guard run, so its head never reads green through
-# ci-status, a safe failure. The permissions block is exactly
+# ci-status read with the default --base main, a safe failure; a commit headed to
+# the draft branch is read with --base draft, without Draft guard. The
+# permissions block is exactly
 # contents: read. A top-level env, if present, holds only CLAUDE_CODE_VERSION,
 # set to a dotted version number such as 2.1.310, which cannot change whether or
 # how a step runs, so the check admits no BASH_ENV, ENV, SHELLOPTS or BASHOPTS
