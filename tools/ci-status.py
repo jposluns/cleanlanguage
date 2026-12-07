@@ -60,7 +60,10 @@ commit, as the causes of a missing check below show. CLAUDE.md lists the first 3
 checks required on main. The tool insists on all 4, so
 CI status tests, the job that runs the workflow shape check below, also gates every reading
 through this tool, though GitHub does not require it for a merge. The tool no longer insists
-on the Cloudflare Pages build, which is built from a separate site repository; a run of any
+on the Cloudflare Pages build. On 2026-12-06 the maintainer decided to move the site build to
+the separate repository cleanlanguage_site, and on 2026-12-07 the maintainer removed the
+Cloudflare Pages check from the required set of main; read back on 2026-12-07 at 13:45 UTC,
+that set is Plugin manifests, Skill discovery and Agent Plugins manifest. A run of any
 other app, that build included, is still read for its verdict but is never required. Each
 Actions job is matched by its exact display name (case-sensitive and untrimmed) together
 with the github-actions app slug, so a run of the same name from another app, or an unnamed
@@ -497,6 +500,9 @@ def read_checks(repo: str, full_sha: str, deadline: float):
                 slug = app.get("slug")
                 # An absent or null app id is tolerated. No required check is
                 # pinned by app id; the 4 Actions checks are matched by slug and name.
+                # A present id is still type-checked, so a malformed id makes the
+                # whole reading unreadable, as a malformed field of any run does;
+                # dropping that check would loosen the fail-closed reading.
                 app_id = app.get("id")
                 if app_id is not None and (not isinstance(app_id, int) or isinstance(app_id, bool)):
                     raise Unreadable("check run app.id is not an integer")
@@ -550,8 +556,11 @@ def verdict_of(checks) -> str:
 # for a run on pull request events and on each push to main. CLAUDE.md lists the
 # first 3 Actions jobs as the checks required on main; the tool also insists on CI
 # status tests, the job that runs the workflow shape check. The Cloudflare Pages
-# build is not in this list: it is built from a separate site repository, and a run
-# of it, like a run of any other app, is read for its verdict but never required.
+# build is not in this list: on 2026-12-06 the maintainer decided to build the site
+# from the separate repository cleanlanguage_site, and on 2026-12-07 removed that
+# check from the required set of main (read back on 2026-12-07 at 13:45 UTC: Plugin
+# manifests, Skill discovery and Agent Plugins manifest). A run of it, like a run of
+# any other app, is read for its verdict but never required.
 # Any conclusion of an Actions job other than
 # success reads as a failure (verdict_of). A passing reading missing any of them
 # means that check has not registered yet (or the head carries a skip marker, the

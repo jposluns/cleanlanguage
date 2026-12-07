@@ -1753,8 +1753,11 @@ done
 # under its real slug and app id or any other, neither stands in for a missing
 # required Actions job (pending, and only that job is named) nor is needed: the 4
 # required checks green beside it, or without it, read green, and no Cloudflare
-# check is named as missing. A gate that required the Cloudflare build again
-# would read the green cases pending (exit 2) and name it.
+# check is named as missing. A gate that required the Cloudflare build again,
+# pinned as before to the slug cloudflare-workers-and-pages and app id 85455,
+# would read pending (exit 2), and name it, in the green cases of the 4 other
+# apps below; the first app is that pin, so its green case would stay green, and
+# the cases above with no Cloudflare run at all catch such a gate.
 for app in '{"slug":"cloudflare-workers-and-pages","id":85455}' '{"slug":"cloudflare-pages","id":85455}' \
   '{"slug":"cloudflare-workers-and-pages","id":85456}' '{"slug":"cloudflare-workers-and-pages"}' \
   '{"slug":"cloudflare-workers-and-pages","id":null}'; do

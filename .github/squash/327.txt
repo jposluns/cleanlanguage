@@ -1,9 +1,24 @@
 Stop insisting on the Cloudflare Pages check in ci-status (#327)
 
-Cloudflare Pages now builds the site from the separate site repository, so
-project pull requests no longer get that check, and the maintainer removed it
-from the required set of main. tools/ci-status.sh now insists on the 4 GitHub
-Actions checks only: Plugin manifests, Skill discovery, Agent Plugins manifest
-and CI status tests. The offline tests pin the new set and fail if the
-Cloudflare check is required again or an Actions check is dropped. CLAUDE.md,
-the flow merge rule and the workflow header name the remaining checks.
+On 2026-12-06 the maintainer decided to move the site build to the
+separate repository cleanlanguage_site, which receives site/ by an
+export from this repository, so project pull requests no longer get the
+Cloudflare Pages check. On 2026-12-07 the maintainer removed that check
+from the required set of main; read back on 2026-12-07 at 13:45 UTC,
+the required checks are Plugin manifests, Skill discovery and Agent
+Plugins manifest. The Hosting row of .baseline/SPECIFICATION.md, a
+pinned upstream copy left unchanged here, predates this decision, and
+the baseline owner has been asked to update it.
+
+tools/ci-status.sh now insists on the 4 GitHub Actions checks only:
+Plugin manifests, Skill discovery, Agent Plugins manifest and CI status
+tests. The offline tests pin the new set and fail if the Cloudflare
+check is required again or an Actions check is dropped. CLAUDE.md, the
+flow merge rule and the workflow header name the remaining checks.
+
+site/README.md now says that Pages builds the site from
+cleanlanguage_site, that this repository's pull requests get no Pages
+build or preview, and which facts this repository does not record. The
+comments of tools/pages-build.sh and its workflow say it runs here as a
+GitHub Actions check, and SCRIPT_SHA256 in tools/test-pages-build.py
+records the script's new digest; no command of the script changed.
