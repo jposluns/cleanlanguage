@@ -997,6 +997,7 @@ class WorkflowStepTest(unittest.TestCase):
         shutil.copy2(EXTRACTOR, self.work / "tools" / "skill-release-date.py")
         shutil.copy2(CLIENT, self.work / "tools" / "skill-release-date-client.py")
         shutil.copy2(NOTES_CHECKER, self.work / "tools" / "release-notes-text.py")
+        shutil.copy2(EXTRACTOR.parent / "release_assets.py", self.work / "tools" / "release_assets.py")
         for name, body in (("gh", FAKE_GH), (VCS, FAKE_VCS), ("date", FAKE_DATE)):
             self.write_exec(self.bin / name, body)
         self.write_exec(self.work / "tools" / "release-package.sh", FAKE_PACKAGER)

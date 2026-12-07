@@ -408,7 +408,7 @@ EXCEPTIONS = (
      '-c and the quote, and the program loads and runs the file in its isolated interpreter'),
     ('tools/test-portable-text-release-date.sh',
      literal(
-         'for t in check-portable-text-sync.sh build-portable-text.py skill-version.py skill-release-date.py skill-release-date-client.py       portable-text-skill-source.sha256 build-site.py check-install-page.py sitemap-config.json release-notes-text.py; do',
+         'for t in check-portable-text-sync.sh build-portable-text.py skill-version.py skill-release-date.py skill-release-date-client.py       portable-text-skill-source.sha256 build-site.py check-install-page.py sitemap-config.json release-notes-text.py release_assets.py; do',
          'expect_fail_line "an undated version with a 4301-digit part relays the extractor reason"   "tools/skill-release-date.py rejected the version ${long_version} as malformed: skill-release-date: a part of the version has more than 4300 digits: \'${long_version}\'"',
          'rm -f "${work}/tools/skill-release-date.py"',
          'expect_fail "a missing extractor is reported as unavailable" "tools/skill-release-date.py is unavailable or broken"',

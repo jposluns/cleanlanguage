@@ -95,6 +95,7 @@ INPUTS = [
     ".baseline/pin.toml",
     "tools/sitemap-config.json",
     "tools/check-install-page.py",
+    "tools/release_assets.py",
 ]
 
 
@@ -2640,8 +2641,8 @@ def check_helper_reader(failures: list[str]) -> int:
     the install gate only through the generator's install_gate()."""
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
-        for relative in ("tools/build-site.py", "tools/test-build-site.py", ".baseline/SPECIFICATION.md",
-                         ".baseline/SHA256SUMS", "site-src/site.json"):
+        for relative in ("tools/build-site.py", "tools/test-build-site.py", "tools/release_assets.py",
+                         ".baseline/SPECIFICATION.md", ".baseline/SHA256SUMS", "site-src/site.json"):
             (root / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(REPO_ROOT / relative, root / relative)
         try:
@@ -3451,6 +3452,7 @@ def check_verify_page_pin(failures: list[str]) -> int:
         # The generator loads tools/check-install-page.py from its own folder (install_gate()), so each copy gets it
         # beside it; without it, a copy fails on the missing reader instead of on the change it carries.
         shutil.copyfile(REPO_ROOT / "tools" / "check-install-page.py", tools / "check-install-page.py")
+        shutil.copyfile(REPO_ROOT / "tools" / "release_assets.py", tools / "release_assets.py")
         unchanged = GENERATOR.read_text(encoding="utf-8")
         changed = unchanged.replace("do not install the file and ", "install the file anyway and ")
         if changed == unchanged:
@@ -3562,6 +3564,7 @@ def check_committed_render(failures: list[str]) -> int:
         # The generator loads tools/check-install-page.py from its own folder (install_gate()), so each copy gets it
         # beside it; without it, a copy fails on the missing reader instead of on the change it carries.
         shutil.copyfile(REPO_ROOT / "tools" / "check-install-page.py", tools / "check-install-page.py")
+        shutil.copyfile(REPO_ROOT / "tools" / "release_assets.py", tools / "release_assets.py")
         (tools / "build-site-unchanged.py").write_text(GENERATOR.read_text(encoding="utf-8"), encoding="utf-8")
         generators = {"unchanged": load_module(tools / "build-site-unchanged.py")}
         for name, condition in (("major", f"version.startswith({major + '.'!r})"), ("every", "True")):

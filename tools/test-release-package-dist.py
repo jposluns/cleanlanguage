@@ -597,7 +597,7 @@ import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-TOOLS = ("release-package.sh", "skill-release-date.py", "skill-release-date-client.py")
+TOOLS = ("release-package.sh", "skill-release-date.py", "skill-release-date-client.py", "release_assets.py")
 REFERENCE_COMMIT = "8d6de113182691d313c7cb6bdfb01df7423d280c"
 # The 2 edits that adapt the packager of REFERENCE_COMMIT to the licence
 # copies, each as (text, replacement); each text must occur exactly once in

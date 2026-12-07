@@ -1055,6 +1055,7 @@ class WriterTest(unittest.TestCase):
     INPUTS = (
         "tools/build-site.py",
         "tools/check-install-page.py",
+        "tools/release_assets.py",
         "site-src",
         "cleanlanguage/skills/cleanlanguage/SKILL.md",
         "cleanlanguage/skills/cleanlanguage/references",
@@ -2976,6 +2977,7 @@ class WorkflowPathsTest(unittest.TestCase):
     COVERING = {
         "tools/build-site.py": "tools/build-site.py",
         "tools/check-install-page.py": "tools/check-install-page.py",
+        "tools/release_assets.py": "tools/release_assets.py",
         "site-src": "site-src/**",
         "cleanlanguage/skills/cleanlanguage/SKILL.md": "cleanlanguage/**/*.md",
         "cleanlanguage/skills/cleanlanguage/references": "cleanlanguage/**/*.md",
@@ -3142,6 +3144,7 @@ class GeneratorLoadTest(unittest.TestCase):
         path = root / "tools" / "build-site.py"
         path.parent.mkdir()
         shutil.copyfile(self.GENERATOR, path)
+        shutil.copyfile(self.GENERATOR.parent / "release_assets.py", path.parent / "release_assets.py")
         fault(path)
         return path
 

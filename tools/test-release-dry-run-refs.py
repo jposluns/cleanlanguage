@@ -1055,6 +1055,7 @@ def place_script(folder: Path) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(DRY_RUN.read_bytes())
     target.chmod(0o755)
+    (target.parent / "release_assets.py").write_bytes((DRY_RUN.parent / "release_assets.py").read_bytes())
     return target
 
 
