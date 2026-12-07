@@ -1804,7 +1804,7 @@ done
 # Cloudflare Pages) after CI status tests fails the case.
 run_err_case "every missing required check is named, in order" \
   '{"check_runs":[{"status":"completed","conclusion":"success","name":"check","app":{"slug":"github-actions"}}]}' 2 \
-  "required check(s) Plugin manifests, Skill discovery, Agent Plugins manifest, CI status tests not registered for 0000000000000000000000000000000000000000 though they run on every PR and push here; not green"
+  "required check(s) Plugin manifests, Skill discovery, Agent Plugins manifest, CI status tests not registered for 0000000000000000000000000000000000000000; not green"
 CASE_NEEDLE="required check(s) Plugin manifests, Skill discovery, Agent Plugins manifest, CI status tests not registered" \
   CASE_ABSENT="Cloudflare Pages not registered" run_case "only a Cloudflare run: the 4 Actions checks are named, Cloudflare is not" \
   "$CLOUDFLARE_ONLY" "" "" 2

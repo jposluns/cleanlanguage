@@ -552,22 +552,22 @@ What it verifies
     ``functions`` and a Wrangler configuration from that directory, which the
     gate does not read; the build image reads other files at the repository
     root before the build command, which this check does not refuse:
-    ``.python-version``, which is committed and chooses its Python
-    (``site/README.md``), and any other file by which it chooses a tool's
-    version or installs dependencies, beyond those refused above (which files
-    those are is not verified here); nor does
+    ``.python-version``, which is committed and chose its Python while this
+    repository was the Pages source (``site/README.md``), and any other file
+    by which it chooses a tool's version or installs dependencies, beyond
+    those refused above (which files those are is not verified here); nor does
     it read a zone feature that can change the HTML in transit (Email Address
     Obfuscation, Rocket Loader or the automatic Web Analytics script, say), or
     whether Pages serves a file other than the 6 pages at an install page URL
     (``tools/build-site.py --check`` refuses any file under ``site/`` that is
     neither generated nor listed in ``static_files``), or
-    ``tools/pages-build.sh``, the Pages build command, which this gate does
-    not run: ``tools/test-pages-build.py`` pins its committed bytes to a
+    ``tools/pages-build.sh``, the script of the 6 site gates, which this gate
+    does not run: ``tools/test-pages-build.py`` pins its committed bytes to a
     recorded sha256 (``SCRIPT_SHA256``), so a command added to it, such as 1
     that writes under ``site/`` after the gates, fails that test until a
-    reviewer records the new digest; ``.github/workflows/pages-build.yml``
-    runs that test on every pull request and every push to ``main``, but the
-    Pages build does not, so the pin holds only where that workflow runs.
+    reviewer records the new digest; ``tools/run_all_checks.sh`` runs that
+    test locally, and ``.github/workflows/pages-build.yml`` runs it on the
+    triggers that workflow sets, so the pin holds only where 1 of those runs.
 
 It reads the markup with ``html.parser``. Its readers are not a full HTML5 tree
 builder: they model the open elements as tags nest, void elements, the head's
@@ -582,7 +582,7 @@ browser with scripting on might not render as page elements or, for ``audio``,
 at all) is not in ``html > head``, so check 6 never counts it as placed there
 or as the load of ``copy.js``; nor do checks 3 and 4 count an id or a link
 inside one. What guarantees the committed pages is the
-generator: ``tools/build-site.py --check``, a deploy gate, compares them byte
+generator: ``tools/build-site.py --check``, a site gate, compares them byte
 for byte with a fresh build, and the generator's validator holds each page's
 ``header.mast`` block to its pinned markup. The generator, not a page source,
 writes each page's shell: ``head()`` writes the doctype and the ``html`` and

@@ -14,15 +14,22 @@ tools/ci-status.sh now insists on the 4 GitHub Actions checks only:
 Plugin manifests, Skill discovery, Agent Plugins manifest and CI status
 tests. The offline tests pin the new set and fail if the Cloudflare
 check is required again or an Actions check is dropped. CLAUDE.md, the
-flow merge rule and the workflow header name the remaining checks.
+flow merge rule and the workflow header name the remaining checks. The
+ci-status comments say that the success-only rule covers only those 4
+jobs, and its message for a missing check no longer says that the check
+runs on every pull request and push.
 
 By the maintainer's decision of 2026-12-07, recorded in the maintainer
-decision record, the 6 offline site gates run locally: the Pages build
-command of cleanlanguage_site is none, and tools/run_all_checks.sh runs
-bash tools/pages-build.sh before every merge. The GitHub Actions run of
-the gates (pages-build.yml) is no longer a merge condition, and
-ci-status does not insist on it; gate coverage before merge rests on
-the local battery. This departs from the pinned baseline row
+decision record, the 6 offline site gates run locally, not in GitHub:
+the Pages build command of cleanlanguage_site is none, and
+tools/run_all_checks.sh, which runs bash tools/pages-build.sh, is to
+pass before every merge. CLAUDE.md and the flow merge rule name that
+local battery as a merge condition. The GitHub Actions run of the gates
+(pages-build.yml) is not a merge condition, and ci-status does not
+insist on it; gate coverage before merge rests on the local battery.
+That run is a procedural step that the orchestrator carries out and
+records; no check in this tree enforces it, a residual that the
+same decision keeps. This departs from the pinned baseline row
 .baseline/SPECIFICATION.md:66. CLAUDE.md, site/README.md and the
 pages-build.yml comments say so. The gates are to run on the exact tree
 at each export to cleanlanguage_site and refuse to push on any failure;
@@ -32,10 +39,14 @@ push to cleanlanguage_site that skips the export is not gated.
 site/README.md now says that Pages builds the site from
 cleanlanguage_site, that this repository's pull requests get no Pages
 build or preview, and which facts this repository does not record. The
-comments of tools/pages-build.sh and its workflow say where it runs;
-its last log line no longer says that Pages publishes site/, and
-SCRIPT_SHA256 in tools/test-pages-build.py records the script's new
+comments of tools/pages-build.sh and its workflow say where it runs,
+and the workflow's step names no longer call the script the Pages build
+command; its last log line no longer says that Pages publishes site/,
+and SCRIPT_SHA256 in tools/test-pages-build.py records the script's new
 digest; no gate command of the script changed. Docstrings of
 tools/check-python-version.py, tools/check-inline-code.py,
-tools/build-site.py and tools/test-pages-build.py drop the old Pages
-wording.
+tools/check-install-page.py, tools/build-site.py and
+tools/test-pages-build.py drop the old Pages wording. GATE_SHA256 in
+tools/test-install-page.py records the new digest of
+tools/check-install-page.py, whose change is to its module docstring
+only; READER_SHA256 is unchanged.

@@ -65,9 +65,11 @@ the separate repository cleanlanguage_site, and on 2026-12-07 the maintainer dec
 the Cloudflare Pages check from the required set of main, leaving Plugin manifests, Skill
 discovery and Agent Plugins manifest; both decisions are recorded in the maintainer decision
 record. Nor does the tool insist on the Pages build workflow of this repository, which runs
-the 6 offline site gates: by the decision of 2026-12-07 those gates run locally, through
-tools/run_all_checks.sh before every merge (CLAUDE.md, site/README.md). A run of any
-other app, that build included, is still read for its verdict but is never required. Each
+the 6 offline site gates: by the decision of 2026-12-07 those gates are to run locally,
+through tools/run_all_checks.sh before every merge (CLAUDE.md, site/README.md), a
+procedural step that no check in this tree enforces. Any run other than the 4 Actions jobs,
+whether of the github-actions app (the Pages build job included) or of another app (the
+Cloudflare Pages build included), is still read for its verdict but is never required. Each
 Actions job is matched by its exact display name (case-sensitive and untrimmed) together
 with the github-actions app slug, so a run of the same name from another app, or an unnamed
 github-actions job such as the sitemap check, never satisfies one. An app id that is neither
@@ -77,8 +79,7 @@ means that check has not registered (a malformed branch, a head whose commit mes
 a skip marker, a pull request head whose merge with main has conflicts, or a commit older
 than the workflow that runs the check, such as a main commit from before CI status tests ran
 on pushes to main); such a reading is downgraded from pass to pending, never to a red, and the
-message naming the missing check says that it runs on every pull request and push, which is
-untrue of such a head with a skip marker or with conflicts, and of such an older commit. A
+message names the missing check and says only that it has not registered for the commit. A
 commit that legitimately ran none of them never reads green, a safe failure. Residual: a
 name and an app cannot tell which workflow produced a run, so a pull request that deletes
 one of those workflows and adds another job with the same display name satisfies the check;
@@ -562,13 +563,17 @@ def verdict_of(checks) -> str:
 # build is not in this list: on 2026-12-06 the maintainer decided to build the site
 # from the separate repository cleanlanguage_site, and on 2026-12-07 decided to remove
 # that check from the required set of main, leaving Plugin manifests, Skill discovery
-# and Agent Plugins manifest (both recorded in the maintainer decision record). A run
-# of it, like a run of any other app, is read for its verdict but never required. The
+# and Agent Plugins manifest (both recorded in the maintainer decision record). The
 # Pages build job of this repository, which runs the 6 offline site gates, is not in
-# this list either: those gates run locally before every merge (CLAUDE.md).
-# Any conclusion of an Actions job other than
-# success reads as a failure (verdict_of). A passing reading missing any of them
-# means that check has not registered yet (or the head carries a skip marker, the
+# this list either: those gates are to run locally before every merge (CLAUDE.md), a
+# procedural step that no check in this tree enforces. verdict_of reads every run:
+# a run not completed reads as pending, and a completed run whose conclusion is not
+# in PASSING_CONCLUSIONS reads as a failure. The success-only rule covers only the 4
+# Actions jobs of this list: for them, skipped and neutral also read as a failure.
+# Any other run, whether of the github-actions app (the Pages build job included) or
+# of another app (the Cloudflare Pages build included), is never required, and its
+# skipped or neutral conclusion counts as passed. A passing reading missing any of the
+# 4 means that check has not registered yet (or the head carries a skip marker, the
 # pull request's merge with main has conflicts, the commit is older than the
 # workflow that runs the check, or the branch is malformed), so it is not green
 # until all are present. Each Actions job is matched by its exact display name
@@ -699,7 +704,7 @@ def main() -> int:
             verdict = "pending"
             sys.stderr.write(
                 f"ci-status: required check(s) {', '.join(missing)} not registered for "
-                f"{full_sha} though they run on every PR and push here; not green\n"
+                f"{full_sha}; not green\n"
             )
         if verdict != "pass":
             confirming = False

@@ -12,11 +12,16 @@ name: Pages build
 # in a Pages build image, so it proves nothing about such an image.
 #
 # This run is not a merge condition: GitHub does not require it and
-# tools/ci-status.sh does not insist on it. By the maintainer's decision of
+# tools/ci-status.sh does not insist on it, though tools/ci-status.sh still
+# reads a run of it that GitHub reports, so a failed run turns a reading red
+# and an unfinished one keeps it pending. By the maintainer's decision of
 # 2026-12-07, recorded in the maintainer decision record, the gates run
-# locally: tools/run_all_checks.sh runs bash tools/pages-build.sh before every
-# merge, so gate coverage before merge rests on that local battery, and the
-# Pages build command of cleanlanguage_site is none. This departs from the
+# locally, not in GitHub: tools/run_all_checks.sh, which runs bash
+# tools/pages-build.sh, is to pass before every merge, so gate coverage before
+# merge rests on that local battery, and the Pages build command of
+# cleanlanguage_site is none. That run is a procedural step that the
+# orchestrator carries out and records; no check in this tree enforces it, a
+# residual that the same decision keeps (CLAUDE.md). This departs from the
 # pinned baseline row .baseline/SPECIFICATION.md:66, which asks the Pages build
 # command to run the gates and fail the deploy. The same gates are to run on
 # the exact tree at each export to cleanlanguage_site and refuse to push on any
@@ -51,10 +56,10 @@ jobs:
         shell: bash
         run: python3 -I tools/check-python-version.py
 
-      - name: Run the Pages build script tests
+      - name: Run the site gates script tests
         shell: bash
         run: python3 -I tools/test-pages-build.py
 
-      - name: Run the Pages build command
+      - name: Run the site gates script
         shell: bash
         run: bash tools/pages-build.sh

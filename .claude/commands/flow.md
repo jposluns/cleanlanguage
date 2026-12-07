@@ -320,9 +320,15 @@ by grepping worker output.
 Merge only via a PR merged on GREEN required checks (the GitHub Actions checks `Plugin manifests`,
 `Skill discovery` and `Agent Plugins manifest`; `tools/ci-status.sh` also insists on `CI status tests`),
 read through `tools/ci-status.sh <sha>` (it reads the check-runs API; never rely on the `actions/runs` or
-`commits/<sha>/status` endpoints), AND only when no unresolved review thread requests changes. Never a
-bypass flag. Generated artefacts (sitemap, portable text) are regenerated, never hand-edited. Commit
-identity is the maintainer's, with no AI author/co-author/session trailer.
+`commits/<sha>/status` endpoints), AND only when the local battery `bash tools/run_all_checks.sh`
+(which runs the 6 site gates through `bash tools/pages-build.sh`) has passed on the head to be merged,
+AND only when no unresolved review thread requests changes. The battery is a procedural step: the
+orchestrator runs it and records its result before the merge, and no check in this tree enforces it, so
+neither GitHub nor `tools/ci-status.sh` can tell whether it ran or on which revision. That is a named
+residual, kept by the maintainer's decision of 2026-12-07 to keep the gates local, not in GitHub
+(CLAUDE.md); add no GitHub check for it. Never a bypass flag. Generated artefacts (sitemap, portable
+text) are regenerated, never hand-edited. Commit identity is the maintainer's, with no AI
+author/co-author/session trailer.
 
 ## Blocked-verification (before any "blocked"/"nothing to do")
 
