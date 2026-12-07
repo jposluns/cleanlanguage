@@ -4500,7 +4500,9 @@ class ModuleLoadTest(unittest.TestCase):
         # Without the child the gate itself would end by that signal. The extractor sets a soft
         # core limit of 1, never above the hard limit it inherits, before the signal: a pipe core
         # pattern ignores a soft limit of 0, and a soft limit of 1 makes the kernel abort the pipe
-        # dump, so the SIGSEGV case feeds no crash helper.
+        # dump, so the SIGSEGV case feeds no crash helper when the inherited hard limit is at
+        # least 1. Under an inherited hard limit of 0 the soft limit is 0 too, and a pipe core
+        # pattern may still run its helper.
         for name in ("SIGKILL", "SIGSEGV"):
             with self.subTest(name):
                 code, err = self.run_with_extractor(extractor_with(

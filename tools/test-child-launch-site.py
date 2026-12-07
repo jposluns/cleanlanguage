@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Keep the site import, and with it Ubuntu apport, out of the Python children that the suites start.
+"""Hold the Python child launch spellings this check reads under tools/ to -I -S, keeping site out.
+
+Scope: only the spellings that rules 1 to 3 below name are read. A launch written any other way
+is not checked, whether or not the residual list at the end of this docstring names it.
 
 Threat model: honest drift, as in tools/test-shell-launch-isolation.py. On a host whose interpreter
 carries a sitecustomize that installs apport_python_hook, ``python3 -I`` still runs site, so an
@@ -32,9 +35,11 @@ Rules, each returning findings as (file, line, rule, text):
    names the extractor or the client by its tools/ path and holds a python or pypy word must
    launch each named path as ``python3 -I -S <path>``. A path that stands among the operands of a
    stdin-program launch, with no ; & | ` or $( and no other python word between them, is data and
-   is not read; a later command on the same joined line is read. (c) the body of each
-   here-document that a stdin-program launch reads (<<TAG, <<'TAG', <<"TAG" or <<-TAG) is parsed
-   as Python and held to rules 1, 2 and 4; a body that does not parse is a finding.
+   is not read; a later command on the same joined line is read. (c) on raw physical lines, not
+   joined ones, the body of the first here-document whose operator (<<TAG, <<'TAG', <<"TAG" or
+   <<-TAG, with a tag of letters, digits and underscores) follows a stdin-program launch on the
+   same line, even one that belongs to a later command there, is parsed as Python and held to
+   rules 1, 2 and 4; a body that does not parse is a finding.
 4. core limit: a soft core limit of 0. In code, a call whose func ends in setrlimit, whose first
    argument is an attribute RLIMIT_CORE and whose second is a tuple or list display headed by the
    constant 0; in the string constants of rule 2, the pattern CORE_ZERO, whose every separator
@@ -59,13 +64,35 @@ such as /usr/bin/python3, a list headed by a wrapper rather than the interpreter
 shell-mode command string are not proven isolated. Rule 2 scans each constant on its own, so
 text assembled at run time from several constants is read piecewise. A child that runs
 ``import site; site.main()`` itself passes. Rule 3 reads shell launches of the extractor and the
-client by path and every stdin-program launch; a shell launch of any other tools/ script, such
-as ``python3 -I tools/skill-version.py``, is not read, and rule 3(a) does not read stdin-program
-launches written as text inside Python constants. Rule 4 does not see a zero passed through a
+client by path, and stdin-program launches spelt exactly ``python3 -I -`` or ``python3 -I -S -``
+with one space between words. It does not read a shell launch of any other tools/ script, such
+as ``python3 -I tools/skill-version.py``; a ``python3 -I -c`` launch; a launch of a script by a
+variable or a path outside tools/; a stdin-program launch with other spacing, another option,
+-IS, a versioned interpreter word, or with no -I; a here-document whose operator is not on the
+physical line of its stdin-program launch, or whose tag holds a hyphen; a here-document that
+cat or another command writes to a file that a later command runs; or shell text inside Python
+constants other than rule 2(b)'s named-tool line test. Rule 4 does not see a zero passed through a
 helper such as cap(), an RLIMIT_CORE name imported unqualified (in code or in program text), or a
 zero bound to a name first. -S disables only the Python-level hook: a fatal core signal still
 enters the kernel core path wherever the soft core limit is not 1. The orchestration record
 launches and the product self re-execs keep -I alone (exception table).
+
+Known launches outside the scope (a list of what is known, not a bound: unlisted spellings are
+not checked). These carry -S, but the check does not read them, so a removal is not caught:
+tools/test-portable-text-release-date.sh:150, 157 and 326; the stand-in client re-exec at
+tools/test-portable-text-release-date.sh:397, in the file that cat writes at :390;
+tools/test-ci-status.sh:324 and 3089; tools/release-package.sh:325, 516, 521, 523 and 529; and
+tools/release-dry-run.sh:617. These keep -I alone: tools/release-package.sh:574, whose program
+imports PyYAML from the site directories that -S removes; tools/pages-build.sh:57, the gate
+launch ``python3 -I "$@"`` that tools/test-shell-launch-isolation.py pins; the
+``python3 -I tools/skill-version.py`` launches at tools/check-portable-text-sync.sh:85 and
+tools/release-dry-run.sh:536, a spelling that tools/test-version-selectors.sh pins; and, not
+changed in this round, tools/ci-status.sh:196 and 259, tools/pages-build.sh:45,
+tools/check-portable-text-sync.sh:233, 234, 236, 242 and 260, tools/release-dry-run.sh:734, 740,
+753 to 757, 761 to 763 and 833, tools/test-ci-status.sh:513, 573, 625, 2587, 3043, 3070, 3072,
+3115, 3188, 3297, 3384 and 3447, the top-level suite launches in tools/run_all_checks.sh, the
+fixture wrapper text that tools/test-release-dry-run-refs.py:1477, 3221, 3278 and 3331 writes,
+and the planted command text at tools/test-release-package-dist.py:728.
 """
 
 from __future__ import annotations

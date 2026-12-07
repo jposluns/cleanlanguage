@@ -614,7 +614,7 @@ d = json.loads(p.read_text(encoding="utf-8"))
 d["version"] = v
 p.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
 PYVER
-python3 -I -c 'import json,sys; v=json.load(open("cleanlanguage/.claude-plugin/plugin.json"))["version"]; sys.exit(0 if v==sys.argv[1] else 1)' "${dry_version}" \
+python3 -I -S -c 'import json,sys; v=json.load(open("cleanlanguage/.claude-plugin/plugin.json"))["version"]; sys.exit(0 if v==sys.argv[1] else 1)' "${dry_version}" \
   || fail "could not set the dry-run version in cleanlanguage/.claude-plugin/plugin.json"
 # The dry-run commit, for the leak check of step 6. The script makes it with
 # git commit-tree, from the staged tree, on the commit the HEAD of this

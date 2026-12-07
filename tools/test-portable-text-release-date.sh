@@ -154,7 +154,7 @@ regen() {
 # version, so the gate's last check, of the release notes, passes.
 notes_match_skill() {
   local version
-  version="$(cd "${work}" && python3 -I tools/skill-version.py "${skill}")"
+  version="$(cd "${work}" && python3 -I -S tools/skill-version.py "${skill}")"
   mkdir -p "${work}/release-notes"
   printf -- '<!-- Release notes of version %s -->\n- Updated the skill.\n' "${version}" > "${work}/release-notes/${version}.md"
 }
@@ -323,7 +323,7 @@ done
 #      the reason the client printed. A part 1 digit longer than the default
 #      integer-string limit of 4300 digits is bare X.Y.Z, so only the relayed
 #      reason says why it was rejected.
-long_version="1.0.$(python3 -I -c 'print("1" * 4301)')"
+long_version="1.0.$(python3 -I -S -c 'print("1" * 4301)')"
 undated_fixture "${long_version}"
 expect_fail_line "an undated version with a 4301-digit part relays the extractor reason" \
   "tools/skill-release-date.py rejected the version ${long_version} as malformed: skill-release-date: a part of the version has more than 4300 digits: '${long_version}'"

@@ -322,7 +322,7 @@ skill="$(git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md)" \
 # SKILL_VERSION patterns verbatim (check-release-links.py and
 # check-release-checksum-live.py), so the verdict and the extracted value are
 # identical here and there.
-if version="$(git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md | python3 -I -c '
+if version="$(git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md | python3 -I -S -c '
 import io
 import re
 import sys
@@ -513,20 +513,20 @@ git cat-file -e HEAD:.claude-plugin/marketplace.json 2>/dev/null \
   || fail ".claude-plugin/marketplace.json is missing at HEAD"
 
 plugin_version="$(git show HEAD:cleanlanguage/.claude-plugin/plugin.json \
-  | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("version",""))')"
+  | python3 -I -S -c 'import json,sys; print(json.load(sys.stdin).get("version",""))')"
 [ "${plugin_version}" = "${version}" ] \
   || fail "plugin.json version (${plugin_version}) does not match SKILL.md (${version})"
 
 plugin_name="$(git show HEAD:cleanlanguage/.claude-plugin/plugin.json \
-  | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("name",""))')"
+  | python3 -I -S -c 'import json,sys; print(json.load(sys.stdin).get("name",""))')"
 marketplace_name="$(git show HEAD:.claude-plugin/marketplace.json \
-  | python3 -I -c 'import json,sys; d=json.load(sys.stdin); p=d.get("plugins") or [{}]; print(p[0].get("name",""))')"
+  | python3 -I -S -c 'import json,sys; d=json.load(sys.stdin); p=d.get("plugins") or [{}]; print(p[0].get("name",""))')"
 [ -n "${plugin_name}" ] || fail "plugin.json has no name at HEAD"
 [ "${marketplace_name}" = "${plugin_name}" ] \
   || fail "marketplace.json plugins[0].name (${marketplace_name}) does not match plugin.json name (${plugin_name})"
 
 marketplace_source="$(git show HEAD:.claude-plugin/marketplace.json \
-  | python3 -I -c 'import json,sys; d=json.load(sys.stdin); p=d.get("plugins") or [{}]; print(p[0].get("source",""))')"
+  | python3 -I -S -c 'import json,sys; d=json.load(sys.stdin); p=d.get("plugins") or [{}]; print(p[0].get("source",""))')"
 [ "${marketplace_source}" = "./cleanlanguage" ] \
   || fail "marketplace.json plugins[0].source (${marketplace_source}) must be ./cleanlanguage so an install ships only the skill tree"
 

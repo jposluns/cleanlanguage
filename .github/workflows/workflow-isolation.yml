@@ -36,10 +36,11 @@ name: Workflow launch isolation
 # workflow. The eighth runs tools/test-child-launch-site.py, which checks
 # that the Python child launch spellings it reads under tools/ carry -I -S,
 # so site, and with it the Ubuntu apport exception hook, stays out of those
-# children, and that no soft core limit of 0 is set, apart from the lines its
-# exception table names. Launch spellings it does not read are listed as
-# residuals in its docstring. Each of those 4 files holds its gate's scope
-# and residuals.
+# children, and that no soft core limit of 0 is written in the forms it
+# reads, apart from the lines its exception table names. Its docstring
+# states the spellings it reads and lists the known launches outside them;
+# a spelling that docstring does not name is not checked. Each of those 4
+# files holds its gate's scope and residuals.
 #
 # This workflow carries no paths filter on purpose, as sitemap.yml explains: a
 # path-filtered required check never reports on a pull request outside its
@@ -102,6 +103,6 @@ jobs:
         shell: bash
         run: python3 -I tools/test-run-all-checks.py
 
-      - name: Check that the Python child launches the check reads carry -I -S and that no soft core limit of 0 is set, apart from named exceptions and stated residuals
+      - name: Check that the Python child launch spellings the check reads carry -I -S and that no soft core limit of 0 is written in the forms it reads, apart from named exceptions
         shell: bash
         run: python3 -I tools/test-child-launch-site.py
