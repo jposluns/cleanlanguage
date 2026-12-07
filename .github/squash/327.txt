@@ -1,0 +1,9 @@
+Stop insisting on the Cloudflare Pages check in ci-status (#327)
+
+Cloudflare Pages now builds the site from the separate site repository, so
+project pull requests no longer get that check, and the maintainer removed it
+from the required set of main. tools/ci-status.sh now insists on the 4 GitHub
+Actions checks only: Plugin manifests, Skill discovery, Agent Plugins manifest
+and CI status tests. The offline tests pin the new set and fail if the
+Cloudflare check is required again or an Actions check is dropped. CLAUDE.md,
+the flow merge rule and the workflow header name the remaining checks.
