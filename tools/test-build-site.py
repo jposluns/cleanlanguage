@@ -4765,10 +4765,18 @@ def guard_headers(root: Path, rule: str) -> None:
     path.write_text(path.read_text(encoding="utf-8").rstrip("\n") + "\n\n" + rule + "\n", encoding="utf-8")
 
 
+def guard_body(root: Path, tag: str) -> None:
+    """Put ``tag`` into the copy's site/index.html, just before </body>."""
+    edit(root, "site/index.html", "</body>", tag + "</body>")
+
+
 def guard_home(root: Path, tag: str) -> None:
     """Put ``tag`` into the copy's site/index.html, just after <head>."""
     edit(root, "site/index.html", "<head>", "<head>" + tag)
 
+
+# The robots meta of the injected page as both readings of the vendored HTML5 parser report it.
+BOTH_READINGS = "carries a robots meta (scripting off: robots; scripting on: robots)"
 
 # Each rejection branch of the main guard (tools/build-site.py main_guard_problems): a name, the change to the copy,
 # and a phrase of the problem line it must print.
@@ -4815,97 +4823,105 @@ GUARD_REFUSALS = (
     ("a baiduspider meta", lambda root: guard_home(root, '<meta name="baiduspider" content="noindex">'),
      "carries a robots meta"),
     ("a slurp meta", lambda root: guard_home(root, '<meta name="slurp" content="noindex">'), "carries a robots meta"),
-    # The scan reads no template or math (tools/build-site.py RobotsMetaScan), so either refuses.
+    # The guard reads each page with the vendored HTML5 parser (tools/build-site.py robots_meta_readings), with
+    # scripting off and with scripting on, and refuses a robots meta in either reading and any HTML5 parse error.
     ("a robots meta inside a template",
-     lambda root: guard_home(root, '<template><meta name="robots" content="noindex"></template>'), "a template element"),
-    ("a self-closing template", lambda root: guard_home(root, '<template/>'), "a template element"),
-    ("a math element", lambda root: guard_home(root, '<math></math>'), "a math element"),
-    # A noscript passes only outside svg and template, unnested, holding p tags with plain attributes and text
-    # without a <, and ending where scripting on ends it too (tools/build-site.py RobotsMetaScan).
+     lambda root: guard_home(root, '<template><meta name="robots" content="noindex"></template>'), "carries a robots meta"),
+    ("a robots meta in math text", lambda root: guard_home(root, '<math><mi><meta name="robots" content="noindex"></mi></math>'),
+     "carries a robots meta"),
+    ("a robots meta in an svg foreignObject",
+     lambda root: guard_home(root, '<svg><foreignObject><meta name="robots" content="noindex"></foreignObject></svg>'),
+     "carries a robots meta"),
+    ("a robots meta name with blanks around it", lambda root: guard_home(root, '<meta name=" robots " content="noindex">'),
+     "carries a robots meta"),
+    ("a self-closing template in the head", lambda root: guard_home(root, '<template/>'), "HTML5 parse errors"),
+    ("a math element in the head", lambda root: guard_home(root, '<math></math>'), "HTML5 parse errors"),
     ("a noscript inside svg", lambda root: guard_home(root, '<svg><noscript><p>x</p></noscript></svg>'),
-     "a noscript element inside svg"),
-    ("a noscript inside svg inside a template, then a noscript",
+     "HTML5 parse errors"),
+    ("a robots meta after a noscript inside svg inside a template",
      lambda root: guard_home(root, '<template><svg><noscript></svg></template><noscript><!--</noscript>'
                                    '<meta name="robots" content="noindex">--></noscript></svg></template>'),
-     "a noscript element inside svg"),
-    ("a noscript inside a template", lambda root: guard_home(root, '<template><noscript><p>x</p></noscript></template>'),
-     "a noscript element inside a template"),
+     "scripting on: robots"),
     ("a noscript inside a noscript", lambda root: guard_home(root, '<noscript><noscript><p>x</p></noscript></noscript>'),
-     "a noscript element inside a noscript"),
-    ("a self-closing noscript", lambda root: guard_home(root, '<noscript/>'), "a self-closing noscript tag"),
+     "HTML5 parse errors"),
+    ("a self-closing noscript", lambda root: guard_home(root, '<noscript/>'), "HTML5 parse errors"),
     ("a robots meta after a noscript end tag in a comment in a noscript",
      lambda root: guard_home(root, '<noscript><!--</noscript><meta name="robots" content="noindex">--></noscript>'),
-     "a comment inside a noscript"),
+     "scripting on: robots"),
     ("a robots meta inside a noscript",
      lambda root: guard_home(root, '<noscript><meta name="robots" content="noindex"></noscript>'),
-     "a meta element inside a noscript"),
-    ("a link inside a noscript", lambda root: guard_home(root, '<noscript><link rel="stylesheet" href="x.css"></noscript>'),
-     "a link element inside a noscript"),
-    ("a base inside a noscript", lambda root: guard_home(root, '<noscript><base href="/"></noscript>'),
-     "a base element inside a noscript"),
+     "scripting off: robots"),
     ("a robots meta after a noscript end tag in a script in a noscript",
      lambda root: guard_home(root, '<noscript><script></noscript><meta name="robots" content="noindex"></script>'
-                                   '</noscript>'), "a script element inside a noscript"),
-    ("a style inside a noscript", lambda root: guard_home(root, '<noscript><style>p {}</style></noscript>'),
-     "a style element inside a noscript"),
+                                   '</noscript>'), "scripting on: robots"),
     ("a robots meta after a noscript end tag in a title in a noscript",
      lambda root: guard_home(root, '<noscript><title></noscript><meta name="robots" content="noindex"></title>'
-                                   '</noscript>'), "a title element inside a noscript"),
-    ("a textarea inside a noscript", lambda root: guard_home(root, '<noscript><textarea>x</textarea></noscript>'),
-     "a textarea element inside a noscript"),
-    ("a div inside a noscript", lambda root: guard_home(root, '<noscript><div>x</div></noscript>'),
-     "a div element inside a noscript"),
-    ("a b end tag inside a noscript", lambda root: guard_home(root, '<noscript><p>x</b></p></noscript>'),
-     "a b end tag inside a noscript"),
-    ("text holding a < inside a noscript", lambda root: guard_home(root, '<noscript><p>1 < 2</p></noscript>'),
-     "text holding a < inside a noscript"),
+                                   '</noscript>'), "scripting on: robots"),
     ("a robots meta after a noscript end tag in a quote in a noscript",
      lambda root: guard_home(root, '<noscript><p title="</noscript><meta name="robots" content="noindex">">x</p>'
-                                   '</noscript>'), "a noscript tag without plain attributes"),
-    ("a single-quoted attribute in a noscript", lambda root: guard_home(root, "<noscript><p class='x'>x</p></noscript>"),
-     "a noscript tag without plain attributes"),
+                                   '</noscript>'), "scripting on: robots"),
     ("a processing instruction inside a noscript", lambda root: guard_home(root, '<noscript><?x></noscript>'),
-     "a declaration or processing instruction inside a noscript"),
-    ("a noscript without an end tag", lambda root: guard_home(root, '<noscript><p>x</p>'),
-     "a noscript that scripting on and scripting off end at different places"),
-    # Inside svg the scan reads only the elements of the light and dark switch, and title and desc holding text.
+     "HTML5 parse errors"),
+    ("a noscript without an end tag", lambda root: guard_home(root, '<noscript><p>x</p>'), "HTML5 parse errors"),
     ("a self-closing title after a breakout p in svg",
      lambda root: guard_home(root, '<svg><p><title/><!--</title><meta name="robots" content="noindex">--></svg>'),
-     "a p element inside svg"),
+     "carries a robots meta"),
     ("a self-closing title after an ancestor end tag in svg",
      lambda root: guard_home(root, '<b><svg></b><title/><!--</title><meta name="robots" content="noindex">--></svg>'),
-     "a b end tag inside svg that does not close its innermost open element"),
+     "carries a robots meta"),
     ("a robots meta inside svg", lambda root: guard_home(root, '<svg><meta name="robots" content="noindex"></svg>'),
-     "a meta element inside svg"),
-    ("a self-closing svg script", lambda root: guard_home(root, '<svg><script/></svg>'), "a script element inside svg"),
+     "carries a robots meta"),
     ("a robots meta after an svg end tag inside an svg script",
      lambda root: guard_home(root, '<svg><script></svg><meta name="robots" content="noindex"></script>'),
-     "a script element inside svg"),
+     "carries a robots meta"),
     ("a robots meta after an svg end tag inside an svg title",
      lambda root: guard_home(root, '<svg><title></svg><meta name="robots" content="noindex"></title>'),
-     "text holding a < inside svg"),
-    ("an svg desc holding a start tag", lambda root: guard_home(root, '<svg><desc><b>A mark</b></desc></svg>'),
-     "a tag inside an svg desc"),
-    # An HTML parser reads past the first </script> after <!--<script> in a script; html.parser does not.
+     "carries a robots meta"),
     ("a robots meta in a comment after a script holding <!--<script>",
      lambda root: guard_home(root, '<script><!--<script></script><!--</script><meta name="robots" content="noindex">'
-                                   '-->'), "a script holding <!--"),
+                                   '-->'), "carries a robots meta"),
     ("a robots meta in a quote after a script holding <!--<script>",
      lambda root: guard_home(root, '<script><!--<script></script><p title="</script>'
-                                   '<meta name="robots" content="noindex">">'), "a script holding <!--"),
+                                   '<meta name="robots" content="noindex">">'), "carries a robots meta"),
     ("a robots meta after a self-closing title",
      lambda root: guard_home(root, '<title/><script></title><meta name="robots" content="noindex"></script>'),
-     "a self-closing title tag"),
-    # Python releases read these differently, so each case asks only that the guard refuses what it does not read.
+     "carries a robots meta"),
     ("a robots meta after a CDATA section start",
-     lambda root: guard_home(root, '<![CDATA[><meta name="robots" content="noindex">]]>'), "which the guard does not read"),
+     lambda root: guard_home(root, '<![CDATA[><meta name="robots" content="noindex">]]>'), "carries a robots meta"),
     ("a robots meta after an abrupt comment <!-->",
-     lambda root: guard_home(root, '<!--><meta name="robots" content="noindex">-->'), "which the guard does not read"),
+     lambda root: guard_home(root, '<!--><meta name="robots" content="noindex">-->'), "carries a robots meta"),
     ("a robots meta after an abrupt comment <!--->",
-     lambda root: guard_home(root, '<!---><meta name="robots" content="noindex">-->'), "which the guard does not read"),
-    ("a comment holding --", lambda root: guard_home(root, '<!-- a -- b -->'),
-     "a comment that is not a plain <!-- --> form"),
-    ("a CDATA section", lambda root: guard_home(root, '<![CDATA[x]]>'), "which the guard does not read"),
+     lambda root: guard_home(root, '<!---><meta name="robots" content="noindex">-->'), "carries a robots meta"),
+    ("a comment holding --", lambda root: guard_home(root, '<!-- a -- b -->'), "HTML5 parse errors"),
+    ("a CDATA section", lambda root: guard_home(root, '<![CDATA[x]]>'), "HTML5 parse errors"),
+    # The bypasses of the fourth review of the html.parser scan (D-519): a select, a quoted end tag attribute, a
+    # doubled = in an attribute, and comment ends that html.parser and an HTML parser read at different places.
+    # Each prints the robots meta of both readings, which the html.parser scan did not.
+    ("a robots meta after a style inside a select",
+     lambda root: guard_home(root, '<select><style></select><meta name="robots" content="noindex"></style>'),
+     BOTH_READINGS),
+    ("a robots meta after a quoted end tag attribute",
+     lambda root: guard_home(root, '</p title="><script>"><meta name="robots" content="noindex"></script>'),
+     BOTH_READINGS),
+    ("a robots meta after a quoted attribute on a noscript end tag",
+     lambda root: guard_home(root, '<noscript></noscript title="><script>"><meta name="robots" content="noindex">'
+                                   '</script>'), BOTH_READINGS),
+    ("a robots meta after a doubled = in an attribute",
+     lambda root: guard_home(root, "<div a==\"><meta name='robots' content='noindex'><!--\" b=\"-->\"></div>"),
+     BOTH_READINGS),
+    ("a robots meta after a comment ending -- >",
+     lambda root: guard_home(root, '<!--x--><!--x-- ><script>--><meta name="robots" content="noindex"></script>'),
+     BOTH_READINGS),
+    ("a robots meta after an empty comment and an abrupt comment",
+     lambda root: guard_home(root, '<!----><!--><meta name="robots" content="noindex">-->'), BOTH_READINGS),
+    # Pages on which only some HTML parsers read a robots meta as active: the HTML5 parse error refuses each.
+    ("a robots meta in a style after an empty end tag in svg",
+     lambda root: guard_body(root, '<svg></></svg><style><meta name=robots>'), "HTML5 parse errors"),
+    ("a robots meta in a textarea after an empty end tag in svg",
+     lambda root: guard_body(root, '<svg></></svg><textarea>x<meta name=robots>'), "HTML5 parse errors"),
+    ("a robots meta after a keygen and an empty end tag in svg",
+     lambda root: guard_body(root, '<keygen><p><svg></></svg><title></style><meta name=robots content=noindex>'),
+     "HTML5 parse errors"),
 )
 
 # Changes the main guard must let through: each leaves the copy as main may carry it.
@@ -4915,19 +4931,102 @@ GUARD_PASSES = (
     ("a robots meta inside a comment", lambda root: guard_home(root, '<!-- <meta name="robots" content="noindex"> -->')),
     ("X-Robots-Tag on one file's rule", lambda root: guard_headers(root, "/robots.txt\n  X-Robots-Tag: noindex")),
     ("a detach of X-Robots-Tag in /*", lambda root: guard_headers(root, "/*\n  ! X-Robots-Tag")),
-    ("an accessible svg title", lambda root: guard_home(root, '<svg><title>A mark</title></svg>')),
+    ("an accessible svg title", lambda root: guard_body(root, '<svg><title>A mark</title></svg>')),
     ("a script holding a < after an svg that held a desc",
-     lambda root: guard_home(root, '<svg><desc>A mark</desc></svg><script>if (1 < 2) {}</script>')),
-    ("a self-closing svg title", lambda root: guard_home(root, '<svg><title/></svg>')),
-    ("an svg path and circle", lambda root: guard_home(root, '<svg><circle r="1"/><path d="M0 0"></path></svg>')),
+     lambda root: guard_body(root, '<svg><desc>A mark</desc></svg><script>if (1 < 2) {}</script>')),
+    ("a self-closing svg title", lambda root: guard_body(root, '<svg><title/></svg>')),
+    ("an svg path and circle", lambda root: guard_body(root, '<svg><circle r="1"/><path d="M0 0"></path></svg>')),
     # The shape of the noscript in site-src/pages/instructions.html:7.
     ("the instructions page's noscript",
-     lambda root: guard_home(root, '<noscript><p>Your browser has JavaScript switched off, so the Copy button is '
+     lambda root: guard_body(root, '<noscript><p>Your browser has JavaScript switched off, so the Copy button is '
                                    'unavailable. Select the text below to copy it, or use the download links above.'
                                    '</p></noscript>')),
     ("a noscript paragraph with a plain attribute, then a noscript",
-     lambda root: guard_home(root, '<noscript><p class="note">Turn scripts on.</p></noscript><noscript></noscript>')),
+     lambda root: guard_body(root, '<noscript><p class="note">Turn scripts on.</p></noscript><noscript></noscript>')),
+    ("a link inside a noscript in the head",
+     lambda root: guard_home(root, '<noscript><link rel="stylesheet" href="x.css"></noscript>')),
+    ("a math element in the body", lambda root: guard_body(root, '<math><mi>x</mi></math>')),
 )
+
+
+def vendor_copy(scratch: Path) -> Path:
+    """A copy of tools/build-site.py and tools/vendor under ``scratch``/tools, for changes to the vendored parser."""
+    tools = scratch / "tools"
+    tools.mkdir(parents=True)
+    shutil.copyfile(GENERATOR, tools / "build-site.py")
+    shutil.copytree(REPO_ROOT / "tools/vendor", tools / "vendor", symlinks=True)
+    return tools
+
+
+def vendor_relist(vendor: Path, relative: str, content: bytes | None) -> None:
+    """Write ``content`` to ``relative`` under ``vendor`` (remove it when None, with every file under it when it is a
+    folder) and record the change in the manifest, so the manifest still matches."""
+    path = vendor / relative
+    manifest = vendor / "SHA256SUMS"
+    lines = [line for line in manifest.read_text(encoding="ascii").splitlines()
+             if line.split("  ", 1)[1] != relative and not line.split("  ", 1)[1].startswith(relative + "/")]
+    if content is None:
+        shutil.rmtree(path) if path.is_dir() else path.unlink()
+    else:
+        path.write_bytes(content)
+        lines.append(f"{hashlib.sha256(content).hexdigest()}  {relative}")
+    manifest.write_text("".join(line + "\n" for line in sorted(lines, key=lambda line: line.split("  ", 1)[1])),
+                        encoding="ascii")
+
+
+# Changes to a copy of the vendored parser (vendor_copy) on which the main guard must refuse every page it reads: a
+# name, the change to the copy's vendor folder, and a phrase the output must hold.
+VENDOR_REFUSALS = (
+    ("a vendored file that does not match the manifest",
+     lambda vendor: (vendor / "html5lib/html5parser.py").write_bytes((vendor / "html5lib/html5parser.py").read_bytes()
+                                                                     + b"\n"),
+     "html5lib/html5parser.py under"),
+    ("a vendored file the manifest does not list", lambda vendor: (vendor / "html5lib/extra.py").write_text(""),
+     "html5lib/extra.py under"),
+    ("a bytecode cache the manifest does not list",
+     lambda vendor: ((vendor / "html5lib/__pycache__").mkdir(),
+                     (vendor / "html5lib/__pycache__/__init__.cpython-314.pyc").write_bytes(b"")),
+     "is not in the manifest"),
+    ("a missing manifest", lambda vendor: (vendor / "SHA256SUMS").unlink(), "cannot be read"),
+    ("a manifest entry for a missing file",
+     lambda vendor: (vendor / "SHA256SUMS").write_text((vendor / "SHA256SUMS").read_text(encoding="ascii")
+                                                       + "0" * 64 + "  html5lib/gone.py\n", encoding="ascii"),
+     "html5lib/gone.py in the manifest is missing"),
+    ("a vendored html5lib that does not import, listed in the manifest",
+     lambda vendor: vendor_relist(vendor, "html5lib/__init__.py", b"raise ImportError('broken')\n"), "does not import"),
+    # The machine running the tests may hold an html5lib in site-packages; the guard must not fall back to it.
+    ("no vendored html5lib, listed in the manifest", lambda vendor: vendor_relist(vendor, "html5lib", None),
+     "does not import"),
+    ("no vendored webencodings, listed in the manifest", lambda vendor: vendor_relist(vendor, "webencodings", None),
+     "does not import"),
+)
+
+
+def check_vendor(failures: list[str]) -> int:
+    """The vendored HTML5 parser: tools/vendor matches its manifest, and on a copy changed by each VENDOR_REFUSALS
+    case the main guard exits 1 refusing every page it reads, as it fails closed."""
+    problems = load_module(GENERATOR).vendor_problems(REPO_ROOT / "tools/vendor")
+    if problems:
+        failures.append(f"tools/vendor does not match tools/vendor/SHA256SUMS: {problems[:3]}")
+    config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
+    noindex = {page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
+               for page in config["pages"] if page.get("noindex")}
+    read = sorted(path.relative_to(REPO_ROOT / "site").as_posix() for path in (REPO_ROOT / "site").rglob("*.html")
+                  if path.relative_to(REPO_ROOT / "site").as_posix() not in noindex)
+    for name, change, phrase in VENDOR_REFUSALS:
+        with tempfile.TemporaryDirectory() as scratch:
+            tools = vendor_copy(Path(scratch) / "copy")
+            change(tools / "vendor")
+            root = guard_root(Path(scratch))
+            result = subprocess.run([sys.executable, "-I", str(tools / "build-site.py"), "--root", str(root),
+                                     "--main-guard"], capture_output=True, text=True)
+            refused = [page for page in read
+                       if f"site/{page} cannot be read by the vendored HTML5 parser" in result.stdout]
+            if result.returncode != 1 or refused != read or phrase not in result.stdout:
+                failures.append(f"vendored parser, {name}: exit {result.returncode}, refused {len(refused)} of "
+                                f"{len(read)} pages, expected 1 refusing every page printing {phrase!r} "
+                                f"({result.stdout.strip()[:300]} {result.stderr.strip()[:200]})")
+    return 1 + len(VENDOR_REFUSALS)
 
 
 def check_draft_model(failures: list[str]) -> int:
@@ -5091,6 +5190,7 @@ def main() -> int:
     ran += check_provisional_refusal(failures)
     ran += check_template_digest(failures)
     ran += check_main_guard(failures)
+    ran += check_vendor(failures)
     ran += check_draft_model(failures)
     ran += check_guard_workflow(failures)
     if failures:

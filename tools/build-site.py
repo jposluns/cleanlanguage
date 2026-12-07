@@ -2752,6 +2752,16 @@ def validate(page_html: str, page: dict, config: dict, base: str) -> PageScan:
         problems.append("an indexable page carries a robots meta")
     if scan.inert_robots:
         problems.append("a robots meta inside an element of INERT_TAGS")
+    if base != "/" or preview_on(config):
+        try:
+            readings = robots_meta_readings(page_html)
+        except VendorError as error:
+            problems.append(f"the vendored HTML5 parser cannot read the page ({error})")
+        else:
+            for scripting, names in zip(("off", "on"), readings[:2]):
+                if names != ["robots"]:
+                    problems.append(f"a draft or preview page must hold exactly 1 active robots meta with scripting "
+                                    f"{scripting}, not {names}")
     allow = set(config["root_allowlist"])
     if page["id"] not in config["about_linkers"]:
         for tag, value in scan.links:
@@ -3126,194 +3136,120 @@ X_ROBOTS_TAG_LINE = re.compile(r"x-robots-tag[ \t]*:", re.I)
 # bingbot, baiduspider), alone or with a hyphenated suffix (googlebot-news, googlebot-image), and the crawler tokens
 # that end in neither (yandex and names that start with it, such as yandeximages, and slurp).
 ROBOTS_META_NAME = re.compile(r"robots|[a-z0-9]*(?:bot|spider)(?:-[a-z0-9-]+)?|yandex[a-z0-9-]*|slurp")
-# The SVG elements the site's pages carry: svg, path and circle, all in SCHEME_SWITCH (the only inline svg a page
-# may carry). title and desc are also read inside an svg, holding text only.
-SVG_ELEMENTS = {"svg", "path", "circle"}
-SVG_TEXT_ONLY = {"title", "desc"}
-# The elements the scan does not read at all: any of them refuses the page.
-REFUSED_ELEMENTS = {"math", "template"}
-# The elements a noscript may hold: only p, the one element in the noscript of site-src/pages/instructions.html:7
-# (site/instructions/index.html:75).
-NOSCRIPT_ELEMENTS = {"p"}
-# A start or end tag of a NOSCRIPT_ELEMENTS element with plain attributes: a lowercase name and, if any value, one in
-# double quotes holding no <, >, & or double quote, and no self-closing slash.
-NOSCRIPT_PLAIN_TAG = re.compile(r'</?[a-z]+(?:[ \t\n]+[a-z][a-z0-9-]*(?:="[^"<>&]*")?)*[ \t\n]*>')
-# Where an HTML parser with scripting on ends a noscript's content, read as raw text: at the first </noscript followed
-# by a blank, a slash or a >, in any letter case.
-NOSCRIPT_RAW_END = re.compile(r"</noscript[\t\n\f\r />]", re.I)
-# The elements whose content html.parser reads as text up to their end tag, as an HTML parser does outside foreign
-# content when the start tag has no self-closing slash.
-RAW_TEXT = {"script", "style", "xmp", "iframe", "noembed", "noframes", "plaintext", "textarea", "title"}
+# The vendored HTML5 parser the robots meta guard reads pages with (NOTICE.md): html5lib 1.1 and the modules it
+# imports at run time, six 1.17.0 and webencodings 0.5.1, unpacked from their PyPI wheels into VENDOR. VENDOR_MANIFEST
+# holds the SHA256 of every file under VENDOR but itself, one ``<sha256>  <path>`` line each, sorted by path.
+VENDOR = Path(__file__).resolve().parent / "vendor"
+VENDOR_MANIFEST_NAME = "SHA256SUMS"
+VENDOR_PACKAGES = ("html5lib", "six", "webencodings")
+VENDOR_LINE = re.compile(r"([0-9a-f]{64})  ([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*)")
 
 
-class RobotsMetaScan(HTMLParser):
-    """The robots metas of a committed page as the main guard reads them: an active ``meta`` start tag (or
-    self-closing tag) whose ``name`` attribute, in any letter case, with any quoting and in any attribute order, is a
-    ROBOTS_META_NAME. The scan builds no tree. It reads only markup on which html.parser and an HTML parser agree,
-    and it notes in ``refusals`` anything else, which refuses the page:
+class VendorError(Exception):
+    """The vendored HTML5 parser cannot be trusted or loaded, so the guard refuses every page."""
 
-    - inside an ``svg``, any element but SVG_ELEMENTS and SVG_TEXT_ONLY, an end tag that does not close the
-      innermost open element, a ``title`` or ``desc`` holding a tag, and text holding a ``<``;
-    - any ``math`` or ``template`` element, any CDATA or other marked section, and any comment that is not a plain
-      ``<!--`` ... ``-->`` form (text that holds no ``--``, does not start with ``>`` or ``-`` and does not end with
-      ``-``);
-    - outside an ``svg``, a RAW_TEXT start tag with a self-closing slash, and a ``script`` whose text holds ``<!--``;
-    - a ``noscript`` but one outside any ``svg`` and ``template``, not self-closing, holding only NOSCRIPT_ELEMENTS
-      tags written as NOSCRIPT_PLAIN_TAG and text without a ``<``, and closed by its own end tag. So a ``noscript``
-      holding a comment, a ``meta``, ``link`` or ``base``, a RAW_TEXT element, a declaration or processing
-      instruction, or another ``noscript`` refuses the page.
 
-    The scan reads a ``noscript``'s content with scripting off, as markup. An HTML parser with scripting on reads it
-    as raw text up to NOSCRIPT_RAW_END, and the page is refused when that end is not where the scan's ``noscript`` end
-    tag starts, so that both readings resume at the same place.
-
-    Outside an ``svg`` a RAW_TEXT element is read as html.parser reads it, as text up to its end tag. Residuals: a
-    ``<`` written as a character reference in an svg ``title`` or ``desc`` or in a ``noscript`` refuses a harmless
-    page, and so does any ``template`` or ``math``."""
-
-    def __init__(self, text: str = "") -> None:
-        super().__init__(convert_charrefs=True, scripting=False)
-        self.names: list[str] = []
-        self.refusals: list[str] = []
-        # The open elements of the svg being read, outermost first; empty outside any svg.
-        self.svg: list[str] = []
-        # The RAW_TEXT element open outside any svg, until its end tag.
-        self.raw: str | None = None
-        # The open template elements, as an HTML parser ignores a self-closing slash on one.
-        self.templates = 0
-        # The page text and where each of its lines starts, to find where a noscript's content starts and ends.
-        self.text = text
-        self.line_starts = [0] + [i + 1 for i, char in enumerate(text) if char == "\n"]
-        # Where the content of the open noscript starts in text; None outside any noscript.
-        self.noscript: int | None = None
-
-    def refuse(self, reason: str) -> None:
-        if reason not in self.refusals:
-            self.refusals.append(reason)
-
-    def position(self) -> int:
-        """Where the markup being handled starts in ``text``."""
-        line, column = self.getpos()
-        return self.line_starts[line - 1] + column
-
-    def _noscript_start(self, closed: bool) -> None:
-        if self.svg:
-            self.refuse("a noscript element inside svg")
-        elif self.templates:
-            self.refuse("a noscript element inside a template")
-        elif self.noscript is not None:
-            self.refuse("a noscript element inside a noscript")
-        elif closed:
-            self.refuse("a self-closing noscript tag")
+def vendor_problems(vendor: Path) -> list[str]:
+    """What keeps the files under ``vendor`` from matching its manifest: a manifest that is missing or holds a line
+    that is not a VENDOR_LINE, a listed file that is missing, not a regular file or has another SHA256, and a file or
+    symbolic link under ``vendor`` that the manifest does not list."""
+    manifest = vendor / VENDOR_MANIFEST_NAME
+    try:
+        lines = manifest.read_bytes().decode("ascii").split("\n")
+    except (OSError, UnicodeDecodeError) as error:
+        return [f"the manifest {manifest} cannot be read ({error})"]
+    if lines[-1] != "" or len(lines) < 2:
+        return [f"the manifest {manifest} is empty or does not end with a line feed"]
+    problems = []
+    listed = {}
+    for number, line in enumerate(lines[:-1], 1):
+        match = VENDOR_LINE.fullmatch(line)
+        if match is None or match.group(2) in listed or ".." in match.group(2).split("/"):
+            problems.append(f"line {number} of {manifest} is not a single <sha256>  <path> entry")
         else:
-            self.noscript = self.position() + len(self.get_starttag_text() or "")
-
-    def _noscript_end(self) -> None:
-        start, self.noscript = self.noscript, None
-        assert start is not None
-        raw_end = NOSCRIPT_RAW_END.search(self.text, start)
-        if raw_end is None or raw_end.start() != self.position():
-            self.refuse("a noscript that scripting on and scripting off end at different places")
-
-    def _start(self, tag: str, attrs: list[tuple[str, str | None]], closed: bool) -> None:
-        if tag == "noscript":
-            self._noscript_start(closed)
-            return
-        if self.noscript is not None:
-            if tag not in NOSCRIPT_ELEMENTS:
-                self.refuse(f"a {tag} element inside a noscript")
-            elif closed or not NOSCRIPT_PLAIN_TAG.fullmatch(self.get_starttag_text() or ""):
-                self.refuse("a noscript tag without plain attributes")
-        if tag == "template":
-            self.templates += 1
-        if tag in REFUSED_ELEMENTS:
-            self.refuse(f"a {tag} element")
-        elif self.svg:
-            if self.svg[-1] in SVG_TEXT_ONLY:
-                self.refuse(f"a tag inside an svg {self.svg[-1]}")
-            elif tag not in SVG_ELEMENTS and tag not in SVG_TEXT_ONLY:
-                self.refuse(f"a {tag} element inside svg")
-            elif not closed:
-                self.svg.append(tag)
-            return
-        elif tag == "svg":
-            if not closed:
-                self.svg.append(tag)
-            return
-        elif tag in RAW_TEXT:
-            if closed:
-                self.refuse(f"a self-closing {tag} tag")
-            else:
-                self.raw = tag
-        if tag != "meta":
-            return
-        for key, value in attrs:
-            name = (value or "").strip().lower()
-            if key == "name" and ROBOTS_META_NAME.fullmatch(name):
-                self.names.append(name)
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self._start(tag, attrs, closed=False)
-
-    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self._start(tag, attrs, closed=True)
-
-    def handle_endtag(self, tag: str) -> None:
-        self.raw = None
-        if tag == "noscript" and self.noscript is not None:
-            self._noscript_end()
-            return
-        if self.noscript is not None:
-            if tag not in NOSCRIPT_ELEMENTS:
-                self.refuse(f"a {tag} end tag inside a noscript")
-            elif not (end := NOSCRIPT_PLAIN_TAG.match(self.text, self.position())) or not end.group().startswith("</"):
-                self.refuse("a noscript tag without plain attributes")
-        if tag == "template" and self.templates:
-            self.templates -= 1
-        if self.svg:
-            if tag == self.svg[-1]:
-                self.svg.pop()
-            else:
-                self.refuse(f"a {tag} end tag inside svg that does not close its innermost open element")
-
-    def handle_data(self, data: str) -> None:
-        if self.svg and "<" in data:
-            self.refuse("text holding a < inside svg")
-        if self.noscript is not None and "<" in data:
-            self.refuse("text holding a < inside a noscript")
-        if self.raw == "script" and "<!--" in data:
-            self.refuse("a script holding <!--")
-
-    def handle_comment(self, data: str) -> None:
-        if self.noscript is not None:
-            self.refuse("a comment inside a noscript")
-        plain = "--" not in data and not data.startswith((">", "-")) and not data.endswith("-")
-        if not plain or f"<!--{data}-->" not in self.rawdata:
-            self.refuse("a comment that is not a plain <!-- --> form")
-
-    def handle_decl(self, decl: str) -> None:
-        if self.noscript is not None:
-            self.refuse("a declaration or processing instruction inside a noscript")
-
-    def handle_pi(self, data: str) -> None:
-        if self.noscript is not None:
-            self.refuse("a declaration or processing instruction inside a noscript")
-
-    def unknown_decl(self, data: str) -> None:
-        self.refuse("a CDATA or other marked section")
-
-    def close(self) -> None:
-        super().close()
-        if self.noscript is not None:
-            self.refuse("a noscript that scripting on and scripting off end at different places")
+            listed[match.group(2)] = match.group(1)
+    present = set()
+    for directory, folders, files in os.walk(vendor, followlinks=False):
+        for name in folders + files:
+            path = Path(directory) / name
+            relative = path.relative_to(vendor).as_posix()
+            if path.is_symlink():
+                problems.append(f"{relative} under {vendor} is a symbolic link")
+            elif name in files and relative != VENDOR_MANIFEST_NAME:
+                present.add(relative)
+    for relative in sorted(present - set(listed)):
+        problems.append(f"{relative} under {vendor} is not in the manifest")
+    for relative, digest in sorted(listed.items()):
+        path = vendor / relative
+        if relative not in present or not stat.S_ISREG(path.lstat().st_mode):
+            problems.append(f"{relative} in the manifest is missing under {vendor}")
+        elif hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            problems.append(f"{relative} under {vendor} does not match its SHA256 in the manifest")
+    return problems
 
 
-def robots_meta_scan(text: str) -> RobotsMetaScan:
-    """``text`` read to its end by a RobotsMetaScan."""
-    scan = RobotsMetaScan(text)
-    scan.feed(text)
-    scan.close()
-    return scan
+def vendor_modules(vendor: Path) -> None:
+    """Raises VendorError when a module of VENDOR_PACKAGES already imported was loaded from outside ``vendor``."""
+    root = vendor.resolve()
+    for name, module in sorted(sys.modules.items()):
+        where = getattr(module, "__file__", None)
+        if name.split(".")[0] in VENDOR_PACKAGES and where is not None and root not in Path(where).resolve().parents:
+            raise VendorError(f"{name} was loaded from {where}, not from {vendor}")
+
+
+@functools.cache
+def load_html5lib(vendor: Path = VENDOR) -> types.ModuleType:
+    """html5lib imported from ``vendor`` alone, once every file there matches its manifest (vendor_problems). The
+    import path holds ``vendor`` and no site-packages or dist-packages folder while the parser and its etree tree
+    builder load, and every module of VENDOR_PACKAGES must come from ``vendor`` before and after (vendor_modules).
+    Raises VendorError otherwise."""
+    problems = vendor_problems(vendor)
+    if problems:
+        raise VendorError("; ".join(problems[:3]) + (f"; and {len(problems) - 3} more" if len(problems) > 3 else ""))
+    vendor_modules(vendor)
+    # No bytecode is written under vendor, as a file the manifest does not list refuses the next run.
+    saved, saved_bytecode = sys.path[:], sys.dont_write_bytecode
+    sys.path[:] = [str(vendor)] + [entry for entry in saved
+                                   if not {"site-packages", "dist-packages"} & set(Path(entry).parts)]
+    sys.dont_write_bytecode = True
+    try:
+        import html5lib
+        import html5lib.treebuilders.etree  # noqa: F401
+    except Exception as error:
+        raise VendorError(f"the vendored html5lib does not import ({type(error).__name__}: {error})") from None
+    finally:
+        sys.path[:] = saved
+        sys.dont_write_bytecode = saved_bytecode
+    vendor_modules(vendor)
+    if html5lib.__version__ != "1.1":
+        raise VendorError(f"the vendored html5lib is {html5lib.__version__}, not 1.1")
+    return html5lib
+
+
+def robots_meta_readings(text: str) -> tuple[list[str], list[str], list[str]]:
+    """The names of the robots metas in ``text`` as the vendored HTML5 parser reads it with scripting off and with
+    scripting on, and the codes of the parse errors of either reading. A robots meta is every element whose local
+    name is ``meta`` in any letter case and in any namespace (so a ``meta`` in svg, math or a template counts too)
+    whose ``name`` attribute, stripped of blanks and in lower case, is a ROBOTS_META_NAME. Raises VendorError when the
+    parser cannot be loaded or fails on the page."""
+    html5lib = load_html5lib()
+    readings = []
+    errors: list[str] = []
+    for scripting in (False, True):
+        parser = html5lib.HTMLParser(tree=html5lib.getTreeBuilder("etree"), namespaceHTMLElements=True)
+        try:
+            tree = parser.parse(text, scripting=scripting)
+        except Exception as error:
+            raise VendorError(f"the vendored html5lib fails on the page ({type(error).__name__}: {error})") from None
+        errors += [code for _, code, _ in parser.errors if code not in errors]
+        names = []
+        for element in tree.iter():
+            if isinstance(element.tag, str) and element.tag.rpartition("}")[2].lower() == "meta":
+                name = (element.get("name") or "").strip().lower()
+                if ROBOTS_META_NAME.fullmatch(name):
+                    names.append(name)
+        readings.append(names)
+    return readings[0], readings[1], errors
 
 
 def all_paths_robots_lines(text: str) -> list[int]:
@@ -3340,8 +3276,10 @@ def main_guard_problems(root: Path) -> list[str]:
     """The main merge guard: what a pull request into main must not carry from the draft branch. A ``"preview"``
     member of site-src/site.json that is true or not a boolean, any site/ entry named ``draft`` in any letter case, an
     ``X-Robots-Tag`` line in a site/_headers rule that covers every path (all_paths_robots_lines), or a robots meta
-    (RobotsMetaScan) on a committed page that site.json does not mark ``noindex``, or on such a page markup that
-    RobotsMetaScan does not read (its ``refusals``)."""
+    on a committed page that site.json does not mark ``noindex``, in either the scripting off or the scripting on
+    reading of the vendored HTML5 parser (robots_meta_readings), or on such a page an HTML5 parse error in either
+    reading, as parsers may recover from one differently. When that parser cannot be loaded, or fails on a page, the
+    guard refuses the page."""
     config = read_json(root, SRC / "site.json")
     problems = []
     if "preview" in config and not isinstance(config["preview"], bool):
@@ -3361,13 +3299,19 @@ def main_guard_problems(root: Path) -> list[str]:
     }
     for name in existing_files(site):
         if name.endswith(".html") and name not in noindex:
-            scan = robots_meta_scan((site / name).read_text(encoding="utf-8"))
-            if scan.names:
-                problems.append(f"site/{name} carries a robots meta ({', '.join(scan.names)}), but site-src/site.json "
-                                "does not mark it noindex")
-            for reason in scan.refusals:
-                problems.append(f"site/{name} has {reason}, which the guard does not read, so it cannot tell "
-                                "whether the robots metas on the page are active")
+            try:
+                off, on, errors = robots_meta_readings((site / name).read_text(encoding="utf-8"))
+            except VendorError as error:
+                problems.append(f"site/{name} cannot be read by the vendored HTML5 parser ({error}), so the guard "
+                                "refuses it")
+                continue
+            if errors:
+                problems.append(f"site/{name} has HTML5 parse errors ({', '.join(errors)}), on whose recovery "
+                                "parsers may differ, so the guard refuses it")
+            if off or on:
+                problems.append(f"site/{name} carries a robots meta (scripting off: {', '.join(off) or 'none'}; "
+                                f"scripting on: {', '.join(on) or 'none'}), but site-src/site.json does not mark it "
+                                "noindex")
     return problems
 
 
