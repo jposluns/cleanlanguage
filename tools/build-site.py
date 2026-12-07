@@ -75,9 +75,13 @@ family footer or ``#copy-status``; a duplicate ``id``; an unreplaced token; an
 in-page fragment with no target; a root-relative link or asset outside the base
 path that is not in ``root_allowlist``; a relative link; an external link
 without ``target="_blank" rel="noopener noreferrer"`` and the "(opens in a new
-tab)" text; a draft page, or a ``noindex`` page at base ``/``, without
-exactly 1 ``noindex, nofollow`` robots meta, and an indexable page at base
-``/`` with one; a JSON-LD block on a draft page or a ``noindex`` page; a page
+tab)" text; a draft page, any page while site.json sets ``"preview": true``,
+or a ``noindex`` page at base ``/``, without exactly 1 ``noindex, nofollow``
+robots meta, and an indexable page at base ``/`` with one while ``preview`` is
+not set; a JSON-LD block on a draft page, a preview page or a ``noindex``
+page (while ``preview`` is true, no page carries a canonical link or
+JSON-LD); a build without ``"preview": true`` while site.json lists any id
+under ``provisional`` (a design awaiting the owner's ruling); a page
 of the ``/`` build with no ``modified`` date (and no ``--date``), or a date
 that is not ``YYYY-MM-DD``; a page without exactly 1 light and dark switch
 (``SCHEME_SWITCH``, exactly, as the last child of ``header.mast``, after
@@ -1353,6 +1357,21 @@ def operating_mode_count(root: Path) -> int:
 
 # Page assembly ----------------------------------------------------------------
 
+def preview_on(config: dict) -> bool:
+    """True when site-src/site.json sets ``"preview": true``, as on the draft branch only: every page then carries
+    exactly 1 robots meta and no promotion metadata (no canonical and no JSON-LD), at base / as at any other base."""
+    return config.get("preview") is True
+
+
+def provisional_ids(config: dict) -> list[str]:
+    """The ids site-src/site.json lists under ``provisional``: designs awaiting the owner's ruling, which block a
+    flag-off build (the promotion block). An absent member is an empty list; any other shape is unreadable."""
+    listed = config.get("provisional", [])
+    if not isinstance(listed, list) or not all(isinstance(item, str) and item for item in listed):
+        raise Unreadable(f"site-src/site.json provisional {listed!r} is not a list of nonempty strings")
+    return listed
+
+
 def page_date(page: dict, override: str | None) -> str | None:
     """The page's modified date: ``--date`` when given, else its ``modified`` entry in site.json."""
     return override if override is not None else page.get("modified")
@@ -1367,7 +1386,7 @@ def head(config: dict, page: dict, base: str, asset_tokens: dict, date: str | No
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
     ]
-    draft = base != "/"
+    draft = base != "/" or preview_on(config)
     if draft or page.get("noindex"):
         lines.append('<meta name="robots" content="noindex, nofollow">')
     lines.append(f"<title>{html.escape(title, quote=False)}</title>")
@@ -2712,10 +2731,15 @@ def validate(page_html: str, page: dict, config: dict, base: str) -> PageScan:
             problems.append("an inline executable <script>")
         if kind == "application/ld+json" and base != "/":
             problems.append("a JSON-LD block on a draft page")
+        elif kind == "application/ld+json" and preview_on(config):
+            problems.append("a JSON-LD block on a preview page")
         elif kind == "application/ld+json" and page.get("noindex"):
             problems.append("a JSON-LD block on a noindex page")
     if base != "/" and scan.robots != ["noindex, nofollow"]:
         problems.append("a draft page must carry exactly 1 robots meta, noindex, nofollow")
+    elif preview_on(config):
+        if scan.robots != ["noindex, nofollow"]:
+            problems.append("a preview page must carry exactly 1 robots meta, noindex, nofollow")
     elif base == "/" and page.get("noindex") and scan.robots != ["noindex, nofollow"]:
         problems.append("a noindex page must carry exactly 1 robots meta, noindex, nofollow")
     elif base == "/" and not page.get("noindex") and scan.robots:
@@ -2913,6 +2937,15 @@ def build(
             raise Unreadable(f"site-src/site.json page {page.get('id')!r} modified {modified!r} is not YYYY-MM-DD")
     if date is not None and not DATE.match(date):
         raise BuildError(f"--date {date!r} is not YYYY-MM-DD")
+    if "preview" in config and not isinstance(config["preview"], bool):
+        raise Unreadable(f"site-src/site.json preview {config['preview']!r} is not true or false")
+    held = provisional_ids(config)
+    if held and not preview_on(config):
+        # The promotion block: a design still awaiting the owner's ruling blocks every flag-off (promotion) build.
+        raise BuildError(
+            f"site-src/site.json lists provisional {held}; a build without \"preview\": true refuses while any "
+            "design awaits the owner's ruling"
+        )
     exclusion_base = base
     if configured_exclusion:
         exclusion_base = config.get("base")
@@ -3078,6 +3111,37 @@ def existing_files(directory: Path) -> list[str]:
     return sorted(found)
 
 
+ROBOTS_META = re.compile(r'<meta\s+name="robots"', re.I)
+
+
+def main_guard_problems(root: Path) -> list[str]:
+    """The main merge guard: what a pull request into main must not carry from the draft branch. A
+    ``"preview": true`` in site-src/site.json, any path under site/draft/, an ``X-Robots-Tag`` line in the ``/*``
+    block of site/_headers, or a robots meta on a committed page that site.json does not mark ``noindex``."""
+    config = read_json(root, SRC / "site.json")
+    problems = []
+    if preview_on(config):
+        problems.append('site-src/site.json sets "preview": true')
+    if os.path.lexists(root / "site" / "draft"):
+        problems.append("site/draft/ exists")
+    block = None
+    for line in read_text(root, Path("site/_headers")).split("\n"):
+        if line and not line[0].isspace():
+            block = line.strip()
+        elif block == "/*" and line.strip().lower().startswith("x-robots-tag:"):
+            problems.append("site/_headers carries an X-Robots-Tag line in its /* block")
+    noindex = {
+        page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
+        for page in config.get("pages", [])
+        if page.get("noindex")
+    }
+    for name in existing_files(root / "site"):
+        if name.endswith(".html") and name not in noindex:
+            if ROBOTS_META.search((root / "site" / name).read_text(encoding="utf-8")):
+                problems.append(f"site/{name} carries a robots meta, but site-src/site.json does not mark it noindex")
+    return problems
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Generate the site on the shared template.")
     parser.add_argument("--check", action="store_true", help="compare the committed output with a fresh build")
@@ -3085,10 +3149,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", help="write into this folder instead (with --base, for tests)")
     parser.add_argument("--date", help="replace every page's modified date in the / build, YYYY-MM-DD")
     parser.add_argument("--promote", action="store_true", help="allow a --base / build to write into site/ while site.json names another base")
+    parser.add_argument("--main-guard", action="store_true",
+                        help="the main merge guard: refuse a tree that carries the draft branch's preview state")
     parser.add_argument("--root", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     root = Path(args.root).resolve() if args.root else REPO_ROOT
     try:
+        if args.main_guard:
+            if args.check or args.base or args.out or args.date or args.promote:
+                raise BuildError("--main-guard takes no other option")
+            problems = main_guard_problems(root)
+            if problems:
+                print("Main merge guard problems found:")
+                for problem in problems:
+                    print(f"  - {problem}")
+                return 1
+            print("The tree carries no preview state of the draft branch.")
+            return 0
         out, outputs, config = build(root, args.base, args.date)
         target = Path(args.out) if args.out else root / out
         if args.check:

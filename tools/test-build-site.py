@@ -2762,6 +2762,14 @@ def check_clean_build(failures: list[str]) -> int:
                    for p in config["pages"] if p.get("noindex")}
         if noindex != {"404.html"}:
             failures.append(f"clean build: the noindex pages are {sorted(noindex)}, expected only 404.html")
+        # The head rows follow the committed "preview" value, read here and never set: absent (main, and after
+        # promotion), today's rows; true (the draft branch), the preview rows on every page.
+        preview = config.get("preview") is True
+        # Every generated output equals its committed file, the comparison --check makes.
+        for name in sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()):
+            committed = REPO_ROOT / "site" / name
+            if not committed.is_file() or committed.read_bytes() != (out / name).read_bytes():
+                failures.append(f"clean build: {name} is not byte for byte the committed site/{name}")
         modified = {p["id"]: p.get("modified") for p in config["pages"]}
         for page in pages:
             text = (out / page).read_text(encoding="utf-8")
@@ -2774,9 +2782,11 @@ def check_clean_build(failures: list[str]) -> int:
                 failures.append(f"clean build: {page} marks a rail link in the markup")
             robots = text.count('<meta name="robots" content="noindex, nofollow">')
             metadata = "application/ld+json" in text or 'rel="canonical"' in text
-            if page in noindex and (robots != 1 or metadata):
+            if preview and (robots != 1 or metadata):
+                failures.append(f"clean build: {page} must carry 1 noindex meta and no publish metadata while preview is true")
+            if not preview and page in noindex and (robots != 1 or metadata):
                 failures.append(f"clean build: {page} must carry 1 noindex meta and no publish metadata")
-            if page not in noindex and (robots or not metadata or "noindex" in text):
+            if not preview and page not in noindex and (robots or not metadata or "noindex" in text):
                 failures.append(f"clean build: {page} must carry publish metadata and no noindex")
             for value in re.findall(r'(?:href|src)="(/[^"]*)"', text):
                 if value.startswith("/draft/"):
@@ -2784,6 +2794,8 @@ def check_clean_build(failures: list[str]) -> int:
             failures += [f"clean build: {problem}" for problem in scheme_problems(page, text, "/", config)]
             failures += [f"clean build: {problem}" for problem in about_problems(page, text, "/")]
         for page_id, page in (("home", "index.html"), ("install", "install/index.html"), ("license", "license/index.html")):
+            if preview:
+                break  # the preview rows carry no article:modified_time
             stamp = f'<meta property="article:modified_time" content="{modified[page_id]}">'
             if stamp not in (out / page).read_text(encoding="utf-8"):
                 failures.append(f"clean build: {page} lacks its site.json modified date {stamp!r}")
@@ -3336,10 +3348,19 @@ def check_disclosure_states(failures: list[str]) -> int:
 PIN_VERSION = "9.8.7"
 PIN_CHECKSUM = "0123456789abcdef" * 4
 PIN_DATE = "2000-01-02"
-VERIFY_PAGE_PIN = {
-    "placeholder": "f2eb8044c6df902e5d538ee5eaba6a65e1351492dc81501114008a6ec9765f5a",
-    "published": "189e7c2d7f14ab35aac494f9f2f93bcfbd88f14aef5b73962173b7c3c8b56e5f",
+# The committed "preview" value of site-src/site.json, read and never set: the verify and licence pins compare the
+# render that value selects, so on the draft branch ("preview": true) they compare the flag-on render. The flag-on
+# digests are None until the unit that first sets "preview" pins them; a None pin never matches, so that unit fails
+# here until it pins the flag-on render on purpose.
+COMMITTED_PREVIEW = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8")).get("preview") is True
+VERIFY_PAGE_PINS = {
+    False: {
+        "placeholder": "f2eb8044c6df902e5d538ee5eaba6a65e1351492dc81501114008a6ec9765f5a",
+        "published": "189e7c2d7f14ab35aac494f9f2f93bcfbd88f14aef5b73962173b7c3c8b56e5f",
+    },
+    True: {"placeholder": None, "published": None},
 }
+VERIFY_PAGE_PIN = VERIFY_PAGE_PINS[COMMITTED_PREVIEW]
 SITE_CSS_PIN = None
 PIN_PROCEDURE = ("if the change is intended, follow the update procedure at VERIFY_PAGE_PIN in tools/test-build-site.py: "
                  "read the rendering, confirm that no part of the page is hidden or contradicted, set the digest in "
@@ -3614,7 +3635,8 @@ LICENCE_CALLOUT = (
 # fails until the pin is updated on purpose. To update it: read the whole page, confirm that it states the licence and
 # summarizes it as the licence text reads, replace the digest in the same commit as the change, and name the update in
 # the pull request description.
-LICENCE_PAGE_SHA256 = "d6f79d72f1c43614a86ccaee6877d582b8c30b8fb56e2d354a8e192291c14cd5"
+LICENCE_PAGE_SHA256S = {False: "d6f79d72f1c43614a86ccaee6877d582b8c30b8fb56e2d354a8e192291c14cd5", True: None}
+LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
 LICENCE_BUILD = "the build of the copied generator"
 
@@ -4502,6 +4524,102 @@ def check_case_groups_called(failures: list[str]) -> int:
     return 1 + len(GUARD_FORMS)
 
 
+def set_config(root: Path, drop: tuple[str, ...] = (), **changes) -> dict:
+    """Rewrite the copy's site-src/site.json with the top-level members in ``drop`` removed and ``changes`` set."""
+    path = root / "site-src/site.json"
+    config = json.loads(path.read_text(encoding="utf-8"))
+    for member in drop:
+        config.pop(member, None)
+    config.update(changes)
+    path.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return config
+
+
+def head_rows(text: str) -> tuple[int, bool, bool]:
+    """The robots metas, whether a canonical link is present and whether a JSON-LD block is present."""
+    return (text.count('<meta name="robots" content="noindex, nofollow">'), 'rel="canonical"' in text,
+            "application/ld+json" in text)
+
+
+def check_preview_rows(failures: list[str]) -> int:
+    """A copy with "preview": true builds at base / with the preview rows on every page: exactly 1 robots meta, no
+    canonical and no JSON-LD (new behaviour: the unmodified generator keys these only on the base and on per-page
+    noindex, so it fails this case)."""
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        set_config(root, drop=("provisional",), preview=True)
+        out = Path(scratch) / "out"
+        result = run(root, "--out", str(out))
+        if result.returncode != 0:
+            failures.append(f"preview rows: exit {result.returncode}, expected 0: {result.stderr.strip()[:200]}")
+            return 1
+        pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html"))
+        wrong = [page for page in pages if head_rows((out / page).read_text(encoding="utf-8")) != (1, False, False)]
+        if not pages or wrong:
+            failures.append(f"preview rows: {wrong or 'no pages'} lack exactly 1 robots meta with no canonical and no "
+                            "JSON-LD while preview is true")
+    return 1
+
+
+def check_promotion_rows(failures: list[str]) -> int:
+    """A copy with both "preview" and "provisional" removed builds (exit 0) with today's flag-off rows: a robots meta
+    only on per-page noindex pages, promotion metadata on every other page (current behaviour)."""
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        config = set_config(root, drop=("preview", "provisional"))
+        out = Path(scratch) / "out"
+        result = run(root, "--out", str(out))
+        if result.returncode != 0:
+            failures.append(f"promotion rows: exit {result.returncode}, expected 0: {result.stderr.strip()[:200]}")
+            return 1
+        noindex = {p["path"] if p["path"].endswith(".html") else p["path"] + "index.html"
+                   for p in config["pages"] if p.get("noindex")}
+        for page in sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html")):
+            expected = (1, False, False) if page in noindex else (0, True, True)
+            if head_rows((out / page).read_text(encoding="utf-8")) != expected:
+                failures.append(f"promotion rows: {page} does not carry the flag-off rows {expected}")
+    return 1
+
+
+def check_provisional_refusal(failures: list[str]) -> int:
+    """The promotion block: a copy with "preview" removed and "provisional" set to ["home-cards"] exits 1 naming
+    home-cards (new behaviour: the unmodified generator reads no provisional, so it fails this case); its companion,
+    the same copy with "preview" true, exits 0, which scopes the refusal to flag-off builds (it holds on the
+    unmodified generator too)."""
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        set_config(root, drop=("preview",), provisional=["home-cards"])
+        result = run(root, "--out", str(Path(scratch) / "off"))
+        if result.returncode != 1 or "home-cards" not in result.stderr:
+            failures.append(f"provisional refusal: a flag-off build with provisional home-cards gave exit "
+                            f"{result.returncode}, expected 1 naming home-cards ({result.stderr.strip()[:200]})")
+        set_config(root, preview=True)
+        result = run(root, "--out", str(Path(scratch) / "on"))
+        if result.returncode != 0:
+            failures.append(f"provisional refusal, companion: a preview build with provisional home-cards gave exit "
+                            f"{result.returncode}, expected 0 ({result.stderr.strip()[:200]})")
+    return 2
+
+
+# The owner's ruling: the sha256 of the shared template, site_template.md version 1, committed in 1 line.
+TEMPLATE_DIGEST_LINE = ("a40f499579707cd6467ef86ff6d3d58c38093d7fd7230f281637d79b155f7164  "
+                        "site_template.md version 1\n")
+
+
+def check_template_digest(failures: list[str]) -> int:
+    """site-src/site-template.sha256 holds exactly the 1 line TEMPLATE_DIGEST_LINE, ended by a line feed."""
+    path = REPO_ROOT / "site-src/site-template.sha256"
+    try:
+        data = path.read_bytes()
+    except OSError as error:
+        failures.append(f"template digest: site-src/site-template.sha256 could not be read: {error}")
+        return 1
+    if data != TEMPLATE_DIGEST_LINE.encode("utf-8"):
+        failures.append(f"template digest: site-src/site-template.sha256 holds {data[:200]!r}, expected exactly "
+                        f"{TEMPLATE_DIGEST_LINE!r}")
+    return 1
+
+
 def main() -> int:
     failures: list[str] = []
     ran = 0
@@ -4566,6 +4684,10 @@ def main() -> int:
     ran += check_unsearchable_input_folder(failures)
     ran += check_hosted_static_missing(failures)
     ran += check_promotion_build(failures)
+    ran += check_preview_rows(failures)
+    ran += check_promotion_rows(failures)
+    ran += check_provisional_refusal(failures)
+    ran += check_template_digest(failures)
     if failures:
         print("test-build-site: failures:")
         for failure in failures:

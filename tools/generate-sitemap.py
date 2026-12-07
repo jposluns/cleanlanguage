@@ -9,7 +9,8 @@ module; this is the thin project entry point.
 
 Exit codes:
   0  the committed sitemap matches (verify), or it was written (--write)
-  1  the committed sitemap drifted, or an input was invalid
+  1  the committed sitemap drifted, or an input was invalid, or
+     site-src/site.json sets "preview": true (the draft branch)
   2  the command line was wrong
   3  the check could not run: the config, the site root, or a page could not be
      read, the config is invalid, or tools/web_metadata.py or
@@ -19,6 +20,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import stat
 import sys
@@ -79,6 +81,24 @@ engine = _load_sibling("sitemap_engine",
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG = REPO_ROOT / "tools" / "sitemap-config.json"
+SITE_CONFIG = REPO_ROOT / "site-src" / "site.json"
+
+
+def preview_set(path: Path = SITE_CONFIG) -> bool:
+    """True when site-src/site.json sets "preview": true (the draft branch). The
+    committed sitemap.xml then stays byte-identical to main's and is regenerated
+    at promotion, so this tool refuses to run. An absent site.json sets no
+    preview; an unreadable or malformed one means that the check could not run
+    (exit 3)."""
+    try:
+        config = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return False
+    except (OSError, UnicodeDecodeError, ValueError) as error:
+        _refuse(f"site-src/site.json could not be read: {error}")
+    if not isinstance(config, dict):
+        _refuse("site-src/site.json is not a JSON object")
+    return config.get("preview") is True
 
 
 def main() -> int:
@@ -89,6 +109,14 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    if preview_set():
+        print(
+            'generate-sitemap: site-src/site.json sets "preview": true; the sitemap is '
+            "not generated or verified on a preview build, and sitemap.xml stays as main "
+            "commits it until promotion",
+            file=sys.stderr,
+        )
+        return 1
     try:
         config = engine.load_config(args.config)
         if args.write:
