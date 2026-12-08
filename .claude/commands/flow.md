@@ -208,8 +208,8 @@ seat, under the GEMINI ROLE LIMIT, not this one. The definitions of a critical c
 security-control review below, and the floor below, bind every change, whatever family reviews
 it. Under the fleet family rule (rule 18), `openai/…` legs run on OpenRouter until the codex
 Team-seat change lands, and security codex legs always do. The seat order for OpenAI-family codex
-legs, and when it takes effect, is set by the Architect's seat ruling of 2026-12-07 11:09
-Toronto, "Own seats first, security on OR", not here.
+legs is set by the Architect's seat ruling of 2026-12-07 11:09 Toronto, "Own seats first,
+security on OR", not here.
 Every OpenAI-family leg is dispatched with `ORCH_MAX_FAILOVERS=1` (1 account, no failover),
 which is the failover bound of its dispatch under FAILED LEG; a leg of another vendor on the
 codex route keeps the failover bound of its own dispatch. An OpenAI-family leg that fails in

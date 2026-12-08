@@ -307,6 +307,14 @@ once and unchanged, and each sha256 stands alone on 1 line of this test in the f
 report gives. Each pinned paragraph fails with the report that it has changed when a word is
 appended to it, its last character is removed or a blank line is put inside it, and with the
 paragraph found 0 times when its first character changes and found 2 times when it is repeated.
+test_every_pinned_panel_paragraph_changed_at_once_fails_in_table_order changes all 5 pinned
+paragraphs at once and gives exactly the report that each has changed, in the order of
+PANEL_PARAGRAPHS, and then the whole-file line, so a loop over the paragraphs in another order, or
+one that stops after its first finding, fails.
+test_two_panel_paragraphs_not_found_once_fail_in_table_order finds the first pinned paragraph 0
+times and the last 2 times in 1 text and gives exactly their 2 reports, in the order of
+PANEL_PARAGRAPHS, and then the whole-file line, so a loop that stops at its first paragraph not
+found once fails too.
 The panel file has no rule-change rows: test_each_word_of_each_pinned_paragraph_changed_fails
 changes each word of each of its pinned paragraphs, 1 word at a time, and each such text fails
 with the report that the paragraph has changed, or with the paragraph found 0 times when the word
@@ -2704,21 +2712,39 @@ class Panel(unittest.TestCase):
                 with self.subTest(paragraph=name, change=change):
                     self.assert_each_changed(replaced(text, paragraph, edited), [name])
 
-    def test_two_pinned_panel_paragraphs_changed_at_once_fail_in_table_order(self):
-        """A text with the first and the last pinned paragraph each changed gives exactly the 2
-        report lines that they have changed, in the order of PANEL_PARAGRAPHS, and then the
-        whole-file line, so a loop over the paragraphs in another order, or one that stops after
-        its first finding, fails."""
+    def test_every_pinned_panel_paragraph_changed_at_once_fails_in_table_order(self):
+        """A text with every pinned paragraph changed at once gives exactly the report line of
+        each that it has changed, in the order of PANEL_PARAGRAPHS, and then the whole-file line,
+        so a loop over the paragraphs in any other order, or one that stops after its first
+        finding, fails."""
         text = panel_text()
         check = check_module()
         blocks = check.paragraphs(check.LINE_END.split(text))
-        names = [PANEL_PARAGRAPHS[0][0], PANEL_PARAGRAPHS[-1][0]]
         edited = text
         for name, opening, _ in PANEL_PARAGRAPHS:
-            if name in names:
-                [paragraph] = [block[2] for block in blocks if check.starts_with(block[2], opening)]
-                edited = replaced(edited, paragraph, paragraph + " x")
-        self.assert_each_changed(edited, names)
+            [paragraph] = [block[2] for block in blocks if check.starts_with(block[2], opening)]
+            edited = replaced(edited, paragraph, paragraph + " x")
+        self.assert_each_changed(edited, [name for name, _, _ in PANEL_PARAGRAPHS])
+
+    def test_two_panel_paragraphs_not_found_once_fail_in_table_order(self):
+        """A text with the first pinned paragraph found 0 times and the last found 2 times gives
+        exactly the 2 report lines that they are not found once, in the order of PANEL_PARAGRAPHS,
+        and then the whole-file line, so a loop that reads the last paragraph before the first,
+        one that stops after its first finding, or one that stops at its first paragraph not found
+        once, fails."""
+        text = panel_text()
+        check = check_module()
+        blocks = check.paragraphs(check.LINE_END.split(text))
+        rows = [(PANEL_PARAGRAPHS[0], 0), (PANEL_PARAGRAPHS[-1], 2)]
+        edited = text
+        for (name, opening, _), count in rows:
+            [paragraph] = [block[2] for block in blocks if check.starts_with(block[2], opening)]
+            edited = replaced(edited, paragraph, ("x" + paragraph[1:]) if count == 0
+                              else (paragraph + "\n\n" + paragraph))
+        self.assertEqual(panel_findings(edited),
+                         ["{}: {}".format(PANEL.name, NOT_ONCE.format(name, opening, count))
+                          for (name, opening, _), count in rows]
+                         + [file_changed_line(edited.encode("utf-8"))])
 
     def test_each_pinned_panel_paragraph_not_found_once_fails(self):
         text = panel_text()
