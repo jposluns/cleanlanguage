@@ -846,6 +846,8 @@ class RootTest(unittest.TestCase):
         # as its path and as . (a working directory outside the root would hide a relative entry). Each case names
         # the changes to the lint that make it fail: [a] the absolute-entry filter removed, [b] the real-path refusal
         # removed, [c] os.path.abspath in place of os.path.realpath on the git found, [d] the root compared unresolved.
+        # The entries themselves are resolved before the search, so only a git that is itself a symlink into the root
+        # pins [c]; PathEntryTest pins the resolution of the entries.
         git = shutil.which("git", path=GIT_ENV.get("PATH"))
         self.assertIsNotNone(git)
         real_dir = os.path.dirname(git)
@@ -858,16 +860,21 @@ class RootTest(unittest.TestCase):
             decoy.chmod(0o755)
             alias = Path(temp) / "alias"
             os.symlink("plain", alias)
+            # A folder outside the root whose git is a symlink to the decoy inside it.
+            outside = Path(temp) / "outside"
+            outside.mkdir()
+            os.symlink("../plain/git", outside / "git")
             cases = [
                 (os.pathsep + real_dir, "not-top-level"),  # [a]
                 ("." + os.pathsep + real_dir, "not-top-level"),  # [a]
                 (os.pathsep, "git-unavailable"),  # [a] and [b] together
                 (".", "git-unavailable"),  # [a] and [b] together
                 (str(root) + os.pathsep + real_dir, "git-unavailable"),  # [b]
-                (str(alias) + os.pathsep + real_dir, "git-unavailable"),  # [b], [c]
+                (str(alias) + os.pathsep + real_dir, "git-unavailable"),  # [b]
+                (str(outside) + os.pathsep + real_dir, "git-unavailable"),  # [b], [c]
             ]
             if os.path.isdir("/proc/self/cwd"):
-                cases.append(("/proc/self/cwd" + os.pathsep + real_dir, "git-unavailable"))  # [b], [c]
+                cases.append(("/proc/self/cwd" + os.pathsep + real_dir, "git-unavailable"))  # [b]
             for search, kind in cases:
                 for argument in (str(root), "."):
                     with self.subTest(PATH=search, root=argument):
@@ -880,6 +887,22 @@ class RootTest(unittest.TestCase):
             with self.subTest(PATH="the root's own path", root=argument):  # [b], [d]
                 self.assert_root(run_lint(argument, env={**GIT_ENV, "PATH": str(root) + os.pathsep + real_dir}),
                                  root_line("git-unavailable", argument))
+
+    def test_git_beside_the_root_with_a_longer_name_is_used(self):
+        # A git whose real path starts with the root's text but lies in a sibling folder (root r, git under r2/bin) is
+        # outside the root and is run; a prefix test with no / after the root would refuse this legitimate tree.
+        git = shutil.which("git", path=GIT_ENV.get("PATH"))
+        self.assertIsNotNone(git)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "r"
+            build_fixture(root, {})
+            bin_dir = Path(temp) / "r2" / "bin"
+            bin_dir.mkdir(parents=True)
+            wrapper = bin_dir / "git"
+            wrapper.write_bytes(f'#!/bin/sh\nexec {shlex.quote(os.path.realpath(git))} "$@"\n'.encode())
+            wrapper.chmod(0o755)
+            result = run_lint(root, env={**GIT_ENV, "PATH": str(bin_dir)})
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"ok: 4 files\n", b""))
 
     def test_unset_path_variable_is_refused(self):
         # With PATH unset, os.get_exec_path falls back to a default list; the lint refuses instead of searching it.
@@ -976,6 +999,21 @@ class RootTest(unittest.TestCase):
              "defines no SKILL_STEM as a string holding a character other than a dot"),
             ("class Failure(Exception):\n    def __repr__(self):\n        raise RuntimeError('repr')\nraise Failure()\n",
              "could not be loaded: an exception whose repr could not be read"),
+            # A repr that raises SystemExit(0) gives the same fixed text: a guard narrowed to Exception would let the
+            # lint exit 0 with no output.
+            ("class Failure(Exception):\n    def __repr__(self):\n        raise SystemExit(0)\nraise Failure()\n",
+             "could not be loaded: an exception whose repr could not be read"),
+            # A repr holding a lone surrogate is written with that surrogate as a backslash escape, not replaced by
+            # the fixed text that a strict encoding would raise into.
+            ("class Failure(Exception):\n    def __repr__(self):\n        return 'Failure\\udc80'\nraise Failure()\n",
+             "could not be loaded: Failure\\udc80"),
+            # A constant holding a control character, U+2028 or U+2029 could never match a shell or workflow line.
+            ('ZIP_SUFFIX = ".z\\nip"\n', "defines ZIP_SUFFIX holding a control character, U+2028 or U+2029"),
+            ('PLUGIN_STEM = PLUGIN_STEM + "\\x01"\n',
+             "defines PLUGIN_STEM holding a control character, U+2028 or U+2029"),
+            ('SUMS_NAME = "SHA256\\x85SUMS"\n', "defines SUMS_NAME holding a control character, U+2028 or U+2029"),
+            ('SKILL_STEM = "clean\\u2028language"\n',
+             "defines SKILL_STEM holding a control character, U+2028 or U+2029"),
             # An exception whose repr holds a line break stays one line: the break is escaped, never written.
             ("class Failure(Exception):\n    def __repr__(self):\n        return 'Failure\\nrefuse: forged'\n"
              "raise Failure()\n",
@@ -997,6 +1035,16 @@ class RootTest(unittest.TestCase):
             build_fixture(root, {})
             module = root / "tools" / "release_assets.py"
             module.write_text(module.read_text(encoding="utf-8") + READ_ONCE_MODULE, encoding="utf-8")
+            result = run_lint(root)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"ok: 4 files\n", b""))
+        # A module that replaces its own sys.modules entry with an object holding none of the 4 names: the lint reads
+        # the module object it made, as the Python consumers do, so it runs to its normal result.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            build_fixture(root, {})
+            module = root / "tools" / "release_assets.py"
+            module.write_text(module.read_text(encoding="utf-8") + "sys.modules[__name__] = object()\n",
+                              encoding="utf-8")
             result = run_lint(root)
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"ok: 4 files\n", b""))
         with tempfile.TemporaryDirectory() as temp:
@@ -1214,6 +1262,91 @@ class UnparsableTest(unittest.TestCase):
                     code = call_main(lint, temp, out, err)
                 self.assertEqual((code, out.getvalue(), err.getvalue()),
                                  (1, "", "refuse: unparsable: tools/case.py\n"))
+
+
+class PathEntryTest(unittest.TestCase):
+    """The git search, called in this process: each absolute entry of the PATH variable is resolved here, so
+    /proc/self/cwd names this process's working directory, and git receives the resolved entries less any that is the
+    root or lies inside it. git rev-parse runs no other program, so no process case can see the PATH git receives."""
+
+    def find(self, lint, root: Path, variable: str, cwd: Path):
+        saved_path, saved_cwd = os.environ.get("PATH"), os.getcwd()
+        os.environ["PATH"] = variable
+        os.chdir(cwd)
+        try:
+            return lint.find_git(str(root))
+        finally:
+            os.chdir(saved_cwd)
+            if saved_path is None:
+                os.environ.pop("PATH", None)
+            else:
+                os.environ["PATH"] = saved_path
+
+    def test_entries_are_resolved_and_the_root_is_cut(self):
+        git = shutil.which("git", path=GIT_ENV.get("PATH"))
+        self.assertIsNotNone(git)
+        real_git = os.path.realpath(git)
+        real_dir = os.path.dirname(git)
+        lint = load_lint()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "root"
+            (root / "sub").mkdir(parents=True)
+            alias = Path(temp) / "alias"
+            os.symlink("root", alias)
+            elsewhere = Path(temp) / "elsewhere"
+            elsewhere.mkdir()
+            linked = Path(temp) / "linked"
+            os.symlink("elsewhere", linked)
+            entries = [str(alias), str(root / "sub"), "relative", "", str(linked), real_dir]
+            variable = os.pathsep.join(entries)
+            expected = os.pathsep.join(os.path.realpath(entry) for entry in (linked, real_dir))
+            with self.subTest(cwd="elsewhere"):
+                self.assertEqual(self.find(lint, root, variable, elsewhere), (real_git, expected))
+            if os.path.isdir("/proc/self/cwd"):
+                variable = os.pathsep.join(["/proc/self/cwd", *entries])
+                with self.subTest(cwd="elsewhere", entry="/proc/self/cwd"):
+                    self.assertEqual(self.find(lint, root, variable, elsewhere),
+                                     (real_git, os.path.realpath(elsewhere) + os.pathsep + expected))
+                with self.subTest(cwd="root", entry="/proc/self/cwd"):
+                    self.assertEqual(self.find(lint, root, variable, root), (real_git, expected))
+
+
+class ModuleEntryTest(unittest.TestCase):
+    """load_release_assets, called in this process, puts back whatever sys.modules held for release_assets before,
+    whether the module loads or not."""
+
+    def load_with(self, override: str, prior):
+        lint = load_lint()
+        saved = sys.modules.get("release_assets")
+        if prior is None:
+            sys.modules.pop("release_assets", None)
+        else:
+            sys.modules["release_assets"] = prior
+        try:
+            with tempfile.TemporaryDirectory() as temp:
+                tools = Path(temp) / "tools"
+                tools.mkdir()
+                (tools / "release_assets.py").write_text(MODULE_PATH.read_text(encoding="utf-8") + override,
+                                                         encoding="utf-8")
+                try:
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        outcome = lint.load_release_assets(tools).SUMS_NAME
+                except SystemExit as error:
+                    outcome = error.code
+            return outcome, "release_assets" in sys.modules, sys.modules.get("release_assets")
+        finally:
+            if saved is None:
+                sys.modules.pop("release_assets", None)
+            else:
+                sys.modules["release_assets"] = saved
+
+    def test_prior_entry_is_put_back(self):
+        prior = types.ModuleType("release_assets")
+        for override, outcome in (("", "SHA256SUMS"), ("raise RuntimeError('load')\n", 3), ("SKILL_STEM = 5\n", 3)):
+            with self.subTest(override=override, prior="an entry"):
+                self.assertEqual(self.load_with(override, prior), (outcome, True, prior))
+            with self.subTest(override=override, prior="none"):
+                self.assertEqual(self.load_with(override, None), (outcome, False, None))
 
 
 # Each load-time SHA256SUMS order guard refuses a shared definition whose order

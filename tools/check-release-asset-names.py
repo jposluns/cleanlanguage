@@ -37,12 +37,19 @@ The second stage gathers every remaining cause, so one never hides another:
   an absolute entry of it, the real path (os.path.realpath) of the git found
   there lies inside the real path of PATH, or git cannot be run within 60
   seconds. Git is run by that real path. Empty and relative entries, which
-  would name folders inside PATH once git runs in it, are skipped, and the
-  PATH variable git itself receives holds the absolute entries only; an
-  absolute entry that reaches into PATH, such as one through a symlink or
-  /proc/self/cwd, is caught by the real-path test instead. Git runs in PATH
-  with every GIT_ variable removed from its environment, and the folder it
-  names is compared with PATH by device and inode;
+  would name folders inside PATH once git runs in it, are skipped. Each
+  absolute entry is replaced by its real path, resolved in the lint's own
+  process before git is searched for, so an entry such as /proc/self/cwd
+  names the working directory the lint was started in, never the folder git
+  later runs in; that folder is searched for git as any folder the PATH
+  variable names is, and no file in it is read as part of the tree. The PATH
+  variable git itself receives holds those real paths, less any that is the
+  real path of PATH or lies inside it. These real-path tests compare text:
+  they follow symlinks, /proc/self/cwd included, but they do not map a bind
+  mount, a FUSE mirror, or a name spelled in another case or Unicode
+  normalization on a filesystem that folds them back to PATH (residual 11).
+  Git runs in PATH with every GIT_ variable removed from its environment, and
+  the folder it names is compared with PATH by device and inode;
 - not-a-directory, symlink or unreadable: tools/, .github/ or
   .github/workflows/ under PATH is missing or not a directory, is a symlink,
   or cannot be examined. .github/workflows/ is not examined under a refused
@@ -51,10 +58,20 @@ Then tools/release_assets.py under PATH is read without following a symlink
 and loaded; a module that cannot be read or loaded, whose SKILL_STEM,
 PLUGIN_STEM, ZIP_SUFFIX or SUMS_NAME raises when read, or whose value there is
 not of type str exactly (a subclass is refused) holding a character other
-than a dot, is refused with exit 3 and one line. Any exception the module
-raises while it loads or while those 4 names are read, SystemExit and every
-other BaseException included, gives that refusal. The 4 values are read once,
-inside that guard, and only those values are used afterwards.
+than a dot, or holds a control character, U+2028 or U+2029 (the class the
+output escapes; it holds LF and every character at which a YAML reader may
+end a piece, so a name holding one of those could never match a shell or
+workflow line), is refused with exit 3 and one line.
+Any exception the module raises while it loads or while those 4 names are
+read, SystemExit and every other BaseException included, gives that refusal.
+While it loads, the module is registered as sys.modules["release_assets"],
+so its own code can look itself up there; whatever entry that name held
+before is put back once the 4 names are read, whether the load succeeds or
+fails. The 4 names are read from the module object the lint made, as the
+Python consumers read theirs, never from an object the module leaves in
+sys.modules. The 4 values are read once, inside that guard, and only those
+values are used afterwards; the module's code itself still runs inside the
+lint's process, and residual 2 states what that code can do to the lint.
 
 Scope: every regular non-symlink file directly in tools/ ending .py or .sh,
 except test-* files and release_assets.py, plus every .yml or .yaml file
@@ -102,9 +119,17 @@ What it does not catch (residuals, each stated here):
    name on many lines while the lint stays green.
 2. Deliberate evasion: edits to this lint or its exemption table; removing
    both the run_all_checks.sh line and the workflow step together
-   (tools/test-run-all-checks.py catches a one-sided removal only); and a
-   caller that passes --root another tree that is a real top level, which the
-   lint then reads as asked.
+   (tools/test-run-all-checks.py catches a one-sided removal only); a caller
+   that passes --root another tree that is a real top level, which the lint
+   then reads as asked; and edits to tools/release_assets.py under PATH, the
+   module the lint runs inside its own process. Code that module runs while
+   it loads can switch the lint off after the guard of the load: it can
+   rebind a function of the lint through the __main__ module (so a tree
+   holding a name passes with exit 0 and ok: N files), end the process with
+   os._exit(0) (exit 0 and no output), or rebind a library function such as
+   re.compile (a traceback and exit 1, not a refusal with exit 3). Both
+   callers act on the exit status alone, so such an edit can make the gate
+   pass on a tree that holds a name.
 3. Semantic misuse (a wrong symbol or order) in a produced name; the kept
    cross-checks in the test suites catch it only for a name a test pins.
 4. The copy list of the test suites that run the migrated scripts in their own
@@ -145,15 +170,21 @@ What it does not catch (residuals, each stated here):
    brace-free interior of the ${ } span; the 60-second limit on git; the
    device and inode comparison of git's answer with PATH (a textual
    comparison passes every case, none of which reaches PATH through a
-   symlinked parent); the PATH variable git itself receives, cut to the
-   absolute entries (git rev-parse runs no other program, so no case can see
-   it); running git by its real path rather than by the name found (the same
-   file unless a race of residual 6 intervenes); RecursionError from a real
-   source (the cases raise it from a stand-in parse, since whether a real
-   source raises it depends on the stack size); the /proc/self/cwd case of the
-   real-path test, which runs only where that link exists; and the escape of
-   each character of the escape class other than those the cases hold (LF,
-   CR, tab, U+007F, U+0085, U+2028 and U+2029). The unreadable refusals of
+   symlinked parent); running git by its real path rather than by the name
+   found (the same file unless a race of residual 6 intervenes);
+   RecursionError from a real source (the cases raise it from a stand-in
+   parse, since whether a real source raises it depends on the stack size);
+   the /proc/self/cwd cases of the real-path test and of the entry
+   resolution, which run only where that link exists; the escape of each
+   character of the escape class other than those the cases hold (LF, CR,
+   tab, U+007F, U+0085, U+2028 and U+2029); the refusal of a
+   release_assets constant holding a character of that class other than
+   those the cases hold (LF, U+0001, U+0085 and U+2028); and the put-back of
+   a prior sys.modules entry whose value is None (the cases hold a module
+   entry and no entry). The PATH variable git itself receives is pinned only
+   by a case that calls the search in the test's own process, since git
+   rev-parse runs no other program and so no process case can see it. The
+   unreadable refusals of
    PATH, a folder under it, a scope folder and a scoped file, including those
    of a PATH or scope folder that can be listed but not searched, are pinned
    only when the cases run under a uid other than 0.
@@ -168,7 +199,14 @@ What it does not catch (residuals, each stated here):
     configuration that names another work tree, or a safe.directory refusal,
     is refused as not-top-level, never followed. A git whose real path lies
     inside PATH is refused even when it is a genuine git, so a tree that
-    holds the git it would be checked with cannot be checked.
+    holds the git it would be checked with cannot be checked. The real-path
+    tests compare text after symlinks are resolved: a folder that reaches into
+    PATH through a bind mount, a FUSE mirror, or a name spelled in another
+    case or Unicode normalization on a filesystem that folds them (the
+    default macOS filesystem) has a real path outside the text of the real
+    path of PATH. A decoy git there is run, and git's PATH keeps such an
+    entry; a decoy that answers with PATH makes the lint read a tree that is
+    not a repository.
 Files never read: every file outside the scope above, notably the install
 page site-src/pages/install.html, INSTALL.md (which spells asset names and is
 pinned by no cross-check), README.md, release notes, site/, plugin/,
@@ -297,23 +335,28 @@ def searchable(path: str) -> bool:
 
 
 def find_git(root: str) -> tuple[str | None, str]:
-    """The real path of the first git in an absolute entry of the PATH variable, or None, and those absolute entries
-    joined. None when PATH is unset (os.get_exec_path would fall back to a default list), when no git is found, or
+    """The real path of the first git in an absolute entry of the PATH variable, or None, and the PATH variable git
+    receives. None when PATH is unset (os.get_exec_path would fall back to a default list), when no git is found, or
     when the real path of the git found lies inside the real path of root. An empty or relative entry is skipped: git
-    runs in the root, where it would name a folder of the tree being checked; an absolute entry that reaches into
-    the root is caught by the real-path test."""
+    runs in the root, where it would name a folder of the tree being checked. Each absolute entry is replaced by its
+    real path, resolved in this process, so an entry such as /proc/self/cwd names this process's working directory,
+    never the folder git runs in; git receives those real paths less any that is root's real path or lies inside it.
+    The tests compare text after symlinks are resolved, so a bind mount or a case-folding filesystem that reaches
+    into the root is not seen."""
     variable = os.environ.get("PATH")
     if variable is None:
         return None, ""
-    search = os.pathsep.join(entry for entry in variable.split(os.pathsep) if os.path.isabs(entry))
+    inside = os.path.realpath(root).rstrip("/") + "/"
+    entries = [os.path.realpath(entry) for entry in variable.split(os.pathsep) if os.path.isabs(entry)]
+    search = os.pathsep.join(entries)
+    passed = os.pathsep.join(entry for entry in entries if not (entry + "/").startswith(inside))
     found = shutil.which("git", path=search) if search else None
     if found is None:
-        return None, search
+        return None, passed
     real = os.path.realpath(found)
-    inside = os.path.realpath(root).rstrip("/") + "/"
     if real.startswith(inside):
-        return None, search
-    return real, search
+        return None, passed
+    return real, passed
 
 
 def top_level_kind(root: str) -> str | None:
@@ -404,7 +447,8 @@ def load_release_assets(tools: Path) -> types.SimpleNamespace:
     """The 4 names of tools/release_assets.py under the root, read without following a symlink and run as a fresh
     module. Each name is read once, inside the guard, since a read of a module attribute runs the module's own code
     (a module __getattr__ or a module class); the values returned are of type str exactly, so no method of a
-    subclass runs later."""
+    subclass runs later. The names are read from the module object made here, as the Python consumers read theirs,
+    and the entry sys.modules held for release_assets before is put back once they are read, loaded or not."""
     path = tools / "release_assets.py"
     try:
         source = read_scoped(path)
@@ -412,20 +456,28 @@ def load_release_assets(tools: Path) -> types.SimpleNamespace:
         die(f"tools/release_assets.py could not be read: {error}")
     module = types.ModuleType("release_assets")
     module.__file__ = str(path)
+    missing = object()
+    prior = sys.modules.get("release_assets", missing)
     sys.modules["release_assets"] = module
     values = {}
     try:
-        exec(compile(source, str(path), "exec", dont_inherit=True), module.__dict__)
-        for attribute in NAMES:
-            values[attribute] = getattr(module, attribute, None)
+        try:
+            exec(compile(source, str(path), "exec", dont_inherit=True), module.__dict__)
+            for attribute in NAMES:
+                values[attribute] = getattr(module, attribute, None)
+        finally:
+            if prior is missing:
+                sys.modules.pop("release_assets", None)
+            else:
+                sys.modules["release_assets"] = prior
     except BaseException as error:
-        sys.modules.pop("release_assets", None)
         die(f"tools/release_assets.py could not be loaded: {described(error)}")
     for attribute in NAMES:
         value = values[attribute]
         if type(value) is not str or not value.strip("."):
-            sys.modules.pop("release_assets", None)
             die(f"tools/release_assets.py defines no {attribute} as a string holding a character other than a dot")
+        if LINE_BREAKING.search(value):
+            die(f"tools/release_assets.py defines {attribute} holding a control character, U+2028 or U+2029")
     return types.SimpleNamespace(**values)
 
 
