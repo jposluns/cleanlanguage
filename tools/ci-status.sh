@@ -193,7 +193,7 @@ case "$__ci_status_text" in
 esac
 declare __ci_status_rc=0 || __ci_status_refuse err "$__ci_status_find"
 declare __ci_status_here="" || __ci_status_refuse err "$__ci_status_find"
-__ci_status_here="$(python3 -I -c '
+__ci_status_here="$(python3 -I -S -c '
 import os, stat, sys
 def via_descriptor(path):
     # True when the realpath of the directory of path, or of the directory of
@@ -256,4 +256,4 @@ esac
 if (( (8#$__ci_status_flags & 8#2000000) == 0 )); then
   __ci_status_refuse err "$__ci_status_find"
 fi
-exec python3 -I "${__ci_status_here}ci-status.py" "$@"
+exec python3 -I -S "${__ci_status_here}ci-status.py" "$@"

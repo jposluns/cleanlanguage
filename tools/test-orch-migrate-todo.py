@@ -454,7 +454,7 @@ class WriteSafety(MigrateHarness):
 
     def test_a_failed_write_removes_the_partial_output(self):
         self.write_src(old_fixture())
-        r = subprocess.run([sys.executable, "-I", str(MIGRATE), str(self.src), str(self.dst)],
+        r = subprocess.run([sys.executable, "-I", "-S", str(MIGRATE), str(self.src), str(self.dst)],
                            capture_output=True, text=True, preexec_fn=_limit_file_size)
         self.assert_refused(r, "cannot write output")
         self.assertIn("the partial output was removed", r.stderr)
@@ -950,6 +950,17 @@ class ErrorPosition(MigrateHarness):
             self.fail("the migration did not exit within {} s for {!r}"
                       .format(self.TIMEOUT, [str(a) for a in args]))
 
+    # The capped launch runs -I -S: a file size cap would also stop the battery's site ledger
+    # hook from recording it, so it runs no site. run_bounded keeps -I alone and stays recorded.
+    def run_capped(self, *args):
+        try:
+            return subprocess.run([sys.executable, "-I", "-S", str(MIGRATE), *[str(a) for a in args]],
+                                  capture_output=True, text=True, timeout=self.TIMEOUT,
+                                  preexec_fn=_limit_file_size)
+        except subprocess.TimeoutExpired:
+            self.fail("the migration did not exit within {} s for {!r}"
+                      .format(self.TIMEOUT, [str(a) for a in args]))
+
     def assert_position(self, r, position, code=1):
         self.assertEqual(r.returncode, code, "expected exit {}: {}".format(code, r.stderr))
         self.assertEqual(r.stdout, "")
@@ -1025,7 +1036,7 @@ class ErrorPosition(MigrateHarness):
         self.dst.unlink()
         self.assert_position(self.run_bounded(self.src, self._tmp / "absent-dir" / "out.md"),
                              end_of_input(text))
-        r = self.run_bounded(self.src, self.dst, preexec_fn=_limit_file_size)
+        r = self.run_capped(self.src, self.dst)
         self.assert_position(r, end_of_input(text))
         self.assertIn("cannot write output", r.stderr)
         self.assertFalse(os.path.lexists(self.dst), "a failed write leaves no partial output")

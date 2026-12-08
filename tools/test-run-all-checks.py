@@ -45,7 +45,14 @@ naming that command; a stub claude whose validation of the repository root, of .
 the staged skills folder exits 1 makes the script exit 1, naming plugin_manifests, while the other
 validations and the other commands each run once, in order; a claude that reports another version,
 or no claude, makes the script exit 1, naming plugin_manifests, without any validation, while the
-other commands each run once, in order. The cases read plugin-validate.yml once, for that copy and
+other commands each run once, in order. Each stub tree also holds a copy of the real
+tools/battery-site-ledger.py and an empty allowlist, so the script arms its site ledger there, with
+the venv's bin at the head of PATH, and the top-level python3 of each stub suite is the exemption of
+its run line. Two cases test the ledger: ledger unlisted child, in which one Python stub first starts
+an isolated python3 child that loads site, makes the script exit 1, naming the site ledger check,
+while every command line still runs once, in order; ledger unarmed, in which the copied tool is a
+two-line stand-in that prints one message and exits 1, makes the script exit 1 before the first run
+line, with no stub run. The cases read plugin-validate.yml once, for that copy and
 for the version that its CLAUDE_CODE_VERSION line pins, matched as the sed of plugin_manifests
 matches it, on each line between line feeds, so a line that ends in a carriage return is not such a
 line; when it cannot be read or holds no such line or more than 1, the test fails, naming it and the
@@ -99,9 +106,12 @@ except ImportError:
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
+# The site ledger tool that SCRIPT arms, copied into each stub tree, and its allowlist's name.
+LEDGER = REPO_ROOT / "tools" / "battery-site-ledger.py"
+ALLOWLIST = REPO_ROOT / "tools" / "battery-site-ledger.tsv"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "c6ab11a21ed97eef2620c6d69081c36defe58e827e3fba5ce806b4319cc5e6ba"
+SCRIPT_SHA256 = "f421c44977941a296518dc9ca8341c4a52b5a47b55bbfe8d0cfb30ea81ff9fb4"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -321,6 +331,16 @@ if [ "${1:-}" = plugin ] && [ -n "${CLAUDE_STUB_FAIL:-}" ]; then
 fi
 exit 0
 '''
+# The lines that the ledger unlisted child case puts first in one Python stub: an isolated python3
+# child, found on PATH and so the stub tree's ledger venv, that loads site and so leaves a record no
+# row of the empty allowlist matches. The option is joined at run time in the child stub's text, so
+# no launch spelling stands here.
+CHILD_STUB = '''import subprocess
+subprocess.run(["python3", "-" + "I", "-c", "pass"], check=True)
+'''
+# The stand-in for tools/battery-site-ledger.py in the ledger unarmed case, and its one message.
+UNARMED_MESSAGE = "battery-site-ledger stand-in: create refused"
+UNARMED_LEDGER = f"import sys\nsys.exit({UNARMED_MESSAGE!r})\n"
 # The validations of plugin_manifests, each a label and the pattern of its folder argument that
 # CLAUDE_STUB_FAIL gives the stub claude, so that exactly that validation exits 1.
 VALIDATIONS = (("the repository root", "."), ("./cleanlanguage", "./cleanlanguage"),
@@ -374,12 +394,20 @@ def read_pin(failures: list, path: Path = PIN_WORKFLOW):
     return data, pins[0]
 
 
-def make_tree(tmp: Path, lines: list, claude: bool, pin_bytes: bytes) -> dict:
+def make_tree(tmp: Path, lines: list, claude: bool, pin_bytes: bytes, child: str = "", unarmed: bool = False) -> dict:
+    """Build the stub tree. It holds a copy of the real site ledger tool and an empty allowlist, so
+    the ledger arms there as in the battery and every site-loading child of a stub is unlisted. With
+    child, the Python stub of that name also starts an isolated python3 child that loads site. With
+    unarmed, the ledger tool is a stand-in whose create prints one message and exits 1."""
     (tmp / "tools").mkdir()
     (tmp / ".github" / "workflows").mkdir(parents=True)
     (tmp / "cleanlanguage" / "skills" / "cleanlanguage").mkdir(parents=True)
     (tmp / "cleanlanguage" / "skills" / "cleanlanguage" / "SKILL.md").write_text("stub\n", encoding="utf-8")
     shutil.copy2(SCRIPT, tmp / "tools" / "run_all_checks.sh")
+    shutil.copy2(LEDGER, tmp / "tools" / LEDGER.name)
+    (tmp / "tools" / ALLOWLIST.name).write_text("", encoding="utf-8")
+    if unarmed:
+        (tmp / "tools" / LEDGER.name).write_text(UNARMED_LEDGER, encoding="utf-8")
     (tmp / ".github" / "workflows" / "plugin-validate.yml").write_bytes(pin_bytes)
     for line in lines:
         stub = stub_name(line)
@@ -387,7 +415,10 @@ def make_tree(tmp: Path, lines: list, claude: bool, pin_bytes: bytes) -> dict:
             continue
         path = tmp / stub[0]
         if path.suffix == ".py":
-            path.write_text(PY_STUB.format(name=stub[0]), encoding="utf-8")
+            text = PY_STUB.format(name=stub[0])
+            if stub[0] == child:
+                text = CHILD_STUB + text
+            path.write_text(text, encoding="utf-8")
         else:
             path.write_text(SH_STUB.format(name=stub[0]), encoding="utf-8")
             path.chmod(0o755)
@@ -405,14 +436,15 @@ def make_tree(tmp: Path, lines: list, claude: bool, pin_bytes: bytes) -> dict:
 
 
 def run_case(lines: list, pinned: tuple, codes: str = "", version=None, claude: bool = True,
-             cdpath: bool = False, fail: str = ""):
+             cdpath: bool = False, fail: str = "", child: str = "", unarmed: bool = False):
     """Run the script in a stub tree: (exit status, log lines, script output). With cdpath, the
     script is started by a relative path from the tree, with CDPATH naming another folder that holds
     a tools folder, where a cd that consulted CDPATH would land. With fail, the validation of the
-    stub claude whose folder argument matches that pattern exits 1."""
+    stub claude whose folder argument matches that pattern exits 1. child and unarmed are as in
+    make_tree."""
     with tempfile.TemporaryDirectory() as name:
         tmp = Path(name)
-        env = make_tree(tmp, lines, claude, pinned[0])
+        env = make_tree(tmp, lines, claude, pinned[0], child=child, unarmed=unarmed)
         env["RUN_ALL_CHECKS_CODES"] = codes
         env["CLAUDE_STUB_VERSION"] = version if version is not None else pinned[1]
         env["CLAUDE_STUB_FAIL"] = fail
@@ -512,6 +544,30 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
             failures.append(f"{label}: the other commands did not all run once in order")
         if piped(log):
             failures.append(f"{label}: a pipe reached {piped(log)!r}")
+
+    cases += 1
+    label = "ledger unlisted child"
+    py_stubs = [stub_name(l)[0] for l in stubs if stub_name(l)[0].endswith(".py")]
+    if not py_stubs:
+        failures.append(f"{label}: tools/run_all_checks.sh has no Python command line to stub")
+    else:
+        code, log, output = run_case(lines, pinned, child=py_stubs[0])
+        if code != 1:
+            failures.append(f"{label}: the script exits {code}, not 1\n{output[-2000:]}")
+        if "  site ledger check (exit 1)" not in output:
+            failures.append(f"{label}: the output does not name the site ledger check as failed\n{output[-2000:]}")
+        if calls(log) != want:
+            failures.append(f"{label}: the calls are {calls(log)!r}, not every command once in order")
+
+    cases += 1
+    label = "ledger unarmed"
+    code, log, output = run_case(lines, pinned, unarmed=True)
+    if code != 1:
+        failures.append(f"{label}: the script exits {code}, not 1")
+    if log or "==> " in output:
+        failures.append(f"{label}: the calls are {calls(log)!r}, with the output {output[-2000:]!r}, not no command")
+    if UNARMED_MESSAGE not in output:
+        failures.append(f"{label}: the output does not hold the stand-in's message")
     return cases
 
 

@@ -42,7 +42,7 @@ cd "${repo_root}"
 # .python-version at the repository root names a 3.14 release. The version
 # line below, and the pass or fail line of tools/check-inline-code.py, show
 # the version a build ran (site/README.md).
-python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 11))' || {
+python3 -I -S -c 'import sys; sys.exit(sys.version_info < (3, 11))' || {
   echo "pages-build: Python 3.11 or later is required (tomllib); found $(python3 --version 2>&1)." >&2
   exit 1
 }

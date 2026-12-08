@@ -41,6 +41,23 @@
 # through a key that tools/test-run-all-checks.py does not read is not
 # reproduced; that test's docstring says which keys it reads. Some commands
 # write temporary files or temporary git worktrees, as in CI.
+#
+# The site ledger: before the first run line, tools/battery-site-ledger.py
+# create builds a venv in a temporary folder, with system site packages, whose
+# site-packages holds a .pth hook that appends one record per child in which
+# site runs, and this script puts the venv's bin at the head of PATH. Each run
+# line is enclosed in a begin mark and an end mark that carries its exit status.
+# After the last run line, check compares every record with the reviewed
+# allowlist tools/battery-site-ledger.tsv and fails the run on a record that no
+# row of its run line matches, on a row with no match under a run line that
+# exited 0, on a malformed ledger or allowlist, and on a lost arming or a failed
+# closing canary; it removes the folder on success and keeps and prints it on
+# failure. The first record of each run line's own python3, the one whose argv
+# is that run line, is exempt. A failed create stops the script before the
+# first run line; a failed mark or check is recorded as a failed command. A
+# hook error ends the child with exit 97 and leaves no record, so a command that
+# checks the exit fails visibly; one that tolerates any exit hides it, and check
+# then sees it only as a stale row. No setting turns the ledger off.
 set -uo pipefail
 
 unset CDPATH
@@ -48,8 +65,18 @@ cd "$(dirname "$0")/.." || exit 1
 
 failed=()
 
-# run COMMAND...: print the command, run it unpiped, and record a nonzero exit.
+# The site ledger: a venv whose site-packages records every child in which site
+# runs, put at the head of PATH for every command below.
+ledger_dir="$(mktemp -d)" || exit 1
+python3 -I -S tools/battery-site-ledger.py create "$ledger_dir" || exit 1
+PATH="$ledger_dir/venv/bin:$PATH"
+export PATH
+
+# run COMMAND...: mark its start in the site ledger, print the command, run it
+# unpiped, record a nonzero exit, and mark its end with its exit status.
 run() {
+  python3 -I -S tools/battery-site-ledger.py mark "$ledger_dir" begin "$*" ||
+    failed+=("site ledger begin mark: $* (exit 1)")
   printf '==> %s\n' "$*"
   "$@"
   local status=$?
@@ -57,6 +84,8 @@ run() {
     printf '==> exit %s: %s\n' "$status" "$*"
     failed+=("$* (exit $status)")
   fi
+  python3 -I -S tools/battery-site-ledger.py mark "$ledger_dir" end "$status" "$*" ||
+    failed+=("site ledger end mark: $* (exit 1)")
 }
 
 # plugin_manifests: the Plugin manifests job of plugin-validate.yml, on the
@@ -184,6 +213,9 @@ run python3 -I tools/test-tools-sys-path.py
 run python3 -I tools/test-action-pins.py
 run python3 -I tools/test-run-all-checks.py
 run python3 -I tools/test-child-launch-site.py
+run python3 -I tools/test-battery-site-ledger.py
+
+python3 -I -S tools/battery-site-ledger.py check "$ledger_dir" "$$" || failed+=("site ledger check (exit 1)")
 
 if [ "${#failed[@]}" -gt 0 ]; then
   printf '==> %s of the commands failed:\n' "${#failed[@]}"

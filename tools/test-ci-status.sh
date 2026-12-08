@@ -3499,6 +3499,19 @@ else
   fails=$((fails + 1))
 fi
 
+# Both python3 launches of ci-status.sh, the path resolver and the exec of
+# ci-status.py, carry -S, so no site hook runs in either child; each launch text
+# must occur exactly once.
+for site_text in "python3 -I -S -c '" 'exec python3 -I -S "${__ci_status_here}ci-status.py" "$@"'; do
+  got="$(grep -c -F -e "$site_text" "$ci")"
+  if [ "$got" = "1" ]; then
+    printf 'ok   ci-status.sh carries the launch text %s once\n' "$site_text"
+  else
+    printf 'FAIL ci-status.sh carries the launch text %s %s times, want 1\n' "$site_text" "${got:-0}"
+    fails=$((fails + 1))
+  fi
+done
+
 # A skipped case is not verified, so any skip makes the suite incomplete and
 # nonzero; the final line then names the count.
 if [ "$skips" -gt 0 ]; then

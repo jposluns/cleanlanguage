@@ -731,13 +731,13 @@ done
 # 2. Point the site at the dry-run release, exactly as the orchestrator's
 #    post-release flip does,
 #    including the real checksum of the zip built in step 1, read after 1a.
-python3 -I tools/set-release-links.py --version "${dry_version}" --tag "${dry_tag}" \
+python3 -I -S tools/set-release-links.py --version "${dry_version}" --tag "${dry_tag}" \
   --checksum "${checksum}" --date "${dry_date}"
 
 # The sitemap is regenerated from the restamped pages, repairing the sentinel
 # dates seeded above. set-release-links no longer edits the sitemap; the
 # generator owns it.
-python3 -I tools/generate-sitemap.py --write
+python3 -I -S tools/generate-sitemap.py --write
 
 # 3. The writer's own gate, then these gates that the site pull request
 #    also triggers: link check, page metadata, the sitemap, and the install
@@ -750,17 +750,17 @@ python3 -I tools/generate-sitemap.py --write
 #    request. Of that workflow's steps, only the instructions page gate runs
 #    below. check-page-metadata can only pass if the writer restamped the
 #    sentinel dates seeded above.
-python3 -I tools/check-release-links.py
-python3 -I tools/check-page-metadata.py
-python3 -I tools/generate-sitemap.py
-python3 -I tools/check-links.py
-python3 -I tools/check-install-page.py
+python3 -I -S tools/check-release-links.py
+python3 -I -S tools/check-page-metadata.py
+python3 -I -S tools/generate-sitemap.py
+python3 -I -S tools/check-links.py
+python3 -I -S tools/check-install-page.py
 # The pages under site/ are generated from site-src/release.json and site-src/site.json,
 # which the writer above rewrote and then regenerated from; the generator's check mode
 # proves the output now matches a fresh build, and the pin is untouched.
-python3 -I tools/build-site.py --check
-python3 -I tools/check-baseline-pin.py
-python3 -I tools/check-instructions-page.py
+python3 -I -S tools/build-site.py --check
+python3 -I -S tools/check-baseline-pin.py
+python3 -I -S tools/check-instructions-page.py
 
 # 4. Assertions on the rewritten site. Because the dates were seeded old, a
 #    passing stamp assertion here proves the writer changed them.
@@ -830,7 +830,7 @@ for name in install verify; do
 done
 
 # 5. A second run must find nothing left to change.
-python3 -I tools/set-release-links.py --version "${dry_version}" --tag "${dry_tag}" \
+python3 -I -S tools/set-release-links.py --version "${dry_version}" --tag "${dry_tag}" \
   --checksum "${checksum}" --date "${dry_date}" --check
 
 # 6. Prove that the dry run moved no tag, no note and not the HEAD of the

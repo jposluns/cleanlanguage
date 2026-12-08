@@ -39,7 +39,13 @@ name: Workflow launch isolation
 # children, and that no soft core limit of 0 is written in the forms it
 # reads, apart from the lines its exception table names. Its docstring
 # states the spellings it reads and lists the known launches outside them;
-# a spelling that docstring does not name is not checked. Each of those 4
+# a spelling that docstring does not name is not checked. The ninth runs
+# tools/test-battery-site-ledger.py, the unit tests of
+# tools/battery-site-ledger.py, the runtime site ledger that
+# tools/run_all_checks.sh arms over its run lines, and checks that the
+# allowlist tools/battery-site-ledger.tsv is well formed. CI runs the ledger's
+# tests, and arms ledgers only inside the stub trees of the behaviour cases of
+# tools/test-run-all-checks.py, never over the real suites. Each of those 5
 # files holds its gate's scope and residuals.
 #
 # This workflow carries no paths filter on purpose, as sitemap.yml explains: a
@@ -106,3 +112,7 @@ jobs:
       - name: Check that the Python child launch spellings the check reads carry -I -S and that no soft core limit of 0 is written in the forms it reads, apart from named exceptions
         shell: bash
         run: python3 -I tools/test-child-launch-site.py
+
+      - name: Check that the battery's site ledger records site-loading children, fails closed and reads a well-formed allowlist
+        shell: bash
+        run: python3 -I tools/test-battery-site-ledger.py

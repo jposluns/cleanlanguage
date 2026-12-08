@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Hold the Python child launch spellings this check reads under tools/ to -I -S, keeping site out.
+"""Best-effort lint: hold the Python child launch spellings it reads under tools/ to -I -S.
 
-Scope: only the spellings that rules 1 to 3 below name are read. A launch written any other way
-is not checked, whether or not the residual list at the end of this docstring names it.
+Scope: a best-effort lint over the spellings it reads; only the spellings that rules 1 to 3 and 6
+below name are read. A launch written any other way is not checked, whether or not the residual
+list at the end of this docstring names it. The runtime gate in the battery is
+tools/battery-site-ledger.py, which records each child of bash tools/run_all_checks.sh in which
+site runs and fails the battery on any child that its reviewed allowlist does not carry.
 
 Threat model: honest drift, as in tools/test-shell-launch-isolation.py. On a host whose interpreter
 carries a sitecustomize that installs apport_python_hook, ``python3 -I`` still runs site, so an
@@ -27,12 +30,16 @@ Rules, each returning findings as (file, line, rule, text):
    A finding names the physical line of the source literal that holds the match start. In a
    literal that spans lines, that line is the literal's first line plus the newlines of the
    value before the match, so an escaped newline or a backslash-newline inside such a literal
-   can shift the named line; an exception entry matches the text of the line named.
+   can shift the named line; an exception entry matches the text of the line named. A constant
+   that sits on one physical line, such as a single-line f-string that holds an escaped newline,
+   names that line, whatever newlines its value holds.
    (c) interpreter in text: in every f-string and every chain of +, an interpreter head of rule 1
    (sys.executable or an alias of it) placed into the text must be followed there by text that
    opens, after an optional quote, with -I -S or -IS. After #! it must be followed by -IS, since
    a shebang line passes its options as one argument. A field with a conversion or a format spec,
-   such as {executable!r}, quotes a value in a message and is not read.
+   such as {executable!r}, quotes a value in a message and is not read. Only an f-string or a
+   chain that holds at least one literal string segment is read: a chain of names alone, such
+   as sys.executable + flags, is not.
 3. shell: in every tools/*.sh, after joining backslash-continued lines and skipping comment lines,
    (a) each ``python3 -I -`` stdin-program launch must be ``python3 -I -S -``; (b) each line that
    names the extractor or the client by its tools/ path and holds a python or pypy word must
@@ -52,11 +59,20 @@ Rules, each returning findings as (file, line, rule, text):
    is a run of white space.
 5. exceptions: each entry names a file, a pattern for the whole stripped physical line, a count
    and a reason; an entry that matches more or fewer findings than its count is itself a finding.
+6. resolved interpreter: an AST walk of every tools/*.py. A call of realpath whose first
+   argument is an interpreter head of rule 1, or a call of resolve on such a head or on a call
+   that takes one as its first argument (such as Path(sys.executable).resolve()), is a finding:
+   the resolved path leaves any interpreter directory at the head of PATH, so a child launched
+   through it is out of the battery's site ledger. This rule is a tripwire: with its four
+   exception entries, the deliberate alias tests of test-orchestration-registry.py and
+   test-orch-stage2-hooks.py, it finds nothing in this tree today, and a new realpath or resolve
+   alias of an interpreter head, or a drifted exception count (rule 5), fails.
 
 This file builds its own synthetic vectors from parts at run time, so that rules 2 and 4 do not
 read them in its own string constants.
 
-No single control point exists: under -I the interpreter ignores every PYTHON* variable, the
+No single control point exists outside the battery (tools/battery-site-ledger.py is one inside
+it): under -I the interpreter ignores every PYTHON* variable, the
 hook in /usr/lib/python3/dist-packages/apport_python_hook.py reads no variable that turns it off
 (only /etc/default/apport, a host file outside the battery), and RLIMIT_CORE does not reach a
 Python-level hook. Only -S, given at each launch, keeps sitecustomize and the hook out, so this
@@ -88,8 +104,9 @@ not checked). These carry -S, but the check does not read them, so a removal is 
 tools/test-portable-text-release-date.sh:150, 157 and 326; the stand-in client re-exec at
 tools/test-portable-text-release-date.sh:397, in the file that cat writes at :390;
 tools/test-ci-status.sh:324, 513, 573, 625, 2587, 3043, 3070, 3072, 3089, 3115, 3188, 3297,
-3384 and 3447; tools/release-package.sh:325, 516, 521, 523 and 529; and
-tools/release-dry-run.sh:617. These pass the caller's arguments to an interpreter reached by a
+3384 and 3447; tools/release-package.sh:325, 516, 521, 523 and 529;
+tools/release-dry-run.sh:617; tools/ci-status.sh:196 and 259; and the fixture wrapper text that
+tools/test-release-dry-run-refs.py:1477, 3221, 3278 and 3331 writes. These pass the caller's arguments to an interpreter reached by a
 resolved path, so their flags are the caller's: the stand-in python3 wrappers that
 tools/test-ci-status.sh:2823 and 2860 write, and the fixture wrappers that
 tools/test-release-dry-run-refs.py:996 and 2124 write. These only print the version, which
@@ -98,12 +115,13 @@ tools/release-package.sh:574, whose program imports PyYAML from the site directo
 removes; tools/pages-build.sh:57, the gate
 launch ``python3 -I "$@"`` that tools/test-shell-launch-isolation.py pins; the
 ``python3 -I tools/skill-version.py`` launches at tools/check-portable-text-sync.sh:85 and
-tools/release-dry-run.sh:536, a spelling that tools/test-version-selectors.sh pins; and, not
-changed in this round, tools/ci-status.sh:196 and 259, tools/pages-build.sh:45,
+tools/release-dry-run.sh:536, a spelling that tools/test-version-selectors.sh pins; the
+workflow run texts replayed at tools/test-version-selectors.sh:334 and 364 and
+tools/test-release-skill-workflow.py:1066 and 1083, since top-level workflow launches keep -I
+alone; and, not changed in this round, tools/pages-build.sh:45,
 tools/check-portable-text-sync.sh:233, 234, 236, 242 and 260, tools/release-dry-run.sh:734, 740,
-753 to 757, 761 to 763 and 833, the top-level suite launches in tools/run_all_checks.sh, the
-fixture wrapper text that tools/test-release-dry-run-refs.py:1477, 3221, 3278 and 3331 writes,
-and the planted command text at tools/test-release-package-dist.py:728. The check reads only
+753 to 757, 761 to 763 and 833, the top-level suite launches in tools/run_all_checks.sh, and the
+planted command text at tools/test-release-package-dist.py:728. The check reads only
 tools/; launches elsewhere are neither read nor listed, such as the child launches of the vendored
 hook in plugin/aiqt-guardrails-hooks/hooks/scripts/aiqt_hooks.py (for example :14253, which
 carries -I -B without -S).
@@ -125,13 +143,13 @@ TOOLS = REPO / "tools"
 
 INTERPRETER_NAME = re.compile(r"python(?:[0-9]+(?:\.[0-9]+)?)?")
 ARGV_TEXT = re.compile(r"\[\s*sys\.executable\s*,")
-ARGV_TEXT_OK = re.compile(r"\s*['\"]-I['\"]\s*,\s*['\"]-S['\"]")
+ARGV_TEXT_OK = re.compile(r"\s*(['\"])-I\1\s*,\s*(['\"])-S\2\s*[,\]]")
 CORE_ZERO = re.compile(r"setrlimit\s*\(\s*resource\.RLIMIT_CORE\s*,\s*[(\[]\s*0\s*,")
 TOOL_PATH = re.compile(r"(?<![A-Za-z0-9_-])tools/skill-release-date(?:-client)?\.py(?![\w.-])")
 PYTHON_WORD = re.compile(r"(?<!\.)(?:python|pypy)[0-9.]*(?![\w-])")
 NO_SITE_BEFORE = re.compile(r"(?:^|(?<=[ \t(|&;!`\"']))python3 -I -S $")
-STDIN_LAUNCH = re.compile(r"(?:^|(?<=[ \t(|&;!`\"']))python3 -I (?:-S )?-(?=\s|$)")
-STDIN_WITH_SITE = re.compile(r"(?:^|(?<=[ \t(|&;!`\"']))python3 -I -(?=\s|$)")
+STDIN_LAUNCH = re.compile(r"(?:^|(?<=[ \t(|&;!`\"']))python3 -I (?:-S )?-(?=\s|$|<)")
+STDIN_WITH_SITE = re.compile(r"(?:^|(?<=[ \t(|&;!`\"']))python3 -I -(?=\s|$|<)")
 COMMAND_BREAK = re.compile(r"[;&|`\n]|\$\(")
 HERE_OP = re.compile(r"(?<!<)<<(?!<)")
 HERE_DOC = re.compile(r"<<(-?)[ \t]*(?:'([A-Za-z0-9_]+)'|\"([A-Za-z0-9_]+)\"|([A-Za-z0-9_]+))(?=[\s;&|<>()]|$)")
@@ -292,7 +310,7 @@ def line_of(node: ast.Constant, parts: list[tuple[int, int, bool]], offset: int)
     """The physical line of the source literal that holds offset; else the first line plus newlines."""
     chosen = [part for part in parts if part[0] <= offset]
     if not chosen:
-        return node.lineno + node.value.count("\n", 0, offset)
+        return node.lineno + (node.value.count("\n", 0, offset) if node.end_lineno > node.lineno else 0)
     start, line, spans = chosen[-1]
     return line + node.value.count("\n", start, offset) if spans else line
 
@@ -334,10 +352,31 @@ def core_limit_findings(tree: ast.AST) -> list[tuple[int, str]]:
     return found
 
 
+def resolved_head_findings(tree: ast.AST) -> list[tuple[int, str]]:
+    """Rule 6: realpath or resolve applied to an interpreter head of rule 1."""
+    names = sys_names(tree)
+    aliases = executable_aliases(tree, names)
+    found = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        name = func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else ""
+        if name == "realpath" and node.args and is_head(node.args[0], names, aliases):
+            found.append((node.lineno, "6: realpath applied to an interpreter head"))
+        elif name == "resolve" and isinstance(func, ast.Attribute):
+            target = func.value
+            if isinstance(target, ast.Call) and target.args:
+                target = target.args[0]
+            if is_head(target, names, aliases):
+                found.append((node.lineno, "6: resolve applied to an interpreter head"))
+    return found
+
+
 def python_findings(source: str) -> list[tuple[int, str]]:
     tree = ast.parse(source)
     return sorted(argv_findings(tree) + program_text_findings(source, tree) + core_limit_findings(tree)
-                  + interpolation_findings(tree))
+                  + interpolation_findings(tree) + resolved_head_findings(tree))
 
 
 def here_doc_bodies(lines: list[str]) -> list[tuple[int, str | None]]:
@@ -413,6 +452,7 @@ PROBE = ("refused launch form held as a probe, or a workflow launch line or coun
          " because top-level workflow launches keep -I alone")
 OWN = "this check's own probe, which runs the -I form alone on purpose"
 COMPARE = "a comparison with a parsed run line, not a launch"
+ALIAS = "a deliberate alias test of the interpreter path, which resolves the head on purpose"
 EXCEPTIONS: tuple[tuple[str, str, int, str], ...] = (
     ('migrate-todo-aei.py', 'os\\.execv\\(sys\\.executable, \\[sys\\.executable, "\\-I", os\\.path\\.abspath\\(__file__\\)\\] \\+ sys\\.argv\\[1:\\]\\)', 1, SELF),
     ('orch-enumerate-backlog.py', 'os\\.execv\\(sys\\.executable, \\[sys\\.executable, "\\-I", os\\.path\\.abspath\\(__file__\\)\\] \\+ sys\\.argv\\[1:\\]\\)', 1, SELF),
@@ -438,7 +478,6 @@ EXCEPTIONS: tuple[tuple[str, str, int, str], ...] = (
     ('test-orch-migrate-todo.py', 'return subprocess\\.run\\(\\[sys\\.executable, "\\-I", str\\(script\\), \\*\\[str\\(a\\) for a in args\\]\\],', 2, REC),
     ('test-orch-migrate-todo.py', 'v = subprocess\\.run\\(\\[sys\\.executable, "\\-I", "\\-c", VALIDATE_PROG, str\\(HOOK\\)\\],', 1, REC),
     ('test-orch-migrate-todo.py', 'r = subprocess\\.run\\(\\[sys\\.executable, "\\-I", "\\-c", RACE_PROG, str\\(MIGRATE\\), str\\(self\\.src\\),', 1, REC),
-    ('test-orch-migrate-todo.py', 'r = subprocess\\.run\\(\\[sys\\.executable, "\\-I", str\\(MIGRATE\\), str\\(self\\.src\\), str\\(self\\.dst\\)\\],', 1, REC),
     ('test-orch-migrate-todo.py', 'r = subprocess\\.run\\(\\[sys\\.executable, "\\-I", "\\-c", CLASS_PROBE_PROG, str\\(MIGRATE\\),', 1, REC),
     ('test-orch-migrate-todo.py', 'r = subprocess\\.run\\(\\[sys\\.executable, "\\-I", "\\-B", "\\-c", AGREEMENT_PROG, str\\(MIGRATE\\),', 1, REC),
     ('test-orch-migrate-todo.py', 'probe = subprocess\\.run\\(\\[sys\\.executable, str\\(tooldir / "probe\\.py"\\)\\], capture_output=True,', 1, REC),
@@ -579,6 +618,10 @@ EXCEPTIONS: tuple[tuple[str, str, int, str], ...] = (
     ('test-portable-text-release-date.sh', 'python3 \\-X utf8 tools/skill\\-release\\-date\\-client\\.py baseline', 1, PROBE),
     ('test-portable-text-release-date.sh', '"\\$\\{PYTHON:\\-python3\\}" \\-I tools/skill\\-release\\-date\\-client\\.py baseline', 1, PROBE),
     ('test-portable-text-release-date.sh', 'python3 \\-I tools/skill\\-release\\-date\\-client\\.py baseline', 1, PROBE),
+    ('test-orchestration-registry.py', 'py312 = _make_exe\\(d, "python3\\.12", os\\.path\\.realpath\\(PY\\)\\)', 1, ALIAS),
+    ('test-orchestration-registry.py', 'pybare = _make_exe\\(d, "python", os\\.path\\.realpath\\(PY\\)\\)', 1, ALIAS),
+    ('test-orchestration-registry.py', 'alias = _make_exe\\(d, "enumerate\\-runner", os\\.path\\.realpath\\(PY\\)\\)', 1, ALIAS),
+    ('test-orch-stage2-hooks.py', 'os\\.path\\.realpath\\(sys\\.executable\\), os\\.path\\.relpath\\(sys\\.executable\\)\\]', 1, ALIAS),
 )
 
 
@@ -709,6 +752,31 @@ class ChildLaunchSiteTest(unittest.TestCase):
         self.assertTrue(python_findings("p = ('resource." + call[:-2] + "\\n'\n     '  (0, 1))')\n"))
         self.assertTrue(python_findings("import resource\nresource." + call + "0, 0))\n"))
         self.assertFalse(python_findings("import resource\nresource." + call + "1, 1))\n"))
+
+    def test_rule_3_stdin_launch_touching_here_document(self):
+        self.assertEqual(shell_findings("python3 -I -<<'PY'\nprint(1)\nPY\n"),
+                         [(1, "3: stdin-program launch without python3 -I -S")])
+        body = "import subprocess, sys\nsubprocess.run([" + EXE + ", '-I', 'x.py'])\n"
+        self.assertEqual([line for line, _ in shell_findings("python3 -I -S -<<'PY'\n" + body + "PY\n")], [3])
+
+    def test_rule_2a_needs_a_separator_after_the_no_site_flag(self):
+        q = "'"
+        self.assertTrue(python_findings("p = " + q + "[" + EXE + ', "-I", "-S" if False else "-c"]' + q + "\n"))
+        self.assertTrue(python_findings("p = " + q * 3 + "[" + EXE + ', "-I\', "-S", "-c"]' + q * 3 + "\n"))
+        self.assertFalse(python_findings("p = " + q + "[" + EXE + ', "-I", "-S"]' + q + "\n"))
+
+    def test_rule_2_single_line_f_string_names_its_own_line(self):
+        source = "import sys\ny = 1\np = f'x\\n[" + EXE + ", *a]{y}'\n"
+        self.assertEqual(python_findings(source), [(3, "2a: argv text without -I -S")])
+
+    def test_rule_6(self):
+        self.assertEqual(python_findings("import os, sys\nos.path.realpath(" + EXE + ")\n"),
+                         [(2, "6: realpath applied to an interpreter head")])
+        self.assertTrue(python_findings("import os, sys\nPY = " + EXE + "\nos.path.realpath(PY)\n"))
+        self.assertEqual(python_findings("import sys\nfrom pathlib import Path\nPath(" + EXE + ").resolve()\n"),
+                         [(3, "6: resolve applied to an interpreter head")])
+        self.assertFalse(python_findings("import os\nos.path.realpath(__file__)\n"))
+        self.assertFalse(python_findings("import os, sys\nos.path.relpath(" + EXE + ")\n"))
 
     def test_exceptions(self):
         found = [("a.py", 3, "r", "x = 1")]

@@ -230,16 +230,16 @@ if [ "${1:-}" = "--update" ]; then
       fi
     done
   fi
-  python3 -I tools/build-portable-text.py >/dev/null
-  python3 -I tools/build-site.py >/dev/null
+  python3 -I -S tools/build-portable-text.py >/dev/null
+  python3 -I -S tools/build-site.py >/dev/null
   check_common || { echo "Refusing to record: the portable files failed a common check." >&2; exit 1; }
-  python3 -I tools/build-portable-text.py --check || { echo "Refusing to record: a generated file is out of date." >&2; exit 1; }
+  python3 -I -S tools/build-portable-text.py --check || { echo "Refusing to record: a generated file is out of date." >&2; exit 1; }
   printf '%s\n' "${computed}" > "${recorded_file}"
   echo "Recorded skill-source hash ${computed}. Reconcile the condensed files with the skill before committing."
   exit 0
 fi
 
-python3 -I tools/build-portable-text.py --check
+python3 -I -S tools/build-portable-text.py --check
 check_common
 
 [ -f "${recorded_file}" ] || { echo "Missing ${recorded_file}. Record with --update." >&2; exit 1; }
@@ -257,7 +257,7 @@ fi
 # check_common has read a valid version from SKILL.md, so this read succeeds.
 skill_version="$(version_of cleanlanguage/skills/cleanlanguage/SKILL.md)"
 notes="release-notes/${skill_version}.md"
-if ! python3 -I tools/release-notes-text.py "${notes}"; then
+if ! python3 -I -S tools/release-notes-text.py "${notes}"; then
   echo "SKILL.md names version ${skill_version}, but its release notes file ${notes} is missing, is not a regular file, or does not follow the release notes format, whose first line names version ${skill_version} (see the reason above). Commit the high-level notes of version ${skill_version} as ${notes} with the version bump: the release workflow publishes that file as the notes of v${skill_version} and refuses to publish without it." >&2
   exit 1
 fi

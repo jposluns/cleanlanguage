@@ -1474,7 +1474,7 @@ class Fixture:
         for name in STUB_TOOLS:
             (self.main / "tools" / f"{name}.py").write_text(STUB, encoding="utf-8")
         package = self.main / "tools" / "release-package.sh"
-        package.write_text('#!/bin/sh\nexec python3 -I "$(dirname "$0")/release-package.py" "$@"\n',
+        package.write_text('#!/bin/sh\nexec python3 -I -S "$(dirname "$0")/release-package.py" "$@"\n',
                            encoding="utf-8")
         package.chmod(0o755)
         for name, text in FILES.items():
@@ -3218,7 +3218,7 @@ class ConfiguredProgramCases(unittest.TestCase):
             (fixture.main / ".gitattributes").write_text(tree, encoding="utf-8")
             (fixture.main / "tools" / "release-package.sh").write_text(
                 '#!/bin/sh\ngit archive --format=tar HEAD > /dev/null || exit 1\n'
-                'exec python3 -I "$(dirname "$0")/release-package.py" "$@"\n', encoding="utf-8")
+                'exec python3 -I -S "$(dirname "$0")/release-package.py" "$@"\n', encoding="utf-8")
             fixture.git("add", ".gitattributes", "tools/release-package.sh")
             fixture.git("commit", "-q", "-m", "Attributes")
             (fixture.main / ".git" / "info" / "attributes").write_text(info, encoding="utf-8")
@@ -3275,7 +3275,7 @@ class ConfiguredProgramCases(unittest.TestCase):
                 (fixture.main / ".gitattributes").write_text("site/** filter=tree\n", encoding="utf-8")
                 (fixture.main / "tools" / "release-package.sh").write_text(
                     '#!/bin/sh\ngit archive --format=tar HEAD > /dev/null || exit 1\n'
-                    'exec python3 -I "$(dirname "$0")/release-package.py" "$@"\n', encoding="utf-8")
+                    'exec python3 -I -S "$(dirname "$0")/release-package.py" "$@"\n', encoding="utf-8")
                 fixture.git("add", ".gitattributes", "tools/release-package.sh")
                 fixture.git("commit", "-q", "-m", "Attributes")
                 (fixture.main / ".git" / "info" / "attributes").write_text("file filter=listed\n", encoding="utf-8")
@@ -3328,7 +3328,7 @@ class ConfiguredProgramCases(unittest.TestCase):
                     (fixture.main / ".gitattributes").write_text("site/** filter=tree\n", encoding="utf-8")
                     (fixture.main / "tools" / "release-package.sh").write_text(
                         '#!/bin/sh\ngit archive --format=tar HEAD > /dev/null || exit 1\n'
-                        'exec python3 -I "$(dirname "$0")/release-package.py" "$@"\n', encoding="utf-8")
+                        'exec python3 -I -S "$(dirname "$0")/release-package.py" "$@"\n', encoding="utf-8")
                     fixture.git("add", ".gitattributes", "tools/release-package.sh")
                     fixture.git("commit", "-q", "-m", "Attributes")
                     (fixture.main / ".git" / "info" / "attributes").write_text("file filter=listed\n",
@@ -3791,6 +3791,17 @@ class RepeatedTextCases(unittest.TestCase):
                         "compared")
             self.assertIn(f"(text='PR-BODY.md') ... skipped {expected!r}", stderr)
             self.assertNotIn("is not a text of PR 290", stderr)
+
+
+class WrapperSiteCases(unittest.TestCase):
+    """The release-package.sh stand-in wrappers start their interpreter without site."""
+
+    def test_wrapper_texts_carry_no_site(self):
+        # The needle is built from parts at run time, so this pin never matches its own text.
+        needle = "exec python3 " + "-I" + " " + "-S" + ' "$(dirname "$0")/release-package.py"'
+        source = Path(__file__).read_text(encoding="utf-8")
+        self.assertEqual(source.count(needle), 4,
+                         "each of the four release-package.sh stand-in wrappers must start python3 with -I -S")
 
 
 if __name__ == "__main__":
