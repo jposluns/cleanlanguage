@@ -192,6 +192,8 @@ SYMLINK = object()
 FOLDER = object()
 LINKED_WORKFLOWS = object()
 UNREADABLE = object()
+# g6: a scope folder (holding ok.yml) set to mode 000 after the tree is built.
+UNREADABLE_FOLDER = object()
 
 
 def hit(line):
@@ -216,26 +218,26 @@ ROWS = {
     "b7": ({"tools/case.py": 'X = "cleanlanguage-plugin"\n'}, hit("tools/case.py:1")),
     "b8": ({"tools/case.py": 'X = "SHA256SUMS"\n'}, hit("tools/case.py:1")),
     "b9": ({"tools/case.py": 'X = "CLEANLANGUAGE.ZIP"\n'}, hit("tools/case.py:1")),
-    "b10": ({"tools/case.py": 'def f():\n    """cleanlanguage.zip"""\n'}, ok(4)),
+    "b10": ({"tools/case.py": 'def f():\n    """cleanlanguage.zip"""\n'}, ok(5)),
     "b11": ({"tools/case.sh": "rm -f dist/cleanlanguage.zip\n"}, hit("tools/case.sh:1")),
     "b12": ({".github/workflows/case.yml": "        run: rm -f dist/SHA256SUMS\n"}, hit(".github/workflows/case.yml:1")),
     "b13": ({".github/workflows/case.yaml": "        run: rm -f dist/SHA256SUMS\n"}, hit(".github/workflows/case.yaml:1")),
-    "b14": ({"tools/case.sh": "  # rm -f dist/cleanlanguage.zip\n"}, ok(4)),
-    "b15": ({".github/workflows/case.yml": "  # rm -f dist/SHA256SUMS\n"}, ok(4)),
-    "b16": ({"tools/case.sh": 'echo "cleanlanguage ships a zip"\n'}, ok(4)),
+    "b14": ({"tools/case.sh": "  # rm -f dist/cleanlanguage.zip\n"}, ok(5)),
+    "b15": ({".github/workflows/case.yml": "  # rm -f dist/SHA256SUMS\n"}, ok(5)),
+    "b16": ({"tools/case.sh": 'echo "cleanlanguage ships a zip"\n'}, ok(5)),
     "b17": ({"tools/case.py": 'def f():\n    pass\n    "cleanlanguage.zip"\n'}, hit("tools/case.py:3")),
-    "x1": ({"tools/test-case.py": 'X = "cleanlanguage.zip"\n'}, ok(3)),
+    "x1": ({"tools/test-case.py": 'X = "cleanlanguage.zip"\n'}, ok(4)),
     # The fixture holds the real module, which the lint loads, so the literal is appended to it.
-    "x2": ({"tools/release_assets.py": MODULE_PATH.read_text(encoding="utf-8") + 'X = "cleanlanguage.zip"\n'}, ok(3)),
-    "x3": ({"tools/sub/case.sh": "rm -f dist/cleanlanguage.zip\n"}, ok(3)),
-    # Rows beyond the plan section 5 table (DISCOVERY round 1). x4 and x5 pin the exact test- prefix and the exact
+    "x2": ({"tools/release_assets.py": MODULE_PATH.read_text(encoding="utf-8") + 'X = "cleanlanguage.zip"\n'}, ok(4)),
+    "x3": ({"tools/sub/case.sh": "rm -f dist/cleanlanguage.zip\n"}, ok(4)),
+    # Rows beyond the plan section 5 table. x4 and x5 pin the exact test- prefix and the exact
     # module name of the exclusions; b9p and b9s the case-insensitive flag of the plugin and sums branches; b10a the
     # docstring skip of an async function.
     "x4": ({"tools/testcase.py": 'X = "cleanlanguage.zip"\n'}, hit("tools/testcase.py:1")),
     "x5": ({"tools/release_assets2.py": 'X = "cleanlanguage.zip"\n'}, hit("tools/release_assets2.py:1")),
     "b9p": ({"tools/case.py": 'X = "CLEANLANGUAGE-PLUGIN"\n'}, hit("tools/case.py:1")),
     "b9s": ({"tools/case.py": 'X = "sha256sums"\n'}, hit("tools/case.py:1")),
-    "b10a": ({"tools/case.py": 'async def f():\n    """cleanlanguage.zip"""\n'}, ok(4)),
+    "b10a": ({"tools/case.py": 'async def f():\n    """cleanlanguage.zip"""\n'}, ok(5)),
     # g1 to g5 pin the scope handling: a folder with a scoped name is no file of the set, so the empty-scope test
     # sees no regular file (g1); a symlinked scope folder is refused (g2); an unreadable file is refused, not a
     # traceback (g3, skipped as root); a coding declaration is honoured as the interpreter honours it, so a name the
@@ -266,7 +268,17 @@ ROWS = {
     "s9": ({"tools/case.sh": 'echo cleanlanguage-"x".zip\n'}, hit("tools/case.sh:1")),
     "s10": ({"tools/case.sh": "echo cleanlanguage-'x'.zip\n"}, hit("tools/case.sh:1")),
     "s11": ({"tools/case.sh": "echo cleanlanguage-`x.zip\n"}, hit("tools/case.sh:1")),
-    "e1": ({}, ok(3)),
+    "e1": ({}, ok(4)),
+    # n1 and n2: nested PEP 701 and PEP 750 string forms are joined as the literal they spell
+    # (n2 skipped where the interpreter has no t-strings). n3: a field with a format spec stays one U+0000.
+    # l1: the lint is in its own scope, so a name added to a string of the lint is a hit. g6: a scope folder that
+    # cannot be listed is refused as unreadable, never taken as empty (skipped as root).
+    "n1": ({"tools/case.py": "X = f\"{'cleanlanguage'}-{v}.zip\"\n"}, hit("tools/case.py:1")),
+    "n2": ({"tools/case.py": "X = t\"cleanlanguage-{f'{v}.zip'}\"\n"}, hit("tools/case.py:1")),
+    "n3": ({"tools/case.py": "X = f\"{'cleanlanguage':>5}-{v}.zip\"\n"}, ok(5)),
+    "l1": ({"tools/" + LINT_PATH.name: LINT_PATH.read_text(encoding="utf-8") + 'X = "cleanlanguage.zip"\n'},
+           hit(f"tools/{LINT_PATH.name}:{len(LINT_PATH.read_text(encoding='utf-8').split(chr(10)))}")),
+    "g6": ({".github/workflows": UNREADABLE_FOLDER}, refuse("refuse: unreadable: .github/workflows/")),
     "e2": ({"tools/copy-baseline.py": 'P = ".baseline/SHA256SUMS"\nZ = "cleanlanguage.zip"\n'}, hit("tools/copy-baseline.py:2")),
     "e3": ({"tools/copy-baseline.py": 'P = ".baseline/SHA256SUMS"\nQ = "cleanlanguage-plugin"\n'}, hit("tools/copy-baseline.py:2")),
     "e4": ({"tools/copy-baseline.py": "P = 1\n"}, refuse("refuse: stale-exemption: tools/copy-baseline.py")),
@@ -275,7 +287,9 @@ ROWS = {
     "f2": ({"tools/case.sh": b"echo \xff\n"}, refuse("refuse: not-utf8: tools/case.sh")),
     "f3": ({"tools/case.py": "def (:\n"}, refuse("refuse: unparsable: tools/case.py")),
     "f4": ({"tools/copy-baseline.py": None, "tools/check-baseline-pin.py": None},
-           refuse("refuse: empty-scope: tools/", "refuse: stale-exemption: tools/check-baseline-pin.py",
+           # The lint itself is in scope, so tools/ always holds a regular file of its set and its empty-scope
+           # refusal no longer fires while the lint lies there; an unlistable tools/ is refused as unreadable.
+           refuse("refuse: stale-exemption: tools/check-baseline-pin.py",
                   "refuse: stale-exemption: tools/copy-baseline.py")),
     "f5": ({".github/workflows/ok.yml": None}, refuse("refuse: empty-scope: .github/workflows/")),
 }
@@ -293,9 +307,13 @@ def build_fixture(root: Path, changes: dict) -> None:
     (root / "tools").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(LINT_PATH, root / "tools" / LINT_PATH.name)
     shutil.copyfile(MODULE_PATH, root / "tools" / MODULE_PATH.name)
+    locked = []
     for rel, content in {**T0, **changes}.items():
         path = root / rel
         if content is None:
+            continue
+        if content is UNREADABLE_FOLDER:
+            locked.append(path)
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
         if content is SYMLINK:
@@ -316,19 +334,26 @@ def build_fixture(root: Path, changes: dict) -> None:
             path.write_bytes(content)
         else:
             path.write_bytes(content.encode("utf-8"))
+    for path in locked:
+        path.chmod(0)
 
 
 class LintTableTest(unittest.TestCase):
     def check_row(self, name):
         changes, (kind, value) = ROWS[name]
-        if any(content is UNREADABLE for content in changes.values()) and os.geteuid() == 0:
+        if any(content is UNREADABLE or content is UNREADABLE_FOLDER for content in changes.values()) and os.geteuid() == 0:
             self.skipTest("root reads a mode 000 file, so this row needs a uid other than 0")
-        if name == "g5" and not hasattr(ast, "TemplateStr"):
+        if name in ("g5", "n2") and not hasattr(ast, "TemplateStr"):
             self.skipTest("this interpreter has no t-strings")
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            build_fixture(root, changes)
-            result = run_lint(root)
+            try:
+                build_fixture(root, changes)
+                result = run_lint(root)
+            finally:
+                for rel, content in changes.items():
+                    if content is UNREADABLE_FOLDER:
+                        (root / rel).chmod(0o755)
         if kind == "HIT":
             self.assertEqual((result.returncode, result.stdout, result.stderr), (1, f"{value}\n".encode(), b""))
         elif kind == "OK":
@@ -371,15 +396,15 @@ def replace_unique_line(path: Path, test, replacement: str) -> int:
 
 def scoped_count(root: Path) -> int:
     """The plan section 1 scope, counted here on its own: the regular non-symlink files directly in tools/ ending .py
-    or .sh, less test-* files, release_assets.py and the lint itself, plus the .yml and .yaml files directly in
-    .github/workflows/."""
+    or .sh, less test-* files and release_assets.py (the lint itself is in scope), plus the .yml and .yaml files
+    directly in .github/workflows/."""
     count = 0
     for folder, suffixes in (("tools", (".py", ".sh")), (".github/workflows", (".yml", ".yaml"))):
         for entry in (root / folder).iterdir():
             name = entry.name
             if not name.endswith(suffixes) or entry.is_symlink() or not entry.is_file():
                 continue
-            if folder == "tools" and (name.startswith("test-") or name in ("release_assets.py", LINT_PATH.name)):
+            if folder == "tools" and (name.startswith("test-") or name == "release_assets.py"):
                 continue
             count += 1
     return count
@@ -452,7 +477,7 @@ class WiringTest(unittest.TestCase):
 
     def test_python_consumers_spell_no_checksum_suffix(self):
         # The section 6 lint does not read a bare checksum suffix; this static pin does, in the 5 Python tools: no
-        # str constant outside a docstring holds it (DISCOVERY round 1, class (a)).
+        # str constant outside a docstring holds it.
         suffix = SUM_SUFFIX_LITERAL
         for name in PYTHON_CONSUMERS:
             with self.subTest(tool=name):
@@ -468,7 +493,7 @@ class WiringTest(unittest.TestCase):
 
     def test_sums_order_readers_take_the_shared_order(self):
         # The 3 Python readers of the sums file compare their fixed line order with sums_names at load
-        # (DISCOVERY round 1, class (d)); set-release-links.py also writes the file in that order.
+        # set-release-links.py also writes the file in that order.
         for name in ("set-release-links.py", "check-release-links.py", "check-release-checksum-live.py"):
             with self.subTest(tool=name):
                 tree = ast.parse((TOOLS / name).read_text(encoding="utf-8"))
@@ -529,7 +554,7 @@ STUB_SIX = 'import sys\nsys.stdout.write("n\\n" * 6)\n'
 
 
 class PublishedReadStatusTest(unittest.TestCase):
-    """Each shell reader of `published` fails when the module fails, even after 7 lines (DISCOVERY round 1): the
+    """Each shell reader of `published` fails when the module fails, even after 7 lines: the
     block from the read through the count refusal runs in bash under set -euo pipefail with a stub module."""
 
     def run_block(self, rel: str, stub: str) -> subprocess.CompletedProcess:
@@ -553,6 +578,140 @@ class PublishedReadStatusTest(unittest.TestCase):
             with self.subTest(reader=rel, stub="7 lines, exit 0"):
                 result = self.run_block(rel, STUB_SEVEN)
                 self.assertEqual((result.returncode, result.stdout), (0, b"reached\n"), result.stderr)
+            # A command substitution strips trailing LFs, so a blank eighth line must be refused.
+            with self.subTest(reader=rel, stub="7 lines and a blank 8th, exit 0"):
+                result = self.run_block(rel, STUB_SEVEN_BLANK)
+                self.assertEqual((result.returncode, result.stdout), (1, b""), result.stderr)
+            with self.subTest(reader=rel, stub="a blank line among 7, exit 0"):
+                result = self.run_block(rel, STUB_BLANK_INSIDE)
+                self.assertEqual((result.returncode, result.stdout), (1, b""), result.stderr)
+
+
+STUB_SEVEN_BLANK = 'import sys\nsys.stdout.write("n\\n" * 7 + "\\n")\n'
+STUB_BLANK_INSIDE = 'import sys\nsys.stdout.write("n\\n" * 3 + "\\n" + "n\\n" * 3)\n'
+
+
+# The published SHA256SUMS comparison of release-skill.yml keeps the status of each
+# manifest read, so a manifest that cannot be read refuses even when the sums file equals the readable rest.
+def sums_check_block() -> str:
+    lines = (REPO / ".github/workflows/release-skill.yml").read_text(encoding="utf-8").split("\n")
+    starts = [index for index, line in enumerate(lines) if line.strip().startswith('sums_order="$(')]
+    if len(starts) != 1:
+        raise AssertionError(f"expected 1 sums_order line, found {len(starts)}")
+    ends = [index for index in range(starts[0], len(lines)) if "is not exactly the 2 versioned published" in lines[index]]
+    return textwrap.dedent("\n".join(lines[starts[0]:ends[0] + 1])) + "\n"
+
+
+class PublishedSumsCheckTest(unittest.TestCase):
+    def run_block(self, files: dict, skill_sum: str = "s.sha256") -> subprocess.CompletedProcess:
+        with tempfile.TemporaryDirectory() as temp:
+            verify = Path(temp) / "verify"
+            verify.mkdir()
+            for name, data in files.items():
+                (verify / name).write_bytes(data)
+            script = ("set -euo pipefail\n"
+                      f"verify_dir={verify}\nskill_sum={skill_sum}\nplugin_sum=t.sha256\nsums_name=SUMS\n"
+                      "RELEASE_TAG=v1.2.3\nSUPERSEDED_RELEASE_ADVICE=advice\n"
+                      + sums_check_block() + "echo reached\n")
+            return subprocess.run(["bash", "-c", script], capture_output=True, check=False)
+
+    def test_sums_check(self):
+        skill, plugin = b"a  s.zip\n", b"b  t.zip\n"
+        with self.subTest(case="both manifests, sums in order"):
+            result = self.run_block({"s.sha256": skill, "t.sha256": plugin, "SUMS": skill + plugin})
+            self.assertEqual((result.returncode, result.stdout), (0, b"reached\n"), result.stderr)
+        with self.subTest(case="second manifest missing, sums holds only the first"):
+            result = self.run_block({"s.sha256": skill, "SUMS": skill})
+            self.assertEqual((result.returncode, result.stdout), (1, b""), result.stderr)
+        with self.subTest(case="sums out of order"):
+            result = self.run_block({"s.sha256": skill, "t.sha256": plugin, "SUMS": plugin + skill})
+            self.assertEqual((result.returncode, result.stdout), (1, b""), result.stderr)
+        # The order is LC_ALL=C name order, not a fixed skill-then-plugin order: with a skill manifest name that
+        # sorts after the plugin one, the plugin line comes first (the real names never sort so; this pins the sort).
+        with self.subTest(case="order taken by name, skill name sorting last"):
+            result = self.run_block({"u.sha256": skill, "t.sha256": plugin, "SUMS": plugin + skill}, "u.sha256")
+            self.assertEqual((result.returncode, result.stdout), (0, b"reached\n"), result.stderr)
+
+
+# A symlinked tools/ is refused, not followed.
+class SymlinkedToolsTest(unittest.TestCase):
+    def test_symlinked_tools_is_refused(self):
+        with tempfile.TemporaryDirectory() as temp:
+            real = Path(temp) / "real"
+            build_fixture(real, {})
+            repo = Path(temp) / "repo"
+            (repo / ".github" / "workflows").mkdir(parents=True)
+            (repo / ".github" / "workflows" / "x.yml").write_bytes(b"        run: rm -f dist/SHA256SUMS\n")
+            os.symlink("../real/tools", repo / "tools")
+            result = run_lint(repo)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (1, b"", b"refuse: symlink: tools/\n"))
+
+    def test_symlinked_github_is_refused(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "repo"
+            build_fixture(root, {".github/workflows/ok.yml": None})
+            (Path(temp) / "other" / "workflows").mkdir(parents=True)
+            (Path(temp) / "other" / "workflows" / "ok.yml").write_bytes(b"on: push\n")
+            os.symlink("../other", root / ".github")
+            result = run_lint(root)
+        self.assertEqual((result.returncode, result.stdout, result.stderr),
+                         (1, b"", b"refuse: symlink: .github/workflows/\n"))
+
+
+# Each load-time SHA256SUMS order guard refuses a shared definition whose order
+# depends on the version. The plugin stem below is the skill stem, a hyphen and 1, so the skill zip sorts first at
+# 0.0.0 (the one version the earlier guard checked) and last at 1.0.0. Each tool is run as a module, never as
+# __main__, so only its load-time code runs; replacing a guard by pass makes its case exit 0 and fail here.
+ORDER_GUARDS = {
+    "set-release-links.py": 2,
+    "check-release-links.py": 3,
+    "check-release-checksum-live.py": 3,
+}
+GUARD_MESSAGE = b"other than the skill zip line first"
+LOAD_ONLY = "import runpy, sys; runpy.run_path(sys.argv[1], run_name='load_only')"
+
+
+class SumsOrderGuardTest(unittest.TestCase):
+    def load(self, name: str, override: str) -> subprocess.CompletedProcess:
+        with tempfile.TemporaryDirectory() as temp:
+            tools = Path(temp) / "tools"
+            tools.mkdir()
+            for entry in TOOLS.iterdir():
+                if entry.is_file() and not entry.is_symlink() and not entry.name.startswith("test-"):
+                    shutil.copyfile(entry, tools / entry.name)
+            module = tools / "release_assets.py"
+            module.write_text(module.read_text(encoding="utf-8") + override, encoding="utf-8")
+            return subprocess.run([sys.executable, "-I", "-c", LOAD_ONLY, str(tools / name)], cwd=temp,
+                                  capture_output=True, check=False)
+
+    def test_each_guard_refuses_a_version_dependent_order(self):
+        for name, code in ORDER_GUARDS.items():
+            with self.subTest(tool=name, module="unchanged"):
+                result = self.load(name, "")
+                self.assertEqual(result.returncode, 0, result.stderr)
+            with self.subTest(tool=name, module="order depends on the version"):
+                result = self.load(name, 'PLUGIN_STEM = SKILL_STEM + "-1"\n')
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertIn(GUARD_MESSAGE, result.stderr)
+            with self.subTest(tool=name, module="order reversed at every version"):
+                result = self.load(name, "_sums = sums_names\ndef sums_names(v):\n    return _sums(v)[::-1]\n")
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertIn(GUARD_MESSAGE, result.stderr)
+
+
+# set-release-links.py refuses a version the strict builders refuse, with exit 2 and
+# one line, before any builder runs (it used to end in a ValueError traceback).
+class ReleaseWriterVersionTest(unittest.TestCase):
+    def test_loose_version_is_refused(self):
+        for version in ("1.2", "1.2.3.4", "1..2", "01.2.3x"):
+            with self.subTest(version=version):
+                with tempfile.TemporaryDirectory() as temp:
+                    result = subprocess.run(
+                        [sys.executable, "-I", str(TOOLS / "set-release-links.py"), "--version", version,
+                         "--checksum", "0" * 64, "--date", "2026-01-01", "--check"],
+                        cwd=temp, capture_output=True, check=False)
+                self.assertEqual((result.returncode, result.stdout, result.stderr),
+                                 (2, b"", f"set-release-links: {version!r} is not a version number\n".encode()))
 
 
 if __name__ == "__main__":

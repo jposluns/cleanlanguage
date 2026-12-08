@@ -289,11 +289,24 @@ jobs:
           # refuses unless the module exits 0 and gives exactly 7 lines (a
           # command substitution keeps its exit status, which a process
           # substitution would drop). Every name below is read from this
-          # array, never spelled here.
-          if ! published_text="$(python3 -I tools/release_assets.py published "${VERSION}")"; then
+          # array, never spelled here. A command substitution also strips
+          # trailing LFs, so the read ends with a dot that keeps them: text
+          # that does not end with LF and the dot, or that holds a blank line
+          # (a trailing blank eighth line included), is emptied, which the
+          # 7-name count refuses.
+          # Departures from plan step 6, kept: the refusal messages name "the
+          # release asset name module", not the module path, which the
+          # workflow launch isolation test refuses in a message; and
+          # a failed read has its own refusal line before the count refusal.
+          if ! published_text="$(python3 -I tools/release_assets.py published "${VERSION}" && printf '.')"; then
             echo "release-skill: could not read the published names from the release asset name module" >&2
             exit 1
           fi
+          case "${published_text}" in
+            $'\n'* | *$'\n\n'*) published_text="" ;;
+            *$'\n.') published_text="${published_text%$'\n.'}" ;;
+            *) published_text="" ;;
+          esac
           mapfile -t published_names <<< "${published_text}"
           if [ "${#published_names[@]}" -ne 7 ]; then
             echo "release-skill: expected exactly 7 published names from the release asset name module" >&2
@@ -540,9 +553,20 @@ jobs:
               # downloaded bytes by verify_published_asset above, so SHA256SUMS
               # is bound to them too. The order is taken as the packager takes
               # it (tools/release-package.sh) and as release_assets.sums_names
-              # defines it, LC_ALL=C name order, never spelled here.
+              # defines it, LC_ALL=C name order, never spelled here. The
+              # expected bytes are written to a file first and each cat is
+              # checked, so a manifest that cannot be read fails the check
+              # (with its own refusal) rather than shortening the expected
+              # text (a process substitution would drop the status of cat
+              # before cmp).
               sums_order="$(printf '%s\n' "${skill_sum}" "${plugin_sum}" | LC_ALL=C sort)"
-              cmp -s "${verify_dir}/${sums_name}" <(while IFS= read -r manifest; do cat -- "${verify_dir}/${manifest}"; done <<< "${sums_order}") \
+              sums_expected="${verify_dir}/.expected-sums"
+              : > "${sums_expected}"
+              sums_unread=0
+              while IFS= read -r manifest; do
+                cat -- "${verify_dir}/${manifest}" >> "${sums_expected}" || sums_unread=1
+              done <<< "${sums_order}"
+              { [ "${sums_unread}" -eq 0 ] && cmp -s "${verify_dir}/${sums_name}" "${sums_expected}"; } \
                 || { echo "The published ${sums_name} of ${RELEASE_TAG} is not exactly the 2 versioned published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
               cmp -s "${verify_dir}/${stable_zip}" "${verify_dir}/${skill_zip}" \
                 || { echo "The published stable and version-named zips of ${RELEASE_TAG} differ. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }

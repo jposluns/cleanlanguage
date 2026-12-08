@@ -1,19 +1,81 @@
 #!/usr/bin/env python3
 """Lint for release asset names spelled outside tools/release_assets.py (TODO 398).
 
-The repository is the parent of the folder this file lies in, whatever the
-working directory. Scope: every regular non-symlink file directly in tools/
-ending .py or .sh, except test-* files, release_assets.py and this lint, plus
-every .yml or .yaml file directly in .github/workflows/. A scope folder that is
-a symlink, or that holds no regular file of its set, is refused; so is a scoped
-symlink, and a scoped file that cannot be read. The forbidden pattern is built
-from the release_assets constants, so this file spells no asset name.
+This is a best-effort guard. What it catches, and what it does not, is stated
+here once; nothing else in the repository widens it.
 
-Python files are read as values by an AST walk (str constants, bytes constants
-decoded as latin-1, and f-strings joined with one U+0000 per expression field;
-docstrings skipped). Shell and workflow files are read line by line; a line
-whose first non-blank character is not # is a hit when the raw line or its
-sanitized form matches.
+The repository is the parent of the folder this file lies in, whatever the
+working directory, taken from the path this file was run by, never from a
+resolved one, so a symlinked tools/ is seen and refused rather than followed.
+Scope: every regular non-symlink file directly in tools/ ending .py or .sh,
+except test-* files and release_assets.py, plus every .yml or .yaml file
+directly in .github/workflows/. This lint is in its own scope. Its exemption
+for its own definitions is empty by construction: it builds the forbidden
+pattern from the release_assets constants and spells no asset name in any
+string it holds, and its docstring (this text) and comments are never read,
+so it needs no entry in EXEMPT; a name added to any string of this file is a
+hit like any other. A scope folder (tools/, .github/ or .github/workflows/)
+that is a symlink, that cannot be read or listed, or that holds no regular
+file of its set, is refused; so is a scoped symlink, and a scoped file that
+cannot be read.
+
+What it catches. A release asset name (the skill stem running to the zip
+suffix with no whitespace, quote or backtick between, the plugin stem, or the
+sums name, matched case-insensitively) written as one literal contiguous token
+on one line of a file it reads. Python files are read as values by an AST walk:
+str constants, bytes constants decoded as latin-1, and f-strings and t-strings
+joined with one U+0000 per expression field; a field that is itself a plain
+string constant, or a nested f-string or t-string, with no conversion and no
+format spec, is joined as its own joined text instead (PEP 701 and PEP 750
+nesting), so f"{'x'}-{v}.zip" and t"x-{f'{v}.zip'}" read as the literal they
+spell. Docstrings are skipped. Shell and workflow files are read line by line;
+a line whose first non-blank character is not # is a hit when the raw line or
+its sanitized form matches. Inside tools/copy-baseline.py and
+tools/check-baseline-pin.py the sums name is exempt (their .baseline protocol).
+
+What it does not catch (residuals; plan section 6 and those found since):
+1. A sums-name misuse inside the 2 exempt baseline files.
+2. Deliberate evasion: edits to this lint or its exemption table, or removing
+   both the run_all_checks.sh line and the workflow step together.
+3. Semantic misuse (a wrong symbol or order) in a produced name; the kept
+   cross-checks catch it only for a name a test pins.
+4. The step 2 copy list of the suites may miss a tree built by other means.
+5. The 2 pinned digests are a deliberate two-place update.
+6. The packager removal races of tools/release-package.sh (concurrent writer).
+7. Undo of the readonly on assets_output_ere and the plugin glob variable, of
+   re.ASCII on VERSION, and of the release-skill.yml 7-line count refusal has
+   no failing test.
+8. Name-bearing runtime diagnostics have no byte-pinning test: the messages
+   of tools/release-package.sh that name assets, and in
+   tools/release-dry-run.sh the 7-name refusal "expected exactly 7 published
+   names from tools/release_assets.py" (line 728 today; plan residual 8
+   cites line 716, which has since moved) and the later messages naming
+   assets; a wrong variable there passes every test and this lint.
+9. Any piece of this lint with no self-test can regress unnoticed (plan
+   section 6, residual 9, lists them).
+10. No process-level case pins a whole output stream of the packager or dry run.
+Files never read: every file outside the scope above, notably the install
+page site-src/pages/install.html, INSTALL.md (which spells asset names and is
+pinned by no cross-check), README.md, release notes, site/, plugin/,
+cleanlanguage/, .claude/, .aiqt/, .baseline/, data files in tools/, files in
+subfolders of tools/, test-* files and release_assets.py. Within read files:
+comments, docstrings and #-led lines. Forms outside the claim: a bare .sha256
+suffix (the sum suffix is no branch of the pattern); a name split by a quote,
+expansion, escape, concatenation, variable, join, glob, class or line break; a
+field with a conversion or a format spec, or any other non-constant field;
+homoglyphs. Upper-case and mixed-case names are caught (the branches are
+case-insensitive), including an upper-case .ZIP suffix; an upper-case .SHA256
+suffix alone is no more caught than a lower-case one. Over-matches are
+accepted: a trailing inline shell comment is read as code, and the sanitized
+side can join pieces a span or quote held apart.
+
+Departures from the plan, kept because they are correct: a scope folder
+listing that fails, and a scoped entry whose type cannot be read, are refused
+as unreadable (the plan names no such kind); a stale-exemption refusal is not
+added for an exempt file already refused on another ground, so one cause gives
+one refusal line (plan section 1 asks for both); and since this lint lies in
+tools/ and is in scope, the empty-scope refusal of tools/ cannot fire while
+it is there (an unlistable tools/ is refused as unreadable instead).
 
 Output: each hit as PATH:LINE on stdout, each refusal as refuse: KIND: PATH on
 stderr, exit 1 when any exists; otherwise exit 0 with ok: N files.
@@ -29,9 +91,9 @@ import sys
 import types
 from pathlib import Path
 
-TOOLS_DIR = Path(__file__).resolve().parent
+# os.path.abspath, never resolve(): a symlinked tools/ must stay visible to scope_folder, which refuses it.
+TOOLS_DIR = Path(os.path.abspath(__file__)).parent
 ROOT = TOOLS_DIR.parent
-SELF_NAME = Path(__file__).name
 
 
 def die(message: str) -> None:
@@ -67,6 +129,10 @@ def _load_sibling(name: str, needs: tuple[str, ...]):
     return module
 
 
+# A symlinked tools/ is refused before anything is loaded through it, in the output contract's refusal form.
+if os.path.islink(TOOLS_DIR):
+    print("refuse: symlink: tools/", file=sys.stderr)
+    raise SystemExit(1)
 release_assets = _load_sibling("release_assets", ("SKILL_STEM", "PLUGIN_STEM", "ZIP_SUFFIX", "SUMS_NAME"))
 
 # The 3 named branches: the skill stem running to zip with no whitespace,
@@ -113,19 +179,43 @@ JOINED = tuple(getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if ha
 
 
 def scope_folder(folder: str) -> tuple[Path | None, str | None]:
-    """The scope folder under ROOT, or a refusal KIND when a path component is a symlink or it is no folder."""
+    """The scope folder under ROOT, or a refusal KIND: symlink when a path component is a symlink, empty-scope when
+    one is missing or no folder, unreadable when one cannot be examined."""
     path = ROOT
     for part in folder.split("/"):
         path = path / part
         try:
             info = os.lstat(path)
-        except OSError:
+        except FileNotFoundError:
             return None, "empty-scope"
+        except OSError:
+            return None, "unreadable"
         if stat.S_ISLNK(info.st_mode):
             return None, "symlink"
         if not stat.S_ISDIR(info.st_mode):
             return None, "empty-scope"
     return path, None
+
+
+def _flat(node: ast.AST) -> str:
+    """The joined text of an f-string or t-string node: literal parts as written, one U+0000 per expression field,
+    except that a field with no conversion and no format spec whose value is a str constant or itself an f-string
+    or t-string (PEP 701 and PEP 750 nesting) is joined as that value's own text."""
+    parts = []
+    for part in node.values:
+        if isinstance(part, ast.Constant) and isinstance(part.value, str):
+            parts.append(part.value)
+            continue
+        inner = getattr(part, "value", None)
+        if getattr(part, "conversion", -1) == -1 and getattr(part, "format_spec", None) is None:
+            if isinstance(inner, ast.Constant) and isinstance(inner.value, str):
+                parts.append(inner.value)
+                continue
+            if isinstance(inner, JOINED):
+                parts.append(_flat(inner))
+                continue
+        parts.append(NUL)
+    return "".join(parts)
 
 
 def read_scoped(path: Path) -> bytes:
@@ -160,13 +250,7 @@ def python_values(tree: ast.AST):
             elif isinstance(node.value, bytes):
                 yield node.lineno, node.value.decode("latin-1")
         elif isinstance(node, JOINED):
-            parts = []
-            for part in node.values:
-                if isinstance(part, ast.Constant) and isinstance(part.value, str):
-                    parts.append(part.value)
-                else:
-                    parts.append(NUL)
-            yield node.lineno, "".join(parts)
+            yield node.lineno, _flat(node)
 
 
 def text_values(text: str):
@@ -187,20 +271,32 @@ def main() -> int:
         if kind is not None:
             refusals.add(f"refuse: {kind}: {label}")
             continue
+        # A folder that cannot be listed, or an entry whose type cannot be read (is_symlink and is_file fall back to
+        # lstat where the filesystem gives no d_type), is refused as unreadable, never taken as an empty scope.
         try:
             entries = sorted(os.scandir(path), key=lambda entry: entry.name)
         except OSError:
-            entries = []
+            refusals.add(f"refuse: unreadable: {label}")
+            continue
         named = [entry for entry in entries if entry.name.endswith(suffixes)
-                 and not (folder == "tools" and (entry.name.startswith("test-")
-                                                  or entry.name in ("release_assets.py", SELF_NAME)))]
+                 and not (folder == "tools" and (entry.name.startswith("test-") or entry.name == "release_assets.py"))]
         # A symlink in scope is refused; any other entry that is not a regular file (a folder or a FIFO with a
         # scoped name) is no file of the set. The empty-scope test counts the regular files only.
-        symlinks = [entry for entry in named if entry.is_symlink()]
-        candidates = [entry for entry in named if not entry.is_symlink() and entry.is_file(follow_symlinks=False)]
+        symlinks = []
+        candidates = []
+        untyped = False
+        for entry in named:
+            try:
+                if entry.is_symlink():
+                    symlinks.append(entry)
+                elif entry.is_file(follow_symlinks=False):
+                    candidates.append(entry)
+            except OSError:
+                untyped = True
+                refusals.add(f"refuse: unreadable: {folder}/{entry.name}")
         for entry in symlinks:
             refusals.add(f"refuse: symlink: {folder}/{entry.name}")
-        if not candidates:
+        if not candidates and not untyped:
             refusals.add(f"refuse: empty-scope: {label}")
         for entry in candidates:
             rel = f"{folder}/{entry.name}"

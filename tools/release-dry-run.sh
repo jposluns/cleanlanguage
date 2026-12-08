@@ -714,8 +714,16 @@ tools/release-package.sh --tag "${dry_tag}" --release-date "${dry_date}"
 # that does not give exactly 7 names, a missing module included, is refused,
 # and so is a read whose module exits other than 0, whatever it printed: a
 # command substitution keeps that status (a process substitution would drop
-# it), and a failed read empties the text, which the 7-name check refuses.
-published_text="$(python3 -I tools/release_assets.py published "${dry_version}")" || published_text=""
+# it), and a failed read empties the text, which the 7-name check refuses. A
+# command substitution also strips trailing LFs, so the read ends with a dot
+# that keeps them: text that does not end with LF and the dot, or that holds
+# a blank line (a trailing blank eighth line included), is emptied too.
+published_text="$(python3 -I tools/release_assets.py published "${dry_version}" && printf '.')" || published_text=""
+case "${published_text}" in
+  $'\n'* | *$'\n\n'*) published_text="" ;;
+  *$'\n.') published_text="${published_text%$'\n.'}" ;;
+  *) published_text="" ;;
+esac
 mapfile -t published <<< "${published_text}"
 [ "${#published[@]}" -eq 7 ] || fail "expected exactly 7 published names from tools/release_assets.py"
 stable_zip="${published[0]}"

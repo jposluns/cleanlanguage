@@ -399,8 +399,17 @@ fi
 # The 7 output names of this version, from tools/release_assets.py in its
 # published order: the stable zip and its .sha256, the versioned skill zip
 # and its .sha256, the plugin zip and its .sha256, and the joined checksums.
-published_text="$(python3 -I tools/release_assets.py published "${version}")" \
+# A command substitution strips trailing LFs, so the read ends with a dot that
+# keeps them: text that does not end with LF and the dot, or that holds a
+# blank line (a trailing blank eighth line included), is emptied, which the
+# 7-name count refuses.
+published_text="$(python3 -I tools/release_assets.py published "${version}" && printf '.')" \
   || fail "could not read the published names from the release assets module"
+case "${published_text}" in
+  $'\n'* | *$'\n\n'*) published_text="" ;;
+  *$'\n.') published_text="${published_text%$'\n.'}" ;;
+  *) published_text="" ;;
+esac
 mapfile -t published_names <<< "${published_text}"
 if [ "${#published_names[@]}" -ne 7 ]; then
   fail "expected exactly 7 published names from the release assets module"

@@ -197,7 +197,7 @@ def _load_sibling(name: str, needs: tuple[str, ...]):
 # The release asset names, from their one definition, loaded by explicit path so sys.path never names the tools folder.
 release_assets = _load_sibling("release_assets", ("SKILL_STEM", "PLUGIN_STEM", "ZIP_SUFFIX", "SUM_SUFFIX",
                                                   "SUMS_NAME", "LATEST_NAME", "zip_regex", "skill_zip", "plugin_zip",
-                                                  "sums_names"))
+                                                  "sums_names", "VERSION"))
 SKILL_STEM = release_assets.SKILL_STEM
 PLUGIN_STEM = release_assets.PLUGIN_STEM
 ZIP_SUFFIX = release_assets.ZIP_SUFFIX
@@ -205,7 +205,14 @@ SUM_SUFFIX = release_assets.SUM_SUFFIX
 SUMS_NAME = release_assets.SUMS_NAME
 # SUMS_LINES below reads the skill zip line first: refuse to run if the shared definition (sums_names) orders the
 # sums file otherwise, so the order has one source and a change to it fails here rather than misreading a digest.
-if release_assets.sums_names("0.0.0") != (release_assets.skill_zip("0.0.0"), release_assets.plugin_zip("0.0.0")):
+# The order is checked at versions of every leading digit and of 1 to 3 digits per field, not at one version: with
+# today's stems the 2 names first differ at the character after the skill stem and its hyphen, a digit (at most 9,
+# 0x39) in the skill zip and p (0x70) in the plugin zip, so the order holds at every version; a stem change that
+# makes the order depend on the version (a plugin stem of the skill stem, a hyphen and a digit) fails here.
+SUMS_ORDER_VERSIONS = tuple(f"{major}.{minor}.{patch}" for major in (*map(str, range(10)), "10", "99", "100", "999")
+                            for minor in ("0", "9", "10") for patch in ("0", "9", "10"))
+if any(release_assets.sums_names(v) != (release_assets.skill_zip(v), release_assets.plugin_zip(v))
+       for v in SUMS_ORDER_VERSIONS):
     die(f"tools/release_assets.py orders {SUMS_NAME} other than the skill zip line first")
 LATEST_NAME = release_assets.LATEST_NAME
 
@@ -720,7 +727,10 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
     if headers is not None:
         planned[SITE / "_headers"] = headers
     if plugin_checksum is not None:
-        # The line order is the shared definition's, sums_names (LC_ALL=C name order).
+        # The line order is the shared definition's, sums_names (LC_ALL=C name order). SUMS_LINES reads the skill
+        # line first, so the order is checked again at the version written, beyond the load-time guard.
+        if release_assets.sums_names(version) != (release_assets.skill_zip(version), release_assets.plugin_zip(version)):
+            die(f"tools/release_assets.py orders {SUMS_NAME} other than the skill zip line first at {version}")
         digests = {release_assets.skill_zip(version): checksum, release_assets.plugin_zip(version): plugin_checksum}
         planned[SITE / "downloads" / SUMS_NAME] = "".join(f"{digests[name]}  {name}\n"
                                                           for name in release_assets.sums_names(version))
@@ -830,8 +840,10 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="report changes without writing")
     args = parser.parse_args()
 
-    # --version and --date are checked with re.fullmatch, since a $ anchor admits a final LF.
-    if not re.fullmatch(r"[0-9][0-9.]*", args.version):
+    # --version and --date are checked with re.fullmatch, since a $ anchor admits a final LF. The version must be
+    # the strict X.Y.Z the release_assets builders take (its VERSION), so a looser one such as 1.2 is refused here
+    # (exit 2) before any builder runs, never as a ValueError traceback from inside one.
+    if release_assets.VERSION.fullmatch(args.version) is None:
         die(f"{args.version!r} is not a version number")
     checksum = valid_checksum(args.checksum, "")
     plugin_checksum = None
