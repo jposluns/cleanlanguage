@@ -52,15 +52,27 @@ recorded.
   neutral brief, and the other families may keep the review framing. A leg from another vendor
   on the codex route gets a brief that states the real scope. `openai/…` legs run on OpenRouter
   until the codex Team-seat change lands, and security codex legs always do.
+- A leg counts, or delivers no verdict, as the fleet family rule sets: "A leg counts only when
+  it delivers the agreed verdict line and completion marker, its header shows the observed
+  model, and it passes the project's delivery checks (control block, claims check). These count
+  as no verdict: empty, truncated, errored, NONZERO or systemic-empty deliveries; timed-out
+  legs; capacity-busy legs; degenerate legs; legs whose content refuses or limits the review;
+  and legs graded DEGRADED." "`evidence=UNATTESTED` and `advisory=true` do not stop a leg
+  counting. A `refusal_scan=FAIL` flag alone does not stop a leg counting unless the delivered
+  content actually refuses." The 1 addition here is the interim OP-6 reading below, under which
+  a cost-cap stop is not a failed leg.
 - A failed leg, of any family, is a leg that FAILED LEG in `.claude/commands/flow.md` defines as
   failed; that definition is the same for every family (maintainer decision, Entry 125,
   2026-11-15). Its quote and leg-failure conditions bind review legs only, not seed or drafter
   output, whose cited evidence is checked at source (coordinator rulings under the maintainer's
-  delegation, 2026-11-15). One retry order binds every failed review leg: as the fleet family
-  rule sets, it is re-issued on the same model once; if it fails again or the model is
-  unreachable, the listed backup for that seat in the fleet model list runs. This project also
-  records it and waits between attempts. Change the brief first when the failure came from the
-  brief.
+  delegation, 2026-11-15). One retry order binds every failed review leg, the order that the
+  fleet family rule sets: "Re-issue such a leg. Change the brief first when the failure came
+  from the brief." "Re-issue a failed leg on the same model once. If it fails again or the model
+  is unreachable, use the listed backup for that seat. Any backup from a different vendor than
+  the other counted leg counts as the second family. If the pair cannot be formed, the secondary
+  pair replaces the whole primary pair on that revision." The listed backup and the secondary
+  pair are those of the fleet model list. This project also records each failed leg and waits
+  between attempts.
 - A required family is never dropped, for cost or for any other reason; an unreachable model
   goes to the backup order in the bullet above. The wording on dropping a family in the
   vendored rule `.claude/rules/aiqt/10-QUALI-verifier-delivery-completeness.md` and in its core
@@ -71,13 +83,10 @@ recorded.
   for the per-request cap, trim or split the brief and re-send on the same model; neither uses
   the retry or the backup; if a brief cannot be cut under the per-request cap without dropping
   required content, hold that step and surface it, with no vendor substitution.
-- Any backup from a different vendor than the other counted leg counts as the second family.
-- If the pair cannot be formed, the secondary pair from the fleet model list replaces the whole
-  primary pair on that revision.
 - Acceptance holds until a second family delivers. A family outage holds acceptance, not an
   authorized build.
-- A static-only leg counts as a family only beside a counted leg from another family that
-  executed, and its PASS never outweighs another counted leg's FAIL.
+- A static-only (UNEXECUTED) leg counts as a family only beside a counted leg from another
+  family that executed. Its PASS never outweighs another counted leg's FAIL.
 - A round converges only when every counted family, any recorded third family included, reports
   no MEDIUM or higher finding on the same pinned revision. A partial review never converges.
   Fix-diff rounds, a LOW-only fix round after convergence included, run two families scoped to

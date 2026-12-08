@@ -94,19 +94,24 @@ Per item (the machine-local "Working method" section sets which of these steps a
     unreachable OR at its cost cap is skip-and-note, never a block to seeding: the family that can
     run seeds, the skipped family's seed is OWED, and no second seed from the family that ran takes
     its place. While a seed is owed, the COMBINE step is HELD as (c) holds it. A seed leg of
-    either family that runs and delivers no seed, other than a stop at its cost cap, is a failed
-    seed leg (the quote and leg-failure conditions of FAILED LEG below bind review legs only, not
-    seed output): its seed is OWED in the same way. One order binds every owed seed, whatever
-    its family and whether the family was unreachable or its seed leg failed: at each later FEED
-    THE PIPELINE step (cycle step 2), when the route of that family can run (`orch-verify --pick`
-    for claude, or for the codex route that gemini uses, succeeds) and the model is reachable,
-    the seed is re-issued once on the same model; if that re-issue fails or the model is
-    unreachable, it runs on the listed backup for its seat in the fleet model list where the
-    role limits below let that backup seed (an OpenAI-family backup never seeds, so the seed
-    stays OWED), never replaced by a second seed from the other seed family. A seed owed for a
-    cost cap waits and is re-sent on the same model once that family is not at its cost cap,
-    and never goes to the re-issue or the backup, as the OP-6 reading under FAILED LEG sets. The
-    COMBINE step stays HELD until the owed seed arrives. When neither combiner in (c) can
+    either family that runs and delivers no seed is a failed seed leg (the quote and leg-failure
+    conditions of FAILED LEG below bind review legs only, not seed output): its seed is OWED in
+    the same way. A seed leg that runs and stops at its cost cap is not a failed seed leg: its
+    seed is OWED for a cost cap. Every other owed seed, whatever its family and whether the
+    family was unreachable or its seed leg failed, follows the order that the fleet family rule
+    (rule 18) sets for a failed leg: "Re-issue a failed leg on the same model once. If it fails
+    again or the model is unreachable, use the listed backup for that seat." At each later FEED
+    THE PIPELINE step (cycle step 2), the seed is re-issued once on the same model when that
+    model is reachable (`orch-verify --pick` for claude, or for the codex route that gemini uses,
+    succeeds); if that re-issue fails or the model is unreachable, it runs on the listed backup
+    for its seat in the fleet model list where the role limits below let that backup seed (an
+    OpenAI-family backup never seeds, so the seed stays OWED), never replaced by a second seed
+    from the other seed family. A seed owed for a cost cap follows the OP-6 reading under FAILED
+    LEG, as a cost-cap stop does, and never goes to the re-issue or the backup: for a
+    spend-window cap, it waits and is re-sent on the same model; for the per-request cap, its
+    brief is trimmed or split and re-sent on the same model; if the brief cannot be cut under the
+    per-request cap without dropping required content, that step is held and surfaced, with no
+    vendor substitution. The COMBINE step stays HELD until the owed seed arrives. When neither combiner in (c) can
     combine, the COMBINE step is still HELD, as (c) states. If no seed
     family can run (each is unreachable or at its cost cap), the SEED step is HELD in the same way that
     (c) holds the COMBINE step: the item is not execution-ready, the hold is recorded as a ?HOLD on
@@ -140,18 +145,20 @@ FAILED LEG (every family, every tier): this is the 1 definition of a failed leg,
 place in this file that names a failed leg, except the failed seed leg of step (b), refers to it.
 A review leg of any family, whatever its vendor, is a failed leg, NOT an unreachable family, whatever `orch-verify` advises about the
 family, when it ends in any of these 3 ways (maintainer decision, Entry 125, 2026-11-15):
-(1) it delivers no verdict: it ends `FAILOVER_LIMIT` (exit 4), or in an empty, truncated,
-errored, NONZERO, systemic-empty, degenerate, or 5xx chain, at the failover bound of its own
-dispatch; it ends `EXHAUSTED` (exit 5, rate-limited or out of quota);
-it is capacity-busy; it times out; its content refuses or limits the review; it is graded DEGRADED;
-its status header does not show the observed model; or it otherwise delivers no verdict (a
-dispatch auth failure, or a delivery that lacks the agreed verdict line and completion marker
-or fails the project's delivery checks, the control block and the claims check);
-a stop at a cost cap is none of these ways, whatever its exit status or its delivery, and the
-OP-6 reading below governs it;
-an UNVERIFIABLE result is a delivered verdict, not a failed leg; `evidence=UNATTESTED` and
-`advisory=true` do not stop a leg counting, and a `refusal_scan=FAIL` flag alone does not stop
-a leg counting unless the delivered content actually refuses;
+(1) it delivers no verdict, which the fleet family rule (rule 18) sets in these words: "A leg
+counts only when it delivers the agreed verdict line and completion marker, its header shows
+the observed model, and it passes the project's delivery checks (control block, claims check).
+These count as no verdict: empty, truncated, errored, NONZERO or systemic-empty deliveries;
+timed-out legs; capacity-busy legs; degenerate legs; legs whose content refuses or limits the
+review; and legs graded DEGRADED." A leg that ends `FAILOVER_LIMIT` (exit 4) at the failover
+bound of its own dispatch, ends `EXHAUSTED` (exit 5, rate-limited or out of quota) or fails on
+dispatch auth delivers no verdict line and completion marker, so it delivers no verdict; an
+UNVERIFIABLE result is a delivered verdict, not a failed leg. As that rule sets,
+"`evidence=UNATTESTED` and `advisory=true` do not stop a leg counting. A `refusal_scan=FAIL`
+flag alone does not stop a leg counting unless the delivered content actually refuses." The 1
+addition to that rule here, marked interim and pending the owner under OP-6 below: a stop at a
+cost cap is none of these ways, whatever its exit status or its delivery, and the OP-6 reading
+below governs it;
 (2) a quote in it is absent from its source;
 (3) a quote in it breaches the whole-line rule that Entry 125 states, the rule of the maintainer
 decisions of Entries 61, 63, 64 and 69 (2026-11-14 and 2026-11-15; the coordinator's correction
@@ -170,19 +177,21 @@ cited evidence is checked at source (coordinator ruling under the maintainer's d
 Every QA brief states this rule in the same words for every family and asks for the same claims
 block, and 1 checker applies it to the legs of every family. While a QA STEP is a ?HOLD until a
 second family delivers (VERIFIER DIVERSITY below), a failed leg does not end the hold, whatever
-the family. One retry order binds every failed review leg, whatever its vendor: as the fleet family
-rule (rule 18) sets, it is re-issued on the same model once; this project also records it and
-waits between attempts.
-If it fails again or the model is unreachable (for example, `orch-verify --pick` for its route
-fails), the listed backup for that seat in the fleet model list runs; a backup from a different
-vendor than the other counted leg counts as the second family.
+the family. One retry order binds every failed review leg, whatever its vendor, the order that
+the fleet family rule (rule 18) sets: "Re-issue such a leg. Change the brief first when the
+failure came from the brief." "Re-issue a failed leg on the same model once. If it fails again
+or the model is unreachable, use the listed backup for that seat. Any backup from a different
+vendor than the other counted leg counts as the second family." The listed backup is the one
+for that seat in the fleet model list, and a failed `orch-verify --pick` for the leg's route is
+1 way that the model is unreachable. This project also records each failed leg and waits
+between attempts. VERIFIER DIVERSITY sets what follows when no backup forms the pair.
 Unavailable means unreachable, not unbudgeted. Interim fleet reading under open point OP-6,
 pending the owner, not settled rule text: a cost-cap stop is not a failed leg and never moves
 the seat or reduces the families; for a spend-window cap, wait and re-send on the same model;
 for the per-request cap, trim or split the brief and re-send on the same model; neither uses
 the retry or the backup; if a brief cannot be cut under the per-request cap without dropping
-required content, hold that step and surface it, with no vendor substitution. VERIFIER DIVERSITY sets what follows when no backup forms the pair.
-Change the brief first when the failure came from the brief.
+required content, hold that step and surface it, with no vendor substitution. The interim
+reading ends here.
 
 CODEX ROLE LIMIT: codex may QA ONLY; it NEVER seeds, plan-combines, drafts the implementation, or fixes.
 These role and brief limits bind OpenAI-family legs, the legs whose model is from the vendor
@@ -268,8 +277,8 @@ leg from a family that already holds a seat never counts as another family, howe
 primed, and a same-vendor backup, such as Fable for Opus or Astra for Sol,
 never fills a missing family's slot. A drafting session is not a review leg; a separate review
 leg from the drafter's family counts. Both legs must come back properly on the same pinned
-revision. A static-only leg counts as a family only beside a counted leg from another family
-that executed, and its PASS never outweighs another counted leg's FAIL.
+revision. A static-only (UNEXECUTED) leg counts as a family only beside a counted leg from
+another family that executed. Its PASS never outweighs another counted leg's FAIL.
 A required family is never dropped, for cost or for any other reason; an unreachable model
 goes to the backup order below. When a
 leg fails, FAILED LEG sets the one retry order; a backup from a different vendor than the other
