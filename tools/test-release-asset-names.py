@@ -12,9 +12,12 @@ The module is loaded by its explicit path, never through sys.path.
 
 Part (b) runs tools/check-release-asset-names.py on fixtures, the plan section 5 table plus the
 rows named beside it, each fixture a git work tree whose root the lint is given with --root; the
-root cases pin each refusal of the root and its folders (exit 3). Part (c) runs the lint on the
-repository and on 2 reverts. Part (d) pins the wiring of the 5 Python tools, the 2 scripts and
-release-skill.yml to the module. These cases run git, which must be installed.
+root cases pin each refusal of the root and its folders (exit 3), that git is never taken from
+inside the root, and that a file name that is not UTF-8 is printed back byte for byte. Part (c)
+runs the lint on the repository and on 2 reverts. Part (d) pins the wiring of the 5 Python tools,
+the 2 scripts and release-skill.yml to the module, and the SHA256SUMS order guards of the 3
+Python readers, each branch of their stem proof included. These cases run git, which must be
+installed.
 
 Exit 0 when every case passes; 1 otherwise.
 """
@@ -25,6 +28,7 @@ import ast
 import contextlib
 import hashlib
 import io
+import json
 import os
 import shlex
 import shutil
@@ -345,6 +349,13 @@ ROWS = {
     "w2": ({".github/workflows/notes.txt": "run: rm -f dist/SHA256SUMS\n"}, ok(4)),
     # n4: a field with a conversion stays one U+0000, even when its value is a str constant.
     "n4": ({"tools/case.py": "X = f\"{'cleanlanguage'!s}-{v}.zip\"\n"}, ok(5)),
+    # c4 and c5: U+0085 and U+2029 end a piece as a carriage return and U+2028 do.
+    "c4": ({".github/workflows/case.yml": "# note\x85run: rm -f dist/SHA256SUMS\n"},
+           hit(".github/workflows/case.yml:1")),
+    "c5": ({".github/workflows/case.yml": "# note run: rm -f dist/SHA256SUMS\n"},
+           hit(".github/workflows/case.yml:1")),
+    # e6: an exempt file refused on another ground gives that one refusal, no stale-exemption beside it.
+    "e6": ({"tools/copy-baseline.py": "def (:\n"}, refuse("refuse: unparsable: tools/copy-baseline.py")),
 }
 
 
@@ -757,6 +768,10 @@ class RootTest(unittest.TestCase):
                 (f"{link}/", "symlink"),
                 (f"{link}/.", "unsupported-path"),
                 (f"{link}/tools/..", "unsupported-path"),
+                # A .. after a named component is refused wherever it lies: after a symlink it leads to the parent
+                # of the link's target, not of the link.
+                (f"{link}/../real", "unsupported-path"),
+                (f"{real}/tools/../../real", "unsupported-path"),
                 (str(plain), "not-a-directory"),
                 (missing, "not-a-directory"),
             )
@@ -767,6 +782,14 @@ class RootTest(unittest.TestCase):
             self.assertEqual(run_lint(f"{real}/").returncode, 0)
             dot = run_lint(".", cwd=real)
             self.assertEqual((dot.returncode, dot.stdout, dot.stderr), (0, b"ok: 4 files\n", b""))
+            # A .. before every named component is accepted, after the empty component of a leading slash or a
+            # leading . too.
+            sub = Path(temp) / "sub"
+            sub.mkdir()
+            for argument in ("../real", "./../real", f"/..{real}"):
+                with self.subTest(argument=argument):
+                    result = run_lint(argument, cwd=sub)
+                    self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"ok: 4 files\n", b""))
 
     def test_root_must_be_the_top_level(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -789,6 +812,26 @@ class RootTest(unittest.TestCase):
             empty = Path(temp) / "no-git"
             empty.mkdir()
             self.assert_root(run_lint(repo, env={**GIT_ENV, "PATH": str(empty)}), root_line("git-unavailable", str(repo)))
+
+    def test_git_is_never_taken_from_inside_the_root(self):
+        # Git runs in the root, so an empty or relative entry of the PATH variable would name a folder of the tree
+        # being checked. A decoy git in a root that is no work tree answers with the root itself; it must never run.
+        git = shutil.which("git", path=GIT_ENV.get("PATH"))
+        self.assertIsNotNone(git)
+        real_dir = os.path.dirname(git)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "plain"
+            build_fixture(root, {})
+            shutil.rmtree(root / ".git")
+            decoy = root / "git"
+            decoy.write_bytes(b"#!/bin/sh\npwd -P\n")
+            decoy.chmod(0o755)
+            for search, kind in ((os.pathsep + real_dir, "not-top-level"),
+                                 ("." + os.pathsep + real_dir, "not-top-level"),
+                                 (os.pathsep, "git-unavailable"),
+                                 (".", "git-unavailable")):
+                with self.subTest(PATH=search):
+                    self.assert_root(run_lint(root, env={**GIT_ENV, "PATH": search}), root_line(kind, str(root)))
 
     def test_folders_are_real_directories_and_every_refusal_is_printed(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -824,13 +867,33 @@ class RootTest(unittest.TestCase):
             finally:
                 (root / ".github").chmod(0o755)
             self.assert_root(result, b"refuse: unreadable: .github/workflows/\n")
-            # A root that cannot be listed is refused as unreadable, not taken for a missing git.
-            root.chmod(0)
+            # A scope folder that can be listed but not searched is refused once, as unreadable, not file by file.
+            (root / ".github" / "workflows").chmod(0o444)
             try:
                 result = run_lint(root)
             finally:
-                root.chmod(0o755)
-        self.assert_root(result, root_line("unreadable", str(root)))
+                (root / ".github" / "workflows").chmod(0o755)
+            self.assertEqual((result.returncode, result.stdout, result.stderr),
+                             (1, b"", b"refuse: unreadable: .github/workflows/\n"))
+            # A tools/ that can be searched but not listed: the module loads, the listing is refused, and the exempt
+            # files it holds, never read, get no stale-exemption line beside that refusal.
+            (root / "tools").chmod(0o100)
+            try:
+                result = run_lint(root)
+            finally:
+                (root / "tools").chmod(0o755)
+            self.assertEqual((result.returncode, result.stdout, result.stderr),
+                             (1, b"", b"refuse: unreadable: tools/\n"))
+            # A root that cannot be listed, or can be listed but not searched, is refused as unreadable alone, not
+            # taken for a missing git, and nothing under it is examined.
+            for mode in (0, 0o444):
+                with self.subTest(mode=oct(mode)):
+                    root.chmod(mode)
+                    try:
+                        result = run_lint(root)
+                    finally:
+                        root.chmod(0o755)
+                    self.assert_root(result, root_line("unreadable", str(root)))
 
     def test_module_is_refused_unless_usable(self):
         prefix = "check-release-asset-names: tools/release_assets.py "
@@ -839,6 +902,8 @@ class RootTest(unittest.TestCase):
             ('ZIP_SUFFIX = "."\n', "defines no ZIP_SUFFIX as a string holding a character other than a dot"),
             ('PLUGIN_STEM = ""\n', "defines no PLUGIN_STEM as a string holding a character other than a dot"),
             ("del SUMS_NAME\n", "defines no SUMS_NAME as a string holding a character other than a dot"),
+            # A module that exits while it loads is refused, never taken as the lint's own exit.
+            ("raise SystemExit(0)\n", "could not be loaded: SystemExit(0)"),
         )
         for override, message in cases:
             with self.subTest(override=override):
@@ -859,46 +924,129 @@ class RootTest(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout), (3, b""))
         self.assertTrue(result.stderr.startswith(f"{prefix}could not be read: ".encode()), result.stderr)
         self.assertEqual(result.stderr.count(b"\n"), 1, result.stderr)
+        # A module that is no regular file is refused as unreadable: a FIFO opened without blocking would otherwise
+        # read as an empty module.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            build_fixture(root, {})
+            module = root / "tools" / "release_assets.py"
+            module.unlink()
+            os.mkfifo(module)
+            result = run_lint(root)
+        self.assertEqual((result.returncode, result.stdout), (3, b""))
+        self.assertTrue(result.stderr.startswith(f"{prefix}could not be read: ".encode()), result.stderr)
+        self.assertEqual(result.stderr.count(b"\n"), 1, result.stderr)
+
+    def test_file_name_that_is_not_utf8(self):
+        # A scoped file name that is not UTF-8 is printed back byte for byte, on stdout as a hit and on stderr as a
+        # refusal, and hits are sorted bytewise: 0x80 sorts before the 0xC3 that starts the UTF-8 of U+00E9, which as
+        # text sorts first. The lint runs as a process, and in this process with streams that refuse the lone
+        # surrogate such a name decodes to, as the interpreter's stdout does under a UTF-8 locale such as
+        # en_US.UTF-8 (under C or C.UTF-8 it escapes it instead, so a process run alone cannot pin this).
+        expected = (1, b"tools/case\x80.sh:1\ntools/case\xc3\xa9.sh:1\n", b"refuse: not-utf8: tools/bad\xff.sh\n")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            build_fixture(root, {})
+            tools = os.fsencode(root / "tools")
+            try:
+                for name, data in ((b"case\x80.sh", b"rm -f dist/cleanlanguage.zip\n"),
+                                   (b"case\xc3\xa9.sh", b"rm -f dist/cleanlanguage.zip\n"),
+                                   (b"bad\xff.sh", b"echo \xff\n")):
+                    with open(tools + b"/" + name, "wb") as handle:
+                        handle.write(data)
+            except OSError as error:
+                self.skipTest(f"this filesystem refuses a name that is not UTF-8: {error}")
+            with self.subTest(run="process"):
+                result = run_lint(root)
+                self.assertEqual((result.returncode, result.stdout, result.stderr), expected)
+            with self.subTest(run="in process, strict streams"):
+                out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", errors="strict")
+                err = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", errors="strict")
+                code = call_main(load_lint(), str(root), out, err)
+                out.flush()
+                err.flush()
+                self.assertEqual((code, out.buffer.getvalue(), err.buffer.getvalue()), expected)
 
 
 # An entry whose type cannot be read is refused as unreadable, never skipped. The lint runs in this process with a
 # listing whose entry raises on each type query, as one may where the filesystem gives no d_type.
-class UntypedEntryTest(unittest.TestCase):
-    def test_untyped_entry_is_refused(self):
-        lint = types.ModuleType("check_release_asset_names")
-        lint.__file__ = str(LINT_PATH)
-        exec(compile(LINT_PATH.read_bytes(), str(LINT_PATH), "exec", dont_inherit=True), lint.__dict__)
-        real_scandir = lint._scandir
+class Untyped:
+    """A listing entry whose type cannot be read."""
 
-        class Untyped:
-            def __init__(self, entry):
-                self.name, self.path = entry.name, entry.path
+    def __init__(self, entry):
+        self.name, self.path = entry.name, entry.path
 
-            def is_symlink(self):
-                raise OSError("no type")
+    def is_symlink(self):
+        raise OSError("no type")
 
-            def is_file(self, follow_symlinks=True):
-                raise OSError("no type")
+    def is_file(self, follow_symlinks=True):
+        raise OSError("no type")
 
+
+def load_lint() -> types.ModuleType:
+    """The lint, loaded by its explicit path as a fresh module."""
+    lint = types.ModuleType("check_release_asset_names")
+    lint.__file__ = str(LINT_PATH)
+    exec(compile(LINT_PATH.read_bytes(), str(LINT_PATH), "exec", dont_inherit=True), lint.__dict__)
+    return lint
+
+
+def call_main(lint: types.ModuleType, root: str, out, err) -> int:
+    """The exit code of the lint's main on root, run in this process with out and err as its streams; the
+    release_assets module it registers is removed again."""
+    saved = sys.modules.get("release_assets")
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            return lint.main(["--root", root])
+    finally:
+        if saved is None:
+            sys.modules.pop("release_assets", None)
+        else:
+            sys.modules["release_assets"] = saved
+
+
+def run_in_process(changes: dict, scandir_for) -> tuple[int, str, str]:
+    """Run the lint's main in this process on a fixture, with its listing replaced by scandir_for(real_scandir)."""
+    lint = load_lint()
+    lint._scandir = scandir_for(lint._scandir)
+    out, err = io.StringIO(), io.StringIO()
+    with tempfile.TemporaryDirectory() as temp:
+        build_fixture(Path(temp), changes)
+        code = call_main(lint, temp, out, err)
+    return code, out.getvalue(), err.getvalue()
+
+
+def untyped(name: str):
+    """A listing in which the entry called name has a type that cannot be read."""
+    def scandir_for(real_scandir):
         def scandir(path):
             with real_scandir(path) as listing:
-                entries = [Untyped(entry) if entry.name == "case.sh" else entry for entry in listing]
+                entries = [Untyped(entry) if entry.name == name else entry for entry in listing]
             return contextlib.nullcontext(entries)
+        return scandir
+    return scandir_for
 
-        lint._scandir = scandir
-        out, err = io.StringIO(), io.StringIO()
-        saved = sys.modules.get("release_assets")
-        try:
-            with tempfile.TemporaryDirectory() as temp:
-                build_fixture(Path(temp), {"tools/case.sh": "echo ok\n"})
-                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                    code = lint.main(["--root", temp])
-        finally:
-            if saved is None:
-                sys.modules.pop("release_assets", None)
-            else:
-                sys.modules["release_assets"] = saved
-        self.assertEqual((code, out.getvalue(), err.getvalue()), (1, "", "refuse: unreadable: tools/case.sh\n"))
+
+class UntypedEntryTest(unittest.TestCase):
+    def test_untyped_entry_is_refused(self):
+        self.assertEqual(run_in_process({"tools/case.sh": "echo ok\n"}, untyped("case.sh")),
+                         (1, "", "refuse: unreadable: tools/case.sh\n"))
+
+    def test_untyped_only_entry_is_no_empty_scope(self):
+        # The only file of .github/workflows/ cannot be typed: its refusal stands alone, with no empty-scope beside it.
+        self.assertEqual(run_in_process({}, untyped("ok.yml")),
+                         (1, "", "refuse: unreadable: .github/workflows/ok.yml\n"))
+
+    def test_unlisted_tools_gives_no_stale_exemption(self):
+        # A tools/ that cannot be listed is one refusal; the exempt files in it were never read, so no stale-exemption
+        # line is added. This runs under any uid, unlike the mode case of RootTest.
+        def scandir_for(real_scandir):
+            def scandir(path):
+                if Path(path).name == "tools":
+                    raise PermissionError("cannot be listed")
+                return real_scandir(path)
+            return scandir
+        self.assertEqual(run_in_process({}, scandir_for), (1, "", "refuse: unreadable: tools/\n"))
 
 
 # Each load-time SHA256SUMS order guard refuses a shared definition whose order
@@ -946,6 +1094,44 @@ class SumsOrderGuardTest(unittest.TestCase):
                 result = self.load(name, 'PLUGIN_STEM = SKILL_STEM + "-9999"\n')
                 self.assertEqual(result.returncode, code, result.stderr)
                 self.assertIn(GUARD_MESSAGE, result.stderr)
+
+
+# The stem proof of each order guard, called directly, so each of its branches is pinned on its own; the sample of
+# versions behind it would catch a wrong answer of some branches at load. Each row is (skill stem, plugin stem,
+# whether the skill zip sorts first at every version); the expectation is checked against a sort of the 2 zip names
+# at versions with every leading digit, so the table cannot drift from what it claims.
+STEM_PROOF_ROWS = (
+    ("cleanlanguage", "cleanlanguage-plugin", True),     # the skill stem and hyphen a prefix; p is no digit
+    ("cleanlanguage", "cleanlanguage-1", False),         # the same, but a digit follows the prefix
+    ("cleanlanguage-plugin-x", "cleanlanguage-plugin", False),  # the plugin stem and hyphen a prefix; x > every digit
+    ("cleanlanguage-plugin-.", "cleanlanguage-plugin", True),   # the same, but . (0x2E) < every digit
+    ("a", "b", True),                                    # the stems differ inside both
+    ("b", "a", False),
+    ("same", "same", False),                             # equal stems give equal names
+)
+STEM_PROOF = ("import json, runpy, sys; proof = runpy.run_path(sys.argv[1], run_name='load_only')"
+              "['_skill_zip_first_at_every_version']; "
+              "print(json.dumps([proof(skill, plugin) for skill, plugin in json.loads(sys.argv[2])] + [proof(5, 'a')]))")
+
+
+class StemProofTest(unittest.TestCase):
+    def test_table_matches_a_sort(self):
+        versions = [f"{major}.0.0" for major in (*range(10), 10, 99, 9999)]
+        for skill, plugin, expected in STEM_PROOF_ROWS:
+            with self.subTest(skill=skill, plugin=plugin):
+                first = all(f"{skill}-{v}.zip".encode() < f"{plugin}-{v}.zip".encode() for v in versions)
+                self.assertEqual(first, expected)
+
+    def test_each_branch_of_each_proof(self):
+        pairs = json.dumps([[skill, plugin] for skill, plugin, _ in STEM_PROOF_ROWS])
+        expected = [answer for _, _, answer in STEM_PROOF_ROWS] + [False]
+        for name in ORDER_GUARDS:
+            with self.subTest(tool=name):
+                with tempfile.TemporaryDirectory() as temp:
+                    result = subprocess.run([sys.executable, "-I", "-c", STEM_PROOF, str(TOOLS / name), pairs],
+                                            cwd=temp, capture_output=True, check=False)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout), expected)
 
 
 # set-release-links.py checks the SHA256SUMS order again at the version it writes. The sums_names below reverses the
