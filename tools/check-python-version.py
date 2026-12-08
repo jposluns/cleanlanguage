@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Check that python3 is the Python release that .python-version names.
 
-The root ``.python-version`` names the Python release for the site's gates:
-Cloudflare's build image page says that the Pages build reads it
-(site/README.md), and every workflow that runs ``tools/check-inline-code.py``,
+The root ``.python-version`` names the Python release for the site's gates. It
+was first chosen for the Pages build while this repository was the Pages
+source; no Pages build reads it here now (site/README.md). Every workflow that
+runs ``tools/check-inline-code.py``,
 directly or through a page check, runs this check first, as
 ``python3 -I tools/check-python-version.py``. A runner image that moves to
 another release then fails here, naming both versions, until
@@ -22,9 +23,7 @@ What it does not verify
 -----------------------
 
 It confirms only that the interpreter running it matches the pin. It says
-nothing about the Pages build image: only the Pages build log, and the exit 3
-of ``tools/check-inline-code.py`` on another version, show the version a Pages
-build ran.
+nothing about any other interpreter, such as that of a Pages build image.
 
 Exit codes, on Python 3.7 or later:
   0  the interpreter is the release that .python-version names
