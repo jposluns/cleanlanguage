@@ -28,10 +28,18 @@ more letters that follow a dot, gives an exempt candidate as well: an address at
 a role name (for example "a claude worker") where a role will do. A fixture that needs an
 address uses a reserved documentation domain, never a real account. Other email-shaped text
 that names no account is no third exemption, and the scan passes it only on a reviewed line:
-the exact-line allowlist in the suite, `ALLOWLIST`, holds such lines, today 1, the user
+the exact-line allowlist in the suite, `ALLOWLIST`, holds such lines, today 6: 1, the user
 details of a URL on this site's own domain in a release-link test, whose host must stay this
-site's origin; an entry for 1 file covers no other file, and an entry that no longer matches
-a line of its file that holds a hit fails.
+site's origin; and 5 upstream authorship lines in verbatim vendored files under
+`tools/vendor`, allowed by owner decision Entry 419, each bound to its own file: the author or
+maintainer address line in `tools/vendor/html5lib-1.1.dist-info/METADATA`,
+`tools/vendor/six-1.17.0.dist-info/METADATA`, and
+`tools/vendor/webencodings-0.5.1.dist-info/METADATA`, the author line in
+`tools/vendor/six.py`, and the author contact line in
+`tools/vendor/webencodings-0.5.1.dist-info/metadata.json`, kept as the wheels ship them so
+that each vendored file keeps the SHA256 that `tools/vendor/SHA256SUMS` records. An entry for
+1 file covers no other file, and an entry that no longer matches a line of its file that
+holds a hit fails.
 
 Mechanical coverage: `tools/test-no-worker-identifiers.py` scans every tracked file, the
 vendored trees included, for email-shaped text outside the exemptions and the allowlisted

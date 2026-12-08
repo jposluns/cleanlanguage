@@ -33,6 +33,48 @@ Site template: the shared site template (baseline 1.16.0, https://posluns.ca/bas
 
 The Inter font files in `.baseline/card-fonts/` (Inter 4.000, Copyright 2016 The Inter Project Authors), copied byte for byte from the baseline's `tools/card-fonts/`, are licensed under the SIL Open Font License 1.1. Their licence is `.baseline/card-fonts/inter-LICENSE.txt` and must travel with them. They are used only by `.baseline/build_card.js` to render link-preview images, and are not served.
 
+## Vendored HTML5 parser
+
+Two checks in `tools/build-site.py` read pages with an HTML5 parser vendored under `tools/vendor/`, unpacked unchanged from the PyPI wheels named below: the robots meta check of every draft, preview and noindex page, and the main merge guard. Each page is parsed in a separate Python process that imports the parser from `tools/vendor/`. `tools/vendor/SHA256SUMS` records the SHA256 of every vendored file, `tools/build-site.py` pins the SHA256 of that manifest, and both checks refuse every page when the manifest or a file does not match. They are used only by that tool, and are not served or shipped in the skill zip or the plugin.
+
+- html5lib 1.1 (`html5lib-1.1-py2.py3-none-any.whl`, SHA256 `0d78f8fde1c230e99fe37986a60526d7049ed4bf8a9fadbad5f00e22e58e041d`), Copyright (c) 2006-2013 James Graham and other contributors, licensed under the MIT License (SPDX: `MIT`). Its licence is `tools/vendor/html5lib-1.1.dist-info/LICENSE`.
+- six 1.17.0 (`six-1.17.0-py2.py3-none-any.whl`, SHA256 `4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274`), Copyright (c) 2010-2024 Benjamin Peterson, licensed under the MIT License (SPDX: `MIT`). Its licence is `tools/vendor/six-1.17.0.dist-info/LICENSE`.
+- webencodings 0.5.1 (`webencodings-0.5.1-py2.py3-none-any.whl`, SHA256 `a0af1213f3c2226497a97e2b3aa01a7e4bee4f403f95be16fc9acd2947514a78`), Copyright (c) 2012 by Simon Sapin, licensed under the BSD 3-Clause License (SPDX: `BSD-3-Clause`). Its wheel carries no licence file, so its licence, from the upstream repository at tag v0.5.1, follows.
+
+The licence of webencodings 0.5.1, as plain text indented by 4 spaces:
+
+    Copyright (c) 2012 by Simon Sapin.
+
+    Some rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions are
+    met:
+
+        * Redistributions of source code must retain the above copyright
+          notice, this list of conditions and the following disclaimer.
+
+        * Redistributions in binary form must reproduce the above
+          copyright notice, this list of conditions and the following
+          disclaimer in the documentation and/or other materials provided
+          with the distribution.
+
+        * The names of the contributors may not be used to endorse or
+          promote products derived from this software without specific
+          prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+    "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+    LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+    A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+    OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+    LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+    (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
 ## Adopted governance rules
 
 The Claude Code governance in this repository is the AIQT Guardrails rule corpus and hooks, vendored under `.aiqt/`, `.claude/rules/aiqt/`, `.claude/rules/security/`, and `plugin/aiqt-guardrails-hooks/`, adopted from AIQT Guardrails by Jeff Posluns (https://aiqt.ai), licensed under the Apache License 2.0. See `.aiqt/pin.toml` for the adopted version and provenance. This supersedes the 3 governance rules previously vendored from `grc_library`. The pack ships no licence file of its own; the Apache License 2.0 text in [LICENSE](LICENSE) is the copy that covers it.
