@@ -15,12 +15,17 @@ Residuals, named here because no test can observe them: a hook import of a modul
 plain child's start up also loads (os, sys and stat, already loaded when the hook runs, or
 importlib.util, which the system site .pth files load later in the same start up) leaves
 both children with the same sys.modules and the planted probe at 97, so it has no detector.
-test_hook_write_failure_is_invisible_to_the_child launches with the ledger already past the
-file size cap, so it never sees the truncated first line that a capped child leaves when
-the ledger is empty at launch; that line fails check's parse beside the marker.
+test_hook_write_failure_stops_child launches with the ledger already past the file size
+cap, so it never sees the truncated first line that a capped child leaves when the ledger
+is empty at launch; that line fails check's parse.
 test_duplicate_site_pass_leaves_one_record fails when the hook stops caching, but on a
 venv whose start up passes the .pth more than once the failure surfaces earlier, in
-setUp's create (an unrecorded or marked arming canary), not as a second record.
+setUp's create (an unrecorded arming canary), not as a second record.
+
+HookErrorTests pin the plan's fail-closed hook: each hook error ends the child with exit 97,
+no program output and the stderr line of the layer that failed (the .pth guard's or the
+module handler's), and leaves no record. Each allowlist validator has a test of its own
+with one fault in an otherwise valid row, so dropping any one validator fails one test.
 """
 
 from __future__ import annotations
@@ -51,6 +56,9 @@ FLAG_S = "-" + "S"
 PY_WORD = "python" + "3"
 BATTERY_PID = 4194999
 WRITE_LINE = "        _written = os.write(_fd, _data)\n"
+ANCHOR_TEXT = PY_WORD + " one\n" + PY_WORD + " two\n" + PY_WORD + " three\nfi\n"
+GUARD_LINE = "cl-site-ledger: hook import failed\n"
+RECORD_LINE = "cl-site-ledger: record failed\n"
 MODULES_PROGRAM = "import sys; print('\\n'.join(sorted(sys.modules)))"
 
 
@@ -59,10 +67,6 @@ def load_tool():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-def markers(directory: Path, stage: str) -> list[str]:
-    return sorted(n for n in os.listdir(directory) if n.startswith("err-") and n.endswith(stage))
 
 
 def cap_file_size() -> None:
@@ -80,7 +84,7 @@ class LedgerCase(unittest.TestCase):
         (self.tree / "tools").mkdir(parents=True)
         self.tool = self.tree / "tools" / "battery-site-ledger.py"
         shutil.copyfile(TOOL, self.tool)
-        (self.tree / "tools" / "anchor.txt").write_text("one\ntwo\nthree\n", encoding="utf-8")
+        (self.tree / "tools" / "anchor.txt").write_text(ANCHOR_TEXT, encoding="utf-8")
         self.write_rows(self.rows)
         self.dir = self.tmp / "ledger"
         result = self.tool_run("create", str(self.dir))
@@ -217,7 +221,6 @@ class RecordTests(LedgerCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, "")
         self.assertEqual(len(self.records()), before + 1)
-        self.assertEqual(markers(self.dir, ""), [])
 
     def test_planted_module_still_shadows_stdlib_under_the_hook(self) -> None:
         tooldir = self.tmp / "tooldir"
@@ -253,70 +256,78 @@ class RecordTests(LedgerCase):
             runs[name] = set(result.stdout.split())
         self.assertEqual(sorted(runs["armed"] - runs["baseline"]), ["_cl_site_ledger"])
         self.assertEqual(runs["baseline"] - runs["armed"], set())
-        self.assertEqual(markers(base, ""), [])
 
 
 class HookErrorTests(LedgerCase):
+    """A hook error fails closed: no program text, exit 97, one stderr line, no record."""
+
     PROGRAM = "print('program ran')"
 
-    def test_hook_write_failure_is_invisible_to_the_child(self) -> None:
+    def assert_stopped(self, result: subprocess.CompletedProcess, line: str) -> None:
+        self.assertEqual(result.returncode, 97, result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr, line)
+
+    def test_hook_write_failure_stops_child(self) -> None:
         before = self.ledger.read_bytes()
         self.assertGreater(len(before), 16)
-        program = "import sys; sys.stderr.write('child failed\\n'); sys.exit(1)"
-        result = self.child([FLAG_I, "-c", program], text=True, preexec_fn=cap_file_size)
-        self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stdout, "")
-        self.assertEqual(result.stderr, "child failed\n")
+        result = self.child([FLAG_I, "-c", self.PROGRAM], text=True, preexec_fn=cap_file_size)
+        self.assert_stopped(result, RECORD_LINE)
         self.assertEqual(self.ledger.read_bytes(), before)
-        self.assertEqual(len(markers(self.dir, "-record")), 1)
-        self.assertEqual(markers(self.dir, "-import"), [])
 
-    def test_missing_module_marks_and_child_runs(self) -> None:
+    def test_missing_module_stops_child(self) -> None:
         self.module_path().unlink()
         before = self.ledger.read_bytes()
         result = self.child([FLAG_I, "-c", self.PROGRAM], text=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "program ran\n")
-        self.assertEqual(result.stderr, "")
+        self.assert_stopped(result, GUARD_LINE)
         self.assertEqual(self.ledger.read_bytes(), before)
-        found = markers(self.dir, "-import")
-        self.assertEqual(len(found), 1, found)
-        self.assertEqual(markers(self.dir, "-record"), [])
 
-    def test_missing_ledger_marks_and_child_runs(self) -> None:
+    def test_missing_ledger_stops_child(self) -> None:
         self.ledger.unlink()
         result = self.child([FLAG_I, "-c", self.PROGRAM], text=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "program ran\n")
-        self.assertEqual(result.stderr, "")
-        self.assertEqual(len(markers(self.dir, "-record")), 1)
+        self.assert_stopped(result, RECORD_LINE)
         self.assertFalse(self.ledger.exists())
 
-    def test_hook_error_with_stderr_closed_is_still_invisible(self) -> None:
+    def test_hook_error_stops_child(self) -> None:
+        module = self.module_path()
+        text = module.read_text(encoding="utf-8")
+        self.assertIn(WRITE_LINE, text)
+        module.write_text(text.replace(WRITE_LINE, "        raise RuntimeError('planted')\n"),
+                          encoding="utf-8")
+        before = self.ledger.read_bytes()
+        result = self.child([FLAG_I, "-c", self.PROGRAM], text=True)
+        self.assert_stopped(result, RECORD_LINE)
+        self.assertEqual(self.ledger.read_bytes(), before)
+
+    def test_hook_error_with_stderr_closed_stops_child(self) -> None:
+        """Marked: a closed fd 2 writes nothing, so these legs cannot credit the stderr line."""
         bash = shutil.which("bash")
         self.assertIsNotNone(bash)
         script = 'exec 2>&-; exec "$0" ' + FLAG_I + ' -c "print(\'program ran\')"'
-        self.module_path().unlink()
-        result = subprocess.run(
-            [bash, "-c", script, self.py], capture_output=True, text=True, check=False
-        )
-        self.assertEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, "program ran\n")
-        self.assertEqual(len(markers(self.dir, "-import")), 1)
+        for remove in ("ledger", "module"):
+            with self.subTest(remove=remove):
+                (self.ledger if remove == "ledger" else self.module_path()).unlink()
+                result = subprocess.run(
+                    [bash, "-c", script, self.py], capture_output=True, text=True, check=False
+                )
+                self.assertEqual(result.returncode, 97)
+                self.assertEqual(result.stdout, "")
 
-    def test_hook_marker_survives_a_hostile_dir_name(self) -> None:
+    def test_hostile_dir_name_records_and_stops(self) -> None:
         hostile = self.tmp / "o'ha\\bck"
         result = self.tool_run("create", str(hostile))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.module_path(hostile).unlink()
-        child = subprocess.run(
-            [str(hostile) + "/venv/bin/python3", FLAG_I, "-c", self.PROGRAM],
-            capture_output=True, text=True, check=False,
-        )
+        python = str(hostile) + "/venv/bin/python3"
+        child = subprocess.run([python, FLAG_I, "-c", self.PROGRAM], capture_output=True,
+                               text=True, check=False)
         self.assertEqual(child.returncode, 0, child.stderr)
-        self.assertEqual(child.stderr, "")
         self.assertEqual(child.stdout, "program ran\n")
-        self.assertEqual(len(markers(hostile, "-import")), 1, os.listdir(hostile))
+        lines = (hostile / "ledger.jsonl").read_text(encoding="ascii").splitlines()
+        self.assertEqual(len(lines), 2, lines)
+        self.module_path(hostile).unlink()
+        child = subprocess.run([python, FLAG_I, "-c", self.PROGRAM], capture_output=True,
+                               text=True, check=False)
+        self.assert_stopped(child, GUARD_LINE)
 
 
 class CreateTests(unittest.TestCase):
@@ -339,15 +350,14 @@ class CreateTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("arming canary unrecorded", result.stderr)
 
-    def test_create_fails_on_hook_error_marker(self) -> None:
+    def test_create_fails_on_hook_error_exit(self) -> None:
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp, True)
         directory = tmp / "ledger"
         tool = load_tool()
-        stub = "import os, sys; os.mkdir(sys.argv[1])"
 
         def stub_canary(where: Path, nonce: str) -> list[str]:
-            return [sys.executable, "-I", "-S", "-c", stub, str(where) + "/err-1-record"]
+            return [sys.executable, "-I", "-S", "-c", "import os; os._exit(97)"]
 
         tool.canary_argv = stub_canary
         err = io.StringIO()
@@ -356,8 +366,7 @@ class CreateTests(unittest.TestCase):
         self.assertEqual(status, 1)
         lines = err.getvalue().splitlines()
         self.assertEqual(len(lines), 1, lines)
-        self.assertTrue(lines[0].startswith("battery-site-ledger: "), lines)
-        self.assertIn("err-1-record", lines[0])
+        self.assertEqual(lines[0], "battery-site-ledger: arming canary exited 97")
 
     def test_create_refuses_nonempty_dir(self) -> None:
         tmp = Path(tempfile.mkdtemp())
@@ -396,6 +405,7 @@ class CheckTests(LedgerCase):
         self.assertFalse(self.dir.exists())
 
     def test_top_level_launch_is_exempt(self) -> None:
+        self.write_rows("")
         self.mark("begin", "python3 -I tools/x.py")
         self.append({"kind": "record", "pid": 7, "ppid": BATTERY_PID, "executable": "e",
                      "argv": [PY_WORD, FLAG_I, "tools/x.py"]})
@@ -403,7 +413,44 @@ class CheckTests(LedgerCase):
         result = self.check()
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_top_level_exemption_needs_battery_ppid(self) -> None:
+        self.write_rows("")
+        self.mark("begin", "python3 -I tools/x.py")
+        self.append({"kind": "record", "pid": 7, "ppid": BATTERY_PID + 1, "executable": "e",
+                     "argv": [PY_WORD, FLAG_I, "tools/x.py"]})
+        self.mark("end", "1", "python3 -I tools/x.py")
+        self.assert_fails("unlisted record")
+
+    def test_top_level_exemption_needs_matching_argv(self) -> None:
+        self.write_rows("")
+        self.mark("begin", "python3 -I tools/x.py")
+        self.append({"kind": "record", "pid": 7, "ppid": BATTERY_PID, "executable": "e",
+                     "argv": [PY_WORD, FLAG_I, "tools/y.py"]})
+        self.mark("end", "1", "python3 -I tools/x.py")
+        self.assert_fails("unlisted record")
+
+    def test_top_level_record_is_still_matched_against_rows(self) -> None:
+        line = PY_WORD + " " + FLAG_I + " tools/x.py"
+        self.write_rows(line + "\t" + PY_WORD + r"\ \-I\ tools/x\.py"
+                        + "\ttools/anchor.txt:1\tPROBE\ta row for the run line's own launch\n")
+        self.mark("begin", line)
+        self.append({"kind": "record", "pid": 7, "ppid": BATTERY_PID, "executable": "e",
+                     "argv": [PY_WORD, FLAG_I, "tools/x.py"]})
+        self.mark("end", "0", line)
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_check_fails_on_row_of_unmarked_run_line(self) -> None:
+        self.mark("begin", "run-z")
+        self.mark("end", "1", "run-z")
+        self.assert_fails("its run line 'run-a' was never marked")
+
+    def test_check_fails_on_ledger_with_only_canaries(self) -> None:
+        self.write_rows("")
+        self.assert_fails("only canaries")
+
     def test_self_reexec_is_not_exempt(self) -> None:
+        self.write_rows("")
         self.mark("begin", "python3 -I tools/x.py")
         record = {"kind": "record", "pid": 7, "ppid": BATTERY_PID, "executable": "e",
                   "argv": [PY_WORD, FLAG_I, "tools/x.py"]}
@@ -418,7 +465,7 @@ class CheckTests(LedgerCase):
         repo = str(self.tree.resolve())
         temp = str(Path(os.path.abspath(tempfile.gettempdir())) / scratch.name)
         long_tail = "a" * 300
-        long_digest = hashlib.sha256((long_tail + "<tmp>").encode()).hexdigest()[:12]
+        long_digest = hashlib.sha256((long_tail + "<tmp>/x").encode()).hexdigest()[:12]
         row = ("run-c\t" + PY_WORD + " -I '<repo>/tools/x.py' '<tmp>/in.json' "
                "'<ledger>/venv/bin/python3' '<long:" + long_digest + ">'"
                "\ttools/anchor.txt:1\tPROBE\thost paths\n")
@@ -426,7 +473,7 @@ class CheckTests(LedgerCase):
         self.mark("begin", "run-c")
         self.append({"kind": "record", "pid": 8, "ppid": 1, "executable": "e",
                      "argv": [PY_WORD, FLAG_I, repo + "/tools/x.py", temp + "/in.json",
-                              str(self.dir) + "/venv/bin/python3", long_tail + temp]})
+                              str(self.dir) + "/venv/bin/python3", long_tail + temp + "/x"]})
         self.mark("end", "0", "run-c")
         result = self.check()
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -501,19 +548,76 @@ class CheckTests(LedgerCase):
         result = self.check()
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_check_fails_on_hook_error_marker(self) -> None:
+    def test_check_fails_on_hook_error_in_closing_canary(self) -> None:
         self.run_listed()
-        (self.dir / "err-123-record").mkdir()
-        self.assert_fails("hook error marker err-123-record: the child ran unrecorded")
+        self.ledger.chmod(0o400)
+        self.addCleanup(self.ledger.chmod, 0o600)
+        if os.access(self.ledger, os.W_OK):
+            self.skipTest("the ledger stays writable for this user (root)")
+        self.assert_fails("closing canary exited 97")
 
     def test_check_fails_on_duplicate_row(self) -> None:
         self.write_rows(self.rows + self.rows)
         self.run_listed()
         self.assert_fails("duplicate row")
 
-    def test_check_fails_on_malformed_row(self) -> None:
-        self.write_rows("run-a\t(\ttools/anchor.txt:9\tNOPE\t\n")
-        self.assert_fails("allowlist row")
+    def assert_row_fails(self, row: str, cause: str) -> None:
+        """One fault per row, every other field valid, so each validator is credited alone."""
+        self.write_rows(row)
+        self.run_listed()
+        self.assert_fails(cause)
+
+    def test_check_fails_on_uncompilable_pattern(self) -> None:
+        self.assert_row_fails("run-a\t(\ttools/anchor.txt:2\tPROBE\ta probe\n",
+                              "pattern does not compile")
+
+    def test_check_fails_on_wrong_field_count(self) -> None:
+        self.assert_row_fails("run-a\tx\ttools/anchor.txt:2\tPROBE\n", "expected 5 tab-separated")
+
+    def test_check_fails_on_unknown_class(self) -> None:
+        self.assert_row_fails(self.rows.replace("\tPROBE\t", "\tNOPE\t"), "unknown CLASS 'NOPE'")
+
+    def test_check_fails_on_empty_reason(self) -> None:
+        self.assert_row_fails(self.rows.replace("\ta probe\n", "\t  \n"), "empty REASON")
+
+    def test_check_fails_on_anchor_line_past_end(self) -> None:
+        self.assert_row_fails(self.rows.replace("anchor.txt:2", "anchor.txt:5"),
+                              "ANCHOR line missing")
+
+    def test_check_fails_on_anchor_file_missing(self) -> None:
+        self.assert_row_fails(self.rows.replace("anchor.txt:2", "absent.txt:2"),
+                              "ANCHOR file missing")
+
+    def test_check_fails_on_stale_anchor(self) -> None:
+        self.assert_row_fails(self.rows.replace("anchor.txt:2", "anchor.txt:4"),
+                              "stale ANCHOR tools/anchor.txt:4")
+
+
+class LocalizeTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tool = load_tool()
+
+    def local(self, element: str) -> str:
+        return self.tool.localize(element, Path("/ledger-x"), Path("/repo-x"), "/tmp")
+
+    def test_random_folder_reads_tmp(self) -> None:
+        self.assertEqual(self.local("/tmp/tmpab12cd/in.json"), "<tmp>/in.json")
+        self.assertEqual(self.local("/tmp/pre it's é ab12cd/x"), "<tmp>/x")
+
+    def test_files_under_tmp_stay_distinct(self) -> None:
+        self.assertNotEqual(self.local("/tmp/a.py"), self.local("/tmp/b.py"))
+        self.assertEqual(self.local("/tmp/a.py"), "/tmp/a.py")
+        self.assertNotEqual(self.local("/tmp/x1/a.py"), self.local("/tmp/x2/b.py"))
+
+    def test_c_program_paths_stay_distinct(self) -> None:
+        one = "open('/tmp/a.py'); open('/tmp/b.py')"
+        two = "open('/tmp/c.py'); open('/tmp/b.py')"
+        self.assertNotEqual(self.local(one), self.local(two))
+        bin_path = "/ledger-x/venv/bin"
+        argv = [PY_WORD, FLAG_I, "-c", "import sys; sys.argv[1]"]
+        first = self.tool.normalize(argv + ["/tmp/a.py"], bin_path, self.local)
+        second = self.tool.normalize(argv + ["/tmp/b.py"], bin_path, self.local)
+        self.assertNotEqual(first, second)
 
 
 class AllowlistTests(unittest.TestCase):

@@ -3684,12 +3684,12 @@ def hosted_tree(tmp: Path, env: dict, today: str, source: Path = REPO_ROOT, name
     shutil.copyfile(root / "dist" / plugin, root / "site" / "downloads" / plugin)
     checksum = (root / "dist" / f"cleanlanguage-{version}.zip.sha256").read_text(encoding="utf-8").split(" ")[0]
     plugin_checksum = (root / "dist" / f"{plugin}.sha256").read_text(encoding="utf-8").split(" ")[0]
-    step(sys.executable, "-I", "tools/set-release-links.py", "--version", version, "--tag", f"v{version}",
+    step(sys.executable, "-I", "-S", "tools/set-release-links.py", "--version", version, "--tag", f"v{version}",
          "--checksum", checksum, "--plugin-checksum", plugin_checksum, "--date", today)
     for gate in (("tools/check-release-links.py",), ("tools/check-headers.py",), ("tools/build-site.py", "--check")):
-        step(sys.executable, "-I", *gate)
+        step(sys.executable, "-I", "-S", *gate)
     shutil.rmtree(root / "dist")
-    step(sys.executable, "-I", "tools/generate-sitemap.py", "--write")
+    step(sys.executable, "-I", "-S", "tools/generate-sitemap.py", "--write")
     step(git, "add", "-A")
     # A source that already hosts this release's zip, built in the same 2-second zip time stamp as this
     # rebuild, is left unchanged by every step above, and git commit refuses to make a commit that changes
@@ -3827,10 +3827,10 @@ class HostedStateCases(unittest.TestCase):
             data = json.loads((source / manifest).read_text(encoding="utf-8"))
             data["version"] = self.dry_version
             (source / manifest).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-        self.source_step(source, sys.executable, "-I", "tools/set-release-links.py", "--version", self.dry_version,
+        self.source_step(source, sys.executable, "-I", "-S", "tools/set-release-links.py", "--version", self.dry_version,
                          "--tag", f"v{self.dry_version}", "--checksum", "0" * 64, "--date", self.today)
-        self.source_step(source, sys.executable, "-I", "tools/generate-sitemap.py", "--write")
-        self.source_step(source, sys.executable, "-I", "tools/check-release-links.py")
+        self.source_step(source, sys.executable, "-I", "-S", "tools/generate-sitemap.py", "--write")
+        self.source_step(source, sys.executable, "-I", "-S", "tools/check-release-links.py")
         self.source_step(source, git, "add", "-A")
         self.source_step(source, git, "commit", "-q", "-m", f"Bump to {self.dry_version}")
         self.assertEqual(self.source_step(source, git, "ls-files", "--", "site/downloads/cleanlanguage-plugin-*"),
@@ -4139,9 +4139,16 @@ class WrapperSiteCases(unittest.TestCase):
     def test_wrapper_texts_carry_no_site(self):
         # The needle is built from parts at run time, so this pin never matches its own text.
         needle = "exec python3 " + "-I" + " " + "-S" + ' "$(dirname "$0")/release-package.py"'
+        # Every exec of python3 in a wrapper text of this module is read, not an exact count of one
+        # spelling, so a new wrapper written without -S fails here as a reverted one does.
         source = Path(__file__).read_text(encoding="utf-8")
-        self.assertEqual(source.count(needle), 4,
-                         "each of the four release-package.sh stand-in wrappers must start python3 with -I -S")
+        self.assertGreaterEqual(source.count(needle), 4,
+                                "each of the four release-package.sh stand-in wrappers must start python3 with -I -S")
+        launches = [text for text in re.findall("exec " + "python3" + r"\b[^\n]*", source) if '" + "' not in text]
+        self.assertGreaterEqual(len(launches), 4, launches)
+        prefix = "exec python3 " + "-I" + " " + "-S" + " "
+        self.assertEqual([text for text in launches if not text.startswith(prefix)], [],
+                         "an exec of python3 in a wrapper text of this module omits -I -S")
 
 
 if __name__ == "__main__":

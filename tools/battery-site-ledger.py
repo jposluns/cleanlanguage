@@ -23,15 +23,17 @@ to the ledger in one os.write. The module imports only os and sys, which site ha
 loaded, so it changes no import a child makes later. Normalization of the argv happens in
 create and check, never in the child.
 
-A hook error changes nothing the child or its launcher can observe: the child runs its
-program with its own exit status and streams. The hook writes nothing to stderr, never exits
-and removes nothing from sys.modules. Instead it leaves no record and one marker directory,
-DIR/err-PID-import when the .pth guard cannot import the module and DIR/err-PID-record when
-the module cannot append its record, and create and check fail, naming every marker. A
-second site pass in one child finds the module cached and adds no record. The .pth line is
-built with one repr per parse pass (site compiles the line, then exec parses the guard), so
-any DIR spelling installs correctly. A launch with -S runs no site and leaves neither a
-record nor a marker.
+A hook error fails closed, as plan 396 states: the child runs no program text, exits 97,
+writes one stderr line when stderr accepts it, and leaves no record. The .pth guard catches
+BaseException around the module import (site.addpackage would otherwise print a traceback
+and carry on) and writes "cl-site-ledger: hook import failed"; the module wraps its whole
+body the same way and writes "cl-site-ledger: record failed"; each calls os._exit(97) in a
+finally, so the exit holds even with fd 2 closed. A ledger folder that cannot take a record
+therefore never lets a child run unrecorded: a launcher that checks the exit fails visibly,
+and a failed closing canary fails check. A launcher that tolerates any exit hides the error
+from the battery, as the plan's residual R12 says. A second site pass in one child finds the
+module cached and adds no record. The ledger path is spliced into the module by repr, so any
+DIR spelling installs correctly. A launch with -S runs no site and leaves no record.
 
 The canary launches, ``DIR/venv/bin/python3 -I -c pass NONCE``, deliberately omit -S: they
 exist to prove that site runs the hook.
@@ -39,21 +41,26 @@ exist to prove that site runs the hook.
 Residuals: an added hook import of a module that the plain child's start up also loads
 (os, sys and stat, or importlib.util, which the system site .pth files load later in the
 same start up) is unobservable by the tests, by design; a capped child whose ledger is empty
-at launch may leave a truncated first line, which check reports as a parse failure beside
-the err-PID-record marker.
+at launch may leave a truncated first line, which check reports as a parse failure.
 
 check fails, naming the cause, on: a missing, symlinked or unreadable ledger; undecodable
 ledger bytes; a line that is not one JSON object of the known shape; a partial last line; a
-lost arming canary; a failed closing canary; unbalanced marks; a record with no enclosing
-begin mark; a record that is neither the top-level exemption nor matched by a row of its run
-line; a stale row (zero matches under a run line whose end mark carries status 0); and a
-malformed or duplicate row. The top-level exemption covers only the first record of a pid
-whose ppid is BATTERY_PID and whose argv equals the words of the current run line.
+lost arming canary; a failed closing canary; a ledger with no mark (only canaries);
+unbalanced marks; a record with no enclosing begin mark; a record that is neither matched by
+a row of its run line nor the top-level exemption; a stale row (one whose run line was never
+marked, so it was renamed, removed or did not run, or one with zero matches under a run line
+whose end mark carries status 0); and a malformed or duplicate row, an unknown CLASS, an
+empty REASON, or an ANCHOR whose file or line is missing or whose line names no launch.
+Every record is matched against the rows of its run line first, so a row matched by a top-
+level record still counts; the top-level exemption then accepts an unmatched record only when
+it is the first record of a pid whose ppid is BATTERY_PID and whose argv equals the words of
+the current run line.
 
 Allowlist rows, tab-separated: RUN-LINE, ARGV-PATTERN (a regular expression that must match
 the whole shlex-joined normalized argv, in which check also reads the ledger DIR as <ledger>,
-the repository root as <repo> and each folder name directly under the temporary directory as
-<tmp>, so a row does not depend on the checkout path or a random folder name), ANCHOR
+the repository root as <repo> and each folder name directly under the temporary directory,
+when a slash follows it, as <tmp>, so a row does not depend on the checkout path or a random
+folder name while distinct files under the temporary directory stay distinct), ANCHOR
 (repo-relative path:line of the launch), CLASS and REASON. Lines that start with # are comments.
 """
 
@@ -82,20 +89,32 @@ LEDGER = "ledger.jsonl"
 NONCE_FILE = "nonce"
 MODULE = "_cl_site_ledger"
 PTH = "00-cl-site-ledger.pth"
-ERR_PREFIX = "err-"
+# An ANCHOR line must name a launch: a python word, an executable reference, an interpreter
+# constant, a subprocess or exec call, or a call of a run function (the line that runs a
+# replayed script). A line that drifted to a blank line, a fi, a function head or most
+# comments names none of these, so load_allowlist reads it as a stale anchor. The check is
+# textual: a comment that names python still passes it, which the row review must catch.
+# One folder name directly under the temporary directory, read only when a slash follows it:
+# a space or a single quote may sit inside the name (mkdtemp prefixes may hold both) but only
+# before a character that is neither a slash nor white space, so the name never runs into
+# the next path of a -c program and a file directly under the temporary directory is kept.
+TMP_FOLDER = r"/(?:[^/\s'\"\]]|[ '](?=[^/\s]))+(?=/)"
+ANCHOR_LAUNCH = re.compile(r"python|executable|\bPY\b|subprocess|\bexec\w*\(|\brun\w*\(")
 
-# The .pth guard, parsed by exec inside the .pth line. ERR is replaced by the repr of
-# str(DIR) + "/err-"; the whole BLOCK is then spliced into the .pth line by a second repr,
-# one repr per parse pass, so a quote or a backslash in DIR survives both passes.
+# The .pth guard, parsed by exec inside the .pth line and spliced into it by one repr. site
+# wraps the exec of a .pth line in except Exception and carries on, so the guard catches
+# BaseException itself and ends the child with exit 97, even with fd 2 closed, where the
+# os.write raises and the inner finally still exits.
 PTH_BLOCK = (
     "try:\n"
     " import _cl_site_ledger\n"
     "except BaseException:\n"
     " try:\n"
-    "  os.mkdir(ERR + str(os.getpid()) + '-import')\n"
-    " except BaseException:\n"
-    "  pass"
+    "  os.write(2, b'cl-site-ledger: hook import failed\\n')\n"
+    " finally:\n"
+    "  os._exit(97)"
 )
+HOOK_EXIT = 97
 
 MODULE_TEXT = r'''"""Battery site ledger hook, written by tools/battery-site-ledger.py create."""
 import os
@@ -103,7 +122,6 @@ import sys
 
 try:
     _LEDGER = {ledger!r}
-    _ERR = {err!r}
 
     def _esc(text):
         out = []
@@ -136,23 +154,18 @@ try:
         raise OSError("short ledger write")
 except BaseException:
     try:
-        os.mkdir(_ERR + str(os.getpid()) + "-record")
-    except BaseException:
-        pass
+        os.write(2, b"cl-site-ledger: record failed\n")
+    finally:
+        os._exit(97)
 '''
 
 
-def err_base(directory: Path) -> str:
-    return str(directory) + "/" + ERR_PREFIX
-
-
 def pth_line(directory: Path) -> str:
-    block = PTH_BLOCK.replace("ERR", repr(err_base(directory)), 1)
-    return "import os; exec(" + repr(block) + ")\n"
+    return "import os; exec(" + repr(PTH_BLOCK) + ")\n"
 
 
 def module_text(directory: Path) -> str:
-    return MODULE_TEXT.format(ledger=str(directory / LEDGER), err=err_base(directory))
+    return MODULE_TEXT.format(ledger=str(directory / LEDGER))
 
 
 class LedgerError(Exception):
@@ -229,19 +242,18 @@ def localize(element: str, directory: Path, repo: Path, tmp: str) -> str:
 
     The ledger DIR reads <ledger>, the repository root reads <repo>, and each folder name
     directly under the temporary directory (mktemp and mkdtemp names are random) reads
-    <tmp>, so a row matches a run from any checkout path on any host.
+    <tmp>, so a row matches a run from any checkout path on any host. Only a folder, a name
+    followed by a slash, reads <tmp>; the rest of the path is kept, so two distinct scripts
+    or files under the temporary directory (/tmp/a.py and /tmp/b.py, or <tmp>/a.py and
+    <tmp>/b.py in two random folders) stay distinct, in an argv element and in a -c program
+    alike, and only the random folder name is read as fixed.
     """
     for path, token in ((str(directory), "<ledger>"), (str(repo), "<repo>")):
         if path not in ("", "/"):
             element = re.sub(re.escape(path) + r"(?![^/\s'\"\]])", token, element)
     if tmp not in ("", "/"):
-        element = re.sub(re.escape(tmp) + r"/[^/\s'\"\]]+", "<tmp>", element)
+        element = re.sub(re.escape(tmp) + TMP_FOLDER, "<tmp>", element)
     return element
-
-
-def hook_error_markers(directory: Path) -> list[str]:
-    """Return the sorted names of the hook error markers in DIR."""
-    return sorted(name for name in os.listdir(directory) if name.startswith(ERR_PREFIX))
 
 
 def append_line(path: Path, obj: dict) -> None:
@@ -342,11 +354,16 @@ def load_allowlist(path: Path) -> list[tuple[str, str, re.Pattern, str, str, str
             raise LedgerError(f"allowlist row {number}: ANCHOR is not path:line")
         anchor_path = REPO / file_part
         try:
-            anchor_lines = anchor_path.read_bytes().count(b"\n")
+            anchor_text = anchor_path.read_bytes().decode("utf-8", "replace")
         except OSError:
             raise LedgerError(f"allowlist row {number}: ANCHOR file missing: {file_part}") from None
-        if int(line_part) > anchor_lines:
+        anchor_lines = anchor_text.split("\n")[:-1]
+        if int(line_part) > len(anchor_lines):
             raise LedgerError(f"allowlist row {number}: ANCHOR line missing: {anchor}")
+        if not ANCHOR_LAUNCH.search(anchor_lines[int(line_part) - 1]):
+            raise LedgerError(
+                f"allowlist row {number}: stale ANCHOR {anchor}: the line names no interpreter launch"
+            )
         if cls not in CLASSES:
             raise LedgerError(f"allowlist row {number}: unknown CLASS {cls!r}")
         if not reason.strip():
@@ -388,13 +405,6 @@ def cmd_create(directory: Path) -> int:
     result = subprocess.run(canary_argv(directory, nonce), check=False)
     if result.returncode != 0:
         raise LedgerError(f"arming canary exited {result.returncode}")
-    # A canary-time hook error leaves exit 0, clean streams, no record and one marker, so
-    # the markers are named before the ledger is read.
-    markers = hook_error_markers(directory)
-    if markers:
-        raise LedgerError(
-            "hook error marker during the arming canary: " + ", ".join(markers)
-        )
     entries = read_ledger(ledger)
     if len(entries) != 1 or entries[0].get("kind") != "record" or (
         normalize(entries[0]["argv"], venv_bin(directory)) != expected_canary(nonce)
@@ -452,11 +462,15 @@ def check_entries(
         entries = entries[:-1]
     matches = [0] * len(rows)
     passed_lines = set()
+    begun_lines = set()
     seen_pids = set()
     current = None
+    if not any(entry["kind"] == "mark" for entry in entries):
+        causes.append("no run line marked: the ledger holds only canaries")
     for entry in entries:
         if entry["kind"] == "mark":
             if entry["mark"] == "begin":
+                begun_lines.add(entry["text"])
                 if current is not None:
                     causes.append(f"unbalanced marks: begin of {entry['text']!r} inside {current!r}")
                 current = entry["text"]
@@ -477,19 +491,28 @@ def check_entries(
             words = shlex.split(current)
         except ValueError:
             words = None
-        if first and entry["ppid"] == battery_pid and entry["argv"] == words:
-            continue
+        # Allowlist matching runs for every record, the top-level one included, so a row
+        # matched only by a run line's own python3 counts as matched; the exemption below
+        # only decides whether an unmatched record fails.
         hit = False
         for index, row in enumerate(rows):
             if row[0] == current and row[2].fullmatch(argv_text):
                 matches[index] += 1
                 hit = True
-        if not hit:
-            causes.append(f"unlisted record under {current!r}: {argv_text}")
+        if hit:
+            continue
+        if first and entry["ppid"] == battery_pid and entry["argv"] == words:
+            continue
+        causes.append(f"unlisted record under {current!r}: {argv_text}")
     if current is not None:
         causes.append(f"unbalanced marks: {current!r} has no end mark")
     for index, row in enumerate(rows):
-        if matches[index] == 0 and row[0] in passed_lines:
+        if row[0] not in begun_lines:
+            causes.append(
+                f"stale row (anchor {row[3]}): its run line {row[0]!r} was never marked, "
+                "so it was renamed, removed or did not run"
+            )
+        elif matches[index] == 0 and row[0] in passed_lines:
             causes.append(f"stale row (anchor {row[3]}): no match under {row[0]!r}, which passed")
     return causes
 
@@ -512,11 +535,6 @@ def cmd_check(directory: Path, battery_pid: int) -> int:
         entries = read_ledger(ledger)
     except (LedgerError, OSError) as exc:
         causes.append(str(exc))
-    try:
-        for marker in hook_error_markers(directory):
-            causes.append(f"hook error marker {marker}: the child ran unrecorded")
-    except OSError as exc:
-        causes.append(f"cannot list {directory}: {exc}")
     if entries is not None:
         causes.extend(check_entries(directory, battery_pid, entries, rows, closing))
     if causes:

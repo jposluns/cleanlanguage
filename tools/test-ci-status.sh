@@ -3609,7 +3609,8 @@ done
 # directory that holds a planted ci-status.py, which records that it ran. The
 # planted file must never run. RESOLVE is a space-separated list: noreadlink (a
 # readlink first on PATH that exits 1), nopyresolve (a python3 first on PATH that
-# exits 1 for python3 -I -c or -I -S -c, else runs the real python3), nopy (the tools
+# exits 1 for python3 -I -S -c alone, the resolver's own form, else runs the real
+# python3, so a resolver reverted to -I -c resolves and these cases fail), nopy (the tools
 # directory holds ci-status.sh only). A further token may name how the wrapper is
 # invoked: sourced (bash -c sources it, so $0 is bash, then prints after=<status>;
 # the caller must keep running and see status 3), stdin (bash -s reads it from a
@@ -3706,7 +3707,7 @@ GH
       local real_py; real_py="$(command -v python3)"
       cat > "$bin/python3" <<PY
 #!/usr/bin/env bash
-if [ "\${1:-}" = "-I" ] && { [ "\${2:-}" = "-c" ] || { [ "\${2:-}" = "-S" ] && [ "\${3:-}" = "-c" ]; }; }; then exit 1; fi
+if [ "\${1:-}" = "-I" ] && [ "\${2:-}" = "-S" ] && [ "\${3:-}" = "-c" ]; then exit 1; fi
 exec "$real_py" "\$@"
 PY
       chmod +x "$bin/python3" ;;
@@ -4388,9 +4389,12 @@ fi
 
 # Both python3 launches of ci-status.sh, the path resolver and the exec of
 # ci-status.py, carry -S, so no site hook runs in either child; each launch text
-# must occur exactly once.
+# must occur exactly once on a line that is not a comment, so a launch reverted
+# under a commented copy of its old text still fails, and no other line that is
+# not a comment may start python3 without -I -S, so a new launch fails as well.
+ci_code="$(grep -v -E '^[[:space:]]*#' "$ci")"
 for site_text in "python3 -I -S -c '" 'exec python3 -I -S "${__ci_status_here}ci-status.py" "$@"'; do
-  got="$(grep -c -F -e "$site_text" "$ci")"
+  got="$(printf '%s\n' "$ci_code" | grep -c -F -e "$site_text")"
   if [ "$got" = "1" ]; then
     printf 'ok   ci-status.sh carries the launch text %s once\n' "$site_text"
   else
@@ -4398,6 +4402,13 @@ for site_text in "python3 -I -S -c '" 'exec python3 -I -S "${__ci_status_here}ci
     fails=$((fails + 1))
   fi
 done
+unsited="$(printf '%s\n' "$ci_code" | grep -E '(^|[^[:alnum:]_./-])[p]ython3[[:space:]]' | grep -v -F 'python3 -I -S ')"
+if [ -z "$unsited" ]; then
+  printf 'ok   ci-status.sh: every interpreter launch is python3 -I -S\n'
+else
+  printf 'FAIL ci-status.sh: an interpreter launch is not python3 -I -S: %s\n' "$unsited"
+  fails=$((fails + 1))
+fi
 
 # The live pointer check ran once on each row; live_check says why this is last.
 live_check "$live_rows"

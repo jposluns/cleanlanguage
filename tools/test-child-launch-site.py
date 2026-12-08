@@ -105,23 +105,23 @@ tools/test-portable-text-release-date.sh:150, 157 and 326; the stand-in client r
 tools/test-portable-text-release-date.sh:397, in the file that cat writes at :390;
 tools/test-ci-status.sh:324, 513, 573, 625, 2587, 3043, 3070, 3072, 3089, 3115, 3188, 3297,
 3384 and 3447; tools/release-package.sh:325, 516, 521, 523 and 529;
-tools/release-dry-run.sh:617; tools/ci-status.sh:196 and 259; and the fixture wrapper text that
-tools/test-release-dry-run-refs.py:1477, 3221, 3278 and 3331 writes. These pass the caller's arguments to an interpreter reached by a
-resolved path, so their flags are the caller's: the stand-in python3 wrappers that
-tools/test-ci-status.sh:2823 and 2860 write, and the fixture wrappers that
-tools/test-release-dry-run-refs.py:996 and 2124 write. These only print the version, which
-exits before site runs: tools/pages-build.sh:46 and 49. These keep -I alone:
-tools/release-package.sh:574, whose program imports PyYAML from the site directories that -S
-removes; tools/pages-build.sh:57, the gate
-launch ``python3 -I "$@"`` that tools/test-shell-launch-isolation.py pins; the
+tools/ci-status.sh:196 and 259; tools/pages-build.sh:45; tools/check-portable-text-sync.sh:233,
+234, 236, 242 and 260; tools/release-dry-run.sh:783, 789, 802 to 806, 810 to 812, 815 and 910;
+the fixture wrapper text that tools/test-release-dry-run-refs.py:1551, 3295, 3352 and 3405
+writes; and the hosted and pre-tag fixture launches of tools/test-release-dry-run-refs.py,
+-I -S as call arguments, which rule 1 does not read. These pass the caller's arguments to an
+interpreter reached by a resolved path, so their flags are the caller's: the stand-in python3
+wrappers of tools/test-ci-status.sh and the recording wrappers of
+tools/test-release-dry-run-refs.py. These only print the version, which exits before site
+runs: tools/pages-build.sh:46 and 49. These keep -I alone: tools/release-package.sh:609, whose
+program imports PyYAML from the site directories that -S removes; tools/pages-build.sh:57, the
+gate launch ``python3 -I "$@"`` that tools/test-shell-launch-isolation.py pins; the
 ``python3 -I tools/skill-version.py`` launches at tools/check-portable-text-sync.sh:85 and
 tools/release-dry-run.sh:536, a spelling that tools/test-version-selectors.sh pins; the
 workflow run texts replayed at tools/test-version-selectors.sh:334 and 364 and
 tools/test-release-skill-workflow.py:1066 and 1083, since top-level workflow launches keep -I
-alone; and, not changed in this round, tools/pages-build.sh:45,
-tools/check-portable-text-sync.sh:233, 234, 236, 242 and 260, tools/release-dry-run.sh:734, 740,
-753 to 757, 761 to 763 and 833, the top-level suite launches in tools/run_all_checks.sh, and the
-planted command text at tools/test-release-package-dist.py:728. The check reads only
+alone; the run_all_checks.sh suite launches; and the planted command text at
+tools/test-release-package-dist.py:814 (ANCHOR rows in battery-site-ledger.tsv). The check reads only
 tools/; launches elsewhere are neither read nor listed, such as the child launches of the vendored
 hook in plugin/aiqt-guardrails-hooks/hooks/scripts/aiqt_hooks.py (for example :14253, which
 carries -I -B without -S).
