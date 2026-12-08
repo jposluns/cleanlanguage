@@ -6,9 +6,12 @@ a pass and 1 for a failure, and for a failure the report line that names the rea
 cases that start no check process: 1 compares the check's table with the test's own list and
 with flow.md, 2 call the check's findings in this process with the check's table changed, for
 each edit of an opening text and for each character of WHITE in it, 1 loads a copy of the check
-whose bytecode cache is stale, and 1 parses the check's source to find its sites. Each case that
-reads the check in this process compiles or parses it from its source as it is now, so no
-bytecode cache stands in for that source. Most cases give the check the text on standard input.
+whose bytecode cache is stale, and 1 parses the check's source to find its sites; the panel cases
+below start no check process either, and call the check's paragraph, sha256 and opening text
+rules in this process, and nor does the case that changes each word of each pinned paragraph,
+which calls the check's findings in this process. Each case that reads the check in this process compiles or parses it from
+its source as it is now, so no bytecode cache stands in for that source. Most cases give the
+check the text on standard input.
 Each case that starts the check reads its standard output alone, and each run that it starts
 through launch() must write nothing to standard error, so a check that writes a line there, in
 place of standard output or as well, fails; the case of a folder as a standard stream starts the
@@ -121,6 +124,10 @@ the tier floor replaced and in other words; the header naming 3 tier rules; the 
 tier rules kept here cut; the header and the tiers paragraph saying that only the CODEX ROLE
 LIMIT states the floor; the floor reversed in cycle step 4; and every statement of the floor
 removed from the header, from cycle step 4 and from the tiers paragraph, which states it twice.
+The fleet family rule text in the pinned paragraphs has no rule-change rows of its own: its guard
+is the sha256 of each pinned paragraph, and test_each_word_of_each_pinned_paragraph_changed_fails
+below shows, for each word of each pinned paragraph of flow.md and of verifier-panel.md, that the
+text with that 1 word changed fails.
 The committed flow.md with 1 change each fails when its
 MODE line names a third value, repeats a value, names a value with capital letters, drops either
 value, uses a comma as the separator or puts its values inside double quotes, when the MODE line
@@ -290,6 +297,39 @@ read and 2 arguments, counts the cell of each line's kind and that kind of name,
 cell of the 33 is not counted. test_white_space_of_each_kind_inside_each_row_opening_text_passes
 calls the check's findings with each character of WHITE in place of the first space of each row's
 opening text, and each such row still finds its paragraph unchanged.
+
+The panel cases pin .claude/rules/external/verifier-panel.md, which loads as an instruction file
+and which no check reads. PANEL_PARAGRAPHS names its 5 paragraphs that carry the panel rules, the
+front matter, the local clause, the critical tier, the panel rules and the flow pointer, each by
+name, opening text and sha256, and the cases read them by the check's own paragraph, sha256 and
+opening text rules, as the check reads the 7 paragraphs of flow.md. The committed file holds each
+once and unchanged, and each sha256 stands alone on 1 line of this test in the form that the
+report gives. Each pinned paragraph fails with the report that it has changed when a word is
+appended to it, its last character is removed or a blank line is put inside it, and with the
+paragraph found 0 times when its first character changes and found 2 times when it is repeated.
+test_every_pinned_panel_paragraph_changed_at_once_fails_in_table_order changes all 5 pinned
+paragraphs at once and gives exactly the report that each has changed, in the order of
+PANEL_PARAGRAPHS, and then the whole-file line, so a loop over the paragraphs in another order, or
+one that stops after its first finding, fails.
+test_two_panel_paragraphs_not_found_once_fail_in_table_order finds the first pinned paragraph 0
+times and the last 2 times in 1 text and gives exactly their 2 reports, in the order of
+PANEL_PARAGRAPHS, and then the whole-file line, so a loop that stops at its first paragraph not
+found once fails too.
+The panel file has no rule-change rows: test_each_word_of_each_pinned_paragraph_changed_fails
+changes each word of each of its pinned paragraphs, 1 word at a time, and each such text fails
+with the report that the paragraph has changed, or with the paragraph found 0 times when the word
+is in its opening text. The report that a panel paragraph has changed gives the
+1-line update to PANEL_PARAGRAPHS, so an intended edit of the file is committed with its new
+sha256 there, and that changed row in the diff is what shows it to a reviewer. The paragraph
+sha256s collapse white space and find each paragraph wherever it sits, so PANEL_FILE_SHA256 also
+pins the sha256 of the whole file, its exact text with no white space collapsed and no line end
+translated, which is the sha256 of its raw bytes, and stands alone on 1 line of this test. A
+paragraph added at the end, after the heading or before the first line, the front matter lines
+joined, a bullet break made a space, and a line feed made a carriage return and line feed, at
+every line end or at the first, each fail with the report that the whole file has changed alone,
+which gives the computed sha256 and the 1-line update to PANEL_FILE_SHA256; the cases compare the
+whole report line, and the report that a panel paragraph has changed, with lines that they write
+out in full. An edit of the heading, which no paragraph pin holds, fails with that report alone.
 
 Usage: python3 -I tools/test-check-flow-mode.py
 Exit 0 when every case passes; 1 otherwise.
@@ -506,6 +546,39 @@ FLOOR_REMOVALS = [
         (" The CODEX ROLE LIMIT and that section both state the\nfloor that a critical change is"
          " never graded light.", "")]),
 ]
+
+# .claude/rules/external/verifier-panel.md, which loads as an instruction file and which no check
+# reads. The test pins its paragraphs as the check pins those of flow.md, with the check's own
+# rules: a paragraph is a maximal run of lines that are not blank, it is found by the text that
+# it starts with, and its sha256 is taken with each run of white space collapsed to 1 space.
+PANEL = ROOT / ".claude" / "rules" / "external" / "verifier-panel.md"
+PANEL_FILE = "tools/test-check-flow-mode.py"
+# The 5 paragraphs of verifier-panel.md that carry the panel rules, each with the name its report
+# gives it, the text it starts with, and the sha256 of its text with its white space collapsed.
+# Each sha256 stands alone on its line in the form of DIGEST_LINE, so the update that clears the
+# report of an edit that leaves a paragraph found once is the 1-line update that the report gives.
+PANEL_PARAGRAPHS = [
+    ("the front matter", "--- name: verifier-panel",
+     "f37ea8a9d7a63b9a413a09381d6ccc06a29a2bb1bc54c2600bcd0950f90b5004"),
+    ("the local clause", "Adopter-owned, under the reserved",
+     "2d94111c0f8900a5d9ae64a04f8550cd472724a5fb40f7998e659bffa46d289b"),
+    ("the critical tier", "A critical change is a change to",
+     "7a05ee2f8e8e13814c6d6c5e9d95988bc768d461754e357a3b9047bd38fcc7e3"),
+    ("the panel rules", "- A family is the model's vendor,",
+     "8bfa502c1728ed9a04f156e94c14afc31628f52e76a28c56265d560f48049006"),
+    ("the flow pointer", "`.claude/commands/flow.md` (FAILED LEG,",
+     "ace83c370aadb229c59dcd3838b9cab4a090a9f3bb60e9d39f200138b4d8cd3b"),
+]
+# The sha256 of the whole of verifier-panel.md, its exact text with no white space collapsed and no
+# line end translated, which is the sha256 of its raw bytes. The paragraph sha256s above collapse
+# white space and find each paragraph wherever it sits, so this sha256 is what fails a paragraph
+# added anywhere in the file, an edit of the heading, a changed line break, such as the front
+# matter lines joined or a bullet break made a space, or a changed line end. It stands
+# alone on its line in the form of PANEL_FILE_LINE, so the update that clears its report is the
+# 1-line update that the report gives.
+PANEL_FILE_LINE = "PANEL_FILE_SHA256 = \"{}\""
+PANEL_FILE_SHA256 = "d1e8e89007c6e9c77aaa018c5c731859e970f49dddaadadcbe900478552d00ef"
+FILE_CHANGED = "the whole file has changed: its sha256 is now "
 
 
 def launch(args, check=CHECK, ascii_stdout=False, env=None, **streams):
@@ -2537,6 +2610,243 @@ class Residual(unittest.TestCase):
         status, output = verdict(added("- The whole-line rule also rests on Entry 62."))
         self.assertEqual(status, 0, output)
         self.assertIn(PINS_PRESENT, output)
+
+
+def panel_text(path=PANEL):
+    """The text of verifier-panel.md at path, the committed file by default, decoded from its
+    bytes with no line end translated, so a carriage return in the file stays in the text and the
+    whole-file sha256 of panel_findings is the sha256 of the raw bytes of the file."""
+    return path.read_bytes().decode("utf-8")
+
+
+def panel_findings(text):
+    """The report lines for each pinned paragraph of verifier-panel.md that text does not hold
+    once and unchanged, in the forms of the check's reports for flow.md, read by the check's own
+    paragraph, sha256 and opening text rules, and then 1 report line when the sha256 of the whole
+    of text, its exact text encoded as UTF-8 with no white space collapsed and no line end
+    translated, is not PANEL_FILE_SHA256. That line gives the computed sha256 and the 1-line
+    update to PANEL_FILE_SHA256 that clears it."""
+    check = check_module()
+    blocks = check.paragraphs(check.LINE_END.split(text))
+    found = []
+    for label, opening, pinned in PANEL_PARAGRAPHS:
+        starting = [block for block in blocks if check.starts_with(block[2], opening)]
+        if len(starting) != 1:
+            found.append("{}: {}".format(PANEL.name,
+                                         NOT_ONCE.format(label, opening, len(starting))))
+            continue
+        first, last, paragraph = starting[0]
+        now = check.digest(paragraph)
+        if now != pinned:
+            found.append("{}:{}-{}: {}, a pinned paragraph, has changed: its sha256 is now {};"
+                         " to clear this report alone, replace the line '{}' of PANEL_PARAGRAPHS"
+                         " in {} with '{}'".format(PANEL.name, first, last, label, now,
+                                                   DIGEST_LINE.format(pinned), PANEL_FILE,
+                                                   DIGEST_LINE.format(now)))
+    whole = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    if whole != PANEL_FILE_SHA256:
+        found.append("{}: {}{}; to clear this report alone, replace the line '{}' in {} with"
+                     " '{}'".format(PANEL.name, FILE_CHANGED, whole,
+                                    PANEL_FILE_LINE.format(PANEL_FILE_SHA256), PANEL_FILE,
+                                    PANEL_FILE_LINE.format(whole)))
+    return found
+
+
+def panel_changed_line(text, name):
+    """The whole report line that panel_findings gives when the pinned paragraph called name has
+    changed in text, written out here in full with the sha256 that this test computes, so a report
+    that omits or misformats the sha256 or the 1-line update fails the case that reads it."""
+    check = check_module()
+    [(opening, pinned)] = [(start, digest) for label, start, digest in PANEL_PARAGRAPHS
+                           if label == name]
+    [(first, last, paragraph)] = [block for block in check.paragraphs(check.LINE_END.split(text))
+                                  if check.starts_with(block[2], opening)]
+    now = own_digest(paragraph)
+    return ("verifier-panel.md:{}-{}: {}, a pinned paragraph, has changed: its sha256 is now {};"
+            " to clear this report alone, replace the line '     \"{}\"),' of PANEL_PARAGRAPHS"
+            " in tools/test-check-flow-mode.py with '     \"{}\"),'".format(first, last, name, now,
+                                                                         pinned, now))
+
+
+def file_changed_line(data):
+    """The whole report line that panel_findings gives for a verifier-panel.md whose raw bytes are
+    data, written out here in full with the sha256 of data, so a report that omits or misformats
+    the sha256 or the 1-line update to PANEL_FILE_SHA256 fails the case that reads it."""
+    now = hashlib.sha256(data).hexdigest()
+    return ("verifier-panel.md: the whole file has changed: its sha256 is now {}; to clear this"
+            " report alone, replace the line 'PANEL_FILE_SHA256 = \"{}\"' in"
+            " tools/test-check-flow-mode.py with 'PANEL_FILE_SHA256 = \"{}\"'".format(
+                now, PANEL_FILE_SHA256, now))
+
+
+class Panel(unittest.TestCase):
+    def assert_each_changed(self, text, names):
+        """panel_findings of text is exactly the report line of each pinned paragraph called a name
+        in names, in the order of names, and then the whole-file line, so a dropped, added or
+        reordered line fails."""
+        self.assertEqual(panel_findings(text),
+                         [panel_changed_line(text, name) for name in names]
+                         + [file_changed_line(text.encode("utf-8"))])
+
+    def test_the_committed_panel_rules_are_unchanged(self):
+        self.assertEqual(panel_findings(panel_text()), [])
+
+    def test_each_panel_sha256_stands_alone_on_its_line(self):
+        source = Path(__file__).read_text(encoding="utf-8").split("\n")
+        for name, _, pinned in PANEL_PARAGRAPHS:
+            with self.subTest(paragraph=name):
+                self.assertEqual(source.count(DIGEST_LINE.format(pinned)), 1)
+
+    def test_each_pinned_panel_paragraph_changed_fails(self):
+        text = panel_text()
+        check = check_module()
+        blocks = check.paragraphs(check.LINE_END.split(text))
+        for name, opening, _ in PANEL_PARAGRAPHS:
+            [paragraph] = [block[2] for block in blocks if check.starts_with(block[2], opening)]
+            # The first space after the opening text, which a blank line replaces.
+            space = paragraph.index(" ", len(opening))
+            for change, edited in (("a word appended", paragraph + " x"),
+                                   ("its last character removed", paragraph[:-1]),
+                                   ("a blank line put inside it",
+                                    paragraph[:space] + "\n\n" + paragraph[space + 1:])):
+                with self.subTest(paragraph=name, change=change):
+                    self.assert_each_changed(replaced(text, paragraph, edited), [name])
+
+    def test_every_pinned_panel_paragraph_changed_at_once_fails_in_table_order(self):
+        """A text with every pinned paragraph changed at once gives exactly the report line of
+        each that it has changed, in the order of PANEL_PARAGRAPHS, and then the whole-file line,
+        so a loop over the paragraphs in any other order, or one that stops after its first
+        finding, fails."""
+        text = panel_text()
+        check = check_module()
+        blocks = check.paragraphs(check.LINE_END.split(text))
+        edited = text
+        for name, opening, _ in PANEL_PARAGRAPHS:
+            [paragraph] = [block[2] for block in blocks if check.starts_with(block[2], opening)]
+            edited = replaced(edited, paragraph, paragraph + " x")
+        self.assert_each_changed(edited, [name for name, _, _ in PANEL_PARAGRAPHS])
+
+    def test_two_panel_paragraphs_not_found_once_fail_in_table_order(self):
+        """A text with the first pinned paragraph found 0 times and the last found 2 times gives
+        exactly the 2 report lines that they are not found once, in the order of PANEL_PARAGRAPHS,
+        and then the whole-file line, so a loop that reads the last paragraph before the first,
+        one that stops after its first finding, or one that stops at its first paragraph not found
+        once, fails."""
+        text = panel_text()
+        check = check_module()
+        blocks = check.paragraphs(check.LINE_END.split(text))
+        rows = [(PANEL_PARAGRAPHS[0], 0), (PANEL_PARAGRAPHS[-1], 2)]
+        edited = text
+        for (name, opening, _), count in rows:
+            [paragraph] = [block[2] for block in blocks if check.starts_with(block[2], opening)]
+            edited = replaced(edited, paragraph, ("x" + paragraph[1:]) if count == 0
+                              else (paragraph + "\n\n" + paragraph))
+        self.assertEqual(panel_findings(edited),
+                         ["{}: {}".format(PANEL.name, NOT_ONCE.format(name, opening, count))
+                          for (name, opening, _), count in rows]
+                         + [file_changed_line(edited.encode("utf-8"))])
+
+    def test_each_pinned_panel_paragraph_not_found_once_fails(self):
+        text = panel_text()
+        check = check_module()
+        blocks = check.paragraphs(check.LINE_END.split(text))
+        for name, opening, _ in PANEL_PARAGRAPHS:
+            [paragraph] = [block[2] for block in blocks if check.starts_with(block[2], opening)]
+            for edited, count in (("x" + paragraph[1:], 0), (paragraph + "\n\n" + paragraph, 2)):
+                with self.subTest(paragraph=name, found=count):
+                    changed = replaced(text, paragraph, edited)
+                    self.assertEqual(panel_findings(changed),
+                                     ["{}: {}".format(PANEL.name,
+                                                      NOT_ONCE.format(name, opening, count)),
+                                      file_changed_line(changed.encode("utf-8"))])
+
+    def test_the_panel_file_sha256_stands_alone_on_its_line(self):
+        source = Path(__file__).read_text(encoding="utf-8").split("\n")
+        self.assertEqual(source.count(PANEL_FILE_LINE.format(PANEL_FILE_SHA256)), 1)
+
+    def test_an_edit_outside_the_pinned_panel_paragraphs_fails_by_the_whole_file_alone(self):
+        edited = replaced(panel_text(), "# Verifier panel", "# The verifier panel")
+        self.assertEqual(panel_findings(edited), [file_changed_line(edited.encode("utf-8"))])
+
+    def test_a_paragraph_added_to_the_panel_file_fails(self):
+        text = panel_text()
+        added = "A critical change adds a third family from its first DISCOVERY round."
+        for place, edited in (("at the end", text + "\n" + added + "\n"),
+                              ("after the heading",
+                               replaced(text, "# Verifier panel\n",
+                                        "# Verifier panel\n\n" + added + "\n")),
+                              ("before the first line", added + "\n\n" + text)):
+            with self.subTest(place=place):
+                expected = [file_changed_line(edited.encode("utf-8"))]
+                self.assertEqual(panel_findings(edited), expected)
+
+    def test_a_changed_line_break_in_the_panel_file_fails(self):
+        text = panel_text()
+        joined = replaced(text, "---\nname: verifier-panel\ndescription:",
+                          "--- name: verifier-panel description:")
+        joined = replaced(joined, "'.\n---\n", "'. ---\n")
+        bullet = replaced(text, "\n- The panel is claude", " - The panel is claude")
+        for change, edited in (("the front matter lines joined", joined),
+                               ("a bullet break made a space", bullet)):
+            with self.subTest(change=change):
+                expected = [file_changed_line(edited.encode("utf-8"))]
+                self.assertEqual(panel_findings(edited), expected)
+
+    def test_a_changed_line_end_in_the_panel_file_fails(self):
+        data = PANEL.read_bytes()
+        self.assertNotIn(b"\r", data)
+        self.assertEqual(panel_text().encode("utf-8"), data)
+        first = data.index(b"\n")
+        for change, edited in (("every line end made a carriage return and line feed",
+                                data.replace(b"\n", b"\r\n")),
+                               ("the first line end made a carriage return and line feed",
+                                data[:first] + b"\r" + data[first:])):
+            with self.subTest(change=change):
+                with tempfile.TemporaryDirectory() as folder:
+                    path = Path(folder) / PANEL.name
+                    path.write_bytes(edited)
+                    self.assertEqual(panel_findings(panel_text(path)), [file_changed_line(edited)])
+
+
+def word_changed(word):
+    """A word that differs from word, to put in its place."""
+    return "altered" if word == "changed" else "changed"
+
+
+class PinnedWords(unittest.TestCase):
+    def test_each_word_of_each_pinned_paragraph_changed_fails(self):
+        """The sha256 of each pinned paragraph is the guard of its rule text, not a table of
+        rule-change rows. A row pins only the words that it quotes, so an edit of a word just
+        past the end of its text passes it; over three review rounds rows that stopped short of
+        their clause let such edits pass. The sha256 is taken over the whole paragraph, so an edit
+        of any word fails until the new sha256 is committed in PARAGRAPHS of the check, for
+        flow.md, or in PANEL_PARAGRAPHS of this test, for verifier-panel.md, and that changed
+        line in the diff is what shows the edit to a reviewer. This case changes each word of each
+        pinned paragraph of both files, 1 word at a time, and each such text fails: with the report
+        that the paragraph has changed, or with the paragraph found 0 times when the word is in its
+        opening text. For flow.md the failure is the check's own findings; for verifier-panel.md,
+        which no check reads, it is panel_findings, which this test runs."""
+        check = check_module()
+        cases = [("flow.md", committed(), check.PARAGRAPHS,
+                  lambda text: check.findings(text, "-")),
+                 (PANEL.name, panel_text(), PANEL_PARAGRAPHS, panel_findings)]
+        missed = []
+        counted = 0
+        for file, text, table, findings in cases:
+            blocks = check.paragraphs(check.LINE_END.split(text))
+            for label, opening, _ in table:
+                [paragraph] = [block[2] for block in blocks if check.starts_with(block[2], opening)]
+                start = text.index(paragraph)
+                reports = (CHANGED.format(label), NOT_ONCE.format(label, opening, 0))
+                for word in re.finditer(r"\S+", paragraph):
+                    at = start + word.start()
+                    edited = text[:at] + word_changed(word.group()) + text[start + word.end():]
+                    counted += 1
+                    found = findings(edited)
+                    if not any(report in line for line in found for report in reports):
+                        missed.append((file, label, word.group()))
+        self.assertGreater(counted, 0)
+        self.assertEqual(missed, [])
 
 
 if __name__ == "__main__":

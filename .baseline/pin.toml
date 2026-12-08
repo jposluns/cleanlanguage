@@ -2,15 +2,15 @@
 # Written by tools/copy-baseline.py and checked by tools/check-baseline-pin.py; the paths under
 # assets/baseline/ are relative to the site's output root (site/draft/ while staged, site/ after
 # promotion), and each build tool's key under .baseline/ is relative to the repository root, outside site/.
-# Source: https://posluns.ca/baseline/baseline-1.16.0.tar.gz, archive sha256 59f1a71aed83a886bbfe265f9abe071198c5b8ce44a800474704dcb9a2d9ff06;
-# SHA256SUMS sha256 b7119c62e873b88a129b030785b03618a631cf666d4b114e405da4a70c03f4b4, copied to .baseline/SHA256SUMS.
+# Source: https://posluns.ca/baseline/baseline-1.17.0.tar.gz, archive sha256 0610142fbaf0721eb7bdd65f57ff2c5e5a3607de4d733961b068fd15f8b90ea4;
+# SHA256SUMS sha256 254b59bbc51fa27f93c0e720ad6df255aba6b762460b300c8b0c37adae1fcab1, copied to .baseline/SHA256SUMS.
 # Never edit a copied file; a new version arrives as a new copy and a new pin.
-version = "1.16.0"
+version = "1.17.0"
 
 [files]
 "assets/baseline/LICENSE" = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
 "assets/baseline/NOTICE.md" = "161ad1da47a6083558c90e407b0ddd37765827c7ec304b2584497faa2992b5eb"
-"assets/baseline/baseline.css" = "392597bf9c18a0a03d6f7fb91d173dfdc2041f28070ccea8739cef98d5bbc523"
+"assets/baseline/baseline.css" = "e68b28ffd3da96186cbd5aa772da77364485e3315ab2107a4d36c7be8c2994aa"
 "assets/baseline/copy.js" = "9bf99b50471889b768c795af5a4f84f526cecf7622a1f1265ca3d088b31339a4"
 "assets/baseline/fonts.css" = "b9573d444f52dc81cae6e2620aedfe819976858bd7224bfa721ec00b8880dfad"
 "assets/baseline/fonts/dancing-script-LICENSE.txt" = "c02c0002d3bbd41a16933c162888c400469c7029f1362ca9d60d5ed20ea7d157"

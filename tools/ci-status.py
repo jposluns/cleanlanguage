@@ -27,11 +27,10 @@ alter any system call result, a bind mount can present the real wrapper beside a
 planted gate, and SHELLOPTS with noexec or onecmd makes bash run nothing and exit
 0 before ci-status.sh runs.
 
-The verdict comes from the check-runs API, the only endpoint that sees every required check:
-the Cloudflare Pages build, one of the checks that CLAUDE.md lists as required on main, is
-produced by an external app, not GitHub Actions, so a gate built on actions/runs alone would
-pass while the required check was failing. The legacy commits/<sha>/status endpoint is not
-used either: this repository publishes no commit statuses, so it answers "pending" forever.
+The verdict comes from the check-runs API, which sees the runs of every app on the commit,
+so a failing check from an app other than GitHub Actions still turns the reading red. The
+legacy commits/<sha>/status endpoint is not used: this repository publishes no commit
+statuses, so it answers "pending" forever.
 
 Reading is FAIL-CLOSED. The whole paginated response is parsed as JSON; a page that
 is not an object, a check_runs that is not a list, a check that is not an object, or
@@ -56,29 +55,31 @@ one interval on every green result, whether or not --wait was given.
 
 The workflows of this repository ask GitHub for a run of 4 GitHub Actions jobs, whose display
 names are Plugin manifests, Skill discovery, Agent Plugins manifest and CI status tests, on
-pull request events and on each push to main; the fifth check is the external Cloudflare
-Pages build. None of the 5 is certain to run on a given commit, as the causes of a missing
-check below show. CLAUDE.md lists the Cloudflare build and the first 3 Actions jobs as the
-checks required on main. The tool insists on all 5, so
+pull request events and on each push to main. None of the 4 is certain to run on a given
+commit, as the causes of a missing check below show. CLAUDE.md lists the first 3 as the
+checks required on main. The tool insists on all 4, so
 CI status tests, the job that runs the workflow shape check below, also gates every reading
-through this tool, though GitHub does not require it for a merge. Each Actions job is
-matched by its exact display name (case-sensitive and untrimmed) together with the
-github-actions app slug, so a run of the same name from another app, or an unnamed
-github-actions job such as the sitemap check, never satisfies one; the Cloudflare build is
-matched by the exact app slug and app id of the Cloudflare app on this repository, whatever
-its name, so a run from any other app never satisfies it. If Cloudflare renames or
-re-registers that app, a passing run of it no longer counts, so the reading cannot turn
-green until the pin is updated: a passing reading reads pending, and a red reading still
-reads red. An app id that is neither an integer nor null makes the reading unreadable. Only
-the Cloudflare build is pinned by app id, and an absent or null app id never matches that
-pinned id. The 4 Actions jobs are matched by app slug and display name alone; their app id
-is not compared. A passing reading missing any of the 5 means that check has not registered
-(a malformed branch, a head whose commit message carries a skip marker, a pull request head
-whose merge with main has conflicts, a commit older than the workflow that runs the check,
-such as a main commit from before CI status tests ran on pushes to main, or the external check
-still building); such a reading is downgraded from pass to pending, never to a red, and the
-message naming the missing check says that it runs on every pull request and push, which is
-untrue of such a head with a skip marker or with conflicts, and of such an older commit. A
+through this tool, though GitHub does not require it for a merge. The tool no longer insists
+on the Cloudflare Pages build. On 2026-12-06 the maintainer decided to move the site build to
+the separate repository cleanlanguage_site, and on 2026-12-07 the maintainer decided to remove
+the Cloudflare Pages check from the required set of main, leaving Plugin manifests, Skill
+discovery and Agent Plugins manifest; both decisions are recorded in the maintainer decision
+record. Nor does the tool insist on the Pages build workflow of this repository, which runs
+the 6 offline site gates: by the decision of 2026-12-07 those gates are to run locally,
+through tools/run_all_checks.sh before every merge (CLAUDE.md, site/README.md), a
+procedural step that no check in this tree enforces. Any run other than the 4 Actions jobs,
+whether of the github-actions app (the Pages build job included) or of another app (the
+Cloudflare Pages build included), is still read for its verdict but is never required. Each
+Actions job is matched by its exact display name (case-sensitive and untrimmed) together
+with the github-actions app slug, so a run of the same name from another app, or an unnamed
+github-actions job such as the sitemap check, never satisfies one. An app id that is neither
+an integer nor null makes the reading unreadable. The 4 Actions jobs are matched by app slug
+and display name alone; their app id is not compared. A passing reading missing any of the 4
+means that check has not registered (a malformed branch, a head whose commit message carries
+a skip marker, a pull request head whose merge with main has conflicts, or a commit older
+than the workflow that runs the check, such as a main commit from before CI status tests ran
+on pushes to main); such a reading is downgraded from pass to pending, never to a red, and the
+message names the missing check and says only that it has not registered for the commit. A
 commit that legitimately ran none of them never reads green, a safe failure. Residual: a
 name and an app cannot tell which workflow produced a run, so a pull request that deletes
 one of those workflows and adds another job with the same display name satisfies the check;
@@ -87,15 +88,13 @@ workflow can name a job after one of the 4 display names in a form that the shap
 not read. The tool reads the check runs the API returns under its default filter, the latest
 runs, so whether such a job can take the place of a failed run of the real job in a reading
 depends on how the API selects the latest runs, which this tool does not control. Pointing
---repo at a repository that has no build from the pinned Cloudflare app, or whose triggers
-do not ask GitHub for a run of all 4 GitHub Actions jobs on each pull request and each push
-to main, such as one that filters a check by paths, would downgrade a legitimate green to
-pending. For the 4 GitHub Actions jobs, any conclusion other than success reads as a
-failure (exit 1), skipped and neutral included, because either can mean that the job's steps
-did not run; the statement of the shape check, named below, says why nothing in the workflow
-of such a job can skip it. For the Cloudflare build, skipped and neutral count as passed, as
-GitHub counts them for a required check. Residual: a Cloudflare build that concludes skipped
-or neutral without building therefore reads green.
+--repo at a repository whose triggers do not ask GitHub for a run of all 4 GitHub Actions
+jobs on each pull request and each push to main, such as one that filters a check by paths,
+would downgrade a legitimate green to pending. For the 4 GitHub Actions jobs, any conclusion
+other than success reads as a failure (exit 1), skipped and neutral included, because either
+can mean that the job's steps did not run; the statement of the shape check, named below,
+says why nothing in the workflow of such a job can skip it. For any other run, skipped and
+neutral count as passed, as GitHub counts them for a required check.
 
 A test suite checks the shape of the workflow of each of the 4 Actions jobs.
 The wf_shape comment in tools/test-ci-status.sh states the shape check; nothing here restates it.
@@ -503,9 +502,11 @@ def read_checks(repo: str, full_sha: str, deadline: float):
                 slug = app_id = None
             elif isinstance(app, dict):
                 slug = app.get("slug")
-                # An absent or null app id is tolerated. Only the Cloudflare Pages
-                # check is pinned by app id, and an absent or null id never matches
-                # that pinned id; the 4 Actions checks are matched by slug and name.
+                # An absent or null app id is tolerated. No required check is
+                # pinned by app id; the 4 Actions checks are matched by slug and name.
+                # A present id is still type-checked, so a malformed id makes the
+                # whole reading unreadable, as a malformed field of any run does;
+                # dropping that check would loosen the fail-closed reading.
                 app_id = app.get("id")
                 if app_id is not None and (not isinstance(app_id, int) or isinstance(app_id, bool)):
                     raise Unreadable("check run app.id is not an integer")
@@ -556,25 +557,28 @@ def verdict_of(checks) -> str:
 # The checks on which this tool insists, none of them certain to run on a given
 # commit: the 4 github-actions jobs Plugin manifests, Skill discovery, Agent Plugins
 # manifest and CI status tests, for which the workflows of this repository ask GitHub
-# for a run on pull request events and on each push to main, and the external
-# Cloudflare Pages build. CLAUDE.md lists the Cloudflare build and the first 3 Actions jobs as
-# the checks required on main; the tool also insists on CI status tests, the job
-# that runs the workflow shape check. Any conclusion of an Actions job other than
-# success reads as a failure (verdict_of). A passing reading missing any of them
-# means that check has not registered yet (or the head carries a skip marker, the
+# for a run on pull request events and on each push to main. CLAUDE.md lists the
+# first 3 Actions jobs as the checks required on main; the tool also insists on CI
+# status tests, the job that runs the workflow shape check. The Cloudflare Pages
+# build is not in this list: on 2026-12-06 the maintainer decided to build the site
+# from the separate repository cleanlanguage_site, and on 2026-12-07 decided to remove
+# that check from the required set of main, leaving Plugin manifests, Skill discovery
+# and Agent Plugins manifest (both recorded in the maintainer decision record). The
+# Pages build job of this repository, which runs the 6 offline site gates, is not in
+# this list either: those gates are to run locally before every merge (CLAUDE.md), a
+# procedural step that no check in this tree enforces. verdict_of reads every run:
+# a run not completed reads as pending, and a completed run whose conclusion is not
+# in PASSING_CONCLUSIONS reads as a failure. The success-only rule covers only the 4
+# Actions jobs of this list: for them, skipped and neutral also read as a failure.
+# Any other run, whether of the github-actions app (the Pages build job included) or
+# of another app (the Cloudflare Pages build included), is never required, and its
+# skipped or neutral conclusion counts as passed. A passing reading missing any of the
+# 4 means that check has not registered yet (or the head carries a skip marker, the
 # pull request's merge with main has conflicts, the commit is older than the
 # workflow that runs the check, or the branch is malformed), so it is not green
 # until all are present. Each Actions job is matched by its exact display name
 # together with the github-actions app slug, so a run of the same name from another
-# app, or an unnamed github-actions job, never satisfies one. The Cloudflare build
-# is matched by the exact app slug and app id of the Cloudflare app, read from the
-# live check-runs of commits 846e125 and 35fc546 on 2026-11-03 (slug
-# cloudflare-workers-and-pages, id 85455, owner cloudflare); its name is not
-# consulted. If Cloudflare renames or re-registers that app, a passing run of it no
-# longer counts, so the reading cannot turn green until the pin is updated: a
-# passing reading reads pending ("Cloudflare Pages not registered"), and a red
-# reading still reads red. A new pin is checked against the live check-runs before
-# its change merges.
+# app, or an unnamed github-actions job, never satisfies one.
 # Residual: a name and an app cannot tell which workflow produced a run, so a pull
 # request that deletes one of those workflows and adds another job with the same
 # display name satisfies the check. GitHub's own required check, pinned to an app,
@@ -590,9 +594,6 @@ def _actions_job(name: str):
     return lambda c: c["slug"] == "github-actions" and c["name"] == name
 
 
-CLOUDFLARE_PAGES_SLUG = "cloudflare-workers-and-pages"
-CLOUDFLARE_PAGES_APP_ID = 85455
-
 REQUIRED_ACTIONS_JOBS = (
     ("Plugin manifests", _actions_job("Plugin manifests")),
     ("Skill discovery", _actions_job("Skill discovery")),
@@ -600,10 +601,7 @@ REQUIRED_ACTIONS_JOBS = (
     ("CI status tests", _actions_job("CI status tests")),
 )
 
-REQUIRED_CHECKS = REQUIRED_ACTIONS_JOBS + (
-    ("Cloudflare Pages",
-     lambda c: c["slug"] == CLOUDFLARE_PAGES_SLUG and c["app_id"] == CLOUDFLARE_PAGES_APP_ID),
-)
+REQUIRED_CHECKS = REQUIRED_ACTIONS_JOBS
 
 
 def _required_actions_job(c) -> bool:
@@ -706,7 +704,7 @@ def main() -> int:
             verdict = "pending"
             sys.stderr.write(
                 f"ci-status: required check(s) {', '.join(missing)} not registered for "
-                f"{full_sha} though they run on every PR and push here; not green\n"
+                f"{full_sha}; not green\n"
             )
         if verdict != "pass":
             confirming = False

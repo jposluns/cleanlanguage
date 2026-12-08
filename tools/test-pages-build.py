@@ -4,9 +4,9 @@
 Each case copies the build script into a temporary tree whose tools/ folder
 holds a stub in place of each gate. A stub records its name and arguments and
 exits with the code the case sets. The script runs as a separate process with
-bash, as the build command in site/README.md runs it, but against the stubs.
+bash, as .github/workflows/pages-build.yml runs it, but against the stubs.
 
-EXPECTED is the gate list for the Pages build command, the 5 gates the owner
+EXPECTED is the gate list of tools/pages-build.sh, the 5 gates the owner
 decided and the palette gate that baseline 1.6.0 makes mandatory, kept
 here apart from the script, so a gate dropped from the script, a changed
 argument (build-site.py without --check), a reordered list, or a skipped
@@ -20,14 +20,15 @@ which a reviewer sees.
 The cases pin the gates the script calls, not its other shell commands, so it
 also fails unless the sha256 of the committed script is SCRIPT_SHA256: a
 command added beside the gates, such as 1 that writes under site/ after them
-and so changes what Pages publishes, fails here. To change the script, read
-the whole change, confirm that it changes no file under site/ and still runs
-every gate of EXPECTED, then record the new digest in SCRIPT_SHA256 in the
-same pull request. The Pages build runs the script, not this test, so the
-pin holds only where this test runs (.github/workflows/pages-build.yml).
+and so changes the tree that is exported, fails here. To change the script,
+read the whole change, confirm that it changes no file under site/ and still
+runs every gate of EXPECTED, then record the new digest in SCRIPT_SHA256 in
+the same pull request. The pin holds only where this test runs
+(tools/run_all_checks.sh and .github/workflows/pages-build.yml), not in any
+build or export outside this repository.
 
 It also reads .python-version at the repository root, which names the Python
-release for the Pages build (site/README.md), and fails if the file is missing,
+release for the site's gates (site/README.md), and fails if the file is missing,
 is not one X.Y.Z line as tools/check-python-version.py requires (read as UTF-8
 bytes and matched with that tool's own VERSION_LINE, so a pin the CI step
 refuses fails here too), or names a version outside SUPPORTED_PYTHONS in
@@ -75,7 +76,7 @@ except ImportError:
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "pages-build.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading the change.
-SCRIPT_SHA256 = "0093fb31be24c24ecf84fb7b178279b6ac01fc84f1603d9ae4ad0af923c1f22c"
+SCRIPT_SHA256 = "b67f071e52bca77d9aa17a992e921fc5753c78ad38c28f55beb50a24b8819168"
 PYTHON_VERSION_FILE = REPO_ROOT / ".python-version"
 INLINE_GATE = REPO_ROOT / "tools" / "check-inline-code.py"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"

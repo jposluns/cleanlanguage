@@ -1,0 +1,40 @@
+Align the verifier panel with fleet family rule v1 (#329)
+
+Aligns the verifier panel rules in .claude/commands/flow.md and
+.claude/rules/external/verifier-panel.md with fleet family rule v1
+(rule 18, accepted 2026-12-07), and pins both texts with tests.
+
+Every QA panel now has 2 model families, claude (Anthropic) and gemini
+(Google), in every tier, a critical change and a security-control
+review included, mirroring the fleet rule. The critical classification
+sets the tier and adds no family, and a third family is added only for
+a named change whose need is recorded before its leg is sent. Until the
+project pins AIQT 1.1.1, a local clause in verifier-panel.md replaces
+the vendored AIQT sentence "A critical change adds a third family";
+neither vendored copy is edited.
+
+A family is the model's vendor, taken from the observed model= in the
+leg's status header. The failed-leg and no-verdict wording quotes the
+fleet rule: a failed leg is re-issued once on the same model, then goes
+to the listed backup for its seat, and the secondary pair replaces the
+whole primary pair when the pair cannot be formed.
+
+The cost-cap stop is marked as an interim fleet reading under open
+point OP-6, pending the owner, not settled rule text: it is not a
+failed leg and never moves the seat or reduces the families. It is the
+only addition to the fleet rule; the readings of dispatch results
+beside it are marked as project readings.
+
+The CODEX ROLE LIMIT says that the seat order for codex legs is set by
+the Architect's seat ruling of 2026-12-07 11:09 Toronto,
+"Own seats first, security on OR", not here. It points at the ruling
+and does not restate its conditions.
+
+tools/check-flow-mode.py pins 7 paragraphs of flow.md by sha256. For
+the fleet rule text, the paragraph digests replace substring rule-change
+rows; the rows that existed on main stay. tools/test-check-flow-mode.py
+pins the 5 paragraphs of verifier-panel.md by sha256, and the whole file
+by the sha256 of its raw bytes, so an added paragraph, a joined line or
+a changed line ending fails. A test changes each word of each pinned
+paragraph of both files, 1 word at a time, and checks that each such
+text fails.
