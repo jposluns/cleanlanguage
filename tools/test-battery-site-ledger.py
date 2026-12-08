@@ -26,6 +26,12 @@ HookErrorTests pin the plan's fail-closed hook: each hook error ends the child w
 no program output and the stderr line of the layer that failed (the .pth guard's or the
 module handler's), and leaves no record. Each allowlist validator has a test of its own
 with one fault in an otherwise valid row, so dropping any one validator fails one test.
+test_every_bad_row_is_named_and_no_record_is_matched pins that check names every bad row
+and reports no listed launch as unlisted when the allowlist is malformed.
+test_relative_backlog_row_holds_at_any_checkout_depth runs the real allowlist row for the
+relative backlog path against checkouts at several depths, and
+test_relative_backlog_row_is_not_widened shows that a relative path that does not lead to
+the temporary directory still matches no row.
 """
 
 from __future__ import annotations
@@ -38,6 +44,7 @@ import io
 import json
 import os
 import resource
+import shlex
 import shutil
 import signal
 import subprocess
@@ -592,6 +599,27 @@ class CheckTests(LedgerCase):
         self.assert_row_fails(self.rows.replace("anchor.txt:2", "anchor.txt:4"),
                               "stale ANCHOR tools/anchor.txt:4")
 
+    def test_every_bad_row_is_named_and_no_record_is_matched(self) -> None:
+        """A bad allowlist fails as itself: each bad row is named, no launch reads unlisted."""
+        stale = ("run-a\t" + PY_WORD + r"\ \-I\ x" + "\ttools/anchor.txt:4\tPROBE\tstale\n")
+        unknown = ("run-a\t" + PY_WORD + r"\ \-I\ y" + "\ttools/anchor.txt:1\tNOPE\tclass\n")
+        self.write_rows(self.rows + stale + unknown)
+        self.run_listed()
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("allowlist row 3: stale ANCHOR tools/anchor.txt:4", result.stderr)
+        self.assertIn("allowlist row 4: unknown CLASS 'NOPE'", result.stderr)
+        self.assertIn("no record matched: the allowlist is malformed (2 cause(s)", result.stderr)
+        self.assertNotIn("unlisted record", result.stderr)
+        self.assertNotIn("stale row", result.stderr)
+        self.assertEqual(len(result.stderr.splitlines()), 4, result.stderr)
+        self.assertTrue(self.dir.exists())
+
+    def test_bad_allowlist_still_checks_marks(self) -> None:
+        self.write_rows(self.rows.replace("anchor.txt:2", "anchor.txt:4"))
+        self.child([FLAG_I, "-c", "pass"])
+        self.assert_fails("no enclosing begin mark")
+
 
 class LocalizeTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -647,6 +675,57 @@ class LocalizeTests(unittest.TestCase):
         first = self.tool.normalize(argv + ["/tmp/a.py"], bin_path, self.local)
         second = self.tool.normalize(argv + ["/tmp/b.py"], bin_path, self.local)
         self.assertNotEqual(first, second)
+
+    # Checkouts one and two levels below the temporary directory, and one outside it, each
+    # with the relative path from that checkout to the same file under the temporary directory.
+    DEPTHS = (
+        ("/tmp/wt", "../"),
+        ("/tmp/a/wt", "../../"),
+        ("/home/u/src/wt", "../../../../tmp/"),
+    )
+    BACKLOG = "orch-enum-ab12cd34/TODO.md"
+
+    def test_relative_tmp_reads_the_same_at_any_checkout_depth(self) -> None:
+        for repo, prefix in self.DEPTHS:
+            with self.subTest(repo=repo):
+                got = self.tool.localize(
+                    prefix + self.BACKLOG, Path("/ledger-x"), Path(repo), "/tmp"
+                )
+                self.assertEqual(got, "<reltmp>/" + self.BACKLOG)
+
+    def test_relative_tmp_reads_only_the_exact_prefix(self) -> None:
+        repo = Path("/tmp/a/wt")
+        for element in ("../" + self.BACKLOG, "x/../../" + self.BACKLOG, "../..x/a"):
+            with self.subTest(element=element):
+                got = self.tool.localize(element, Path("/ledger-x"), repo, "/tmp")
+                self.assertEqual(got, element)
+
+    def enumerator_rows_matching(self, repo: str, path: str) -> list:
+        rows = self.tool.load_allowlist(ALLOWLIST)
+        bin_path = "/ledger-x/venv/bin"
+        script = repo + "/tools/orch-enumerate-backlog.py"
+        argv = [bin_path + "/" + PY_WORD, FLAG_I, script, path]
+
+        def local(element: str) -> str:
+            return self.tool.localize(element, Path("/ledger-x"), Path(repo), "/tmp")
+
+        text = shlex.join(self.tool.normalize(argv, bin_path, local))
+        run_line = PY_WORD + " " + FLAG_I + " tools/test-orch-enumerate-backlog.py"
+        return [row[3] for row in rows if row[0] == run_line and row[2].fullmatch(text)]
+
+    def test_relative_backlog_row_holds_at_any_checkout_depth(self) -> None:
+        """The allowlist row for the relative backlog path matches it from every depth."""
+        for repo, prefix in self.DEPTHS:
+            with self.subTest(repo=repo):
+                self.assertEqual(
+                    self.enumerator_rows_matching(repo, prefix + self.BACKLOG),
+                    ["tools/test-orch-enumerate-backlog.py:295"],
+                )
+
+    def test_relative_backlog_row_is_not_widened(self) -> None:
+        """A relative path that does not lead to the temporary directory matches no row."""
+        self.assertEqual(self.enumerator_rows_matching("/tmp/a/wt", "../" + self.BACKLOG), [])
+        self.assertEqual(self.enumerator_rows_matching("/tmp/wt", "../../" + self.BACKLOG), [])
 
 
 class AllowlistTests(unittest.TestCase):

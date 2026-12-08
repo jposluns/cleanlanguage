@@ -51,6 +51,9 @@ a row of its run line nor the top-level exemption; a stale row (one whose run li
 marked, so it was renamed, removed or did not run, or one with zero matches under a run line
 whose end mark carries status 0); and a malformed or duplicate row, an unknown CLASS, an
 empty REASON, or an ANCHOR whose file or line is missing or whose line names no launch.
+check names every bad row, not only the first. When any row is bad, check still runs the
+canary and mark checks but matches no record and judges no row stale, and it says so in one
+line, so a bad row fails the run as itself and not as a flood of unlisted launches.
 Every record is matched against the rows of its run line first, so a row matched by a top-
 level record still counts; the top-level exemption then accepts an unmatched record only when
 it is the first record of a pid whose ppid is BATTERY_PID and whose argv equals the words of
@@ -62,7 +65,9 @@ the repository root as <repo> and each folder name directly under the temporary 
 when a slash follows it, as <tmp>, and a folder named as a whole path as <tmp> only when its
 name has the mkdtemp shape (a known prefix and 8 random characters), so a row does not depend
 on the checkout path or a random folder name while distinct files under the temporary
-directory stay distinct), ANCHOR
+directory stay distinct; an element that starts with the temporary directory spelled relative
+to the repository root, then a slash, reads that prefix as <reltmp>, so a row for a relative
+path does not depend on the checkout depth), ANCHOR
 (repo-relative path:line of the launch), CLASS and REASON. Lines that start with # are comments.
 """
 
@@ -270,11 +275,25 @@ def localize(element: str, directory: Path, repo: Path, tmp: str) -> str:
     alike, and only the random folder name is read as fixed. A folder named as a whole path,
     with no slash after it, reads <tmp> only when its name has the mkdtemp shape of
     MKDTEMP_FOLDER (a known prefix and 8 random characters).
+
+    An element that starts with the temporary directory spelled relative to the repository
+    root (os.path.relpath(tmp, repo), then a slash) has that prefix read as <reltmp>, the
+    way a test that passes a path relative to the battery's working folder spells it. So
+    ../orch-enum-ab12cd34/TODO.md from a checkout one level below the temporary directory
+    and ../../orch-enum-ab12cd34/TODO.md from one two levels below both read
+    <reltmp>/orch-enum-ab12cd34/TODO.md. Only that exact prefix, at the start of the element,
+    is read; any other relative path is kept, and the rest of the element is kept as is.
     """
     for path, token in ((str(directory), "<ledger>"), (str(repo), "<repo>")):
         if path not in ("", "/"):
             element = re.sub(re.escape(path) + r"(?![^/\s'\"\]])", token, element)
     if tmp not in ("", "/"):
+        # Read the relative prefix first: from a checkout outside the temporary directory
+        # the relative spelling ends in the absolute one (../../tmp/...), which the two
+        # substitutions below would otherwise rewrite into ../..<tmp>/...
+        relative = os.path.relpath(tmp, str(repo))
+        if relative != "." and element.startswith(relative + "/"):
+            element = "<reltmp>" + element[len(relative):]
         element = re.sub(re.escape(tmp) + TMP_FOLDER, "<tmp>", element)
         element = re.sub(re.escape(tmp) + MKDTEMP_FOLDER, "<tmp>", element)
     return element
@@ -353,50 +372,76 @@ def known_shape(obj: object) -> bool:
     return False
 
 
+class AllowlistError(LedgerError):
+    """A malformed allowlist: PROBLEMS holds one cause per bad row, in file order."""
+
+    def __init__(self, problems: list[str]) -> None:
+        super().__init__("; ".join(problems))
+        self.problems = problems
+
+
+def row_problem(number: int, line: str, seen: set) -> tuple[str | None, tuple | None]:
+    """Validate one allowlist row: return (cause, None) for a bad row, (None, row) otherwise."""
+    fields = line.split("\t")
+    if len(fields) != 5:
+        return f"allowlist row {number}: expected 5 tab-separated fields", None
+    run_line, pattern, anchor, cls, reason = fields
+    if not run_line.strip() or not pattern:
+        return f"allowlist row {number}: empty RUN-LINE or ARGV-PATTERN", None
+    try:
+        compiled = re.compile(pattern)
+    except re.error as exc:
+        return f"allowlist row {number}: pattern does not compile: {exc}", None
+    file_part, sep, line_part = anchor.rpartition(":")
+    if not sep or not file_part or not line_part.isdigit() or int(line_part) < 1:
+        return f"allowlist row {number}: ANCHOR is not path:line", None
+    anchor_path = REPO / file_part
+    try:
+        anchor_text = anchor_path.read_bytes().decode("utf-8", "replace")
+    except OSError:
+        return f"allowlist row {number}: ANCHOR file missing: {file_part}", None
+    anchor_lines = anchor_text.split("\n")[:-1]
+    if int(line_part) > len(anchor_lines):
+        return f"allowlist row {number}: ANCHOR line missing: {anchor}", None
+    if not ANCHOR_LAUNCH.search(anchor_lines[int(line_part) - 1]):
+        return (
+            f"allowlist row {number}: stale ANCHOR {anchor}: the line names no interpreter launch",
+            None,
+        )
+    if cls not in CLASSES:
+        return f"allowlist row {number}: unknown CLASS {cls!r}", None
+    if not reason.strip():
+        return f"allowlist row {number}: empty REASON", None
+    key = (run_line, pattern)
+    if key in seen:
+        return f"allowlist row {number}: duplicate row", None
+    seen.add(key)
+    return None, (run_line, pattern, compiled, anchor, cls, reason)
+
+
 def load_allowlist(path: Path) -> list[tuple[str, str, re.Pattern, str, str, str]]:
+    """Load every row; on any bad row raise AllowlistError naming every bad row, not the first.
+
+    The first fault of each row is its cause; the remaining rows are still read, so one
+    run of check names all the bad rows at once.
+    """
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        raise LedgerError(f"allowlist unreadable: {path}: {exc}") from None
+        raise AllowlistError([f"allowlist unreadable: {path}: {exc}"]) from None
     rows = []
+    problems = []
     seen = set()
     for number, line in enumerate(text.splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
-        fields = line.split("\t")
-        if len(fields) != 5:
-            raise LedgerError(f"allowlist row {number}: expected 5 tab-separated fields")
-        run_line, pattern, anchor, cls, reason = fields
-        if not run_line.strip() or not pattern:
-            raise LedgerError(f"allowlist row {number}: empty RUN-LINE or ARGV-PATTERN")
-        try:
-            compiled = re.compile(pattern)
-        except re.error as exc:
-            raise LedgerError(f"allowlist row {number}: pattern does not compile: {exc}") from None
-        file_part, sep, line_part = anchor.rpartition(":")
-        if not sep or not file_part or not line_part.isdigit() or int(line_part) < 1:
-            raise LedgerError(f"allowlist row {number}: ANCHOR is not path:line")
-        anchor_path = REPO / file_part
-        try:
-            anchor_text = anchor_path.read_bytes().decode("utf-8", "replace")
-        except OSError:
-            raise LedgerError(f"allowlist row {number}: ANCHOR file missing: {file_part}") from None
-        anchor_lines = anchor_text.split("\n")[:-1]
-        if int(line_part) > len(anchor_lines):
-            raise LedgerError(f"allowlist row {number}: ANCHOR line missing: {anchor}")
-        if not ANCHOR_LAUNCH.search(anchor_lines[int(line_part) - 1]):
-            raise LedgerError(
-                f"allowlist row {number}: stale ANCHOR {anchor}: the line names no interpreter launch"
-            )
-        if cls not in CLASSES:
-            raise LedgerError(f"allowlist row {number}: unknown CLASS {cls!r}")
-        if not reason.strip():
-            raise LedgerError(f"allowlist row {number}: empty REASON")
-        key = (run_line, pattern)
-        if key in seen:
-            raise LedgerError(f"allowlist row {number}: duplicate row")
-        seen.add(key)
-        rows.append((run_line, pattern, compiled, anchor, cls, reason))
+        problem, row = row_problem(number, line, seen)
+        if problem is not None:
+            problems.append(problem)
+        else:
+            rows.append(row)
+    if problems:
+        raise AllowlistError(problems)
     return rows
 
 
@@ -453,9 +498,17 @@ def cmd_mark(directory: Path, args: list[str]) -> int:
 
 
 def check_entries(
-    directory: Path, battery_pid: int, entries: list[dict], rows: list, closing: str
+    directory: Path, battery_pid: int, entries: list[dict], rows: list | None, closing: str
 ) -> list[str]:
+    """Check the canaries, the marks and every record; ROWS None checks no record against rows.
+
+    cmd_check passes None when the allowlist is malformed: the canary, mark and enclosing
+    begin checks still run, because they do not depend on the rows, but no record is
+    matched and no row is judged stale, so a bad row is never reported as unlisted launches.
+    """
     causes = []
+    match = rows is not None
+    rows = rows or []
     bin_path = venv_bin(directory)
     ledger_dir = Path(os.path.normpath(os.path.abspath(str(directory))))
     tmp = os.path.normpath(os.path.abspath(tempfile.gettempdir()))
@@ -511,6 +564,8 @@ def check_entries(
         if current is None:
             causes.append(f"record with no enclosing begin mark: {argv_text}")
             continue
+        if not match:
+            continue
         try:
             words = shlex.split(current)
         except ValueError:
@@ -542,12 +597,20 @@ def check_entries(
 
 
 def cmd_check(directory: Path, battery_pid: int) -> int:
+    # A malformed allowlist stops the matching but not the check: every bad row is named,
+    # one line says that no record was matched, and the run still fails. Matching against
+    # the valid rows alone would report each launch of a bad row as an unlisted record,
+    # which is false (the launch is listed, by a bad row) and grows with the battery.
     causes = []
-    rows = []
+    rows = None
     try:
         rows = load_allowlist(ALLOWLIST)
-    except LedgerError as exc:
-        causes.append(str(exc))
+    except AllowlistError as exc:
+        causes.extend(exc.problems)
+        causes.append(
+            f"no record matched: the allowlist is malformed ({len(exc.problems)} cause(s) "
+            "above); fix it and run the battery again"
+        )
     closing = secrets.token_hex(16)
     ledger = directory / LEDGER
     entries = None

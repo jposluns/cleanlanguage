@@ -11,7 +11,9 @@
 #                 the repository root reads <repo> and each folder name directly
 #                 under the temporary directory, when a slash follows it, reads <tmp>,
 #                 as does a folder named as a whole path whose name has the mkdtemp
-#                 shape (a known prefix and 8 random characters);
+#                 shape (a known prefix and 8 random characters); an element that
+#                 starts with the temporary directory spelled relative to the
+#                 repository root, then a slash, reads that prefix as <reltmp>;
 #                 shlex.join quotes these elements, so a pattern matches
 #                 '<venv>/python3', with the quotes)
 #   ANCHOR        repo-relative path:line of the launch in the source; the line must
@@ -128,7 +130,7 @@ python3 -I tools/test-orch-enumerate-backlog.py	'<venv>/python3'\ \-I\ '<repo>/t
 python3 -I tools/test-orch-enumerate-backlog.py	'<venv>/python3'\ \-I\ '<repo>/tools/orch\-enumerate\-backlog\.py'\ \-\-dump\-cells\ a\.md\ b\.md	tools/test-orch-enumerate-backlog.py:1216	RECORD	ErrorPosition.test_usage_errors runs the enumerator -I --dump-cells with two operands and records the positioned usage failure.
 python3 -I tools/test-orch-enumerate-backlog.py	'<venv>/python3'\ \-I\ '<repo>/tools/orch\-enumerate\-backlog\.py'\ \-\-other\ x	tools/test-orch-enumerate-backlog.py:295	RECORD	FailClosed.test_usage_errors_exit_2 runs the enumerator -I with an unknown option through run_enum (called at line 656) and records exit 2.
 python3 -I tools/test-orch-enumerate-backlog.py	'<venv>/python3'\ \-I\ '<repo>/tools/orch\-enumerate\-backlog\.py'\ \-x	tools/test-orch-enumerate-backlog.py:1216	RECORD	ErrorPosition.test_usage_errors runs the enumerator -I with an unknown short option and records the positioned usage failure.
-python3 -I tools/test-orch-enumerate-backlog.py	'<venv>/python3'\ \-I\ '<repo>/tools/orch\-enumerate\-backlog\.py'\ \.\./orch\-enum\-[a-z0-9_]{8}/TODO\.md	tools/test-orch-enumerate-backlog.py:295	RECORD	Golden.test_source_locator_is_the_absolute_backlog_path runs the enumerator -I through run_enum (called at line 397) on a relative path, so the random folder name stays in the record unnormalized.
+python3 -I tools/test-orch-enumerate-backlog.py	'<venv>/python3'\ \-I\ '<repo>/tools/orch\-enumerate\-backlog\.py'\ '<reltmp>/orch\-enum\-[a-z0-9_]{8}/TODO\.md'	tools/test-orch-enumerate-backlog.py:295	RECORD	Golden.test_source_locator_is_the_absolute_backlog_path runs the enumerator -I through run_enum (called at line 397) on a path relative to the repository root, whose temporary directory prefix reads <reltmp> at any checkout depth while the random folder name stays in the record unnormalized.
 python3 -I tools/test-orch-enumerate-backlog.py	'<venv>/python3'\ \-I\ '<repo>/tools/orch\-enumerate\-backlog\.py'\ /dev/null	tools/test-orch-enumerate-backlog.py:942	RECORD	InputFileType.run_bounded and ErrorPosition.run_bounded at line 1216 run the enumerator -I on /dev/null and record the character device refusal.
 python3 -I tools/test-orch-enumerate-backlog.py	'<venv>/python3'\ \-I\ '<repo>/tools/orch\-enumerate\-backlog\.py'\ TODO\.md	tools/test-orch-enumerate-backlog.py:1759	RECORD	The os.execv in the GONE_CWD_PROG constant, launched at line 1863, re-executes the enumerator -I with a relative TODO.md in a removed working folder and the outcome is recorded.
 python3 -I tools/test-orch-enumerate-backlog.py	'<venv>/python3'\ \-I\ '<repo>/tools/orch\-enumerate\-backlog\.py'\ a\ b	tools/test-orch-enumerate-backlog.py:295	RECORD	FailClosed.test_usage_errors_exit_2 runs the enumerator -I with two operands through run_enum (called at line 656) and records exit 2.
