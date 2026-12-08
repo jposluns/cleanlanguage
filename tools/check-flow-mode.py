@@ -189,15 +189,15 @@ PARAGRAPHS = [
     ("the cycle steps", "1. REFRESH: ",
      "989b6c8929d8818cd2b63341f622dfaed510c89efed1ef9bf6e12dc050131a94"),
     ("the seeding paragraph", "Per item (the machine-local",
-     "40261fc0cb1dfdf2d965d8cf681e79c0c95d50fa0c49c05decd2e700432fb703"),
+     "09812fece6abc939c9d89bb80f1d80d455cd8e7c4c8e6cc4aaebe499ccd8ddeb"),
     ("FAILED LEG", "FAILED LEG (every family, every tier):",
-     "4103cfc013f6ba724496da28d1dc13c279956a2143f18b88818e28edca45630c"),
+     "5753462600f3aa383f43dffa4429d56a76b3beb48ba45b3404e51d7b5af8b728"),
     ("the CODEX ROLE LIMIT", "CODEX ROLE LIMIT: ",
      "4fce36203db21f99cc16c7ee91b2d1882d76c7c60f9ac84d399a9faf438b91b8"),
     ("the tiers paragraph", "The tiers (light, substantive, and sensitive)",
      "633b96dd2ad43844d07d8c72f8d89f8c8b7832acdd105db1b69b62bd0bfb51ca"),
     ("VERIFIER DIVERSITY", "VERIFIER DIVERSITY (QA, every tier):",
-     "3ebd1bc4cbe259b65568da36896ebc15d1ff5ab17b603b5c44c53e6a5353fad1"),
+     "b093e6f224ada756767c8de57e71eadc5e8eeead93f93bfbbda07ad61abcbf98"),
 ]
 DIGEST_LINE = "     \"{}\"),"
 TABLE_FILE = "tools/check-flow-mode.py"

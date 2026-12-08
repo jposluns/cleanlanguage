@@ -310,10 +310,15 @@ paragraph found 0 times when its first character changes and found 2 times when 
 The panel file has no rule-change rows: test_each_word_of_each_pinned_paragraph_changed_fails
 changes each word of each of its pinned paragraphs, 1 word at a time, and each such text fails
 with the report that the paragraph has changed, or with the paragraph found 0 times when the word
-is in its opening text. An edit of the
-heading, which is not pinned, passes. The report that a panel paragraph has changed gives the
+is in its opening text. The report that a panel paragraph has changed gives the
 1-line update to PANEL_PARAGRAPHS, so an intended edit of the file is committed with its new
-sha256 there, and that changed row in the diff is what shows it to a reviewer.
+sha256 there, and that changed row in the diff is what shows it to a reviewer. The paragraph
+sha256s collapse white space and find each paragraph wherever it sits, so PANEL_FILE_SHA256 also
+pins the sha256 of the whole file, its exact text with no white space collapsed, and stands alone
+on 1 line of this test. A paragraph added at the end, after the heading or before the first line,
+the front matter lines joined, and a bullet break made a space each fail with the report that the
+whole file has changed, which gives the 1-line update to PANEL_FILE_SHA256. An edit of the heading,
+which no paragraph pin holds, fails with that report alone.
 
 Usage: python3 -I tools/test-check-flow-mode.py
 Exit 0 when every case passes; 1 otherwise.
@@ -553,6 +558,15 @@ PANEL_PARAGRAPHS = [
     ("the flow pointer", "`.claude/commands/flow.md` (FAILED LEG,",
      "ace83c370aadb229c59dcd3838b9cab4a090a9f3bb60e9d39f200138b4d8cd3b"),
 ]
+# The sha256 of the whole of verifier-panel.md, its exact text with no white space collapsed. The
+# paragraph sha256s above collapse white space and find each paragraph wherever it sits, so this
+# sha256 is what fails a paragraph added anywhere in the file, an edit of the heading, or a changed
+# line break, such as the front matter lines joined or a bullet break made a space. It stands
+# alone on its line in the form of PANEL_FILE_LINE, so the update that clears its report is the
+# 1-line update that the report gives.
+PANEL_FILE_LINE = "PANEL_FILE_SHA256 = \"{}\""
+PANEL_FILE_SHA256 = "d1e8e89007c6e9c77aaa018c5c731859e970f49dddaadadcbe900478552d00ef"
+FILE_CHANGED = "the whole file has changed: its sha256 is now "
 
 
 def launch(args, check=CHECK, ascii_stdout=False, env=None, **streams):
@@ -2612,6 +2626,12 @@ def panel_findings(text):
                          " in {} with '{}'".format(PANEL.name, first, last, label, now,
                                                    DIGEST_LINE.format(pinned), PANEL_FILE,
                                                    DIGEST_LINE.format(now)))
+    whole = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    if whole != PANEL_FILE_SHA256:
+        found.append("{}: {}{}; to clear this report alone, replace the line '{}' in {} with"
+                     " '{}'".format(PANEL.name, FILE_CHANGED, whole,
+                                    PANEL_FILE_LINE.format(PANEL_FILE_SHA256), PANEL_FILE,
+                                    PANEL_FILE_LINE.format(whole)))
     return found
 
 
@@ -2657,9 +2677,38 @@ class Panel(unittest.TestCase):
                                                   NOT_ONCE.format(name, opening, count)),
                                   panel_findings(replaced(text, paragraph, edited)))
 
-    def test_an_edit_outside_the_pinned_panel_paragraphs_passes(self):
-        self.assertEqual(panel_findings(replaced(panel_text(), "# Verifier panel",
-                                                 "# The verifier panel")), [])
+    def test_the_panel_file_sha256_stands_alone_on_its_line(self):
+        source = Path(__file__).read_text(encoding="utf-8").split("\n")
+        self.assertEqual(source.count(PANEL_FILE_LINE.format(PANEL_FILE_SHA256)), 1)
+
+    def test_an_edit_outside_the_pinned_panel_paragraphs_fails_by_the_whole_file_alone(self):
+        found = panel_findings(replaced(panel_text(), "# Verifier panel", "# The verifier panel"))
+        self.assertEqual(len(found), 1, found)
+        self.assertIn(FILE_CHANGED, found[0])
+
+    def test_a_paragraph_added_to_the_panel_file_fails(self):
+        text = panel_text()
+        added = "A critical change adds a third family from its first DISCOVERY round."
+        for place, edited in (("at the end", text + "\n" + added + "\n"),
+                              ("after the heading",
+                               replaced(text, "# Verifier panel\n",
+                                        "# Verifier panel\n\n" + added + "\n")),
+                              ("before the first line", added + "\n\n" + text)):
+            with self.subTest(place=place):
+                found = panel_findings(edited)
+                self.assertTrue(any(FILE_CHANGED in line for line in found), found)
+
+    def test_a_changed_line_break_in_the_panel_file_fails(self):
+        text = panel_text()
+        joined = replaced(text, "---\nname: verifier-panel\ndescription:",
+                          "--- name: verifier-panel description:")
+        joined = replaced(joined, "'.\n---\n", "'. ---\n")
+        bullet = replaced(text, "\n- The panel is claude", " - The panel is claude")
+        for change, edited in (("the front matter lines joined", joined),
+                               ("a bullet break made a space", bullet)):
+            with self.subTest(change=change):
+                found = panel_findings(edited)
+                self.assertTrue(any(FILE_CHANGED in line for line in found), found)
 
 
 def word_changed(word):

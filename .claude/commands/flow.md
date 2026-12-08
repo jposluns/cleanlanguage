@@ -96,9 +96,10 @@ Per item (the machine-local "Working method" section sets which of these steps a
     its place. While a seed is owed, the COMBINE step is HELD as (c) holds it. A seed leg of
     either family that runs and delivers no seed is a failed seed leg (the quote and leg-failure
     conditions of FAILED LEG below bind review legs only, not seed output): its seed is OWED in
-    the same way. A seed leg that runs and stops at its cost cap is not a failed seed leg: its
-    seed is OWED for a cost cap. Every other owed seed, whatever its family and whether the
-    family was unreachable or its seed leg failed, follows the order that the fleet family rule
+    the same way. A seed leg that runs and stops at its cost cap is not a failed seed leg. A seed
+    owed because its family is at its cost cap, before or during its leg, is OWED for a cost cap.
+    Every other owed seed, whatever its family and whether the family was unreachable or its
+    seed leg failed, follows the order that the fleet family rule
     (rule 18) sets for a failed leg: "Re-issue a failed leg on the same model once. If it fails
     again or the model is unreachable, use the listed backup for that seat." At each later FEED
     THE PIPELINE step (cycle step 2), the seed is re-issued once on the same model when that
@@ -150,15 +151,17 @@ counts only when it delivers the agreed verdict line and completion marker, its 
 the observed model, and it passes the project's delivery checks (control block, claims check).
 These count as no verdict: empty, truncated, errored, NONZERO or systemic-empty deliveries;
 timed-out legs; capacity-busy legs; degenerate legs; legs whose content refuses or limits the
-review; and legs graded DEGRADED." A leg that ends `FAILOVER_LIMIT` (exit 4) at the failover
-bound of its own dispatch, ends `EXHAUSTED` (exit 5, rate-limited or out of quota) or fails on
-dispatch auth delivers no verdict line and completion marker, so it delivers no verdict; an
-UNVERIFIABLE result is a delivered verdict, not a failed leg. As that rule sets,
+review; and legs graded DEGRADED." Project readings of dispatch results, which the fleet rule
+does not state: a leg that ends `FAILOVER_LIMIT` (exit 4) at the failover bound of its own
+dispatch, ends `EXHAUSTED` (exit 5, rate-limited or out of quota) or fails on dispatch auth
+delivers no verdict line and completion marker, so it delivers no verdict; an UNVERIFIABLE
+result is a delivered verdict, not a failed leg. As that rule sets,
 "`evidence=UNATTESTED` and `advisory=true` do not stop a leg counting. A `refusal_scan=FAIL`
-flag alone does not stop a leg counting unless the delivered content actually refuses." The 1
-addition to that rule here, marked interim and pending the owner under OP-6 below: a stop at a
-cost cap is none of these ways, whatever its exit status or its delivery, and the OP-6 reading
-below governs it;
+flag alone does not stop a leg counting unless the delivered content actually refuses." Beside
+these project readings and the project reading of `orch-verify --pick` below, the 1 addition
+to that rule here, marked interim and pending the owner under OP-6 below: a stop at a cost cap
+is none of these ways, whatever its exit status or its delivery, and the OP-6 reading below
+governs it;
 (2) a quote in it is absent from its source;
 (3) a quote in it breaches the whole-line rule that Entry 125 states, the rule of the maintainer
 decisions of Entries 61, 63, 64 and 69 (2026-11-14 and 2026-11-15; the coordinator's correction
@@ -182,8 +185,10 @@ the fleet family rule (rule 18) sets: "Re-issue such a leg. Change the brief fir
 failure came from the brief." "Re-issue a failed leg on the same model once. If it fails again
 or the model is unreachable, use the listed backup for that seat. Any backup from a different
 vendor than the other counted leg counts as the second family." The listed backup is the one
-for that seat in the fleet model list, and a failed `orch-verify --pick` for the leg's route is
-1 way that the model is unreachable. This project also records each failed leg and waits
+for that seat in the fleet model list. As a project reading, not fleet rule text, a failed
+`orch-verify --pick` for the leg's route is 1 way that the model is unreachable, unless the
+family is at its cost cap, which the OP-6 reading below governs. This project also records
+each failed leg and waits
 between attempts. VERIFIER DIVERSITY sets what follows when no backup forms the pair.
 Unavailable means unreachable, not unbudgeted. Interim fleet reading under open point OP-6,
 pending the owner, not settled rule text: a cost-cap stop is not a failed leg and never moves
@@ -280,7 +285,7 @@ leg from the drafter's family counts. Both legs must come back properly on the s
 revision. A static-only (UNEXECUTED) leg counts as a family only beside a counted leg from
 another family that executed. Its PASS never outweighs another counted leg's FAIL.
 A required family is never dropped, for cost or for any other reason; an unreachable model
-goes to the backup order below. When a
+goes to the listed backup for its seat, in the order that FAILED LEG sets. When a
 leg fails, FAILED LEG sets the one retry order; a backup from a different vendor than the other
 counted leg counts as the second family, and if the pair cannot be formed, the secondary pair
 from the fleet model list replaces the whole primary pair on that revision. No single-family
