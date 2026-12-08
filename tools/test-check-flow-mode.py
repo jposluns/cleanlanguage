@@ -2673,9 +2673,12 @@ def file_changed_line(data):
 
 class Panel(unittest.TestCase):
     def assert_each_changed(self, text, names):
-        found = panel_findings(text)
-        for name in names:
-            self.assertIn(panel_changed_line(text, name), found)
+        """panel_findings of text is exactly the report line of each pinned paragraph called a name
+        in names, in the order of names, and then the whole-file line, so a dropped, added or
+        reordered line fails."""
+        self.assertEqual(panel_findings(text),
+                         [panel_changed_line(text, name) for name in names]
+                         + [file_changed_line(text.encode("utf-8"))])
 
     def test_the_committed_panel_rules_are_unchanged(self):
         self.assertEqual(panel_findings(panel_text()), [])
@@ -2709,9 +2712,11 @@ class Panel(unittest.TestCase):
             [paragraph] = [block[2] for block in blocks if check.starts_with(block[2], opening)]
             for edited, count in (("x" + paragraph[1:], 0), (paragraph + "\n\n" + paragraph, 2)):
                 with self.subTest(paragraph=name, found=count):
-                    self.assertIn("{}: {}".format(PANEL.name,
-                                                  NOT_ONCE.format(name, opening, count)),
-                                  panel_findings(replaced(text, paragraph, edited)))
+                    changed = replaced(text, paragraph, edited)
+                    self.assertEqual(panel_findings(changed),
+                                     ["{}: {}".format(PANEL.name,
+                                                      NOT_ONCE.format(name, opening, count)),
+                                      file_changed_line(changed.encode("utf-8"))])
 
     def test_the_panel_file_sha256_stands_alone_on_its_line(self):
         source = Path(__file__).read_text(encoding="utf-8").split("\n")

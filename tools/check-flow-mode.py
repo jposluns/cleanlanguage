@@ -193,7 +193,7 @@ PARAGRAPHS = [
     ("FAILED LEG", "FAILED LEG (every family, every tier):",
      "5753462600f3aa383f43dffa4429d56a76b3beb48ba45b3404e51d7b5af8b728"),
     ("the CODEX ROLE LIMIT", "CODEX ROLE LIMIT: ",
-     "271e9f0a44642a2c62c3e0de9f7332152b74973759087f2bb4a017d9b970288c"),
+     "bc4f6a0dec126568715fe86435c8f6b259b330acd708e235bef7017fe6779abf"),
     ("the tiers paragraph", "The tiers (light, substantive, and sensitive)",
      "633b96dd2ad43844d07d8c72f8d89f8c8b7832acdd105db1b69b62bd0bfb51ca"),
     ("VERIFIER DIVERSITY", "VERIFIER DIVERSITY (QA, every tier):",
