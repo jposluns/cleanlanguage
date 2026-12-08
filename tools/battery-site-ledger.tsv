@@ -9,7 +9,9 @@
 #                 program after -c reads <c:SHA12>, an element over 256 characters reads
 #                 <long:SHA12>; before any digest, the ledger folder reads <ledger>,
 #                 the repository root reads <repo> and each folder name directly
-#                 under the temporary directory, when a slash follows it, reads <tmp>;
+#                 under the temporary directory, when a slash follows it, reads <tmp>,
+#                 as does a folder named as a whole path whose name has the mkdtemp
+#                 shape (a known prefix and 8 random characters);
 #                 shlex.join quotes these elements, so a pattern matches
 #                 '<venv>/python3', with the quotes)
 #   ANCHOR        repo-relative path:line of the launch in the source; the line must

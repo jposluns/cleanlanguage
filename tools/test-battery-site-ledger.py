@@ -619,6 +619,35 @@ class LocalizeTests(unittest.TestCase):
         second = self.tool.normalize(argv + ["/tmp/b.py"], bin_path, self.local)
         self.assertNotEqual(first, second)
 
+    def test_mkdtemp_folder_named_whole_reads_tmp(self) -> None:
+        self.assertEqual(self.local("/tmp/orch-enum-iaq891o8"), "<tmp>")
+        self.assertEqual(self.local("/tmp/tmpab12cd_9"), "<tmp>")
+        self.assertEqual(self.local("/tmp/orch-stage2-starts-ab12cd34"), "<tmp>")
+        self.assertEqual(self.local("open('/tmp/orch-enum-ab12cd34')"), "open('<tmp>')")
+        real = tempfile.mkdtemp(prefix="orch-enum-")
+        self.addCleanup(os.rmdir, real)
+        tmp = os.path.dirname(real)
+        self.assertEqual(
+            self.tool.localize(real, Path("/ledger-x"), Path("/repo-x"), tmp), "<tmp>"
+        )
+
+    def test_mkdtemp_shape_does_not_merge_distinct_scripts(self) -> None:
+        self.assertNotEqual(self.local("/tmp/a.py"), self.local("/tmp/b.py"))
+        self.assertEqual(self.local("/tmp/tmpab12cd34.py"), "/tmp/tmpab12cd34.py")
+        self.assertNotEqual(self.local("/tmp/tmpab12cd34.py"), self.local("/tmp/tmpef56gh78.py"))
+        self.assertEqual(self.local("/tmp/orch-enum-ab12cd3"), "/tmp/orch-enum-ab12cd3")
+        self.assertEqual(self.local("/tmp/orch-enum-ab12cd345"), "/tmp/orch-enum-ab12cd345")
+        self.assertEqual(self.local("/tmp/build-artifact"), "/tmp/build-artifact")
+        self.assertNotEqual(self.local("/tmp/build-artifact"), self.local("/tmp/build-compiled"))
+        one = "open('/tmp/a.py'); open('/tmp/orch-enum-ab12cd34')"
+        two = "open('/tmp/b.py'); open('/tmp/orch-enum-ab12cd34')"
+        self.assertNotEqual(self.local(one), self.local(two))
+        bin_path = "/ledger-x/venv/bin"
+        argv = [PY_WORD, FLAG_I, "-c", "import sys; sys.argv[1]"]
+        first = self.tool.normalize(argv + ["/tmp/a.py"], bin_path, self.local)
+        second = self.tool.normalize(argv + ["/tmp/b.py"], bin_path, self.local)
+        self.assertNotEqual(first, second)
+
 
 class AllowlistTests(unittest.TestCase):
     def test_allowlist_rows_are_well_formed(self) -> None:

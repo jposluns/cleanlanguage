@@ -59,8 +59,10 @@ the current run line.
 Allowlist rows, tab-separated: RUN-LINE, ARGV-PATTERN (a regular expression that must match
 the whole shlex-joined normalized argv, in which check also reads the ledger DIR as <ledger>,
 the repository root as <repo> and each folder name directly under the temporary directory,
-when a slash follows it, as <tmp>, so a row does not depend on the checkout path or a random
-folder name while distinct files under the temporary directory stay distinct), ANCHOR
+when a slash follows it, as <tmp>, and a folder named as a whole path as <tmp> only when its
+name has the mkdtemp shape (a known prefix and 8 random characters), so a row does not depend
+on the checkout path or a random folder name while distinct files under the temporary
+directory stay distinct), ANCHOR
 (repo-relative path:line of the launch), CLASS and REASON. Lines that start with # are comments.
 """
 
@@ -99,6 +101,25 @@ PTH = "00-cl-site-ledger.pth"
 # before a character that is neither a slash nor white space, so the name never runs into
 # the next path of a -c program and a file directly under the temporary directory is kept.
 TMP_FOLDER = r"/(?:[^/\s'\"\]]|[ '](?=[^/\s]))+(?=/)"
+# A folder that tempfile.mkdtemp or TemporaryDirectory made directly under the temporary
+# directory, named as a whole path (no slash follows it, as when a test passes the folder
+# itself), also reads <tmp>, but only in the exact shape tempfile gives: one of these known
+# prefixes and then 8 characters from [a-z0-9_], ending where the path ends. Any other name
+# directly under the temporary directory (/tmp/a.py, /tmp/tmpab12cd34.py, a -c program that
+# names two such files) is kept, so distinct temporary scripts and files stay distinct.
+MKDTEMP_PREFIXES = (
+    "tmp",
+    "orch-enum-",
+    "orch-migrate-",
+    "orch-stage1-",
+    "orch-stage2-",
+    "orch-stage2-starts-",
+    "orch-time-limits-",
+)
+MKDTEMP_FOLDER = (
+    "/(?:" + "|".join(re.escape(prefix) for prefix in MKDTEMP_PREFIXES) + ")"
+    + r"[a-z0-9_]{8}(?![^/\s'\"\]])"
+)
 ANCHOR_LAUNCH = re.compile(r"python|executable|\bPY\b|subprocess|\bexec\w*\(|\brun\w*\(")
 
 # The .pth guard, parsed by exec inside the .pth line and spliced into it by one repr. site
@@ -246,13 +267,16 @@ def localize(element: str, directory: Path, repo: Path, tmp: str) -> str:
     followed by a slash, reads <tmp>; the rest of the path is kept, so two distinct scripts
     or files under the temporary directory (/tmp/a.py and /tmp/b.py, or <tmp>/a.py and
     <tmp>/b.py in two random folders) stay distinct, in an argv element and in a -c program
-    alike, and only the random folder name is read as fixed.
+    alike, and only the random folder name is read as fixed. A folder named as a whole path,
+    with no slash after it, reads <tmp> only when its name has the mkdtemp shape of
+    MKDTEMP_FOLDER (a known prefix and 8 random characters).
     """
     for path, token in ((str(directory), "<ledger>"), (str(repo), "<repo>")):
         if path not in ("", "/"):
             element = re.sub(re.escape(path) + r"(?![^/\s'\"\]])", token, element)
     if tmp not in ("", "/"):
         element = re.sub(re.escape(tmp) + TMP_FOLDER, "<tmp>", element)
+        element = re.sub(re.escape(tmp) + MKDTEMP_FOLDER, "<tmp>", element)
     return element
 
 
