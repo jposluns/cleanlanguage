@@ -100,7 +100,7 @@ jobs:
 
       - name: Release asset name lint
         shell: bash
-        run: python3 -I tools/check-release-asset-names.py
+        run: python3 -I tools/check-release-asset-names.py --root .
 
       - name: Run the release dry run
         shell: bash

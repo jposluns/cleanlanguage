@@ -10,9 +10,11 @@ refusal pins exit 2, empty stdout and stderr exactly the USAGE line.
 
 The module is loaded by its explicit path, never through sys.path.
 
-Part (b) runs tools/check-release-asset-names.py on fixtures, exactly the plan section 5 table
-plus row b17. Part (c) runs the lint on the repository and on 2 reverts. Part (d) pins the wiring
-of the 5 Python tools, the 2 scripts and release-skill.yml to the module.
+Part (b) runs tools/check-release-asset-names.py on fixtures, the plan section 5 table plus the
+rows named beside it, each fixture a git work tree whose root the lint is given with --root; the
+root cases pin each refusal of the root and its folders (exit 3). Part (c) runs the lint on the
+repository and on 2 reverts. Part (d) pins the wiring of the 5 Python tools, the 2 scripts and
+release-skill.yml to the module. These cases run git, which must be installed.
 
 Exit 0 when every case passes; 1 otherwise.
 """
@@ -20,7 +22,11 @@ Exit 0 when every case passes; 1 otherwise.
 from __future__ import annotations
 
 import ast
+import contextlib
+import hashlib
+import io
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -194,10 +200,19 @@ LINKED_WORKFLOWS = object()
 UNREADABLE = object()
 # g6: a scope folder (holding ok.yml) set to mode 000 after the tree is built.
 UNREADABLE_FOLDER = object()
+# f5: an empty folder; t1: an entry removed after the lint and module are copied in.
+EMPTY_FOLDER = object()
+ABSENT = object()
+# git runs with no GIT_ variable, as the lint runs it, so the caller's environment cannot redirect it.
+GIT_ENV = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
 
 
-def hit(line):
-    return ("HIT", line)
+def git_init(root: Path) -> None:
+    subprocess.run(["git", "init", "-q", str(root)], env=GIT_ENV, capture_output=True, check=True)
+
+
+def hit(*lines):
+    return ("HIT", lines)
 
 
 def ok(count):
@@ -206,6 +221,15 @@ def ok(count):
 
 def refuse(*lines):
     return ("REFUSE", lines)
+
+
+def refuse_root(*lines):
+    """A refusal of the root or its folders: exit 3, empty stdout, these stderr lines."""
+    return ("ROOT", lines)
+
+
+def hit_and_refuse(hits, refusals):
+    return ("BOTH", (hits, refusals))
 
 
 ROWS = {
@@ -244,8 +268,9 @@ ROWS = {
     # declaration reveals is a hit (g4: under unicode_escape, \x0a ends the comment and starts line 3).
     "g1": ({".github/workflows/ok.yml": None, ".github/workflows/only.yml": FOLDER},
            refuse("refuse: empty-scope: .github/workflows/")),
+    # g2: a symlinked .github/workflows/ is a refusal of the root's folders, exit 3.
     "g2": ({".github/workflows/ok.yml": None, ".github": LINKED_WORKFLOWS},
-           refuse("refuse: symlink: .github/workflows/")),
+           refuse_root("refuse: symlink: .github/workflows/")),
     "g3": ({"tools/case.sh": UNREADABLE}, refuse("refuse: unreadable: tools/case.sh")),
     "g4": ({"tools/case.py": '# -*- coding: unicode_escape -*-\nX = 1  # \\x0aY = "cleanlanguage.zip"\n'},
            hit("tools/case.py:3")),
@@ -291,20 +316,50 @@ ROWS = {
            # refusal no longer fires while the lint lies there; an unlistable tools/ is refused as unreadable.
            refuse("refuse: stale-exemption: tools/check-baseline-pin.py",
                   "refuse: stale-exemption: tools/copy-baseline.py")),
-    "f5": ({".github/workflows/ok.yml": None}, refuse("refuse: empty-scope: .github/workflows/")),
+    # f5: .github/workflows/ is a real folder holding no file of its set; f6: it is missing under a real .github/,
+    # a refusal of the root's folders (exit 3).
+    "f5": ({".github/workflows/ok.yml": None, ".github/workflows": EMPTY_FOLDER},
+           refuse("refuse: empty-scope: .github/workflows/")),
+    "f6": ({".github/workflows/ok.yml": None, ".github": EMPTY_FOLDER},
+           refuse_root("refuse: not-a-directory: .github/workflows/")),
+    # t1: with the lint absent from the tools/ it reads, the empty-scope refusal of tools/ fires.
+    "t1": ({"tools/check-release-asset-names.py": ABSENT, "tools/copy-baseline.py": None,
+            "tools/check-baseline-pin.py": None},
+           refuse("refuse: empty-scope: tools/", "refuse: stale-exemption: tools/check-baseline-pin.py",
+                  "refuse: stale-exemption: tools/copy-baseline.py")),
+    # c1 to c3: a carriage return, or U+2028, inside an LF line ends a piece that is read on its own, under the
+    # number of its LF line (c3 is line 2, which a splitlines reader would number 3).
+    "c1": ({".github/workflows/case.yml": "# note\r- cleanlanguage-1.0.0.zip\non: push\n"},
+           hit(".github/workflows/case.yml:1")),
+    "c2": ({".github/workflows/case.yml": "# note run: rm -f dist/SHA256SUMS\n"},
+           hit(".github/workflows/case.yml:1")),
+    "c3": ({"tools/case.sh": "echo ok\n# x\rrm -f dist/cleanlanguage.zip\necho ok\n"}, hit("tools/case.sh:2")),
+    # h1: a hit and a refusal are both printed; h2: hits sorted by path then line, a line that hits on the raw and
+    # the sanitized side printed once.
+    "h1": ({"tools/case.py": 'X = "cleanlanguage.zip"\n', "tools/bad.sh": b"echo \xff\n"},
+           hit_and_refuse(("tools/case.py:1",), ("refuse: not-utf8: tools/bad.sh",))),
+    "h2": ({"tools/case.sh": "rm cleanlanguage.zip\nrm SHA256SUMS\n", "tools/a.sh": "rm 'SHA256SUMS'\n"},
+           hit("tools/a.sh:1", "tools/case.sh:1", "tools/case.sh:2")),
+    # w1: a subfolder of .github/workflows/ is not read; w2: nor is a file there with another suffix.
+    "w1": ({".github/workflows/sub/case.yml": "run: rm -f dist/SHA256SUMS\n"}, ok(4)),
+    "w2": ({".github/workflows/notes.txt": "run: rm -f dist/SHA256SUMS\n"}, ok(4)),
+    # n4: a field with a conversion stays one U+0000, even when its value is a str constant.
+    "n4": ({"tools/case.py": "X = f\"{'cleanlanguage'!s}-{v}.zip\"\n"}, ok(5)),
 }
 
 
-def run_lint(root: Path) -> subprocess.CompletedProcess:
-    """Run root's own copy of the lint from a working directory outside root: the lint reads the repository it
-    lies in, never the working directory."""
+def run_lint(root, lint: Path = LINT_PATH, cwd=None, env=None, args=None) -> subprocess.CompletedProcess:
+    """Run lint (the repository's own by default) with --root root, from cwd or else a working directory outside
+    root: the lint reads the root it is given, never the folder it lies in or the working directory."""
+    argv = ["--root", str(root)] if args is None else args
     with tempfile.TemporaryDirectory() as elsewhere:
-        return subprocess.run([sys.executable, "-I", str(root / "tools" / LINT_PATH.name)], cwd=elsewhere,
+        return subprocess.run([sys.executable, "-I", str(lint), *argv], cwd=cwd or elsewhere, env=env,
                               capture_output=True, check=False)
 
 
 def build_fixture(root: Path, changes: dict) -> None:
     (root / "tools").mkdir(parents=True, exist_ok=True)
+    git_init(root)
     shutil.copyfile(LINT_PATH, root / "tools" / LINT_PATH.name)
     shutil.copyfile(MODULE_PATH, root / "tools" / MODULE_PATH.name)
     locked = []
@@ -314,6 +369,12 @@ def build_fixture(root: Path, changes: dict) -> None:
             continue
         if content is UNREADABLE_FOLDER:
             locked.append(path)
+            continue
+        if content is ABSENT:
+            path.unlink()
+            continue
+        if content is EMPTY_FOLDER:
+            path.mkdir(parents=True, exist_ok=True)
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
         if content is SYMLINK:
@@ -354,13 +415,18 @@ class LintTableTest(unittest.TestCase):
                 for rel, content in changes.items():
                     if content is UNREADABLE_FOLDER:
                         (root / rel).chmod(0o755)
+        def lines(items):
+            return "".join(f"{line}\n" for line in items).encode()
         if kind == "HIT":
-            self.assertEqual((result.returncode, result.stdout, result.stderr), (1, f"{value}\n".encode(), b""))
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (1, lines(value), b""))
         elif kind == "OK":
             self.assertEqual((result.returncode, result.stdout, result.stderr), (0, f"ok: {value} files\n".encode(), b""))
+        elif kind == "BOTH":
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (1, lines(value[0]), lines(value[1])))
+        elif kind == "ROOT":
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (3, b"", lines(value)))
         else:
-            expected = "".join(f"{line}\n" for line in value).encode()
-            self.assertEqual((result.returncode, result.stdout, result.stderr), (1, b"", expected))
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (1, b"", lines(value)))
 
 
 for _name in ROWS:
@@ -377,6 +443,7 @@ SKILL_LOOP_REVERT = (
 
 
 def copy_scope(root: Path) -> None:
+    git_init(root)
     for folder in ("tools", ".github/workflows"):
         (root / folder).mkdir(parents=True)
         for entry in sorted((REPO / folder).iterdir()):
@@ -585,10 +652,19 @@ class PublishedReadStatusTest(unittest.TestCase):
             with self.subTest(reader=rel, stub="a blank line among 7, exit 0"):
                 result = self.run_block(rel, STUB_BLANK_INSIDE)
                 self.assertEqual((result.returncode, result.stdout), (1, b""), result.stderr)
+            # A command substitution drops NUL bytes, so each must be refused, not dropped.
+            with self.subTest(reader=rel, stub="7 lines then a NUL, exit 0"):
+                result = self.run_block(rel, STUB_SEVEN_NUL)
+                self.assertEqual((result.returncode, result.stdout), (1, b""), result.stderr)
+            with self.subTest(reader=rel, stub="a NUL inside a name of 7 lines, exit 0"):
+                result = self.run_block(rel, STUB_NUL_INSIDE)
+                self.assertEqual((result.returncode, result.stdout), (1, b""), result.stderr)
 
 
 STUB_SEVEN_BLANK = 'import sys\nsys.stdout.write("n\\n" * 7 + "\\n")\n'
 STUB_BLANK_INSIDE = 'import sys\nsys.stdout.write("n\\n" * 3 + "\\n" + "n\\n" * 3)\n'
+STUB_SEVEN_NUL = 'import sys\nsys.stdout.write("n\\n" * 7 + "\\0")\n'
+STUB_NUL_INSIDE = 'import sys\nsys.stdout.write("n\\0n\\n" + "n\\n" * 6)\n'
 
 
 # The published SHA256SUMS comparison of release-skill.yml keeps the status of each
@@ -604,13 +680,15 @@ def sums_check_block() -> str:
 
 class PublishedSumsCheckTest(unittest.TestCase):
     def run_block(self, files: dict, skill_sum: str = "s.sha256") -> subprocess.CompletedProcess:
-        with tempfile.TemporaryDirectory() as temp:
+        # The temporary path holds a space, so every case fails unless the assignment quotes it.
+        with tempfile.TemporaryDirectory(prefix="sums check ") as temp:
             verify = Path(temp) / "verify"
             verify.mkdir()
             for name, data in files.items():
                 (verify / name).write_bytes(data)
             script = ("set -euo pipefail\n"
-                      f"verify_dir={verify}\nskill_sum={skill_sum}\nplugin_sum=t.sha256\nsums_name=SUMS\n"
+                      f"verify_dir={shlex.quote(str(verify))}\nskill_sum={skill_sum}\nplugin_sum=t.sha256\n"
+                      "sums_name=SUMS\n"
                       "RELEASE_TAG=v1.2.3\nSUPERSEDED_RELEASE_ADVICE=advice\n"
                       + sums_check_block() + "echo reached\n")
             return subprocess.run(["bash", "-c", script], capture_output=True, check=False)
@@ -633,29 +711,194 @@ class PublishedSumsCheckTest(unittest.TestCase):
             self.assertEqual((result.returncode, result.stdout), (0, b"reached\n"), result.stderr)
 
 
-# A symlinked tools/ is refused, not followed.
-class SymlinkedToolsTest(unittest.TestCase):
-    def test_symlinked_tools_is_refused(self):
+# The root comes from --root alone, and each refusal of the root and its folders is exit 3 with one line each,
+# every cause gathered before exit.
+USAGE_LINE = b"check-release-asset-names: usage: check-release-asset-names.py --root PATH\n"
+
+
+def root_line(kind: str, argument: str) -> bytes:
+    return f"refuse: {kind}: --root {argument!r}\n".encode()
+
+
+class RootTest(unittest.TestCase):
+    def assert_root(self, result, stderr: bytes):
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (3, b"", stderr))
+
+    def test_usage(self):
+        with tempfile.TemporaryDirectory() as temp:
+            build_fixture(Path(temp), {})
+            for args in ([], ["--root"], ["--root", ""], ["--root", temp, temp], [temp], ["--other", temp],
+                         [f"--root={temp}"]):
+                with self.subTest(args=args):
+                    self.assert_root(run_lint(temp, args=args), USAGE_LINE)
+
+    def test_root_is_read_from_the_argument_only(self):
+        # The lint run from one tree, with the other tree as the working directory, reads only the tree --root names.
+        with tempfile.TemporaryDirectory() as temp:
+            clean, dirty = Path(temp) / "clean", Path(temp) / "dirty"
+            build_fixture(clean, {})
+            build_fixture(dirty, {"tools/case.sh": "rm -f dist/cleanlanguage.zip\n"})
+            from_dirty = run_lint(clean, lint=dirty / "tools" / LINT_PATH.name, cwd=dirty / "tools")
+            from_clean = run_lint(dirty, lint=clean / "tools" / LINT_PATH.name, cwd=clean)
+        self.assertEqual((from_dirty.returncode, from_dirty.stdout, from_dirty.stderr), (0, b"ok: 4 files\n", b""))
+        self.assertEqual((from_clean.returncode, from_clean.stdout, from_clean.stderr), (1, b"tools/case.sh:1\n", b""))
+
+    def test_root_itself(self):
         with tempfile.TemporaryDirectory() as temp:
             real = Path(temp) / "real"
             build_fixture(real, {})
-            repo = Path(temp) / "repo"
-            (repo / ".github" / "workflows").mkdir(parents=True)
-            (repo / ".github" / "workflows" / "x.yml").write_bytes(b"        run: rm -f dist/SHA256SUMS\n")
-            os.symlink("../real/tools", repo / "tools")
-            result = run_lint(repo)
-        self.assertEqual((result.returncode, result.stdout, result.stderr), (1, b"", b"refuse: symlink: tools/\n"))
+            link = Path(temp) / "link"
+            os.symlink("real", link)
+            plain = Path(temp) / "plain.txt"
+            plain.write_bytes(b"x\n")
+            missing = str(Path(temp) / "missing")
+            cases = (
+                (str(link), "symlink"),
+                (f"{link}/", "symlink"),
+                (f"{link}/.", "unsupported-path"),
+                (f"{link}/tools/..", "unsupported-path"),
+                (str(plain), "not-a-directory"),
+                (missing, "not-a-directory"),
+            )
+            for argument, kind in cases:
+                with self.subTest(argument=argument):
+                    self.assert_root(run_lint(argument), root_line(kind, argument))
+            # A trailing slash on a real root is accepted, and a bare . names the working directory.
+            self.assertEqual(run_lint(f"{real}/").returncode, 0)
+            dot = run_lint(".", cwd=real)
+            self.assertEqual((dot.returncode, dot.stdout, dot.stderr), (0, b"ok: 4 files\n", b""))
 
-    def test_symlinked_github_is_refused(self):
+    def test_root_must_be_the_top_level(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / "repo"
-            build_fixture(root, {".github/workflows/ok.yml": None})
+            repo = Path(temp) / "repo"
+            build_fixture(repo, {})
+            plain = Path(temp) / "plain"
+            for folder in ("tools", ".github/workflows"):
+                (plain / folder).mkdir(parents=True)
+            # A folder inside a work tree, and a folder in none.
+            inner = repo / "tools"
+            (inner / "tools").mkdir()
+            (inner / ".github" / "workflows").mkdir(parents=True)
+            for root in (inner, plain):
+                with self.subTest(root=root.name):
+                    self.assert_root(run_lint(root), root_line("not-top-level", str(root)))
+            # Git runs with no GIT_ variable, so the caller's environment cannot make plain a top level.
+            env = {**GIT_ENV, "GIT_DIR": str(repo / ".git"), "GIT_WORK_TREE": str(plain)}
+            self.assert_root(run_lint(plain, env=env), root_line("not-top-level", str(plain)))
+            # Git that cannot be run is refused, not taken as a pass.
+            empty = Path(temp) / "no-git"
+            empty.mkdir()
+            self.assert_root(run_lint(repo, env={**GIT_ENV, "PATH": str(empty)}), root_line("git-unavailable", str(repo)))
+
+    def test_folders_are_real_directories_and_every_refusal_is_printed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            real = Path(temp) / "real"
+            build_fixture(real, {})
             (Path(temp) / "other" / "workflows").mkdir(parents=True)
             (Path(temp) / "other" / "workflows" / "ok.yml").write_bytes(b"on: push\n")
-            os.symlink("../other", root / ".github")
+            both = Path(temp) / "both"
+            git_init(both)
+            os.symlink("../real/tools", both / "tools")
+            os.symlink("../other", both / ".github")
+            self.assert_root(run_lint(both), b"refuse: symlink: .github/\nrefuse: symlink: tools/\n")
+            filed = Path(temp) / "filed"
+            build_fixture(filed, {})
+            shutil.rmtree(filed / "tools")
+            (filed / "tools").write_bytes(b"x\n")
+            self.assert_root(run_lint(filed), b"refuse: not-a-directory: tools/\n")
+            # Not top level and a missing .github/ are printed together.
+            plain = Path(temp) / "plain"
+            (plain / "tools").mkdir(parents=True)
+            self.assert_root(run_lint(plain), b"refuse: not-a-directory: .github/\n"
+                             + root_line("not-top-level", str(plain)))
+
+    def test_folder_or_root_that_cannot_be_examined(self):
+        if os.geteuid() == 0:
+            self.skipTest("root examines a mode 000 folder, so this case needs a uid other than 0")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            build_fixture(root, {})
+            (root / ".github").chmod(0)
+            try:
+                result = run_lint(root)
+            finally:
+                (root / ".github").chmod(0o755)
+            self.assert_root(result, b"refuse: unreadable: .github/workflows/\n")
+            # A root that cannot be listed is refused as unreadable, not taken for a missing git.
+            root.chmod(0)
+            try:
+                result = run_lint(root)
+            finally:
+                root.chmod(0o755)
+        self.assert_root(result, root_line("unreadable", str(root)))
+
+    def test_module_is_refused_unless_usable(self):
+        prefix = "check-release-asset-names: tools/release_assets.py "
+        cases = (
+            ("SKILL_STEM = 5\n", "defines no SKILL_STEM as a string holding a character other than a dot"),
+            ('ZIP_SUFFIX = "."\n', "defines no ZIP_SUFFIX as a string holding a character other than a dot"),
+            ('PLUGIN_STEM = ""\n', "defines no PLUGIN_STEM as a string holding a character other than a dot"),
+            ("del SUMS_NAME\n", "defines no SUMS_NAME as a string holding a character other than a dot"),
+        )
+        for override, message in cases:
+            with self.subTest(override=override):
+                with tempfile.TemporaryDirectory() as temp:
+                    root = Path(temp)
+                    build_fixture(root, {})
+                    module = root / "tools" / "release_assets.py"
+                    module.write_text(module.read_text(encoding="utf-8") + override, encoding="utf-8")
+                    result = run_lint(root)
+                self.assert_root(result, f"{prefix}{message}\n".encode())
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "repo"
+            build_fixture(root, {})
+            module = root / "tools" / "release_assets.py"
+            module.rename(Path(temp) / "release_assets.py")
+            os.symlink("../../release_assets.py", module)
             result = run_lint(root)
-        self.assertEqual((result.returncode, result.stdout, result.stderr),
-                         (1, b"", b"refuse: symlink: .github/workflows/\n"))
+        self.assertEqual((result.returncode, result.stdout), (3, b""))
+        self.assertTrue(result.stderr.startswith(f"{prefix}could not be read: ".encode()), result.stderr)
+        self.assertEqual(result.stderr.count(b"\n"), 1, result.stderr)
+
+
+# An entry whose type cannot be read is refused as unreadable, never skipped. The lint runs in this process with a
+# listing whose entry raises on each type query, as one may where the filesystem gives no d_type.
+class UntypedEntryTest(unittest.TestCase):
+    def test_untyped_entry_is_refused(self):
+        lint = types.ModuleType("check_release_asset_names")
+        lint.__file__ = str(LINT_PATH)
+        exec(compile(LINT_PATH.read_bytes(), str(LINT_PATH), "exec", dont_inherit=True), lint.__dict__)
+        real_scandir = lint._scandir
+
+        class Untyped:
+            def __init__(self, entry):
+                self.name, self.path = entry.name, entry.path
+
+            def is_symlink(self):
+                raise OSError("no type")
+
+            def is_file(self, follow_symlinks=True):
+                raise OSError("no type")
+
+        def scandir(path):
+            with real_scandir(path) as listing:
+                entries = [Untyped(entry) if entry.name == "case.sh" else entry for entry in listing]
+            return contextlib.nullcontext(entries)
+
+        lint._scandir = scandir
+        out, err = io.StringIO(), io.StringIO()
+        saved = sys.modules.get("release_assets")
+        try:
+            with tempfile.TemporaryDirectory() as temp:
+                build_fixture(Path(temp), {"tools/case.sh": "echo ok\n"})
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = lint.main(["--root", temp])
+        finally:
+            if saved is None:
+                sys.modules.pop("release_assets", None)
+            else:
+                sys.modules["release_assets"] = saved
+        self.assertEqual((code, out.getvalue(), err.getvalue()), (1, "", "refuse: unreadable: tools/case.sh\n"))
 
 
 # Each load-time SHA256SUMS order guard refuses a shared definition whose order
@@ -697,6 +940,51 @@ class SumsOrderGuardTest(unittest.TestCase):
                 result = self.load(name, "_sums = sums_names\ndef sums_names(v):\n    return _sums(v)[::-1]\n")
                 self.assertEqual(result.returncode, code, result.stderr)
                 self.assertIn(GUARD_MESSAGE, result.stderr)
+            # The stem proof: this plugin stem puts the plugin zip first only from 9999.0.0, outside the sample, so
+            # only the proof refuses it.
+            with self.subTest(tool=name, module="order reversed only outside the sample"):
+                result = self.load(name, 'PLUGIN_STEM = SKILL_STEM + "-9999"\n')
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertIn(GUARD_MESSAGE, result.stderr)
+
+
+# set-release-links.py checks the SHA256SUMS order again at the version it writes. The sums_names below reverses the
+# order only from major version 1000, outside the load-time sample, so the tool loads, and the write of 5000.0.0
+# must be refused by that check, in --check mode, with exit 2 and one line; at 1.0.0 the check passes.
+WRITER_REVERSAL = ("_sums = sums_names\n"
+                   "def sums_names(v):\n"
+                   "    names = _sums(v)\n"
+                   "    return names[::-1] if int(v.split('.')[0]) >= 1000 else names\n")
+
+
+class ReleaseWriterOrderTest(unittest.TestCase):
+    def run_writer(self, version: str) -> subprocess.CompletedProcess:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            shutil.copytree(REPO / "site", root / "site", symlinks=True)
+            tools = root / "tools"
+            tools.mkdir()
+            for entry in TOOLS.iterdir():
+                if entry.is_file() and not entry.is_symlink() and not entry.name.startswith("test-"):
+                    shutil.copyfile(entry, tools / entry.name)
+            module = tools / "release_assets.py"
+            module.write_text(module.read_text(encoding="utf-8") + WRITER_REVERSAL, encoding="utf-8")
+            plugin = root / "site" / "downloads" / load().plugin_zip(version)
+            plugin.parent.mkdir(parents=True, exist_ok=True)
+            plugin.write_bytes(b"plugin zip of the writer order case\n")
+            digest = hashlib.sha256(plugin.read_bytes()).hexdigest()
+            return subprocess.run(
+                [sys.executable, "-I", str(tools / "set-release-links.py"), "--version", version,
+                 "--checksum", "ab" * 32, "--plugin-checksum", digest, "--date", "2026-01-01", "--check"],
+                cwd=temp, capture_output=True, check=False)
+
+    def test_order_is_checked_at_the_version_written(self):
+        result = self.run_writer("5000.0.0")
+        self.assertEqual((result.returncode, result.stdout, result.stderr),
+                         (2, b"", b"set-release-links: tools/release_assets.py orders SHA256SUMS other than the skill "
+                                  b"zip line first at 5000.0.0\n"))
+        result = self.run_writer("1.0.0")
+        self.assertNotIn(GUARD_MESSAGE, result.stderr)
 
 
 # set-release-links.py refuses a version the strict builders refuse, with exit 2 and

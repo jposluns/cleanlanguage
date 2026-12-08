@@ -21,8 +21,8 @@ CLI, each output line LF-ended:
 On bad usage, or a version that VERSION refuses, the CLI prints exactly USAGE to stderr and exits 2
 with empty stdout. The CLI checks the version itself for every versioned KIND.
 
-Residual (plan section 6, residual 7): the re.ASCII flag on VERSION is inert for its explicit
-[0-9] class; it is kept as defence in depth and no test can fail on its undo.
+Residual: the re.ASCII flag on VERSION is inert for its explicit [0-9] class; it is kept as
+defence in depth and no test can fail on its undo.
 """
 
 from __future__ import annotations

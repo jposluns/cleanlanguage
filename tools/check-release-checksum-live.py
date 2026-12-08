@@ -470,14 +470,40 @@ SUM_SUFFIX = release_assets.SUM_SUFFIX
 SUMS_NAME = release_assets.SUMS_NAME
 # SUMS_LINES below reads the skill zip line first: refuse to run if the shared definition (sums_names) orders the
 # sums file otherwise, so the order has one source and a change to it fails here rather than misreading a digest.
-# The order is checked at versions of every leading digit and of 1 to 3 digits per field, not at one version: with
-# today's stems the 2 names first differ at the character after the skill stem and its hyphen, a digit (at most 9,
-# 0x39) in the skill zip and p (0x70) in the plugin zip, so the order holds at every version; a stem change that
-# makes the order depend on the version (a plugin stem of the skill stem, a hyphen and a digit) fails here.
+# 2 checks. First, a proof from the stems alone that holds at every version: each zip name is its stem, a hyphen,
+# the version (which begins with an ASCII digit in every grammar that reads it) and the same suffix, so the byte order
+# of the 2 names is decided inside the 2 stems and their hyphens, or, where one of those is a prefix of the other, by
+# the next byte of the longer against a digit; the proof holds only when that byte is no digit and puts the skill zip
+# first (today the hyphen of the skill stem meets p, 0x70, after every digit), so a plugin stem of the skill stem, a
+# hyphen and a digit, such as one ending -9999, fails here. Second, sums_names itself at a sample of 126 versions
+# (every leading digit and 1 to 3 digits per field). The second check is a sample only: a sums_names, or a name
+# builder other than stem, hyphen, version and suffix, that orders the file otherwise only at a version outside it
+# passes here; tools/set-release-links.py checks the order again at the version it writes, but this checker does
+# not check it at the version it reads.
 SUMS_ORDER_VERSIONS = tuple(f"{major}.{minor}.{patch}" for major in (*map(str, range(10)), "10", "99", "100", "999")
                             for minor in ("0", "9", "10") for patch in ("0", "9", "10"))
-if any(release_assets.sums_names(v) != (release_assets.skill_zip(v), release_assets.plugin_zip(v))
-       for v in SUMS_ORDER_VERSIONS):
+
+
+def _skill_zip_first_at_every_version(skill_stem: object, plugin_stem: object) -> bool:
+    """True when the skill zip name sorts before the plugin zip name, bytewise, at every version that begins with an
+    ASCII digit, decided from the 2 stems alone."""
+    if not isinstance(skill_stem, str) or not isinstance(plugin_stem, str):
+        return False
+    skill = (skill_stem + "-").encode("utf-8", "surrogatepass")
+    plugin = (plugin_stem + "-").encode("utf-8", "surrogatepass")
+    for skill_byte, plugin_byte in zip(skill, plugin):
+        if skill_byte != plugin_byte:
+            return skill_byte < plugin_byte
+    if len(skill) < len(plugin):
+        return plugin[len(skill)] > 0x39
+    if len(skill) > len(plugin):
+        return skill[len(plugin)] < 0x30
+    return False
+
+
+if not _skill_zip_first_at_every_version(release_assets.SKILL_STEM, release_assets.PLUGIN_STEM) or any(
+        release_assets.sums_names(v) != (release_assets.skill_zip(v), release_assets.plugin_zip(v))
+        for v in SUMS_ORDER_VERSIONS):
     _refuse(f"tools/release_assets.py orders {SUMS_NAME} other than the skill zip line first")
 # This file's own version grammar for the SHA256SUMS lines: a strict X.Y.Z, captured.
 SUMS_VERSION_GRAMMAR = r"([0-9]+\.[0-9]+\.[0-9]+)"

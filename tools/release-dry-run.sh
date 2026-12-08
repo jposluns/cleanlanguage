@@ -717,10 +717,13 @@ tools/release-package.sh --tag "${dry_tag}" --release-date "${dry_date}"
 # it), and a failed read empties the text, which the 7-name check refuses. A
 # command substitution also strips trailing LFs, so the read ends with a dot
 # that keeps them: text that does not end with LF and the dot, or that holds
-# a blank line (a trailing blank eighth line included), is emptied too.
-published_text="$(python3 -I tools/release_assets.py published "${dry_version}" && printf '.')" || published_text=""
+# a blank line (a trailing blank eighth line included), is emptied too. It
+# also drops NUL bytes, so tr turns each into a slash first, under pipefail
+# keeping the module's exit status, and text holding a slash, which no name
+# holds, is emptied as well.
+published_text="$(python3 -I tools/release_assets.py published "${dry_version}" | tr '\000' '/' && printf '.')" || published_text=""
 case "${published_text}" in
-  $'\n'* | *$'\n\n'*) published_text="" ;;
+  */* | $'\n'* | *$'\n\n'*) published_text="" ;;
   *$'\n.') published_text="${published_text%$'\n.'}" ;;
   *) published_text="" ;;
 esac

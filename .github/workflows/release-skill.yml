@@ -293,17 +293,20 @@ jobs:
           # trailing LFs, so the read ends with a dot that keeps them: text
           # that does not end with LF and the dot, or that holds a blank line
           # (a trailing blank eighth line included), is emptied, which the
-          # 7-name count refuses.
+          # 7-name count refuses. A command substitution also drops NUL
+          # bytes, so tr turns each into a slash first, under pipefail
+          # keeping the module's exit status, and text holding a slash,
+          # which no name holds, is emptied too.
           # Departures from plan step 6, kept: the refusal messages name "the
           # release asset name module", not the module path, which the
           # workflow launch isolation test refuses in a message; and
           # a failed read has its own refusal line before the count refusal.
-          if ! published_text="$(python3 -I tools/release_assets.py published "${VERSION}" && printf '.')"; then
+          if ! published_text="$(python3 -I tools/release_assets.py published "${VERSION}" | tr '\000' '/' && printf '.')"; then
             echo "release-skill: could not read the published names from the release asset name module" >&2
             exit 1
           fi
           case "${published_text}" in
-            $'\n'* | *$'\n\n'*) published_text="" ;;
+            */* | $'\n'* | *$'\n\n'*) published_text="" ;;
             *$'\n.') published_text="${published_text%$'\n.'}" ;;
             *) published_text="" ;;
           esac
