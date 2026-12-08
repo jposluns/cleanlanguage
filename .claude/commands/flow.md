@@ -86,24 +86,40 @@ private-context reference at source.
 Per item (the machine-local "Working method" section sets which of these steps a tier skips):
 (a) SEED BRIEF: 1 self-contained brief embedding all needed context (problem, exact file/line facts,
     constraints, deliverable shape, acceptance criteria).
-(b) SEEDS: `orch-verify claude|gemini <brief> /opt/cleanlanguage/cleanlanguage --expensive`, the
-    same brief to both in parallel; agy (gemini) is the second family. A family genuinely
+(b) SEEDS: `orch-verify claude <brief> /opt/cleanlanguage/cleanlanguage --expensive` and
+    `orch-verify codex --model google/gemini-4-carbon <brief> /opt/cleanlanguage/cleanlanguage`,
+    the same brief to both in parallel; gemini, run only as codex --model google/gemini-4-carbon
+    on OpenRouter, is the second seed family, and no seed or re-issue for it uses the
+    `orch-verify gemini` route. A family genuinely
     unreachable OR at its cost cap is skip-and-note, never a block to seeding: the family that can
     run seeds, the skipped family's seed is OWED, and no second seed from the family that ran takes
-    its place. While a seed is owed, the COMBINE step is HELD as (c) holds it, and each later FEED
-    THE PIPELINE step (cycle step 2) re-issues the owed seed only when that family can run:
-    `orch-verify --pick` for that family succeeds AND that family is not at its cost cap. A seed leg
-    that runs on gemini and delivers no seed is a failed seed leg (the quote and leg-failure
-    conditions of FAILED LEG below bind review legs only, not seed output): its seed
-    is OWED in the same way, so the COMBINE step stays HELD until the owed seed arrives, and it is
-    re-issued on the re-issue terms VERIFIER DIVERSITY sets for a failed gemini leg, never replaced
-    by a claude seed. When neither combiner in (c) can combine, the COMBINE step is still HELD, as
-    (c) states. If no seed
+    its place. While a seed is owed, the COMBINE step is HELD as (c) holds it. A seed leg of
+    either family that runs and delivers no seed is a failed seed leg (the quote and leg-failure
+    conditions of FAILED LEG below bind review legs only, not seed output): its seed is OWED in
+    the same way. A seed leg that runs and stops at its cost cap is not a failed seed leg, and it
+    leaves its seed OWED for a cost cap. A seed owed because its family is at its cost cap, before
+    or during its leg, is OWED for a cost cap.
+    Every other owed seed, whatever its family and whether the family was unreachable or its
+    seed leg failed, follows the order that the fleet family rule
+    (rule 18) sets for a failed leg: "Re-issue a failed leg on the same model once. If it fails
+    again or the model is unreachable, use the listed backup for that seat." At each later FEED
+    THE PIPELINE step (cycle step 2), the seed is re-issued once on the same model when that
+    model is reachable (`orch-verify --pick` for claude, or for the codex route that gemini uses,
+    succeeds); if that re-issue fails or the model is unreachable, it runs on the listed backup
+    for its seat in the fleet model list where the role limits below let that backup seed (an
+    OpenAI-family backup never seeds, so the seed stays OWED), never replaced by a second seed
+    from the other seed family. A seed owed for a cost cap follows the OP-6 reading under FAILED
+    LEG, as a cost-cap stop does, and never goes to the re-issue or the backup: for a
+    spend-window cap, it waits and is re-sent on the same model; for the per-request cap, its
+    brief is trimmed or split and re-sent on the same model; if the brief cannot be cut under the
+    per-request cap without dropping required content, that step is held and surfaced, with no
+    vendor substitution. The COMBINE step stays HELD until the owed seed arrives. When neither combiner in (c) can
+    combine, the COMBINE step is still HELD, as (c) states. If no seed
     family can run (each is unreachable or at its cost cap), the SEED step is HELD in the same way that
     (c) holds the COMBINE step: the item is not execution-ready, the hold is recorded as a ?HOLD on
     this STEP, the run routes to the next independent item, and each later FEED THE PIPELINE step
-    (cycle step 2) retries the seeds only when a seed family can run: `orch-verify --pick` for that
-    family succeeds AND that family is not at its cost cap.
+    (cycle step 2) retries the seeds only when a seed family can run: `orch-verify --pick` for the
+    route of that family succeeds AND that family is not at its cost cap.
 (c) COMBINE with Fable: `orch-verify claude <combine-brief> ... --super-expensive` (claude-fable-5 at
     high effort). The combiner ADJUDICATES (state settled design; name disagreements + recommend;
     do not average into mush; discard hallucinated claims, verify at source). Fallback when Fable is
@@ -129,13 +145,24 @@ GEMINI ROLE LIMIT: gemini may SEED and QA but NEVER plan-combines or drafts the 
 
 FAILED LEG (every family, every tier): this is the 1 definition of a failed leg, and every other
 place in this file that names a failed leg, except the failed seed leg of step (b), refers to it.
-A review leg of any family, claude, gemini or codex, is a failed leg, NOT an unreachable family, whatever `orch-verify` advises about the
+A review leg of any family, whatever its vendor, is a failed leg, NOT an unreachable family, whatever `orch-verify` advises about the
 family, when it ends in any of these 3 ways (maintainer decision, Entry 125, 2026-11-15):
-(1) it delivers no verdict: it ends `FAILOVER_LIMIT` (exit 4), or in an empty, degenerate, or
-5xx chain, at the failover bound of its own dispatch; it ends `EXHAUSTED` (exit 5, rate-limited
-or out of quota); it is stopped by a cost cap; or it otherwise delivers no verdict (a dispatch
-timeout, a dispatch auth failure, or a delivery that lacks the agreed completion evidence); an
-UNVERIFIABLE result is a delivered verdict, not a failed leg;
+(1) it delivers no verdict, which the fleet family rule (rule 18) sets in these words: "A leg
+counts only when it delivers the agreed verdict line and completion marker, its header shows
+the observed model, and it passes the project's delivery checks (control block, claims check).
+These count as no verdict: empty, truncated, errored, NONZERO or systemic-empty deliveries;
+timed-out legs; capacity-busy legs; degenerate legs; legs whose content refuses or limits the
+review; and legs graded DEGRADED." Project readings of dispatch results, which the fleet rule
+does not state: a leg that ends `FAILOVER_LIMIT` (exit 4) at the failover bound of its own
+dispatch, ends `EXHAUSTED` (exit 5, rate-limited or out of quota) or fails on dispatch auth
+delivers no verdict line and completion marker, so it delivers no verdict; an UNVERIFIABLE
+result is a delivered verdict, not a failed leg. As that rule sets,
+"`evidence=UNATTESTED` and `advisory=true` do not stop a leg counting. A `refusal_scan=FAIL`
+flag alone does not stop a leg counting unless the delivered content actually refuses." Beside
+these project readings and the project reading of `orch-verify --pick` below, the 1 addition
+to that rule here, marked interim and pending the owner under OP-6 below: a stop at a cost cap
+is none of these ways, whatever its exit status or its delivery, and the OP-6 reading below
+governs it;
 (2) a quote in it is absent from its source;
 (3) a quote in it breaches the whole-line rule that Entry 125 states, the rule of the maintainer
 decisions of Entries 61, 63, 64 and 69 (2026-11-14 and 2026-11-15; the coordinator's correction
@@ -152,65 +179,66 @@ These quote and leg-failure conditions bind review legs only, not seed or drafte
 cited evidence is checked at source (coordinator ruling under the maintainer's delegation,
 2026-11-15).
 Every QA brief states this rule in the same words for every family and asks for the same claims
-block, and 1 checker applies it to the legs of every family. Wherever this file keeps a seat
-OWED until a leg of a family delivers a verdict, a failed leg does not end it, whether the family
-is claude, gemini or codex. Each family keeps its own re-issue terms: the CODEX ROLE LIMIT sets
-them for a leg in codex's own seat, VERIFIER DIVERSITY sets them for a gemini leg and for a
-failed stand-in leg or owed leg, and a failed claude leg is re-issued as the claude leg of the
-next round, under the same-family rule (coordinator ruling under the maintainer's delegation,
-2026-11-15).
+block, and 1 checker applies it to the legs of every family. While a QA STEP is a ?HOLD until a
+second family delivers (VERIFIER DIVERSITY below), a failed leg does not end the hold, whatever
+the family. One retry order binds every failed review leg, whatever its vendor, the order that
+the fleet family rule (rule 18) sets: "Re-issue such a leg. Change the brief first when the
+failure came from the brief." "Re-issue a failed leg on the same model once. If it fails again
+or the model is unreachable, use the listed backup for that seat. Any backup from a different
+vendor than the other counted leg counts as the second family." The listed backup is the one
+for that seat in the fleet model list. As a project reading, not fleet rule text, a failed
+`orch-verify --pick` for the leg's route is 1 way that the model is unreachable, unless the
+family is at its cost cap, which the OP-6 reading below governs. This project also records
+each failed leg and waits
+between attempts. VERIFIER DIVERSITY sets what follows when no backup forms the pair.
+Unavailable means unreachable, not unbudgeted. Interim fleet reading under open point OP-6,
+pending the owner, not settled rule text: a cost-cap stop is not a failed leg and never moves
+the seat or reduces the families; for a spend-window cap, wait and re-send on the same model;
+for the per-request cap, trim or split the brief and re-send on the same model; neither uses
+the retry or the backup; if a brief cannot be cut under the per-request cap without dropping
+required content, hold that step and surface it, with no vendor substitution. The interim
+reading ends here.
 
 CODEX ROLE LIMIT: codex may QA ONLY; it NEVER seeds, plan-combines, drafts the implementation, or fixes.
-Every codex leg is dispatched with `ORCH_MAX_FAILOVERS=1` (1 account, no failover), which is the
-failover bound of its dispatch under FAILED LEG. A codex leg that fails in any of the ways FAILED
-LEG sets is a failed leg, NOT an unreachable family, whatever `orch-verify` advises about the family.
-It is recorded, then re-issued at most once, after a wait between attempts (not cycle step 8,
-PAUSE), never with a higher limit, and only when `orch-verify --pick codex` succeeds AND codex is
-not at its cost cap; the machine-local "Working method" section sets when, and as which leg, the
-re-issue runs. This single re-issue binds only a leg in codex's own seat: a failed codex stand-in
-leg in the gemini seat is re-issued on the terms VERIFIER DIVERSITY sets for that seat. While
-a failed leg in codex's own seat is undelivered, that seat is OWED, a ?HOLD on
-that QA STEP (a proposal, per Blocked-verification): while it is owed, the run limits work on
-other items to pipeline top-up and read-only prep on upcoming verified-DISJOINT items, as
-cycle step 9 allows, and starts no other apply while this branch is open; the seat is never
-dropped or substituted on that basis. The rest of this paragraph sets when an owed codex seat
-ends, and the machine-local "Working method" section sets when an item parks. A codex seat still
-owed after its single re-issue is filled by the codex leg of the next DISCOVERY round whose panel
-holds a codex seat: for a critical change, as defined below, the next DISCOVERY round; for any
-other change, the next DISCOVERY round from the sixth on, since its first 5 DISCOVERY rounds have
-no seat for that family; after the last DISCOVERY round that section sets, no VERIFY round fills
-that seat, which stays owed until the item parks (maintainer decisions, Entries 90 and 124,
-2026-11-15).
-That section sets the case of a light item, except that a codex seat owed from a light item's QA
-runs lapses when the item is regraded, and the regraded item's DISCOVERY panel governs from its
-first DISCOVERY round (maintainer decision, Entry 98, 2026-11-15), so a light item regraded and
-found critical enters its first DISCOVERY round with all 3 families (coordinator ruling under
-the maintainer's delegation, 2026-11-15).
-codex may review any change, including a change to a guard, hook, sandbox, filter, or permission
-check, but only through a brief worded neutrally as a review for any issues to fix before release, for
-example "review this code for any issues that should be fixed before release": no wording that
-sets codex against the change, asks it to disprove the change, or frames the review as a security
-review (maintainer decision, 2026-11-14). The neutral wording binds the codex brief: where 1
-brief would serve several families, codex gets its own neutral brief, and the other families
-may keep the review framing. A CRITICAL change is a change to a security-relevant gate, a
-guard or hook change, or a change to release-integrity code; a security-control review (a review
+These role and brief limits bind OpenAI-family legs, the legs whose model is from the vendor
+OpenAI, an `openai/…` model on OpenRouter or a native OpenAI model on a codex seat, on any
+route: a leg is briefed and dispatched by its requested model and held to them by its observed
+model=; a leg whose observed model= is a google/ model sits in the gemini
+seat, under the GEMINI ROLE LIMIT, not this one. The definitions of a critical change and of a
+security-control review below, and the floor below, bind every change, whatever family reviews
+it. Under the fleet family rule (rule 18), `openai/…` legs run on OpenRouter until the codex
+Team-seat change lands, and security codex legs always do. The seat order for codex
+legs is set by the Architect's seat ruling of 2026-12-07 11:09 Toronto, "Own seats first,
+security on OR", not here.
+Every OpenAI-family leg is dispatched with `ORCH_MAX_FAILOVERS=1` (1 account, no failover),
+which is the failover bound of its dispatch under FAILED LEG; a leg of another vendor on the
+codex route keeps the failover bound of its own dispatch. An OpenAI-family leg that fails in
+any of the ways FAILED LEG sets is a failed leg, NOT an unreachable family, whatever
+`orch-verify` advises about the family; FAILED LEG sets its retry order, the same as every
+family's.
+An OpenAI-family leg may review any change, including a change to a guard, hook, sandbox, filter,
+or permission check, but only through a brief worded neutrally as a review for any issues to fix
+before release, for example "review this code for any issues that should be fixed before release":
+no wording that sets it against the change, asks it to disprove the change, or frames the review
+as a security review (maintainer decision, 2026-11-14; the neutral-brief and no-security-wording
+limits apply to OpenAI-family legs, per the fleet family rule, and another vendor on the codex
+route gets a brief that states the real scope). Where 1 brief would serve several families, the
+OpenAI-family leg gets its own neutral brief, and the other families may keep the review framing.
+A CRITICAL change is a change to a security-relevant gate, a guard or hook change, or a change to release-integrity code; a security-control review (a review
 of a change that touches, in whole or in part, a guard, hook, sandbox, filter, or permission
 check) is a review of a critical change (maintainer decision, Entry 124, 2026-11-15, which
-narrows the decision of Entry 95, 2026-11-15, back to a codex seat from the first DISCOVERY
-round for such a review, and coordinator ruling under the maintainer's delegation, 2026-11-15,
-which keeps sandbox, filter and permission checks in it); and a change whose classification is
+narrows the decision of Entry 95, 2026-11-15, and coordinator ruling under the maintainer's
+delegation, 2026-11-15, which keeps sandbox, filter and permission checks in it); and a change whose classification is
 doubtful counts as critical, the heavier tier when in doubt (coordinator ruling under the
 maintainer's delegation, 2026-11-15). A critical change is never graded light:
 it is of at least the substantive tier, and of the tier within that floor that the machine-local
 "Working method" section gives it, which governs that tier (coordinator ruling under the
 maintainer's delegation, 2026-11-15). VERIFIER
-DIVERSITY sets its panel: the third seat goes to codex (neutral brief) from its first DISCOVERY
-round. Only this orchestrator's individual codex seat takes the codex leg of a security-control
-review, never the multi-seat codex pool that uses API keys (a pool now being onboarded;
-infrastructure orchestrator ruling, 2026-11-14). The orchestrator classifies each item as
+DIVERSITY sets its panel, two families as for every change; the critical classification adds no
+family. The orchestrator classifies each item as
 critical or not by reading its diff, and counts a doubtful classification as critical, with its
 reason recorded; it
-classifies each review at brief time, checks each codex brief's wording against this limit, and
+classifies each review at brief time, checks each OpenAI-family brief's wording against this limit, and
 records the classifications and the check in the item QA record (the QA notes on the item's
 entry in `/opt/cleanlanguage/private/TODO.md`, carried into `DONE.md` at CLOSE).
 
@@ -224,14 +252,11 @@ AIQT HOLD: plan-production throughput NEVER shortens a change's per-tier QA.
 The tiers (light, substantive, and sensitive) and the per-change QA cycle (DISCOVERY and VERIFY
 rounds, the round budget, the premise review, failed rounds, convergence, and parking) are defined
 ONLY in that file's "Working method" section; do not restate them here, except that FAILED LEG
-above defines a failed leg of every family and names the round in which a failed claude leg is
-re-issued, the CODEX ROLE LIMIT above defines a critical change, bars a light grade for it
-(the same floor as that section's), and names the rounds that seat the third family, which
-round fills an owed codex seat, and when an owed codex seat ends, and VERIFIER DIVERSITY below
-names the rounds that seat the third family, the VERIFY panel and the convergence of a critical
-change, the round in which an owed gemini leg or a failed stand-in leg runs, and when an owed
-gemini or claude seat ends; the CODEX ROLE LIMIT and VERIFIER DIVERSITY name, in that order, the
-lapse of an owed codex seat and of an owed gemini seat when a light item is regraded. Pool workers
+above defines a failed leg of every family and its one retry order, the CODEX ROLE LIMIT above
+defines a critical change, bars a light grade for it
+(the same floor as that section's), and binds OpenAI-family legs, and VERIFIER DIVERSITY below
+sets the two-family panel, the recorded-need third family, the backup and secondary-pair order,
+the hold until a second family delivers, and convergence. Pool workers
 cannot read it, so a brief that depends on it EMBEDS the parts a leg needs (see the pipeline
 section above).
 The GEMINI ROLE LIMIT, FAILED LEG, CODEX ROLE LIMIT, and VERIFIER DIVERSITY stay here and bind
@@ -242,86 +267,62 @@ floor that a critical change is never graded light.
 That section also sets when a light item is regraded and how a regraded item
 enters the QA cycle.
 
-VERIFIER DIVERSITY (QA, every tier): agy (gemini) is the second family in every panel, except
-where gemini is genuinely unreachable and its seat is given to codex as set out below. codex, on
-the terms of the CODEX ROLE LIMIT, is the third family from the first DISCOVERY round of the QA
-cycle for a critical change, as that limit defines it, a security-control review included, and
-from the sixth DISCOVERY round for every other change (maintainer decisions, Entries 90 and 124,
-2026-11-15); every VERIFY round, a light item's dual-family QA run, and the first 5 DISCOVERY
-rounds of a change that is not critical have no seat for that family, so their panel is claude
-and the holder of the gemini seat, which is gemini, or codex as the stand-in set out below
-(maintainer decision, 2026-11-15). Every VERIFY round of a critical change keeps the standard
-VERIFY panel, claude executing plus gemini static; before the sixth DISCOVERY round, a critical
-change's DISCOVERY panel is claude, codex and gemini, and its convergence needs all 3, with
-equal weight and every finding checked at source (coordinator rulings under the maintainer's
-delegation, 2026-11-15). A second claude
-review never fills a family's seat, nor does any other second review by a family that already
-holds a seat, however it is primed (maintainer decision, 2026-11-14; project rule
-`.claude/rules/external/verifier-panel.md`). A required family is dropped only when genuinely
-UNREACHABLE, never for cost; cost never buys the reduction. When a required family is genuinely
-unreachable, record the drop. Where that family is gemini and the panel has no codex seat, give
-the gemini seat to codex as the stand-in, through a neutral brief on the CODEX ROLE LIMIT terms,
-only while gemini is genuinely unreachable (maintainer decision, 2026-11-15), and only where the
-panel has no codex seat of its own: every VERIFY round, a light item's QA runs, and the first 5
-DISCOVERY rounds of a change that is not critical; in a DISCOVERY round whose panel holds a codex
-seat, which is each DISCOVERY round of a critical change and the sixth and each later DISCOVERY
-round of any other change, it never stands in and sits only in its own seat, and a genuinely
-unreachable gemini leaves the gemini seat OWED on the terms set below for
-gemini (coordinator ruling under the maintainer's delegation, 2026-11-15). The seat of any other
-unreachable family goes to a reachable family that holds no seat (codex, through a neutral brief on
-the same terms); where there is none, the seat stays OWED, a ?HOLD on the QA STEP that needs it
-(a proposal, per Blocked-verification), and the unreachable family's leg runs once the family
-returns, but only
-for an item that has not parked (the machine-local "Working method" section sets when an item
-parks) or that the maintainer resumes. The owed seat's terms depend on the family. For codex,
-they are the terms the CODEX ROLE LIMIT sets for an owed codex seat. For gemini, they are the
-terms set below for the seat of a failed gemini leg: the seat stays OWED until a gemini leg
-delivers a verdict, with the limits on other work that the CODEX ROLE LIMIT sets while a codex
-seat is owed, and is never dropped or substituted on that basis; once gemini returns, its leg is
-the gemini leg of the next round of the QA cycle; the obligation ends when the item converges or
-parks; and the codex-only terms named below do not apply. For claude, the seat stays OWED until
-a claude leg delivers a verdict, with those same limits on other work, and is never dropped or
-substituted on that basis; the obligation ends when the item parks. A failed stand-in leg or
-owed leg is re-issued in the next round in the family of the seat it fills: for the gemini seat,
-gemini when it is reachable, with codex standing in again only while gemini is still genuinely
-unreachable (maintainer decisions, 2026-11-15), and only where the panel of that next round has no
-seat of codex's own; in a DISCOVERY round whose panel holds a codex seat, it never stands in, so a failed
-stand-in leg whose next round is such a round (for a change that is not critical, a failed
-stand-in leg of the fifth DISCOVERY round) leaves the seat it fills OWED on the terms set above
-for gemini (coordinator ruling under
-the maintainer's delegation, 2026-11-15). A codex stand-in leg re-issued in this way is the
-gemini seat's re-issue, not codex's own: the single re-issue of a codex leg binds only the codex
-seat, and the `ORCH_MAX_FAILOVERS=1` bound is unaffected (coordinator ruling under the
-maintainer's delegation, 2026-11-15).
-A gemini leg that fails in any of the ways FAILED LEG sets is a failed leg, NOT an unreachable
-family; the failover bound under FAILED LEG is that of its own dispatch. The codex-only terms (the
-`ORCH_MAX_FAILOVERS=1` bound, the single re-issue, and the rule on which round fills a seat still
-owed after that re-issue) do not apply to it.
-Its re-issue terms: it is recorded, then re-issued to gemini, after a wait between
-attempts, and only when `orch-verify --pick gemini` succeeds AND gemini is not at its cost cap,
-with a slim brief that gives the file pointers and line ranges to read rather than pasting whole
-deliveries inline (infrastructure orchestrator rulings, 2026-11-14), with no count of
-re-issues; it is never waived and never replaced by a claude review. In QA, each re-issue is
-the gemini leg of the next round of the QA cycle (a DISCOVERY round while one remains, then a
-VERIFY round, within the round budget the machine-local "Working method" section sets). Until a
-gemini leg delivers a verdict, its seat stays OWED, a ?HOLD on that QA STEP (a proposal, per
-Blocked-verification), with the limits on other work that the CODEX ROLE LIMIT sets while a codex
-seat is owed; the seat is never dropped or substituted on that basis, and the obligation ends
-when the item converges or parks. A gemini seat owed from a light item's QA runs, whether its leg
-failed or gemini was unreachable, lapses when the item is regraded, as an owed codex seat does,
-and the regraded item's DISCOVERY panel governs from its first DISCOVERY round (coordinator ruling
-under the maintainer's delegation, 2026-11-15).
+VERIFIER DIVERSITY (QA, every tier): every QA panel has two model families (fleet family rule,
+rule 18, accepted 2026-12-07; project rule `.claude/rules/external/verifier-panel.md`). A family
+is the model's vendor: take the vendor from the observed `model=` in the leg's status header; the
+requested model, the route, the seat and the header's `family=` field do not decide it. A
+`google/…` model run through `codex --model` is the Google family, and an `anthropic/…` model on
+an OpenRouter seat is the same family as native Claude. The panel is claude (Anthropic) and
+gemini (Google): `google/gemini-4-carbon`, run only as `codex --model google/gemini-4-carbon` on
+OpenRouter, holds the second seat in every panel (accepted model-list exception). This holds in
+every tier and every round, a critical change and a security-control review included,
+unless the backup order below replaces a seat; the
+critical classification sets the tier and adds no family. A third family is added only for a
+named change whose need is recorded in the item QA record before its leg is sent, as a separate
+leg from a vendor not already seated, on the fleet model list's third-family picks
+(`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so); no standing class or rule adds one. A second
+leg from a family that already holds a seat never counts as another family, however it is
+primed, and a same-vendor backup, such as Fable for Opus or Astra for Sol,
+never fills a missing family's slot. A drafting session is not a review leg; a separate review
+leg from the drafter's family counts. Both legs must come back properly on the same pinned
+revision. A static-only (UNEXECUTED) leg counts as a family only beside a counted leg from
+another family that executed. Its PASS never outweighs another counted leg's FAIL.
+A required family is never dropped, for cost or for any other reason; an unreachable model
+goes to the listed backup for its seat, in the order that FAILED LEG sets. When a
+leg fails, FAILED LEG sets the one retry order; a backup from a different vendor than the other
+counted leg counts as the second family, and if the pair cannot be formed, the secondary pair
+from the fleet model list replaces the whole primary pair on that revision. No single-family
+pass accepts or converges a change: acceptance holds until a second family delivers, and a
+family outage holds acceptance, not an authorized build. Until a second family delivers, that QA
+STEP is a ?HOLD (a proposal, per Blocked-verification), the run limits work on other items to
+pipeline top-up and read-only prep on upcoming verified-DISJOINT items, as cycle step 9 allows,
+and starts no other apply while this branch is open (this project's single-writer discipline,
+which the fleet family rule does not amend). A round converges only when every counted family,
+any recorded third family included, reports no MEDIUM or higher finding on the same pinned
+revision; a partial review never converges; and a fix-diff round, a LOW-only fix round after
+convergence included, runs two families scoped to the fix diff.
 QA is dispatched read-only via `orch-verify`, except a claude seat that the maintainer directs to run
 in-session, on the terms the machine-local "Working method" section sets; judge by the result signal, not
 by grepping worker output.
 
 ## Gates and merge (cleanlanguage)
 
-Merge only via a PR merged on GREEN required checks, read through `tools/ci-status.sh <sha>` (it reads the
-check-runs API; the `actions/runs` and `commits/<sha>/status` endpoints are blind to the required
-Cloudflare Pages check, so never rely on them), AND only when no unresolved review thread requests changes. Never a
-bypass flag. Generated artefacts (sitemap, portable text) are regenerated, never hand-edited. Commit
-identity is the maintainer's, with no AI author/co-author/session trailer.
+Merge only via a PR merged on GREEN required checks (the GitHub Actions checks `Plugin manifests`,
+`Skill discovery` and `Agent Plugins manifest`; `tools/ci-status.sh` also insists on `CI status tests`),
+read through `tools/ci-status.sh <sha>` (it reads the check-runs API; never rely on the `actions/runs` or
+`commits/<sha>/status` endpoints; the GitHub Actions `Pages build` run is not a merge condition, but
+`tools/ci-status.sh` reads it when GitHub reports it, so a completed run of it whose conclusion is not
+success, neutral or skipped turns the reading red, an unfinished one keeps it from green, and a missing one
+blocks nothing), AND only when the local battery `bash tools/run_all_checks.sh`
+(which runs the 6 site gates through `bash tools/pages-build.sh`) has passed on the head to be merged,
+AND only when no unresolved review thread requests changes. The battery is a procedural step: the
+orchestrator runs it and records its result before the merge, and no check in this tree enforces it, so
+neither GitHub nor `tools/ci-status.sh` can tell whether it ran or on which revision. That is a named
+residual, kept by the maintainer's decision of 2026-12-07 that the merge condition for the gates is a
+local run of them, not their GitHub run
+(CLAUDE.md); add no GitHub check for it. Never a bypass flag. Generated artefacts (sitemap, portable
+text) are regenerated, never hand-edited. Commit identity is the maintainer's, with no AI
+author/co-author/session trailer.
 
 ## Blocked-verification (before any "blocked"/"nothing to do")
 

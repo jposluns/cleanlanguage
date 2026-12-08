@@ -149,7 +149,7 @@ The check reads the minor version only, so it admits every 3.14 release, and
 ``html.parser`` has changed within a minor version before. A pass of
 ``tools/test-inline-code.py`` is evidence only for the interpreter it ran on.
 The Site hardening workflow runs the suite on the same interpreter just before
-the gate; the Pages build and the tools that load the module do not.
+the gate; tools/pages-build.sh and the tools that load the module do not.
 
 What it does not verify
 -----------------------
@@ -165,7 +165,7 @@ tags nest, void elements, the slash of a self-closing tag (honoured only in
 ``<svg>``), the attribute name ``data-scheme-toggle`` in any letter case,
 class names split on ASCII whitespace, and the ancestors in
 ``INERT_ELEMENTS``. What guarantees the committed pages is the generator:
-``tools/build-site.py --check``, a deploy gate, compares them byte for byte
+``tools/build-site.py --check``, a site gate, compares them byte for byte
 with a fresh build, and the generator's validator holds each page's markup
 from ``<body>`` to the end of ``header.mast`` to its pinned bytes, at the
 start of the page's body; it pins nothing after ``header.mast``, and a change

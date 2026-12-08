@@ -1,7 +1,8 @@
-/* baseline.css 1.15.2: the shared stylesheet of the sites that use this template (the Atrium direction).
+/* baseline.css 1.17.0: the shared stylesheet of the sites that use this template (the Atrium direction).
    Newsreader for text and headings, Public Sans for labels and navigation, JetBrains Mono for code,
    Dancing Script for the signature; the fonts are declared in fonts.css.
-   Scale: perfect fourth (1.333) on a 1.1875rem base. No rules except the table header hairline.
+   Scale: perfect fourth (1.333) on a 1.1875rem base. From 1.17.0, H2 sections and adjacent bands gain separator
+   hairlines (owner, 2026-12-04).
    Colour comes only from the tokens in palettes.css, the family tokens and the component tokens below; the site
    class on <html> is the only per-site switch. From 1.9.1 the family and component tokens are declared inside
    :where(), with no specificity, so that a site's own site-palette.css (loaded before this file) overrides any
@@ -73,6 +74,17 @@ body {
 }
 ::selection { background: var(--selection); color: var(--text); }
 
+/* Text wrapping (from 1.17.0, owner D-495): running text reduces single-word last lines (text-wrap: pretty;
+   the browser's wrapping heuristic decides) and headings balance their lines (text-wrap: balance), as
+   progressive enhancements; a browser without text-wrap keeps today's wrapping. The landing index titles
+   (.entries .t) balance too, and above 1000 px the short descriptions (.entries .d) do as well (the min-width
+   block below): they are display lines of a few words, where a lone last word shows most; at 1000 px and below
+   the descriptions wrap pretty instead, so they fill their narrower column (the round-4 review). :where() adds
+   no specificity, so every existing rule still wins. The hero
+   statement is excluded from both: its line break is measured and set per site by --sw (the statement rules below). */
+:where(p:not(.statement), li, dt, dd, blockquote, figcaption, .callout, .lead, .note > div, .entries .d) { text-wrap: pretty; }
+:where(h1:not(.statement), h2, h3, h4, .note > .label, .plan li a, .entries .t) { text-wrap: balance; }
+
 /* Links */
 a { color: var(--link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; text-decoration-color: var(--rule-strong); }
 a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
@@ -102,9 +114,10 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
 .wrap { margin: 0; padding: 0 var(--pad); }
 
 /* Masthead: no rule under it; the entrance field below gives it its edge. 2 columns: the wordmark and the site's
-   page links on 1 row, right-aligned, GitHub last where the site has a public repository. Nothing wraps: when the
-   row cannot hold the links it scrolls sideways, and a shadow at the scrolled edge (background-attachment: local,
-   no script) shows that more links follow. Disclosure and Licence are not in the bar; the landing page's
+   page links on 1 row, right-aligned, GitHub last where the site has a public repository. Above 1000 px nothing
+   wraps: when the row cannot hold the links it scrolls sideways, and a shadow at the scrolled edge
+   (background-attachment: local, no script) shows that more links follow. From 1.17.0, at 1000 px and below the
+   row wraps instead, and long links may break within words, so one long link cannot widen the page (the stacked-masthead block near the end). Disclosure and Licence are not in the bar; the landing page's
    "About this project" line links them. The bar is positioned so that the visually hidden "(opens in a new tab)"
    span of the GitHub link is clipped inside the scrolling row instead of widening the page. From 1.6.0 a 3rd
    column holds the light and dark switch (button.scheme, scheme.js) after the links, outside the scrolling row,
@@ -161,9 +174,9 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
 }
 .site-secureconfig[data-scheme="dark"] .statement { --sw: 14.612; } .site-opfiles[data-scheme="dark"] .statement { --sw: 16.070; } .site-auditthis[data-scheme="dark"] .statement { --sw: 13.337; }
 .site-cleanlanguage[data-scheme="dark"] .statement { --sw: 13.724; } .site-aiqt[data-scheme="dark"] .statement { --sw: 21.218; } .site-grclibrary[data-scheme="dark"] .statement { --sw: 13.894; }
-.hero .intro { grid-area: intro; font-size: clamp(1.35rem, 1.35vw, 1.8rem); line-height: 1.5; max-width: 68ch; margin: 0 0 1.4rem; }
+.hero .intro { grid-area: intro; font-size: clamp(1.35rem, 1.35vw, 1.8rem); line-height: 1.5; margin: 0 0 1.4rem; }
 .hero .intro .ordering { font-size: 1.2rem; margin: 0.6rem 0 0; }
-.lead { font-size: 1.333rem; line-height: 1.5; max-width: var(--measure-lead, 52ch); margin: 0 0 2rem; }
+.lead { font-size: 1.333rem; line-height: 1.5; margin: 0 0 2rem; }
 .start { grid-area: start; justify-self: start; display: inline-flex; align-items: baseline; gap: 1rem; font: 500 0.78rem/1 "Public Sans", system-ui, sans-serif; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text); text-decoration: none; border-bottom: 2px solid var(--brand); padding: 0.4rem 0 0.55rem; }
 .start:hover { color: var(--text); }
 .start .arrow { font-family: "Newsreader", serif; font-size: 1.2rem; color: var(--accent); transition: transform 150ms ease-out; display: inline-block; }
@@ -173,7 +186,6 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
    Used by the site plan, the family footer, the scope paragraph and every stand-alone block. */
 .region { display: grid; grid-template-columns: var(--label-col) minmax(0, 1fr); gap: 0.4rem 2.5rem; padding: 0 0 2.6rem; align-items: start; }
 .region > .lbl { padding-top: 0.5rem; }
-.region.narrow > div { max-width: 72ch; }
 .region p { margin: 0 0 1.1rem; }
 .region p:last-child { margin-bottom: 0; }
 
@@ -191,22 +203,17 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
 
 /* Document page: label column, text column, contents rail */
 .doc { display: grid; grid-template-columns: var(--label-col) minmax(0, 1fr) var(--railw); gap: 0 clamp(2rem, 3vw, 4rem); padding: 0.6rem 0 2rem; align-items: start; }
-:is(.doc, .doc > section, .doc > article) > :is(p, h1, h2, h3, ul, ol.num, dl.record:not(.cols), blockquote, .callout, .download, details, .pair, .search) { max-width: var(--measure, 72ch); }
-/* Line width (from 1.11.0, owner, 2026-11-06). The reading widths above stay the default. A page, a section or any
-   single text block can choose another by class, which sets --measure (and --measure-lead for .lead): .measure-full
-   (no limit: the text runs to the edge of its column), .measure-wide (96 characters, a lead 72), .measure-narrow (60,
-   a lead 44), and .measure-read (the default widths, to restore them inside a wider page). On <body>, <main> or .doc
-   the class applies to everything inside; on a paragraph, heading or box it applies to that block alone. */
+/* Line width (from 1.17.0, owner ruling of 2026-12-04 6:15 pm, reversing the 72ch reading measure of 1.11.0):
+   text runs the full width of its column on every page, like tables and cards, with the page gutter as the only
+   side margin, so no paragraph stops short of the other blocks. The reading-measure caps of 1.11.0 to 1.16.0 and
+   the .measure-wide, .measure-narrow and .measure-read classes are removed; .measure-full stays as a harmless
+   alias, so markup that carries it keeps working. */
 .measure-full { --measure: none; --measure-lead: none; }
-.measure-wide { --measure: 96ch; --measure-lead: 72ch; }
-.measure-narrow { --measure: 60ch; --measure-lead: 44ch; }
-.measure-read { --measure: 72ch; --measure-lead: 52ch; }
 /* From 1.8.0: a token in a document's text blocks that is longer than the line (a URL as link text or as plain
    text, a long identifier or hash) may break where nothing else fits, so a document page never scrolls sideways at
    320 px. A break inside a word happens only when that word alone is wider than the line, so ordinary words still
    wrap at spaces. Table cells keep their own rules: a wide table scrolls inside its .tablewrap. */
 .doc :is(p, li, dt, dd, h1, h2, h3, h4, blockquote, figcaption, .callout) { overflow-wrap: anywhere; }
-:is(.doc, .doc > section, .doc > article) > .steps { max-width: var(--measure, 84ch); }
 .rail-logo { width: 100%; height: auto; display: block; margin: 0.3rem 0 1.2rem; }
 :is(.doc, .doc > section, .doc > article) > * { grid-column: 2; min-width: 0; }
 :is(.doc, .doc > section, .doc > article) > .lbl { grid-column: 1; padding-top: 0.55rem; margin: 0; }
@@ -218,9 +225,20 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
 .doc h1 { font-weight: 300; font-size: 2.8rem; line-height: 1.1; margin: 0 0 0.5rem; letter-spacing: -0.012em; }
 .doc h2 { font-weight: 400; font-size: 2rem; line-height: 1.18; margin: 2rem 0 0.7rem; }
 .doc h3 { font-weight: 500; font-size: 1.45rem; line-height: 1.35; margin: 1.6rem 0 0.5rem; }
+/* From 1.17.0 the scale has an explicit H4 step, so every level reads differently: h1 2.8rem light, h2 2rem
+   regular, h3 1.45rem medium, and h4 bold 1.1rem in Public Sans, the card headings' face, so it cannot be
+   mistaken for the 1.25rem Newsreader body text beside it. */
+.doc h4 { font: 700 1.1rem/1.4 "Public Sans", system-ui, sans-serif; margin: 1.4rem 0 0.4rem; }
 :is(.doc, .doc > section, .doc > article) > .lbl + h1, :is(.doc, .doc > section, .doc > article) > .lbl + h3 { margin-top: 0; }
-:is(.doc, .doc > section, .doc > article) > .lbl + h2 { margin-top: 1.2rem; }
-:is(.doc, .doc > section, .doc > article) > .lbl.sec { padding-top: 1.8rem; }
+/* Section separator (from 1.17.0, owner, 2026-12-04): a hairline rule and spacing before each H2 section. On wide
+   screens the section label and the heading each carry the line at the top of their shared grid row, as two
+   aligned segments, one over the label and one over the heading, with the column gutter between them; the
+   label's extra 0.6rem keeps its text aligned with the heading as before.
+   At 1000 px and below, and on a left-rail page, the stacked label carries the only line (the rules in those
+   blocks below); an h2 without a label keeps its own line everywhere. */
+:is(.doc, .doc > section, .doc > article) > h2 { border-top: 1px solid var(--rule); margin-top: 0; padding-top: 2.4rem; }
+:is(.doc, .doc > section, .doc > article) > .lbl + h2 { margin-top: 0; }
+:is(.doc, .doc > section, .doc > article) > .lbl.sec { border-top: 1px solid var(--rule); padding-top: 3rem; }
 :is(.doc, .doc > section, .doc > article) > .lbl.blk { padding-top: 1.75rem; }
 :is(.doc, .doc > section, .doc > article) > .lbl.first { padding-top: 0.9rem; }
 :is(.doc, .doc > section, .doc > article) > .lbl + .tablewrap { margin-top: 0.4rem; }
@@ -239,7 +257,9 @@ a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
 .ordering .s { color: var(--ord-speed); }
 .ordering .c { color: var(--ord-cost); }
 .hero .intro .ordering { display: block; font: 400 1.25rem/1.35 "Newsreader", serif; }
-.callout .ordering { font-size: 1.5rem; }
+/* From 1.17.0 the callout's ordering line balances its wraps, so where the formula breaks on a phone the final
+   term keeps its operator's company instead of standing alone on the last line. */
+.callout .ordering { font-size: 1.5rem; text-wrap: balance; }
 .region ol.num { padding-left: 0; list-style: none; counter-reset: c; margin: 0; }
 .region ol.num > li { counter-increment: c; position: relative; padding-left: 2.6rem; margin-bottom: 0.9rem; }
 .region ol.num > li::before { content: counter(c); position: absolute; left: 0; top: 0.12rem; font: 400 0.95rem/1.6 "Newsreader", serif; color: var(--accent); font-variant-numeric: lining-nums; }
@@ -253,7 +273,7 @@ details summary { cursor: pointer; font-weight: 600; padding: 0.4rem 0; }
 details p, details ul { margin: 0.4rem 0 0.8rem; }
 details ul ul { margin: 0.2rem 0 0.4rem; }
 .doc p, .doc ul, .doc ol, .doc dl { margin: 0 0 max(0px, min(var(--para-gap, 1.1rem), var(--file-line-gap, 1.1rem), 1.1rem)); }
-.doc .meta { font: 400 1.05rem/1.5 "Public Sans", system-ui, sans-serif; color: var(--text-muted); margin: 0 0 1.6rem; max-width: var(--measure, 66ch); }
+.doc .meta { font: 400 1.05rem/1.5 "Public Sans", system-ui, sans-serif; color: var(--text-muted); margin: 0 0 1.6rem; }
 .doc .lead { margin-bottom: 1.4rem; }
 .doc ul { padding-left: 1.2rem; }
 /* From 1.8.0: a chip list is a row of controls, not a bulleted list, so it starts at the text edge (.doc ul indented
@@ -300,6 +320,10 @@ details ul ul { margin: 0.2rem 0 0.4rem; }
 :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .lbl.blk { padding-top: 1.4rem; margin-bottom: 0.4rem; }
 :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .lbl.first { padding-top: 0.9rem; }
 :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .lbl + h2 { margin-top: 0; }
+/* Section separator on a left-rail page (from 1.17.0): labels sit above their content, so the stacked section
+   label carries the only hairline; an h2 without a label keeps its own (the grid-level h2 rule above). */
+:is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .lbl.sec { border-top: 1px solid var(--rule); padding-top: 1.3rem; margin-top: 1.7rem; }
+:is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .lbl.sec + h2 { border-top: 0; padding-top: 0; }
 :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .lbl.blk + .tablewrap { margin-top: 0.2rem; }
 .doc.left-rail > .lrail { grid-column: 1; grid-row: 1 / span 200; align-self: stretch; font: 400 0.95rem/1.5 "Public Sans", system-ui, sans-serif; --logo-inset: 0.115; }
 .site-opfiles .lrail { --logo-inset: 0.1225; } .site-auditthis .lrail { --logo-inset: 0.2075; } .site-cleanlanguage .lrail { --logo-inset: 0.185; } .site-aiqt .lrail { --logo-inset: 0.0975; } .site-grclibrary .lrail { --logo-inset: 0.115; }
@@ -311,8 +335,9 @@ details ul ul { margin: 0.2rem 0 0.4rem; }
 .lrail li a:hover, .lrail li button:hover { color: var(--rail-hover-fg); }
 .lrail li [aria-current="true"], .lrail li [aria-pressed="true"] { color: var(--rail-current-fg); font-weight: 600; }
 
-/* Callouts: no border, label in the label column */
-.callout { background: var(--callout-bg); padding: 1.2rem 1.4rem; margin: 0.4rem 0 1.6rem; border-radius: 0.3rem; font-size: 1.15rem; line-height: 1.55; }
+/* Callouts: no border, label in the label column. From 1.17.0 cards and callouts share one padding
+   (1.2rem 1.4rem) and one radius (0.5rem): .callout, .pair > div, .pair .msg and .boxes > li. */
+.callout { background: var(--callout-bg); padding: 1.2rem 1.4rem; margin: 0.4rem 0 1.6rem; border-radius: 0.5rem; font-size: 1.15rem; line-height: 1.55; }
 .callout.rule { box-shadow: inset 4px 0 0 var(--brand); }
 .callout p { margin: 0 0 0.8rem; }
 .callout p:last-child, .callout ul:last-child, .callout ol:last-child { margin-bottom: 0; }
@@ -449,18 +474,22 @@ table.matrix thead th[data-grp="6"] { border-bottom: 3px solid var(--grp-6); } t
 
 /* Definition lists: tracked dt, serif dd */
 dl.record { margin: 0; }
-dl.record dt { font: 500 0.68rem/1.4 "Public Sans", system-ui, sans-serif; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-muted); margin: 0 0 0.15rem; }
-dl.record dd { margin: 0 0 0.9rem; font-size: 1.05rem; line-height: 1.45; }
+/* From 1.17.0 the record term takes the label voice's size (0.72rem, 0.2em tracking, as .lbl), one label style
+   across cards and records, and each definition gains a little more room below, so the groups read apart. */
+dl.record dt { font: 500 0.72rem/1.4 "Public Sans", system-ui, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-muted); margin: 0 0 0.15rem; }
+dl.record dd { margin: 0 0 1.1rem; font-size: 1.05rem; line-height: 1.45; }
 dl.record dd:last-child { margin-bottom: 0; }
 dl.record.cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.6rem 2rem; }
 dl.record.cols div { break-inside: avoid; }
 
 /* Before and after */
 .pair { display: grid; grid-template-columns: 1fr; gap: 1rem; margin: 0.4rem 0 1.6rem; }
-.pair > div { padding: 1.2rem 1.4rem; border-radius: 0.3rem; font-size: 1.15rem; line-height: 1.5; }
+.pair > div { padding: 1.2rem 1.4rem; border-radius: 0.5rem; font-size: 1.15rem; line-height: 1.5; }
 .pair > div p { margin: 0; }
 .pair .before { background: var(--pair-before-bg); }
-.pair .after { background: var(--pair-after-bg); }
+/* From 1.17.0 the after box carries a coloured inset edge (the callout.rule device, --brand stays decorative),
+   so the before and after boxes stay distinct when they stack on phones. */
+.pair .after { background: var(--pair-after-bg); box-shadow: inset 4px 0 0 var(--brand); }
 .pair pre { background: var(--pair-panel-bg); }
 /* On a tinted band (from 1.11.0) the before box would match the band, so it takes the page background. */
 .band-tint .pair .before { background: var(--pair-before-bg-on-tint); }
@@ -474,7 +503,7 @@ dl.record.cols div { break-inside: avoid; }
 /* A message in a box (from 1.11.0): <div class="msg"> holds quoted text on the same inner panel as a code block, in
    the page's text face, so an original and a code-set answer read as 2 framed messages. In a stacked pair the
    before box then takes the after box's surface, so the 2 frames match. */
-.pair .msg { margin: 0.4rem 0 0; padding: 1.1rem 1.3rem; background: var(--pair-panel-bg); border-radius: 0.3rem; }
+.pair .msg { margin: 0.4rem 0 0; padding: 1.2rem 1.4rem; background: var(--pair-panel-bg); border-radius: 0.5rem; }
 .pair .msg p { margin: 0 0 0.6rem; }
 .pair .msg p:last-child { margin-bottom: 0; }
 .pair-stack .before:has(> .msg) { background: var(--pair-after-bg); }
@@ -555,7 +584,7 @@ dl.record.cols div { break-inside: avoid; }
 
 /* The value paragraph of the landing page, and the "About this project" line beneath it: Disclosure, Licence,
    Privacy and Security as 1 line of links separated by middle dots. */
-.region .value { max-width: 68ch; margin: 0; }
+.region .value { margin: 0; }
 .region .about { margin: 0; font: 500 0.8rem/1.6 "Public Sans", system-ui, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
 .region .about a { color: var(--text-muted); text-decoration: none; }
 .region .about a:hover { color: var(--text); }
@@ -567,6 +596,9 @@ dl.record.cols div { break-inside: avoid; }
 /* A safety net for pages still on the older markup, whose links and dots touch: it lets the line break inside a word, which happens
    only when nothing else fits (at 320 px the older line was 379 px wide). */
 .region .about { overflow-wrap: anywhere; }
+/* From 1.17.0 the line sits in one bounded group on the card grid's tokens, so it no longer reads as
+   stray metadata; fit-content keeps it as wide as its links and max-width keeps it inside its column. */
+.region .about { width: fit-content; max-width: 100%; padding: 0.6rem 1rem; background: var(--box-bg); border: 1px solid var(--box-border); border-radius: 0.5rem; }
 
 /* Bands (from 1.11.0, owner, 2026-11-06): full-width sections that give a page an alternating rhythm. A band is a
    direct child of <main> and holds its own .wrap: <section class="band band-tint"><div class="wrap">...</div></section>.
@@ -581,7 +613,8 @@ dl.record.cols div { break-inside: avoid; }
 /* --band-pad (from 1.11.1, requested by vendorreplies.ai): a site may set the bands' top and bottom spacing in its
    site.css; unset, the 1.11.0 spacing applies. */
 .band { padding: var(--band-pad, clamp(2.2rem, 5vw, 4rem)) 0; }
-.band + .band { border-top: 0; }
+/* From 1.17.0 a hairline separates adjacent bands, so each full-width section is bounded, not only spaced. */
+.band + .band { border-top: 1px solid var(--rule); }
 .band-tint { background: var(--band-tint-bg); }
 .band-dark { background: var(--band-dark-bg); color: var(--band-dark-fg); }
 .band-dark h2, .band-dark h3 { color: var(--band-dark-heading); }
@@ -604,7 +637,7 @@ dl.record.cols div { break-inside: avoid; }
    steps; each <li> may open with an <h3>. */
 .boxes { list-style: none; margin: 0.4rem 0 1.6rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; counter-reset: bx; }
 .doc ul.boxes, .doc ol.boxes { padding-left: 0; }
-.boxes > li { margin: 0; padding: 1.1rem 1.2rem; background: var(--box-bg); border: 1px solid var(--box-border); border-radius: 0.5rem; font-size: 1.05rem; line-height: 1.55; }
+.boxes > li { margin: 0; padding: 1.2rem 1.4rem; background: var(--box-bg); border: 1px solid var(--box-border); border-radius: 0.5rem; font-size: 1.05rem; line-height: 1.55; }
 .boxes > li > :first-child { margin-top: 0; }
 .boxes > li > :last-child { margin-bottom: 0; }
 .boxes h3 { margin: 0 0 0.4rem; font: 700 1.1rem/1.3 "Public Sans", system-ui, sans-serif; color: var(--text); }
@@ -628,7 +661,7 @@ dl.record.cols div { break-inside: avoid; }
 .banner[data-text="centre"] .banner-text { width: auto; align-items: center; text-align: center; }
 .banner[data-text="end"] .banner-text { left: auto; align-items: flex-end; text-align: end; }
 .banner-text h1 { margin: 0; font: 800 clamp(2.2rem, 6vw, 4.6rem)/1.02 "Public Sans", system-ui, sans-serif; letter-spacing: -0.02em; }
-.banner-tagline { margin: 0.6rem 0 0; font: 600 clamp(1.05rem, 2.1vw, 1.6rem)/1.3 "Public Sans", system-ui, sans-serif; max-width: 32ch; }
+.banner-tagline { margin: 0.6rem 0 0; font: 600 clamp(1.05rem, 2.1vw, 1.6rem)/1.3 "Public Sans", system-ui, sans-serif; }
 /* .banner-fill on the banner: the title filled with the frame's gradient instead of white, with a dark drop shadow
    (vendorreplies.ai's look). On the narrow layout's panel the title is in --text, because a light gradient end can
    fall under 3:1 there. */
@@ -765,11 +798,11 @@ img.only-dark, .only-dark { display: none; }
 .control dd { margin: 0; color: var(--text); }
 .doc h2.clause { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); column-gap: 0.4rem; align-items: baseline; }
 h2.clause .num { font: 400 1.1rem/1.5 "JetBrains Mono", ui-monospace, monospace; color: var(--accent); }
-ol.clauses { list-style: none; margin: 0 0 1.4rem; padding: 0; max-width: var(--measure, 72ch); }
+ol.clauses { list-style: none; margin: 0 0 1.4rem; padding: 0; }
 ol.clauses > li { display: grid; grid-template-columns: 2.8rem minmax(0, 1fr); margin-bottom: 0.7rem; }
 ol.clauses .n { font: 400 0.85rem/1.7 "JetBrains Mono", ui-monospace, monospace; color: var(--text-muted); }
 ol.clauses p { margin: 0; }
-.note { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr); border: 1px solid var(--rule-strong); border-left: 4px solid var(--brand); background: var(--callout-bg); margin: 0.4rem 0 1.6rem; max-width: var(--measure, 72ch); }
+.note { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr); border: 1px solid var(--rule-strong); border-left: 4px solid var(--brand); background: var(--callout-bg); margin: 0.4rem 0 1.6rem; }
 .note > .label { font: 600 0.68rem/1.45 "Public Sans", system-ui, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); padding: 0.85rem 0.6rem 0.8rem 0.8rem; border-right: 1px solid var(--rule-strong); }
 .note > div { padding: 0.75rem 1rem; font-size: 1.1rem; line-height: 1.55; }
 .note p { margin: 0 0 0.8rem; }
@@ -852,17 +885,28 @@ mark.marker { color: inherit; padding: 0 0.08em; background: linear-gradient(tra
 @media (max-width: 1000px) {
   .mast { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand scheme" "pages pages"; row-gap: 0.2rem; }
   .brand { margin-right: 0; }
-  .nav { justify-content: flex-start; padding-bottom: 0.1rem; }
+  /* Stacked-masthead navigation (from 1.17.0, owner, 2026-12-04): wherever the links sit on their own full-width
+     row (1000 px and below), the navigation wraps onto additional rows instead of scrolling, and long links may
+     break within words; no cue is needed; the scroll shadows go with the scrolling.
+     Above 1000 px the single scrolling row and its edge shadows are unchanged. The links give up their nowrap
+     here, so even one link longer than the row cannot widen the page: it wraps, breaking inside a word only when
+     nothing else fits. */
+  .nav { justify-content: flex-start; padding-bottom: 0.1rem; flex-wrap: wrap; overflow-x: visible; row-gap: 0.2rem; background: none; }
+  .nav a { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
   .doc { grid-template-columns: minmax(0, 1fr); gap: 0; }
   :is(.doc, .doc > section, .doc > article) > *, :is(.doc, .doc > section, .doc > article) > .lbl, :is(.doc, .doc > section, .doc > article) > .wide, :is(.doc, .doc > section, .doc > article) > .full { grid-column: 1; }
   :is(.doc, .doc > section, .doc > article) > .lbl, :is(.doc, .doc > section, .doc > article) > .lbl.sec, :is(.doc, .doc > section, .doc > article) > .lbl.blk { padding-top: 1.4rem; margin-bottom: 0.4rem; }
   :is(.doc, .doc > section, .doc > article) > .lbl.first { padding-top: 0; }
   :is(.doc, .doc > section, .doc > article) > .lbl + h2 { margin-top: 0; }
+  /* Section separator (from 1.17.0): the label column folds into the flow here, so the stacked label carries
+     the only hairline and the h2 under it gives its line and padding up; an h2 without a label keeps its own. */
+  :is(.doc, .doc > section, .doc > article) > .lbl.sec { border-top: 1px solid var(--rule); padding-top: 1.3rem; margin-top: 1.7rem; }
+  :is(.doc, .doc > section, .doc > article) > .lbl.sec + h2 { border-top: 0; padding-top: 0; }
   :is(.doc, .doc > section, .doc > article) > .lbl.blk + .tablewrap { margin-top: 0.2rem; }
   :is(.doc, .doc > section, .doc > article) > .side { grid-row: auto; padding-top: 0; margin: 0 0 1.6rem; }
   :is(.doc, .doc > section, .doc > article) > .side dd { font-size: 0.95rem; }
-  :is(.doc, .doc > section, .doc > article) > .rail { grid-column: 1; grid-row: auto; position: static; margin: 0.4rem 0 1.6rem; max-width: 62ch; }
-  .rail ol { columns: 2; column-gap: 2rem; }
+  :is(.doc, .doc > section, .doc > article) > .rail { grid-column: 1; grid-row: auto; position: static; margin: 0.4rem 0 1.6rem; }
+  .rail ol { columns: 12rem; column-gap: 2rem; }
   .rail li { break-inside: avoid; }
   :is(.doc, .doc > section, .doc > article) > h1 + .rail { order: 0; }
   .region { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; padding-bottom: 2.2rem; }
@@ -877,15 +921,32 @@ mark.marker { color: inherit; padding: 0 0.08em; background: linear-gradient(tra
   .entries { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); gap: 0.6rem 0; }
   .entries a { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); grid-template-areas: "n t" "n m" "n d"; column-gap: 0.4rem; }
   .entries a::before { grid-area: n; margin: 0; }
-  .entries .t { grid-area: t; } .entries .n { grid-area: m; } .entries .d { grid-area: d; max-width: 62ch; }
+  .entries .t { grid-area: t; } .entries .n { grid-area: m; } .entries .d { grid-area: d; }
   :is(.doc, .doc > section, .doc > article) > .next { grid-column: 1; }
 }
 @media (min-width: 1001px) {
   .pair { grid-template-columns: 1fr 1fr; gap: 2rem; }
   .srcview { grid-template-columns: 1fr 1fr; gap: 2rem; }
+  /* Block label beside a plain paragraph (from 1.17.0): the 1.75rem block offset suits a label beside a table or
+     callout, whose box carries its own top gap, but sets a label about a line below a plain paragraph's first
+     line. Beside a paragraph the label takes the paragraph's first-line offset instead. Stacked labels (1000 px
+     and below, and left-rail pages) keep their spacing. */
+  .doc:not(.left-rail) .lbl.blk:has(+ p) { padding-top: 0.55rem; }
+  /* First heading of a band (from 1.17.0, the round-3 review): the h2 after a .lbl.first draws no hairline of its
+     own (the rule at the end of the file), so it keeps the 1.16.0 offset beside its label here. Scoped off
+     left-rail pages (the round-4 review), whose stacked .lbl + h2 keeps its 1.16.0 zero offset. */
+  :is(.doc:not(.left-rail), .doc:not(.left-rail) > section, .doc:not(.left-rail) > article) > .lbl.first + h2 { margin-top: 1.2rem; }
+  /* Landing descriptions (from 1.17.0, the round-4 review): balanced only here, where each tile gives its
+     description a short display line; at 1000 px and below the base pretty rule lets it fill the column. */
+  .entries .d { text-wrap: balance; }
 }
 @media (max-width: 600px) {
   .plan, .plan.three { columns: 1; }
+  /* Phone index rows (from 1.17.0): the mono tag sits under a full-width title instead of competing with it on
+     one line, so a long title and its tag never collide and the visual order matches the source order a screen
+     reader follows. */
+  .plan li { grid-template-columns: minmax(0, 1fr); row-gap: 0.1rem; }
+  .plan li > .n, .plan li > .t { grid-row: auto; white-space: normal; }
   .rail ol { columns: 1; }
   .hero { grid-template-columns: minmax(0, 1fr) 5.5rem; grid-template-areas: "kicker art" "title title" "intro intro" "start start"; column-gap: 1rem; row-gap: 0; padding: 0.6rem 0 2rem; }
   .hero-art { align-self: start; }
@@ -929,13 +990,25 @@ mark.marker { color: inherit; padding: 0 0.08em; background: linear-gradient(tra
   :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .next,
   :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .full { grid-column: 1; }
   :is(.doc.left-rail, .doc.left-rail > section, .doc.left-rail > article) > .lbl.first { padding-top: 0; }
-  .doc.left-rail > .lrail { grid-row: auto; align-self: start; margin: 0.4rem 0 1.6rem; max-width: 62ch; }
+  .doc.left-rail > .lrail { grid-row: auto; align-self: start; margin: 0.4rem 0 1.6rem; }
   .lrail > nav { position: static; max-height: none; overflow: visible; padding-left: calc(7rem * var(--logo-inset)); }
   .lrail .rail-logo { max-width: 7rem; margin: 0.6rem 0 0.8rem; }
-  .lrail ul { columns: 2; column-gap: 2rem; }
+  .lrail ul { columns: 12rem; column-gap: 2rem; }
   .lrail li { break-inside: avoid; }
 }
 @media (max-width: 600px) { .lrail ul { columns: 1; } }
+
+/* No double rule at the top of a document page (from 1.17.0): the document-control block already ends in its own
+   border, so a section that follows it directly does not draw the section hairline about a line below. The
+   spacing stays; only the second line goes. Placed last, after the 1000 px and left-rail blocks, so it wins at
+   every width. */
+:is(.doc, .doc > section, .doc > article) > .control + .lbl.sec, :is(.doc, .doc > section, .doc > article) > .control + .lbl.sec + h2, :is(.doc, .doc > section, .doc > article) > .control + h2 { border-top: 0; }
+
+/* First heading of a band (from 1.17.0, the round-3 review): an h2 directly after a .lbl.first label draws no
+   section hairline and gives its padding up, at every width, so a band page keeps the 1.16.0 band look with no
+   markup change; the band hairline (or the band's own edge) is the separator. Placed last, like the control rule
+   above, so it wins at every width. */
+:is(.doc, .doc > section, .doc > article) > .lbl.first + h2 { border-top: 0; padding-top: 0; }
 
 /* Fallback for browsers without container queries (before Chromium 105, Safari 16, Firefox 110): the footer bar
    wraps instead of overflowing, so the page never scrolls sideways. */

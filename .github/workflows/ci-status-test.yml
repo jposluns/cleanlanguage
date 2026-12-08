@@ -5,14 +5,15 @@ name: CI status tests
 # and no token; they pin the required-check fail-safe: a passing commit missing
 # any of the GitHub Actions checks Plugin manifests, Skill discovery, Agent
 # Plugins manifest and CI status tests (each matched by its exact display name
-# and the github-actions app) or the Cloudflare Pages build, or one that cannot
-# be read, is not reported green; presence is read from the same reading as the
-# verdict, and a required job is present only when one run of that reading
-# carries its whole display name under the github-actions app, so text such as
-# separators or a forged record inside a name cannot fabricate it, though
-# another job with the same display name does count; the same set of checks
-# compares equal regardless of API order; and a wait does not overshoot its
-# deadline.
+# and the github-actions app), or one that cannot be read, is not reported green;
+# the Cloudflare Pages build is not in that set, and the tests fail if it is
+# required again or if any of those 4 checks is dropped; presence is read from
+# the same reading as the verdict, and a required job is present only when one
+# run of that reading carries its whole display name under the github-actions
+# app, so text such as separators or a forged record inside a name cannot
+# fabricate it, though another job with the same display name does count; the
+# same set of checks compares equal regardless of API order; and a wait does
+# not overshoot its deadline.
 #
 # Neither trigger carries a paths filter, so the triggers ask GitHub for a run
 # of this job on each pull request event of the default activity types (opened,
