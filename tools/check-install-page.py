@@ -523,8 +523,10 @@ What it verifies
    or another ``og:image``) fails until ``HEAD_PIN`` changes with the pages.
 10. No server entry point that Cloudflare Pages runs, no Wrangler
     configuration file that it reads, and none of the root files named
-    below that its build image can read before the build command exists
-    (``SERVER_ENTRIES``), as a file, a directory or a link: ``functions`` at
+    below that a Pages build image can read before the build command at the
+    root of the repository that it builds exists in this checkout
+    (``SERVER_ENTRIES``, each resolved from this checkout's root), as a
+    file, a directory or a link: ``functions`` at
     the repository root, where Pages reads Pages Functions (a
     ``functions/_middleware.js`` can answer any request to the site),
     ``site/_worker.js``, a Worker that Pages runs in place of serving the
@@ -546,28 +548,34 @@ What it verifies
     repository root, which sit outside ``site/``, nor a ``site/_worker.js``
     listed in ``static_files``. None exists at this commit. A correct future
     Function, Worker, Wrangler configuration or 1 of those root files fails
-    until this check changes with it.
-    These residuals are accepted: a Pages project whose root
-    directory, a dashboard setting, is not the repository root reads
-    ``functions`` and a Wrangler configuration from that directory, which the
-    gate does not read; the build image reads other files at the repository
+    until this check changes with it. This repository is no longer the Pages
+    source (``site/README.md``), so no Pages build image reads its root files
+    now; ``site/_worker.js`` lies in ``site/``, which the export sends to
+    ``cleanlanguage_site``. The check still refuses each entry here.
+    These residuals are accepted: the gate reads only this checkout, and it
+    resolves each entry of ``SERVER_ENTRIES`` from this checkout's root, so it
+    does not inspect ``cleanlanguage_site``, the repository that Pages now
+    builds from, or its deployment configuration: its root directory, a
+    dashboard setting, and any ``functions`` or Wrangler configuration that
+    Pages reads there; while this repository was the Pages source
+    (``site/README.md``), the build image read other files at the repository
     root before the build command, which this check does not refuse:
-    ``.python-version``, which is committed and chooses its Python
-    (``site/README.md``), and any other file by which it chooses a tool's
-    version or installs dependencies, beyond those refused above (which files
-    those are is not verified here); nor does
+    ``.python-version``, which is committed and chose its Python then, and any
+    other file by which it chose a tool's version or installed dependencies,
+    beyond those refused above (which files those are is not verified
+    here); nor does
     it read a zone feature that can change the HTML in transit (Email Address
     Obfuscation, Rocket Loader or the automatic Web Analytics script, say), or
     whether Pages serves a file other than the 6 pages at an install page URL
     (``tools/build-site.py --check`` refuses any file under ``site/`` that is
     neither generated nor listed in ``static_files``), or
-    ``tools/pages-build.sh``, the Pages build command, which this gate does
-    not run: ``tools/test-pages-build.py`` pins its committed bytes to a
+    ``tools/pages-build.sh``, the script of the 6 site gates, which this gate
+    does not run: ``tools/test-pages-build.py`` pins its committed bytes to a
     recorded sha256 (``SCRIPT_SHA256``), so a command added to it, such as 1
     that writes under ``site/`` after the gates, fails that test until a
-    reviewer records the new digest; ``.github/workflows/pages-build.yml``
-    runs that test on every pull request and every push to ``main``, but the
-    Pages build does not, so the pin holds only where that workflow runs.
+    reviewer records the new digest; ``tools/run_all_checks.sh`` runs that
+    test locally, and ``.github/workflows/pages-build.yml`` runs it on the
+    triggers that workflow sets, so the pin holds only where 1 of those runs.
 
 It reads the markup with ``html.parser``. Its readers are not a full HTML5 tree
 builder: they model the open elements as tags nest, void elements, the head's
@@ -582,7 +590,7 @@ browser with scripting on might not render as page elements or, for ``audio``,
 at all) is not in ``html > head``, so check 6 never counts it as placed there
 or as the load of ``copy.js``; nor do checks 3 and 4 count an id or a link
 inside one. What guarantees the committed pages is the
-generator: ``tools/build-site.py --check``, a deploy gate, compares them byte
+generator: ``tools/build-site.py --check``, a site gate, compares them byte
 for byte with a fresh build, and the generator's validator holds each page's
 ``header.mast`` block to its pinned markup. The generator, not a page source,
 writes each page's shell: ``head()`` writes the doctype and the ``html`` and
@@ -1183,12 +1191,13 @@ REQUESTED_FILES = ("favicon.ico",)
 # whose source lies under 1 of LOADED_SEGMENTS may have (redirect_problems()).
 REDIRECT_TARGETS = "assets/baseline/logos/"
 # Check 10: the server entry points that Cloudflare Pages runs when they are present, and that can redirect, rewrite or
-# replace any response: a Pages Function directory at the repository root, and a Worker in the output directory, as a
-# file or a directory; and the Wrangler configuration files that Pages reads at the repository root as the project's
-# configuration, which can change what it serves; and a root package.json, whose install scripts the build image can
-# run before the build command, and the root files from which it can choose its Python (runtime.txt) or install
-# dependencies (requirements.txt, Pipfile and Gemfile) before the build command (an inference, not verified). None
-# exists at this commit; the gate refuses each.
+# replace any response: a Pages Function directory at the root of the repository that Pages builds from, and a Worker
+# in the output directory, as a file or a directory; and the Wrangler configuration files that Pages reads at that
+# root as the project's configuration, which can change what it serves; and a root package.json, whose install
+# scripts the build image can run before the build command, and the root files from which it can choose its Python
+# (runtime.txt) or install dependencies (requirements.txt, Pipfile and Gemfile) before the build command (an
+# inference, not verified). This repository is no longer the Pages source (site/README.md), so no Pages build reads
+# these here; the gate resolves each from this checkout's root and refuses it. None exists at this commit.
 SERVER_ENTRIES = (
     "functions", "site/_worker.js", "wrangler.toml", "wrangler.json", "wrangler.jsonc", "package.json", "runtime.txt",
     "requirements.txt", "Pipfile", "Gemfile",

@@ -317,11 +317,22 @@ by grepping worker output.
 
 ## Gates and merge (cleanlanguage)
 
-Merge only via a PR merged on GREEN required checks, read through `tools/ci-status.sh <sha>` (it reads the
-check-runs API; the `actions/runs` and `commits/<sha>/status` endpoints are blind to the required
-Cloudflare Pages check, so never rely on them), AND only when no unresolved review thread requests changes. Never a
-bypass flag. Generated artefacts (sitemap, portable text) are regenerated, never hand-edited. Commit
-identity is the maintainer's, with no AI author/co-author/session trailer.
+Merge only via a PR merged on GREEN required checks (the GitHub Actions checks `Plugin manifests`,
+`Skill discovery` and `Agent Plugins manifest`; `tools/ci-status.sh` also insists on `CI status tests`),
+read through `tools/ci-status.sh <sha>` (it reads the check-runs API; never rely on the `actions/runs` or
+`commits/<sha>/status` endpoints; the GitHub Actions `Pages build` run is not a merge condition, but
+`tools/ci-status.sh` reads it when GitHub reports it, so a completed run of it whose conclusion is not
+success, neutral or skipped turns the reading red, an unfinished one keeps it from green, and a missing one
+blocks nothing), AND only when the local battery `bash tools/run_all_checks.sh`
+(which runs the 6 site gates through `bash tools/pages-build.sh`) has passed on the head to be merged,
+AND only when no unresolved review thread requests changes. The battery is a procedural step: the
+orchestrator runs it and records its result before the merge, and no check in this tree enforces it, so
+neither GitHub nor `tools/ci-status.sh` can tell whether it ran or on which revision. That is a named
+residual, kept by the maintainer's decision of 2026-12-07 that the merge condition for the gates is a
+local run of them, not their GitHub run
+(CLAUDE.md); add no GitHub check for it. Never a bypass flag. Generated artefacts (sitemap, portable
+text) are regenerated, never hand-edited. Commit identity is the maintainer's, with no AI
+author/co-author/session trailer.
 
 ## Blocked-verification (before any "blocked"/"nothing to do")
 

@@ -4,11 +4,12 @@
 The site is generated from ``site-src/`` into the folder its base path names:
 ``/`` writes ``site/`` (the published site, the current setting in
 ``site-src/site.json`` since promotion), and ``/draft/`` writes ``site/draft/``
-(staging a new version for review, on the ``draft`` branch only: from template
-1.11.0 the owner reviews it at that branch's Cloudflare Pages deployment, and
-the live site carries no ``/draft/``). Cloudflare Pages publishes ``site/`` as
-committed, so the output is committed and this tool's ``--check`` mode proves
-that the committed output is exactly what the sources produce.
+(staging a new version for review, on the ``draft`` branch only, and the live
+site carries no ``/draft/``; how a draft is previewed from
+``cleanlanguage_site`` is not recorded here, site/README.md). ``site/`` is
+exported as committed to ``cleanlanguage_site``, from which Cloudflare Pages
+publishes it, so the output is committed and this tool's ``--check`` mode
+proves that the committed output is exactly what the sources produce.
 
 Sources
 -------
@@ -303,7 +304,7 @@ so a change to either alone passes it; ``tools/test-build-site.py`` reads the
 block apart from them, from section 7.24 of the pinned template's
 ``SPECIFICATION.md`` (``.baseline/SPECIFICATION.md``, checked against
 ``.baseline/SHA256SUMS``). What guarantees the committed
-pages is ``--check``, a deploy gate, which compares them byte for byte with a
+pages is ``--check``, a site gate, which compares them byte for byte with a
 fresh build that passed these refusals.
 
 Page source grammar
@@ -591,7 +592,7 @@ does not.
 Threat model: these rules catch editing mistakes in the repository's own
 sources. A source written to exploit a parser difference outside this grammar
 is refused by the grammar, not modelled, and ``tools/check-inline-code.py``
-remains the deploy gate for scripts and math on the built pages.
+remains the site gate for scripts and math on the built pages.
 
 Modes
 -----
