@@ -230,6 +230,20 @@ fail() {
   exit 1
 }
 
+# The output-name pattern comes from tools/release_assets.py, the 1
+# definition of the release asset names, and is checked against a digest
+# pinned here before anything is removed: a missing, empty or broadened
+# pattern is refused, so it never drives a removal. A change of the pattern
+# is a deliberate 2-place update: the module and this digest.
+assets_output_ere_sha256="70a7b05cc8b8af701cb434311b6477d2339b5746d93214431beb62f7cc45537c"
+readonly assets_output_ere_sha256
+assets_output_ere="$(python3 -I tools/release_assets.py output-ere)" || fail "could not read output-ere from tools/release_assets.py"
+readonly assets_output_ere
+assets_output_ere_digest="$(printf '%s' "${assets_output_ere}" | sha256sum)"
+if [ "${assets_output_ere_digest%% *}" != "${assets_output_ere_sha256}" ]; then
+  fail "output-ere drift against the pinned digest"
+fi
+
 # A dist that is a symbolic link would send every removal and every output to
 # wherever it points, which may lie outside this checkout, and a dist that is
 # a file cannot hold the outputs, so both are refused before anything is
@@ -256,13 +270,22 @@ fi
 # failed or cd cannot enter dist/. With no dist/ folder there is nothing to
 # remove.
 remove_outputs() {
-  local output_name='^(cleanlanguage(-[0123456789]+\.[0123456789]+\.[0123456789]+)?\.zip(\.sha256)?|cleanlanguage-plugin-[0123456789]+\.[0123456789]+\.[0123456789]+\.zip(\.sha256)?|SHA256SUMS)$'
+  [ -v assets_output_ere ] || {
+    printf 'release-package: remove_outputs: assets_output_ere is unset; removing nothing\n' >&2
+    return 1
+  }
+  local ere_digest
+  ere_digest="$(printf '%s' "${assets_output_ere}" | sha256sum)" || ere_digest=""
+  if [ -z "${assets_output_ere}" ] || [ "${ere_digest%% *}" != "${assets_output_ere_sha256}" ]; then
+    printf 'release-package: remove_outputs: output-ere drift; removing nothing\n' >&2
+    return 1
+  fi
   { [ -d dist ] && [ ! -L dist ]; } || return 0
   (
     cd -P -- ./dist || exit 1
     rc=0
     for name in *; do
-      if [[ "${name}" =~ ${output_name} ]] && [ -f "./${name}" ] && [ ! -L "./${name}" ]; then
+      if [[ "${name}" =~ ${assets_output_ere} ]] && [ -f "./${name}" ] && [ ! -L "./${name}" ]; then
         rm -f -- "./${name}" || rc=1
       fi
     done
@@ -373,6 +396,23 @@ fi
 if [ -n "${tag}" ] && [ "v${version}" != "${tag}" ]; then
   fail "SKILL.md version (${version}) does not match the tag (${tag})"
 fi
+# The 7 output names of this version, from tools/release_assets.py in its
+# published order: the stable zip and its .sha256, the versioned skill zip
+# and its .sha256, the plugin zip and its .sha256, and the joined checksums.
+published_text="$(python3 -I tools/release_assets.py published "${version}")" \
+  || fail "could not read the published names from the release assets module"
+mapfile -t published_names <<< "${published_text}"
+if [ "${#published_names[@]}" -ne 7 ]; then
+  fail "expected exactly 7 published names from the release assets module"
+fi
+stable_zip="${published_names[0]}"
+stable_sum="${published_names[1]}"
+skill_zip="${published_names[2]}"
+skill_sum="${published_names[3]}"
+plugin_zip_name="${published_names[4]}"
+plugin_sum="${published_names[5]}"
+sums_file="${published_names[6]}"
+readonly stable_zip stable_sum skill_zip skill_sum plugin_zip_name plugin_sum sums_file
 # The outputs reach dist/ by a rename, which replaces whatever holds the
 # name, and the exit trap then removes what it moved there. The removal above
 # has removed every regular file at an output name, or the build has exited,
@@ -381,10 +421,10 @@ fi
 # file at 1 of the 7 names this build writes is refused here, before the
 # build makes dist/ or its work folder or writes anything to dist/, and is
 # left as it is.
-for path in dist/cleanlanguage.zip "dist/cleanlanguage-${version}.zip" \
-  "dist/cleanlanguage-plugin-${version}.zip" \
-  dist/cleanlanguage.zip.sha256 "dist/cleanlanguage-${version}.zip.sha256" \
-  "dist/cleanlanguage-plugin-${version}.zip.sha256" dist/SHA256SUMS; do
+for path in "dist/${stable_zip}" "dist/${skill_zip}" \
+  "dist/${plugin_zip_name}" \
+  "dist/${stable_sum}" "dist/${skill_sum}" \
+  "dist/${plugin_sum}" "dist/${sums_file}"; do
   if [ -L "${path}" ] || { [ -e "${path}" ] && [ ! -f "${path}" ]; }; then
     fail "${path} exists and is not a regular file that the packager wrote; move it out of dist/ and build again"
   fi
@@ -712,13 +752,13 @@ commit_epoch="$(git show -s --format=%ct HEAD)"
 (
   cd -- "${work}/src/cleanlanguage"
   find . -type f -printf '%P\n' | LC_ALL=C sort \
-    | env -u ZIP -u ZIPOPT TZ=UTC zip -q -X -D -@ "${work}/cleanlanguage.zip"
+    | env -u ZIP -u ZIPOPT TZ=UTC zip -q -X -D -@ "${work}/${stable_zip}"
 )
 (
   cd -- "${work}"
-  cp cleanlanguage.zip "cleanlanguage-${version}.zip"
-  sha256sum cleanlanguage.zip > cleanlanguage.zip.sha256
-  sha256sum "cleanlanguage-${version}.zip" > "cleanlanguage-${version}.zip.sha256"
+  cp "${stable_zip}" "${skill_zip}"
+  sha256sum "${stable_zip}" > "${stable_sum}"
+  sha256sum "${skill_zip}" > "${skill_sum}"
 )
 
 expected="$(
@@ -730,7 +770,7 @@ expected="$(
       | sed 's#^cleanlanguage/##'
   } | LC_ALL=C sort
 )"
-actual="$(unzip -Z1 "${work}/cleanlanguage.zip" | grep -v '/$' | LC_ALL=C sort)"
+actual="$(unzip -Z1 "${work}/${stable_zip}" | grep -v '/$' | LC_ALL=C sort)"
 if [ "${expected}" != "${actual}" ]; then
   echo "release-package: the archive entry list does not match the git tree:" >&2
   diff <(printf '%s\n' "${expected}") <(printf '%s\n' "${actual}") >&2 || true
@@ -784,7 +824,7 @@ while IFS= read -r entry; do
     references/*) blob="HEAD:cleanlanguage/skills/cleanlanguage/${entry}" ;;
     *) blob="HEAD:cleanlanguage/${entry}" ;;
   esac
-  if ! cmp -s <(unzip -p "${work}/cleanlanguage.zip" "${entry}") <(git cat-file blob "${blob}"); then
+  if ! cmp -s <(unzip -p "${work}/${stable_zip}" "${entry}") <(git cat-file blob "${blob}"); then
     echo "release-package: archived ${entry} differs from its git blob (${blob})" >&2
     exit 1
   fi
@@ -826,22 +866,22 @@ git archive --format=tar HEAD cleanlanguage | tar -xf - -C "${work}/plugin"
 (
   cd -- "${work}/plugin"
   find . -type f -printf '%P\n' | LC_ALL=C sort \
-    | env -u ZIP -u ZIPOPT TZ=UTC zip -q -X -D -@ "${work}/cleanlanguage-plugin-${version}.zip"
+    | env -u ZIP -u ZIPOPT TZ=UTC zip -q -X -D -@ "${work}/${plugin_zip_name}"
 )
 (
   cd -- "${work}"
-  sha256sum "cleanlanguage-plugin-${version}.zip" > "cleanlanguage-plugin-${version}.zip.sha256"
+  sha256sum "${plugin_zip_name}" > "${plugin_sum}"
 )
 # SHA256SUMS is the 2 versioned .sha256 files joined in LC_ALL=C name order,
 # so it cannot disagree with the per-asset manifests: 1 hashing of each zip.
 # It lists versioned names only, never the stable cleanlanguage.zip.
-sums_order="$(printf '%s\n' "cleanlanguage-${version}.zip.sha256" \
-  "cleanlanguage-plugin-${version}.zip.sha256" | LC_ALL=C sort)"
+sums_order="$(printf '%s\n' "${skill_sum}" \
+  "${plugin_sum}" | LC_ALL=C sort)"
 (
   cd -- "${work}"
   while IFS= read -r manifest; do
     cat -- "./${manifest}"
-  done <<< "${sums_order}" > SHA256SUMS
+  done <<< "${sums_order}" > "${sums_file}"
 )
 # Hold SHA256SUMS to the grammar every reader of the published file takes:
 # exactly 2 lines, each ending with LF, in sha256sum form (64 lower-case hex
@@ -850,20 +890,20 @@ sums_order="$(printf '%s\n' "cleanlanguage-${version}.zip.sha256" \
 # apart; a CR stays in the name sed reads and so fails the comparison. A
 # command substitution drops NUL bytes, so a file holding any NUL byte is
 # refused first, by comparing it with itself less its NUL bytes.
-sums_names="$(printf '%s\n' "cleanlanguage-${version}.zip" \
-  "cleanlanguage-plugin-${version}.zip" | LC_ALL=C sort)"
-sums_named="$(LC_ALL=C sed -E -n 's/^[0-9a-f]{64}  (.*)$/\1/p' "${work}/SHA256SUMS")"
-if ! LC_ALL=C tr -d '\000' < "${work}/SHA256SUMS" | cmp -s - "${work}/SHA256SUMS" \
-  || [ "$(LC_ALL=C grep -c '' "${work}/SHA256SUMS")" != "2" ] \
-  || [ -n "$(tail -c 1 -- "${work}/SHA256SUMS")" ] \
+sums_names="$(printf '%s\n' "${skill_zip}" \
+  "${plugin_zip_name}" | LC_ALL=C sort)"
+sums_named="$(LC_ALL=C sed -E -n 's/^[0-9a-f]{64}  (.*)$/\1/p' "${work}/${sums_file}")"
+if ! LC_ALL=C tr -d '\000' < "${work}/${sums_file}" | cmp -s - "${work}/${sums_file}" \
+  || [ "$(LC_ALL=C grep -c '' "${work}/${sums_file}")" != "2" ] \
+  || [ -n "$(tail -c 1 -- "${work}/${sums_file}")" ] \
   || [ "${sums_named}" != "${sums_names}" ]; then
-  fail "SHA256SUMS must be exactly 2 LF-ended lines in sha256sum form naming the 2 versioned zips"
+  fail "${sums_file} must be exactly 2 LF-ended lines in sha256sum form naming the 2 versioned zips"
 fi
 
 # The plugin zip's entry list must equal the git tree under cleanlanguage/
 # exactly, with no filter: both manifests and the skills/cleanlanguage/
 # nesting stay.
-plugin_zip="${work}/cleanlanguage-plugin-${version}.zip"
+plugin_zip="${work}/${plugin_zip_name}"
 plugin_expected="$(printf '%s\n' "${files}" | LC_ALL=C sort)"
 plugin_actual="$(unzip -Z1 "${plugin_zip}" | grep -v '/$' | LC_ALL=C sort)"
 if [ "${plugin_expected}" != "${plugin_actual}" ]; then
@@ -904,7 +944,7 @@ while IFS= read -r entry; do
     SKILL.md | references/*) plugin_entry="cleanlanguage/skills/cleanlanguage/${entry}" ;;
     *) plugin_entry="cleanlanguage/${entry}" ;;
   esac
-  if ! cmp -s <(unzip -p "${work}/cleanlanguage.zip" "${entry}") <(unzip -p "${plugin_zip}" "${plugin_entry}"); then
+  if ! cmp -s <(unzip -p "${work}/${stable_zip}" "${entry}") <(unzip -p "${plugin_zip}" "${plugin_entry}"); then
     echo "release-package: ${entry} in the skill zip differs from ${plugin_entry} in the plugin zip" >&2
     exit 1
   fi
@@ -924,12 +964,12 @@ EOF_CROSS_ENTRIES
 # no longer at the path that mktemp gave, the move fails. -T makes mv treat
 # the target as a name, never as a folder to move into, so a folder put at
 # an output name after the refusal above makes the move fail.
-for name in cleanlanguage.zip "cleanlanguage-${version}.zip" \
-  "cleanlanguage-plugin-${version}.zip" \
-  cleanlanguage.zip.sha256 "cleanlanguage-${version}.zip.sha256" \
-  "cleanlanguage-plugin-${version}.zip.sha256" SHA256SUMS; do
+for name in "${stable_zip}" "${skill_zip}" \
+  "${plugin_zip_name}" \
+  "${stable_sum}" "${skill_sum}" \
+  "${plugin_sum}" "${sums_file}"; do
   mv -fT -- "${work}/${name}" "${work}/../${name}"
 done
 
-echo "release-package: dist/cleanlanguage-${version}.zip built and verified for version ${version}."
+echo "release-package: dist/${skill_zip} built and verified for version ${version}."
 printf '%s\n' "${actual}" | sed 's/^/  /'

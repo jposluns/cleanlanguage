@@ -806,7 +806,8 @@ ABSENT_SEARCHES = (
 # The values, by variable name, with which the call case writes out the calls it reads, as its docstring
 # paragraph states.
 SCRIPT_VALUES = {"dry_tag": "v1.0.1", "dry_version": "1.0.1", "version": "1.0.0", "checksum": DRY_CHECKSUM,
-                 "dry_date": DRY_DATE, "seed_date": "2020-01-01"}
+                 "dry_date": DRY_DATE, "seed_date": "2020-01-01", "skill_zip": "cleanlanguage-1.0.1.zip",
+                 "skill_sum": "cleanlanguage-1.0.1.zip.sha256", "old_skill_zip": "cleanlanguage-1.0.0.zip"}
 
 # The stand-in that the docstring paragraph on how a ref case runs the real script describes, which
 # Fixture writes for every case that builds a repository.
@@ -4011,6 +4012,109 @@ def drifted_copies(texts: dict) -> list:
                             and matcher.ratio() >= ALIKE:
                         found.append(f"{name}: {sentence!r}\n{other}: {another!r}")
     return found
+
+
+# The git wrapper of the asset name cases, cut down from HOSTED_GIT: on the exit cleanup's git worktree
+# remove it records the path given and the entries of that worktree's site/downloads/, and it then runs the
+# real git for every call. It copies no file, as the fixtures hold no site/_headers.
+LISTING_GIT = """#!/bin/sh
+previous=
+last=
+remove=
+for arg in "$@"; do
+  if [ "${{previous}}" = worktree ] && [ "${{arg}}" = remove ]; then remove=yes; fi
+  previous="${{arg}}"
+  last="${{arg}}"
+done
+if [ -n "${{remove}}" ]; then
+  printf '%s\\n' "${{last}}" >> {case}/removed || exit 97
+  ls -A "${{last}}/site/downloads" > {case}/downloads || exit 97
+fi
+exec {real} "$@"
+"""
+# The line of tools/release_assets.py after which a faulted copy inserts its fault.
+MAIN_LINE = "def main(argv: list[str]) -> int:\n"
+# The files that each asset name case commits under site/downloads/, which no step may remove.
+PLANTED = ("cleanlanguage-plugin-0.0.1.zip", "keep.txt")
+PUBLISHED_REFUSAL = "release-dry-run: expected exactly 7 published names from tools/release_assets.py"
+GLOB_READ_REFUSAL = "release-dry-run: could not read plugin-glob from tools/release_assets.py"
+GLOB_DRIFT_REFUSAL = "release-dry-run: plugin-glob drift against the pinned digest"
+
+
+class AssetNameCases(unittest.TestCase):
+    """The step 5 cases of TODO 398: a faulted tools/release_assets.py, committed into the fixture's HEAD,
+    must stop the run at the refusal of its read, and the planted files must still be in the worktree's
+    site/downloads/ when the exit cleanup removes it."""
+
+    def faulted_run(self, fault: str | None):
+        """Commit, on main, the planted files and the module with fault inserted after MAIN_LINE, or no
+        module when fault is None, run the script with LISTING_GIT first on PATH, and return the case
+        folder and what run_bounded returns."""
+        tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        fixture = Fixture(tmp)
+        module = fixture.main / "tools" / "release_assets.py"
+        if fault is None:
+            fixture.git("rm", "-q", "tools/release_assets.py")
+        else:
+            text = module.read_text(encoding="utf-8")
+            self.assertEqual(text.count(MAIN_LINE), 1, "the module does not hold its main line once")
+            module.write_text(text.replace(MAIN_LINE, MAIN_LINE + fault), encoding="utf-8")
+        for planted in PLANTED:
+            (fixture.main / "site" / "downloads" / planted).write_bytes(b"planted\n")
+        fixture.git("add", "-A")
+        fixture.git("commit", "-q", "-m", "Fault")
+        case = tmp / "listing"
+        case.mkdir()
+        (case / "git").write_text(LISTING_GIT.format(case=shlex.quote(str(case)),
+                                                     real=shlex.quote(real_git(fixture.env))), encoding="utf-8")
+        (case / "git").chmod(0o755)
+        return case, run_script(fixture.script, fixture.env, case)
+
+    def assert_refused(self, fault: str | None, message: str) -> str:
+        """Assert that the run with fault exits 1 with message as its last standard error line exactly
+        and that both planted files survive, and return the standard error."""
+        case, (code, out, err) = self.faulted_run(fault)
+        FailClosedCases.assert_stops(self, code, out, err, message, True)
+        self.assertEqual(last_line(err), message, f"the run did not end with exactly {message!r}\n{err}")
+        self.assertEqual(len(lines_of(case / "removed")), 1,
+                         f"the exit cleanup did not ask git to remove the worktree once\n{err}")
+        listing = lines_of(case / "downloads")
+        for planted in PLANTED:
+            self.assertIn(planted, listing, f"site/downloads/{planted} did not survive the refused run: {listing}")
+        return err
+
+    def test_a_plugin_glob_read_that_exits_1_fails(self):
+        self.assert_refused('    if argv == ["name", "plugin-glob"]:\n        return 1\n', GLOB_READ_REFUSAL)
+
+    def test_a_plugin_glob_of_a_star_fails(self):
+        self.assert_refused('    if argv == ["name", "plugin-glob"]:\n        sys.stdout.write("*\\n")\n'
+                            "        return 0\n", GLOB_DRIFT_REFUSAL)
+
+    def test_a_plugin_glob_that_prints_nothing_fails(self):
+        self.assert_refused('    if argv == ["name", "plugin-glob"]:\n        return 0\n', GLOB_DRIFT_REFUSAL)
+
+    def test_a_missing_module_fails(self):
+        err = self.assert_refused(None, PUBLISHED_REFUSAL)
+        earlier = err.splitlines()[:-1]
+        self.assertTrue(any("can't open file" in line and "release_assets.py" in line for line in earlier),
+                        f"the interpreter's line does not precede the refusal\n{err}")
+
+    def test_a_module_that_prints_nothing_for_every_command_fails(self):
+        self.assert_refused("    return 0\n", PUBLISHED_REFUSAL)
+
+    def test_the_pinned_plugin_glob_digest_is_that_of_the_module_output(self):
+        # A one-sided edit, of the digest pinned in the script or of the glob the module prints, fails here.
+        text = DRY_RUN.read_text(encoding="utf-8")
+        pinned = re.findall(r"^plugin_glob_digest=([0-9a-f]{64})$", text, re.MULTILINE)
+        self.assertEqual(len(pinned), 1, f"the script does not pin 1 plugin-glob digest: {pinned}")
+        self.assertEqual(text.count('[ "$(printf \'%s\' "${plugin_glob}" | sha256sum)" = "${plugin_glob_digest}  -" ]'),
+                         1, "the script does not compare the plugin glob with the pinned digest once")
+        code, out, err = run_bounded([sys.executable, "-I", str(DRY_RUN.parent / "release_assets.py"), "name",
+                                      "plugin-glob"], environment(REPO_ROOT), REPO_ROOT)
+        self.assertEqual((code, err), (0, ""), f"name plugin-glob exited {code}: {err}")
+        self.assertTrue(out.endswith("\n") and "\n" not in out[:-1], f"name plugin-glob printed {out!r}")
+        self.assertEqual(hashlib.sha256(out[:-1].encode("utf-8")).hexdigest(), pinned[0],
+                         "the digest pinned in tools/release-dry-run.sh is not the sha256 of name plugin-glob")
 
 
 class RepeatedTextCases(unittest.TestCase):

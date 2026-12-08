@@ -324,6 +324,21 @@ EXCEPTIONS = (
      ),
      (),
      'an error message that names the extractor; the line runs no Python'),
+    ('tools/release-dry-run.sh',
+     literal(
+         '[ "${#published[@]}" -eq 7 ] || fail "expected exactly 7 published names from tools/release_assets.py"',
+         'plugin_glob="$(python3 -I tools/release_assets.py name plugin-glob)" || fail "could not read plugin-glob from tools/release_assets.py"',
+     ),
+     (),
+     'a refusal message that names the release asset module (TODO 398); the only launch on the line is the python3 -I '
+     'one'),
+    ('tools/release-package.sh',
+     literal(
+         'assets_output_ere="$(python3 -I tools/release_assets.py output-ere)" || fail "could not read output-ere from tools/release_assets.py"',
+     ),
+     (),
+     'a refusal message that names the release asset module (TODO 398); the only launch on the line is the python3 -I '
+     'one'),
     ('tools/release-package.sh',
      literal(
          'fail "tools/skill-release-date.py is unavailable or broken (probe exit ${probe_rc}), so the Released line could not be checked"',

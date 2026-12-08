@@ -3659,15 +3659,21 @@ def function_text(relative: str, name: str) -> str:
 
 
 def assignment_pattern(relative: str, name: str) -> str:
-    """The pattern text of the re.compile call assigned to ``name`` at the top level of the tool at ``relative``, as a
-    str (a bytes pattern decoded as ASCII)."""
+    """The pattern text of the compiled pattern that the tool at ``relative`` assigns to ``name`` at its top level, as
+    a str (a bytes pattern decoded as ASCII). The tool is loaded as a fresh module from its path, so a pattern built
+    from the shared asset-name module (tools/release_assets.py) is resolved to the text it produces."""
     path = Path(__file__).resolve().parent.parent / relative
     tree = ast.parse(path.read_text(encoding="utf-8"))
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and [getattr(target, "id", None) for target in node.targets] == [name]:
-            value = ast.literal_eval(node.value.args[0])
-            return value.decode("ascii") if isinstance(value, bytes) else value
-    raise AssertionError(f"{relative} assigns no {name}")
+    if not any(isinstance(node, ast.Assign) and [getattr(target, "id", None) for target in node.targets] == [name]
+               for node in tree.body):
+        raise AssertionError(f"{relative} assigns no {name}")
+    tool_spec = importlib.util.spec_from_file_location("shared_text_" + path.stem.replace("-", "_"), path)
+    tool = importlib.util.module_from_spec(tool_spec)
+    tool_spec.loader.exec_module(tool)
+    value = getattr(tool, name)
+    if not isinstance(value, re.Pattern):
+        raise AssertionError(f"{relative} assigns {name} a {type(value).__name__}, not a compiled pattern")
+    return value.pattern.decode("ascii") if isinstance(value.pattern, bytes) else value.pattern
 
 
 class SharedTextTest(unittest.TestCase):
@@ -3687,6 +3693,12 @@ class SharedTextTest(unittest.TestCase):
                  for relative in ("tools/set-release-links.py", "tools/check-release-links.py",
                                   "tools/check-release-checksum-live.py")}
         self.assertEqual(len(set(texts.values())), 1, texts)
+        # The 1 text is the 2 sha256sum lines the shared asset-name module spells, skill zip first.
+        names = gate.release_assets
+        line = r"([0-9a-f]{64})  "
+        grammar = r"([0-9]+\.[0-9]+\.[0-9]+)"
+        self.assertEqual(set(texts.values()), {line + names.zip_regex(names.SKILL_STEM, grammar) + r"\n"
+                                               + line + names.zip_regex(names.PLUGIN_STEM, grammar) + r"\n"})
 
     def test_the_owned_rule_pattern_is_1_text_in_the_writer_and_check_7(self):
         self.assertEqual(writer.OWNED_RULE_PATH.pattern, headers_gate.OWNED_PATTERN.pattern)

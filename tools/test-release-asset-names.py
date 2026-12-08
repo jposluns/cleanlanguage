@@ -10,16 +10,21 @@ refusal pins exit 2, empty stdout and stderr exactly the USAGE line.
 
 The module is loaded by its explicit path, never through sys.path.
 
-Parts (b) to (d), the lint self-tests, the repository run and the wiring pins, land with
-tools/check-release-asset-names.py (plan step 7) and are not in this file yet.
+Part (b) runs tools/check-release-asset-names.py on fixtures, exactly the plan section 5 table
+plus row b17. Part (c) runs the lint on the repository and on 2 reverts. Part (d) pins the wiring
+of the 5 Python tools, the 2 scripts and release-skill.yml to the module.
 
 Exit 0 when every case passes; 1 otherwise.
 """
 
 from __future__ import annotations
 
+import ast
+import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import types
 import unittest
 from pathlib import Path
@@ -170,6 +175,229 @@ class CliTest(unittest.TestCase):
         for args in BAD_USAGE:
             with self.subTest(args=args):
                 self.assert_usage(args)
+
+
+# Part (b): the lint self-tests, exactly the plan section 5 table plus row b17 (section 11, T6).
+LINT_PATH = TOOLS / "check-release-asset-names.py"
+REPO = TOOLS.parent
+T0 = {
+    "tools/copy-baseline.py": 'P = ".baseline/SHA256SUMS"\n',
+    "tools/check-baseline-pin.py": 'P = ".baseline/SHA256SUMS"\n',
+    "tools/notes.txt": "echo ok\n",
+    ".github/workflows/ok.yml": "on: push\n",
+}
+SYMLINK = object()
+
+
+def hit(line):
+    return ("HIT", line)
+
+
+def ok(count):
+    return ("OK", count)
+
+
+def refuse(*lines):
+    return ("REFUSE", lines)
+
+
+ROWS = {
+    "b1": ({"tools/case.py": 'X = "cleanlanguage.zip"\n'}, hit("tools/case.py:1")),
+    "b2": ({"tools/case.py": 'X = ("clean" "language.zip")\n'}, hit("tools/case.py:1")),
+    "b3": ({"tools/case.py": 'X = "clean\\x6canguage.zip"\n'}, hit("tools/case.py:1")),
+    "b4": ({"tools/case.py": 'X = b"cleanlanguage.zip"\n'}, hit("tools/case.py:1")),
+    "b5": ({"tools/case.py": "X = f\"cleanlanguage-{d['v']}.zip\"\n"}, hit("tools/case.py:1")),
+    "b6": ({"tools/case.py": 'X = f"cleanlanguage-" f"{v}.zip"\n'}, hit("tools/case.py:1")),
+    "b7": ({"tools/case.py": 'X = "cleanlanguage-plugin"\n'}, hit("tools/case.py:1")),
+    "b8": ({"tools/case.py": 'X = "SHA256SUMS"\n'}, hit("tools/case.py:1")),
+    "b9": ({"tools/case.py": 'X = "CLEANLANGUAGE.ZIP"\n'}, hit("tools/case.py:1")),
+    "b10": ({"tools/case.py": 'def f():\n    """cleanlanguage.zip"""\n'}, ok(4)),
+    "b11": ({"tools/case.sh": "rm -f dist/cleanlanguage.zip\n"}, hit("tools/case.sh:1")),
+    "b12": ({".github/workflows/case.yml": "        run: rm -f dist/SHA256SUMS\n"}, hit(".github/workflows/case.yml:1")),
+    "b13": ({".github/workflows/case.yaml": "        run: rm -f dist/SHA256SUMS\n"}, hit(".github/workflows/case.yaml:1")),
+    "b14": ({"tools/case.sh": "  # rm -f dist/cleanlanguage.zip\n"}, ok(4)),
+    "b15": ({".github/workflows/case.yml": "  # rm -f dist/SHA256SUMS\n"}, ok(4)),
+    "b16": ({"tools/case.sh": 'echo "cleanlanguage ships a zip"\n'}, ok(4)),
+    "b17": ({"tools/case.py": 'def f():\n    pass\n    "cleanlanguage.zip"\n'}, hit("tools/case.py:3")),
+    "x1": ({"tools/test-case.py": 'X = "cleanlanguage.zip"\n'}, ok(3)),
+    "x2": ({"tools/release_assets.py": 'X = "cleanlanguage.zip"\n'}, ok(3)),
+    "x3": ({"tools/sub/case.sh": "rm -f dist/cleanlanguage.zip\n"}, ok(3)),
+    "r1": ({"tools/case.sh": "zip_name=\"$(printf 'cleanlanguage-%s.zip' \"$v\")\"\n"}, hit("tools/case.sh:1")),
+    "r2": ({".github/workflows/case.yml": "        run: echo \"${{ format('cleanlanguage-{0}.zip', inputs.version) }}\"\n"},
+           hit(".github/workflows/case.yml:1")),
+    "r3": ({"tools/case.sh": 'sums="${sums_name:-SHA256SUMS}"\n'}, hit("tools/case.sh:1")),
+    "s1": ({".github/workflows/case.yml": '        run: echo cleanlanguage-${{ format("{0}", v) }}.zip\n'},
+           hit(".github/workflows/case.yml:1")),
+    "s2": ({".github/workflows/case.yml": "        run: echo cleanlanguage-${{ a }}.zip ${{ b }}\n"},
+           hit(".github/workflows/case.yml:1")),
+    "s3": ({"tools/case.sh": "echo cleanlanguage-${v:- }.zip\n"}, hit("tools/case.sh:1")),
+    "s4": ({"tools/case.sh": "echo cleanlanguage-$(cat v).zip\n"}, hit("tools/case.sh:1")),
+    "s5": ({"tools/case.sh": "echo cleanlanguage-$(a b).zip $(c)\n"}, hit("tools/case.sh:1")),
+    "s6": ({"tools/case.sh": "echo cleanlanguage-$(echo $(cat v)).zip\n"}, hit("tools/case.sh:1")),
+    "s7": ({"tools/case.sh": "echo cleanlanguage-`cat v`.zip\n"}, hit("tools/case.sh:1")),
+    "s8": ({"tools/case.sh": "echo cleanlanguage-`a`.zip `b`\n"}, hit("tools/case.sh:1")),
+    "s9": ({"tools/case.sh": 'echo cleanlanguage-"x".zip\n'}, hit("tools/case.sh:1")),
+    "s10": ({"tools/case.sh": "echo cleanlanguage-'x'.zip\n"}, hit("tools/case.sh:1")),
+    "s11": ({"tools/case.sh": "echo cleanlanguage-`x.zip\n"}, hit("tools/case.sh:1")),
+    "e1": ({}, ok(3)),
+    "e2": ({"tools/copy-baseline.py": 'P = ".baseline/SHA256SUMS"\nZ = "cleanlanguage.zip"\n'}, hit("tools/copy-baseline.py:2")),
+    "e3": ({"tools/copy-baseline.py": 'P = ".baseline/SHA256SUMS"\nQ = "cleanlanguage-plugin"\n'}, hit("tools/copy-baseline.py:2")),
+    "e4": ({"tools/copy-baseline.py": "P = 1\n"}, refuse("refuse: stale-exemption: tools/copy-baseline.py")),
+    "e5": ({"tools/check-baseline-pin.py": None}, refuse("refuse: stale-exemption: tools/check-baseline-pin.py")),
+    "f1": ({"tools/case.sh": SYMLINK}, refuse("refuse: symlink: tools/case.sh")),
+    "f2": ({"tools/case.sh": b"echo \xff\n"}, refuse("refuse: not-utf8: tools/case.sh")),
+    "f3": ({"tools/case.py": "def (:\n"}, refuse("refuse: unparsable: tools/case.py")),
+    "f4": ({"tools/copy-baseline.py": None, "tools/check-baseline-pin.py": None},
+           refuse("refuse: empty-scope: tools/", "refuse: stale-exemption: tools/check-baseline-pin.py",
+                  "refuse: stale-exemption: tools/copy-baseline.py")),
+    "f5": ({".github/workflows/ok.yml": None}, refuse("refuse: empty-scope: .github/workflows/")),
+}
+
+
+def run_lint(root: Path) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, "-I", str(LINT_PATH)], cwd=root, capture_output=True, check=False)
+
+
+def build_fixture(root: Path, changes: dict) -> None:
+    for rel, content in {**T0, **changes}.items():
+        path = root / rel
+        if content is None:
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if content is SYMLINK:
+            os.symlink("notes.txt", path)
+        elif isinstance(content, bytes):
+            path.write_bytes(content)
+        else:
+            path.write_bytes(content.encode("utf-8"))
+
+
+class LintTableTest(unittest.TestCase):
+    def check_row(self, name):
+        changes, (kind, value) = ROWS[name]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            build_fixture(root, changes)
+            result = run_lint(root)
+        if kind == "HIT":
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (1, f"{value}\n".encode(), b""))
+        elif kind == "OK":
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, f"ok: {value} files\n".encode(), b""))
+        else:
+            expected = "".join(f"{line}\n" for line in value).encode()
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (1, b"", expected))
+
+
+for _name in ROWS:
+    setattr(LintTableTest, f"test_row_{_name}_", lambda self, _n=_name: self.check_row(_n))
+
+
+# Part (c): the lint on the repository, and reverts of it.
+FIRST_SUM_REVERT = "first_sum=\"$(cut -d' ' -f1 < dist/cleanlanguage.zip.sha256)\"\n"
+SKILL_LOOP_REVERT = (
+    '              for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" '
+    '"cleanlanguage-${VERSION}.zip.sha256" "cleanlanguage-plugin-${VERSION}.zip" '
+    '"cleanlanguage-plugin-${VERSION}.zip.sha256" SHA256SUMS; do\n'
+)
+
+
+def copy_scope(root: Path) -> None:
+    for folder in ("tools", ".github/workflows"):
+        (root / folder).mkdir(parents=True)
+        for entry in sorted((REPO / folder).iterdir()):
+            if entry.is_file() and not entry.is_symlink():
+                shutil.copyfile(entry, root / folder / entry.name)
+
+
+def replace_unique_line(path: Path, test, replacement: str) -> int:
+    lines = path.read_text(encoding="utf-8").split("\n")
+    found = [index for index, line in enumerate(lines) if test(line)]
+    if len(found) != 1:
+        raise AssertionError(f"{path.name}: expected 1 matching line, found {len(found)}")
+    lines[found[0]] = replacement.rstrip("\n")
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return found[0] + 1
+
+
+class RepositoryLintTest(unittest.TestCase):
+    def test_repository_is_clean(self):
+        result = run_lint(REPO)
+        self.assertEqual(result.returncode, 0, result.stdout.decode(errors="replace"))
+        self.assertEqual(result.stderr, b"")
+        self.assertRegex(result.stdout.decode(), r"\Aok: [0-9]+ files\n\Z")
+
+    def test_revert_release_skill_loop(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            copy_scope(root)
+            workflow = root / ".github/workflows/release-skill.yml"
+            lines = workflow.read_text(encoding="utf-8").split("\n")
+            loops = [index for index, line in enumerate(lines) if line.strip() == 'for asset in "${published_names[@]}"; do']
+            self.assertGreaterEqual(len(loops), 1)
+            lines[loops[0]] = SKILL_LOOP_REVERT.rstrip("\n")
+            workflow.write_text("\n".join(lines), encoding="utf-8")
+            result = run_lint(root)
+        self.assertEqual((result.returncode, result.stdout, result.stderr),
+                         (1, f".github/workflows/release-skill.yml:{loops[0] + 1}\n".encode(), b""))
+
+    def test_revert_first_sum(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            copy_scope(root)
+            number = replace_unique_line(root / "tools/release-dry-run.sh",
+                                         lambda line: line.startswith("first_sum="), FIRST_SUM_REVERT)
+            result = run_lint(root)
+        self.assertEqual((result.returncode, result.stdout, result.stderr),
+                         (1, f"tools/release-dry-run.sh:{number}\n".encode(), b""))
+
+
+# Part (d): the consumers stay wired to the module.
+PYTHON_CONSUMERS = ("build-site.py", "check-headers.py", "set-release-links.py", "check-release-links.py",
+                    "check-release-checksum-live.py")
+SHELL_CONSUMERS = ("tools/release-package.sh", "tools/release-dry-run.sh", ".github/workflows/release-skill.yml")
+LAUNCH = "python3 -I tools/release_assets.py"
+MESSAGE = "from tools/release_assets.py"
+
+
+def code_lines(path: Path):
+    for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), start=1):
+        if not line.lstrip(" \t").startswith("#"):
+            yield number, line
+
+
+class WiringTest(unittest.TestCase):
+    def test_python_consumers_load_once(self):
+        for name in PYTHON_CONSUMERS:
+            with self.subTest(tool=name):
+                tree = ast.parse((TOOLS / name).read_text(encoding="utf-8"))
+                calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+                         and isinstance(node.func, ast.Name) and node.func.id == "_load_sibling"
+                         and node.args and isinstance(node.args[0], ast.Constant)
+                         and node.args[0].value == "release_assets"]
+                self.assertEqual(len(calls), 1)
+
+    def test_scripts_launch_only_by_the_isolated_form(self):
+        for rel in SHELL_CONSUMERS:
+            with self.subTest(script=rel):
+                launches = 0
+                for number, line in code_lines(REPO / rel):
+                    mentions = line.count("release_assets")
+                    if not mentions:
+                        continue
+                    count = line.count(LAUNCH)
+                    launches += count
+                    self.assertEqual(mentions, count + line.count(MESSAGE), f"{rel}:{number}")
+                self.assertGreaterEqual(launches, 1)
+
+    def test_release_skill_has_one_mapfile_launch_in_its_naming_block(self):
+        lines = list(code_lines(REPO / ".github/workflows/release-skill.yml"))
+        mapfiles = [number for number, line in lines if "mapfile" in line and LAUNCH in line]
+        self.assertEqual(len(mapfiles), 1)
+        starts = [number for number, line in lines if line.strip() == "- name: Create or verify GitHub Release"]
+        self.assertEqual(len(starts), 1)
+        ends = [number for number, line in lines if number > starts[0] and line.strip().startswith("- name:")]
+        end = ends[0] if ends else lines[-1][0] + 1
+        self.assertTrue(starts[0] < mapfiles[0] < end)
 
 
 if __name__ == "__main__":

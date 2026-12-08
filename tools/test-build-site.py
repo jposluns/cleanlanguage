@@ -3118,6 +3118,58 @@ def check_release_version_mismatch(failures: list[str]) -> int:
     return 1
 
 
+def check_release_loose_version(failures: list[str]) -> int:
+    """release_tokens() and verify_download_block() take the version text as given, as before TODO 398 (the
+    residual in build-site.py's docstring): a loose version such as 1.0 still renders, with the asset names built
+    around it, so a caller comparing a page against the render compares it as before. A switch to the strict
+    release_assets builders, which raise ValueError on 1.0, fails here."""
+    generator = load_module(GENERATOR)
+    checksum = "1234abcd" * 8
+    base = "https://github.com/jposluns/cleanlanguage/releases/download/v1.0/"
+    expected = {
+        "release.zip_name": "cleanlanguage-1.0.zip",
+        "release.zip_url": base + "cleanlanguage-1.0.zip",
+        "release.sum_url": base + "cleanlanguage-1.0.zip.sha256",
+        "release.plugin_zip_name": "cleanlanguage-plugin-1.0.zip",
+        "release.plugin_zip_url": base + "cleanlanguage-plugin-1.0.zip",
+        "release.sums_url": base + "SHA256SUMS",
+    }
+    try:
+        tokens = generator.release_tokens("1.0", "v1.0", checksum)
+        block = generator.verify_download_block(REPO_ROOT, "1.0", "v1.0", checksum)
+    except Exception as error:
+        failures.append(f"release loose version: version 1.0 refused with {error!r}, expected the render")
+        return 2
+    for key, value in expected.items():
+        if tokens.get(key) != value:
+            failures.append(f"release loose version: {key} is {tokens.get(key)!r}, expected {value!r}")
+    for piece in (">cleanlanguage-1.0.zip<", "sha256sum cleanlanguage-1.0.zip</pre>",
+                  f'href="{base}cleanlanguage-1.0.zip.sha256"'):
+        if piece not in block:
+            failures.append(f"release loose version: the download block for 1.0 lacks {piece!r}")
+    return 2
+
+
+def check_release_version_trailing_newline(failures: list[str]) -> int:
+    """load_release() requires the whole version to be X.Y.Z (a full match), so a version with a trailing LF,
+    such as "1.2.3\\n", is refused as not X.Y.Z; a ^...$ match, which accepts it, fails here."""
+    generator = load_module(GENERATOR)
+    version = "1.2.3\n"
+    release = {"version": version, "tag": f"v{version}", "checksum": "1234abcd" * 8}
+    whole = f"site-src/release.json version {version!r} is not X.Y.Z"
+    try:
+        generator.load_release(REPO_ROOT, release, any_version=True)
+    except generator.Unreadable as error:
+        if str(error) != whole:
+            failures.append(f"release version trailing LF: refused with {str(error)!r}, expected {whole!r}")
+        return 1
+    except Exception as error:
+        failures.append(f"release version trailing LF: refused with {error!r}, expected Unreadable {whole!r}")
+        return 1
+    failures.append(f"release version trailing LF: version {version!r} accepted, expected the refusal")
+    return 1
+
+
 # The pattern of the text <!--> or <!--->, the same as RAW_SHORT_COMMENT, which check 9 of tools/check-inline-code.py
 # uses. TODO 255 records that the earlier <!--> case of check_disclosure_states() pins Python 3.14.4's HTMLParser
 # reading of <!--> and fails under Python 3.14.7. That earlier case had the test page of the <!--> case below and
@@ -4558,6 +4610,8 @@ def main() -> int:
     ran += check_release_placeholder(failures)
     ran += check_release_near_placeholder(failures)
     ran += check_release_version_mismatch(failures)
+    ran += check_release_loose_version(failures)
+    ran += check_release_version_trailing_newline(failures)
     ran += check_disclosure_states(failures)
     ran += check_verify_page_pin(failures)
     ran += check_committed_render(failures)

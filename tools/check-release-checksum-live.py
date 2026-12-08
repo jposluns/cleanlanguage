@@ -415,10 +415,65 @@ REDIRECTS = REPO_ROOT / "site" / "_redirects"
 SKILL = REPO_ROOT / "cleanlanguage" / "skills" / "cleanlanguage" / "SKILL.md"
 DOWNLOADS = REPO_ROOT / "site" / "downloads"
 REPO = "jposluns/cleanlanguage"
+TOOLS_DIR = Path(__file__).resolve().parent
+
+
+def _refuse(message: str) -> None:
+    print(f"check-release-checksum-live: {message}", file=sys.stderr)
+    raise SystemExit(3)
+
+
+def _load_sibling(name: str, needs: tuple[str, ...]):
+    """Load tools/<name>.py by its explicit path, leaving sys.path unchanged.
+
+    The source is always read, compiled and run as a fresh module, so no cached
+    bytecode stands in for it. The module is in sys.modules under name while it
+    runs, so a later sibling can import it by that name, and is removed from it
+    when the load fails. A source that is not a regular file, or that cannot be
+    read, compiled or run, or that lacks any name in needs, means that the
+    check could not run (exit 3).
+    """
+    path = TOOLS_DIR / f"{name}.py"
+    try:
+        info = os.lstat(path)
+    except OSError as error:
+        _refuse(f"tools/{path.name} could not be read: {error}")
+    if not stat.S_ISREG(info.st_mode):
+        _refuse(f"tools/{path.name} is not a regular file")
+    try:
+        source = path.read_bytes()
+    except OSError as error:
+        _refuse(f"tools/{path.name} could not be read: {error}")
+    module = types.ModuleType(name)
+    module.__file__ = str(path)
+    sys.modules[name] = module
+    try:
+        exec(compile(source, str(path), "exec", dont_inherit=True), module.__dict__)
+    except (Exception, SystemExit) as error:
+        sys.modules.pop(name, None)
+        _refuse(f"tools/{path.name} could not be loaded: {error!r}")
+    for attribute in needs:
+        if not hasattr(module, attribute):
+            sys.modules.pop(name, None)
+            _refuse(f"tools/{path.name} defines no {attribute}")
+    return module
+
+
+# The release asset names, from their one definition, tools/release_assets.py (TODO 398).
+release_assets = _load_sibling("release_assets", ("SKILL_STEM", "PLUGIN_STEM", "ZIP_SUFFIX", "SUM_SUFFIX",
+                                                  "SUMS_NAME", "plugin_zip", "zip_regex_bytes"))
+SKILL_STEM = release_assets.SKILL_STEM
+PLUGIN_STEM = release_assets.PLUGIN_STEM
+ZIP_SUFFIX = release_assets.ZIP_SUFFIX
+SUM_SUFFIX = release_assets.SUM_SUFFIX
+SUMS_NAME = release_assets.SUMS_NAME
+# This file's own version grammar for the SHA256SUMS lines: a strict X.Y.Z, captured.
+SUMS_VERSION_GRAMMAR = r"([0-9]+\.[0-9]+\.[0-9]+)"
 # site/downloads/SHA256SUMS, and the published SHA256SUMS, as tools/check-release-links.py reads it: the skill zip line
 # and then the plugin zip line, each in sha256sum form and ended by 1 LF; read as bytes, so a CR is refused.
-SUMS_LINES = re.compile(rb"([0-9a-f]{64})  cleanlanguage-([0-9]+\.[0-9]+\.[0-9]+)\.zip\n"
-                        rb"([0-9a-f]{64})  cleanlanguage-plugin-([0-9]+\.[0-9]+\.[0-9]+)\.zip\n")
+SUMS_LINES = re.compile(rb"([0-9a-f]{64})  " + release_assets.zip_regex_bytes(SKILL_STEM, SUMS_VERSION_GRAMMAR) + rb"\n"
+                        rb"([0-9a-f]{64})  " + release_assets.zip_regex_bytes(PLUGIN_STEM, SUMS_VERSION_GRAMMAR)
+                        + rb"\n")
 # The first release that publishes the plugin zip and SHA256SUMS on GitHub. From this version on, the install page
 # links to the plugin zip of the release it names, and the published state downloads that zip and checks it against
 # the published SHA256SUMS (github_plugin_zip_code).
@@ -1296,18 +1351,19 @@ def published_plugin_assets(tag: str, version: str) -> tuple[str, bytes]:
     or is malformed: the manifest must be exactly ``<digest>  cleanlanguage-plugin-<version>.zip`` and 1 LF, the
     line tools/release-package.sh writes, and ``SHA256SUMS`` must be 2 lines in sha256sum form (SUMS_LINES) that
     both name ``version``."""
-    manifest_name = f"cleanlanguage-plugin-{version}.zip.sha256"
-    zip_name = manifest_name.removesuffix(".sha256")
+    # version may not be X.Y.Z here, so the name is assembled from the constants, never from a strict builder.
+    manifest_name = f"{PLUGIN_STEM}-{version}{ZIP_SUFFIX}{SUM_SUFFIX}"
+    zip_name = manifest_name.removesuffix(SUM_SUFFIX)
     with tempfile.TemporaryDirectory() as tmp:
         try:
             gh(
                 "release", "download", tag, "--repo", REPO, "--dir", tmp, "--clobber",
-                "--pattern", manifest_name, "--pattern", "SHA256SUMS",
+                "--pattern", manifest_name, "--pattern", SUMS_NAME,
             )
         except subprocess.CalledProcessError as exc:
-            cannot_verify(f"could not download {manifest_name} / SHA256SUMS from {tag}: {exc.stderr.strip()}")
+            cannot_verify(f"could not download {manifest_name} / {SUMS_NAME} from {tag}: {exc.stderr.strip()}")
         read = {}
-        for name in (manifest_name, "SHA256SUMS"):
+        for name in (manifest_name, SUMS_NAME):
             asset = Path(tmp) / name
             try:
                 present = stat.S_ISREG(os.lstat(asset).st_mode)
@@ -1316,7 +1372,7 @@ def published_plugin_assets(tag: str, version: str) -> tuple[str, bytes]:
             except OSError as error:
                 cannot_verify(f"could not read {name} from {tag}: {type(error).__name__}: {error}")
             if not present:
-                cannot_verify(f"release {tag} is missing {manifest_name} or SHA256SUMS")
+                cannot_verify(f"release {tag} is missing {manifest_name} or {SUMS_NAME}")
             try:
                 read[name] = read_regular_nofollow(asset)
             except OSError as error:
@@ -1324,10 +1380,10 @@ def published_plugin_assets(tag: str, version: str) -> tuple[str, bytes]:
     manifest = re.fullmatch(rb"([0-9a-f]{64})  " + re.escape(zip_name.encode("ascii")) + rb"\n", read[manifest_name])
     if manifest is None:
         cannot_verify(f"the published {manifest_name} of {tag} is not '<digest>  {zip_name}' and 1 LF")
-    sums = SUMS_LINES.fullmatch(read["SHA256SUMS"])
+    sums = SUMS_LINES.fullmatch(read[SUMS_NAME])
     if sums is None or sums.group(2) != sums.group(4) or sums.group(4).decode("ascii") != version:
-        cannot_verify(f"the published SHA256SUMS of {tag} is not 2 lines in sha256sum form naming the zips of {version}")
-    return manifest.group(1).decode("ascii"), read["SHA256SUMS"]
+        cannot_verify(f"the published {SUMS_NAME} of {tag} is not 2 lines in sha256sum form naming the zips of {version}")
+    return manifest.group(1).decode("ascii"), read[SUMS_NAME]
 
 
 def github_plugin_zip_code(tag: str, version: str, skill_digest: str | None = None) -> int:
@@ -1351,38 +1407,38 @@ def github_plugin_zip_code(tag: str, version: str, skill_digest: str | None = No
         return stop(f"the version {version!r} is not X.Y.Z, so the GitHub plugin zip of {tag} cannot be checked")
     if key < version_key(FIRST_PLUGIN_RELEASE):
         return 0
-    zip_name = f"cleanlanguage-plugin-{version}.zip"
-    manifest_name = f"{zip_name}.sha256"
-    names = (zip_name, manifest_name, "SHA256SUMS")
+    zip_name = f"{PLUGIN_STEM}-{version}{ZIP_SUFFIX}"
+    manifest_name = f"{zip_name}{SUM_SUFFIX}"
+    names = (zip_name, manifest_name, SUMS_NAME)
 
     read = {}
     try:
         with tempfile.TemporaryDirectory() as tmp:
             try:
                 gh("release", "download", tag, "--repo", REPO, "--dir", tmp, "--clobber",
-                   "--pattern", zip_name, "--pattern", manifest_name, "--pattern", "SHA256SUMS")
+                   "--pattern", zip_name, "--pattern", manifest_name, "--pattern", SUMS_NAME)
             except subprocess.CalledProcessError as exc:
-                return stop(f"could not download the GitHub plugin zip {zip_name} / {manifest_name} / SHA256SUMS "
+                return stop(f"could not download the GitHub plugin zip {zip_name} / {manifest_name} / {SUMS_NAME} "
                             f"from {tag}: {(exc.stderr or '').strip()}")
             for name in names:
                 try:
                     read[name] = read_regular_nofollow(Path(tmp) / name)
                 except (FileNotFoundError, NotADirectoryError):
                     return stop(f"release {tag} is missing the GitHub plugin zip {zip_name}, {manifest_name} or "
-                                f"SHA256SUMS")
+                                f"{SUMS_NAME}")
     except (OSError, UnicodeError) as error:
-        return stop(f"could not download or read the GitHub plugin zip {zip_name} / {manifest_name} / SHA256SUMS "
+        return stop(f"could not download or read the GitHub plugin zip {zip_name} / {manifest_name} / {SUMS_NAME} "
                     f"from {tag}: {type(error).__name__}: {error}")
     manifest = re.fullmatch(rb"([0-9a-f]{64})  " + re.escape(zip_name.encode("ascii")) + rb"\n", read[manifest_name])
     if manifest is None:
         return stop(f"the published {manifest_name} of {tag} is not '<digest>  {zip_name}' and 1 LF")
-    sums = SUMS_LINES.fullmatch(read["SHA256SUMS"])
+    sums = SUMS_LINES.fullmatch(read[SUMS_NAME])
     if sums is None or sums.group(2) != sums.group(4) or sums.group(4).decode("ascii") != version:
-        return stop(f"the published SHA256SUMS of {tag} is not 2 lines in sha256sum form naming the zips of {version}")
+        return stop(f"the published {SUMS_NAME} of {tag} is not 2 lines in sha256sum form naming the zips of {version}")
     computed = hashlib.sha256(read[zip_name]).hexdigest()
     listed = sums.group(3).decode("ascii")
     if computed != listed:
-        return stop(f"the GitHub plugin zip {zip_name} of {tag} hashes to {computed}, but the published SHA256SUMS "
+        return stop(f"the GitHub plugin zip {zip_name} of {tag} hashes to {computed}, but the published {SUMS_NAME} "
                     f"gives {listed}; the release is malformed")
     manifest_digest = manifest.group(1).decode("ascii")
     if computed != manifest_digest:
@@ -1390,10 +1446,10 @@ def github_plugin_zip_code(tag: str, version: str, skill_digest: str | None = No
                     f"{manifest_name} gives {manifest_digest}; the release is malformed")
     skill_listed = sums.group(1).decode("ascii")
     if skill_digest is not None and skill_listed != skill_digest:
-        return stop(f"the skill line of the published SHA256SUMS of {tag} gives {skill_listed}, but the verified "
+        return stop(f"the skill line of the published {SUMS_NAME} of {tag} gives {skill_listed}, but the verified "
                     f"skill zip digest is {skill_digest}; the release is malformed")
     print(f"The GitHub plugin zip {zip_name} of release {tag} matches its published {manifest_name} and its line in "
-          f"the published SHA256SUMS.")
+          f"the published {SUMS_NAME}.")
     return 0
 
 
@@ -1422,14 +1478,14 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
     try:
         if require_real_folders(DOWNLOADS, missing_ok=True, shown_path="site/downloads"):
             names = sorted(entry.name for entry in os.scandir(DOWNLOADS)
-                           if entry.name.startswith("cleanlanguage-plugin"))
+                           if entry.name.startswith(PLUGIN_STEM))
         else:
             names = []
     except FileNotFoundError:
         names = []
     except OSError as error:
         die(f"site/downloads could not be listed: {type(error).__name__}: {error}")
-    sums_path = DOWNLOADS / "SHA256SUMS"
+    sums_path = DOWNLOADS / SUMS_NAME
     problems = UNREPORTED_PLUGIN_PROBLEMS
     problems.clear()
     try:
@@ -1437,25 +1493,26 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
     except (FileNotFoundError, NotADirectoryError):
         info = None
     except OSError as error:
-        die(f"site/downloads/SHA256SUMS could not be read: {type(error).__name__}: {error}")
+        die(f"site/downloads/{SUMS_NAME} could not be read: {type(error).__name__}: {error}")
     if info is None:
         # The unhosted state: nothing is hosted, so no gh call is made and no part of the plugin side may be
         # committed.
-        absent = "but site/downloads/SHA256SUMS, the record of the hosted plugin zip, is absent"
+        absent = f"but site/downloads/{SUMS_NAME}, the record of the hosted plugin zip, is absent"
         problems += [f"site/downloads/{name} is committed, {absent}" for name in names]
         problems += [f"site/_redirects holds the plugin line {line!r}, {absent}"
-                     for line in redirects.split("\n") if "cleanlanguage-plugin" in line]
+                     for line in redirects.split("\n") if PLUGIN_STEM in line]
     else:
         if not stat.S_ISREG(info.st_mode):
-            die("site/downloads/SHA256SUMS is not a regular file")
+            die(f"site/downloads/{SUMS_NAME} is not a regular file")
         try:
             committed = read_regular_nofollow(sums_path)
         except OSError as error:
-            die(f"site/downloads/SHA256SUMS could not be read: {type(error).__name__}: {error}")
+            die(f"site/downloads/{SUMS_NAME} could not be read: {type(error).__name__}: {error}")
         match = SUMS_LINES.fullmatch(committed)
         if match is None:
-            problems.append("site/downloads/SHA256SUMS is not 2 lines in sha256sum form, '<sha256>  "
-                            "cleanlanguage-<version>.zip' and then '<sha256>  cleanlanguage-plugin-<version>.zip'")
+            problems.append(f"site/downloads/{SUMS_NAME} is not 2 lines in sha256sum form, '<sha256>  "
+                            f"{SKILL_STEM}-<version>{ZIP_SUFFIX}' and then '<sha256>  "
+                            f"{PLUGIN_STEM}-<version>{ZIP_SUFFIX}'")
         else:
             plugin_sum, hosted = match.group(3).decode("ascii"), match.group(4).decode("ascii")
             skill_line_version = match.group(2).decode("ascii")
@@ -1463,9 +1520,10 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
             # Every check that needs only local data runs here, before the state branch and so before the download.
             # The pre-tag and published states: the skill line names the version the file names.
             if skill_line_version != hosted:
-                problems.append(f"site/downloads/SHA256SUMS names the skill zip of version {skill_line_version} and "
+                problems.append(f"site/downloads/{SUMS_NAME} names the skill zip of version {skill_line_version} and "
                                 f"the plugin zip of version {hosted}; both lines must name the hosted version")
-            zip_name = f"cleanlanguage-plugin-{hosted}.zip"
+            # hosted is X.Y.Z here: SUMS_LINES holds it to the strict grammar.
+            zip_name = release_assets.plugin_zip(hosted)
             zip_path = DOWNLOADS / zip_name
             require_regular_file(zip_path, f"site/downloads/{zip_name}")
             try:
@@ -1473,49 +1531,49 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
             except OSError as error:
                 die(f"site/downloads/{zip_name} could not be read: {type(error).__name__}: {error}")
             if digest != plugin_sum:
-                problems.append(f"site/downloads/{zip_name} hashes to {digest}, but site/downloads/SHA256SUMS "
+                problems.append(f"site/downloads/{zip_name} hashes to {digest}, but site/downloads/{SUMS_NAME} "
                                 f"gives {plugin_sum}")
             if pending:
                 # The pre-tag state: the hosted version is below the SKILL.md version (current), with no gh call.
                 current = skill_version() if current is None else current
                 if (version_key(current) is None or version_key(hosted) is None
                         or not version_key(hosted) < version_key(current)):
-                    problems.append(f"site/downloads/SHA256SUMS names the plugin zip of version {hosted}, but SKILL.md "
+                    problems.append(f"site/downloads/{SUMS_NAME} names the plugin zip of version {hosted}, but SKILL.md "
                                     f"says {current} and the verify page carries the not-yet-published note; in the "
                                     f"pre-tag window the hosted version must be below the SKILL.md version")
             elif hosted != version:
-                problems.append(f"site/downloads/SHA256SUMS names the plugin zip of version {hosted}, but the "
+                problems.append(f"site/downloads/{SUMS_NAME} names the plugin zip of version {hosted}, but the "
                                 f"verify page names release {tag}")
             if pending:
                 # The pre-tag state: the plugin side keeps the previously hosted version, checked with no gh call.
                 if not problems:
                     awaited = (f"the site moves to release v{version}, which is already out" if released
                                else f"release v{version} is published")
-                    print(f"The hosted site/downloads/{zip_name} hashes to its line in site/downloads/SHA256SUMS; "
+                    print(f"The hosted site/downloads/{zip_name} hashes to its line in site/downloads/{SUMS_NAME}; "
                           f"the plugin side stays at version {hosted} until {awaited}.")
             else:
                 # The published state: the committed plugin side is held to the release the site names; only the
                 # download and the comparisons with the published assets run here.
                 published, published_sums = published_plugin_assets(tag, version)
-                manifest_name = f"cleanlanguage-plugin-{version}.zip.sha256"
+                manifest_name = f"{PLUGIN_STEM}-{version}{ZIP_SUFFIX}{SUM_SUFFIX}"
                 if plugin_sum != published:
-                    problems.append(f"the plugin line of site/downloads/SHA256SUMS gives {plugin_sum}, but the "
+                    problems.append(f"the plugin line of site/downloads/{SUMS_NAME} gives {plugin_sum}, but the "
                                     f"published {manifest_name} gives {published}")
                 if digest != published:
                     problems.append(f"site/downloads/{zip_name} hashes to {digest}, but the published "
                                     f"{manifest_name} gives {published}")
                 if committed != published_sums:
-                    problems.append(f"site/downloads/SHA256SUMS is not byte-equal to the published SHA256SUMS of "
+                    problems.append(f"site/downloads/{SUMS_NAME} is not byte-equal to the published {SUMS_NAME} of "
                                     f"release {tag}")
                 # The skill line is held to the skill digest the caller has verified (the published skill zip
                 # hashing to its own manifest), as the plugin line is held to the published plugin manifest.
                 skill_sum = match.group(1).decode("ascii")
                 if skill_digest is not None and skill_sum != skill_digest:
-                    problems.append(f"the skill line of site/downloads/SHA256SUMS gives {skill_sum}, but the "
-                                    f"published cleanlanguage-{version}.zip.sha256 gives {skill_digest}")
+                    problems.append(f"the skill line of site/downloads/{SUMS_NAME} gives {skill_sum}, but the "
+                                    f"published {SKILL_STEM}-{version}{ZIP_SUFFIX}{SUM_SUFFIX} gives {skill_digest}")
                 if not problems:
-                    print(f"The hosted site/downloads/{zip_name} and site/downloads/SHA256SUMS match the published "
-                          f"{manifest_name} and SHA256SUMS of release {tag}.")
+                    print(f"The hosted site/downloads/{zip_name} and site/downloads/{SUMS_NAME} match the published "
+                          f"{manifest_name} and {SUMS_NAME} of release {tag}.")
     if problems:
         report_plugin_problems()
         return 1
@@ -1857,8 +1915,8 @@ def check_site_checksum(load_code: int = 0) -> int:
         die(f"the verify page {state}, but " + "; ".join(problems)
             + ("" if staged is None else f". {draft_advice(staged)}"))
     tag = f"v{version}"
-    zip_name = f"cleanlanguage-{version}.zip"
-    manifest_name = f"{zip_name}.sha256"
+    zip_name = f"{SKILL_STEM}-{version}{ZIP_SUFFIX}"
+    manifest_name = f"{zip_name}{SUM_SUFFIX}"
 
     try:
         status = release_status(tag)

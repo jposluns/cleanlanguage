@@ -627,6 +627,15 @@ cannot happen by accident before the owner approves; once the configured base
 is ``/``, a plain run writes ``site/``. The build never deletes a stale file at
 ``site/``; remove an old page with ``git rm``.
 
+Release asset names come from ``tools/release_assets.py``, loaded by its
+explicit sibling path, never through ``sys.path``. Residual (TODO 398): the
+release.* tokens assemble the zip names from its stem and suffix constants
+around the version text as given, not through its strict builders, so a loose
+version such as 1.0, reaching ``release_tokens()`` or
+``verify_download_block()`` from a caller that has not checked it, still
+renders and is compared as before; only ``load_release()`` requires X.Y.Z,
+by a full match.
+
 Exit codes:
   0  written, or the check passed
   1  a refusal, a drift or an unresolved link
@@ -663,6 +672,50 @@ SKILL = Path("cleanlanguage/skills/cleanlanguage/SKILL.md")
 REFS = Path("cleanlanguage/skills/cleanlanguage/references")
 DOWNLOADS = Path("site/downloads")
 REPO_SLUG = "jposluns/cleanlanguage"
+
+
+def _load_sibling(name: str, needs: tuple[str, ...]):
+    """Load tools/<name>.py by its explicit path, leaving sys.path unchanged.
+
+    The source is always read, compiled and run as a fresh module, so no cached
+    bytecode stands in for it. The module is in sys.modules under name while it
+    runs, and is removed from it when the load fails. A source that is not a
+    regular file, or that cannot be read, compiled or run, or that lacks any
+    name in needs, is an input that cannot be read (exit 3).
+    """
+    path = Path(__file__).resolve().parent / f"{name}.py"
+
+    def fail(message: str):
+        sys.modules.pop(name, None)
+        print(f"build-site: tools/{path.name} {message}", file=sys.stderr)
+        raise SystemExit(3)
+
+    try:
+        info = os.lstat(path)
+    except OSError as error:
+        fail(f"could not be read: {error}")
+    if not stat.S_ISREG(info.st_mode):
+        fail("is not a regular file")
+    try:
+        source = path.read_bytes()
+    except OSError as error:
+        fail(f"could not be read: {error}")
+    module = types.ModuleType(name)
+    module.__file__ = str(path)
+    sys.modules[name] = module
+    try:
+        exec(compile(source, str(path), "exec", dont_inherit=True), module.__dict__)
+    except (Exception, SystemExit) as error:
+        fail(f"could not be loaded: {error!r}")
+    for attribute in needs:
+        if not hasattr(module, attribute):
+            fail(f"defines no {attribute}")
+    return module
+
+
+# The release asset names, from their one definition (TODO 398).
+release_assets = _load_sibling("release_assets", ("SKILL_STEM", "PLUGIN_STEM", "ZIP_SUFFIX", "SUM_SUFFIX",
+                                                  "SUMS_NAME", "VERSION"))
 
 SKILL_VERSION = re.compile(r"^Version:[ \t]*([0-9]+\.[0-9]+\.[0-9]+)[ \t]*$")
 TOKEN = re.compile(r"\{\{([a-z0-9_.:-]+)\}\}")
@@ -1004,7 +1057,7 @@ def load_release(root: Path, override: dict | None = None, any_version: bool = F
     ``any_version`` (verify_page() for given values only), the version need not be the SKILL.md version."""
     release = override if override is not None else read_json(root, SRC / "release.json")
     version, tag, checksum = release.get("version"), release.get("tag"), release.get("checksum")
-    if not isinstance(version, str) or not re.match(r"^[0-9]+\.[0-9]+\.[0-9]+$", version):
+    if not isinstance(version, str) or not release_assets.VERSION.fullmatch(version):
         raise Unreadable(f"site-src/release.json version {version!r} is not X.Y.Z")
     if tag != f"v{version}":
         raise BuildError(f"site-src/release.json tag {tag!r} is not v{version}")
@@ -1048,21 +1101,23 @@ def flip_steps() -> str:
 def release_tokens(version: str, tag: str, checksum: str) -> dict:
     """The release.* tokens of these release values, which load_release() gives every page and
     verify_download_block() the verify page's download block."""
-    zip_name = f"cleanlanguage-{version}.zip"
+    # The version text is used as given, not through the strict builders (residual in the module docstring).
+    zip_name = f"{release_assets.SKILL_STEM}-{version}{release_assets.ZIP_SUFFIX}"
     zip_url = f"https://github.com/{REPO_SLUG}/releases/download/{tag}/{zip_name}"
-    # The plugin zip and SHA256SUMS, as tools/release-package.sh names them and the release workflow publishes them.
-    plugin_zip_name = f"cleanlanguage-plugin-{version}.zip"
+    sum_url = f"{zip_url}{release_assets.SUM_SUFFIX}"
+    # The plugin zip and the checksum list, as tools/release-package.sh names them and the release workflow publishes them.
+    plugin_zip_name = f"{release_assets.PLUGIN_STEM}-{version}{release_assets.ZIP_SUFFIX}"
     return {
         "release.version": version,
         "release.tag": tag,
         "release.checksum": checksum,
         "release.zip_name": zip_name,
         "release.zip_url": zip_url,
-        "release.sum_url": f"{zip_url}.sha256",
+        "release.sum_url": sum_url,
         "release.plugin_zip_name": plugin_zip_name,
         "release.plugin_zip_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/{plugin_zip_name}",
-        "release.sums_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/SHA256SUMS",
-        **sum_tokens(version, checksum, f"{zip_url}.sha256"),
+        "release.sums_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/{release_assets.SUMS_NAME}",
+        **sum_tokens(version, checksum, sum_url),
     }
 
 
