@@ -3594,7 +3594,7 @@ def check_committed_render(failures: list[str]) -> int:
     return len(cases)
 
 
-# The footer signature of baseline 1.16.0 and the licence page in the owner's form, which departs from baseline 1.16.0
+# The footer signature of baseline 1.17.0 and the licence page in the owner's form, which departs from baseline 1.17.0
 # section 7.16, as check_licence_page_and_signature reads them.
 # The generator holds the signature as 3 whole literals. LICENCE_SIGNATURE holds the second of them whole, then the
 # third, less its closing </a></div> tags, split into 3 adjacent literals around the at sign; it leaves out the
@@ -3654,8 +3654,8 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
 
 
 def check_licence_page_and_signature(failures: list[str]) -> int:
-    """The footer signature of baseline 1.16.0 and the licence page in the owner's form, which departs from baseline
-    1.16.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
+    """The footer signature of baseline 1.17.0 and the licence page in the owner's form, which departs from baseline
+    1.17.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
     page's signature tile carries the lower-case visible text of the reference markup, with its spans and aria-label;
     license/index.html holds the owner's callout sentence, is byte for byte the pinned page (LICENCE_PAGE_SHA256), and
     holds none of LICENCE_ABSENT; the served site/license/index.html must be the pinned page as well. Each of 6 flips,
