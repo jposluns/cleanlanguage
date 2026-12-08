@@ -3160,7 +3160,7 @@ HTML_SPACE = "\t\n\f\r "
 ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 # Characters a reader may drop from a meta name although HTML does not: every Unicode whitespace character and the
 # zero-width characters.
-LOOSE_NAME_DROPPED = re.compile(r"[\s᠎​-‍⁠﻿]")
+LOOSE_NAME_DROPPED = re.compile(r"[\s\u180e\u200b-\u200d\u2060\ufeff]")
 # The closed allowlist of meta names a draft, preview or noindex page may carry (draft_robots_problems), each compared
 # with the name as written in ASCII lower case and trimmed of nothing. The generator writes viewport and robots on such
 # a page (head()); description, theme-color, color-scheme and generator carry no directive to a crawler. Every other
