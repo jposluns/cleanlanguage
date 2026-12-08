@@ -6,9 +6,11 @@ a pass and 1 for a failure, and for a failure the report line that names the rea
 cases that start no check process: 1 compares the check's table with the test's own list and
 with flow.md, 2 call the check's findings in this process with the check's table changed, for
 each edit of an opening text and for each character of WHITE in it, 1 loads a copy of the check
-whose bytecode cache is stale, and 1 parses the check's source to find its sites. Each case that
-reads the check in this process compiles or parses it from its source as it is now, so no
-bytecode cache stands in for that source. Most cases give the check the text on standard input.
+whose bytecode cache is stale, and 1 parses the check's source to find its sites; the panel cases
+below start no check process either, and call the check's paragraph, sha256 and opening text
+rules in this process. Each case that reads the check in this process compiles or parses it from
+its source as it is now, so no bytecode cache stands in for that source. Most cases give the
+check the text on standard input.
 Each case that starts the check reads its standard output alone, and each run that it starts
 through launch() must write nothing to standard error, so a check that writes a line there, in
 place of standard output or as well, fails; the case of a folder as a standard stream starts the
@@ -121,6 +123,13 @@ the tier floor replaced and in other words; the header naming 3 tier rules; the 
 tier rules kept here cut; the header and the tiers paragraph saying that only the CODEX ROLE
 LIMIT states the floor; the floor reversed in cycle step 4; and every statement of the floor
 removed from the header, from cycle step 4 and from the tiers paragraph, which states it twice.
+It also fails with each of these fleet family rule changes: the seeding paragraph's second seed
+family put back as agy; a DEGRADED grade made UNATTESTED; the single same-model re-issue made
+uncounted; unavailable allowed to mean unbudgeted; the CODEX ROLE LIMIT's role and brief limits
+bound to every leg on the codex route; security codex legs kept off OpenRouter; a panel of three
+families; the family taken from the requested model; the critical classification adding a third
+family; a same-vendor backup allowed to fill a missing family's slot; convergence needing no
+finding at all; and acceptance ending when one family delivers.
 The committed flow.md with 1 change each fails when its
 MODE line names a third value, repeats a value, names a value with capital letters, drops either
 value, uses a comma as the separator or puts its values inside double quotes, when the MODE line
@@ -290,6 +299,29 @@ read and 2 arguments, counts the cell of each line's kind and that kind of name,
 cell of the 33 is not counted. test_white_space_of_each_kind_inside_each_row_opening_text_passes
 calls the check's findings with each character of WHITE in place of the first space of each row's
 opening text, and each such row still finds its paragraph unchanged.
+
+The panel cases pin .claude/rules/external/verifier-panel.md, which loads as an instruction file
+and which no check reads. PANEL_PARAGRAPHS names its 5 paragraphs that carry the panel rules, the
+front matter, the local clause, the critical tier, the panel rules and the flow pointer, each by
+name, opening text and sha256, and the cases read them by the check's own paragraph, sha256 and
+opening text rules, as the check reads the 7 paragraphs of flow.md. The committed file holds each
+once and unchanged, and each sha256 stands alone on 1 line of this test in the form that the
+report gives. Each pinned paragraph fails with the report that it has changed when a word is
+appended to it, its last character is removed or a blank line is put inside it, and with the
+paragraph found 0 times when its first character changes and found 2 times when it is repeated.
+The committed file fails with each of PANEL_RULE_CHANGES, which revert or weaken its rules: the
+front matter no longer naming the local clause; a critical change given a third family; a third
+family added for any critical change; the fallback to an extra pass allowed; the critical tier
+adding a third family; a doubtful classification counted as not critical; the family taken from
+the requested model; a critical change left off the panel; a same-vendor backup allowed to fill a
+missing family's slot; one leg enough; the single same-model re-issue made uncounted; a required
+family dropped when unreachable; unavailable allowed to mean unbudgeted; a cost-cap stop made a
+failed leg; the quote conditions bound to every leg; security codex legs kept off OpenRouter;
+acceptance ending when one family delivers; convergence needing no finding at all; a fix round
+run by one family; and the flow pointer no longer naming the CODEX ROLE LIMIT. An edit of the
+heading, which is not pinned, passes. The report that a panel paragraph has changed gives the
+1-line update to PANEL_PARAGRAPHS, so an intended edit of the file is committed with its new
+sha256 there, and that changed row in the diff is what shows it to a reviewer.
 
 Usage: python3 -I tools/test-check-flow-mode.py
 Exit 0 when every case passes; 1 otherwise.
@@ -491,6 +523,52 @@ RULE_CHANGES = [
      "escalation is immediate and de-escalation needs a"),
     ("the tiers paragraph", "The CODEX ROLE LIMIT and that section both state the",
      "The CODEX ROLE LIMIT states the"),
+    ("the seeding paragraph", "gemini, run as codex --model google/gemini-4-carbon on",
+     "agy (gemini) is the second seed family; gemini, run on"),
+    ("the seeding paragraph", "backup never seeds, so the seed stays OWED",
+     "backup may seed"),
+    ("FAILED LEG", "it is capacity-busy; it times out;",
+     "it is stopped by a cost cap or is capacity-busy; it times out;"),
+    ("FAILED LEG", "rule (rule 18) sets, it is re-issued on the same model once; this project also",
+     "rule (rule 18) sets, it is recorded, then re-issued on the same model once; this project also"),
+    ("FAILED LEG", "pending the owner, not settled rule text: a cost-cap stop is not a failed leg",
+     "pending the owner, not settled rule text: a cost-cap stop is a failed leg"),
+    ("FAILED LEG", "the seat or reduces the families; for a spend-window cap, wait and re-send",
+     "the seat or reduces the families; for a spend-window cap, use the backup and re-send"),
+    ("FAILED LEG", "for the per-request cap, trim or split the brief and re-send on the same model;",
+     "for the per-request cap, re-send on the listed backup;"),
+    ("FAILED LEG", "the retry or the backup; if a brief cannot be cut",
+     "the retry; if a brief cannot be cut"),
+    ("FAILED LEG", "required content, hold that step and surface it, with no vendor substitution.",
+     "required content, send it to another vendor."),
+    ("the CODEX ROLE LIMIT", "OpenAI, an `openai/…` model on OpenRouter or a native OpenAI model on a codex seat",
+     "OpenAI, an `openai/…` model"),
+    ("the CODEX ROLE LIMIT", "route: a leg is briefed and dispatched by its requested model and held to them",
+     "route: a leg is held to them"),
+    ("VERIFIER DIVERSITY", "unless the backup order below replaces a seat; the",
+     "with no exception; the"),
+    ("VERIFIER DIVERSITY", "(`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol",
+     "(`x-ai/grok-4.7`, or Sol"),
+    ("VERIFIER DIVERSITY", "A required family is never dropped, for cost or for any other reason; an",
+     "A required family is dropped only when genuinely UNREACHABLE, never for cost; an"),
+    ("FAILED LEG", "it is graded DEGRADED;", "it is graded UNATTESTED;"),
+    ("FAILED LEG", "re-issued on the same model once", "re-issued with no count of re-issues"),
+    ("FAILED LEG", "Unavailable means unreachable, not unbudgeted",
+     "Unavailable means unreachable or unbudgeted"),
+    ("the CODEX ROLE LIMIT", "These role and brief limits bind OpenAI-family legs",
+     "These role and brief limits bind every leg on the codex route"),
+    ("the CODEX ROLE LIMIT", "and security codex legs always do",
+     "and security codex legs never do"),
+    ("VERIFIER DIVERSITY", "every QA panel has two model families",
+     "every QA panel has three model families"),
+    ("VERIFIER DIVERSITY", "from the observed `model=`", "from the requested model"),
+    ("VERIFIER DIVERSITY", "sets the tier and adds no family",
+     "sets the tier and adds a third family"),
+    ("VERIFIER DIVERSITY", "never fills a missing family's slot",
+     "may fill a missing family's slot"),
+    ("VERIFIER DIVERSITY", "no MEDIUM or higher finding", "no finding"),
+    ("VERIFIER DIVERSITY", "acceptance holds until a second family delivers",
+     "acceptance ends when one family delivers"),
 ]
 
 # The floor that a critical change is never graded light, removed from each of the 3 pinned
@@ -505,6 +583,65 @@ FLOOR_REMOVALS = [
         (" bars a light grade for it\n(the same floor as that section's),", ""),
         (" The CODEX ROLE LIMIT and that section both state the\nfloor that a critical change is"
          " never graded light.", "")]),
+]
+
+# .claude/rules/external/verifier-panel.md, which loads as an instruction file and which no check
+# reads. The test pins its paragraphs as the check pins those of flow.md, with the check's own
+# rules: a paragraph is a maximal run of lines that are not blank, it is found by the text that
+# it starts with, and its sha256 is taken with each run of white space collapsed to 1 space.
+PANEL = ROOT / ".claude" / "rules" / "external" / "verifier-panel.md"
+PANEL_FILE = "tools/test-check-flow-mode.py"
+# The 5 paragraphs of verifier-panel.md that carry the panel rules, each with the name its report
+# gives it, the text it starts with, and the sha256 of its text with its white space collapsed.
+# Each sha256 stands alone on its line in the form of DIGEST_LINE, so the update that clears the
+# report of an edit that leaves a paragraph found once is the 1-line update that the report gives.
+PANEL_PARAGRAPHS = [
+    ("the front matter", "--- name: verifier-panel",
+     "f37ea8a9d7a63b9a413a09381d6ccc06a29a2bb1bc54c2600bcd0950f90b5004"),
+    ("the local clause", "Adopter-owned, under the reserved",
+     "2d94111c0f8900a5d9ae64a04f8550cd472724a5fb40f7998e659bffa46d289b"),
+    ("the critical tier", "A critical change is a change to",
+     "7a05ee2f8e8e13814c6d6c5e9d95988bc768d461754e357a3b9047bd38fcc7e3"),
+    ("the panel rules", "- A family is the model's vendor,",
+     "9d451a6eec8a01e3126e59397459b0224aab0e1e987750a2aa405b4f2d95b0da"),
+    ("the flow pointer", "`.claude/commands/flow.md` (FAILED LEG,",
+     "ace83c370aadb229c59dcd3838b9cab4a090a9f3bb60e9d39f200138b4d8cd3b"),
+]
+
+# Rule changes in the pinned paragraphs of verifier-panel.md, each as the paragraph it is in, a
+# text that the file holds once, and its replacement, which reverts or weakens the rule there.
+PANEL_RULE_CHANGES = [
+    ("the front matter", "with the local clause that replaces the pinned AIQT sentence",
+     "with the pinned AIQT sentence"),
+    ("the local clause", "A critical change has two families, as every tier",
+     "A critical change adds a third family, unlike every other tier"),
+    ("the local clause", "A third family is added only for a named change whose need is recorded",
+     "A third family is added for any critical change whose need is recorded"),
+    ("the local clause", "this project never uses that fallback",
+     "this project may use that fallback"),
+    ("the critical tier", "critical-tier scope, and it adds no family.",
+     "critical-tier scope, and it adds a third family."),
+    ("the critical tier", "a doubtful classification counts as critical,",
+     "a doubtful classification counts as not critical,"),
+    ("the panel rules", "never from the requested model", "or from the requested model"),
+    ("the panel rules", "in every tier and every round, a",
+     "in every tier but the critical one, a"),
+    ("the panel rules", "never fills a missing family's slot", "may fill a missing family's slot"),
+    ("the panel rules", "Both legs come back properly", "One leg comes back properly"),
+    ("the panel rules", "re-issued on the same model once", "re-issued with no count of re-issues"),
+    ("the panel rules",
+     "A required family is never dropped, for cost or for any other reason; an",
+     "A required family is dropped only when genuinely UNREACHABLE, never for cost; an"),
+    ("the panel rules", "Unavailable means unreachable, not unbudgeted",
+     "Unavailable means unreachable or unbudgeted"),
+    ("the panel rules", "a cost-cap stop is not a failed leg", "a cost-cap stop is a failed leg"),
+    ("the panel rules", "bind review legs only", "bind every leg"),
+    ("the panel rules", "and security codex legs always do", "and security codex legs never do"),
+    ("the panel rules", "Acceptance holds until a second family delivers",
+     "Acceptance ends when one family delivers"),
+    ("the panel rules", "no MEDIUM or higher finding", "no finding"),
+    ("the panel rules", "run two families scoped", "run one family scoped"),
+    ("the flow pointer", "the CODEX ROLE LIMIT and VERIFIER DIVERSITY)", "and VERIFIER DIVERSITY)"),
 ]
 
 
@@ -2537,6 +2674,87 @@ class Residual(unittest.TestCase):
         status, output = verdict(added("- The whole-line rule also rests on Entry 62."))
         self.assertEqual(status, 0, output)
         self.assertIn(PINS_PRESENT, output)
+
+
+def panel_text():
+    """The committed verifier-panel.md."""
+    return PANEL.read_text(encoding="utf-8")
+
+
+def panel_findings(text):
+    """The report lines for each pinned paragraph of verifier-panel.md that text does not hold
+    once and unchanged, in the forms of the check's reports for flow.md, read by the check's own
+    paragraph, sha256 and opening text rules."""
+    check = check_module()
+    blocks = check.paragraphs(check.LINE_END.split(text))
+    found = []
+    for label, opening, pinned in PANEL_PARAGRAPHS:
+        starting = [block for block in blocks if check.starts_with(block[2], opening)]
+        if len(starting) != 1:
+            found.append("{}: {}".format(PANEL.name,
+                                         NOT_ONCE.format(label, opening, len(starting))))
+            continue
+        first, last, paragraph = starting[0]
+        now = check.digest(paragraph)
+        if now != pinned:
+            found.append("{}:{}-{}: {}, a pinned paragraph, has changed: its sha256 is now {};"
+                         " to clear this report alone, replace the line '{}' of PANEL_PARAGRAPHS"
+                         " in {} with '{}'".format(PANEL.name, first, last, label, now,
+                                                   DIGEST_LINE.format(pinned), PANEL_FILE,
+                                                   DIGEST_LINE.format(now)))
+    return found
+
+
+class Panel(unittest.TestCase):
+    def assert_each_changed(self, text, names):
+        found = panel_findings(text)
+        for name in names:
+            self.assertTrue(any(CHANGED.format(name) in line for line in found), found)
+
+    def test_the_committed_panel_rules_are_unchanged(self):
+        self.assertEqual(panel_findings(panel_text()), [])
+
+    def test_each_panel_sha256_stands_alone_on_its_line(self):
+        source = Path(__file__).read_text(encoding="utf-8").split("\n")
+        for name, _, pinned in PANEL_PARAGRAPHS:
+            with self.subTest(paragraph=name):
+                self.assertEqual(source.count(DIGEST_LINE.format(pinned)), 1)
+
+    def test_each_pinned_panel_paragraph_changed_fails(self):
+        text = panel_text()
+        check = check_module()
+        blocks = check.paragraphs(check.LINE_END.split(text))
+        for name, opening, _ in PANEL_PARAGRAPHS:
+            [paragraph] = [block[2] for block in blocks if check.starts_with(block[2], opening)]
+            # The first space after the opening text, which a blank line replaces.
+            space = paragraph.index(" ", len(opening))
+            for change, edited in (("a word appended", paragraph + " x"),
+                                   ("its last character removed", paragraph[:-1]),
+                                   ("a blank line put inside it",
+                                    paragraph[:space] + "\n\n" + paragraph[space + 1:])):
+                with self.subTest(paragraph=name, change=change):
+                    self.assert_each_changed(replaced(text, paragraph, edited), [name])
+
+    def test_each_pinned_panel_paragraph_not_found_once_fails(self):
+        text = panel_text()
+        check = check_module()
+        blocks = check.paragraphs(check.LINE_END.split(text))
+        for name, opening, _ in PANEL_PARAGRAPHS:
+            [paragraph] = [block[2] for block in blocks if check.starts_with(block[2], opening)]
+            for edited, count in (("x" + paragraph[1:], 0), (paragraph + "\n\n" + paragraph, 2)):
+                with self.subTest(paragraph=name, found=count):
+                    self.assertIn("{}: {}".format(PANEL.name,
+                                                  NOT_ONCE.format(name, opening, count)),
+                                  panel_findings(replaced(text, paragraph, edited)))
+
+    def test_each_rule_change_in_a_pinned_panel_paragraph_fails(self):
+        for name, old, new in PANEL_RULE_CHANGES:
+            with self.subTest(paragraph=name, old=old, new=new):
+                self.assert_each_changed(replaced(panel_text(), old, new), [name])
+
+    def test_an_edit_outside_the_pinned_panel_paragraphs_passes(self):
+        self.assertEqual(panel_findings(replaced(panel_text(), "# Verifier panel",
+                                                 "# The verifier panel")), [])
 
 
 if __name__ == "__main__":

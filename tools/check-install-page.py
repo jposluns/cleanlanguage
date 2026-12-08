@@ -710,7 +710,7 @@ name, so a ``p.verified`` with the wrong date passes, as does a heading that
 names another family beside its own; it checks that a step list has at least 1
 step with visible text, not its steps or their wording, which
 ``tools/build-site.py --check`` ties to ``site-src/pages``. Those are content
-regressions that a browser check, a reviewer, or the tri-family QA catches.
+regressions that a browser check, a reviewer, or the cross-family QA catches.
 Text made only of characters of ``ZERO_WIDTH`` and ``INVISIBLE`` (the rest of
 Unicode's Default_Ignorable_Code_Point set, U+034F, the Hangul fillers U+115F,
 U+1160, U+3164 and U+FFA0, the Mongolian free variation selectors, the
