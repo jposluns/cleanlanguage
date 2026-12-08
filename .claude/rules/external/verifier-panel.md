@@ -1,81 +1,96 @@
 ---
 name: verifier-panel
-description: Adopter-owned practice for this project's verifier panel, narrower than the fallback the vendored verifier-diversity rule allows, and meeting that rule's third-family clause for a critical change.
+description: Adopter-owned practice for this project's verifier panel under the fleet family rule, with the local clause that replaces the pinned AIQT sentence 'A critical change adds a third family'.
 ---
 
 # Verifier panel
 
-Adopter-owned, under the reserved `.claude/rules/external/` namespace. The vendored rule
-`.claude/rules/aiqt/10-QUALI-verifier-diversity.md` stays unedited. That rule allows, and does
-not require, a fallback to an extra pass by a family already on the panel where no further model
-family is available; this project never uses that fallback (maintainer decision, 2026-11-14).
-This rule meets that rule's clause "A critical change adds a third family": a critical change
-has its third family from its first DISCOVERY round (maintainer decision, Entry 124,
-2026-11-15). A critical change is a change to a security-relevant gate, a guard or hook change,
-or a change to release-integrity code; a security-control review (sandbox, filter and permission
-checks included) is a review of a critical change, and a doubtful classification counts as
-critical, the heavier tier when in doubt (coordinator rulings under the maintainer's delegation,
-2026-11-15); the vendored rule does not define the word. The clause
-binds only a critical change, so nothing in this rule departs from it: a change that is not
-critical has its third family from its sixth DISCOVERY round (maintainer decision, Entry 90,
-2026-11-15), which the clause does not require at all. The orchestrator classifies each item as
-critical or not by reading its diff, and counts a doubtful classification as critical, with its
-reason recorded.
+Adopter-owned, under the reserved `.claude/rules/external/` namespace. **Local clause.** This
+project pins AIQT pack 1.0.0 (`.aiqt/pin.toml`). Until it pins AIQT 1.1.1, the fleet family
+rule (rule 18, accepted 2026-12-07) replaces the sentence "A critical change adds a third
+family" of the vendored rule `.claude/rules/aiqt/10-QUALI-verifier-diversity.md` and of its
+core copy `.aiqt/core/rules/quali-verifier-diversity.md`, the whole sentence, its third-family
+fallback included. Neither copy is edited. A critical change has two families, as every tier
+has. A third family is added only for a named change whose need is recorded before its leg is
+sent. Retire this clause when the project pins AIQT 1.1.1. That vendored rule also allows a
+fallback to an extra pass by a family already on the panel where no further family is
+available; this project never uses that fallback (maintainer decision, 2026-11-14), and under
+the fleet rule no such pass accepts or converges a change.
 
-- The panel's families are claude, agy (gemini) as the second family in every panel except
-  where gemini is genuinely unreachable and its seat goes to codex as set out below, and codex
-  as the third family from the first DISCOVERY round of the QA cycle for a critical change, a
-  security-control review included, and from the sixth DISCOVERY round for every other change.
-  Every VERIFY round, a light item's dual-family QA run, and the first 5 DISCOVERY rounds of a
-  change that is not critical have no seat for that family, so their panel is claude and the
-  holder of the gemini seat, which is gemini, or codex as the stand-in set out below
-  (maintainer decisions, 2026-11-15). Every VERIFY round of a critical change keeps the
-  standard VERIFY panel, claude executing plus gemini static; before the sixth DISCOVERY round,
-  a critical change's DISCOVERY panel is claude, codex and gemini, and its convergence needs
-  all 3, with equal weight and every finding checked at source (coordinator rulings under the
-  maintainer's delegation, 2026-11-15).
+A critical change is a change to a security-relevant gate, a guard or hook change, or a change
+to release-integrity code; a security-control review (sandbox, filter and permission checks
+included) is a review of a critical change, and a doubtful classification counts as critical,
+the heavier tier when in doubt (coordinator rulings under the maintainer's delegation,
+2026-11-15); the vendored rule does not define the word. This is the project's own
+critical-tier scope, and it adds no family. The orchestrator classifies each item as critical
+or not by reading its diff, and counts a doubtful classification as critical, with its reason
+recorded.
+
+- A family is the model's vendor, taken from the observed `model=` in the leg's status header,
+  never from the requested model, the route, the seat or the header's `family=` field. A
+  `google/…` model run through `codex --model` is the Google family, and an `anthropic/…` model
+  on an OpenRouter seat is the same family as native Claude.
+- The panel is claude (Anthropic) and gemini (Google, `google/gemini-4-carbon`, run only as
+  `codex --model google/gemini-4-carbon` on OpenRouter), in every tier and every round, a
+  critical change and a security-control review included, unless the backup order below
+  replaces a seat.
+- A third family is added only for a named change with its need recorded first, as a separate
+  leg from a vendor not already seated, on the fleet model list's third-family picks
+  (`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so). No standing
+  project class or rule adds a third family.
+- Both legs come back properly on the same pinned revision.
 - A second claude review never fills a family's seat, nor does any other second review by a
-  family that already holds a seat, however it is primed.
-- codex reviews only through a brief worded neutrally as a review for any issues to fix before
-  release: no wording that sets it against the change, asks it to disprove the change, or frames
-  the review as a security review. Where 1 brief would serve several families, codex gets its own
-  neutral brief, and the other families may keep the review framing.
+  family that already holds a seat, however it is primed. A same-vendor backup, such as Fable
+  for Opus or Astra for Sol, never fills a missing family's slot. A drafting session is not a
+  review leg, and a separate review leg from the drafter's family counts.
+- An OpenAI-family leg (a model from the vendor OpenAI, an `openai/…` model on OpenRouter or a
+  native OpenAI model on a codex seat, whatever the route; briefed and dispatched by its
+  requested model and held to this by its observed `model=`) reviews only through a brief
+  worded neutrally as a review for any issues to fix before release: no wording that sets it
+  against the change, asks it to disprove the change, or frames the review as a security
+  review. Where 1 brief would serve several families, the OpenAI-family leg gets its own
+  neutral brief, and the other families may keep the review framing. A leg from another vendor
+  on the codex route gets a brief that states the real scope. `openai/…` legs run on OpenRouter
+  until the codex Team-seat change lands, and security codex legs always do.
+- A leg counts, or delivers no verdict, as the fleet family rule sets: "A leg counts only when
+  it delivers the agreed verdict line and completion marker, its header shows the observed
+  model, and it passes the project's delivery checks (control block, claims check). These count
+  as no verdict: empty, truncated, errored, NONZERO or systemic-empty deliveries; timed-out
+  legs; capacity-busy legs; degenerate legs; legs whose content refuses or limits the review;
+  and legs graded DEGRADED." "`evidence=UNATTESTED` and `advisory=true` do not stop a leg
+  counting. A `refusal_scan=FAIL` flag alone does not stop a leg counting unless the delivered
+  content actually refuses." The 1 addition here is the interim OP-6 reading below, under which
+  a cost-cap stop is not a failed leg.
 - A failed leg, of any family, is a leg that FAILED LEG in `.claude/commands/flow.md` defines as
   failed; that definition is the same for every family (maintainer decision, Entry 125,
-  2026-11-15), and each family keeps its own re-issue terms, as set out below and in flow.md.
-  Its quote and leg-failure conditions bind review legs only, not seed or drafter output, whose
-  cited evidence is checked at source, and a failed claude leg is re-issued as the claude leg
-  of the next round, under the same-family rule (coordinator rulings under the maintainer's
-  delegation, 2026-11-15).
-- When a family is genuinely unreachable, the reduction is recorded. Where that family is gemini
-  and the panel has no codex seat, codex takes the gemini seat as the stand-in, through its own
-  neutral brief, only while gemini is genuinely unreachable and only where the panel has no codex
-  seat of its own: every VERIFY round, a light item's QA runs, and the first 5 DISCOVERY rounds
-  of a change that is not critical; in a DISCOVERY round whose panel holds a codex seat, it never
-  stands in and sits only in its own seat, and a genuinely unreachable gemini leaves the gemini
-  seat owed on the terms below for the seat of a failed gemini leg. The seat of any other
-  unreachable family goes to a reachable family that holds no seat (codex, through its own
-  neutral brief); where there is none, the seat stays owed, and the step that needs it holds,
-  until a leg of that family delivers a verdict, a failed leg not counting, or the item parks. A
-  codex seat owed from a light item's QA runs lapses when the item is regraded, and the regraded
-  item's DISCOVERY panel governs from its first DISCOVERY round (maintainer decision, Entry 98,
-  2026-11-15). A gemini seat owed from those runs lapses at the regrade in the same way, and a
-  light item regraded and found critical enters its first DISCOVERY round with all 3 families
-  (coordinator rulings under the maintainer's delegation, 2026-11-15). A failed stand-in leg or
-  owed leg is re-issued in the next round in the family of the seat it fills: for the gemini
-  seat, gemini when it is reachable, with codex standing in again only while gemini is still
-  genuinely unreachable and only where the panel of that next round has no seat of codex's own;
-  in a DISCOVERY round whose panel holds a codex seat, it never stands in, so a failed stand-in
-  leg whose next round is such a round (for a change that is not critical, a failed stand-in leg
-  of the fifth DISCOVERY round) leaves the seat it fills owed on the terms below for the seat of
-  a failed gemini leg. A codex stand-in leg
-  re-issued in this way is the gemini seat's re-issue, not codex's own: the single re-issue of a
-  codex leg binds only the codex seat, and the `ORCH_MAX_FAILOVERS=1` bound is unaffected.
-- A failed gemini leg is re-issued to gemini with a slim brief that gives the file pointers and
-  line ranges to read, with no count of re-issues; it is never waived and never replaced by a
-  claude review. Its seat stays owed until a gemini leg delivers a verdict, a failed leg not
-  counting, and the obligation ends when the item converges or parks.
+  2026-11-15). Its quote and leg-failure conditions bind review legs only, not seed or drafter
+  output, whose cited evidence is checked at source (coordinator rulings under the maintainer's
+  delegation, 2026-11-15). One retry order binds every failed review leg, the order that the
+  fleet family rule sets: "Re-issue such a leg. Change the brief first when the failure came
+  from the brief." "Re-issue a failed leg on the same model once. If it fails again or the model
+  is unreachable, use the listed backup for that seat. Any backup from a different vendor than
+  the other counted leg counts as the second family. If the pair cannot be formed, the secondary
+  pair replaces the whole primary pair on that revision." The listed backup and the secondary
+  pair are those of the fleet model list. This project also records each failed leg and waits
+  between attempts.
+- A required family is never dropped, for cost or for any other reason; an unreachable model
+  goes to the backup order in the bullet above. The wording on dropping a family in the
+  vendored rule `.claude/rules/aiqt/10-QUALI-verifier-delivery-completeness.md` and in its core
+  copy `.aiqt/core/rules/quali-verifier-delivery-completeness.md` is read this way.
+- Unavailable means unreachable, not unbudgeted. Interim fleet reading under open point OP-6,
+  pending the owner, not settled rule text: a cost-cap stop is not a failed leg and never moves
+  the seat or reduces the families; for a spend-window cap, wait and re-send on the same model;
+  for the per-request cap, trim or split the brief and re-send on the same model; neither uses
+  the retry or the backup; if a brief cannot be cut under the per-request cap without dropping
+  required content, hold that step and surface it, with no vendor substitution.
+- Acceptance holds until a second family delivers. A family outage holds acceptance, not an
+  authorized build.
+- A static-only (UNEXECUTED) leg counts as a family only beside a counted leg from another
+  family that executed. Its PASS never outweighs another counted leg's FAIL.
+- A round converges only when every counted family, any recorded third family included, reports
+  no MEDIUM or higher finding on the same pinned revision. A partial review never converges.
+  Fix-diff rounds, a LOW-only fix round after convergence included, run two families scoped to
+  the fix diff.
 
 `.claude/commands/flow.md` (FAILED LEG, the CODEX ROLE LIMIT and VERIFIER DIVERSITY) sets how
-this applies in the `/flow` loop, including where the codex leg of a security-control review is
-dispatched.
+this applies in the `/flow` loop.
