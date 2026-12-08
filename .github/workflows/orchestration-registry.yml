@@ -58,7 +58,8 @@ name: Orchestration registry
 # sentence that contradicts the absent rule passes, so does that sentence negated or inside a
 # quotation that rejects it; and the absent rule stated in other words fails. Any other edit
 # outside the 7 paragraphs passes. The step after it, tools/test-check-flow-mode.py, runs a
-# case for each of those verdicts.
+# case for each of those verdicts, and it alone also pins the 5 paragraphs of
+# .claude/rules/external/verifier-panel.md, which the check does not read.
 #
 # A further step (tools/test-no-worker-identifiers.py) reads every candidate address around
 # every at sign of the stored blob of each tracked entry, which the index names and git cat-file
