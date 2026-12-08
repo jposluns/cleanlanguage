@@ -1,0 +1,22 @@
+Re-pin the site baseline to 1.17.0 (#328)
+
+Re-pins the site baseline from 1.16.0 to 1.17.0. Baseline 1.17.0
+comes from the release archive, verified against the published
+SHA256SUMS and the independent hashes list. The archive has sha256
+0610142fbaf0721eb7bdd65f57ff2c5e5a3607de4d733961b068fd15f8b90ea4,
+and SHA256SUMS has sha256
+254b59bbc51fa27f93c0e720ad6df255aba6b762460b300c8b0c37adae1fcab1.
+
+Every page changes only its ?v= token. Because of that token,
+VERIFY_PAGE_PIN (both states) and LICENCE_PAGE_SHA256 in
+tools/test-build-site.py move by the procedure written at
+VERIFY_PAGE_PIN. Each changed baseline.css rule was read first, and
+none hides, reorders or contradicts the verify or licence page.
+
+The file cleanlanguage/NOTICE.md is synced to the root NOTICE.md, and
+tools/install-page-rules.txt is re-derived from the 1.17.0
+stylesheets.
+
+The 1.17.0 overflow check passed 144 of 144 cases, the screenshot
+check at 1512x982 and 390x844 passed all 54 views, and the full local
+battery passed (75 steps).

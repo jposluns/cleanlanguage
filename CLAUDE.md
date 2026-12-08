@@ -3,25 +3,54 @@
 ## Merging pull requests
 
 Claude may merge a pull request to `main` automatically once its required CI
-checks are green, without waiting for further approval. On this repository the
-required checks are the Cloudflare Pages build and the GitHub Actions checks
-`Plugin manifests`, `Skill discovery`, and `Agent Plugins manifest`, each of the
-3 pinned to the GitHub Actions app. `tools/ci-status.sh` insists on those 4
-checks and also on the GitHub Actions checks `CI status tests` and `Draft
-guard`. Of the 5 GitHub Actions checks it insists on, it reads any conclusion
-other than success, skipped and neutral included, as a failure. The ruleset for
-`main` does not require `CI status tests` or `Draft guard`; adding `Draft guard`
-to it is a maintainer action outside this repository. Do not merge a pull
-request into `main` until `tools/ci-status.sh <sha>` reads the head green,
-which includes `Draft guard`. `Draft guard` runs only for `main`, and the
-`draft` branch holds the content it refuses, so for a pull request into
-`draft`, read the head with `tools/ci-status.sh --base draft <sha>`: it insists
-on the other 5 checks and not on `Draft guard`, and a `Draft guard` run that
-failed still reads red. Pass `--base draft` only when the base the pull request
-shows is `draft`; the tool does not read the base itself. A pull request into
-any other branch never reads green. Do not merge while any required check is
-failing or still pending, and do not merge a pull request that has unresolved
-review threads requesting changes.
+checks are green and the local battery below has passed, without waiting for
+further approval. On this repository the
+required checks are the GitHub Actions checks `Plugin manifests`, `Skill
+discovery`, and `Agent Plugins manifest`, each of the 3 pinned to the GitHub
+Actions app. `tools/ci-status.sh` insists on those 3 checks and also on the
+GitHub Actions checks `CI status tests` and `Draft guard`; it does not insist
+on the Cloudflare Pages build. Of the 5 GitHub Actions checks it insists on, it
+reads any conclusion other than success, skipped and neutral included, as a
+failure. The ruleset for `main` does not require `CI status tests` or `Draft
+guard`; adding `Draft guard` to it is a maintainer action outside this
+repository. Do not merge a pull request into `main` until `tools/ci-status.sh
+<sha>` reads the head green, which includes `Draft guard`. `Draft guard` runs
+only for `main`, and the `draft` branch holds the content it refuses, so for a
+pull request into `draft`, read the head with `tools/ci-status.sh --base draft
+<sha>`: it insists on the other 4 checks and not on `Draft guard`, and a `Draft
+guard` run that failed still reads red. Pass `--base draft` only when the base
+the pull request shows is `draft`; the tool does not read the base itself. A
+pull request into any other branch never reads green. Do not merge while any
+required check is failing or still pending, and do not merge a pull request
+that has unresolved review threads requesting changes.
+
+The 6 offline site gates of `tools/pages-build.sh` are not among those checks.
+The GitHub Actions run of them (the `Pages build` workflow) is not a merge
+condition: GitHub does not require it and `tools/ci-status.sh` does not insist
+on it. A run of it can still block a green reading: `tools/ci-status.sh` reads
+every run that GitHub reports, so a completed run of it whose conclusion is not
+success, neutral or skipped turns a reading red, and an unfinished run keeps
+the reading from green (pending, or red when another check has failed). A
+missing run of it blocks nothing. By the maintainer's decision of 2026-12-07,
+recorded in the maintainer
+decision record, the merge condition for the gates is a local run of them,
+not their GitHub run: before every merge, run
+`bash tools/run_all_checks.sh`, which runs `bash tools/pages-build.sh`, and do
+not merge unless it passes. Gate coverage before merge rests on that local
+battery. It is a procedural step: the orchestrator runs it on the head to be
+merged and records its result before the merge, and no check in this tree
+enforces it, so neither GitHub nor `tools/ci-status.sh` can tell whether it
+ran or on which revision. Residual: a merge made without that step, or after
+a run on another revision, is not gated by the 6 site gates; by the same
+decision this residual stays, and no GitHub check is added for it. This
+departs from the pinned baseline row `.baseline/SPECIFICATION.md:66`, which
+asks each site's Cloudflare Pages build command to run the gates and fail the
+deploy; by the same decision the Pages
+build command of `cleanlanguage_site` is none. The same gates are to run on the
+exact tree at each export of `site/` to `cleanlanguage_site` and refuse to push
+on any failure; that export check lands in a later reviewed change and is not
+in this tree. Residual: a direct push to `cleanlanguage_site` that skips the
+export is not gated.
 
 A pull request whose head commit message carries a skip marker such as `[skip
 ci]` gets no run of those GitHub Actions checks, and one whose merge with `main`
