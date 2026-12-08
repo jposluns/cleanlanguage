@@ -3558,7 +3558,12 @@ def main_guard_problems(root: Path) -> list[str]:
     elif preview_on(config):
         problems.append('site-src/site.json sets "preview": true')
     site = root / "site"
-    for entry in sorted(os.listdir(site)) if site.is_dir() else []:
+    # An OSError is named by its type alone, as existing_files() names it: its own text holds the absolute path.
+    try:
+        entries = sorted(os.listdir(site)) if site.is_dir() else []
+    except OSError as error:
+        raise Unreadable(f"site could not be listed ({type(error).__name__})") from None
+    for entry in entries:
         if entry.lower() == "draft":
             problems.append(f"site/{entry}/ exists")
     for number in all_paths_robots_lines(read_text(root, Path("site/_headers"))):

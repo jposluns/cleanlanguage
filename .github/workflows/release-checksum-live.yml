@@ -42,6 +42,7 @@ on:
       - ".baseline/pin.toml"
       - "tools/sitemap-config.json"
       - "tools/check-install-page.py"
+      - "tools/vendor/**"
   pull_request:
     paths:
       - "site/verify/index.html"
@@ -66,6 +67,7 @@ on:
       - ".baseline/pin.toml"
       - "tools/sitemap-config.json"
       - "tools/check-install-page.py"
+      - "tools/vendor/**"
   schedule:
     - cron: "17 13 * * *"
   workflow_dispatch:

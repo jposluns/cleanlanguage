@@ -4845,6 +4845,15 @@ GUARD_REFUSALS = (
     ("an HTML5 parse error on the noindex page",
      lambda root: edit(root, "site/404.html", "</h1>", "</h1><!-- a -- b -->"),
      "site/404.html, marked noindex: a draft, preview or noindex page has HTML5 parse errors"),
+    # The allowlist trims nothing and reads every meta, active or not: an allowed name with a blank around it, beside
+    # the robots meta, and a crawler meta in the body (inactive) are each refused by name.
+    *((f"a meta named {name!r} on the noindex page",
+       lambda root, name=name: edit(root, "site/404.html", "<head>", f'<head><meta name="{name}" content="index">'),
+       "site/404.html, marked noindex: a draft, preview or noindex page may carry only metas named")
+      for name in ("robots ", " robots", "viewport ", "robots ")),
+    ("a googlebot meta in the body of the noindex page",
+     lambda root: edit(root, "site/404.html", "</body>", '<meta name="googlebot" content="index"></body>'),
+     "site/404.html, marked noindex: a draft, preview or noindex page may carry only metas named"),
     # A page that is not UTF-8, or cannot be read, is refused in 1 line (check_main_guard also refuses a stack trace
     # and an absolute path in the output).
     ("a page that is not UTF-8", lambda root: (root / "site/bad.html").write_bytes(b"<p>\xff</p>\n"),
@@ -5264,6 +5273,15 @@ def child_program(module, program: str) -> None:
     module.PARSER_CHILD = program
 
 
+def child_imports_from(module, scratch: Path, package: str) -> None:
+    """Make the parser child of the generator copy ``module`` find an unchanged copy of the vendored ``package`` (a
+    folder of tools/vendor), made in a folder of ``scratch`` outside the vendored copy, ahead of the vendored copy."""
+    outside = scratch / f"outside-{package}"
+    shutil.copytree(REPO_ROOT / "tools/vendor" / package, outside / package, dirs_exist_ok=True)
+    child_program(module, module.PARSER_CHILD.replace("sys.path[:] = [vendor] + ",
+                                                      f"sys.path[:] = [{str(outside)!r}, vendor] + ", 1))
+
+
 def child_output(module, output: bytes) -> None:
     """Make the parser child of the generator copy ``module`` a program that writes ``output`` and exits 0."""
     child_program(module, f"import sys\nsys.stdout.buffer.write({output!r})\n")
@@ -5311,6 +5329,12 @@ CHILD_FAILURES = (
      lambda m, scratch, marker, elsewhere, page: child_program(m, m.PARSER_CHILD.replace(
          "sys.path[:] = [vendor] + ", f"sys.path[:] = [{str(elsewhere)!r}, vendor] + ", 1)),
      "a vendored package was not imported from tools/vendor"),
+    # The origin check covers each vendored package, not six alone: html5lib or webencodings imported from an
+    # unchanged copy outside the vendored copy, with the others from it, is refused too.
+    *((f"{package} imported from elsewhere",
+       lambda m, scratch, marker, elsewhere, page, package=package: child_imports_from(m, scratch, package),
+       "a vendored package was not imported from tools/vendor")
+      for package in ("html5lib", "webencodings")),
     ("a page as bytes", lambda m, scratch, marker, elsewhere, page: page.encode("utf-8"), "as bytes, not as text"),
     ("a page that is not UTF-8", lambda m, scratch, marker, elsewhere, page: page + "\ud800",
      "the page is not valid UTF-8"),
@@ -5594,27 +5618,31 @@ def check_main_guard(failures: list[str]) -> int:
         result = run(root, "--main-guard")
         if result.returncode != 3:
             failures.append(f"main guard, no site/_headers: exit {result.returncode}, expected 3 ({result.stderr.strip()[:200]})")
-    # An entry under site/ the guard cannot read safely stops it with exit 3 and a line naming the repository path
-    # alone, never the absolute path of the root.
+    # An entry under site/ the guard cannot read safely, or site/ itself when it cannot be listed, stops it with exit 3
+    # and 1 line naming the repository path alone, never the absolute path of the root.
     for label, change, phrase in (
             ("a symbolic link page", lambda root: (root / "site/linked.html").symlink_to("index.html"),
              "build-site: site/linked.html is not a regular file"),
             *((("an unreadable folder", lambda root: ((root / "site/locked").mkdir(), (root / "site/locked").chmod(0)),
-                "build-site: site/locked could not be listed (PermissionError)"),) if UNREADABLE_CASES else ())):
+                "build-site: site/locked could not be listed (PermissionError)"),
+               ("site/ that cannot be listed", lambda root: (root / "site").chmod(0),
+                "build-site: site could not be listed (PermissionError)")) if UNREADABLE_CASES else ())):
         with tempfile.TemporaryDirectory() as scratch:
             root = guard_root(Path(scratch))
             change(root)
             try:
                 result = run(root, "--main-guard")
             finally:
+                os.chmod(root / "site", 0o755)
                 for folder, folders, _ in os.walk(root / "site"):
                     for child in folders:
                         os.chmod(Path(folder) / child, 0o755)
             output = result.stdout + result.stderr
-            if result.returncode != 3 or phrase not in result.stderr or scratch in output or "Traceback" in output:
-                failures.append(f"main guard, {label}: exit {result.returncode}, expected 3 printing {phrase!r} with no "
-                                f"absolute path ({output.strip()[:300]})")
-    return ran + 4
+            if (result.returncode != 3 or phrase not in result.stderr or result.stderr.count("\n") != 1
+                    or scratch in output or "Traceback" in output):
+                failures.append(f"main guard, {label}: exit {result.returncode}, expected 3 printing {phrase!r} in 1 "
+                                f"line with no absolute path ({output.strip()[:300]})")
+    return ran + 5
 
 
 def check_guard_workflow(failures: list[str]) -> int:
