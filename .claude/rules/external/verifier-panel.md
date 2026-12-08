@@ -36,7 +36,8 @@ recorded.
   replaces a seat.
 - A third family is added only for a named change with its need recorded first, as a separate
   leg from a vendor not already seated, on the fleet model list's third-family picks
-  (`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so).
+  (`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so). No standing
+  project class or rule adds a third family.
 - Both legs come back properly on the same pinned revision.
 - A second claude review never fills a family's seat, nor does any other second review by a
   family that already holds a seat, however it is primed. A same-vendor backup, such as Fable
@@ -58,10 +59,12 @@ recorded.
   delegation, 2026-11-15). One retry order binds every failed review leg: as the fleet family
   rule sets, it is re-issued on the same model once; if it fails again or the model is
   unreachable, the listed backup for that seat in the fleet model list runs. This project also
-  records it and waits between attempts.
+  records it and waits between attempts. Change the brief first when the failure came from the
+  brief.
 - A required family is never dropped, for cost or for any other reason; an unreachable model
-  goes to the backup order below. The vendored rule's wording on dropping a family is read
-  this way.
+  goes to the backup order in the bullet above. The wording on dropping a family in the
+  vendored rule `.claude/rules/aiqt/10-QUALI-verifier-delivery-completeness.md` and in its core
+  copy `.aiqt/core/rules/quali-verifier-delivery-completeness.md` is read this way.
 - Unavailable means unreachable, not unbudgeted. Interim fleet reading under open point OP-6,
   pending the owner, not settled rule text: a cost-cap stop is not a failed leg and never moves
   the seat or reduces the families; for a spend-window cap, wait and re-send on the same model;

@@ -124,7 +124,13 @@ tier rules kept here cut; the header and the tiers paragraph saying that only th
 LIMIT states the floor; the floor reversed in cycle step 4; and every statement of the floor
 removed from the header, from cycle step 4 and from the tiers paragraph, which states it twice.
 It also fails with each of these fleet family rule changes: the seeding paragraph's second seed
-family put back as agy; a DEGRADED grade made UNATTESTED; the single same-model re-issue made
+family put back on its retired route; a failed seed leg bound to 1 family again; the one order
+for every owed seed, its same-model re-issue and its backup reverted; a seed owed for a cost cap
+sent to the backup; any clause of the failed-leg list reverted, a cost-cap stop put back in it,
+the project's delivery checks dropped from it and the cost-cap exception removed from it; a
+failed leg made to end the hold; any clause of the interim cost-cap reading reverted; the
+OpenAI-family definition and its observed-model clause cut; the third-family picks, the bar on
+a standing third family, the never-dropped rule and the static-only leg rule reverted; a DEGRADED grade made UNATTESTED; the single same-model re-issue made
 uncounted; unavailable allowed to mean unbudgeted; the CODEX ROLE LIMIT's role and brief limits
 bound to every leg on the codex route; security codex legs kept off OpenRouter; a panel of three
 families; the family taken from the requested model; the critical classification adding a third
@@ -315,10 +321,16 @@ family added for any critical change; the fallback to an extra pass allowed; the
 adding a third family; a doubtful classification counted as not critical; the family taken from
 the requested model; a critical change left off the panel; a same-vendor backup allowed to fill a
 missing family's slot; one leg enough; the single same-model re-issue made uncounted; a required
-family dropped when unreachable; unavailable allowed to mean unbudgeted; a cost-cap stop made a
-failed leg; the quote conditions bound to every leg; security codex legs kept off OpenRouter;
-acceptance ending when one family delivers; convergence needing no finding at all; a fix round
-run by one family; and the flow pointer no longer naming the CODEX ROLE LIMIT. An edit of the
+family dropped when unreachable; the reading of the vendored wording on dropping a family no
+longer naming the file that holds it; the change of brief dropped; unavailable allowed to mean
+unbudgeted; any clause of the interim cost-cap reading reverted; the quote conditions bound to
+every leg; the third-family picks or the bar on a standing third family reverted; the neutral
+brief of an OpenAI-family leg reverted; `openai/…` legs and security codex legs kept off
+OpenRouter; the static-only leg rule removed; acceptance ending when one family delivers;
+convergence needing no finding at all; fix-diff rounds run by one family; and the flow pointer
+no longer naming the CODEX ROLE LIMIT. Each text that a row replaces runs to the end of its
+clause, across a wrapped line where the clause wraps, so a revert of any word of that clause
+leaves the text absent and fails the row. An edit of the
 heading, which is not pinned, passes. The report that a panel paragraph has changed gives the
 1-line update to PANEL_PARAGRAPHS, so an intended edit of the file is committed with its new
 sha256 there, and that changed row in the diff is what shows it to a reviewer.
@@ -500,12 +512,12 @@ RULE_CHANGES = [
     ("FAILED LEG", "as these 4):", "as these 5):"),
     ("FAILED LEG", "Entry 125 states, the rule", "Entry 125 states, the rule of Entry 62 and the rule"),
     ("FAILED LEG", "the whole-line rule that Entry 125 states,", "the whole-line rule,"),
-    ("FAILED LEG", "must be a whole line, from the line's first character to its last",
-     "must be found within 1 line"),
+    ("FAILED LEG", "a single-line quote\nmust be a whole line, from the line's first character to its last,",
+     "a single-line quote\nmust be found within 1 line,"),
     ("FAILED LEG", "is the whole of its cited line", "is on its cited line"),
     ("FAILED LEG", "within 1 line of the cited range", "within 2 lines of the cited range"),
-    ("FAILED LEG", "only once either or both of 2 allowances apply",
-     "only once each of 2 allowances applies alone"),
+    ("FAILED LEG", "also when it matches in that way\nonly once either or both of 2 allowances apply,",
+     "also when it matches in that way\nonly once each of 2 allowances applies alone,"),
     ("FAILED LEG", "a quote of only part of a line, text", "text"),
     ("FAILED LEG", "conditions bind review legs only", "conditions bind every leg"),
     ("FAILED LEG", "and 1 checker applies it", "and a checker for each family applies it"),
@@ -514,58 +526,166 @@ RULE_CHANGES = [
      "A critical change may be graded light:"),
     ("the CODEX ROLE LIMIT", "A critical change is never graded light:",
      "A critical change is never given the light tier:"),
-    ("the header", "governs, apart from the 2", "governs, apart from the 3"),
+    ("the header", "governs, apart from the 2\ntier rules that it names as kept here,",
+     "governs, apart from the 3\ntier rules that it names as kept here,"),
     ("the header", "HOLD; that section and the CODEX ROLE LIMIT below both state",
      "HOLD; the CODEX ROLE LIMIT below states"),
-    ("the cycle steps", "which never grades a critical", "which may grade a critical"),
+    ("the cycle steps", "which never grades a critical\n   change light,",
+     "which may grade a critical\n   change light,"),
     ("the tiers paragraph",
-     "escalation is immediate and de-escalation needs a maintainer decision and a",
-     "escalation is immediate and de-escalation needs a"),
-    ("the tiers paragraph", "The CODEX ROLE LIMIT and that section both state the",
-     "The CODEX ROLE LIMIT states the"),
-    ("the seeding paragraph", "gemini, run as codex --model google/gemini-4-carbon on",
-     "agy (gemini) is the second seed family; gemini, run on"),
-    ("the seeding paragraph", "backup never seeds, so the seed stays OWED",
-     "backup may seed"),
-    ("FAILED LEG", "it is capacity-busy; it times out;",
-     "it is stopped by a cost cap or is capacity-busy; it times out;"),
-    ("FAILED LEG", "rule (rule 18) sets, it is re-issued on the same model once; this project also",
-     "rule (rule 18) sets, it is recorded, then re-issued on the same model once; this project also"),
-    ("FAILED LEG", "pending the owner, not settled rule text: a cost-cap stop is not a failed leg",
-     "pending the owner, not settled rule text: a cost-cap stop is a failed leg"),
-    ("FAILED LEG", "the seat or reduces the families; for a spend-window cap, wait and re-send",
-     "the seat or reduces the families; for a spend-window cap, use the backup and re-send"),
+     "escalation is immediate and de-escalation needs a maintainer decision and a\nrecorded basis;",
+     "escalation is immediate and de-escalation needs a\nrecorded basis;"),
+    ("the tiers paragraph",
+     "The CODEX ROLE LIMIT and that section both state the\nfloor that a critical change is never"
+     " graded light.",
+     "The CODEX ROLE LIMIT states the\nfloor that a critical change is never graded light."),
+    ("the seeding paragraph",
+     "`orch-verify claude <brief> /opt/cleanlanguage/cleanlanguage --expensive` and\n"
+     "    `orch-verify codex --model google/gemini-4-carbon <brief> /opt/cleanlanguage/cleanlanguage`,\n"
+     "    the same brief to both in parallel;",
+     "`orch-verify claude|gemini <brief> /opt/cleanlanguage/cleanlanguage --expensive`,\n"
+     "    the same brief to both in parallel;"),
+    ("the seeding paragraph",
+     "gemini, run only as codex --model google/gemini-4-carbon\n"
+     "    on OpenRouter, is the second seed family, and no seed or re-issue for it uses the\n"
+     "    `orch-verify gemini` route.",
+     "the second family runs on its own route."),
+    ("the seeding paragraph",
+     "A seed leg of\n"
+     "    either family that runs and delivers no seed, other than a stop at its cost cap, is a failed\n"
+     "    seed leg",
+     "A seed leg that runs and delivers no seed is a failed\n    seed leg"),
+    ("the seeding paragraph",
+     "One order binds every owed seed, whatever\n"
+     "    its family and whether the family was unreachable or its seed leg failed:",
+     "An owed seed of a failed seed leg:"),
+    ("the seeding paragraph",
+     "when the route of that family can run (`orch-verify --pick`\n"
+     "    for claude, or for the codex route that gemini uses, succeeds) and the model is reachable,\n"
+     "    the seed is re-issued once on the same model; if that re-issue fails or the model is\n"
+     "    unreachable, it runs on the listed backup for its seat",
+     "the seed is re-issued on the same model until it arrives, then runs on the listed backup for"
+     " its seat"),
+    ("the seeding paragraph",
+     "in the fleet model list where the\n"
+     "    role limits below let that backup seed (an OpenAI-family backup never seeds, so the seed\n"
+     "    stays OWED), never replaced by a second seed from the other seed family.",
+     "in the fleet model list."),
+    ("the seeding paragraph",
+     "A seed owed for a\n"
+     "    cost cap waits and is re-sent on the same model once that family is not at its cost cap,\n"
+     "    and never goes to the re-issue or the backup, as the OP-6 reading under FAILED LEG sets.",
+     "A seed owed for a cost cap goes to the backup."),
+    ("the seeding paragraph", "`orch-verify --pick` for the\n    route of that family succeeds AND",
+     "`orch-verify --pick` succeeds AND"),
+    ("FAILED LEG",
+     "(1) it delivers no verdict: it ends `FAILOVER_LIMIT` (exit 4), or in an empty, truncated,\n"
+     "errored, NONZERO, systemic-empty, degenerate, or 5xx chain, at the failover bound of its own\n"
+     "dispatch; it ends `EXHAUSTED` (exit 5, rate-limited or out of quota);\n"
+     "it is capacity-busy; it times out; its content refuses or limits the review; it is graded"
+     " DEGRADED;\n"
+     "its status header does not show the observed model; or it otherwise delivers no verdict (a\n"
+     "dispatch auth failure, or a delivery that lacks the agreed verdict line and completion marker\n"
+     "or fails the project's delivery checks, the control block and the claims check);\n"
+     "a stop at a cost cap is none of these ways, whatever its exit status or its delivery, and the\n"
+     "OP-6 reading below governs it;",
+     "(1) it delivers no verdict: it ends `FAILOVER_LIMIT` (exit 4), or in an empty, truncated,\n"
+     "errored, NONZERO, systemic-empty, degenerate, or 5xx chain, at the failover bound of its own\n"
+     "dispatch; it ends `EXHAUSTED` (exit 5, rate-limited or out of quota); it is stopped by a cost"
+     " cap;\n"
+     "it is capacity-busy; it times out; its content refuses or limits the review; it is graded"
+     " DEGRADED;\n"
+     "its status header does not show the observed model; or it otherwise delivers no verdict (a\n"
+     "dispatch auth failure, or a delivery that lacks the agreed verdict line and completion marker\n"
+     "or fails the project's delivery checks, the control block and the claims check);\n"
+     "a stop at a cost cap is none of these ways, whatever its exit status or its delivery, and the\n"
+     "OP-6 reading below governs it;"),
+    ("FAILED LEG",
+     "a stop at a cost cap is none of these ways, whatever its exit status or its delivery, and the\n"
+     "OP-6 reading below governs it;",
+     "a stop at a cost cap that delivers no verdict is a failed leg;"),
+    ("FAILED LEG",
+     "completion marker\nor fails the project's delivery checks, the control block and the claims check);",
+     "completion marker);"),
+    ("FAILED LEG",
+     "While a QA STEP is a ?HOLD until a\n"
+     "second family delivers (VERIFIER DIVERSITY below), a failed leg does not end the hold, whatever\n"
+     "the family.",
+     "A failed leg ends the hold."),
+    ("FAILED LEG",
+     "as the fleet family\nrule (rule 18) sets, it is re-issued on the same model once; this project also",
+     "as the fleet family\nrule (rule 18) sets, it is recorded, then re-issued on the same model once;"
+     " this project also"),
+    ("FAILED LEG",
+     "Unavailable means unreachable, not unbudgeted. Interim fleet reading under open point OP-6,\n"
+     "pending the owner, not settled rule text: a cost-cap stop is not a failed leg and never moves\n"
+     "the seat or reduces the families; for a spend-window cap, wait and re-send on the same model;\n"
+     "for the per-request cap, trim or split the brief and re-send on the same model; neither uses\n"
+     "the retry or the backup; if a brief cannot be cut under the per-request cap without dropping\n"
+     "required content, hold that step and surface it, with no vendor substitution.",
+     "Unavailable means unreachable, not unbudgeted."),
+    ("FAILED LEG",
+     "pending the owner, not settled rule text: a cost-cap stop is not a failed leg and never moves\n"
+     "the seat or reduces the families;",
+     "pending the owner, not settled rule text: a cost-cap stop is a failed leg;"),
+    ("FAILED LEG", "for a spend-window cap, wait and re-send on the same model;",
+     "for a spend-window cap, use the backup and re-send;"),
     ("FAILED LEG", "for the per-request cap, trim or split the brief and re-send on the same model;",
      "for the per-request cap, re-send on the listed backup;"),
-    ("FAILED LEG", "the retry or the backup; if a brief cannot be cut",
-     "the retry; if a brief cannot be cut"),
-    ("FAILED LEG", "required content, hold that step and surface it, with no vendor substitution.",
-     "required content, send it to another vendor."),
-    ("the CODEX ROLE LIMIT", "OpenAI, an `openai/…` model on OpenRouter or a native OpenAI model on a codex seat",
-     "OpenAI, an `openai/…` model"),
-    ("the CODEX ROLE LIMIT", "route: a leg is briefed and dispatched by its requested model and held to them",
-     "route: a leg is held to them"),
-    ("VERIFIER DIVERSITY", "unless the backup order below replaces a seat; the",
-     "with no exception; the"),
-    ("VERIFIER DIVERSITY", "(`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol",
-     "(`x-ai/grok-4.7`, or Sol"),
-    ("VERIFIER DIVERSITY", "A required family is never dropped, for cost or for any other reason; an",
-     "A required family is dropped only when genuinely UNREACHABLE, never for cost; an"),
+    ("FAILED LEG", "neither uses\nthe retry or the backup;", "each uses\nthe retry;"),
+    ("FAILED LEG",
+     "if a brief cannot be cut under the per-request cap without dropping\n"
+     "required content, hold that step and surface it, with no vendor substitution.",
+     "if a brief cannot be cut, send it to another vendor."),
+    ("the CODEX ROLE LIMIT",
+     "the legs whose model is from the vendor\n"
+     "OpenAI, an `openai/…` model on OpenRouter or a native OpenAI model on a codex seat, on any\n"
+     "route:",
+     "the legs whose model is from the vendor\nOpenAI, an `openai/…` model:"),
+    ("the CODEX ROLE LIMIT",
+     "route: a leg is briefed and dispatched by its requested model and held to them by its observed\n"
+     "model=;",
+     "route: a leg is held to them by its requested model;"),
+    ("VERIFIER DIVERSITY",
+     "a critical change and a security-control review included,\n"
+     "unless the backup order below replaces a seat; the\n"
+     "critical classification sets the tier and adds no family.",
+     "a critical change and a security-control review included,\n"
+     "with no exception; the\n"
+     "critical classification sets the tier and adds no family."),
+    ("VERIFIER DIVERSITY",
+     "(`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so);",
+     "(`x-ai/grok-4.7`, or Sol where that list says so);"),
+    ("VERIFIER DIVERSITY", "no standing class or rule adds one.", "a standing class may add one."),
+    ("VERIFIER DIVERSITY",
+     "A required family is never dropped, for cost or for any other reason; an unreachable model\n"
+     "goes to the backup order below.",
+     "A required family is dropped only when genuinely UNREACHABLE, never for cost."),
+    ("VERIFIER DIVERSITY",
+     "A static-only leg counts as a family only beside a counted leg from another family\n"
+     "that executed, and its PASS never outweighs another counted leg's FAIL.",
+     "A static-only leg counts as a family."),
     ("FAILED LEG", "it is graded DEGRADED;", "it is graded UNATTESTED;"),
     ("FAILED LEG", "re-issued on the same model once", "re-issued with no count of re-issues"),
     ("FAILED LEG", "Unavailable means unreachable, not unbudgeted",
      "Unavailable means unreachable or unbudgeted"),
     ("the CODEX ROLE LIMIT", "These role and brief limits bind OpenAI-family legs",
      "These role and brief limits bind every leg on the codex route"),
-    ("the CODEX ROLE LIMIT", "and security codex legs always do",
-     "and security codex legs never do"),
+    ("the CODEX ROLE LIMIT",
+     "Under the fleet family rule (rule 18), `openai/…` legs run on OpenRouter until the codex\n"
+     "Team-seat change lands, and security codex legs always do.",
+     "Under the fleet family rule (rule 18), `openai/…` legs run on native seats, and security"
+     " codex legs never do."),
     ("VERIFIER DIVERSITY", "every QA panel has two model families",
      "every QA panel has three model families"),
     ("VERIFIER DIVERSITY", "from the observed `model=`", "from the requested model"),
     ("VERIFIER DIVERSITY", "sets the tier and adds no family",
      "sets the tier and adds a third family"),
-    ("VERIFIER DIVERSITY", "never fills a missing family's slot",
-     "may fill a missing family's slot"),
+    ("VERIFIER DIVERSITY",
+     "and a same-vendor backup, such as Fable for Opus or Astra for Sol,\n"
+     "never fills a missing family's slot.",
+     "and a same-vendor backup, such as Fable for Opus or Astra for Sol,\n"
+     "may fill a missing family's slot."),
     ("VERIFIER DIVERSITY", "no MEDIUM or higher finding", "no finding"),
     ("VERIFIER DIVERSITY", "acceptance holds until a second family delivers",
      "acceptance ends when one family delivers"),
@@ -603,7 +723,7 @@ PANEL_PARAGRAPHS = [
     ("the critical tier", "A critical change is a change to",
      "7a05ee2f8e8e13814c6d6c5e9d95988bc768d461754e357a3b9047bd38fcc7e3"),
     ("the panel rules", "- A family is the model's vendor,",
-     "9d451a6eec8a01e3126e59397459b0224aab0e1e987750a2aa405b4f2d95b0da"),
+     "6bd64b02251414f5d1debfdaf47a4fa5cc82970c356e8f0f76adebf591769068"),
     ("the flow pointer", "`.claude/commands/flow.md` (FAILED LEG,",
      "ace83c370aadb229c59dcd3838b9cab4a090a9f3bb60e9d39f200138b4d8cd3b"),
 ]
@@ -613,33 +733,83 @@ PANEL_PARAGRAPHS = [
 PANEL_RULE_CHANGES = [
     ("the front matter", "with the local clause that replaces the pinned AIQT sentence",
      "with the pinned AIQT sentence"),
-    ("the local clause", "A critical change has two families, as every tier",
-     "A critical change adds a third family, unlike every other tier"),
+    ("the local clause", "A critical change has two families, as every tier\nhas.",
+     "A critical change adds a third family, unlike every other tier\nhas."),
     ("the local clause", "A third family is added only for a named change whose need is recorded",
      "A third family is added for any critical change whose need is recorded"),
     ("the local clause", "this project never uses that fallback",
      "this project may use that fallback"),
-    ("the critical tier", "critical-tier scope, and it adds no family.",
-     "critical-tier scope, and it adds a third family."),
-    ("the critical tier", "a doubtful classification counts as critical,",
-     "a doubtful classification counts as not critical,"),
-    ("the panel rules", "never from the requested model", "or from the requested model"),
-    ("the panel rules", "in every tier and every round, a",
-     "in every tier but the critical one, a"),
+    ("the critical tier", "This is the project's own\ncritical-tier scope, and it adds no family.",
+     "This is the project's own\ncritical-tier scope, and it adds a third family."),
+    ("the critical tier",
+     "a doubtful classification counts as critical,\nthe heavier tier when in doubt",
+     "a doubtful classification counts as not critical,\nthe lighter tier when in doubt"),
+    ("the panel rules",
+     "taken from the observed `model=` in the leg's status header,\n"
+     "  never from the requested model, the route, the seat or the header's `family=` field.",
+     "taken from the observed `model=` in the leg's status header,\n"
+     "  or from the requested model, the route, the seat or the header's `family=` field."),
+    ("the panel rules",
+     "in every tier and every round, a\n"
+     "  critical change and a security-control review included, unless the backup order below\n"
+     "  replaces a seat.",
+     "in every tier but the critical one, a\n"
+     "  critical change and a security-control review included, unless the backup order below\n"
+     "  replaces a seat."),
     ("the panel rules", "never fills a missing family's slot", "may fill a missing family's slot"),
     ("the panel rules", "Both legs come back properly", "One leg comes back properly"),
     ("the panel rules", "re-issued on the same model once", "re-issued with no count of re-issues"),
     ("the panel rules",
-     "A required family is never dropped, for cost or for any other reason; an",
-     "A required family is dropped only when genuinely UNREACHABLE, never for cost; an"),
+     "A required family is never dropped, for cost or for any other reason; an unreachable model\n"
+     "  goes to the backup order in the bullet above.",
+     "A required family is dropped only when genuinely UNREACHABLE, never for cost."),
+    ("the panel rules",
+     "The wording on dropping a family in the\n"
+     "  vendored rule `.claude/rules/aiqt/10-QUALI-verifier-delivery-completeness.md` and in its core\n"
+     "  copy `.aiqt/core/rules/quali-verifier-delivery-completeness.md` is read this way.",
+     "The vendored rule's wording on dropping a family is read\n  this way."),
+    ("the panel rules",
+     "This project also\n"
+     "  records it and waits between attempts. Change the brief first when the failure came from the\n"
+     "  brief.",
+     "This project also\n  records it and waits between attempts."),
     ("the panel rules", "Unavailable means unreachable, not unbudgeted",
      "Unavailable means unreachable or unbudgeted"),
-    ("the panel rules", "a cost-cap stop is not a failed leg", "a cost-cap stop is a failed leg"),
+    ("the panel rules",
+     "a cost-cap stop is not a failed leg and never moves\n"
+     "  the seat or reduces the families; for a spend-window cap, wait and re-send on the same model;\n"
+     "  for the per-request cap, trim or split the brief and re-send on the same model; neither uses\n"
+     "  the retry or the backup; if a brief cannot be cut under the per-request cap without dropping\n"
+     "  required content, hold that step and surface it, with no vendor substitution.",
+     "a cost-cap stop is a failed leg."),
     ("the panel rules", "bind review legs only", "bind every leg"),
-    ("the panel rules", "and security codex legs always do", "and security codex legs never do"),
+    ("the panel rules",
+     "(`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so). No standing\n"
+     "  project class or rule adds a third family.",
+     "(`x-ai/grok-4.7`, or Sol where that list says so). A standing\n"
+     "  project class may add a third family."),
+    ("the panel rules",
+     "- An OpenAI-family leg (a model from the vendor OpenAI, an `openai/…` model on OpenRouter or a\n"
+     "  native OpenAI model on a codex seat, whatever the route; briefed and dispatched by its\n"
+     "  requested model and held to this by its observed `model=`) reviews only through a brief\n"
+     "  worded neutrally as a review for any issues to fix before release: no wording that sets it\n"
+     "  against the change, asks it to disprove the change, or frames the review as a security\n"
+     "  review. Where 1 brief would serve several families, the OpenAI-family leg gets its own\n"
+     "  neutral brief, and the other families may keep the review framing. A leg from another vendor\n"
+     "  on the codex route gets a brief that states the real scope.",
+     "- An OpenAI-family leg reviews through any brief."),
+    ("the panel rules",
+     "`openai/…` legs run on OpenRouter\n"
+     "  until the codex Team-seat change lands, and security codex legs always do.",
+     "`openai/…` legs run on native seats, and security codex legs never do."),
+    ("the panel rules",
+     "- A static-only leg counts as a family only beside a counted leg from another family that\n"
+     "  executed, and its PASS never outweighs another counted leg's FAIL.",
+     "- A static-only leg counts as a family."),
     ("the panel rules", "Acceptance holds until a second family delivers",
      "Acceptance ends when one family delivers"),
-    ("the panel rules", "no MEDIUM or higher finding", "no finding"),
+    ("the panel rules", "reports\n  no MEDIUM or higher finding on the same pinned revision.",
+     "reports\n  no finding on the same pinned revision."),
     ("the panel rules", "run two families scoped", "run one family scoped"),
     ("the flow pointer", "the CODEX ROLE LIMIT and VERIFIER DIVERSITY)", "and VERIFIER DIVERSITY)"),
 ]

@@ -86,27 +86,33 @@ private-context reference at source.
 Per item (the machine-local "Working method" section sets which of these steps a tier skips):
 (a) SEED BRIEF: 1 self-contained brief embedding all needed context (problem, exact file/line facts,
     constraints, deliverable shape, acceptance criteria).
-(b) SEEDS: `orch-verify claude|gemini <brief> /opt/cleanlanguage/cleanlanguage --expensive`, the
-    same brief to both in parallel; gemini, run as codex --model google/gemini-4-carbon on
-    OpenRouter, is the second seed family. A family genuinely
+(b) SEEDS: `orch-verify claude <brief> /opt/cleanlanguage/cleanlanguage --expensive` and
+    `orch-verify codex --model google/gemini-4-carbon <brief> /opt/cleanlanguage/cleanlanguage`,
+    the same brief to both in parallel; gemini, run only as codex --model google/gemini-4-carbon
+    on OpenRouter, is the second seed family, and no seed or re-issue for it uses the
+    `orch-verify gemini` route. A family genuinely
     unreachable OR at its cost cap is skip-and-note, never a block to seeding: the family that can
     run seeds, the skipped family's seed is OWED, and no second seed from the family that ran takes
-    its place. While a seed is owed, the COMBINE step is HELD as (c) holds it, and each later FEED
-    THE PIPELINE step (cycle step 2) re-issues the owed seed only when that family can run:
-    `orch-verify --pick` for that family succeeds AND that family is not at its cost cap. A seed leg
-    that runs on gemini and delivers no seed is a failed seed leg (the quote and leg-failure
-    conditions of FAILED LEG below bind review legs only, not seed output): its seed
-    is OWED in the same way, so the COMBINE step stays HELD until the owed seed arrives, and it is
-    re-issued once more on the same model at a later FEED THE PIPELINE step when that family can
-    run, then, if it fails again or the model is unreachable, on the listed backup for its seat
-    in the fleet model list where the role limits below let that backup seed (an OpenAI-family
-    backup never seeds, so the seed stays OWED), never replaced by a claude seed. When neither combiner in (c) can combine, the COMBINE step is still HELD, as
-    (c) states. If no seed
+    its place. While a seed is owed, the COMBINE step is HELD as (c) holds it. A seed leg of
+    either family that runs and delivers no seed, other than a stop at its cost cap, is a failed
+    seed leg (the quote and leg-failure conditions of FAILED LEG below bind review legs only, not
+    seed output): its seed is OWED in the same way. One order binds every owed seed, whatever
+    its family and whether the family was unreachable or its seed leg failed: at each later FEED
+    THE PIPELINE step (cycle step 2), when the route of that family can run (`orch-verify --pick`
+    for claude, or for the codex route that gemini uses, succeeds) and the model is reachable,
+    the seed is re-issued once on the same model; if that re-issue fails or the model is
+    unreachable, it runs on the listed backup for its seat in the fleet model list where the
+    role limits below let that backup seed (an OpenAI-family backup never seeds, so the seed
+    stays OWED), never replaced by a second seed from the other seed family. A seed owed for a
+    cost cap waits and is re-sent on the same model once that family is not at its cost cap,
+    and never goes to the re-issue or the backup, as the OP-6 reading under FAILED LEG sets. The
+    COMBINE step stays HELD until the owed seed arrives. When neither combiner in (c) can
+    combine, the COMBINE step is still HELD, as (c) states. If no seed
     family can run (each is unreachable or at its cost cap), the SEED step is HELD in the same way that
     (c) holds the COMBINE step: the item is not execution-ready, the hold is recorded as a ?HOLD on
     this STEP, the run routes to the next independent item, and each later FEED THE PIPELINE step
-    (cycle step 2) retries the seeds only when a seed family can run: `orch-verify --pick` for that
-    family succeeds AND that family is not at its cost cap.
+    (cycle step 2) retries the seeds only when a seed family can run: `orch-verify --pick` for the
+    route of that family succeeds AND that family is not at its cost cap.
 (c) COMBINE with Fable: `orch-verify claude <combine-brief> ... --super-expensive` (claude-fable-5 at
     high effort). The combiner ADJUDICATES (state settled design; name disagreements + recommend;
     do not average into mush; discard hallucinated claims, verify at source). Fallback when Fable is
@@ -139,7 +145,10 @@ errored, NONZERO, systemic-empty, degenerate, or 5xx chain, at the failover boun
 dispatch; it ends `EXHAUSTED` (exit 5, rate-limited or out of quota);
 it is capacity-busy; it times out; its content refuses or limits the review; it is graded DEGRADED;
 its status header does not show the observed model; or it otherwise delivers no verdict (a
-dispatch auth failure, or a delivery that lacks the agreed verdict line and completion marker);
+dispatch auth failure, or a delivery that lacks the agreed verdict line and completion marker
+or fails the project's delivery checks, the control block and the claims check);
+a stop at a cost cap is none of these ways, whatever its exit status or its delivery, and the
+OP-6 reading below governs it;
 an UNVERIFIABLE result is a delivered verdict, not a failed leg; `evidence=UNATTESTED` and
 `advisory=true` do not stop a leg counting, and a `refusal_scan=FAIL` flag alone does not stop
 a leg counting unless the delivered content actually refuses;
@@ -159,9 +168,9 @@ These quote and leg-failure conditions bind review legs only, not seed or drafte
 cited evidence is checked at source (coordinator ruling under the maintainer's delegation,
 2026-11-15).
 Every QA brief states this rule in the same words for every family and asks for the same claims
-block, and 1 checker applies it to the legs of every family. Wherever this file keeps a seat
-OWED until a leg of a family delivers a verdict, a failed leg does not end it, whatever the
-family. One retry order binds every failed review leg, whatever its vendor: as the fleet family
+block, and 1 checker applies it to the legs of every family. While a QA STEP is a ?HOLD until a
+second family delivers (VERIFIER DIVERSITY below), a failed leg does not end the hold, whatever
+the family. One retry order binds every failed review leg, whatever its vendor: as the fleet family
 rule (rule 18) sets, it is re-issued on the same model once; this project also records it and
 waits between attempts.
 If it fails again or the model is unreachable (for example, `orch-verify --pick` for its route
