@@ -1,4 +1,4 @@
-# site-card.toml: the data file of .baseline/build_card.js (baseline 1.16.0) for cleanlanguage.ai, kept beside
+# site-card.toml: the data file of .baseline/build_card.js (baseline 1.17.0) for cleanlanguage.ai, kept beside
 # .baseline/pin.toml and not pinned, since it is the site's own input, not a file of the baseline.
 # Strings are in double quotes; paths are relative to this file. Change the copy, the colours and the
 # illustration only on the owner's instruction.
