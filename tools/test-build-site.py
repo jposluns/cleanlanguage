@@ -3337,8 +3337,8 @@ PIN_VERSION = "9.8.7"
 PIN_CHECKSUM = "0123456789abcdef" * 4
 PIN_DATE = "2000-01-02"
 VERIFY_PAGE_PIN = {
-    "placeholder": "f2eb8044c6df902e5d538ee5eaba6a65e1351492dc81501114008a6ec9765f5a",
-    "published": "189e7c2d7f14ab35aac494f9f2f93bcfbd88f14aef5b73962173b7c3c8b56e5f",
+    "placeholder": "bfef3548dcef53861152bb3e34e2a2c417c56a9d34bc1d579c50a57523dc4048",
+    "published": "f4d7be4b595deb1774b8ea7f6501158b0ce6e1b6f1b8f477ced830e77ba4065b",
 }
 SITE_CSS_PIN = None
 PIN_PROCEDURE = ("if the change is intended, follow the update procedure at VERIFY_PAGE_PIN in tools/test-build-site.py: "
@@ -3594,7 +3594,7 @@ def check_committed_render(failures: list[str]) -> int:
     return len(cases)
 
 
-# The footer signature of baseline 1.16.0 and the licence page in the owner's form, which departs from baseline 1.16.0
+# The footer signature of baseline 1.17.0 and the licence page in the owner's form, which departs from baseline 1.17.0
 # section 7.16, as check_licence_page_and_signature reads them.
 # The generator holds the signature as 3 whole literals. LICENCE_SIGNATURE holds the second of them whole, then the
 # third, less its closing </a></div> tags, split into 3 adjacent literals around the at sign; it leaves out the
@@ -3614,7 +3614,7 @@ LICENCE_CALLOUT = (
 # fails until the pin is updated on purpose. To update it: read the whole page, confirm that it states the licence and
 # summarizes it as the licence text reads, replace the digest in the same commit as the change, and name the update in
 # the pull request description.
-LICENCE_PAGE_SHA256 = "d6f79d72f1c43614a86ccaee6877d582b8c30b8fb56e2d354a8e192291c14cd5"
+LICENCE_PAGE_SHA256 = "8c64791dc381fc437bca811ef67d4e6a6b44c277896bef0449ec952a344b96d2"
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
 LICENCE_BUILD = "the build of the copied generator"
 
@@ -3654,8 +3654,8 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
 
 
 def check_licence_page_and_signature(failures: list[str]) -> int:
-    """The footer signature of baseline 1.16.0 and the licence page in the owner's form, which departs from baseline
-    1.16.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
+    """The footer signature of baseline 1.17.0 and the licence page in the owner's form, which departs from baseline
+    1.17.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
     page's signature tile carries the lower-case visible text of the reference markup, with its spans and aria-label;
     license/index.html holds the owner's callout sentence, is byte for byte the pinned page (LICENCE_PAGE_SHA256), and
     holds none of LICENCE_ABSENT; the served site/license/index.html must be the pinned page as well. Each of 6 flips,
