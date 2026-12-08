@@ -1,0 +1,21 @@
+Host the 1.0.17 plugin zip on the site (#330)
+
+Hosts cleanlanguage-plugin-1.0.17.zip under site/downloads on
+cleanlanguage.ai. The owner ruled this hosting in decision D-545.
+
+The zip is byte-identical to the v1.0.17 release asset, sha256
+9424c9a9be88ea2a88d5dba9a301ebb91169eed1b41b9fc15562b2a268cf04a7, and
+site/downloads/SHA256SUMS is byte-identical to the release SHA256SUMS.
+
+The release writer, tools/set-release-links.py, was run with
+--plugin-checksum. It wrote the plugin-latest redirect in
+site/_redirects, the header rules in site/_headers and the hosted
+names in site-src/site.json.
+
+The release-link check, the build check and the full local battery
+pass.
+
+Before hosting, the release was validated: every asset was checked
+against SHA256SUMS, and the plugin was installed into a fresh
+Claude Code configuration, where it loads as version 1.0.17, enabled,
+with its skill.
