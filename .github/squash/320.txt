@@ -1,0 +1,212 @@
+Make the wf_shape comment the one statement of the shape check (#320)
+
+tools/test-ci-status.sh checks the shape of the 4 workflows whose jobs
+tools/ci-status.py insists on. That check was stated, in whole or in
+part, in 6 files: the comment above wf_shape, 2 passages of the
+docstring of tools/ci-status.py, and a comment block in each of the 4
+workflows. The copies had drifted: the residual reads "for later
+steps" in 4 of them and "for the steps after them" in the other 2, and
+only 2 copies said that the CI status tests job runs the pull
+request's own copy of the suite.
+
+The comment above wf_shape is now the one statement of the check:
+
+- It gains the facts that other copies held and it lacked: in CI the
+  check runs only in the CI status tests job; that job runs the pull
+  request's own copy of the suite, so a pull request that weakens the
+  check weakens it for itself; ci-status.py reads a skipped required
+  Actions job as a failure because a workflow that passes the check
+  holds nothing that could skip the job; and the job's name: line
+  holds the display name written plain. It states that this line is
+  the only line of the workflow that starts with 4 spaces, name: and
+  a space, and that nothing follows the name on it. It states the 2
+  step keys apart: a step that an if: skips does not run, and a step
+  that continue-on-error: lets fail can run its check and fail while
+  the job still succeeds when its other steps succeed. It states what
+  the triggers of the CI status tests job ask GitHub for, and that
+  they do not guarantee a run, as ci-status-test.yml does.
+- Each of the 4 workflows replaces its restatement with 1 comment
+  line, the value of WF_POINTER in the suite. ci-status-test.yml keeps
+  its own trigger fact: with no paths filter, the triggers ask GitHub
+  for a run on each pull request event of the default activity types
+  (opened, synchronize and reopened) and on each push to main. They do
+  not guarantee a run: for example, GitHub starts no run for a head
+  commit whose message carries a skip marker, and no new run for a
+  pull request whose merge with main has conflicts.
+  tools/ci-status.sh insists on the job. The other 3 workflows keep
+  their own facts, and their trigger comments now say what the
+  triggers ask GitHub for, and that they do not guarantee a run, where
+  agent-plugin-manifest.yml and skill-discovery.yml said that the gate
+  reports on every pull request and push, and plugin-validate.yml said
+  that the push trigger runs on every push to main.
+- plugin-distribution.yml, whose check is not one that ci-status.py
+  insists on, said that the check reports on every pull request and on
+  every push to main. Its trigger comment now says the same as those 3,
+  in their words, so none of the 5 workflows that this change edits
+  still describes the runs as unconditional.
+- The docstring of tools/ci-status.py drops both of its passages on
+  the check, including where the check runs in CI and that the job
+  runs the pull request's own copy of the suite, and holds the line
+  PY_POINTER instead, which names the suite and wf_shape on 1 line,
+  as WF_POINTER does. It keeps its own facts: it insists on the CI
+  status tests job, the job that runs the check, and another workflow
+  can name a job in a form that the check does not read. It no longer
+  describes the runs of the 5 checks as unconditional, and nor does the
+  comment above _actions_job, which said that the repository runs them
+  on every pull request and every push to main. Its sentence on --repo
+  now names a repository that has no build from the pinned Cloudflare
+  app, or whose triggers do not ask GitHub for a run of all 4 GitHub
+  Actions jobs on each pull request and each push to main, such as one
+  that filters a check by paths, so it keeps the case that "does not run
+  all 5 unconditionally" covered on main. Only that docstring
+  and that comment of tools/ci-status.py change, and the message that
+  the tool prints for a missing check stays as it is.
+
+The plan for this change kept, in that docstring, the fact that the
+job runs the pull request's own copy of the suite. That fact is
+stated in the wf_shape comment alone, since the restatement check
+reads every line of tools/ci-status.py and own copy is a phrase of
+RESTATED; the comment of the pointer check records this.
+
+The suite gains a pointer check. It passes only when the comment lines
+that run straight into the line wf_shape() { hold the line
+SHAPE_ANCHOR exactly once and, in any letter case, a line with each of
+the 9 phrases of RESTATED, such as allow-list or own copy, and no
+other line of the suite is SHAPE_ANCHOR; when the check reads 1
+distinct workflow for each job of the shape loop and each of them
+holds the line WF_POINTER exactly once; when ci-status.py holds the
+line PY_POINTER exactly once, in its module docstring as Python reads
+it with ast.get_docstring, so that a docstring in triple single quotes
+counts as one in triple double quotes does; and when no YAML comment
+of those 4 workflows, and no line of ci-status.py, holds a phrase of
+RESTATED, in any letter case.
+
+In a workflow the check reads only YAML comments, as the new
+comment_lines finds them: it reads the workflow as YAML in the block
+style that the workflows use, in Python with the standard library
+only. A # inside a quoted value, such as a quoted step name, and a
+shell comment in a run: | block are value text and are not read; a
+comment after a value, a block scalar indicator, a flow list or the
+end of a block scalar is read. A line ends at LF, CRLF or CR, as in
+YAML, so a carriage return at the end of run: | does not hide the
+block scalar indicator. A quoted value or a flow collection
+that does not close on its line gives no count and fails. The phrase
+docker:// takes the place of docker, so a comment that names Docker
+without docker:// passes. A file that cannot be read fails, even when
+grep prints a count beside its error, and so does a check that names
+no file. A pointer that names another file or another function fails.
+block_of fails, printing nothing, when no comment line stands
+straight above the first wf_shape() {.
+
+The live checks are the 9 rows of 1 table, POINTER_CHECKS: for each
+call, its function, the line it reads, its kind of reading and its
+files, the suite, the gate or the workflows. pointer_checks runs the
+rows once on the live files, and the cases run the same rows on
+fixture files: 1 with no fault, which every row passes, and 1 for
+each row with a fault that only that row reads, which only that row
+fails. So a row whose function, line, kind or files change, or that
+is dropped or moved, fails a case. A malformed row and an empty table
+fail. pointer_checks counts each row that it runs on the suite itself
+in live_rows, and live_check, the last check of the suite, fails
+unless that count equals the rows of POINTER_CHECKS, so the line that
+runs pointer_checks on the live files, removed, turned into a comment,
+run twice or run on another suite, fails the suite.
+
+160 cases cover the check, among them the workflow of the CI status
+tests job with a step added whose quoted name holds a # and a phrase
+and whose run: | block holds a shell comment with a phrase, which
+passes wf_shape, the pointer check and the restatement check, and a
+phrase of the statement in a comment after a uses: value, which
+fails.
+tools/test-shell-launch-isolation.py gains 1 exception, for the line
+that sets the path of ci-status.py. The pointer check reads that file
+with grep as text, and the python3 -I program of block_of reads its
+module docstring with ast.parse, which parses the file and does not
+run it, so no .py token on the line is a launch.
+
+Residual: the check reads how many times a workflow holds WF_POINTER,
+not where, so the line can stand anywhere in the workflow. A
+restatement in other words, in a workflow key or value outside a
+comment, or in a file that holds no pointer, is not caught, and a
+sentence of the statement can be removed while each phrase of
+RESTATED stays on a line of it. A quoted value or a flow collection
+that spans lines fails the restatement check, a safe failure, as
+wf_shape refuses such a line too. The line that runs live_check can
+be removed, but that stops no pointer check unless the line that runs
+pointer_checks on the live files goes too.
+.github/workflows/pr-text.yml still names 4 features of its own
+workflow that the check refuses. Comments outside the 5 workflows
+that this change edits still say that a gate runs or reports on every
+pull request, among them those of manifest-icon.yml,
+orchestration-registry.yml, portable-text-sync.yml,
+release-dry-run.yml, site-hardening.yml and sitemap.yml, the
+docstrings of 6 files under tools/ and a comment in
+tools/release-dry-run.sh.
+
+wf_shape and the code of tools/ci-status.py do not change. No step,
+run line or digest changes, so SCRIPT_SHA256 in
+tools/test-run-all-checks.py keeps its value.
+
+Checks, each run on a copy of the tree. With the whole change, bash
+tools/test-ci-status.sh exits 0, prints 1374 ok lines, and ends with:
+
+    all ci-status github-actions fail-safe tests pass
+
+With the line that runs pointer_checks on the live files removed and
+the pointer line removed from plugin-validate.yml, the suite exited 0
+on the revision before this one; it now exits 1, as live_check fails.
+It also exits 1 when comment_lines keeps a carriage return on its
+line again, which fails the 2 cases for a run: | block with CRLF line
+ends.
+
+The suite exits 1 when the restatement check reads a workflow with a
+grep pattern in place of comment_lines, counting a line where a phrase
+follows a # that starts the line or follows white space, which fails
+24 cases, among them each valid form that comment_lines does not read,
+the 2 cases for a run: | block with CRLF line ends and the CI status
+tests workflow with a quoted step name and a shell comment;
+when it reads every line of a workflow; when it reads nothing in a
+workflow; when docker:// gives way to docker, which fails the case
+for a comment that names Docker; and when block_of succeeds on an
+empty statement block. It exits 1 for each of 11 edits of 1 word of
+a row of POINTER_CHECKS, at least 1 for each of the 9 rows, among
+them a changed file, kind, line and function; when a row is dropped;
+when 2 rows swap places; when the workflows resolve to the first one
+alone; and when the live call reads only the first workflow or
+another gate. It exits
+0 when plugin-validate.yml gains a step that uses a pinned
+docker/setup-qemu-action, a step whose quoted name holds a # and
+whose run: | block holds a shell comment with a phrase, or a comment
+that names Docker; and 1 when a comment in plugin-validate.yml or in
+skill-discovery.yml restates the check, or a docstring line of
+ci-status.py holds a phrase.
+
+An earlier revision, whose restatement check read every line of a
+workflow, was also checked as follows, and these runs were not
+repeated. The baseline is main as it stood when this change was
+written, the base that its description names; its versions of the
+changed files were rebuilt by reverse-applying the change. On main,
+bash tools/test-ci-status.sh exited 0 with 1198 ok lines. The new
+suite with the tools/ci-status.py of main exited 1
+with 3 failures: ci-status.py does not hold PY_POINTER, nor does its
+docstring, and 7 of its lines hold a phrase of RESTATED. With the 4
+workflows of main it exited 1 with 8 failures: no workflow holds
+WF_POINTER, and each holds lines with a phrase of RESTATED. The suite
+exited 1 on each of 20 mutants of the new check, among them a pointer
+check that reads only the first workflow, a wf_shape comment cut to
+its anchor line, a renamed wf_shape, an anchor moved off the wf_shape
+comment, PY_POINTER moved out of the docstring, a docstring block
+read line by line between triple double quotes, and a placed_check
+that matches part of a line. It exited 0 with the docstring of
+ci-status.py in triple single quotes. A sentence removed from the
+wf_shape comment still passes while each phrase of RESTATED stays on
+a line of it: that comment is where the statement is meant to change.
+
+Each of these also exits 0 on the changed tree:
+tools/test-shell-launch-isolation.py,
+tools/test-workflow-launch-isolation.py, tools/test-action-pins.py,
+tools/test-run-all-checks.py and tools/test-check-pr-text.py. On an
+earlier revision, the version of tools/test-shell-launch-isolation.py
+on main reported the new pointer_gate line as 1 finding.
+tools/check-pr-text.py reports no defect in this message or in the
+description.

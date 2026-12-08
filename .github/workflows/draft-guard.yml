@@ -13,6 +13,8 @@ name: Draft guard
 # default activities, so retargeting a pull request onto main runs the guard.
 # It also runs on every push to main, as the other checks tools/ci-status.sh
 # insists on do, so a reading of main's head can turn green.
+#
+# tools/test-ci-status.sh checks the shape of this workflow, as its wf_shape comment states.
 
 on:
   pull_request:
