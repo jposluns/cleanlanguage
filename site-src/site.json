@@ -31,7 +31,9 @@
     "downloads/cleanlanguage-instructions-11k.md",
     "downloads/cleanlanguage-instructions-8k.md",
     "images/cleanlanguage-card.png",
-    "favicon.ico"
+    "favicon.ico",
+    "downloads/cleanlanguage-plugin-1.0.17.zip",
+    "downloads/SHA256SUMS"
   ],
   "nav": ["standard", "examples", "patterns", "install", "instructions"],
   "about_paths": ["disclosure/", "license/"],
