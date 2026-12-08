@@ -2704,6 +2704,22 @@ class Panel(unittest.TestCase):
                 with self.subTest(paragraph=name, change=change):
                     self.assert_each_changed(replaced(text, paragraph, edited), [name])
 
+    def test_two_pinned_panel_paragraphs_changed_at_once_fail_in_table_order(self):
+        """A text with the first and the last pinned paragraph each changed gives exactly the 2
+        report lines that they have changed, in the order of PANEL_PARAGRAPHS, and then the
+        whole-file line, so a loop over the paragraphs in another order, or one that stops after
+        its first finding, fails."""
+        text = panel_text()
+        check = check_module()
+        blocks = check.paragraphs(check.LINE_END.split(text))
+        names = [PANEL_PARAGRAPHS[0][0], PANEL_PARAGRAPHS[-1][0]]
+        edited = text
+        for name, opening, _ in PANEL_PARAGRAPHS:
+            if name in names:
+                [paragraph] = [block[2] for block in blocks if check.starts_with(block[2], opening)]
+                edited = replaced(edited, paragraph, paragraph + " x")
+        self.assert_each_changed(edited, names)
+
     def test_each_pinned_panel_paragraph_not_found_once_fails(self):
         text = panel_text()
         check = check_module()
