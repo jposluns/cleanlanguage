@@ -78,6 +78,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GENERATOR = REPO_ROOT / "tools" / "build-site.py"
+# The vendored HTML5 parser of this tree, which a case that calls validate() directly passes as the root's.
+VENDOR = REPO_ROOT / "tools" / "vendor"
 INPUTS = [
     "site-src",
     "cleanlanguage/skills/cleanlanguage/SKILL.md",
@@ -95,6 +97,8 @@ INPUTS = [
     ".baseline/pin.toml",
     "tools/sitemap-config.json",
     "tools/check-install-page.py",
+    # The vendored HTML5 parser the build reads draft, preview and noindex pages with, from the root it builds.
+    "tools/vendor",
 ]
 
 
@@ -1920,7 +1924,7 @@ def check_scheme_validation(failures: list[str]) -> int:
     ]
     for name, page_html, passes in cases:
         try:
-            generator.validate(page_html, page, config, "/")
+            generator.validate(page_html, page, config, "/", VENDOR)
             passed = True
         except generator.BuildError:
             passed = False
@@ -1949,7 +1953,7 @@ def check_scheme_validation(failures: list[str]) -> int:
           placed) for name in ADDED_INERT]
     for name, page_html, (generator_says, helper_says) in ruled:
         try:
-            generator.validate(page_html, page, config, "/")
+            generator.validate(page_html, page, config, "/", VENDOR)
             refusal = ""
         except generator.BuildError as error:
             refusal = str(error)
@@ -1989,7 +1993,7 @@ def check_inert_validation(failures: list[str]) -> int:
         if old is not None and old not in texts[page_id]:
             failures.append(f"inert validation '{name}': {old!r} is not in {files[page_id]}")
         try:
-            generator.validate(page_html, pages[page_id], config, "/")
+            generator.validate(page_html, pages[page_id], config, "/", VENDOR)
             passed = True
         except generator.BuildError:
             passed = False
@@ -2048,7 +2052,7 @@ def check_inner_about_rows(failures: list[str]) -> int:
         passes = rule is None
         page_html = text.replace(h1, h1 + row, 1)
         try:
-            generator.validate(page_html, page, config, "/")
+            generator.validate(page_html, page, config, "/", VENDOR)
             refusal = ""
         except generator.BuildError as error:
             refusal = str(error)
@@ -2315,7 +2319,7 @@ def check_about_block(failures: list[str]) -> int:
                 failures.append(f"About block '{name}': {old[:60]!r} is not once in site/index.html")
             page_html = page_html.replace(old, new, 1)
         try:
-            generator.validate(page_html, page, config, "/")
+            generator.validate(page_html, page, config, "/", VENDOR)
             refusal = ""
         except generator.BuildError as error:
             refusal = str(error)
@@ -2436,7 +2440,7 @@ def check_about_spacing(failures: list[str]) -> int:
             failures.append(f"About spacing '{name}': the row is not once in site/index.html, or the fault is a no-op")
         page_html = text.replace(row, new, 1)
         try:
-            generator.validate(page_html, page, config, "/")
+            generator.validate(page_html, page, config, "/", VENDOR)
             refusal = ""
         except generator.BuildError as error:
             refusal = str(error)
@@ -2690,7 +2694,7 @@ def check_page_rules(failures: list[str]) -> int:
     for name, page_id, base, snippet, rule in cases:
         h1 = re.search(r"<h1>[^<]*</h1>", texts[page_id]).group(0)
         try:
-            generator.validate(texts[page_id].replace(h1, h1 + snippet, 1), pages[page_id], config, base)
+            generator.validate(texts[page_id].replace(h1, h1 + snippet, 1), pages[page_id], config, base, VENDOR)
             refusal = ""
         except generator.BuildError as error:
             refusal = str(error)
@@ -3854,8 +3858,7 @@ def check_absent_input_folders(failures: list[str]) -> int:
         shutil.rmtree(root / ".baseline")
         result = run(root, "--check")
         ran += 1
-        path = root.resolve() / ".baseline" / "pin.toml"
-        expected = f"build-site: .baseline/pin.toml could not be read: [Errno 2] No such file or directory: '{path}'\n"
+        expected = "build-site: .baseline/pin.toml could not be read: FileNotFoundError (No such file or directory)\n"
         if result.returncode != 3 or result.stderr != expected:
             failures.append(f"absent input folder: --check exit {result.returncode}, expected 3 with {expected!r}; "
                             f"stderr {result.stderr!r}")
@@ -3864,8 +3867,7 @@ def check_absent_input_folders(failures: list[str]) -> int:
         root.write_text("not a folder\n", encoding="utf-8")
         result = run(root, "--check")
         ran += 1
-        path = root.resolve() / "site-src" / "site.json"
-        expected = f"build-site: site-src/site.json could not be read: [Errno 20] Not a directory: '{path}'\n"
+        expected = "build-site: site-src/site.json could not be read: NotADirectoryError (Not a directory)\n"
         if result.returncode != 3 or result.stderr != expected:
             failures.append(f"root that is a file: --check exit {result.returncode}, expected 3 with {expected!r}; "
                             f"stderr {result.stderr!r}")
@@ -3893,8 +3895,7 @@ def check_unsearchable_input_folder(failures: list[str]) -> int:
             result = run(root, "--check")
         finally:
             parent.chmod(0o755)
-        path = root.resolve() / "cleanlanguage" / "skills"
-        expected = f"build-site: cleanlanguage/skills could not be read: [Errno 13] Permission denied: '{path}'\n"
+        expected = "build-site: cleanlanguage/skills could not be read: PermissionError (Permission denied)\n"
         if result.returncode != 3 or result.stderr != expected:
             failures.append(f"unsearchable input folder: --check exit {result.returncode}, expected 3 with "
                             f"{expected!r}; stderr {result.stderr!r}")
@@ -4596,7 +4597,7 @@ def check_preview_rows(failures: list[str]) -> int:
                  "a canonical link on a preview page"),
                 ("a JSON-LD block", '<script type="application/ld+json">{}</script>', "a JSON-LD block on a preview page")):
             try:
-                module.validate(home.replace("<head>", "<head>" + tag, 1), page, config, "/")
+                module.validate(home.replace("<head>", "<head>" + tag, 1), page, config, "/", VENDOR)
                 message = None
             except module.BuildError as error:
                 message = str(error)
@@ -4755,6 +4756,8 @@ def guard_root(scratch: Path, source: str = SOURCE_TREES[0]) -> Path:
     (root / "site-src").mkdir(parents=True)
     shutil.copyfile(REPO_ROOT / "site-src/site.json", root / "site-src/site.json")
     shutil.copytree(REPO_ROOT / "site", root / "site", symlinks=True)
+    # The guard takes the vendored HTML5 parser from the root it checks.
+    shutil.copytree(REPO_ROOT / "tools/vendor", root / "tools/vendor", symlinks=True)
     if source == SOURCE_TREES[1]:
         model_draft_tree(root)
     main_state(root)
@@ -4838,7 +4841,7 @@ GUARD_REFUSALS = (
     # A page site.json marks noindex is read by the same parser check as a draft page.
     ("a crawler meta on the noindex page",
      lambda root: edit(root, "site/404.html", "<head>", '<head><meta name="googlebot" content="index">'),
-     "site/404.html, marked noindex: a draft, preview or noindex page must hold exactly 1 active robots meta"),
+     "site/404.html, marked noindex: a draft, preview or noindex page may carry only metas named"),
     ("an HTML5 parse error on the noindex page",
      lambda root: edit(root, "site/404.html", "</h1>", "</h1><!-- a -- b -->"),
      "site/404.html, marked noindex: a draft, preview or noindex page has HTML5 parse errors"),
@@ -4947,6 +4950,36 @@ GUARD_REFUSALS = (
     ("a robots meta after a keygen and an empty end tag in svg",
      lambda root: guard_body(root, '<keygen><p><svg></></svg><title></style><meta name=robots content=noindex>'),
      "HTML5 parse errors"),
+    # A meta of a name outside ROBOTS_META_NAME whose content keeps the page out of search indexes.
+    *((f"a {name} meta of {content}", lambda root, name=name, content=content: guard_home(
+        root, f'<meta name="{name}" content="{content}">'), "carries a robots meta")
+      for name, content in (("google-extended", "noindex"), ("bingpreview", "noindex"), ("anything", "none"),
+                            ("apis-google", "nofollow"))),
+    # An obsolete command element, which html5lib 1.1 keeps in the head and a browser does not.
+    ("a command element before a robots meta",
+     lambda root: guard_home(root, '<command><meta name="robots" content="noindex">'), "obsolete-command-element"),
+    # A page under site/assets/baseline is read too.
+    ("a robots meta on a page under site/assets/baseline",
+     lambda root: (root / "site/assets/baseline/preview.html").write_text(
+         '<!doctype html><html><head><meta name="robots" content="noindex, nofollow"><title>x</title></head>'
+         '<body></body></html>', encoding="utf-8"),
+     "site/assets/baseline/preview.html carries a robots meta"),
+    # A site.json whose pages cannot be read, refused in 1 line with no stack trace.
+    *((f"site.json pages {label}", lambda root, pages=pages: set_config(root, pages=pages),
+       'site-src/site.json "pages" is not a list of objects each with a string "path"')
+      for label, pages in (("as a string", "x"), ("holding a page with no path", [{"id": "x"}]),
+                           ("holding a path that is not a string", [{"path": 5}]), ("holding a string", ["x"]))),
+    # A name that is robots or a crawler only once a zero-width character is dropped or its letters are folded beyond
+    # ASCII (robots_name's loose reading), each of index, follow.
+    *((f"a meta named {name!r}", lambda root, name=name: guard_home(
+        root, f'<meta name="{name}" content="index, follow">'), "carries a robots meta")
+      for name in ("⁠robots", "﻿robots", "᠎robots", "‌robots", "‍robots", "robotſ",
+                   "Kbot")),
+    # The vendored parser's pin is checked even when no page is read.
+    ("a changed vendor manifest and no page",
+     lambda root: ([path.unlink() for path in (root / "site").rglob("*.html")],
+                   (root / "tools/vendor/SHA256SUMS").write_text("x\n", encoding="ascii")),
+     "the vendored HTML5 parser cannot be trusted"),
 )
 
 # Changes the main guard must let through: each leaves the copy as main may carry it.
@@ -4975,11 +5008,15 @@ GUARD_PASSES = (
 
 
 def vendor_copy(scratch: Path) -> Path:
-    """A copy of tools/build-site.py and tools/vendor under ``scratch``/tools, for changes to the vendored parser."""
+    """A copy of tools/build-site.py and tools/vendor under ``scratch``/tools, for changes to the vendored parser.
+    The generator takes the vendored parser from the root it builds or checks, so a case that changes the copy's
+    vendor folder runs the copy with ``scratch`` as that root (vendor_copy(guard_root(...)) or --root ``scratch``);
+    a vendor folder already there, as guard_root makes it, is kept."""
     tools = scratch / "tools"
-    tools.mkdir(parents=True)
+    tools.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(GENERATOR, tools / "build-site.py")
-    shutil.copytree(REPO_ROOT / "tools/vendor", tools / "vendor", symlinks=True)
+    if not (tools / "vendor").exists():
+        shutil.copytree(REPO_ROOT / "tools/vendor", tools / "vendor", symlinks=True)
     return tools
 
 
@@ -5096,9 +5133,9 @@ def check_vendor(failures: list[str]) -> int:
                   if path.relative_to(REPO_ROOT / "site").as_posix() not in noindex)
     for name, change, phrase in VENDOR_REFUSALS:
         with tempfile.TemporaryDirectory() as scratch:
-            tools = vendor_copy(Path(scratch) / "copy")
-            change(tools / "vendor")
             root = guard_root(Path(scratch))
+            tools = vendor_copy(root)
+            change(tools / "vendor")
             result = subprocess.run([sys.executable, "-I", str(tools / "build-site.py"), "--root", str(root),
                                      "--main-guard"], capture_output=True, text=True)
             refused = [page for page in read
@@ -5150,14 +5187,14 @@ def check_parser_child(failures: list[str]) -> int:
     for package in VENDOR_PACKAGES_TESTED:
         cases += 1
         with tempfile.TemporaryDirectory() as scratch:
-            tools = vendor_copy(Path(scratch) / "copy")
+            root = guard_root(Path(scratch))
+            tools = vendor_copy(root)
             vendor_relist(tools / "vendor", package if package != "six" else "six.py", None)
             marker = Path(scratch) / "stand-in-ran"
             elsewhere = Path(scratch) / "elsewhere"
             elsewhere.mkdir()
             for folder in (tools, elsewhere):
                 (folder / f"{package}.py").write_text(f"open({str(marker)!r}, 'w').close()\n", encoding="utf-8")
-            root = guard_root(Path(scratch))
             env = {key: value for key, value in os.environ.items() if not key.startswith("PYTHON")}
             env["PYTHONPATH"] = str(elsewhere)
             result = subprocess.run([sys.executable, str(tools / "build-site.py"), "--root", str(root),
@@ -5179,11 +5216,11 @@ def check_parser_child(failures: list[str]) -> int:
             module = load_module(tools / "build-site.py")
             text = change(module, Path(scratch), marker, elsewhere, page)
             try:
-                module.html5_readings(text if text is not None else page)
+                module.html5_readings(text if text is not None else page, tools / "vendor")
                 message = None
             except module.VendorError as error:
                 message = str(error)
-            problems = module.draft_robots_problems(text if text is not None else page)
+            problems = module.draft_robots_problems(text if text is not None else page, tools / "vendor")
             if message is None or phrase not in message or not problems or phrase not in problems[0] \
                     or scratch in message or marker.exists():
                 failures.append(f"parser child, {name}: expected a refusal naming {phrase!r} and no child run, got "
@@ -5195,12 +5232,12 @@ def check_parser_child(failures: list[str]) -> int:
         module = load_module(tools / "build-site.py")
         module.PARSER_CHILD = ("import json, os, sys\nsys.stdout.write(json.dumps({'errors': [str(sys.flags.isolated), "
                                "str(sys.flags.no_site), ','.join(sorted(os.environ))], 'metas': [[], []]}))\n")
-        readings, errors = module.html5_readings(page)
+        readings, errors = module.html5_readings(page, tools / "vendor")
         if errors[:2] != ["1", "1"] or errors[2] not in ("", "LC_CTYPE"):
             failures.append(f"parser child: not run under -I and -S with an empty environment ({errors})")
         # A parse writes no bytecode under the vendored copy.
         cases += 1
-        load_module(tools / "build-site.py").html5_readings(page)
+        load_module(tools / "build-site.py").html5_readings(page, tools / "vendor")
         written = sorted(path.relative_to(tools).as_posix() for path in (tools / "vendor").rglob("*")
                          if path.suffix == ".pyc" or path.name == "__pycache__")
         if written:
@@ -5280,8 +5317,21 @@ CHILD_FAILURES = (
     ("a vendored copy off its pin",
      lambda m, scratch, marker, elsewhere, page: (
          child_program(m, f"open({str(marker)!r}, 'w').close()\n"),
-         (m.VENDOR / "html5lib/html5parser.py").write_bytes(b"# changed\n"))[0],
+         (scratch / "copy/tools/vendor/html5lib/html5parser.py").write_bytes(b"# changed\n"))[0],
      "tools/vendor/html5lib/html5parser.py does not match its SHA256"),
+    # A child that writes its readings but also writes to stderr, and readings that json.loads would accept although
+    # they name a member twice or hold a lone surrogate.
+    ("a child writing to stderr",
+     lambda m, scratch, marker, elsewhere, page: child_program(
+         m, "import sys\nsys.stderr.write('x')\nsys.stdout.write('{\"errors\": [], \"metas\": [[], []]}')\n"),
+     "the HTML5 parser child wrote to stderr"),
+    *((f"a child writing {label}", lambda m, scratch, marker, elsewhere, page, output=output: child_output(m, output),
+       "the HTML5 parser child wrote output that is not its readings")
+      for label, output in (
+          ("a member named twice", b'{"errors": ["unexpected-end-tag"], "errors": [], "metas": [[], []]}'),
+          ("a lone surrogate", b'{"errors": ["\\ud800"], "metas": [[], []]}'),
+          ("a meta name that is not a string", b'{"errors": [], "metas": [[[1, "noindex", true]], []]}'),
+          ("3 readings", b'{"errors": [], "metas": [[], [], []]}'))),
 )
 
 # Draft and preview pages that the html.parser scan (PageScan) passes and only the vendored HTML5 parser refuses, each
@@ -5315,12 +5365,20 @@ DRAFT_PARSER_REFUSALS = (
           ("a robots name with an em space", '<meta name="robots " content="noindex, nofollow">'),
           ("a robots content with Unicode blanks", '<meta name="ROBOTS" content=" noindex, nofollow">'),
           ("a robots content with a no-break space", '<meta name="robots" content="noindex, nofollow">'))),
-    # A crawler meta beside the robots meta, which the html.parser scan does not read as a robots meta.
-    *((f"a {name} meta of index, follow",
+    # A crawler meta beside the robots meta, which the html.parser scan does not read as a robots meta, refused as a
+    # name outside the closed allowlist DRAFT_META_NAMES, known crawler or not; and a name that is robots only once a
+    # zero-width character is dropped, which the same allowlist refuses.
+    *((f"a {name!r} meta of index, follow",
        lambda home, name=name: home.replace(ROBOTS_META, ROBOTS_META + f'<meta name="{name}" content="index, follow">',
-                                            1), "exactly 1 active robots meta")
+                                            1), "may carry only metas named")
       for name in ("oai-searchbot", "claude-searchbot", "google-cloudvertexbot", "googleother", "mediapartners-google",
-                   "yeti", "archive.org_bot", "examplecrawler", "examplebot")),
+                   "yeti", "archive.org_bot", "examplecrawler", "examplebot", "google-extended", "apis-google",
+                   "bingpreview", "chatgpt-user", "qwantify", "anything", "​robots", "robots⁠",
+                   "᠎robots", "ROBOTS﻿")),
+    # An obsolete command element before the robots meta: html5lib 1.1 keeps it in the head, a browser ends the head
+    # there and reads the robots meta in the body.
+    ("a command element before the robots meta", lambda home: home.replace(ROBOTS_META, "<command>" + ROBOTS_META, 1),
+     "obsolete-command-element"),
     # The html.parser scan's own preview refusal, which a page with no robots meta reaches.
     ("no robots meta", lambda home: home.replace(ROBOTS_META, "", 1),
      "a preview page must carry exactly 1 robots meta"),
@@ -5376,9 +5434,10 @@ def check_draft_parser_rows(failures: list[str]) -> int:
         if home.count(ROBOTS_META) != 1:
             failures.append("draft parser rows: the built preview home page does not hold the robots meta once")
             return 1
+        vendor = root / "tools/vendor"
         for name, change, phrase in (("as built", lambda text: text, None), *DRAFT_PARSER_REFUSALS):
             try:
-                module.validate(change(home), page, config, "/")
+                module.validate(change(home), page, config, "/", vendor)
                 message = None
             except module.BuildError as error:
                 message = str(error)
@@ -5402,7 +5461,7 @@ def check_draft_parser_rows(failures: list[str]) -> int:
                 failures.append(f"draft parser rows: a robots meta inside {wrapper} in the head is not read as "
                                 f"{'active' if wrapper is None else 'inactive'} ({reader['metas'](tree)})")
         for name, change, phrase in DRAFT_ONLY_REFUSALS:
-            problems = module.draft_robots_problems(change(home))
+            problems = module.draft_robots_problems(change(home), vendor)
             if not any(phrase in problem for problem in problems):
                 failures.append(f"draft parser rows, {name}: draft_robots_problems does not refuse naming {phrase!r} "
                                 f"({problems})")
@@ -5415,26 +5474,47 @@ def check_draft_parser_rows(failures: list[str]) -> int:
                 ("a noindex page", hide_robots((out / notfound["path"]).read_text(encoding="utf-8"),
                                                '<meta name="ROBOTS" content="index, follow">'), notfound, "/")):
             try:
-                module.validate(text, entry, off, base)
+                module.validate(text, entry, off, base, vendor)
                 message = None
             except module.BuildError as error:
                 message = str(error)
             if message is None or "exactly 1 active robots meta" not in message:
                 failures.append(f"draft parser rows, {label}: the parser check does not refuse a hidden robots meta "
                                 f"({(message or 'none')[:300]})")
+        # The html.parser scan's own refusals (PageScan) on a draft page, a noindex page and a robots meta inside an
+        # element of INERT_TAGS, each named by its own phrase, which draft_robots_problems() does not print.
+        for label, text, entry, config_used, base, phrase in (
+                ("a draft page with no robots meta", home.replace(ROBOTS_META, "", 1), page, off, "/draft/",
+                 "a draft page must carry exactly 1 robots meta"),
+                ("a noindex page with no robots meta",
+                 (out / notfound["path"]).read_text(encoding="utf-8").replace(ROBOTS_META, "", 1), notfound, off, "/",
+                 "a noindex page must carry exactly 1 robots meta"),
+                ("a robots meta inside a noscript in the body",
+                 home.replace("</h1>", "</h1><noscript>" + ROBOTS_META + "</noscript>", 1), page, config, "/",
+                 "a robots meta inside an element of INERT_TAGS")):
+            try:
+                module.validate(text, entry, config_used, base, vendor)
+                message = None
+            except module.BuildError as error:
+                message = str(error)
+            if message is None or phrase not in message:
+                failures.append(f"draft parser rows, {label}: expected a refusal naming {phrase!r}, got "
+                                f"{(message or 'none')[:300]}")
         tools = vendor_copy(Path(scratch) / "copy")
         shutil.copyfile(REPO_ROOT / "tools/check-install-page.py", tools / "check-install-page.py")
         vendor_relist(tools / "vendor", "html5lib/html5parser.py", b"# changed\n", repin=None)
         copy = load_module(tools / "build-site.py")
-        try:
-            copy.validate(home, page, config, "/")
-            message = None
-        except copy.BuildError as error:
-            message = str(error)
-        if message is None or "the vendored HTML5 parser cannot read the page" not in message:
-            failures.append(f"draft parser rows: a vendored copy that cannot be trusted does not refuse a preview page "
-                            f"({(message or 'none')[:300]})")
-    return len(DRAFT_PARSER_REFUSALS) + len(DRAFT_ONLY_REFUSALS) + 8
+        for label, folder in (("a vendored copy that cannot be trusted", tools / "vendor"),
+                              ("no vendor folder", None)):
+            try:
+                copy.validate(home, page, config, "/", folder)
+                message = None
+            except copy.BuildError as error:
+                message = str(error)
+            if message is None or "the vendored HTML5 parser cannot read the page" not in message:
+                failures.append(f"draft parser rows: {label} does not refuse a preview page "
+                                f"({(message or 'none')[:300]})")
+    return len(DRAFT_PARSER_REFUSALS) + len(DRAFT_ONLY_REFUSALS) + 12
 
 
 def check_draft_model(failures: list[str]) -> int:
@@ -5445,6 +5525,8 @@ def check_draft_model(failures: list[str]) -> int:
         (root / "site-src").mkdir(parents=True)
         shutil.copyfile(REPO_ROOT / "site-src/site.json", root / "site-src/site.json")
         shutil.copytree(REPO_ROOT / "site", root / "site", symlinks=True)
+        # The guard takes the vendored HTML5 parser from the root it checks.
+        shutil.copytree(REPO_ROOT / "tools/vendor", root / "tools/vendor", symlinks=True)
         model_draft_tree(root)
         result = run(root, "--main-guard")
         for phrase in ('sets "preview": true', "site/draft/ exists", "sets X-Robots-Tag", "carries a robots meta"):
@@ -5512,7 +5594,27 @@ def check_main_guard(failures: list[str]) -> int:
         result = run(root, "--main-guard")
         if result.returncode != 3:
             failures.append(f"main guard, no site/_headers: exit {result.returncode}, expected 3 ({result.stderr.strip()[:200]})")
-    return ran + 2
+    # An entry under site/ the guard cannot read safely stops it with exit 3 and a line naming the repository path
+    # alone, never the absolute path of the root.
+    for label, change, phrase in (
+            ("a symbolic link page", lambda root: (root / "site/linked.html").symlink_to("index.html"),
+             "build-site: site/linked.html is not a regular file"),
+            *((("an unreadable folder", lambda root: ((root / "site/locked").mkdir(), (root / "site/locked").chmod(0)),
+                "build-site: site/locked could not be listed (PermissionError)"),) if UNREADABLE_CASES else ())):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = guard_root(Path(scratch))
+            change(root)
+            try:
+                result = run(root, "--main-guard")
+            finally:
+                for folder, folders, _ in os.walk(root / "site"):
+                    for child in folders:
+                        os.chmod(Path(folder) / child, 0o755)
+            output = result.stdout + result.stderr
+            if result.returncode != 3 or phrase not in result.stderr or scratch in output or "Traceback" in output:
+                failures.append(f"main guard, {label}: exit {result.returncode}, expected 3 printing {phrase!r} with no "
+                                f"absolute path ({output.strip()[:300]})")
+    return ran + 4
 
 
 def check_guard_workflow(failures: list[str]) -> int:
