@@ -195,12 +195,18 @@ def _load_sibling(name: str, needs: tuple[str, ...]):
 
 
 # The release asset names, from their one definition, loaded by explicit path so sys.path never names the tools folder.
-release_assets = _load_sibling("release_assets", ("SKILL_STEM", "PLUGIN_STEM", "ZIP_SUFFIX", "SUMS_NAME",
-                                                  "LATEST_NAME", "zip_regex"))
+release_assets = _load_sibling("release_assets", ("SKILL_STEM", "PLUGIN_STEM", "ZIP_SUFFIX", "SUM_SUFFIX",
+                                                  "SUMS_NAME", "LATEST_NAME", "zip_regex", "skill_zip", "plugin_zip",
+                                                  "sums_names"))
 SKILL_STEM = release_assets.SKILL_STEM
 PLUGIN_STEM = release_assets.PLUGIN_STEM
 ZIP_SUFFIX = release_assets.ZIP_SUFFIX
+SUM_SUFFIX = release_assets.SUM_SUFFIX
 SUMS_NAME = release_assets.SUMS_NAME
+# SUMS_LINES below reads the skill zip line first: refuse to run if the shared definition (sums_names) orders the
+# sums file otherwise, so the order has one source and a change to it fails here rather than misreading a digest.
+if release_assets.sums_names("0.0.0") != (release_assets.skill_zip("0.0.0"), release_assets.plugin_zip("0.0.0")):
+    die(f"tools/release_assets.py orders {SUMS_NAME} other than the skill zip line first")
 LATEST_NAME = release_assets.LATEST_NAME
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -669,7 +675,7 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
             plugin_checksum: str | None = None) -> dict[Path, str | bytes]:
     base = f"https://github.com/{REPO_SLUG}/releases/download/{tag}"
     zip_url = f"{base}/{SKILL_STEM}-{version}{ZIP_SUFFIX}"
-    sum_url = f"{zip_url}.sha256"
+    sum_url = f"{zip_url}{SUM_SUFFIX}"
 
     # With plugin_checksum the hosted plugin side names this release; without it, the version the committed
     # site/downloads/SHA256SUMS names, or nothing while that file is absent. The committed file is read and
@@ -714,8 +720,10 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
     if headers is not None:
         planned[SITE / "_headers"] = headers
     if plugin_checksum is not None:
-        planned[SITE / "downloads" / SUMS_NAME] = (f"{checksum}  {SKILL_STEM}-{version}{ZIP_SUFFIX}\n"
-                                                   f"{plugin_checksum}  {PLUGIN_STEM}-{version}{ZIP_SUFFIX}\n")
+        # The line order is the shared definition's, sums_names (LC_ALL=C name order).
+        digests = {release_assets.skill_zip(version): checksum, release_assets.plugin_zip(version): plugin_checksum}
+        planned[SITE / "downloads" / SUMS_NAME] = "".join(f"{digests[name]}  {name}\n"
+                                                          for name in release_assets.sums_names(version))
     planned.update(site_pages(release, date, hosted))
     return planned
 

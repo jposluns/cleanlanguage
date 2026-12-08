@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Lint for release asset names spelled outside tools/release_assets.py (TODO 398).
 
-Run from the repository root. Scope: every regular non-symlink file directly in
-tools/ ending .py or .sh, except test-* files and release_assets.py, plus every
-.yml or .yaml file directly in .github/workflows/. The forbidden pattern is
-built from the release_assets constants, so this file spells no asset name.
+The repository is the parent of the folder this file lies in, whatever the
+working directory. Scope: every regular non-symlink file directly in tools/
+ending .py or .sh, except test-* files, release_assets.py and this lint, plus
+every .yml or .yaml file directly in .github/workflows/. A scope folder that is
+a symlink, or that holds no regular file of its set, is refused; so is a scoped
+symlink, and a scoped file that cannot be read. The forbidden pattern is built
+from the release_assets constants, so this file spells no asset name.
 
 Python files are read as values by an AST walk (str constants, bytes constants
 decoded as latin-1, and f-strings joined with one U+0000 per expression field;
@@ -27,6 +30,8 @@ import types
 from pathlib import Path
 
 TOOLS_DIR = Path(__file__).resolve().parent
+ROOT = TOOLS_DIR.parent
+SELF_NAME = Path(__file__).name
 
 
 def die(message: str) -> None:
@@ -103,6 +108,40 @@ def sanitize(line: str) -> str:
     return QUOTE.sub(NUL, line)
 
 
+# f-strings, and t-strings where the interpreter has them, joined the same way.
+JOINED = tuple(getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name))
+
+
+def scope_folder(folder: str) -> tuple[Path | None, str | None]:
+    """The scope folder under ROOT, or a refusal KIND when a path component is a symlink or it is no folder."""
+    path = ROOT
+    for part in folder.split("/"):
+        path = path / part
+        try:
+            info = os.lstat(path)
+        except OSError:
+            return None, "empty-scope"
+        if stat.S_ISLNK(info.st_mode):
+            return None, "symlink"
+        if not stat.S_ISDIR(info.st_mode):
+            return None, "empty-scope"
+    return path, None
+
+
+def read_scoped(path: Path) -> bytes:
+    """The bytes of a regular file, opened without following a symlink; OSError when that cannot be done."""
+    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError(f"{path} is not a regular file")
+        chunks = []
+        while chunk := os.read(descriptor, 1 << 16):
+            chunks.append(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(descriptor)
+
+
 def python_values(tree: ast.AST):
     """Yield (lineno, value) for each string value the walk reads."""
     docstrings = set()
@@ -120,7 +159,7 @@ def python_values(tree: ast.AST):
                 yield node.lineno, node.value
             elif isinstance(node.value, bytes):
                 yield node.lineno, node.value.decode("latin-1")
-        elif isinstance(node, ast.JoinedStr):
+        elif isinstance(node, JOINED):
             parts = []
             for part in node.values:
                 if isinstance(part, ast.Constant) and isinstance(part.value, str):
@@ -144,31 +183,42 @@ def main() -> int:
     read = 0
     sums_seen: set[str] = set()
     for label, folder, suffixes in SCOPES:
+        path, kind = scope_folder(folder)
+        if kind is not None:
+            refusals.add(f"refuse: {kind}: {label}")
+            continue
         try:
-            entries = sorted(os.scandir(folder), key=lambda entry: entry.name)
+            entries = sorted(os.scandir(path), key=lambda entry: entry.name)
         except OSError:
             entries = []
-        candidates = [entry for entry in entries if entry.name.endswith(suffixes)
-                      and not (folder == "tools" and (entry.name.startswith("test-")
-                                                       or entry.name == "release_assets.py"))]
+        named = [entry for entry in entries if entry.name.endswith(suffixes)
+                 and not (folder == "tools" and (entry.name.startswith("test-")
+                                                  or entry.name in ("release_assets.py", SELF_NAME)))]
+        # A symlink in scope is refused; any other entry that is not a regular file (a folder or a FIFO with a
+        # scoped name) is no file of the set. The empty-scope test counts the regular files only.
+        symlinks = [entry for entry in named if entry.is_symlink()]
+        candidates = [entry for entry in named if not entry.is_symlink() and entry.is_file(follow_symlinks=False)]
+        for entry in symlinks:
+            refusals.add(f"refuse: symlink: {folder}/{entry.name}")
         if not candidates:
             refusals.add(f"refuse: empty-scope: {label}")
         for entry in candidates:
             rel = f"{folder}/{entry.name}"
-            if entry.is_symlink():
-                refusals.add(f"refuse: symlink: {rel}")
-                continue
-            if not entry.is_file(follow_symlinks=False):
+            try:
+                raw = read_scoped(Path(entry.path))
+            except OSError:
+                refusals.add(f"refuse: unreadable: {rel}")
                 continue
             try:
-                text = Path(entry.path).read_bytes().decode("utf-8")
+                text = raw.decode("utf-8")
             except UnicodeDecodeError:
                 refusals.add(f"refuse: not-utf8: {rel}")
                 continue
             if rel.endswith(".py"):
                 try:
-                    values = list(python_values(ast.parse(text, filename=rel)))
-                except (SyntaxError, ValueError):
+                    # The bytes, so a coding declaration is honoured as the interpreter honours it.
+                    values = list(python_values(ast.parse(raw, filename=rel)))
+                except (SyntaxError, ValueError, LookupError, UnicodeError):
                     refusals.add(f"refuse: unparsable: {rel}")
                     continue
             else:

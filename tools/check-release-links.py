@@ -291,12 +291,18 @@ def _load_sibling(name: str, needs: tuple[str, ...]):
 
 # The release asset names, from their one definition (TODO 398), loaded by explicit path, never through sys.path.
 release_assets = _load_sibling("release_assets", ("SKILL_STEM", "PLUGIN_STEM", "ZIP_SUFFIX", "SUM_SUFFIX",
-                                                  "SUMS_NAME", "plugin_latest", "plugin_zip", "zip_regex"))
+                                                  "SUMS_NAME", "plugin_latest", "plugin_zip", "zip_regex",
+                                                  "skill_zip", "sums_names"))
 SKILL_STEM = release_assets.SKILL_STEM
 PLUGIN_STEM = release_assets.PLUGIN_STEM
 ZIP_SUFFIX = release_assets.ZIP_SUFFIX
+SUM_SUFFIX = release_assets.SUM_SUFFIX
 SUMS_NAME = release_assets.SUMS_NAME
-SUM_TWIN = r"(?:" + re.escape(release_assets.SUM_SUFFIX) + r")?"
+SUM_TWIN = r"(?:" + re.escape(SUM_SUFFIX) + r")?"
+# SUMS_LINES below reads the skill zip line first: refuse to run if the shared definition (sums_names) orders the
+# sums file otherwise, so the order has one source and a change to it fails here rather than misreading a digest.
+if release_assets.sums_names("0.0.0") != (release_assets.skill_zip("0.0.0"), release_assets.plugin_zip("0.0.0")):
+    die(f"tools/release_assets.py orders {SUMS_NAME} other than the skill zip line first")
 # site/downloads/<SUMS_NAME>, named once for the diagnostics.
 SUMS_LABEL = f"site/downloads/{SUMS_NAME}"
 
@@ -771,7 +777,7 @@ def plugin_link_counts(text: str, expected: str) -> dict[str, int]:
             continue
         if hit.group("sums") is not None:
             counts[SUMS_NAME] += 1
-        elif hit.group("version") == expected and not hit.group(0).endswith(".sha256"):
+        elif hit.group("version") == expected and not hit.group(0).endswith(SUM_SUFFIX):
             counts["plugin zip"] += 1
     return counts
 
@@ -1072,7 +1078,7 @@ def targets_checksum(value: str, paths: set[str]) -> bool:
     except ValueError:
         return False
     path = re.sub(r"/+", "/", path).lower()
-    return path.endswith(".sha256") or path.rstrip("/") in paths
+    return path.endswith(SUM_SUFFIX.lower()) or path.rstrip("/") in paths
 
 
 def download_block(version: str, checksum: str) -> str:
@@ -1144,8 +1150,8 @@ def download_block_problems(text: str, block: str, redirects: str) -> list[str]:
         if (any(HEX64.search(source) for source in (*sources, *part.values))
                 or any(HEX_GROUPS.search(source) for source in sources[1:])):
             problems.append("carries a 64 digit hexadecimal value outside the download block")
-        if ".sha256" in rest.lower() or any(targets_checksum(value, paths) for value in part.values):
-            problems.append("links a .sha256 checksum file outside the download block")
+        if SUM_SUFFIX.lower() in rest.lower() or any(targets_checksum(value, paths) for value in part.values):
+            problems.append(f"links a {SUM_SUFFIX} checksum file outside the download block")
         if any(REJECTING_STEP.search(source) for source in sources):
             problems.append("has a step that tells the reader not to install the file outside the download block")
     return list(dict.fromkeys(problems))

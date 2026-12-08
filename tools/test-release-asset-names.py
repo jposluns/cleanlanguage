@@ -25,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import types
 import unittest
 from pathlib import Path
@@ -187,6 +188,10 @@ T0 = {
     ".github/workflows/ok.yml": "on: push\n",
 }
 SYMLINK = object()
+# g1: a folder; g2: .github a real folder holding a symlink workflows to a folder that holds ok.yml; g3: mode 000.
+FOLDER = object()
+LINKED_WORKFLOWS = object()
+UNREADABLE = object()
 
 
 def hit(line):
@@ -220,8 +225,30 @@ ROWS = {
     "b16": ({"tools/case.sh": 'echo "cleanlanguage ships a zip"\n'}, ok(4)),
     "b17": ({"tools/case.py": 'def f():\n    pass\n    "cleanlanguage.zip"\n'}, hit("tools/case.py:3")),
     "x1": ({"tools/test-case.py": 'X = "cleanlanguage.zip"\n'}, ok(3)),
-    "x2": ({"tools/release_assets.py": 'X = "cleanlanguage.zip"\n'}, ok(3)),
+    # The fixture holds the real module, which the lint loads, so the literal is appended to it.
+    "x2": ({"tools/release_assets.py": MODULE_PATH.read_text(encoding="utf-8") + 'X = "cleanlanguage.zip"\n'}, ok(3)),
     "x3": ({"tools/sub/case.sh": "rm -f dist/cleanlanguage.zip\n"}, ok(3)),
+    # Rows beyond the plan section 5 table (DISCOVERY round 1). x4 and x5 pin the exact test- prefix and the exact
+    # module name of the exclusions; b9p and b9s the case-insensitive flag of the plugin and sums branches; b10a the
+    # docstring skip of an async function.
+    "x4": ({"tools/testcase.py": 'X = "cleanlanguage.zip"\n'}, hit("tools/testcase.py:1")),
+    "x5": ({"tools/release_assets2.py": 'X = "cleanlanguage.zip"\n'}, hit("tools/release_assets2.py:1")),
+    "b9p": ({"tools/case.py": 'X = "CLEANLANGUAGE-PLUGIN"\n'}, hit("tools/case.py:1")),
+    "b9s": ({"tools/case.py": 'X = "sha256sums"\n'}, hit("tools/case.py:1")),
+    "b10a": ({"tools/case.py": 'async def f():\n    """cleanlanguage.zip"""\n'}, ok(4)),
+    # g1 to g5 pin the scope handling: a folder with a scoped name is no file of the set, so the empty-scope test
+    # sees no regular file (g1); a symlinked scope folder is refused (g2); an unreadable file is refused, not a
+    # traceback (g3, skipped as root); a coding declaration is honoured as the interpreter honours it, so a name the
+    # declaration reveals is a hit (g4: under unicode_escape, \x0a ends the comment and starts line 3).
+    "g1": ({".github/workflows/ok.yml": None, ".github/workflows/only.yml": FOLDER},
+           refuse("refuse: empty-scope: .github/workflows/")),
+    "g2": ({".github/workflows/ok.yml": None, ".github": LINKED_WORKFLOWS},
+           refuse("refuse: symlink: .github/workflows/")),
+    "g3": ({"tools/case.sh": UNREADABLE}, refuse("refuse: unreadable: tools/case.sh")),
+    "g4": ({"tools/case.py": '# -*- coding: unicode_escape -*-\nX = 1  # \\x0aY = "cleanlanguage.zip"\n'},
+           hit("tools/case.py:3")),
+    # g5: a t-string is joined as an f-string is (skipped where the interpreter has no t-strings).
+    "g5": ({"tools/case.py": 'X = t"cleanlanguage-{v}.zip"\n'}, hit("tools/case.py:1")),
     "r1": ({"tools/case.sh": "zip_name=\"$(printf 'cleanlanguage-%s.zip' \"$v\")\"\n"}, hit("tools/case.sh:1")),
     "r2": ({".github/workflows/case.yml": "        run: echo \"${{ format('cleanlanguage-{0}.zip', inputs.version) }}\"\n"},
            hit(".github/workflows/case.yml:1")),
@@ -255,10 +282,17 @@ ROWS = {
 
 
 def run_lint(root: Path) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, "-I", str(LINT_PATH)], cwd=root, capture_output=True, check=False)
+    """Run root's own copy of the lint from a working directory outside root: the lint reads the repository it
+    lies in, never the working directory."""
+    with tempfile.TemporaryDirectory() as elsewhere:
+        return subprocess.run([sys.executable, "-I", str(root / "tools" / LINT_PATH.name)], cwd=elsewhere,
+                              capture_output=True, check=False)
 
 
 def build_fixture(root: Path, changes: dict) -> None:
+    (root / "tools").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(LINT_PATH, root / "tools" / LINT_PATH.name)
+    shutil.copyfile(MODULE_PATH, root / "tools" / MODULE_PATH.name)
     for rel, content in {**T0, **changes}.items():
         path = root / rel
         if content is None:
@@ -266,6 +300,18 @@ def build_fixture(root: Path, changes: dict) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         if content is SYMLINK:
             os.symlink("notes.txt", path)
+        elif content is FOLDER:
+            path.mkdir()
+        elif content is LINKED_WORKFLOWS:
+            (root / "elsewhere").mkdir()
+            (root / "elsewhere" / "ok.yml").write_bytes(b"on: push\n")
+            path.mkdir(exist_ok=True)
+            if (path / "workflows").exists():
+                shutil.rmtree(path / "workflows")
+            os.symlink("../elsewhere", path / "workflows")
+        elif content is UNREADABLE:
+            path.write_bytes(b"echo ok\n")
+            path.chmod(0)
         elif isinstance(content, bytes):
             path.write_bytes(content)
         else:
@@ -275,6 +321,10 @@ def build_fixture(root: Path, changes: dict) -> None:
 class LintTableTest(unittest.TestCase):
     def check_row(self, name):
         changes, (kind, value) = ROWS[name]
+        if any(content is UNREADABLE for content in changes.values()) and os.geteuid() == 0:
+            self.skipTest("root reads a mode 000 file, so this row needs a uid other than 0")
+        if name == "g5" and not hasattr(ast, "TemplateStr"):
+            self.skipTest("this interpreter has no t-strings")
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             build_fixture(root, changes)
@@ -319,12 +369,28 @@ def replace_unique_line(path: Path, test, replacement: str) -> int:
     return found[0] + 1
 
 
+def scoped_count(root: Path) -> int:
+    """The plan section 1 scope, counted here on its own: the regular non-symlink files directly in tools/ ending .py
+    or .sh, less test-* files, release_assets.py and the lint itself, plus the .yml and .yaml files directly in
+    .github/workflows/."""
+    count = 0
+    for folder, suffixes in (("tools", (".py", ".sh")), (".github/workflows", (".yml", ".yaml"))):
+        for entry in (root / folder).iterdir():
+            name = entry.name
+            if not name.endswith(suffixes) or entry.is_symlink() or not entry.is_file():
+                continue
+            if folder == "tools" and (name.startswith("test-") or name in ("release_assets.py", LINT_PATH.name)):
+                continue
+            count += 1
+    return count
+
+
 class RepositoryLintTest(unittest.TestCase):
     def test_repository_is_clean(self):
         result = run_lint(REPO)
         self.assertEqual(result.returncode, 0, result.stdout.decode(errors="replace"))
         self.assertEqual(result.stderr, b"")
-        self.assertRegex(result.stdout.decode(), r"\Aok: [0-9]+ files\n\Z")
+        self.assertEqual(result.stdout.decode(), f"ok: {scoped_count(REPO)} files\n")
 
     def test_revert_release_skill_loop(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -344,8 +410,14 @@ class RepositoryLintTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             copy_scope(root)
-            number = replace_unique_line(root / "tools/release-dry-run.sh",
-                                         lambda line: line.startswith("first_sum="), FIRST_SUM_REVERT)
+            script = root / "tools/release-dry-run.sh"
+            # The revert must change the line: the migrated read is not already the literal, and the copy is clean.
+            before = [line for line in script.read_text(encoding="utf-8").split("\n") if line.startswith("first_sum=")]
+            self.assertEqual(len(before), 1)
+            self.assertNotEqual(before[0], FIRST_SUM_REVERT.rstrip("\n"))
+            clean = run_lint(root)
+            self.assertEqual((clean.returncode, clean.stderr), (0, b""), clean.stdout.decode(errors="replace"))
+            number = replace_unique_line(script, lambda line: line.startswith("first_sum="), FIRST_SUM_REVERT)
             result = run_lint(root)
         self.assertEqual((result.returncode, result.stdout, result.stderr),
                          (1, f"tools/release-dry-run.sh:{number}\n".encode(), b""))
@@ -357,6 +429,8 @@ PYTHON_CONSUMERS = ("build-site.py", "check-headers.py", "set-release-links.py",
 SHELL_CONSUMERS = ("tools/release-package.sh", "tools/release-dry-run.sh", ".github/workflows/release-skill.yml")
 LAUNCH = "python3 -I tools/release_assets.py"
 MESSAGE = "from tools/release_assets.py"
+# An independent literal, as part (a) keeps its oracles.
+SUM_SUFFIX_LITERAL = ".sha256"
 
 
 def code_lines(path: Path):
@@ -376,6 +450,33 @@ class WiringTest(unittest.TestCase):
                          and node.args[0].value == "release_assets"]
                 self.assertEqual(len(calls), 1)
 
+    def test_python_consumers_spell_no_checksum_suffix(self):
+        # The section 6 lint does not read a bare checksum suffix; this static pin does, in the 5 Python tools: no
+        # str constant outside a docstring holds it (DISCOVERY round 1, class (a)).
+        suffix = SUM_SUFFIX_LITERAL
+        for name in PYTHON_CONSUMERS:
+            with self.subTest(tool=name):
+                tree = ast.parse((TOOLS / name).read_text(encoding="utf-8"))
+                docstrings = {id(node.body[0].value) for node in ast.walk(tree)
+                              if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+                              and node.body and isinstance(node.body[0], ast.Expr)
+                              and isinstance(node.body[0].value, ast.Constant)}
+                found = [node.lineno for node in ast.walk(tree) if isinstance(node, ast.Constant)
+                         and isinstance(node.value, str) and suffix in node.value.lower()
+                         and id(node) not in docstrings]
+                self.assertEqual(found, [], f"{name} spells {suffix} at these lines")
+
+    def test_sums_order_readers_take_the_shared_order(self):
+        # The 3 Python readers of the sums file compare their fixed line order with sums_names at load
+        # (DISCOVERY round 1, class (d)); set-release-links.py also writes the file in that order.
+        for name in ("set-release-links.py", "check-release-links.py", "check-release-checksum-live.py"):
+            with self.subTest(tool=name):
+                tree = ast.parse((TOOLS / name).read_text(encoding="utf-8"))
+                calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+                         and isinstance(node.func, ast.Attribute) and node.func.attr == "sums_names"
+                         and isinstance(node.func.value, ast.Name) and node.func.value.id == "release_assets"]
+                self.assertGreaterEqual(len(calls), 2 if name == "set-release-links.py" else 1)
+
     def test_scripts_launch_only_by_the_isolated_form(self):
         for rel in SHELL_CONSUMERS:
             with self.subTest(script=rel):
@@ -390,14 +491,68 @@ class WiringTest(unittest.TestCase):
                 self.assertGreaterEqual(launches, 1)
 
     def test_release_skill_has_one_mapfile_launch_in_its_naming_block(self):
+        # The one published read is a command substitution whose status the if tests, and the one mapfile of the
+        # names reads its value; both lie in the one name-spelling run block.
         lines = list(code_lines(REPO / ".github/workflows/release-skill.yml"))
-        mapfiles = [number for number, line in lines if "mapfile" in line and LAUNCH in line]
+        reads = [index for index, (number, line) in enumerate(lines) if f"{LAUNCH} published " in line]
+        self.assertEqual(len(reads), 1)
+        read = lines[reads[0]][1].strip()
+        self.assertTrue(read.startswith('if ! published_text="$(') and read.endswith(")\"; then"), read)
+        mapfiles = [number for number, line in lines if line.strip() == 'mapfile -t published_names <<< "${published_text}"']
         self.assertEqual(len(mapfiles), 1)
         starts = [number for number, line in lines if line.strip() == "- name: Create or verify GitHub Release"]
         self.assertEqual(len(starts), 1)
         ends = [number for number, line in lines if number > starts[0] and line.strip().startswith("- name:")]
         end = ends[0] if ends else lines[-1][0] + 1
-        self.assertTrue(starts[0] < mapfiles[0] < end)
+        self.assertTrue(starts[0] < lines[reads[0]][0] < mapfiles[0] < end)
+
+
+def published_read_block(rel: str) -> str:
+    """The lines of rel from its one published read through its 7-name count refusal, dedented."""
+    lines = (REPO / rel).read_text(encoding="utf-8").split("\n")
+    starts = [index for index, line in enumerate(lines)
+              if f"{LAUNCH} published " in line and not line.lstrip().startswith("#")]
+    if len(starts) != 1:
+        raise AssertionError(f"{rel}: expected 1 published read, found {len(starts)}")
+    counts = [index for index in range(starts[0], len(lines)) if '[ "${#' in lines[index]]
+    if not counts:
+        raise AssertionError(f"{rel}: no count check after the published read")
+    end = counts[0]
+    if "|| fail" not in lines[end]:
+        end = next(index for index in range(end, len(lines)) if lines[index].strip() == "fi")
+    return textwrap.dedent("\n".join(lines[starts[0]:end + 1])) + "\n"
+
+
+STUB_SEVEN_THEN_FAIL = 'import sys\nsys.stdout.write("n\\n" * 7)\nsys.exit(1)\n'
+STUB_SEVEN = 'import sys\nsys.stdout.write("n\\n" * 7)\n'
+STUB_SIX = 'import sys\nsys.stdout.write("n\\n" * 6)\n'
+
+
+class PublishedReadStatusTest(unittest.TestCase):
+    """Each shell reader of `published` fails when the module fails, even after 7 lines (DISCOVERY round 1): the
+    block from the read through the count refusal runs in bash under set -euo pipefail with a stub module."""
+
+    def run_block(self, rel: str, stub: str) -> subprocess.CompletedProcess:
+        script = ("set -euo pipefail\n"
+                  "fail() { printf '%s\\n' \"$1\" >&2; exit 1; }\n"
+                  "VERSION=1.2.3\nversion=1.2.3\ndry_version=1.2.3\n"
+                  + published_read_block(rel) + "echo reached\n")
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp) / "tools").mkdir()
+            (Path(temp) / "tools" / "release_assets.py").write_text(stub, encoding="utf-8")
+            return subprocess.run(["bash", "-c", script], cwd=temp, capture_output=True, check=False)
+
+    def test_each_reader(self):
+        for rel in SHELL_CONSUMERS:
+            with self.subTest(reader=rel, stub="7 lines, exit 1"):
+                result = self.run_block(rel, STUB_SEVEN_THEN_FAIL)
+                self.assertEqual((result.returncode, result.stdout), (1, b""), result.stderr)
+            with self.subTest(reader=rel, stub="6 lines, exit 0"):
+                result = self.run_block(rel, STUB_SIX)
+                self.assertEqual((result.returncode, result.stdout), (1, b""), result.stderr)
+            with self.subTest(reader=rel, stub="7 lines, exit 0"):
+                result = self.run_block(rel, STUB_SEVEN)
+                self.assertEqual((result.returncode, result.stdout), (0, b"reached\n"), result.stderr)
 
 
 if __name__ == "__main__":

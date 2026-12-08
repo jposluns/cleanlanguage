@@ -711,8 +711,12 @@ tools/release-package.sh --tag "${dry_tag}" --release-date "${dry_date}"
 # skill zip and its .sha256, the version-named skill zip and its .sha256, the
 # version-named plugin zip and its .sha256, and the sums file), then the skill
 # zip name of the version the run replaces and the plugin latest name. A read
-# that does not give exactly 7 names, a missing module included, is refused.
-mapfile -t published < <(python3 -I tools/release_assets.py published "${dry_version}")
+# that does not give exactly 7 names, a missing module included, is refused,
+# and so is a read whose module exits other than 0, whatever it printed: a
+# command substitution keeps that status (a process substitution would drop
+# it), and a failed read empties the text, which the 7-name check refuses.
+published_text="$(python3 -I tools/release_assets.py published "${dry_version}")" || published_text=""
+mapfile -t published <<< "${published_text}"
 [ "${#published[@]}" -eq 7 ] || fail "expected exactly 7 published names from tools/release_assets.py"
 stable_zip="${published[0]}"
 stable_sum="${published[1]}"
