@@ -4836,8 +4836,8 @@ GUARD_REFUSALS = (
     # A name that is robots only once Unicode whitespace or a zero-width character is dropped.
     *((f"a robots meta name {label}", lambda root, name=name: guard_home(root, f'<meta name="{name}" content="noindex">'),
        f"scripting off: {name!r}")
-      for label, name in (("with no-break spaces", " robots "), ("with an em space", "robots "),
-                          ("with a zero-width space", "​robots"))),
+      for label, name in (("with no-break spaces", "\xa0robots\xa0"), ("with an em space", "robots\u2003"),
+                          ("with a zero-width space", "\u200brobots"))),
     # A page site.json marks noindex is read by the same parser check as a draft page.
     ("a crawler meta on the noindex page",
      lambda root: edit(root, "site/404.html", "<head>", '<head><meta name="googlebot" content="index">'),
@@ -4850,7 +4850,7 @@ GUARD_REFUSALS = (
     *((f"a meta named {name!r} on the noindex page",
        lambda root, name=name: edit(root, "site/404.html", "<head>", f'<head><meta name="{name}" content="index">'),
        "site/404.html, marked noindex: a draft, preview or noindex page may carry only metas named")
-      for name in ("robots ", " robots", "viewport ", "robots ")),
+      for name in ("robots ", " robots", "viewport ", "robots\u2003")),
     ("a googlebot meta in the body of the noindex page",
      lambda root: edit(root, "site/404.html", "</body>", '<meta name="googlebot" content="index"></body>'),
      "site/404.html, marked noindex: a draft, preview or noindex page may carry only metas named"),
@@ -4982,8 +4982,8 @@ GUARD_REFUSALS = (
     # ASCII (robots_name's loose reading), each of index, follow.
     *((f"a meta named {name!r}", lambda root, name=name: guard_home(
         root, f'<meta name="{name}" content="index, follow">'), "carries a robots meta")
-      for name in ("⁠robots", "﻿robots", "᠎robots", "‌robots", "‍robots", "robotſ",
-                   "Kbot")),
+      for name in ("\u2060robots", "\ufeffrobots", "\u180erobots", "\u200crobots", "\u200drobots", "robot\u017f",
+                   "\u212abot")),
     # The vendored parser's pin is checked even when no page is read.
     ("a changed vendor manifest and no page",
      lambda root: ([path.unlink() for path in (root / "site").rglob("*.html")],
@@ -5385,10 +5385,10 @@ DRAFT_PARSER_REFUSALS = (
        "exactly 1 active robots meta")
       for label, meta in (
           ("a robots name with ASCII blanks", '<meta name=" robots " content="noindex, nofollow">'),
-          ("a robots name with no-break spaces", '<meta name=" robots " content="noindex, nofollow">'),
-          ("a robots name with an em space", '<meta name="robots " content="noindex, nofollow">'),
-          ("a robots content with Unicode blanks", '<meta name="ROBOTS" content=" noindex, nofollow">'),
-          ("a robots content with a no-break space", '<meta name="robots" content="noindex, nofollow">'))),
+          ("a robots name with no-break spaces", '<meta name="\xa0robots\xa0" content="noindex, nofollow">'),
+          ("a robots name with an em space", '<meta name="robots\u2003" content="noindex, nofollow">'),
+          ("a robots content with Unicode blanks", '<meta name="ROBOTS" content="\xa0noindex,\u2000nofollow">'),
+          ("a robots content with a no-break space", '<meta name="robots" content="noindex,\xa0nofollow">'))),
     # A crawler meta beside the robots meta, which the html.parser scan does not read as a robots meta, refused as a
     # name outside the closed allowlist DRAFT_META_NAMES, known crawler or not; and a name that is robots only once a
     # zero-width character is dropped, which the same allowlist refuses.
@@ -5397,8 +5397,8 @@ DRAFT_PARSER_REFUSALS = (
                                             1), "may carry only metas named")
       for name in ("oai-searchbot", "claude-searchbot", "google-cloudvertexbot", "googleother", "mediapartners-google",
                    "yeti", "archive.org_bot", "examplecrawler", "examplebot", "google-extended", "apis-google",
-                   "bingpreview", "chatgpt-user", "qwantify", "anything", "​robots", "robots⁠",
-                   "᠎robots", "ROBOTS﻿")),
+                   "bingpreview", "chatgpt-user", "qwantify", "anything", "\u200brobots", "robots\u2060",
+                   "\u180erobots", "ROBOTS\ufeff")),
     # An obsolete command element before the robots meta: html5lib 1.1 keeps it in the head, a browser ends the head
     # there and reads the robots meta in the body.
     ("a command element before the robots meta", lambda home: home.replace(ROBOTS_META, "<command>" + ROBOTS_META, 1),
@@ -5427,8 +5427,8 @@ DRAFT_ONLY_REFUSALS = (
        "exactly 1 active robots meta")
       for label, meta in (
           ("named with an ASCII blank", '<meta name=" robots" content="noindex, nofollow">'),
-          ("named with a no-break space", '<meta name=" robots" content="noindex, nofollow">'),
-          ("with a no-break space in its content", '<meta name="robots" content="noindex, nofollow">'),
+          ("named with a no-break space", '<meta name="\xa0robots" content="noindex, nofollow">'),
+          ("with a no-break space in its content", '<meta name="robots" content="noindex,\xa0nofollow">'),
           ("with no content", '<meta name="robots">'))),
     ("a second robots meta that only scripting off reads",
      lambda home: home.replace("<head>", '<head><noscript><meta name="robots" content="all"></noscript>', 1),
@@ -5627,6 +5627,7 @@ def check_main_guard(failures: list[str]) -> int:
                 "build-site: site/locked could not be listed (PermissionError)"),
                ("site/ that cannot be listed", lambda root: (root / "site").chmod(0),
                 "build-site: site could not be listed (PermissionError)")) if UNREADABLE_CASES else ())):
+        ran += 1
         with tempfile.TemporaryDirectory() as scratch:
             root = guard_root(Path(scratch))
             change(root)
@@ -5642,7 +5643,7 @@ def check_main_guard(failures: list[str]) -> int:
                     or scratch in output or "Traceback" in output):
                 failures.append(f"main guard, {label}: exit {result.returncode}, expected 3 printing {phrase!r} in 1 "
                                 f"line with no absolute path ({output.strip()[:300]})")
-    return ran + 5
+    return ran + 2
 
 
 def check_guard_workflow(failures: list[str]) -> int:
