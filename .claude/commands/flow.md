@@ -207,7 +207,7 @@ model=; a leg whose observed model= is a google/ model sits in the gemini
 seat, under the GEMINI ROLE LIMIT, not this one. The definitions of a critical change and of a
 security-control review below, and the floor below, bind every change, whatever family reviews
 it. Under the fleet family rule (rule 18), `openai/…` legs run on OpenRouter until the codex
-Team-seat change lands, and security codex legs always do. The seat order for OpenAI-family codex
+Team-seat change lands, and security codex legs always do. The seat order for codex
 legs is set by the Architect's seat ruling of 2026-12-07 11:09 Toronto, "Own seats first,
 security on OR", not here.
 Every OpenAI-family leg is dispatched with `ORCH_MAX_FAILOVERS=1` (1 account, no failover),
