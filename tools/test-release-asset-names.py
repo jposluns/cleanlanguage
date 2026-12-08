@@ -13,7 +13,9 @@ The module is loaded by its explicit path, never through sys.path.
 Part (b) runs tools/check-release-asset-names.py on fixtures, the plan section 5 table plus the
 rows named beside it, each fixture a git work tree whose root the lint is given with --root; the
 root cases pin each refusal of the root and its folders (exit 3), that git is never taken from
-inside the root, and that a file name that is not UTF-8 is printed back byte for byte. Part (c)
+inside the root (run from the root, as the callers run the lint) nor from a default list when the
+PATH variable is unset, that a file name that is not UTF-8 is printed back byte for byte, and that
+a name holding a line-breaking character is written escaped on one line. Part (c)
 runs the lint on the repository and on 2 reverts. Part (d) pins the wiring of the 5 Python tools,
 the 2 scripts and release-skill.yml to the module, and the SHA256SUMS order guards of the 3
 Python readers, each branch of their stem proof included. These cases run git, which must be
@@ -356,6 +358,10 @@ ROWS = {
            hit(".github/workflows/case.yml:1")),
     # e6: an exempt file refused on another ground gives that one refusal, no stale-exemption beside it.
     "e6": ({"tools/copy-baseline.py": "def (:\n"}, refuse("refuse: unparsable: tools/copy-baseline.py")),
+    # f7 and f8: a source nested past the parser's stack raises MemoryError, not SyntaxError, and is refused as
+    # unparsable, never a traceback. UnparsableTest pins RecursionError, which depends on the stack size.
+    "f7": ({"tools/case.py": "X = " + "+" * 6000 + "1\n"}, refuse("refuse: unparsable: tools/case.py")),
+    "f8": ({"tools/case.py": "X = " + "-" * 200000 + "1\n"}, refuse("refuse: unparsable: tools/case.py")),
 }
 
 
@@ -731,6 +737,25 @@ def root_line(kind: str, argument: str) -> bytes:
     return f"refuse: {kind}: --root {argument!r}\n".encode()
 
 
+# Appended to the module: its class raises on any second read of one of the 4 names the lint reads.
+READ_ONCE_MODULE = """
+import types as _types
+
+
+class _ReadOnce(_types.ModuleType):
+    def __getattribute__(self, name):
+        if name in ("SKILL_STEM", "PLUGIN_STEM", "ZIP_SUFFIX", "SUMS_NAME"):
+            seen = _types.ModuleType.__getattribute__(self, "__dict__").setdefault("_seen", set())
+            if name in seen:
+                raise RuntimeError("read twice: " + name)
+            seen.add(name)
+        return _types.ModuleType.__getattribute__(self, name)
+
+
+sys.modules[__name__].__class__ = _ReadOnce
+"""
+
+
 class RootTest(unittest.TestCase):
     def assert_root(self, result, stderr: bytes):
         self.assertEqual((result.returncode, result.stdout, result.stderr), (3, b"", stderr))
@@ -815,7 +840,12 @@ class RootTest(unittest.TestCase):
 
     def test_git_is_never_taken_from_inside_the_root(self):
         # Git runs in the root, so an empty or relative entry of the PATH variable would name a folder of the tree
-        # being checked. A decoy git in a root that is no work tree answers with the root itself; it must never run.
+        # being checked, and an absolute entry can reach into it too. A decoy git in a root that is no work tree
+        # answers with the root itself, so the lint would go on to read the tree; it must never run. The lint runs
+        # from the root, as tools/run_all_checks.sh and the release dry run workflow run it, with the root given both
+        # as its path and as . (a working directory outside the root would hide a relative entry). Each case names
+        # the changes to the lint that make it fail: [a] the absolute-entry filter removed, [b] the real-path refusal
+        # removed, [c] os.path.abspath in place of os.path.realpath on the git found, [d] the root compared unresolved.
         git = shutil.which("git", path=GIT_ENV.get("PATH"))
         self.assertIsNotNone(git)
         real_dir = os.path.dirname(git)
@@ -826,12 +856,43 @@ class RootTest(unittest.TestCase):
             decoy = root / "git"
             decoy.write_bytes(b"#!/bin/sh\npwd -P\n")
             decoy.chmod(0o755)
-            for search, kind in ((os.pathsep + real_dir, "not-top-level"),
-                                 ("." + os.pathsep + real_dir, "not-top-level"),
-                                 (os.pathsep, "git-unavailable"),
-                                 (".", "git-unavailable")):
-                with self.subTest(PATH=search):
-                    self.assert_root(run_lint(root, env={**GIT_ENV, "PATH": search}), root_line(kind, str(root)))
+            alias = Path(temp) / "alias"
+            os.symlink("plain", alias)
+            cases = [
+                (os.pathsep + real_dir, "not-top-level"),  # [a]
+                ("." + os.pathsep + real_dir, "not-top-level"),  # [a]
+                (os.pathsep, "git-unavailable"),  # [a] and [b] together
+                (".", "git-unavailable"),  # [a] and [b] together
+                (str(root) + os.pathsep + real_dir, "git-unavailable"),  # [b]
+                (str(alias) + os.pathsep + real_dir, "git-unavailable"),  # [b], [c]
+            ]
+            if os.path.isdir("/proc/self/cwd"):
+                cases.append(("/proc/self/cwd" + os.pathsep + real_dir, "git-unavailable"))  # [b], [c]
+            for search, kind in cases:
+                for argument in (str(root), "."):
+                    with self.subTest(PATH=search, root=argument):
+                        self.assert_root(run_lint(argument, cwd=root, env={**GIT_ENV, "PATH": search}),
+                                         root_line(kind, argument))
+            # The root named through a symlinked parent: only its real path holds the entry that finds the decoy.
+            parent = Path(temp) / "parent"
+            os.symlink(".", parent)
+            argument = str(parent / "plain")
+            with self.subTest(PATH="the root's own path", root=argument):  # [b], [d]
+                self.assert_root(run_lint(argument, env={**GIT_ENV, "PATH": str(root) + os.pathsep + real_dir}),
+                                 root_line("git-unavailable", argument))
+
+    def test_unset_path_variable_is_refused(self):
+        # With PATH unset, os.get_exec_path falls back to a default list; the lint refuses instead of searching it.
+        # The flip to that fallback fails here wherever git lies in that list (os.defpath).
+        with tempfile.TemporaryDirectory() as temp:
+            repo = Path(temp) / "repo"
+            build_fixture(repo, {})
+            env = {key: value for key, value in GIT_ENV.items() if key != "PATH"}
+            self.assert_root(run_lint(repo, env=env), root_line("git-unavailable", str(repo)))
+            self.assert_root(run_lint(".", cwd=repo, env=env), root_line("git-unavailable", "."))
+            # The same tree with PATH set is accepted, so the refusal above is the unset variable's alone.
+            result = run_lint(repo, env=GIT_ENV)
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"ok: 4 files\n", b""))
 
     def test_folders_are_real_directories_and_every_refusal_is_printed(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -904,6 +965,21 @@ class RootTest(unittest.TestCase):
             ("del SUMS_NAME\n", "defines no SUMS_NAME as a string holding a character other than a dot"),
             # A module that exits while it loads is refused, never taken as the lint's own exit.
             ("raise SystemExit(0)\n", "could not be loaded: SystemExit(0)"),
+            # Each case below ended in a traceback before: a module __getattr__ that raises when a name is read, a
+            # BaseException that is neither Exception nor SystemExit, a str subclass whose translate (which
+            # re.escape calls) raises, and an exception whose repr raises.
+            ("def __getattr__(name):\n    raise RuntimeError(name)\ndel SUMS_NAME\n",
+             "could not be loaded: RuntimeError('SUMS_NAME')"),
+            ("raise GeneratorExit\n", "could not be loaded: GeneratorExit()"),
+            ("class Text(str):\n    def translate(self, table):\n        raise RuntimeError('translate')\n"
+             "SKILL_STEM = Text(SKILL_STEM)\n",
+             "defines no SKILL_STEM as a string holding a character other than a dot"),
+            ("class Failure(Exception):\n    def __repr__(self):\n        raise RuntimeError('repr')\nraise Failure()\n",
+             "could not be loaded: an exception whose repr could not be read"),
+            # An exception whose repr holds a line break stays one line: the break is escaped, never written.
+            ("class Failure(Exception):\n    def __repr__(self):\n        return 'Failure\\nrefuse: forged'\n"
+             "raise Failure()\n",
+             "could not be loaded: Failure\\x0arefuse: forged"),
         )
         for override, message in cases:
             with self.subTest(override=override):
@@ -914,6 +990,15 @@ class RootTest(unittest.TestCase):
                     module.write_text(module.read_text(encoding="utf-8") + override, encoding="utf-8")
                     result = run_lint(root)
                 self.assert_root(result, f"{prefix}{message}\n".encode())
+        # A module whose class raises on the second read of a name: the lint reads each of the 4 names once, so it
+        # runs to its normal result instead of a traceback.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            build_fixture(root, {})
+            module = root / "tools" / "release_assets.py"
+            module.write_text(module.read_text(encoding="utf-8") + READ_ONCE_MODULE, encoding="utf-8")
+            result = run_lint(root)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"ok: 4 files\n", b""))
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "repo"
             build_fixture(root, {})
@@ -966,6 +1051,57 @@ class RootTest(unittest.TestCase):
                 out.flush()
                 err.flush()
                 self.assertEqual((code, out.buffer.getvalue(), err.buffer.getvalue()), expected)
+
+    def test_file_name_with_a_line_break_is_escaped(self):
+        # A scoped name holding a character a reader may take as a line break is written escaped, so one cause stays
+        # one line and no name forges a record; a backslash is doubled, so a name that spells an escape stays
+        # distinct. Both streams are pinned whole, sorted bytewise as written. Each refused name holds a backslash
+        # before its break, so a refusal line that skips the name escape (the line escape of emit alone leaves the
+        # backslash single) fails here.
+        hit_text = b"rm -f dist/cleanlanguage.zip\n"
+        names = (
+            (b"case\nrefuse: forged.sh", hit_text),
+            (b"back\\x0a.sh", hit_text),
+            ("nel\x85.sh".encode(), hit_text),
+            ("ls\u2028.sh".encode(), hit_text),
+            ("ps\u2029.sh".encode(), hit_text),
+            (b"tab\t.sh", hit_text),
+            (b"bad\\\r.sh", b"echo \xff\n"),
+            (b"del\\\x7f.py", b"def (:\n"),
+        )
+        stderr = (b"refuse: not-utf8: tools/bad\\\\\\x0d.sh\n"
+                  b"refuse: symlink: tools/link\\\\\\x0a.sh\n"
+                  b"refuse: unparsable: tools/del\\\\\\x7f.py\n")
+        # A file that cannot be read is refused under its escaped name too; root reads a mode 000 file, so this
+        # line is pinned only under a uid other than 0.
+        locked = os.geteuid() != 0
+        if locked:
+            stderr += b"refuse: unreadable: tools/locked\\\\\\x0a.sh\n"
+        expected = (1,
+                    b"tools/back\\\\x0a.sh:1\n"
+                    b"tools/case\\x0arefuse: forged.sh:1\n"
+                    b"tools/ls\\u2028.sh:1\n"
+                    b"tools/nel\\x85.sh:1\n"
+                    b"tools/ps\\u2029.sh:1\n"
+                    b"tools/tab\\x09.sh:1\n",
+                    stderr)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            build_fixture(root, {})
+            tools = os.fsencode(root / "tools")
+            try:
+                for name, data in names:
+                    with open(tools + b"/" + name, "wb") as handle:
+                        handle.write(data)
+                os.symlink(b"notes.txt", tools + b"/link\\\n.sh")
+                if locked:
+                    with open(tools + b"/locked\\\n.sh", "wb") as handle:
+                        handle.write(b"echo ok\n")
+                    os.chmod(tools + b"/locked\\\n.sh", 0)
+            except OSError as error:
+                self.skipTest(f"this filesystem refuses a name holding a control character: {error}")
+            result = run_lint(root)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), expected)
 
 
 # An entry whose type cannot be read is refused as unreadable, never skipped. The lint runs in this process with a
@@ -1032,6 +1168,11 @@ class UntypedEntryTest(unittest.TestCase):
         self.assertEqual(run_in_process({"tools/case.sh": "echo ok\n"}, untyped("case.sh")),
                          (1, "", "refuse: unreadable: tools/case.sh\n"))
 
+    def test_untyped_entry_name_is_escaped(self):
+        # The name holds a backslash before its break, so the line escape of emit alone cannot pass this.
+        self.assertEqual(run_in_process({"tools/x\\\ny.sh": "echo ok\n"}, untyped("x\\\ny.sh")),
+                         (1, "", "refuse: unreadable: tools/x\\\\\\x0ay.sh\n"))
+
     def test_untyped_only_entry_is_no_empty_scope(self):
         # The only file of .github/workflows/ cannot be typed: its refusal stands alone, with no empty-scope beside it.
         self.assertEqual(run_in_process({}, untyped("ok.yml")),
@@ -1047,6 +1188,32 @@ class UntypedEntryTest(unittest.TestCase):
                 return real_scandir(path)
             return scandir
         self.assertEqual(run_in_process({}, scandir_for), (1, "", "refuse: unreadable: tools/\n"))
+
+
+class UnparsableTest(unittest.TestCase):
+    """A parser that runs out of stack is refused as unparsable, never a traceback. Whether a real source raises
+    RecursionError depends on the stack size (a chain of 100000 additions raises it under an 8 MiB stack), so each
+    error is raised here, in this process, by a stand-in parse for the one file tools/case.py; rows f7 and f8 pin a
+    real MemoryError."""
+
+    def test_parser_stack_errors_are_unparsable(self):
+        for error in (RecursionError, MemoryError):
+            with self.subTest(error=error.__name__):
+                lint = load_lint()
+                real_parse = ast.parse
+
+                def parse(source, filename="<unknown>", *args, _error=error, **kwargs):
+                    if filename == "tools/case.py":
+                        raise _error("too deep")
+                    return real_parse(source, filename, *args, **kwargs)
+
+                lint.ast = types.SimpleNamespace(**{**vars(ast), "parse": parse})
+                out, err = io.StringIO(), io.StringIO()
+                with tempfile.TemporaryDirectory() as temp:
+                    build_fixture(Path(temp), {"tools/case.py": "X = 1\n"})
+                    code = call_main(lint, temp, out, err)
+                self.assertEqual((code, out.getvalue(), err.getvalue()),
+                                 (1, "", "refuse: unparsable: tools/case.py\n"))
 
 
 # Each load-time SHA256SUMS order guard refuses a shared definition whose order

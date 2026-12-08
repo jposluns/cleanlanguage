@@ -32,21 +32,29 @@ not run on a PATH it refuses, and nothing under PATH is examined.
   or searched (both read and search permission are probed).
 The second stage gathers every remaining cause, so one never hides another:
 - not-top-level: git does not name PATH as the top level of its working tree,
-  or exits nonzero; git-unavailable: no git is found in an absolute entry of
-  the PATH environment variable, or git cannot be run within 60 seconds. Git
-  is run by the absolute file name found there. Empty and relative entries,
-  which would name folders inside PATH once git runs in it, are skipped, and
-  the PATH variable git itself receives holds the absolute entries only. Git
-  runs in PATH with every GIT_ variable removed from its environment, and the
-  folder it names is compared with PATH by device and inode;
+  or exits nonzero; git-unavailable: the PATH environment variable is unset
+  (the interpreter's default search list is never used), no git is found in
+  an absolute entry of it, the real path (os.path.realpath) of the git found
+  there lies inside the real path of PATH, or git cannot be run within 60
+  seconds. Git is run by that real path. Empty and relative entries, which
+  would name folders inside PATH once git runs in it, are skipped, and the
+  PATH variable git itself receives holds the absolute entries only; an
+  absolute entry that reaches into PATH, such as one through a symlink or
+  /proc/self/cwd, is caught by the real-path test instead. Git runs in PATH
+  with every GIT_ variable removed from its environment, and the folder it
+  names is compared with PATH by device and inode;
 - not-a-directory, symlink or unreadable: tools/, .github/ or
   .github/workflows/ under PATH is missing or not a directory, is a symlink,
   or cannot be examined. .github/workflows/ is not examined under a refused
   .github/.
 Then tools/release_assets.py under PATH is read without following a symlink
-and loaded; a module that cannot be read or loaded, or whose SKILL_STEM,
-PLUGIN_STEM, ZIP_SUFFIX or SUMS_NAME is not a string holding a character
-other than a dot, is refused with exit 3 and one line.
+and loaded; a module that cannot be read or loaded, whose SKILL_STEM,
+PLUGIN_STEM, ZIP_SUFFIX or SUMS_NAME raises when read, or whose value there is
+not of type str exactly (a subclass is refused) holding a character other
+than a dot, is refused with exit 3 and one line. Any exception the module
+raises while it loads or while those 4 names are read, SystemExit and every
+other BaseException included, gives that refusal. The 4 values are read once,
+inside that guard, and only those values are used afterwards.
 
 Scope: every regular non-symlink file directly in tools/ ending .py or .sh,
 except test-* files and release_assets.py, plus every .yml or .yaml file
@@ -61,10 +69,12 @@ folder that cannot be listed or searched (unreadable) or that holds no
 regular file of its set (empty-scope); a scoped symlink (symlink); a scoped
 entry whose type cannot be read, and a scoped file that cannot be read
 (unreadable); a scoped file that is not UTF-8 (not-utf8); a scoped .py that
-does not parse (unparsable); and an exempt file that is missing or holds no
-sums-name match (stale-exemption), unless that file is already refused on
-another ground or lies in a scope folder refused as unreadable, so one cause
-gives one refusal line. The empty-scope refusal of tools/ fires
+does not parse, including one so deeply nested that the parser raises
+MemoryError or RecursionError (unparsable; a real shortage of memory while
+it is parsed is refused the same way); and an exempt file that is missing or
+holds no sums-name match (stale-exemption), unless that file is already
+refused on another ground or lies in a scope folder refused as unreadable, so
+one cause gives one refusal line. The empty-scope refusal of tools/ fires
 only when the tools/ read holds no regular file of its set, so never while
 this lint lies there.
 
@@ -109,7 +119,9 @@ What it does not catch (residuals, each stated here):
    output-named files are removed, and a file swapped for a symlink between
    its tests and its rm removes the planted link without following it. In
    this lint, PATH or a scope folder swapped for a symlink after the checks
-   above and before it is listed is read through the link.
+   above and before it is listed is read through the link; a folder on the
+   real path of git, or git itself, swapped after that path is resolved and
+   before git starts makes the lint run whatever then lies there.
 7. Undo of the readonly on assets_output_ere and on the plugin glob variable,
    and of re.ASCII on VERSION (inert for its explicit [0-9] class), has no
    failing test; each is defence in depth. The 7-name count refusals of the 3
@@ -133,22 +145,30 @@ What it does not catch (residuals, each stated here):
    brace-free interior of the ${ } span; the 60-second limit on git; the
    device and inode comparison of git's answer with PATH (a textual
    comparison passes every case, none of which reaches PATH through a
-   symlinked parent); and the PATH variable git itself receives, cut to the
+   symlinked parent); the PATH variable git itself receives, cut to the
    absolute entries (git rev-parse runs no other program, so no case can see
-   it). The unreadable refusals of PATH, a folder under it, a scope folder
-   and a scoped file, including those of a PATH or scope folder that can be
-   listed but not searched, are pinned only when the cases run under a uid
-   other than 0.
+   it); running git by its real path rather than by the name found (the same
+   file unless a race of residual 6 intervenes); RecursionError from a real
+   source (the cases raise it from a stand-in parse, since whether a real
+   source raises it depends on the stack size); the /proc/self/cwd case of the
+   real-path test, which runs only where that link exists; and the escape of
+   each character of the escape class other than those the cases hold (LF,
+   CR, tab, U+007F, U+0085, U+2028 and U+2029). The unreadable refusals of
+   PATH, a folder under it, a scope folder and a scoped file, including those
+   of a PATH or scope folder that can be listed but not searched, are pinned
+   only when the cases run under a uid other than 0.
 10. No process-level case pins a whole output stream of the packager or the
     dry run: they print progress to stdout, and in a module-missing case the
     interpreter writes its own diagnostic line, naming the fixture path, to
     stderr before the refusal line; whole-stream equality is promised only by
     the release_assets CLI cases and this lint's own cases.
 11. The top-level test trusts git: the git found first in an absolute entry
-    of the PATH variable, even an entry that names a folder inside PATH, and
-    the repository's own configuration, decide its answer; a configuration
-    that names another work tree, or a safe.directory refusal, is refused as
-    not-top-level, never followed.
+    of the PATH variable, whose real path lies outside the real path of PATH,
+    and the repository's own configuration, decide its answer; a
+    configuration that names another work tree, or a safe.directory refusal,
+    is refused as not-top-level, never followed. A git whose real path lies
+    inside PATH is refused even when it is a genuine git, so a tree that
+    holds the git it would be checked with cannot be checked.
 Files never read: every file outside the scope above, notably the install
 page site-src/pages/install.html, INSTALL.md (which spells asset names and is
 pinned by no cross-check), README.md, release notes, site/, plugin/,
@@ -166,14 +186,25 @@ accepted: a trailing inline shell comment is read as code, a piece after a
 carriage return is read even where a shell reads the whole line as one
 comment, and the sanitized side can join pieces a span or quote held apart.
 
-Output: each hit as PATH:LINE on stdout, sorted bytewise by path, then by
-line, one line for each line however many matches it holds, and each scope
-refusal as refuse: KIND: PATH on stderr, sorted bytewise; when both exist,
-both are printed. Exit 1 when any hit or scope refusal exists; otherwise exit
-0 with ok: N files on stdout, N the count of files read. Every output line,
-on either stream, is written as UTF-8 bytes, with each byte of a file name
-that is not UTF-8 written back as that byte, so no file name can stop the
-output.
+Output: each hit as PATH:LINE on stdout, sorted bytewise by path as written,
+then by line, one line for each line however many matches it holds, and each
+scope refusal as refuse: KIND: PATH on stderr, sorted bytewise as written;
+when both exist, both are printed. Exit 1 when any hit or scope refusal
+exists; otherwise exit 0 with ok: N files on stdout, N the count of files
+read. In a hit or scope refusal, the file or folder name is written escaped:
+each backslash is doubled, and each character U+0000 to U+001F, U+007F to
+U+009F, U+2028 or U+2029 (every control character, and every character
+str.splitlines or a YAML reader takes as a line break) is written as \\xHH
+or \\uHHHH, its code point in lower-case hex, so a name cannot split its
+line or forge another record for a reader that decodes the output as UTF-8,
+and an escape cannot be confused with a name that spells one. Every other
+output line, a refusal of the root, its folders or the module included, has
+each such character written the same way (its backslashes are not doubled),
+so it too stays one line. Every output line, on either stream, is written as
+UTF-8 bytes, with each byte of a file name that is not UTF-8 written back as
+that byte, so no file name can stop the output. Such a byte is not escaped:
+a reader that decodes the output other than as UTF-8 (as latin-1, say, where
+the byte 0x85 is U+0085) may take one as a line break.
 Exit 3 for bad usage and for every refusal of the root, its folders or the
 module, as stated above.
 """
@@ -197,13 +228,36 @@ FOLDERS = (("tools", None), (".github", None), (".github/workflows", ".github"))
 GIT_SECONDS = 60
 # Listing a scope folder; a name of its own so a test can give an entry whose type cannot be read.
 _scandir = os.scandir
+# Every control character (C0, DEL and C1) and U+2028 and U+2029, which holds every character str.splitlines or a
+# YAML reader takes as a line break.
+LINE_BREAKING = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+
+
+def _escape(match: re.Match) -> str:
+    code = ord(match.group())
+    return f"\\x{code:02x}" if code < 0x100 else f"\\u{code:04x}"
+
+
+def shown(name: str) -> str:
+    """name as an output line writes it: each backslash doubled, then each line-breaking character escaped as
+    \\xHH or \\uHHHH, so the name stays on its line and no escape can be read as a name that spells one."""
+    return LINE_BREAKING.sub(_escape, name.replace("\\", "\\\\"))
+
+
+def described(error: BaseException) -> str:
+    """The repr of an exception the module raised, as plain text with no lone surrogate; the repr is the module's
+    own code, so a repr that raises gives a fixed text instead."""
+    try:
+        return str.encode(repr(error), "utf-8", "backslashreplace").decode("utf-8")
+    except BaseException:
+        return "an exception whose repr could not be read"
 
 
 def emit(line: str, stream) -> None:
-    """Write line and an LF to stream as UTF-8 bytes. A file name byte that is not UTF-8, which the listing decoded
-    to a lone surrogate, is written back as that byte, so no name raises UnicodeEncodeError; a stream with no byte
-    buffer gets the same text."""
-    data = line.encode("utf-8", "surrogateescape") + b"\n"
+    """Write line and an LF to stream as UTF-8 bytes, each line-breaking character in it escaped so it stays one
+    line. A file name byte that is not UTF-8, which the listing decoded to a lone surrogate, is written back as that
+    byte, so no name raises UnicodeEncodeError; a stream with no byte buffer gets the same text."""
+    data = str.encode(LINE_BREAKING.sub(_escape, line), "utf-8", "surrogateescape") + b"\n"
     buffer = getattr(stream, "buffer", None)
     if buffer is None:
         stream.write(data.decode("utf-8", "surrogateescape"))
@@ -242,18 +296,30 @@ def searchable(path: str) -> bool:
     return True
 
 
-def find_git() -> tuple[str | None, str]:
-    """The absolute file name of the first git in an absolute entry of the PATH variable, or None, and those absolute
-    entries joined. An empty or relative entry is skipped: git runs in the root, where it would name a folder of the
-    tree being checked."""
-    search = os.pathsep.join(entry for entry in os.get_exec_path() if os.path.isabs(entry))
-    return (shutil.which("git", path=search) if search else None), search
+def find_git(root: str) -> tuple[str | None, str]:
+    """The real path of the first git in an absolute entry of the PATH variable, or None, and those absolute entries
+    joined. None when PATH is unset (os.get_exec_path would fall back to a default list), when no git is found, or
+    when the real path of the git found lies inside the real path of root. An empty or relative entry is skipped: git
+    runs in the root, where it would name a folder of the tree being checked; an absolute entry that reaches into
+    the root is caught by the real-path test."""
+    variable = os.environ.get("PATH")
+    if variable is None:
+        return None, ""
+    search = os.pathsep.join(entry for entry in variable.split(os.pathsep) if os.path.isabs(entry))
+    found = shutil.which("git", path=search) if search else None
+    if found is None:
+        return None, search
+    real = os.path.realpath(found)
+    inside = os.path.realpath(root).rstrip("/") + "/"
+    if real.startswith(inside):
+        return None, search
+    return real, search
 
 
 def top_level_kind(root: str) -> str | None:
     """None when git, found by find_git and run in root with no GIT_ variable, names root itself as the top level of
     its working tree."""
-    git, search = find_git()
+    git, search = find_git(root)
     if git is None:
         return "git-unavailable"
     environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
@@ -325,7 +391,7 @@ def read_scoped(path: Path) -> bytes:
     descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
     try:
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-            raise OSError(f"{path} is not a regular file")
+            raise OSError(f"not a regular file: {str(path)!r}")
         chunks = []
         while chunk := os.read(descriptor, 1 << 16):
             chunks.append(chunk)
@@ -334,8 +400,11 @@ def read_scoped(path: Path) -> bytes:
         os.close(descriptor)
 
 
-def load_release_assets(tools: Path):
-    """tools/release_assets.py under the root, read without following a symlink and run as a fresh module."""
+def load_release_assets(tools: Path) -> types.SimpleNamespace:
+    """The 4 names of tools/release_assets.py under the root, read without following a symlink and run as a fresh
+    module. Each name is read once, inside the guard, since a read of a module attribute runs the module's own code
+    (a module __getattr__ or a module class); the values returned are of type str exactly, so no method of a
+    subclass runs later."""
     path = tools / "release_assets.py"
     try:
         source = read_scoped(path)
@@ -344,17 +413,20 @@ def load_release_assets(tools: Path):
     module = types.ModuleType("release_assets")
     module.__file__ = str(path)
     sys.modules["release_assets"] = module
+    values = {}
     try:
         exec(compile(source, str(path), "exec", dont_inherit=True), module.__dict__)
-    except (Exception, SystemExit) as error:
+        for attribute in NAMES:
+            values[attribute] = getattr(module, attribute, None)
+    except BaseException as error:
         sys.modules.pop("release_assets", None)
-        die(f"tools/release_assets.py could not be loaded: {error!r}")
+        die(f"tools/release_assets.py could not be loaded: {described(error)}")
     for attribute in NAMES:
-        value = getattr(module, attribute, None)
-        if not isinstance(value, str) or not value.strip("."):
+        value = values[attribute]
+        if type(value) is not str or not value.strip("."):
             sys.modules.pop("release_assets", None)
             die(f"tools/release_assets.py defines no {attribute} as a string holding a character other than a dot")
-    return module
+    return types.SimpleNamespace(**values)
 
 
 def build_branches(release_assets) -> dict[str, re.Pattern]:
@@ -502,29 +574,31 @@ def main(argv: list[str] | None = None) -> int:
                     candidates.append(entry)
             except OSError:
                 untyped = True
-                refusals.add(f"refuse: unreadable: {folder}/{entry.name}")
+                refusals.add(f"refuse: unreadable: {shown(f'{folder}/{entry.name}')}")
         for entry in symlinks:
-            refusals.add(f"refuse: symlink: {folder}/{entry.name}")
+            refusals.add(f"refuse: symlink: {shown(f'{folder}/{entry.name}')}")
         if not candidates and not untyped:
             refusals.add(f"refuse: empty-scope: {label}")
         for entry in candidates:
+            # rel as read, for the exemption table; every output line holds it escaped by shown.
             rel = f"{folder}/{entry.name}"
             try:
                 raw = read_scoped(Path(entry.path))
             except OSError:
-                refusals.add(f"refuse: unreadable: {rel}")
+                refusals.add(f"refuse: unreadable: {shown(rel)}")
                 continue
             try:
                 text = raw.decode("utf-8")
             except UnicodeDecodeError:
-                refusals.add(f"refuse: not-utf8: {rel}")
+                refusals.add(f"refuse: not-utf8: {shown(rel)}")
                 continue
             if rel.endswith(".py"):
                 try:
                     # The bytes, so a coding declaration is honoured as the interpreter honours it.
                     values = list(python_values(ast.parse(raw, filename=rel)))
-                except (SyntaxError, ValueError, LookupError, UnicodeError):
-                    refusals.add(f"refuse: unparsable: {rel}")
+                except (SyntaxError, ValueError, LookupError, UnicodeError, MemoryError, RecursionError):
+                    # A source nested past the parser's stack gives MemoryError or RecursionError, not SyntaxError.
+                    refusals.add(f"refuse: unparsable: {shown(rel)}")
                     continue
             else:
                 values = text_values(text)
@@ -536,9 +610,10 @@ def main(argv: list[str] | None = None) -> int:
                         sums_seen.add(rel)
                     found = found - {"sums"}
                 if found:
-                    hits.add((rel, number))
+                    hits.add((shown(rel), number))
     # An exempt file refused on another ground, or lying in a scope folder refused as unreadable, was never read, so
-    # its stale-exemption would be a second line for one cause.
+    # its stale-exemption would be a second line for one cause. An exempt name holds no character shown escapes, so
+    # its refusal lines spell it as it is.
     for rel in EXEMPT:
         unlisted = f"refuse: unreadable: {rel.rsplit('/', 1)[0]}/"
         if (rel not in sums_seen and unlisted not in refusals
