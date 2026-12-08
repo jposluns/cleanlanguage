@@ -988,6 +988,20 @@ CASE_ABSENT="not registered" run_case "--base draft: the first 4 alone, with no 
   "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK")" "" "" 0 --base draft
 run_case "--base draft: a Draft guard run that failed still reads red" \
   "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" '{"status":"completed","conclusion":"failure","name":"Draft guard","app":{"slug":"github-actions"}}' "$CF")" "" "" 1 --base draft
+# A Draft guard run that does appear on a head read with --base draft counts like
+# any other run of the 5 Actions jobs (the docstring of tools/ci-status.py): one
+# that concludes skipped or neutral reads red, as any required Actions job does,
+# and one that is queued or still running keeps the reading pending. A reader that
+# let a skipped or neutral Draft guard pass under --base draft, or ignored an
+# unfinished one there, would read these heads green (exit 0) and fail here.
+for concl in skipped neutral; do
+  run_case "--base draft: a Draft guard run concluding $concl reads red" \
+    "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "{\"status\":\"completed\",\"conclusion\":\"$concl\",\"name\":\"Draft guard\",\"app\":{\"slug\":\"github-actions\"}}" "$CF")" "" "" 1 --base draft
+done
+for st in queued in_progress; do
+  run_case "--base draft: a Draft guard run with the status $st keeps the reading pending" \
+    "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "{\"status\":\"$st\",\"conclusion\":null,\"name\":\"Draft guard\",\"app\":{\"slug\":\"github-actions\"}}" "$CF")" "" "" 2 --base draft
+done
 CASE_NEEDLE="required check(s) Plugin manifests, Skill discovery, Agent Plugins manifest, CI status tests not registered for 0000000000000000000000000000000000000000; not green" \
   run_case "--base draft: every missing required check but Draft guard is named, in order, and nothing else" \
   '{"check_runs":[{"status":"completed","conclusion":"success","name":"check","app":{"slug":"github-actions"}}]}' "" "" 2 --base draft
