@@ -96,8 +96,9 @@ Per item (the machine-local "Working method" section sets which of these steps a
     its place. While a seed is owed, the COMBINE step is HELD as (c) holds it. A seed leg of
     either family that runs and delivers no seed is a failed seed leg (the quote and leg-failure
     conditions of FAILED LEG below bind review legs only, not seed output): its seed is OWED in
-    the same way. A seed leg that runs and stops at its cost cap is not a failed seed leg. A seed
-    owed because its family is at its cost cap, before or during its leg, is OWED for a cost cap.
+    the same way. A seed leg that runs and stops at its cost cap is not a failed seed leg, and it
+    leaves its seed OWED for a cost cap. A seed owed because its family is at its cost cap, before
+    or during its leg, is OWED for a cost cap.
     Every other owed seed, whatever its family and whether the family was unreachable or its
     seed leg failed, follows the order that the fleet family rule
     (rule 18) sets for a failed leg: "Re-issue a failed leg on the same model once. If it fails
@@ -206,8 +207,9 @@ model=; a leg whose observed model= is a google/ model sits in the gemini
 seat, under the GEMINI ROLE LIMIT, not this one. The definitions of a critical change and of a
 security-control review below, and the floor below, bind every change, whatever family reviews
 it. Under the fleet family rule (rule 18), `openai/…` legs run on OpenRouter until the codex
-Team-seat change lands, and security codex legs always do. The seat order for codex legs is set
-by the owner seat ruling of 2026-12-07, "Own seats first, security on OR", not here.
+Team-seat change lands, and security codex legs always do. The seat order for codex legs of every
+kind is set by the owner seat ruling of 2026-12-07, "Own seats first, security on OR", not here;
+under that same ruling, security-route legs stay OpenRouter-only.
 Every OpenAI-family leg is dispatched with `ORCH_MAX_FAILOVERS=1` (1 account, no failover),
 which is the failover bound of its dispatch under FAILED LEG; a leg of another vendor on the
 codex route keeps the failover bound of its own dispatch. An OpenAI-family leg that fails in
