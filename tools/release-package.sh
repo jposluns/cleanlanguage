@@ -11,6 +11,11 @@
 # bytes and checksum; different zip builds can differ, so a digest is
 # comparable only between builds made with the same zip binary.
 #
+# Each step resolves HEAD anew when it reads it, so a HEAD that moves during a
+# build (a commit or checkout in the same repository while it runs) can give
+# the skill zip and the plugin zip 2 commits; the cross-archive check catches
+# only a shared file that differs. Do not move HEAD while a build runs.
+#
 # What it does, in order:
 #
 #   1. Reads the version from the first Version: line in cleanlanguage/skills/cleanlanguage/SKILL.md
@@ -56,20 +61,34 @@
 #      same git tree, excluding the plugin manifest, and verifies every
 #      archived file's bytes against its git blob under cleanlanguage/, so a
 #      git attribute such as export-subst cannot change the shipped bytes
-#      unnoticed.
-#   7. Moves the 2 verified zips into dist/, then their .sha256 files. Steps 5
-#      and 6 run in 1 work folder that the build makes in dist/ with mktemp
-#      (dist/.release-package.XXXXXX, mode 0700), so no unverified output
-#      ever sits under an output name in dist/.
+#      unnoticed. Then holds the skill zip to the skill-only limits (D-129):
+#      exactly 1 entry named SKILL.md, no .claude-plugin/ path component at
+#      any depth, and at most 200 file entries.
+#   7. Lays out the plugin zip from a 2nd, untouched git archive extraction in
+#      plugin/ of the work folder, stamped and moded as in step 5, and zips it
+#      with the same recipe under its 1 top-level cleanlanguage/ folder, so
+#      the plugin zip holds exactly what git records under cleanlanguage/,
+#      both manifests and the skills/cleanlanguage/ nesting included. Writes
+#      SHA256SUMS, the 2 versioned .sha256 files joined in LC_ALL=C name
+#      order. Verifies the plugin zip's entry list against the git tree, its
+#      structure, and every entry's bytes against its git blob, then that
+#      each skill zip entry equals its plugin zip entry byte for byte.
+#   8. Moves the 3 verified zips into dist/, then their .sha256 files, then
+#      SHA256SUMS. Steps 5 to 7 run in 1 work folder that the build makes in
+#      dist/ with mktemp (dist/.release-package.XXXXXX, mode 0700), so no
+#      unverified output ever sits under an output name in dist/.
 #
-# It writes dist/cleanlanguage.zip, dist/cleanlanguage-<version>.zip, and a
-# .sha256 beside each, only after every check passes.
+# It writes dist/cleanlanguage.zip, dist/cleanlanguage-<version>.zip,
+# dist/cleanlanguage-plugin-<version>.zip, a .sha256 beside each, and
+# dist/SHA256SUMS, only after every check passes. It writes no unversioned
+# plugin zip.
 #
 # What it removes. Recursively, it removes only its own work folder, by the
 # path that mktemp gave in this run; it never removes recursively a folder
 # that it did not make in this run. Non-recursively, it removes each regular
-# file in dist/ named cleanlanguage.zip or cleanlanguage-X.Y.Z.zip (X, Y and
-# Z each 1 or more ASCII digits) or the .sha256 of either, before every
+# file in dist/ named cleanlanguage.zip, cleanlanguage-X.Y.Z.zip or
+# cleanlanguage-plugin-X.Y.Z.zip (X, Y and Z each 1 or more ASCII digits),
+# the .sha256 of any of them, or SHA256SUMS, before every
 # check but the refusal of a linked or non-folder dist, and again on a
 # failed exit, so that a refused build leaves no zip and no .sha256 that a
 # reader could take for its own. It keeps every other entry of dist/,
@@ -82,7 +101,7 @@
 # What it refuses, each with exit 1 and a message: a dist that is a
 # symbolic link or that exists and is not a folder, before it removes
 # anything; a removal at the start that fails; an object other than a
-# regular file at 1 of the 4 names it writes, once it knows the version
+# regular file at 1 of the 7 names it writes, once it knows the version
 # and before it makes dist/ or its work folder; and a dist that is a
 # symbolic link after it makes dist/. It moves each output from its work
 # folder to the folder that holds the work folder, so the outputs land
@@ -109,14 +128,15 @@
 # and its own commands inherit that, so 1 sent to the whole process group
 # cannot end them either. A signal that arrives before the exit trap is
 # set, when the build has removed and written nothing, leaves dist/ as it
-# was. A refused build therefore leaves in dist/ no zip
-# and no .sha256, unless a removal itself fails: the build then still
+# was. A refused build therefore leaves in dist/ no zip, no .sha256
+# and no SHA256SUMS, unless a removal itself fails: the build then still
 # fails, and an output that it could not remove stays. 3 signals that end
 # a process run no trap: SIGKILL, which no process can trap, and signals 32
 # and 33, which the C library keeps for its own use, so that a trap that
 # bash sets for them does not take effect. Such a signal can leave the work
-# folder in dist/ and, during the moves, a zip without its .sha256; the
-# next build removes such outputs and keeps the folder.
+# folder in dist/ and, during the moves, a zip without its .sha256 or the
+# .sha256 files without SHA256SUMS; the next build removes such outputs and
+# keeps the folder.
 # It never tags, pushes, or talks to the network.
 #
 # Usage:
@@ -223,8 +243,10 @@ fi
 # Remove each regular file in dist/ with an output name, and nothing else: no
 # folder, no symbolic link and no entry of any other name, so a folder with
 # a work-folder name that an earlier build left stays. An output name is
-# cleanlanguage.zip, cleanlanguage-X.Y.Z.zip or the .sha256 of either, where
-# X, Y and Z are 1 or more ASCII digits. The name test lists each digit, not
+# cleanlanguage.zip, cleanlanguage-X.Y.Z.zip, cleanlanguage-plugin-X.Y.Z.zip,
+# the .sha256 of any of them, or SHA256SUMS, where X, Y and Z are 1 or more
+# ASCII digits; an unversioned cleanlanguage-plugin.zip is not an output
+# name, since no build writes one. The name test lists each digit, not
 # a range such as [0-9]: a range in a bash =~ test follows the locale, and
 # under LC_ALL=en_US.UTF-8 it also takes digits outside ASCII, such as an
 # Arabic-Indic digit. The removal enters dist/ once, in a subshell, and
@@ -234,7 +256,7 @@ fi
 # failed or cd cannot enter dist/. With no dist/ folder there is nothing to
 # remove.
 remove_outputs() {
-  local output_name='^cleanlanguage(-[0123456789]+\.[0123456789]+\.[0123456789]+)?\.zip(\.sha256)?$'
+  local output_name='^(cleanlanguage(-[0123456789]+\.[0123456789]+\.[0123456789]+)?\.zip(\.sha256)?|cleanlanguage-plugin-[0123456789]+\.[0123456789]+\.[0123456789]+\.zip(\.sha256)?|SHA256SUMS)$'
   { [ -d dist ] && [ ! -L dist ]; } || return 0
   (
     cd -P -- ./dist || exit 1
@@ -356,11 +378,13 @@ fi
 # has removed every regular file at an output name, or the build has exited,
 # so an object still at an output name is one that the packager does not
 # write: a symbolic link (followed or not), folder, FIFO or other special
-# file at 1 of the 4 names this build writes is refused here, before the
+# file at 1 of the 7 names this build writes is refused here, before the
 # build makes dist/ or its work folder or writes anything to dist/, and is
 # left as it is.
 for path in dist/cleanlanguage.zip "dist/cleanlanguage-${version}.zip" \
-  dist/cleanlanguage.zip.sha256 "dist/cleanlanguage-${version}.zip.sha256"; do
+  "dist/cleanlanguage-plugin-${version}.zip" \
+  dist/cleanlanguage.zip.sha256 "dist/cleanlanguage-${version}.zip.sha256" \
+  "dist/cleanlanguage-plugin-${version}.zip.sha256" dist/SHA256SUMS; do
   if [ -L "${path}" ] || { [ -e "${path}" ] && [ ! -f "${path}" ]; }; then
     fail "${path} exists and is not a regular file that the packager wrote; move it out of dist/ and build again"
   fi
@@ -500,8 +524,9 @@ grep -Eq '^name:[[:space:]]*cleanlanguage[[:space:]]*$' <<< "${skill}" \
 # root so a marketplace install copies only the skill tree. The plugin
 # manifest therefore sits inside the tree this script archives, and the
 # layout step in the work folder below deliberately keeps it out of the
-# zip: the zip is the skill artefact, and the plugin ships through the
-# marketplace. The version, name, and source checks run here because this
+# skill zip: the skill zip is the skill artefact, and the plugin ships
+# through the marketplace and as the plugin zip, which keeps both
+# manifests. The version, name, and source checks run here because this
 # is the script that runs at release time. A version that disagrees with SKILL.md is exactly what would
 # ship a plugin pinned to the wrong release, and a source that regresses to
 # "./" is exactly what would ship the whole repository. Read from the git
@@ -512,10 +537,20 @@ git cat-file -e HEAD:cleanlanguage/.claude-plugin/plugin.json 2>/dev/null \
 git cat-file -e HEAD:.claude-plugin/marketplace.json 2>/dev/null \
   || fail ".claude-plugin/marketplace.json is missing at HEAD"
 
-plugin_version="$(git show HEAD:cleanlanguage/.claude-plugin/plugin.json \
-  | python3 -I -S -c 'import json,sys; print(json.load(sys.stdin).get("version",""))')"
-[ "${plugin_version}" = "${version}" ] \
-  || fail "plugin.json version (${plugin_version}) does not match SKILL.md (${version})"
+# The plugin zip carries 2 manifests that name a version, the Claude Code
+# manifest and the Agent Plugins manifest; no other packaged file names one.
+# Each must name the SKILL.md version, so a build whose manifests a version
+# bump left behind is refused, naming the file. A manifest that is missing,
+# cannot be read as JSON, or whose version is not a string is refused too.
+for manifest in cleanlanguage/.claude-plugin/plugin.json cleanlanguage/plugin.json; do
+  git cat-file -e "HEAD:${manifest}" 2>/dev/null \
+    || fail "${manifest} is missing at HEAD"
+  manifest_version="$(git show "HEAD:${manifest}" \
+    | python3 -I -S -c 'import json,sys; v=json.load(sys.stdin).get("version",""); print(v if isinstance(v,str) else repr(v))')" \
+    || fail "could not read the version of ${manifest} at HEAD"
+  [ "${manifest_version}" = "${version}" ] \
+    || fail "${manifest} version (${manifest_version}) does not match SKILL.md (${version})"
+done
 
 plugin_name="$(git show HEAD:cleanlanguage/.claude-plugin/plugin.json \
   | python3 -I -S -c 'import json,sys; print(json.load(sys.stdin).get("name",""))')"
@@ -626,8 +661,8 @@ mkdir "${work}/src"
 git archive --format=tar HEAD cleanlanguage | tar -xf - -C "${work}/src"
 # Keep the downloadable skill zip free of plugin metadata: the Claude
 # manifest (.claude-plugin/plugin.json) and the Agent Plugins manifest (the
-# root plugin.json) both ship through the marketplace install, never
-# through the zip. rmdir, not rm -rf, so an unexpected extra file under
+# root plugin.json) both ship through the marketplace install and the
+# plugin zip, never through the skill zip. rmdir, not rm -rf, so an unexpected extra file under
 # .claude-plugin/ fails the build loudly instead of being discarded.
 rm "${work}/src/cleanlanguage/plugin.json"
 rm "${work}/src/cleanlanguage/.claude-plugin/plugin.json"
@@ -757,19 +792,142 @@ done <<EOF_ENTRIES
 ${actual}
 EOF_ENTRIES
 
-# Every check passed. Move the 2 zips into dist/, then their .sha256 files, so a
-# .sha256 that a build moved into dist/ has its zip beside it, unless a
-# removal, at the start of a later build or in an exit trap, removed that
-# zip and then failed to remove the .sha256, or a signal that runs no trap
-# (SIGKILL, or signal 32 or 33) ended a later build during its first
-# removal. Each of the 4 moves is a rename from the work folder to the
-# folder that holds it, named as .. of the work folder,
+# The skill-only limits (D-129) on the built skill zip, read from its own
+# entry list: exactly 1 entry whose basename is SKILL.md, no .claude-plugin/
+# path component at any depth, and at most 200 file entries. The allowlist
+# and the entry-list check above already keep these out of a zip built from
+# an allowed tree; these checks hold the archive itself to the limits, the
+# same defence against a coordinated revert that the root-layout and
+# manifest checks above give.
+skill_md_count="$(grep -Ec '(^|/)SKILL\.md$' <<< "${actual}" || true)"
+[ "${skill_md_count}" = "1" ] \
+  || fail "the skill zip must hold exactly 1 SKILL.md entry, but holds ${skill_md_count}"
+if grep -Eq '(^|/)\.claude-plugin(/|$)' <<< "${actual}"; then
+  fail "the skill zip must hold no .claude-plugin/ entry at any depth"
+fi
+skill_entry_count="$(grep -c '' <<< "${actual}")"
+[ "${skill_entry_count}" -le 200 ] \
+  || fail "the skill zip holds ${skill_entry_count} files; the skill-only limit is 200"
+
+# The plugin zip: a 2nd, untouched git archive extraction in plugin/ of the
+# work folder, since the layout in src/ above has removed both manifests and
+# re-rooted the skill. It is stamped and moded as src/ is, and zipped by the
+# same recipe from plugin/, so every entry carries the 1 top-level
+# cleanlanguage/ folder and the same commit gives the same bytes, given the
+# same zip binary. Its .sha256 is written in the form of the skill zip's.
+mkdir "${work}/plugin"
+git archive --format=tar HEAD cleanlanguage | tar -xf - -C "${work}/plugin"
+(
+  cd -- "${work}/plugin"
+  find . -type d -exec chmod 755 {} +
+  find . -type f -exec chmod 644 {} +
+  find . -exec touch -h -d "@${commit_epoch}" {} +
+)
+(
+  cd -- "${work}/plugin"
+  find . -type f -printf '%P\n' | LC_ALL=C sort \
+    | env -u ZIP -u ZIPOPT TZ=UTC zip -q -X -D -@ "${work}/cleanlanguage-plugin-${version}.zip"
+)
+(
+  cd -- "${work}"
+  sha256sum "cleanlanguage-plugin-${version}.zip" > "cleanlanguage-plugin-${version}.zip.sha256"
+)
+# SHA256SUMS is the 2 versioned .sha256 files joined in LC_ALL=C name order,
+# so it cannot disagree with the per-asset manifests: 1 hashing of each zip.
+# It lists versioned names only, never the stable cleanlanguage.zip.
+sums_order="$(printf '%s\n' "cleanlanguage-${version}.zip.sha256" \
+  "cleanlanguage-plugin-${version}.zip.sha256" | LC_ALL=C sort)"
+(
+  cd -- "${work}"
+  while IFS= read -r manifest; do
+    cat -- "./${manifest}"
+  done <<< "${sums_order}" > SHA256SUMS
+)
+# Hold SHA256SUMS to the grammar every reader of the published file takes:
+# exactly 2 lines, each ending with LF, in sha256sum form (64 lower-case hex
+# digits, 2 spaces, a name), naming the 2 versioned zips in LC_ALL=C name
+# order. grep -c counts a last line with no LF, so the final byte is read
+# apart; a CR stays in the name sed reads and so fails the comparison. A
+# command substitution drops NUL bytes, so a file holding any NUL byte is
+# refused first, by comparing it with itself less its NUL bytes.
+sums_names="$(printf '%s\n' "cleanlanguage-${version}.zip" \
+  "cleanlanguage-plugin-${version}.zip" | LC_ALL=C sort)"
+sums_named="$(LC_ALL=C sed -E -n 's/^[0-9a-f]{64}  (.*)$/\1/p' "${work}/SHA256SUMS")"
+if ! LC_ALL=C tr -d '\000' < "${work}/SHA256SUMS" | cmp -s - "${work}/SHA256SUMS" \
+  || [ "$(LC_ALL=C grep -c '' "${work}/SHA256SUMS")" != "2" ] \
+  || [ -n "$(tail -c 1 -- "${work}/SHA256SUMS")" ] \
+  || [ "${sums_named}" != "${sums_names}" ]; then
+  fail "SHA256SUMS must be exactly 2 LF-ended lines in sha256sum form naming the 2 versioned zips"
+fi
+
+# The plugin zip's entry list must equal the git tree under cleanlanguage/
+# exactly, with no filter: both manifests and the skills/cleanlanguage/
+# nesting stay.
+plugin_zip="${work}/cleanlanguage-plugin-${version}.zip"
+plugin_expected="$(printf '%s\n' "${files}" | LC_ALL=C sort)"
+plugin_actual="$(unzip -Z1 "${plugin_zip}" | grep -v '/$' | LC_ALL=C sort)"
+if [ "${plugin_expected}" != "${plugin_actual}" ]; then
+  echo "release-package: the plugin archive entry list does not match the git tree:" >&2
+  diff <(printf '%s\n' "${plugin_expected}") <(printf '%s\n' "${plugin_actual}") >&2 || true
+  exit 1
+fi
+# Lock in the plugin layout against a coordinated revert of the zip and the
+# expected list: 1 top-level cleanlanguage/ folder, both manifests, and the
+# nested SKILL.md.
+if grep -qv '^cleanlanguage/' <<< "${plugin_actual}"; then
+  fail "every plugin archive entry must sit under 1 top-level cleanlanguage/ folder"
+fi
+for required in cleanlanguage/.claude-plugin/plugin.json cleanlanguage/plugin.json \
+  cleanlanguage/skills/cleanlanguage/SKILL.md; do
+  grep -Fqx "${required}" <<< "${plugin_actual}" \
+    || fail "the plugin archive is missing ${required}"
+done
+# Every plugin archive byte must equal its git blob at the same path, so a
+# git attribute such as export-subst cannot alter the shipped content, the
+# same threat the skill zip check above names; the plugin zip carries the 2
+# manifests, which no skill zip check reads.
+while IFS= read -r entry; do
+  [ -n "${entry}" ] || continue
+  if ! cmp -s <(unzip -p "${plugin_zip}" "${entry}") <(git cat-file blob "HEAD:${entry}"); then
+    echo "release-package: archived ${entry} in the plugin zip differs from its git blob (HEAD:${entry})" >&2
+    exit 1
+  fi
+done <<EOF_PLUGIN_ENTRIES
+${plugin_actual}
+EOF_PLUGIN_ENTRIES
+# Every skill zip entry must equal, byte for byte, the plugin zip entry that
+# the layout step's re-rooting maps it from, so the 2 archives cannot ship
+# different skill files.
+while IFS= read -r entry; do
+  [ -n "${entry}" ] || continue
+  case "${entry}" in
+    SKILL.md | references/*) plugin_entry="cleanlanguage/skills/cleanlanguage/${entry}" ;;
+    *) plugin_entry="cleanlanguage/${entry}" ;;
+  esac
+  if ! cmp -s <(unzip -p "${work}/cleanlanguage.zip" "${entry}") <(unzip -p "${plugin_zip}" "${plugin_entry}"); then
+    echo "release-package: ${entry} in the skill zip differs from ${plugin_entry} in the plugin zip" >&2
+    exit 1
+  fi
+done <<EOF_CROSS_ENTRIES
+${actual}
+EOF_CROSS_ENTRIES
+
+# Every check passed. Move the 3 zips into dist/, then their .sha256 files,
+# then SHA256SUMS, so a .sha256 that a build moved into dist/ has its zip
+# beside it and SHA256SUMS has both versioned zips and their .sha256 files
+# beside it, unless a removal, at the start of a later build or in an exit
+# trap, removed that zip and then failed to remove the .sha256, or a signal
+# that runs no trap (SIGKILL, or signal 32 or 33) ended a later build during
+# its first removal. Each of the 7 moves is a rename from the work folder to
+# the folder that holds it, named as .. of the work folder,
 # so the outputs land beside the work folder of this run; if that folder is
 # no longer at the path that mktemp gave, the move fails. -T makes mv treat
 # the target as a name, never as a folder to move into, so a folder put at
 # an output name after the refusal above makes the move fail.
 for name in cleanlanguage.zip "cleanlanguage-${version}.zip" \
-  cleanlanguage.zip.sha256 "cleanlanguage-${version}.zip.sha256"; do
+  "cleanlanguage-plugin-${version}.zip" \
+  cleanlanguage.zip.sha256 "cleanlanguage-${version}.zip.sha256" \
+  "cleanlanguage-plugin-${version}.zip.sha256" SHA256SUMS; do
   mv -fT -- "${work}/${name}" "${work}/../${name}"
 done
 

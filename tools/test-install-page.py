@@ -10,7 +10,11 @@ user and 1 as root, adding a cached file of it too), swaps 2 family pages, or
 adds a file that Cloudflare Pages may run or read: package.json,
 functions/_middleware.js, site/_worker.js, site/_worker.js/index.js,
 wrangler.json, wrangler.jsonc, wrangler.toml, runtime.txt, requirements.txt,
-Pipfile or Gemfile. The copy holds the 3 stylesheets too. For check 7,
+Pipfile or Gemfile. The copy holds the 3 stylesheets too. Its
+site/_redirects and site/_headers, and the whole site/ that some cases copy,
+are put into the unhosted state (no hosted plugin zip, no SHA256SUMS and none
+of their lines), whatever state the committed tree is in, so the line numbers
+the cases expect hold in both states. For check 7,
 cases add a page or a folder named as a source, a file, a folder or a link
 under site/assets/, copy the whole committed site/ over the copy, or add a
 rule to
@@ -734,7 +738,32 @@ UNEVALUATED = "which could not be evaluated: "
 TARGET = (REDIRECT + " from the page or serve other content. Under a loaded segment a rule passes only when it sends "
           "its source with the status 301 to a file under /assets/baseline/logos/ that tools/check-baseline-pin.py "
           "pins, and ")
-RELEASE_LINES = "".join((REPO_ROOT / REDIRECTS).read_text(encoding="utf-8").splitlines(keepends=True)[:14])
+# The URL patterns of the 2 site/_headers rules that a tree hosting a plugin zip adds (tools/set-release-links.py with
+# --plugin-checksum), beside 1 line of site/_redirects that names cleanlanguage-plugin and the zip and SHA256SUMS under
+# site/downloads/.
+HOSTED_RULE = re.compile(r"/downloads/(cleanlanguage-plugin-[^/\s]*\.zip|SHA256SUMS)")
+HOSTED_ENTRY = re.compile(r"cleanlanguage-plugin.*|SHA256SUMS")
+
+
+def unhosted_text(relative: str) -> str:
+    """The committed text of relative in the unhosted state, whatever state the committed tree is in: site/_redirects
+    with no line that names cleanlanguage-plugin, site/_headers with no block whose URL pattern is 1 of HOSTED_RULE,
+    and any other file as committed. On a committed tree in the unhosted state this is the committed text, byte for
+    byte. make_root() and whole_site() write it, so every case reads the line numbers and the release lines of the
+    unhosted site/_redirects in either state; tools/test-release-links.py and tools/test-build-site.py build the same
+    state with their unhost()."""
+    text = (REPO_ROOT / relative).read_bytes().decode("utf-8")
+    if relative == REDIRECTS:
+        return "\n".join(line for line in text.split("\n") if "cleanlanguage-plugin" not in line)
+    if relative == HEADERS and text.endswith("\n"):
+        kept = [block for block in text[:-1].split("\n\n")
+                if not HOSTED_RULE.fullmatch(next((line for line in block.split("\n")
+                                                   if line.strip() and not line.strip().startswith("#")), ""))]
+        return "\n\n".join(kept) + "\n"
+    return text
+
+
+RELEASE_LINES = "".join(unhosted_text(REDIRECTS).splitlines(keepends=True)[:14])
 # The gate's words for a line of site/_redirects that holds a character other than the line feed at which a reading
 # may end a line or a field, and each such character, named: str.splitlines() ends a line at each of the first 10, and
 # str.split() a field at each but the last 3, which are other control characters and a byte order mark.
@@ -952,6 +981,9 @@ def make_root(scratch: Path, files: list[str] = FILES) -> Path:
     for relative in files:
         (root / relative).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO_ROOT / relative, root / relative)
+        if relative in (REDIRECTS, HEADERS):
+            # The copy is in the unhosted state whatever state the committed tree is in (unhosted_text()).
+            (root / relative).write_bytes(unhosted_text(relative).encode("utf-8"))
     return root
 
 
@@ -1033,8 +1065,19 @@ def link(relative: str, to: str):
 
 def whole_site(root: Path) -> None:
     """Copy the whole committed site/ over the copy's, so that occupied() of check 7 lists every file and folder of
-    the committed tree."""
+    the committed tree, then put it into the unhosted state, as make_root() does: no hosted plugin zip and no
+    SHA256SUMS under site/downloads/, and site/_redirects and site/_headers as unhosted_text() gives them."""
     shutil.copytree(REPO_ROOT / "site", root / "site", dirs_exist_ok=True, symlinks=True)
+    downloads = root / "site/downloads"
+    if downloads.is_dir():
+        for entry in downloads.iterdir():
+            if HOSTED_ENTRY.fullmatch(entry.name):
+                if entry.is_dir() and not entry.is_symlink():
+                    shutil.rmtree(entry)
+                else:
+                    entry.unlink()
+    for relative in (REDIRECTS, HEADERS):
+        (root / relative).write_bytes(unhosted_text(relative).encode("utf-8"))
 
 
 def target(rest: str, source: str = "/assets/baseline/logos/aiqt-zz.svg"):

@@ -1,0 +1,107 @@
+Release 1.0.17 with the packaged plugin (#310)
+
+Releases version 1.0.17: the skill of 1.0.16 with only its version
+bumped, plus the packaged plugin, the install route that uses it and
+the install text for it. No skill rule text changes.
+
+The version bump follows the change that made 1.0.16. SKILL.md names
+version 1.0.17 and the Released date 2026-12-07, the UTC day the
+release is published. Both plugin manifests name 1.0.17, so the plugin
+version matches the skill version.
+The 4 portable texts carry the same version and date:
+tools/build-portable-text.py regenerates the full and 29k texts from
+SKILL.md, and the 11k and 8k texts are edited by hand. The new values
+are as long as the old ones, so no size changes.
+tools/portable-text-skill-source.sha256 records the new skill-source
+hash. tools/set-release-links.py, run with --version 1.0.17, the zero
+checksum placeholder and --date 2026-12-07, points the install page,
+the verify page, the redirects and site-src/release.json at v1.0.17
+and stamps as modified the pages that run changes.
+tools/generate-sitemap.py --write moves their lastmod. The re-stamp
+from 2026-12-06 to 2026-12-07 was made as the runbook says: SKILL.md
+and the 11k and 8k texts by hand, then tools/build-portable-text.py,
+tools/set-release-links.py with that --date,
+tools/check-portable-text-sync.sh --update and
+tools/generate-sitemap.py --write. It moved the modified date of the
+instructions page, which embeds the full text, and its lastmod.
+release-notes/1.0.17.md holds the notes of this release: the skill
+version is set to 1.0.17 and the skill is otherwise unchanged, and the
+release adds the packaged plugin with a SHA256SUMS file to check it.
+
+The packager builds cleanlanguage-plugin-<version>.zip from a second,
+untouched git archive extraction, with both manifests and the
+skills/cleanlanguage/ nesting kept, sorted members, the commit time on
+every entry and fixed modes. It checks the plugin zip's entry list, its
+layout and every entry's bytes against git, refuses a build where
+either plugin manifest names a version other than the SKILL.md version,
+and checks that each skill file is byte-equal in the 2 zips. It writes
+dist/SHA256SUMS, the 2 versioned .sha256 files joined in LC_ALL=C name
+order, and no unversioned plugin zip. The release workflow publishes the
+plugin zip, its .sha256 and SHA256SUMS. Right after the first
+publication it lists and downloads all 7 assets back and refuses the
+run unless each is a regular file byte-equal to the staged dist/ file
+it was uploaded from. On a re-run it requires all 7 assets, verifies the
+plugin zip against its published checksum, and refuses a SHA256SUMS
+that is not exactly the 2 versioned published checksums. The site
+writer gains --plugin-checksum for the post-release pull request that
+hosts the plugin zip and SHA256SUMS on the site, and
+check-release-links, check-headers and the live checksum check hold the
+hosted plugin side to its state: nothing hosted, the pre-tag window, or
+published. This release hosts nothing on the site yet. From 1.0.17 on,
+the live checksum check also downloads the GitHub plugin zip that the
+install page links to, with its published .sha256 and the published
+SHA256SUMS, in every hosting state. It refuses (exit 2) a missing or
+malformed file, a zip that does not hash to its .sha256 or to its
+SHA256SUMS line, and a SHA256SUMS whose skill line is not the skill
+digest verified from the published skill zip. It fails closed (exit 2)
+on a version it cannot read as X.Y.Z, never passing it unchecked.
+The live checksum check and check-release-links open each hosted or
+downloaded SHA256SUMS, manifest and zip with O_NOFOLLOW and read it only
+when the opened file is a regular file. check-release-links also holds
+each GitHub plugin zip link and SHA256SUMS link on the site, the install
+page's 2 links among them, to the SKILL.md version and its tag. It also
+holds each bare cleanlanguage-plugin-<version>.zip name on an HTML page
+to the release.
+
+The install page and INSTALL.md gain the section "Install the plugin in
+your AI development tool", after the Claude routes in INSTALL.md and
+after the section for technical users on the install page. The plugin
+install command comes first: add this repository as a plugin
+marketplace, then install the cleanlanguage plugin from it, as
+.claude-plugin/marketplace.json names them. The text then says that the
+marketplace command installs the plugin as it is currently published in
+the repository and is not pinned to a release tag. From 1.0.17, the zip
+is the copy of a release that can be verified. The text says that
+releases from the one that added the plugin zip on publish it with a
+checksum list, and that the releases page shows which releases carry
+it, so it names no version and claims no zip for earlier releases. The
+download of the zip and of SHA256SUMS, then the check of the zip
+against SHA256SUMS, follow in that order, with sha256sum, shasum and
+Get-FileHash. As on the verify page, the text says that letter case
+does not matter, since PowerShell prints the hash in upper case and
+SHA256SUMS is in lower case. The text gives no step to
+install the plugin from the zip, since no such step is sourced here,
+and the release notes no longer call the zip installable.
+tools/build-site.py gives every page the release tokens
+release.plugin_zip_name, release.plugin_zip_url and release.sums_url,
+so the install page names the assets of the release it points at.
+
+Known limits, reported and not changed here: SHA256SUMS lists the
+versioned zips only, so it does not list the stable cleanlanguage.zip,
+which the packager copies byte for byte to the versioned skill zip; and
+the asset names are written out in each tool and in the release
+workflow, not taken from 1 shared definition.
+
+Follow-ups, not changed here. Some gate inputs are still checked with
+lstat and then read with a call that follows a link (site/_redirects,
+the verify and install pages and site-src/release.json in
+check-release-links, and site/_redirects and the verify page in the
+live checksum check); a link is refused, so only the race between the
+2 calls remains, and moving them to the no-follow reader changes the
+error paths that many tests pin. No test pins the asset list of the
+first-publication readback in the release workflow, and its refusal
+test covers 5 of the 7 assets. The packager tests need a commit that
+an exported snapshot does not hold, so they run only in the full
+repository.
+
+.github/squash/310.txt holds this message.

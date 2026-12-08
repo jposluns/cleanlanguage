@@ -528,10 +528,11 @@ def run_packager(version_block: str | None, plugin_version: str, locale: str | N
                 (wt / "cleanlanguage" / "skills" / "cleanlanguage" / "SKILL.md").write_bytes(raw_skill)
             else:
                 (wt / "cleanlanguage" / "skills" / "cleanlanguage" / "SKILL.md").write_text(skill, encoding="utf-8")
-            pj = wt / "cleanlanguage" / ".claude-plugin" / "plugin.json"
-            data = json.loads(pj.read_text(encoding="utf-8"))
-            data["version"] = plugin_version
-            pj.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            # Both plugin manifests carry the version, and the packager holds each to SKILL.md.
+            for pj in (wt / "cleanlanguage" / ".claude-plugin" / "plugin.json", wt / "cleanlanguage" / "plugin.json"):
+                data = json.loads(pj.read_text(encoding="utf-8"))
+                data["version"] = plugin_version
+                pj.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
             if tree_edit is not None:
                 tree_edit(wt)
             # core.autocrlf=false commits each file's bytes as written, so a

@@ -1,0 +1,19 @@
+Point the site downloads at v1.0.17 (#326)
+
+Points the verify page at the published v1.0.17 release, following the
+release runbook.
+
+- The verify page now shows the SHA-256 of the published
+  `cleanlanguage-1.0.17.zip`,
+  `ae5e5638ba8e758020feeb180b3e4388a5783eb6b62673d77c5a07614818f730`,
+  taken from the release asset and checked against its published
+  `.sha256` file and `SHA256SUMS`.
+- `site-src/release.json`, `site-src/site.json`,
+  `site/verify/index.html` and `site/sitemap.xml` change.
+- Gates run: `check-release-links.py`, `check-page-metadata.py`,
+  `generate-sitemap.py`, `check-links.py`, `check-install-page.py` and
+  `build-site.py --check` all pass, and the full check battery passed on
+  this commit.
+- After merge, `check-release-checksum-live.py` must pass on main; it
+  fails today because the release is published and the site is not yet
+  flipped.
