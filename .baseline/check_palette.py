@@ -17,7 +17,7 @@ must be at least 5.0 apart from --text in OKLab (x 100) on those surfaces. On da
 before 1.17.3, where --heading-fg falls back to var(--text)) fails: replace
 palettes.css and this gate together. Also from 1.17.3 the wide banner's text, in every banner variant (.banner and
 .banner-fill alike; until 1.17.2 a filled title's gradient sat on the bare picture, a ground this gate cannot
-check), sits on the --banner-scrim backing: --banner-ink (the title, set per site in palettes.css) and
+check), sits on the --banner-scrim backing: --banner-ink (the title, declared in every site block of palettes.css, one pale gold for every site) and
 --banner-tagline are each checked as text (4.5:1) on --banner-scrim. Each state requires its site's
 --banner-ink in palettes.css, and the resolved ink must be at least 5.0 apart from --text in OKLab (x 100).
 The title and tagline must be at least 5.0 apart in OKLab (x 100) in both layouts: --banner-ink and
@@ -74,7 +74,8 @@ COMPONENT = ["chip-fg", "chip-border", "chip-hover-fg", "chip-hover-border", "ch
              # from 1.11.2: the warm inline ink (span.warm)
              "ink-warm",
              # from 1.11.3 the heading ink of plain and tinted bands; from 1.17.3 the ink of every page title and
-             # section heading (h1, h2, h3 and .doc h4), set per site in palettes.css
+             # section heading (h1, h2, h3 and .doc h4), declared in every site block of palettes.css (one gold for
+             # every site, owner ruling 2026-12-09)
              "heading-fg",
              # from 1.17.3: the wide banner's title ink, tagline ink and the solid backing both sit on
              "banner-ink", "banner-tagline", "banner-scrim"]

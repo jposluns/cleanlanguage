@@ -10,9 +10,12 @@
    --bg, --surface-sunken, --surface-raised and --callout-bg and
    visibly distinct from --text in both schemes, and
    --banner-ink, the banner title's ink in every banner variant
-   (a pale tint of the site's hue), measured at 4.5:1 or better
-   on the --banner-scrim backing and distinct from
-   --banner-tagline and --text. */
+   and the light-mode dark-band heading ink: one pale gold for
+   every scheme (owner ruling 2026-12-09; panel Q-GOLD2),
+   measured at 4.5:1 or better on the --banner-scrim backing
+   and on the dark band, and distinct from --banner-tagline
+   and --text. Dark-band headings in dark mode read the dark
+   --heading-fg gold, 4.5:1 or better on --surface-sunken. */
 
 /* secureconfig: red, OKLCH hue 27 */
 .site-secureconfig {
@@ -34,7 +37,7 @@
   --callout-bg: #ffe9e6;
   --glow: #ffd2cc;
   --brand: #c9302d;
-  --banner-ink: #f7afa6;
+  --banner-ink: #d8c384;
   --row-tint: #fae8e6;
   --row-hover: #ffe3df;
   --heat-0: #ffffff;
@@ -69,7 +72,7 @@
     --callout-bg: #2a1310;
     --glow: #601f1b;
     --brand: #ef5f55;
-    --banner-ink: #f7afa6;
+    --banner-ink: #d8c384;
     --row-tint: #1e0f0f;
     --row-hover: #2d1516;
     --heat-0: #170e0e;
@@ -104,7 +107,7 @@
   --callout-bg: #ffe9e6;
   --glow: #ffd2cc;
   --brand: #c9302d;
-  --banner-ink: #f7afa6;
+  --banner-ink: #d8c384;
   --row-tint: #fae8e6;
   --row-hover: #ffe3df;
   --heat-0: #ffffff;
@@ -138,7 +141,7 @@
   --callout-bg: #2a1310;
   --glow: #601f1b;
   --brand: #ef5f55;
-  --banner-ink: #f7afa6;
+  --banner-ink: #d8c384;
   --row-tint: #1e0f0f;
   --row-hover: #2d1516;
   --heat-0: #170e0e;
@@ -174,7 +177,7 @@
   --callout-bg: #ffeadc;
   --glow: #ffd4b8;
   --brand: #ec7c0e;
-  --banner-ink: #f0b68f;
+  --banner-ink: #d8c384;
   --row-tint: #f8eae0;
   --row-hover: #fbe4d5;
   --heat-0: #ffffff;
@@ -209,7 +212,7 @@
     --callout-bg: #291507;
     --glow: #582900;
     --brand: #f68622;
-    --banner-ink: #f0b68f;
+    --banner-ink: #d8c384;
     --row-tint: #1d1108;
     --row-hover: #2b1709;
     --heat-0: #160f0a;
@@ -244,7 +247,7 @@
   --callout-bg: #ffeadc;
   --glow: #ffd4b8;
   --brand: #ec7c0e;
-  --banner-ink: #f0b68f;
+  --banner-ink: #d8c384;
   --row-tint: #f8eae0;
   --row-hover: #fbe4d5;
   --heat-0: #ffffff;
@@ -278,7 +281,7 @@
   --callout-bg: #291507;
   --glow: #582900;
   --brand: #f68622;
-  --banner-ink: #f0b68f;
+  --banner-ink: #d8c384;
   --row-tint: #1d1108;
   --row-hover: #2b1709;
   --heat-0: #160f0a;
@@ -454,7 +457,7 @@
   --callout-bg: #e3f5df;
   --glow: #c1edb7;
   --brand: #59a847;
-  --banner-ink: #a7d29e;
+  --banner-ink: #d8c384;
   --row-tint: #e6f0e4;
   --row-hover: #deeeda;
   --heat-0: #ffffff;
@@ -489,7 +492,7 @@
     --callout-bg: #101f0d;
     --glow: #18430d;
     --brand: #65b553;
-    --banner-ink: #a7d29e;
+    --banner-ink: #d8c384;
     --row-tint: #0d170b;
     --row-hover: #12210f;
     --heat-0: #0d120c;
@@ -524,7 +527,7 @@
   --callout-bg: #e3f5df;
   --glow: #c1edb7;
   --brand: #59a847;
-  --banner-ink: #a7d29e;
+  --banner-ink: #d8c384;
   --row-tint: #e6f0e4;
   --row-hover: #deeeda;
   --heat-0: #ffffff;
@@ -558,7 +561,7 @@
   --callout-bg: #101f0d;
   --glow: #18430d;
   --brand: #65b553;
-  --banner-ink: #a7d29e;
+  --banner-ink: #d8c384;
   --row-tint: #0d170b;
   --row-hover: #12210f;
   --heat-0: #0d120c;
@@ -594,7 +597,7 @@
   --callout-bg: #e3f0ff;
   --glow: #c7e1ff;
   --brand: #136dbf;
-  --banner-ink: #9cc8fa;
+  --banner-ink: #d8c384;
   --row-tint: #e4eefa;
   --row-hover: #daebfe;
   --heat-0: #ffffff;
@@ -629,7 +632,7 @@
     --callout-bg: #0c1b2c;
     --glow: #073967;
     --brand: #4495ea;
-    --banner-ink: #9cc8fa;
+    --banner-ink: #d8c384;
     --row-tint: #0b151f;
     --row-hover: #0e1e2f;
     --heat-0: #0c1117;
@@ -664,7 +667,7 @@
   --callout-bg: #e3f0ff;
   --glow: #c7e1ff;
   --brand: #136dbf;
-  --banner-ink: #9cc8fa;
+  --banner-ink: #d8c384;
   --row-tint: #e4eefa;
   --row-hover: #daebfe;
   --heat-0: #ffffff;
@@ -698,7 +701,7 @@
   --callout-bg: #0c1b2c;
   --glow: #073967;
   --brand: #4495ea;
-  --banner-ink: #9cc8fa;
+  --banner-ink: #d8c384;
   --row-tint: #0b151f;
   --row-hover: #0e1e2f;
   --heat-0: #0c1117;
@@ -734,7 +737,7 @@
   --callout-bg: #f9e8fe;
   --glow: #f3cfff;
   --brand: #9049a5;
-  --banner-ink: #dcb3e8;
+  --banner-ink: #d8c384;
   --row-tint: #f3e9f6;
   --row-hover: #f3e3f8;
   --heat-0: #ffffff;
@@ -769,7 +772,7 @@
     --callout-bg: #221426;
     --glow: #4c2557;
     --brand: #bb75d0;
-    --banner-ink: #dcb3e8;
+    --banner-ink: #d8c384;
     --row-tint: #19101b;
     --row-hover: #251729;
     --heat-0: #130e15;
@@ -804,7 +807,7 @@
   --callout-bg: #f9e8fe;
   --glow: #f3cfff;
   --brand: #9049a5;
-  --banner-ink: #dcb3e8;
+  --banner-ink: #d8c384;
   --row-tint: #f3e9f6;
   --row-hover: #f3e3f8;
   --heat-0: #ffffff;
@@ -838,7 +841,7 @@
   --callout-bg: #221426;
   --glow: #4c2557;
   --brand: #bb75d0;
-  --banner-ink: #dcb3e8;
+  --banner-ink: #d8c384;
   --row-tint: #19101b;
   --row-hover: #251729;
   --heat-0: #130e15;
@@ -874,7 +877,7 @@
   --callout-bg: #ffe9e3;
   --glow: #ffd2c7;
   --brand: #e76346;
-  --banner-ink: #f6b1a0;
+  --banner-ink: #d8c384;
   --row-tint: #fae8e4;
   --row-hover: #ffe3dd;
   --heat-0: #ffffff;
@@ -909,7 +912,7 @@
     --callout-bg: #2a130e;
     --glow: #5f2113;
     --brand: #f87a5e;
-    --banner-ink: #f6b1a0;
+    --banner-ink: #d8c384;
     --row-tint: #1e0f0c;
     --row-hover: #2d1610;
     --heat-0: #170e0c;
@@ -944,7 +947,7 @@
   --callout-bg: #ffe9e3;
   --glow: #ffd2c7;
   --brand: #e76346;
-  --banner-ink: #f6b1a0;
+  --banner-ink: #d8c384;
   --row-tint: #fae8e4;
   --row-hover: #ffe3dd;
   --heat-0: #ffffff;
@@ -978,7 +981,7 @@
   --callout-bg: #2a130e;
   --glow: #5f2113;
   --brand: #f87a5e;
-  --banner-ink: #f6b1a0;
+  --banner-ink: #d8c384;
   --row-tint: #1e0f0c;
   --row-hover: #2d1610;
   --heat-0: #170e0c;
@@ -1014,7 +1017,7 @@
   --callout-bg: #d5f6f6;
   --glow: #98f0ef;
   --brand: #06999a;
-  --banner-ink: #7ed6d5;
+  --banner-ink: #d8c384;
   --row-tint: #def1f1;
   --row-hover: #d1f0ef;
   --heat-0: #ffffff;
@@ -1049,7 +1052,7 @@
     --callout-bg: #002020;
     --glow: #004141;
     --brand: #29bbbb;
-    --banner-ink: #7ed6d5;
+    --banner-ink: #d8c384;
     --row-tint: #041717;
     --row-hover: #002323;
     --heat-0: #081312;
@@ -1084,7 +1087,7 @@
   --callout-bg: #d5f6f6;
   --glow: #98f0ef;
   --brand: #06999a;
-  --banner-ink: #7ed6d5;
+  --banner-ink: #d8c384;
   --row-tint: #def1f1;
   --row-hover: #d1f0ef;
   --heat-0: #ffffff;
@@ -1118,7 +1121,7 @@
   --callout-bg: #002020;
   --glow: #004141;
   --brand: #29bbbb;
-  --banner-ink: #7ed6d5;
+  --banner-ink: #d8c384;
   --row-tint: #041717;
   --row-hover: #002323;
   --heat-0: #081312;

@@ -45,24 +45,27 @@
   --ink-warm: var(--accent);
   /* from 1.11.3: the heading ink, site-settable. Until 1.17.2 it coloured only the h2 and h3 headings of plain
      and tinted bands; from 1.17.3 (owner, 2026-12-05) it colours every page title and section heading (h1, h2,
-     h3 and .doc h4), so titles read in their own colour, distinct from body text. Every site palette sets its
-     value in palettes.css (light and dark; gen_palettes.py emits it, each scheme's link-hover value); the
-     declaration below is the fallback. Every heading of a dark band (h1, h2, h3 and .doc h4) keeps
+     h3 and .doc h4), so titles read in their own colour, distinct from body text. Every site block in
+     palettes.css declares it, light and dark, with one gold pair for every site (light #5c4900, dark #d1b55d,
+     owner ruling 2026-12-09; gen_palettes.py emits it); the declaration below is the fallback. Every heading of a dark band (h1, h2, h3 and .doc h4) keeps
      --band-dark-heading; an entry card's headings read --heading-fg on the card's own surface, inside a dark
      band too; the wide banner, in every variant (.banner-fill included), sets its title and tagline on the
-     --banner-scrim backing over the picture, in --banner-ink (set per site in palettes.css) and
+     --banner-scrim backing over the picture, in --banner-ink (the pale gold #d8c384, one value for every
+     site, declared in every site block of palettes.css; owner ruling 2026-12-09, panel Q-GOLD2) and
      --banner-tagline (gate-checked, section 7.36), and the banner title reads --heading-fg
      on the narrow layout's panel. The gate holds it at 4.5:1 as text on
      --bg, --band-tint-bg, --box-bg, --surface-raised and --callout-bg (the source view and the banner's narrow
      panel paint --surface-raised directly, so a --box-bg override cannot stand in for it), and requires heading and body ink to be
      at least 5.0 apart in OKLab (x 100). A dark band's heading must be at least 15.0 from the band's text in
-     both schemes; in light mode it reads the site's --banner-ink tint (until 1.17.2, the paler
-     --glow), so it stands out from the band's pale text. */
+     both schemes and 4.5:1 on the band; it is gold in both (panel Q-GOLD2): in light mode it reads the pale
+     gold --banner-ink (until 1.17.2, the paler --glow), so it stands out from the band's pale text, and in dark
+     mode the dark gold --heading-fg (until 1.17.2, --accent). */
 }
 @media (prefers-color-scheme: dark) { :where(:root:not([data-scheme="light"])) { --chip-unavailable-bg: var(--bg); --chip-unavailable-border: var(--rule-strong); } }
-/* From 1.11.0, the dark band in dark mode: a well below the page in --surface-sunken, with the page's own text colours. */
-@media (prefers-color-scheme: dark) { :where(:root:not([data-scheme="light"])) { --band-dark-bg: var(--surface-sunken); --band-dark-fg: var(--text); --band-dark-heading: var(--accent); --band-dark-link: var(--link); --band-dark-focus: var(--focus); } }
-:where(:root[data-scheme="dark"]) { --band-dark-bg: var(--surface-sunken); --band-dark-fg: var(--text); --band-dark-heading: var(--accent); --band-dark-link: var(--link); --band-dark-focus: var(--focus); }
+/* From 1.11.0, the dark band in dark mode: a well below the page in --surface-sunken, with the page's own text colours;
+   from 1.17.3 (panel Q-GOLD2) its headings read the dark gold --heading-fg, no longer --accent. */
+@media (prefers-color-scheme: dark) { :where(:root:not([data-scheme="light"])) { --band-dark-bg: var(--surface-sunken); --band-dark-fg: var(--text); --band-dark-heading: var(--heading-fg); --band-dark-link: var(--link); --band-dark-focus: var(--focus); } }
+:where(:root[data-scheme="dark"]) { --band-dark-bg: var(--surface-sunken); --band-dark-fg: var(--text); --band-dark-heading: var(--heading-fg); --band-dark-link: var(--link); --band-dark-focus: var(--focus); }
 :where(:root[data-scheme="dark"]) { --chip-unavailable-bg: var(--bg); --chip-unavailable-border: var(--rule-strong); }
 *, *::before, *::after { box-sizing: border-box; }
 /* Hidden means hidden, whatever display a component gives the element: `.doc section` and `.doc article` are
@@ -757,8 +760,8 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
 /* From 1.11.3 (requested by vendorreplies.ai, owner, 2026-11-07) the h2 and h3 headings of plain and tinted bands
    read --heading-fg. From 1.17.3 (owner, 2026-12-05) every page title and section heading reads it: h1, h2, h3
    and .doc h4, on plain pages, on plain and tinted bands and on the raised card surfaces (.boxes h3, the entry
-   card and the source view's h4, each named in its own rule), in the colour each site's palettes.css sets,
-   distinct from body text. :where() keeps the specificity at zero, so every deliberate heading colour still wins
+   card and the source view's h4, each named in its own rule), in the gold every site block of palettes.css
+   declares (one pair for every site, owner ruling 2026-12-09), distinct from body text. :where() keeps the specificity at zero, so every deliberate heading colour still wins
    the cascade. The two guards defer to explicit rules elsewhere: the :not(.band-dark *) guard leaves every
    heading of a dark band (h1, h2, h3 and .doc h4) to the .band-dark rules above, which set --band-dark-heading,
    the band's own gate-checked ink, while the entry-card rule keeps a card's h2 and h3 on --heading-fg over the
@@ -807,7 +810,8 @@ dl.record.entry-card { padding: 1.1rem 1.2rem; margin: 0.4rem 0 1.6rem; color: v
    and --accent; a site may set its own in site-palette.css). The text sits over the picture in the third that
    data-text names (start by default). From 1.17.3 (owner, 2026-12-05: the heading rule allows no banner
    exception) the title and the tagline each sit on a solid --banner-scrim backing, the title in --banner-ink
-   (each site's own pale tint of its hue, set in palettes.css; the declaration below is the fallback) and the
+   (from 1.17.3 the pale gold #d8c384, one value for every site, declared in every site block of palettes.css,
+   owner ruling 2026-12-09, panel Q-GOLD2; the declaration below is the fallback) and the
    tagline in --banner-tagline, a softer, still readable tint, so the title is visibly distinct
    from the tagline by colour as well as by scale and weight (800 at up to 4.6rem against 600 at up to 1.6rem),
    in both schemes. The gate checks each ink at 4.5:1 on --banner-scrim, holds the title and tagline at
