@@ -33,7 +33,9 @@
 #
 # check fails on a malformed, duplicate or uncompilable row, an ANCHOR whose file or line
 # is missing or whose line names no launch, an unknown CLASS, an empty REASON, a row whose
-# run line was never marked, and a row with no match under a run line that exited 0.
+# run line is not a run line of tools/run_all_checks.sh, and a row with no match under a
+# run line that exited 0 in that ledger. A row whose run line this ledger never marked is
+# not judged, because a job of a split battery runs only some run lines.
 # Rows are seeded by one full battery run on a reviewed host and then reviewed; nothing
 # from the seeding run merges unreviewed.
 bash tools/pages-build.sh	python3\ \-I\ tools/build\-site\.py\ \-\-check	tools/pages-build.sh:67	GATE_ARGS	pages-build.sh runs each gate as python3 -I with its arguments; the gate list is passed through, so the launch keeps the -I spelling

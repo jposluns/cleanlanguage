@@ -47,14 +47,18 @@
 # site-packages holds a .pth hook that appends one record per child in which
 # site runs, and this script puts the venv's bin at the head of PATH. Each run
 # line is enclosed in a begin mark and an end mark that carries its exit status.
-# After the last run line, check compares every record with the reviewed
+# After the last run line, or from the EXIT trap that the lines before the first
+# run line set when no line has checked the ledger (a job of a split battery
+# that runs those lines, one run line and a tail of its own), check compares
+# every record with the reviewed
 # allowlist tools/battery-site-ledger.tsv and fails the run on a record that no
 # row of its run line matches, on a row with no match under a run line that
 # exited 0, on a malformed ledger or allowlist, and on a lost arming or a failed
 # closing canary; it removes the folder on success and keeps and prints it on
 # failure. The first record of each run line's own python3, the one whose argv
 # is that run line, is exempt. A failed create stops the script before the
-# first run line; a failed mark or check is recorded as a failed command. A
+# first run line; a failed mark or check is recorded as a failed command, and a
+# check that fails in the EXIT trap makes the script exit 1. A
 # hook error ends the child with exit 97 and leaves no record, so a command that
 # checks the exit fails visibly; one that tolerates any exit hides it, and check
 # then sees it only as a stale row. No setting turns the ledger off.
@@ -66,11 +70,41 @@ cd "$(dirname "$0")/.." || exit 1
 failed=()
 
 # The site ledger: a venv whose site-packages records every child in which site
-# runs, put at the head of PATH for every command below.
+# runs, put at the head of PATH for every command below. A relative TMPDIR gives
+# a relative folder, which a child that changes its folder would read from there
+# and so miss the venv; the folder is made absolute from the repository root.
 ledger_dir="$(mktemp -d)" || exit 1
+case "$ledger_dir" in
+  /*) ;;
+  *) ledger_dir="$PWD/$ledger_dir" ;;
+esac
 python3 -I -S tools/battery-site-ledger.py create "$ledger_dir" || exit 1
 PATH="$ledger_dir/venv/bin:$PATH"
 export PATH
+ledger_checked=0
+
+# ledger_check: check the site ledger once and record a failure.
+ledger_check() {
+  ledger_checked=1
+  if ! python3 -I -S tools/battery-site-ledger.py check "$ledger_dir" "$$"; then
+    failed+=("site ledger check (exit 1)")
+    return 1
+  fi
+}
+
+# ledger_exit: the EXIT trap. The build host may split this script into jobs
+# that each run the lines above, one run line and a tail of their own, never the
+# check after the last run line; so a shell that exits with its ledger still
+# unchecked checks it here and exits 1 when that check fails.
+ledger_exit() {
+  local status=$?
+  if [ "$ledger_checked" -eq 0 ] && ! ledger_check; then
+    printf '==> site ledger check (exit 1)\n'
+    exit 1
+  fi
+  exit "$status"
+}
+trap ledger_exit EXIT
 
 # run COMMAND...: mark its start in the site ledger, print the command, run it
 # unpiped, record a nonzero exit, and mark its end with its exit status.
@@ -215,7 +249,7 @@ run python3 -I tools/test-run-all-checks.py
 run python3 -I tools/test-child-launch-site.py
 run python3 -I tools/test-battery-site-ledger.py
 
-python3 -I -S tools/battery-site-ledger.py check "$ledger_dir" "$$" || failed+=("site ledger check (exit 1)")
+ledger_check
 
 if [ "${#failed[@]}" -gt 0 ]; then
   printf '==> %s of the commands failed:\n' "${#failed[@]}"

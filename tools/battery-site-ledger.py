@@ -2,14 +2,18 @@
 """Record every Python child of the battery in which site runs, and check the record.
 
 tools/run_all_checks.sh arms a ledger before its first run line, marks the begin and the end
-of each run line, and checks the ledger after the last one. Subcommands, each exiting 1 with a
+of each run line, and checks the ledger after the last one, or from the EXIT trap that its
+lines before the first run line set when no line checked it (a job of a split battery runs
+those lines, one run line and a tail of its own). Subcommands, each exiting 1 with a
 message on error:
 
   create DIR                   refuse a nonempty DIR; build a venv at DIR/venv (system site
                                packages, symlinks, no pip) from the base interpreter, so this
                                also works when started from inside another venv; write the
                                module _cl_site_ledger.py and the hook 00-cl-site-ledger.pth
-                               into its purelib; create DIR/ledger.jsonl (mode 0600, O_EXCL);
+                               into its purelib (PURELIB_PROGRAM names it for DIR/venv
+                               without site, and a folder outside DIR/venv is refused before
+                               anything is written); create DIR/ledger.jsonl (mode 0600, O_EXCL);
                                run the arming canary and require exactly one record.
   mark DIR begin TEXT          append one begin mark for the run line TEXT.
   mark DIR end STATUS TEXT     append one end mark carrying the exit status of TEXT.
@@ -91,9 +95,17 @@ sees it, so a child that falls back to /tmp under a cleared environment while TM
 another folder keeps its path as is; the repository root and the ledger DIR read their
 tokens as given, as resolved, and as spelled through the temporary directory when that
 directory is a symlink and holds them (see host_paths), so a spelling of either through any
-other symlink (a logical working folder under a linked home folder) keeps its text; a
-record whose temporary folder name holds a character outside letters, digits, the
-underscore, the dot and the hyphen keeps that name.
+other symlink (a logical working folder under a linked home folder) keeps its text; a folder
+directly under the temporary directory that is or holds either of them, compared through
+symlinks (a link to the checkout), keeps its text and never reads <tmp>; a record whose
+temporary folder name holds a character outside letters, digits, the underscore, the dot
+and the hyphen keeps that name.
+
+Residual (a merge): when the temporary directory is the repository root or the ledger DIR,
+a folder of the mkdtemp shape directly under it reads <tmp> whether a mkdtemp call or the
+checkout made it, because nothing on the path tells the two apart; a checkout folder with
+such a name (tmpab12cd34) may then share a row with a random folder. Plan 396 lists this
+under residual R15.
 A host whose PIDs wrap inside one run line, so that the run line's own python3 reuses the
 pid of an earlier child of the same run line, fails that run line's top-level record.
 
@@ -177,14 +189,15 @@ TMP_FOLDER = r"/(?!\.\.?/)[\w.-]+(?=/)"
 # code such as a/tmp/b/2 and a longer path that ends in the same text (/private/tmp/b/x,
 # <repo>/tmp/b/x) keep their text; see the residual in the module docstring.
 TMP_START = r"(?<![\w.>-])"
-# The repository root and the ledger DIR end where no name character (a letter, digit,
-# underscore, dot or hyphen) follows them: at a slash, white space, a quote, a bracket, or a
-# delimiter of a path list such as a colon, a comma or a semicolon, so a longer name that
-# starts with either (/x/repo-old) keeps its text. Neither token folds a random name, so
-# reading one before any such character merges no two paths. MKDTEMP_FOLDER keeps its
+# The repository root and the ledger DIR end only where the path ends: at a slash, white
+# space, a quote, a closing bracket, a delimiter of a path list (a colon, a comma or a
+# semicolon), or the end of the element. Any other character after them (a letter, digit,
+# underscore, dot, hyphen, or a name character such as +, @ or ~) makes a longer name that
+# starts with either (/x/repo-old, /x/repo+2), which keeps its text, so two such names
+# reached through two spellings of one path never share a text. MKDTEMP_FOLDER keeps its
 # narrower end, because it folds a random name: a colon or comma after it could merge two
 # files whose names differ only in their random part, so such a folder stays unread.
-PATH_END = r"(?![\w.-])"
+PATH_END = r"(?=[/\s'\"\])}:,;]|$)"
 # A folder that tempfile.mkdtemp or TemporaryDirectory made directly under the temporary
 # directory, named as a whole path (no slash follows it, as when a test passes the folder
 # itself), also reads <tmp>, but only in the exact shape tempfile gives: one of these known
@@ -218,6 +231,19 @@ NONCE_SHAPE = re.compile(r"[0-9a-f]{32}")
 # an argument takes the next element.
 ARG_LETTERS = frozenset("cmWX")
 LONG_ARG_OPTIONS = frozenset(("--check-hash-based-pycs",))
+
+# The program by which create asks the venv's interpreter, under -I -S, for the venv's
+# purelib. Before Python 3.14 the venv prefix is set by site, which -S skips, so a plain
+# sysconfig.get_path('purelib') names the base interpreter's folder; the program therefore
+# passes the venv folder (its one argument) as every base of the install scheme, the venv
+# scheme where sysconfig has one (Python 3.11 and later) and posix_prefix otherwise.
+PURELIB_PROGRAM = (
+    "import sys, sysconfig\n"
+    "names = sysconfig.get_scheme_names()\n"
+    "scheme = 'venv' if 'venv' in names else 'posix_prefix'\n"
+    "keys = ('base', 'platbase', 'installed_base', 'installed_platbase')\n"
+    "print(sysconfig.get_path('purelib', scheme, dict.fromkeys(keys, sys.argv[1])))\n"
+)
 
 # The .pth guard, parsed by exec inside the .pth line and spliced into it by one repr. site
 # wraps the exec of a .pth line in except Exception and carries on, so the guard catches
@@ -433,8 +459,11 @@ def localize(element: str, directory: Path, repo: Path, tmp: str) -> str:
     directory, and with the temporary directory inside the checkout
     (TMPDIR=<checkout>/.tmp) a random folder still reads <tmp>, not <repo>/.tmp/NAME. When
     the temporary directory is spelled as the repository root or the ledger DIR, only a
-    folder of the mkdtemp shape directly under it reads <tmp> and every other path under it
-    reads <repo> or <ledger>; the repository root and the ledger DIR end at PATH_END.
+    folder of the mkdtemp shape directly under it reads <tmp> (a checkout folder of that
+    shape included, the residual in the module docstring) and every other path under it
+    reads <repo> or <ledger>; the repository root and the ledger DIR end at PATH_END. A
+    folder directly under the temporary directory that is or holds the repository root or
+    the ledger DIR, compared through symlinks (holds_path), keeps its text.
 
     The temporary directory reads <tmp> only where no path or name character comes before it
     (TMP_START), so code such as a/tmp/b/2 keeps its text; the module docstring states the
@@ -472,17 +501,26 @@ def localize(element: str, directory: Path, repo: Path, tmp: str) -> str:
             folder = os.path.normpath(os.path.join(str(repo), found.group(0)))
             if not any(holds_path(folder, str(own)) for own in (repo, directory)):
                 element = "<reltmp>" + element[found.end():]
+    def fold(found: re.Match) -> str:
+        # A folder under the temporary directory that is or holds the repository root or
+        # the ledger DIR, compared through symlinks (a link to the checkout), keeps its text.
+        folder = found.group(0)
+        if any(holds_path(folder, str(own)) for own in (repo, directory)):
+            return folder
+        return "<tmp>"
+
     for path, tokens in host_paths(str(directory), str(repo), tmp):
         start = TMP_START + re.escape(path)
         if tokens == ("<tmp>",):
-            element = re.sub(start + TMP_FOLDER, "<tmp>", element)
-            element = re.sub(start + MKDTEMP_FOLDER, "<tmp>", element)
+            element = re.sub(start + TMP_FOLDER, fold, element)
+            element = re.sub(start + MKDTEMP_FOLDER, fold, element)
             continue
         if "<tmp>" in tokens:
             # A tie: the temporary directory is spelled as the repository root or the
             # ledger DIR. Only a folder of the mkdtemp shape directly under it reads <tmp>;
             # every other path under it reads the other token, so a checkout file or a
-            # ledger file never reads <tmp> and merges with a file in a random folder.
+            # ledger file outside such a folder never reads <tmp>. A checkout folder that
+            # has the mkdtemp shape reads <tmp> too: the residual in the module docstring.
             element = re.sub(start + MKDTEMP_FOLDER, "<tmp>", element)
         token = next(token for token in tokens if token != "<tmp>")
         element = re.sub(start + PATH_END, token, element)
@@ -511,7 +549,8 @@ def host_paths(directory: str, repo: str, tmp: str) -> tuple[tuple[str, tuple[st
         real = os.path.realpath(path)
         spellings = [path, real]
         if token != "<tmp>" and real_tmp != tmp and holds_path(real_tmp, real):
-            spellings.append(os.path.normpath(tmp + real[len(real_tmp):]))
+            # Join the part below the resolved directory, so a link to / keeps its slash.
+            spellings.append(os.path.normpath(os.path.join(tmp, os.path.relpath(real, real_tmp))))
         for spelling in spellings:
             if spelling not in ("", "/") and token not in tokens.setdefault(spelling, []):
                 tokens[spelling].append(token)
@@ -521,6 +560,7 @@ def host_paths(directory: str, repo: str, tmp: str) -> tuple[tuple[str, tuple[st
     )
 
 
+@functools.lru_cache(maxsize=None)
 def holds_path(folder: str, own: str) -> bool:
     """Whether FOLDER is OWN or holds it, both read through symlinks (os.path.realpath).
 
@@ -536,24 +576,65 @@ def holds_path(folder: str, own: str) -> bool:
 def runner_run_lines(path: Path) -> frozenset:
     """The run lines of the runner at PATH, each as the text run's "$*" gives its mark.
 
-    A line that starts with "run " (GATE_LINE) is read as shell words, with a trailing
-    comment dropped, and the words after run are joined by one space. An unreadable runner,
-    or a run line that is not shell words, fails check as itself.
+    The bytes are decoded without newline translation and only a line feed ends a line, as
+    bash and the splitter's grep read the file, so a carriage return stays inside its line.
+    A line that starts with "run " (GATE_LINE) is read as shell words, with a comment dropped
+    where bash starts one (shell_comment_start), and the words after run are joined by one
+    space. An unreadable runner, or a run line that is not shell words, fails check as itself.
     """
     try:
-        text = path.read_text(encoding="utf-8")
+        text = path.read_bytes().decode("utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise LedgerError(f"runner unreadable: {path}: {exc}") from None
     lines = set()
     for number, line in enumerate(text.split("\n"), 1):
         if not GATE_LINE.match(line):
             continue
+        # Only a space or a tab splits words, as bash's default IFS reads a line.
+        lexer = shlex.shlex(line[: shell_comment_start(line)], posix=True)
+        lexer.whitespace = " \t"
+        lexer.whitespace_split = True
+        lexer.commenters = ""
         try:
-            words = shlex.split(line, comments=True)
+            words = list(lexer)
         except ValueError:
             raise LedgerError(f"runner line {number} is not shell words: {path}") from None
         lines.add(" ".join(words[1:]))
     return frozenset(lines)
+
+
+def shell_comment_start(line: str) -> int:
+    """The index where bash starts a comment on LINE, or its length when there is none.
+
+    A # starts a comment only at the start of a word: at the start of the line or after
+    unquoted white space, outside quotes and not escaped by a backslash; a # inside a word
+    (a#b) is part of that word, as bash reads it.
+    """
+    quote = None
+    escaped = False
+    word_start = True
+    for index, char in enumerate(line):
+        if escaped:
+            escaped = False
+        elif quote == "'":
+            if char == "'":
+                quote = None
+        elif quote == '"':
+            if char == "\\":
+                escaped = True
+            elif char == '"':
+                quote = None
+        elif char in " \t":
+            word_start = True
+            continue
+        elif char == "#" and word_start:
+            return index
+        elif char == "\\":
+            escaped = True
+        elif char in "'\"":
+            quote = char
+        word_start = False
+    return len(line)
 
 
 def append_line(path: Path, obj: dict) -> None:
@@ -651,7 +732,15 @@ def row_problem(number: int, line: str, seen: set) -> tuple[str | None, tuple | 
         return f"allowlist row {number}: pattern does not compile: {exc}", None
     file_part, sep, line_part = anchor.rpartition(":")
     # ASCII digits only: str.isdigit also accepts digits such as U+00B2, which int refuses.
-    if not sep or not file_part or not ASCII_DIGITS.fullmatch(line_part) or int(line_part) < 1:
+    # The number is converted once; a number longer than int converts (sys.int_info's
+    # string digit limit) is a bad row like any other, never an exception.
+    line_number = 0
+    if ASCII_DIGITS.fullmatch(line_part):
+        try:
+            line_number = int(line_part)
+        except ValueError:
+            line_number = 0
+    if not sep or not file_part or line_number < 1:
         return f"allowlist row {number}: ANCHOR is not path:line", None
     if os.path.isabs(file_part) or ".." in file_part.split("/"):
         return (
@@ -670,9 +759,9 @@ def row_problem(number: int, line: str, seen: set) -> tuple[str | None, tuple | 
     anchor_lines = anchor_text.split("\n")
     if anchor_lines[-1] == "":
         anchor_lines.pop()
-    if int(line_part) > len(anchor_lines):
+    if line_number > len(anchor_lines):
         return f"allowlist row {number}: ANCHOR line missing: {anchor}", None
-    anchor_line = anchor_lines[int(line_part) - 1]
+    anchor_line = anchor_lines[line_number - 1]
     if FUNCTION_HEAD.match(anchor_line):
         return (
             f"allowlist row {number}: stale ANCHOR {anchor}: the line is a function head",
@@ -721,14 +810,22 @@ def load_allowlist(path: Path) -> list[tuple[str, str, re.Pattern, str, str, str
 
 
 def purelib(directory: Path) -> Path:
-    python = str(directory) + "/venv/bin/python3"
-    program = "import sysconfig; print(sysconfig.get_path('purelib'))"
+    """The venv's purelib, as its own interpreter names it for the venv folder; refuse any
+    folder that is not inside DIR/venv, compared through symlinks, before anything is written.
+    """
+    root = str(directory) + "/venv"
     result = subprocess.run(
-        [python, "-I", "-S", "-c", program], capture_output=True, text=True, check=False
+        [root + "/bin/python3", "-I", "-S", "-c", PURELIB_PROGRAM, root],
+        capture_output=True, text=True, check=False,
     )
     if result.returncode != 0 or not result.stdout.strip():
         raise LedgerError("cannot read the venv purelib")
-    return Path(result.stdout.strip())
+    lib = result.stdout.strip()
+    if os.path.realpath(lib) == os.path.realpath(root) or not holds_path(root, lib):
+        raise LedgerError(f"refusing a purelib outside the venv {root}: {lib}")
+    if not os.path.isdir(lib):
+        raise LedgerError(f"the venv purelib is not a folder: {lib}")
+    return Path(lib)
 
 
 def cmd_create(directory: Path) -> int:

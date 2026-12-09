@@ -44,9 +44,11 @@ name: Workflow launch isolation
 # tools/battery-site-ledger.py, the runtime site ledger that
 # tools/run_all_checks.sh arms over its run lines, and checks that the
 # allowlist tools/battery-site-ledger.tsv is well formed. CI runs the ledger's
-# tests, and arms ledgers only inside the stub trees of the behaviour cases of
-# tools/test-run-all-checks.py, never over the real suites. Each of those 5
-# files holds its gate's scope and residuals.
+# tests, and arms ledgers inside the stub trees of the behaviour cases of
+# tools/test-run-all-checks.py and, in the split job tests of the ledger's
+# suite, with the real runner's lines before its first run line over one run
+# line of the checkout and the build host's fixed tail; it never arms one over
+# the whole battery. Each of those 5 files holds its gate's scope and residuals.
 #
 # This workflow carries no paths filter on purpose, as sitemap.yml explains: a
 # path-filtered required check never reports on a pull request outside its
