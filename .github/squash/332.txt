@@ -93,7 +93,10 @@ a str subclass, a literal part of an f-string that is no str, 2 pairs
 of EXEMPT_VALUES for 1 file, and a table of 2 files. Between them, the
 last 2 cases also fail when the lint fixes the exempt file or name in
 place of reading it from the table, keeps 1 pair alone, or tests a
-fixed file, or 1 file of the table, for a stale exemption. The 5th
+fixed file, or 1 file of the table, for a stale exemption. A third
+tree, in which 1 file holds the name of the other pair, fails a lint
+that spares a file of the table under any name of the table, or
+counts a file fresh under one. The 5th
 runs row v8 under -bb, where comparing the bytes value with the sums
 name would raise. Case v2 checks 2 trees, since the lint prints a line
 once however many matches it holds, so it fails both when the exemption

@@ -1402,7 +1402,9 @@ class ExemptValueTest(unittest.TestCase):
         # EXEMPT_VALUES is read as a mapping from file to name, so with 2 files each file's value is spared under its
         # own name, and the stale test covers every file of the table. A lint that fixes the file of the exempt value,
         # keeps 1 pair alone, or gives every file the name of 1 pair fails the first tree; a lint whose stale test
-        # covers a fixed file, or 1 file of the table alone, fails the second, in which both files are stale.
+        # covers a fixed file, or 1 file of the table alone, fails the second, in which both files are stale. A lint
+        # that spares a file of the table under any name of the table, or counts it fresh under one, fails the third,
+        # in which tools/case.py holds the name of the other pair.
         pairs = (("tools/build-site.py", "VENDOR_MANIFEST_NAME"), ("tools/case.py", "OTHER_NAME"))
         for value, expected in (
                 ("SHA256SUMS", (0, "ok: 6 files\n", "")),
@@ -1412,6 +1414,11 @@ class ExemptValueTest(unittest.TestCase):
                 changes = {"tools/build-site.py": f'VENDOR_MANIFEST_NAME = "{value}"\n',
                            "tools/case.py": f'OTHER_NAME = "{value}"\n'}
                 self.assertEqual(self.run_with_table(pairs, changes), expected)
+        with self.subTest(value="the name of the other pair"):
+            changes = {"tools/build-site.py": 'VENDOR_MANIFEST_NAME = "SHA256SUMS"\n',
+                       "tools/case.py": 'VENDOR_MANIFEST_NAME = "SHA256SUMS"\n'}
+            self.assertEqual(self.run_with_table(pairs, changes),
+                             (1, "tools/case.py:1\n", "refuse: stale-exemption: tools/case.py\n"))
 
 
 class UnparsableTest(unittest.TestCase):
