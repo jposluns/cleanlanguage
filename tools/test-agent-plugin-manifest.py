@@ -80,10 +80,12 @@ test_bind_child_faults_raise_runtime_error runs the helper with child
 programs that write malformed or faulty reports, including a boolean
 errno, a missing message, garbage before a valid report, stdout that is
 not valid UTF-8, output on stderr and a close that fails before the
-report or at exit, each after a refusal, and requires RuntimeError for
-each, while well-formed create or bind failure reports, with a refusal
-errno or with a null errno, still arrive as OSError. It makes no real
-socket, so it runs on every runner that can spawn the child.
+report or at exit, each after a refusal, and a reported success that left
+no node or a regular file in place of the socket, and requires
+RuntimeError for each, while well-formed create or bind failure reports,
+with a refusal errno or with a null errno, still arrive as OSError. It
+makes no real socket, so it runs on every runner that can spawn the
+child.
 test_bind_socket_holds_at_any_depth tests the bind helper directly: it
 makes its folders and symlinks itself, runs no gate, skips only where
 creating or binding a Unix socket is refused with a refusal errno, fails
@@ -543,7 +545,7 @@ BIND_FAULTS = (
     ("a reported close failure",
      fake_child(b'{"step": "close", "errno": 5, "message": "Input/output error"}\n', 1),
      "could not close"),
-    ("done that left no socket", fake_child(b'{"step": "done"}\n', 0), "reported success"),
+    ("done that left no socket", fake_child(b'{"step": "done"}\n', 0), "cannot be examined"),
     ("a close error at exit after a refusal",
      "import atexit, errno, os\n"
      "def close_at_exit():\n"
@@ -557,6 +559,13 @@ BIND_FAULTS = (
      f"    {CLOSE_FAILS}\n"
      "os.close = close_fails\n" + BIND_CHILD, "could not close"),
 )
+# A child that makes a regular file at the socket's path and reports done, so the os.lstat check
+# of make_socket_file finds a node that is not a socket. The subtest that runs it removes the file.
+REGULAR_FILE_CHILD = (
+    "import os, sys\n"
+    "path = os.path.join(sys.argv[1], sys.argv[2])\n"
+    "os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))\n"
+    "sys.stdout.buffer.write(b'{\"step\": \"done\"}\\n')\n")
 # Each well-formed create or bind failure report that make_socket_file must raise as OSError,
 # with the reported errno, or with errno None where the report carries a null errno. The first 2
 # carry a refusal errno; the third, with a null errno, is no refusal, and make_node raises it.
@@ -1075,12 +1084,14 @@ class AgentPluginManifestTest(unittest.TestCase):
 
     def test_make_node_skips_only_on_refusal(self):
         # make_node must skip on each of the 4 refusal errors, named here and
-        # not read from REFUSAL_ERRNOS, so a change to that set fails too,
-        # with a message equal to the one that names the kind, the path and
-        # the error, for a test node at cleanlanguage/node and for a FIFO at
-        # LICENSE.fifo in the fixture root, so a message that drops any of
-        # the 3, names 1 fixed kind or puts every path under cleanlanguage/
-        # fails.
+        # not read from REFUSAL_ERRNOS, with a message equal to the one that
+        # names the kind, the path and the error, for a test node at
+        # cleanlanguage/node and for a FIFO at LICENSE.fifo in the fixture
+        # root, so a message that drops any of the 3, names 1 fixed kind or
+        # puts every path under cleanlanguage/ fails. A change to that set
+        # fails or errors: an errno dropped from it is raised inside
+        # assertRaises(unittest.SkipTest), which errors its subtest, and one
+        # added to it is skipped below, which fails its subtest.
         # It must raise, not skip, each error of a fixed set, and the case
         # tries no other error for a raise: an OSError with a message and a
         # path for each other errno that the errno module names and for the
@@ -1221,15 +1232,20 @@ class AgentPluginManifestTest(unittest.TestCase):
         # stdout that is not valid UTF-8, output on stderr after a valid
         # refusal, a close error in an exit handler after a refusal, and the
         # real BIND_CHILD whose socket or folder descriptor fails to close
-        # after an injected bind refusal, which also fails a child that
-        # leaves its descriptors to process exit. A name led by NUL must fail
-        # at the spawn as RuntimeError. Each entry of BIND_REFUSALS is a
-        # well-formed create or bind failure report, 2 with a refusal errno
-        # and 1 with a null errno, which is no refusal, and must still arrive
-        # as OSError with the reported errno, or with errno None for the
-        # null, so a parser that rejects every report fails too. No entry
-        # makes a real socket, so the case needs no socket and runs wherever
-        # the test can spawn the child.
+        # after an injected bind refusal, which also errors a child that
+        # leaves its descriptors to process exit, since its refusal then
+        # arrives as OSError, which assertRaises(RuntimeError) lets through.
+        # A reported success must raise RuntimeError both where no node is at
+        # the path ("cannot be examined") and where REGULAR_FILE_CHILD left a
+        # regular file there ("no socket is at"), which that subtest then
+        # removes. A name led by NUL must fail at the spawn as RuntimeError.
+        # Each entry of BIND_REFUSALS is a well-formed create or bind failure
+        # report, 2 with a refusal errno and 1 with a null errno, which is no
+        # refusal, and must still arrive as OSError with the reported errno,
+        # or with errno None for the null, so a parser that rejects every
+        # report errors too, since its RuntimeError passes through
+        # assertRaises(OSError). No entry makes a real socket, so the case
+        # needs no socket and runs wherever the test can spawn the child.
         base = gate.REPO_ROOT / "report"
         base.mkdir()
         target = base / "socket"
@@ -1239,6 +1255,14 @@ class AgentPluginManifestTest(unittest.TestCase):
                     make_socket_file(target, child)
                 self.assertIs(type(caught.exception), RuntimeError)
                 self.assertIn(fragment, str(caught.exception))
+        with self.subTest(fault="done that left a regular file"):
+            try:
+                with self.assertRaises(RuntimeError) as caught:
+                    make_socket_file(target, REGULAR_FILE_CHILD)
+                self.assertIs(type(caught.exception), RuntimeError)
+                self.assertIn("no socket is at", str(caught.exception))
+            finally:
+                target.unlink(missing_ok=True)
         with self.subTest(fault="a name led by NUL"):
             with self.assertRaises(RuntimeError) as caught:
                 make_socket_file(base / "\0socket")
@@ -1278,10 +1302,10 @@ class AgentPluginManifestTest(unittest.TestCase):
         # parent subtests pin that wherever the test can spawn the child,
         # since the child fails at its folder step before it creates a
         # socket, so these 2 subtests need no socket. The symlink subtest
-        # also fails without O_NOFOLLOW in the child: where creating and
-        # binding the socket are permitted, at its assertRaises, since the
-        # bind then lands inside the real folder, and where either is
-        # refused, through the raw OSError of the refusal, which errors it.
+        # also fails or errors without O_NOFOLLOW in the child: it fails
+        # where creating and binding the socket are permitted, at its
+        # assertRaises, since the bind then lands inside the real folder, and
+        # errors where either is refused, on the raw OSError of the refusal.
         # The deep subtest, bound through make_node as the smoke case binds,
         # errors against an absolute in-process bind with the errno free
         # OSError wherever creating a socket is permitted, whatever the

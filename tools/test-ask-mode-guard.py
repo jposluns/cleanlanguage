@@ -46,8 +46,9 @@ The helper and its skip policy, bind_or_skip, have cases of their own in BindSoc
 guard; among them, test_bind_child_faults_raise_runtime_error runs the helper with child programs
 that write malformed or faulty reports, including a boolean errno, a missing message, garbage
 before a valid report, stdout that is not valid UTF-8, output on stderr and a close that fails
-before the report or at exit, each after a refusal, and requires RuntimeError for each, with no
-real socket, so it runs on every runner that can spawn the child. StrictTearDown requires that a
+before the report or at exit, each after a refusal, and a reported success that left no node or a
+regular file in place of the socket, and requires RuntimeError for each, with no real socket, so
+it runs on every runner that can spawn the child. StrictTearDown requires that a
 fixture the shared teardown cannot remove errors its case, and SetUpFailure requires that a fault
 in the shared setUp removes the fixture, since no tearDown runs then.
 
@@ -438,7 +439,7 @@ BIND_FAULTS = (
     ("a reported close failure",
      fake_child(b'{"step": "close", "errno": 5, "message": "Input/output error"}\n', 1),
      "could not close"),
-    ("done that left no socket", fake_child(b'{"step": "done"}\n', 0), "reported success"),
+    ("done that left no socket", fake_child(b'{"step": "done"}\n', 0), "cannot be examined"),
     ("a close error at exit after a refusal",
      "import atexit, errno, os\n"
      "def close_at_exit():\n"
@@ -452,6 +453,13 @@ BIND_FAULTS = (
      f"    {CLOSE_FAILS}\n"
      "os.close = close_fails\n" + BIND_CHILD, "could not close"),
 )
+# A child that makes a regular file at the socket's path and reports done, so the os.lstat check
+# of make_socket_file finds a node that is not a socket. The subtest that runs it removes the file.
+REGULAR_FILE_CHILD = (
+    "import os, sys\n"
+    "path = os.path.join(sys.argv[1], sys.argv[2])\n"
+    "os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))\n"
+    "sys.stdout.buffer.write(b'{\"step\": \"done\"}\\n')\n")
 # Each well-formed create or bind failure report that make_socket_file must raise as OSError,
 # with the reported errno, or with errno None where the report carries a null errno. The first 2
 # carry a refusal errno; the third, with a null errno, is no refusal, and bind_or_skip raises it.
@@ -740,7 +748,9 @@ class AskModeGuard(unittest.TestCase):
         # case may skip only where the OS refuses Unix sockets: a skip whose cause, the exception
         # it was raised while handling, is not an OSError carrying 1 of the 4 refusal errnos named
         # here, fails. The errno free OSError of an absolute bind at this depth is no refusal, so
-        # the case fails against an inline absolute bind on every runner that can create a socket.
+        # the case fails or errors against an absolute bind on every runner that can create a
+        # socket: it fails where that OSError leads to a skip, and errors where it is raised, as
+        # bind_or_skip raises it.
         # A skip policy wider than the refusal errnos alone does not fail it: where the bind
         # succeeds nothing skips, and where the OS refuses the bind the skip still carries a
         # refusal cause; test_bind_or_skip_skips_only_on_refusal is what fails against that
@@ -1118,13 +1128,18 @@ class BindSocketAt(unittest.TestCase):
         # report nested too deeply to parse, which json.loads meets with RecursionError, stdout
         # that is not valid UTF-8, output on stderr after a valid refusal, a close error in an
         # exit handler after a refusal, and the real BIND_CHILD whose socket or folder
-        # descriptor fails to close after an injected bind refusal, which also fails a child
-        # that leaves its descriptors to process exit. A name led by NUL must fail at the spawn
-        # as RuntimeError. Each entry of BIND_REFUSALS is a well-formed create or bind failure
-        # report, 2 with a refusal errno and 1 with a null errno, which is no refusal, and must
-        # still arrive as OSError with the reported errno, or with errno None for the null, so
-        # a parser that rejects every report fails too. No entry makes a real socket, so the
-        # case needs no socket and runs wherever the test can spawn the child.
+        # descriptor fails to close after an injected bind refusal, which also errors a child
+        # that leaves its descriptors to process exit, since its refusal then arrives as OSError,
+        # which assertRaises(RuntimeError) lets through. A reported success must raise
+        # RuntimeError both where no node is at the path ("cannot be examined") and where
+        # REGULAR_FILE_CHILD left a regular file there ("no socket is at"), which that subtest
+        # then removes. A name led by NUL must fail at the spawn as RuntimeError. Each entry of
+        # BIND_REFUSALS is a well-formed create or bind failure report, 2 with a refusal errno
+        # and 1 with a null errno, which is no refusal, and must still arrive as OSError with the
+        # reported errno, or with errno None for the null, so a parser that rejects every report
+        # errors too, since its RuntimeError passes through assertRaises(OSError). No entry
+        # makes a real socket, so the case needs no socket and runs wherever the test can spawn
+        # the child.
         target = self._tmp / "socket"
         for label, child, fragment in BIND_FAULTS:
             with self.subTest(fault=label):
@@ -1132,6 +1147,14 @@ class BindSocketAt(unittest.TestCase):
                     make_socket_file(target, child)
                 self.assertIs(type(caught.exception), RuntimeError)
                 self.assertIn(fragment, str(caught.exception))
+        with self.subTest(fault="done that left a regular file"):
+            try:
+                with self.assertRaises(RuntimeError) as caught:
+                    make_socket_file(target, REGULAR_FILE_CHILD)
+                self.assertIs(type(caught.exception), RuntimeError)
+                self.assertIn("no socket is at", str(caught.exception))
+            finally:
+                target.unlink(missing_ok=True)
         with self.subTest(fault="a name led by NUL"):
             with self.assertRaises(RuntimeError) as caught:
                 make_socket_file(self._tmp / "\0socket")
@@ -1151,17 +1174,18 @@ class BindSocketAt(unittest.TestCase):
         # itself, since EACCES, a refusal errno, would otherwise make bind_or_skip skip the case:
         # the symlink and missing parent subtests pin that wherever the test can spawn the child,
         # since the child fails at its folder step before it creates a socket, so these 2
-        # subtests need no socket. The symlink subtest also fails without O_NOFOLLOW in the
-        # child: where creating and binding the socket are permitted, at its assertRaises, since
-        # the bind then lands inside the real folder, and where either is refused, through the
-        # raw OSError of the refusal, which errors it.
-        # The deep subtest fails against an absolute in-process bind, with the errno free
-        # OSError, wherever creating a socket is permitted, whatever the host's TMPDIR, and skips
-        # where creating or binding is refused. While it runs, os.chdir, os.fchdir, posix.chdir
-        # and posix.fchdir are replaced, so a helper that calls any of them fails it, unless the
-        # OS refuses the socket before that call; the identity check of the working folder
-        # afterwards fails it for a folder change by any route that is not undone. A change by
-        # another route, such as ctypes, that is undone before the helper returns is not caught.
+        # subtests need no socket. The symlink subtest also fails or errors without O_NOFOLLOW
+        # in the child: it fails where creating and binding the socket are permitted, at its
+        # assertRaises, since the bind then lands inside the real folder, and errors where either
+        # is refused, on the raw OSError of the refusal.
+        # The deep subtest errors against an absolute in-process bind, on the errno free OSError,
+        # which bind_or_skip raises, wherever creating a socket is permitted, whatever the host's
+        # TMPDIR, and skips where creating or binding is refused. While it runs, os.chdir,
+        # os.fchdir, posix.chdir and posix.fchdir are replaced, so a helper that calls any of them
+        # fails it, unless the OS refuses the socket before that call; the identity check of the
+        # working folder afterwards fails it for a folder change by any route that is not undone.
+        # A change by another route, such as ctypes, that is undone before the helper returns is
+        # not caught.
         with self.subTest(parent="a symlink"):
             real = self._tmp / "real"
             real.mkdir()
@@ -1201,10 +1225,12 @@ class BindSocketAt(unittest.TestCase):
     def test_bind_or_skip_skips_only_on_refusal(self):
         # Follows test_make_node_skips_only_on_refusal in tools/test-agent-plugin-manifest.py: the
         # case names the 4 refusal errnos itself, not through REFUSAL_ERRNOS, so an edit of that
-        # set fails here. bind_or_skip must skip on each of the 4, naming the path and the error,
-        # and raise every other error: an OSError for every other errno the errno module names
-        # (EADDRINUSE at a name that exists among them), one for the number 1 above the highest it
-        # names, the errno free OSError that an absolute bind raises for a long path, and a
+        # set fails or errors here: an errno dropped from it is raised past the skip check, which
+        # errors its subtest, and one added to it is skipped, which fails its subtest.
+        # bind_or_skip must skip on each of the 4, naming the path and the error, and raise every
+        # other error: an OSError for every other errno the errno module names (EADDRINUSE at a
+        # name that exists among them), one for the number 1 above the highest it names, the
+        # errno free OSError that an absolute bind raises for a long path, and a
         # RuntimeError standing for any fault of the helper but a well-formed create or bind
         # failure report, which a handler widened to Exception would wrongly skip.
         refusals = {errno.EPERM, errno.EACCES, errno.EOPNOTSUPP, errno.ENOSYS}
