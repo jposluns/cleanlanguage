@@ -297,10 +297,13 @@ with the values from ``site-src/site.json``, each on its own line. That
 after its only head closes (whitespace and comments apart), before the head
 ends. As far as the parsed reading models HTML5, no element can then wrap the
 header, nor precede it in the body other than the skip link, and a change to
-``mast()`` or to the lines around it that alters that markup fails. That pin
-covers neither the head nor anything after ``header.mast``, which only the
+``mast()`` or to the lines around it that alters that markup fails. The pin
+then takes the next line, the ``PARENT_LINK`` of the page the entry's
+``parent`` names (none on the landing page and the 404), and the line after
+it, the ``main`` start tag. That pin covers neither the head nor anything
+after that start tag, which only the
 parsed reading checks (and, on the landing page, the About block pin), and it
-is only as right as ``MAST_BLOCK``, ``SKIP_LINK`` and ``SCHEME_SWITCH``: a
+is only as right as ``MAST_BLOCK``, ``PARENT_LINK``, ``SKIP_LINK`` and ``SCHEME_SWITCH``: a
 change to 1 of them made together with the same change to the generator
 passes. The About block pin is only as right as ``ABOUT_BLOCK`` and
 ``about_line()``, from which the generator both writes and checks the block,
@@ -841,6 +844,12 @@ MAST_BLOCK = (
     "</nav>{switch}</header>"
 )
 MAST_ITEM = '<a href="{href}"{current}>{label}</a>'
+# The immediate-parent link below the bar (template 1.1, "Inner pages and site map"), pinned with the header block: on
+# a page whose site.json entry names a "parent" page, the next line after header.mast links that page by its
+# nav_label. Home and the 404 name none and carry none; every other page names one (build() refuses it otherwise).
+PARENT_LINK = ('<nav class="wrap" aria-label="Parent page"><p><a href="{href}">'
+               '<span aria-hidden="true">&larr; </span>{label}</a></p></nav>')
+NO_PARENT_PATHS = ("", "404.html")
 # The dot between 2 links of the About row of template specification 7.24 (baseline 1.7.0); about_line() gives the row.
 ABOUT_DOT = '<span class="dot" aria-hidden="true">&middot;</span>'
 # The whole About block of specification 7.24 (baseline 1.7.0), byte for byte as SPECIFICATION.md section 7.24 gives
@@ -1494,10 +1503,15 @@ def mast(config: dict, page: dict, base: str, pages_by_id: dict) -> str:
         current = ' aria-current="page"' if target["id"] in (page["id"], page.get("slot")) else ""
         items.append(f'<a href="{base}{target["path"]}"{current}>{html.escape(target["nav_label"], quote=False)}</a>')
     items.append(external(config["github"], "GitHub"))
+    up = ""
+    if page.get("parent"):
+        target = pages_by_id[page["parent"]]
+        up = (f'\n<nav class="wrap" aria-label="Parent page"><p><a href="{base}{target["path"]}">'
+              f'<span aria-hidden="true">&larr; </span>{html.escape(target["nav_label"], quote=False)}</a></p></nav>')
     return (
         f'<header class="mast"><a class="brand" href="{base}"><span class="name">{config["name"]}'
         f'<span class="tld">{config["tld"]}</span></span><span class="rule" aria-hidden="true"></span></a>'
-        f'<nav class="nav" aria-label="Site">{"".join(items)}</nav>{SCHEME_SWITCH}</header>'
+        f'<nav class="nav" aria-label="Site">{"".join(items)}</nav>{SCHEME_SWITCH}</header>{up}'
     )
 
 
@@ -2423,7 +2437,8 @@ def line_column(text: str, index: int) -> tuple[int, int]:
 
 
 def pinned_mast(config: dict, page: dict, base: str) -> str:
-    """The header block MAST_BLOCK pins for 1 page, with the values site.json gives."""
+    """The header block MAST_BLOCK pins for 1 page, with the values site.json gives, and on its next line the
+    PARENT_LINK of the page its "parent" entry names, if any."""
     pages_by_id = {entry["id"]: entry for entry in config["pages"]}
     items = "".join(
         MAST_ITEM.format(href=base + pages_by_id[page_id]["path"], current=' aria-current="page"'
@@ -2431,8 +2446,13 @@ def pinned_mast(config: dict, page: dict, base: str) -> str:
                          label=html.escape(pages_by_id[page_id]["nav_label"], quote=False))
         for page_id in config["nav"]
     )
+    up = ""
+    if page.get("parent"):
+        parent = pages_by_id[page["parent"]]
+        up = "\n" + PARENT_LINK.format(href=base + parent["path"],
+                                       label=html.escape(parent["nav_label"], quote=False))
     return MAST_BLOCK.format(base=base, name=config["name"], tld=config["tld"], items=items, github=config["github"],
-                             switch=SCHEME_SWITCH)
+                             switch=SCHEME_SWITCH) + up
 
 
 def about_line(base: str) -> str:
@@ -2717,12 +2737,13 @@ def validate(page_html: str, page: dict, config: dict, base: str, vendor: Path |
                         "outside every element of INERT_TAGS, and no other element may carry data-scheme-toggle")
     # The page's body opens with the skip link and the header block, each on its own line as the generator writes
     # them, so no element wraps header.mast and only the skip link precedes it in the body.
+    # The main start tag follows on the next line, so a page whose entry names no parent (Home, the 404) carries none.
     block = pinned_mast(config, page, base)
-    top = "<body>\n" + SKIP_LINK + "\n" + block
+    top = "<body>\n" + SKIP_LINK + "\n" + block + '\n<main id="main-content">'
     if (page_html.count(block) != 1 or page_html.count(top) != 1
             or line_column(page_html, page_html.find(top)) != scan.body_at):
-        problems.append("the header block is not, once and byte for byte, the header.mast markup MAST_BLOCK pins, "
-                        "after the skip link at the start of the page's body")
+        problems.append("the header block is not, once and byte for byte, the header.mast markup MAST_BLOCK pins "
+                        "with any PARENT_LINK, after the skip link at the start of the page's body and before main")
     if re.search(r"<svg", page_html.replace(SCHEME_SWITCH, "", 1), re.I):
         problems.append("an inline <svg> other than the light and dark switch")
     # with_about() refuses a source outside the page source grammar, such as one that ends inside a tag or a comment,
@@ -3032,6 +3053,14 @@ def build(
     for page_id in config.get("nav", []):
         if page_id not in pages_by_id:
             raise Unreadable(f"site-src/site.json nav names unknown page {page_id!r}")
+    for page in pages:
+        # Template 1.1: every inner page links its immediate parent below the bar; Home and the 404 omit it.
+        parent = page.get("parent")
+        if page["path"] in NO_PARENT_PATHS:
+            if parent is not None:
+                raise Unreadable(f"site-src/site.json page {page['id']!r} must name no parent")
+        elif not isinstance(parent, str) or parent not in pages_by_id or parent == page["id"]:
+            raise Unreadable(f"site-src/site.json page {page['id']!r} must name its parent, another known page")
     scans: dict[str, PageScan] = {}
     the_footer = footer(config, base)
     for page in pages:

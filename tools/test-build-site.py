@@ -202,6 +202,10 @@ MAST_BLOCK = (
     '<a href="{github}" target="_blank" rel="noopener noreferrer">GitHub<span class="vh"> (opens in a new tab)</span></a>'
     "</nav>{switch}</header>"
 )
+# The immediate-parent link (template 1.1, "Inner pages and site map"), pinned here apart from the generator: the
+# line right after the header block on each page whose site.json entry names a "parent"; Home and the 404 carry none.
+PARENT_LINK = ('<nav class="wrap" aria-label="Parent page"><p><a href="{href}">'
+               '<span aria-hidden="true">&larr; </span>{label}</a></p></nav>')
 SKIP_LINK = '<a class="skip" href="#main-content">Skip to content</a>'
 
 
@@ -210,7 +214,8 @@ def class_names(value: str) -> list[str]:
 
 
 def pinned_mast(config: dict, page: str, base: str) -> str:
-    """MAST_BLOCK for the generated page at page (such as license/index.html), with the values site.json gives."""
+    """MAST_BLOCK for the generated page at page (such as license/index.html), with the values site.json gives, and
+    on its next line the PARENT_LINK of the page its "parent" entry names, if any."""
     pages_by_id = {entry["id"]: entry for entry in config["pages"]}
     own = next((entry for entry in config["pages"]
                 if (entry["path"] if entry["path"].endswith(".html") else entry["path"] + "index.html") == page), None)
@@ -219,8 +224,13 @@ def pinned_mast(config: dict, page: str, base: str) -> str:
     items = "".join(
         f'<a href="{base}{pages_by_id[page_id]["path"]}"{current if page_id in marked else ""}>'
         f'{html.escape(pages_by_id[page_id]["nav_label"], quote=False)}</a>' for page_id in config["nav"])
+    up = ""
+    if own is not None and own.get("parent"):
+        parent = pages_by_id[own["parent"]]
+        up = "\n" + PARENT_LINK.format(href=base + parent["path"],
+                                       label=html.escape(parent["nav_label"], quote=False))
     return MAST_BLOCK.format(base=base, name=config["name"], tld=config["tld"], items=items, github=config["github"],
-                             switch=SWITCH)
+                             switch=SWITCH) + up
 
 
 class Placement(HTMLParser):
@@ -362,11 +372,12 @@ def scheme_problems(page: str, text: str, base: str, config: dict) -> list[str]:
             or after[0] != "header" or after[2] != len(around) - 1):
         problems.append(f"{page} does not end header.mast with the light and dark switch, the only element with "
                         "data-scheme-toggle, exactly once, after nav.nav, outside every element of INERT")
+    # The main start tag follows on the next line, so a page whose entry names no parent (Home, the 404) carries none.
     block = pinned_mast(config, page, base)
-    top = "<body>\n" + SKIP_LINK + "\n" + block
+    top = "<body>\n" + SKIP_LINK + "\n" + block + '\n<main id="main-content">'
     if text.count(block) != 1 or text.count(top) != 1 or position(text, text.find(top)) != parsed.body:
-        problems.append(f"{page} does not carry the header block once, byte for byte as MAST_BLOCK pins it, after the "
-                        "skip link at the start of the page's body")
+        problems.append(f"{page} does not carry the header block once, byte for byte as MAST_BLOCK pins it with any "
+                        "PARENT_LINK, after the skip link at the start of the page's body and before main")
     return problems
 
 
