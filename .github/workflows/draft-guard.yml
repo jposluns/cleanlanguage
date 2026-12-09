@@ -13,11 +13,16 @@ name: Draft guard
 # main must require this check (the job named Draft guard). The triggers ask
 # GitHub for a run of this job on the pull_request activities opened, edited
 # (which covers a retarget onto main), reopened and synchronize of a pull
-# request into main, and on each push to main, as the triggers of the other
-# checks tools/ci-status.sh insists on do, so a reading of main's head can turn
-# green. They do not guarantee a run: for example, GitHub starts no run for a
-# head commit whose message carries a skip marker, and no new run for a pull
-# request whose merge with main has conflicts.
+# request into main, and on each push to main. The push trigger is the same as
+# that of each other check tools/ci-status.sh insists on (Plugin manifests,
+# Skill discovery, Agent Plugins manifest and CI status tests), so a run of all
+# 5 is asked for on each push to main and a reading of main's head can turn
+# green. Their pull_request trigger is not the same: it carries no filter, so it
+# asks for a run on the default activities opened, synchronize and reopened of
+# a pull request into any branch, and not on edited. The triggers of this job
+# do not guarantee a run: for example, GitHub starts no run for a head commit
+# whose message carries a skip marker, and no new run for a pull request whose
+# merge with main has conflicts.
 #
 # tools/test-ci-status.sh checks the shape of this workflow, as its wf_shape comment states.
 
