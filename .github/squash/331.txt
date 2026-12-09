@@ -1,0 +1,47 @@
+Add the Draft guard and a vendored HTML5 parser for draft pages (#331)
+
+Adds the Draft guard check, which refuses a pull request into main that
+carries the draft branch's preview state, and makes the site generator
+read draft, preview and noindex pages with a vendored HTML5 parser.
+
+tools/build-site.py --main-guard refuses a tree in which site.json sets
+"preview" to true or to a value that is not a boolean, site/ holds an
+entry named draft in any letter case, a site/_headers rule that covers
+every path sets X-Robots-Tag, or a page that site.json does not mark
+noindex carries a robots meta or has an HTML5 parse error. A page marked
+noindex must hold exactly 1 active robots meta, noindex, nofollow. The
+guard refuses with exit 3 when site/ cannot be listed. The workflow
+draft-guard.yml runs it as the job Draft guard on pull requests into
+main and on each push to main, and tools/run_all_checks.sh runs it too.
+
+tools/ci-status.py takes --base main, the default, or --base draft. With
+either base it insists on the 4 GitHub Actions checks Plugin manifests,
+Skill discovery, Agent Plugins manifest and CI status tests; with --base
+main it also insists on Draft guard, so on 5. With --base draft it does
+not insist on Draft guard, which never runs on a pull request into
+draft, but a failed Draft guard run still reads red. It never insists
+on the Cloudflare Pages build. Any other base is refused with exit 3.
+The tool does not read the base itself, so CLAUDE.md and flow.md tell
+the reader to pass the base that the pull request shows.
+tools/generate-sitemap.py exits 1 while site.json sets "preview": true
+and exits 3 on a "preview" value that is not true or false.
+
+The change vendors html5lib 1.1 (MIT), six 1.17.0 (MIT) and
+webencodings 0.5.1 (BSD 3-Clause) under tools/vendor, unpacked from
+their PyPI wheels, and NOTICE.md and cleanlanguage/NOTICE.md record
+them. tools/vendor/SHA256SUMS lists the SHA256 of the 56 vendored files;
+build-site.py pins that manifest and refuses every page when it or a
+file does not match. Each page is parsed in a separate python3 -I -S
+child with an empty environment, read with scripting off and on, and
+refused when the child fails, writes to stderr, runs longer than 60
+seconds or writes anything but its readings. A draft, preview or
+noindex page may carry only a closed set of meta names and no HTML5
+parse error. The child is not a sandbox, and a writer that races the
+build can swap tools/vendor between the pin check and the import.
+
+The link-check and checksum-live triggers name tools/vendor, the test
+fixtures that copy the tree carry it, and the 5 upstream author lines
+in the vendored files are allowlisted under owner decision Entry 419.
+
+The ruleset for main does not require Draft guard; adding it is a
+maintainer action outside this repository.

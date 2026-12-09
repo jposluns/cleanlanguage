@@ -242,9 +242,28 @@ DIGEST_DIGITS = 16
 # of the line: a URL-userinfo fixture at the project's own domain, which the release-link tests
 # use as a redirect form on this site's origin that the checker must refuse. Its host must stay
 # this site's origin to keep that meaning, so it cannot move to a reserved documentation domain.
+# Then the 5 upstream author address lines of the verbatim vendored files (owner decision Entry 419).
 ALLOWLIST = {
     "tools/test-release-links.py": (
         "        (\"/r https://" + "user" + "@" + "cleanlanguage.ai/downloads/a.md 301\", \"form\"),",
+    ),
+    # Upstream authorship in verbatim vendored files, under owner decision Entry 419: the author
+    # address line of each wheel's metadata and of six.py, kept as the wheels ship them so the
+    # vendored files keep their SHA256 in tools/vendor/SHA256SUMS. Each entry covers its own file.
+    "tools/vendor/html5lib-1.1.dist-info/METADATA": (
+        'Maintainer-email: james' + "@" + 'hoppipolla.co.uk',
+    ),
+    "tools/vendor/six-1.17.0.dist-info/METADATA": (
+        'Author-email: benjamin' + "@" + 'python.org',
+    ),
+    "tools/vendor/six.py": (
+        '__author__ = "Benjamin Peterson <benjamin' + "@" + 'python.org>"',
+    ),
+    "tools/vendor/webencodings-0.5.1.dist-info/METADATA": (
+        'Author-email: me' + "@" + 'gsnedders.com',
+    ),
+    "tools/vendor/webencodings-0.5.1.dist-info/metadata.json": (
+        '{"classifiers": ["Development Status :: 4 - Beta", "Intended Audience :: Developers", "License :: OSI Approved :: BSD License", "Programming Language :: Python", "Programming Language :: Python :: 2", "Programming Language :: Python :: 2.6", "Programming Language :: Python :: 2.7", "Programming Language :: Python :: 3", "Programming Language :: Python :: 3.3", "Programming Language :: Python :: 3.4", "Programming Language :: Python :: 3.5", "Programming Language :: Python :: 3.6", "Programming Language :: Python :: Implementation :: CPython", "Programming Language :: Python :: Implementation :: PyPy", "Topic :: Internet :: WWW/HTTP"], "extensions": {"python.details": {"contacts": [{"email": "me' + "@" + 'gsnedders.com", "name": "Geoffrey Sneddon", "role": "author"}], "document_names": {"description": "DESCRIPTION.rst"}, "project_urls": {"Home": "https://github.com/SimonSapin/python-webencodings"}}}, "generator": "bdist_wheel (0.29.0)", "license": "BSD", "metadata_version": "2.0", "name": "webencodings", "summary": "Character encoding aliases for legacy web content", "version": "0.5.1"}',
     ),
 }
 

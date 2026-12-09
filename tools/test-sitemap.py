@@ -751,5 +751,85 @@ class SiblingLoadTest(unittest.TestCase):
                 self.assertIn(f"generate-sitemap: tools/sitemap_engine.py {words}", result.stderr)
 
 
+class PreviewRefusalTest(unittest.TestCase):
+    """tools/generate-sitemap.py, copied with its siblings into a tree whose
+    site-src/site.json sets "preview": true, exits 1 in verify and in --write
+    mode, names the preview, and leaves the tree's sitemap.xml unwritten; a
+    "preview" that is not true or false exits 3; "preview": false and an absent
+    site.json both pass the refusal and reach the engine; --root names the one
+    tree whose site.json the refusal reads and which the engine reads."""
+
+    def run_tool(self, site: object, *args: str) -> tuple[subprocess.CompletedProcess, Path]:
+        scratch = Path(self.scratch_dir())
+        tools = scratch / "tools"
+        tools.mkdir()
+        for file in ("generate-sitemap.py", "web_metadata.py", "sitemap_engine.py"):
+            shutil.copyfile(TOOLS_DIR / file, tools / file)
+        if site is not None:
+            (scratch / "site-src").mkdir()
+            (scratch / "site-src" / "site.json").write_text(site, encoding="utf-8")
+        result = subprocess.run([sys.executable, "-I", str(tools / "generate-sitemap.py"), *args],
+                                capture_output=True, text=True)
+        return result, scratch
+
+    def scratch_dir(self) -> str:
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        return holder.name
+
+    def test_preview_true_is_refused_in_both_modes(self):
+        for args in ((), ("--write",)):
+            with self.subTest(args=args):
+                result, scratch = self.run_tool('{"preview": true}\n', *args)
+                self.assertEqual(result.returncode, 1, result.stderr[-300:])
+                self.assertIn('sets "preview": true', result.stderr)
+                self.assertFalse((scratch / "site" / "sitemap.xml").exists())
+
+    def test_non_boolean_preview_is_refused(self):
+        for value in ('"true"', "1", "null", "[]"):
+            with self.subTest(value=value):
+                result, _ = self.run_tool('{"preview": %s}\n' % value)
+                self.assertEqual(result.returncode, 3, result.stderr[-300:])
+                self.assertIn("is not true or false", result.stderr)
+
+    def test_preview_false_or_absent_reaches_the_engine(self):
+        # The copy holds no tools/sitemap-config.json, so only the engine's
+        # load_config can print "cannot read config" (exit 3); a refusal in
+        # preview_set prints another message and never reaches it.
+        for site in ('{"preview": false}\n', "{}\n", None):
+            with self.subTest(site=site):
+                result, scratch = self.run_tool(site)
+                self.assertEqual(result.returncode, 3, result.stderr[-300:])
+                self.assertIn(f"generate-sitemap: cannot read config {scratch.resolve() / 'tools' / 'sitemap-config.json'}",
+                              result.stderr)
+                self.assertNotIn("preview", result.stderr)
+
+    def test_root_chooses_the_site_json_the_refusal_reads(self):
+        # --root names the tree that both the preview refusal and the engine read,
+        # whatever the site.json of the tree the tool runs from sets: a preview
+        # tree is refused by a tool run from a tree without preview, and a tree
+        # without preview reaches the engine from a tool run on a preview tree
+        # (the draft branch).
+        preview_tree = Path(self.scratch_dir())
+        (preview_tree / "site-src").mkdir()
+        (preview_tree / "site-src" / "site.json").write_text('{"preview": true}\n', encoding="utf-8")
+        plain_tree = Path(self.scratch_dir())
+        (plain_tree / "site-src").mkdir()
+        (plain_tree / "site-src" / "site.json").write_text('{"preview": false}\n', encoding="utf-8")
+        result, _ = self.run_tool("{}\n", "--root", str(preview_tree))
+        self.assertEqual(result.returncode, 1, result.stderr[-300:])
+        self.assertIn('sets "preview": true', result.stderr)
+        # The plain tree holds the committed sitemap config but no site/, so the
+        # engine stops at the site root of the tree it reads, naming that tree.
+        (plain_tree / "tools").mkdir()
+        shutil.copyfile(TOOLS_DIR / "sitemap-config.json", plain_tree / "tools" / "sitemap-config.json")
+        for args in ((), ("--write",)):
+            with self.subTest(args=args):
+                result, _ = self.run_tool('{"preview": true}\n', "--root", str(plain_tree), *args)
+                self.assertEqual(result.returncode, 3, result.stderr[-300:])
+                self.assertIn(f"generate-sitemap: site root {plain_tree.resolve() / 'site'} does not exist",
+                              result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

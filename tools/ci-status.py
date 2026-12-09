@@ -53,50 +53,66 @@ whose Actions gates had not started). So a pass is confirmed only when two
 consecutive readings have the identical set of checks and conclusions. This costs
 one interval on every green result, whether or not --wait was given.
 
-The workflows of this repository ask GitHub for a run of 4 GitHub Actions jobs, whose display
-names are Plugin manifests, Skill discovery, Agent Plugins manifest and CI status tests, on
-pull request events and on each push to main. None of the 4 is certain to run on a given
-commit, as the causes of a missing check below show. CLAUDE.md lists the first 3 as the
-checks required on main. The tool insists on all 4, so
-CI status tests, the job that runs the workflow shape check below, also gates every reading
-through this tool, though GitHub does not require it for a merge. The tool no longer insists
-on the Cloudflare Pages build. On 2026-12-06 the maintainer decided to move the site build to
-the separate repository cleanlanguage_site, and on 2026-12-07 the maintainer decided to remove
-the Cloudflare Pages check from the required set of main, leaving Plugin manifests, Skill
-discovery and Agent Plugins manifest; both decisions are recorded in the maintainer decision
-record. Nor does the tool insist on the Pages build workflow of this repository, which runs
-the 6 offline site gates: by the decision of 2026-12-07 those gates are to run locally,
-through tools/run_all_checks.sh before every merge (CLAUDE.md, site/README.md), a
-procedural step that no check in this tree enforces. Any run other than the 4 Actions jobs,
-whether of the github-actions app (the Pages build job included) or of another app (the
-Cloudflare Pages build included), is still read for its verdict but is never required. Each
-Actions job is matched by its exact display name (case-sensitive and untrimmed) together
-with the github-actions app slug, so a run of the same name from another app, or an unnamed
-github-actions job such as the sitemap check, never satisfies one. An app id that is neither
-an integer nor null makes the reading unreadable. The 4 Actions jobs are matched by app slug
-and display name alone; their app id is not compared. A passing reading missing any of the 4
-means that check has not registered (a malformed branch, a head whose commit message carries
-a skip marker, a pull request head whose merge with main has conflicts, or a commit older
-than the workflow that runs the check, such as a main commit from before CI status tests ran
-on pushes to main); such a reading is downgraded from pass to pending, never to a red, and the
-message names the missing check and says only that it has not registered for the commit. A
+The workflows of this repository ask GitHub for a run of 5 GitHub Actions jobs, whose display
+names are Plugin manifests, Skill discovery, Agent Plugins manifest, CI status tests and Draft
+guard, on pull request events into main and on each push to main. None of the 5 is certain
+to run on a given commit, as the causes of a missing check below show. The workflows also ask
+for a run of the first 4 Actions jobs on pull request events into any other branch; Draft
+guard, the main merge guard of .github/workflows/draft-guard.yml, is asked for only on a pull
+request into main (opened, edited, reopened and synchronize) and on a push to main. CLAUDE.md
+lists the first 3 Actions jobs as the checks required on main. By default, and with --base
+main, the tool insists on all 5, so CI status tests, the job that runs the workflow shape
+check below, and Draft guard also gate the reading, though GitHub does not require either for
+a merge. With --base draft, for the head of a pull request into the draft branch, the tool
+insists on the other 4 and not on Draft guard, which never runs on such a pull request: the
+draft branch holds the very content that Draft guard refuses on main, so insisting on it
+would block every merge into draft. A Draft guard run that does appear on such a head still
+counts like any other run, so a failed one reads red. --base names the branch the caller
+says the commit is headed to; the tool does not read the base of a pull request, so the
+caller must pass the base that the pull request shows, and a commit headed to main read with
+--base draft is read without Draft guard. Any value other than main or draft is refused
+(exit 3). The head of a pull request into any other branch gets no Draft guard run, so read
+with the default it never reads green, a safe failure. The tool no longer insists on the
+Cloudflare Pages build, with either base. On 2026-12-06 the maintainer decided to move the
+site build to the separate repository cleanlanguage_site, and on 2026-12-07 the maintainer
+decided to remove the Cloudflare Pages check from the required set of main, leaving Plugin
+manifests, Skill discovery and Agent Plugins manifest; both decisions are recorded in the
+maintainer decision record. Nor does the tool insist on the Pages build workflow of this
+repository, which runs the 6 offline site gates: by the decision of 2026-12-07 those gates
+are to run locally, through tools/run_all_checks.sh before every merge (CLAUDE.md,
+site/README.md), a procedural step that no check in this tree enforces. Any run other than
+the 5 Actions jobs, whether of the github-actions app (the Pages build job included) or of
+another app (the Cloudflare Pages build included), is still read for its verdict but is
+never required. Each Actions job is matched by its exact display name (case-sensitive and
+untrimmed) together with the github-actions app slug, so a run of the same name from another
+app, or an unnamed github-actions job such as the sitemap check, never satisfies one. An app
+id that is neither an integer nor null makes the reading unreadable. The 5 Actions jobs are
+matched by app slug and display name alone; their app id is not compared. A passing reading
+missing any check that the tool insists on (all 5 with --base main, the first 4 with --base
+draft) means that check has not registered (a malformed branch, a head whose commit message
+carries a skip marker, a pull request head whose merge with main has conflicts, a commit
+older than the workflow that runs the check, such as a main commit from before CI status
+tests or Draft guard ran on pushes to main, or the head of a pull request into a branch other
+than main read with --base main, which gets no Draft guard run); such a reading is
+downgraded from pass to pending, never to a red, and the message names the missing check and
+says only that it has not registered for the commit. A
 commit that legitimately ran none of them never reads green, a safe failure. Residual: a
 name and an app cannot tell which workflow produced a run, so a pull request that deletes
 one of those workflows and adds another job with the same display name satisfies the check;
 GitHub's own app-pinned required check has the same limit. Within the same residual, another
-workflow can name a job after one of the 4 display names in a form that the shape check does
+workflow can name a job after one of the 5 display names in a form that the shape check does
 not read. The tool reads the check runs the API returns under its default filter, the latest
 runs, so whether such a job can take the place of a failed run of the real job in a reading
 depends on how the API selects the latest runs, which this tool does not control. Pointing
---repo at a repository whose triggers do not ask GitHub for a run of all 4 GitHub Actions
-jobs on each pull request and each push to main, such as one that filters a check by paths,
-would downgrade a legitimate green to pending. For the 4 GitHub Actions jobs, any conclusion
-other than success reads as a failure (exit 1), skipped and neutral included, because either
-can mean that the job's steps did not run; the statement of the shape check, named below,
-says why nothing in the workflow of such a job can skip it. For any other run, skipped and
-neutral count as passed, as GitHub counts them for a required check.
+--repo at a repository whose triggers do not ask GitHub for a run of all 5 GitHub Actions
+jobs on each pull request into main and each push to main, such as one that filters a check
+by paths, would downgrade a legitimate green to pending. For the 5 GitHub Actions jobs, any
+conclusion other than success reads as a failure (exit 1), skipped and neutral included,
+because either can mean that the job's steps did not run; the statement of the shape check,
+named below, says why nothing in the workflow of such a job can skip it. For any other run,
+skipped and neutral count as passed, as GitHub counts them for a required check.
 
-A test suite checks the shape of the workflow of each of the 4 Actions jobs.
+A test suite checks the shape of the workflow of each of the 5 Actions jobs.
 The wf_shape comment in tools/test-ci-status.sh states the shape check; nothing here restates it.
 
 The commit is named only by its full 40-character hexadecimal sha, folded to
@@ -132,7 +148,7 @@ such as GH_CONFIG_DIR and GH_TOKEN, reaches gh unchanged; like the rest of the
 caller environment it is trusted: PATH chooses python3 and gh, BASH_ENV runs
 code before ci-status.sh, and an exported function such as python3 replaces what
 ci-status.sh runs, so a planted ci-status.py can run and exit 0. --timeout,
---interval and --repo may each be given once; a second use is refused (exit 3).
+--interval, --repo and --base may each be given once; a second use is refused (exit 3).
 
 Output is part of the result. A standard output or standard error that is
 closed at start or not open for writing (bash, started with a standard stream
@@ -147,6 +163,8 @@ Usage:
   ci-status.py <sha> --wait              Poll until the checks settle.
   ci-status.py <sha> --wait --timeout 600 --interval 20
   ci-status.py <sha> --repo owner/name   Override the inferred repository.
+  ci-status.py <sha> --base draft        Read the head of a pull request into draft,
+                                         without insisting on Draft guard.
   ci-status.py [options] -- <sha>        A single -- ends option parsing.
 
 Exit codes:
@@ -214,8 +232,9 @@ def parse_args(argv):
     wait = False
     timeout = 900
     interval = 15
+    base = "main"
     options_ended = False
-    given = set()  # --timeout, --interval and --repo seen so far
+    given = set()  # --timeout, --interval, --repo and --base seen so far
     it = iter(argv)
     for arg in it:
         if options_ended or not arg.startswith("-"):
@@ -228,7 +247,7 @@ def parse_args(argv):
             options_ended = True
         elif arg == "--wait":
             wait = True
-        elif arg in ("--timeout", "--interval", "--repo"):
+        elif arg in ("--timeout", "--interval", "--repo", "--base"):
             # A repeated option would silently replace the earlier value.
             if arg in given:
                 die(f"more than one {arg} given")
@@ -237,15 +256,20 @@ def parse_args(argv):
                 timeout = _whole("--timeout", next(it, ""))
             elif arg == "--interval":
                 interval = _whole("--interval", next(it, ""))
+            elif arg == "--base":
+                base = next(it, "")
+                if base not in BASES:
+                    die(f"--base {ascii(base)} is not main or draft")
             else:
                 repo = _repo_name(next(it, ""), "--repo")
         else:
             die(f"unknown option {arg}")
     if sha is None:
-        die("usage: ci-status.py [--wait] [--timeout N] [--interval N] [--repo owner/name] [--] <sha>")
+        die("usage: ci-status.py [--wait] [--timeout N] [--interval N] [--repo owner/name] "
+            "[--base main|draft] [--] <sha>")
     if interval <= 0:
         die("--interval must be above zero")
-    return _commit_name(sha), repo, wait, timeout, interval
+    return _commit_name(sha), repo, wait, timeout, interval, base
 
 
 def _commit_name(value: str) -> str:
@@ -503,7 +527,7 @@ def read_checks(repo: str, full_sha: str, deadline: float):
             elif isinstance(app, dict):
                 slug = app.get("slug")
                 # An absent or null app id is tolerated. No required check is
-                # pinned by app id; the 4 Actions checks are matched by slug and name.
+                # pinned by app id; the 5 Actions checks are matched by slug and name.
                 # A present id is still type-checked, so a malformed id makes the
                 # whole reading unreadable, as a malformed field of any run does;
                 # dropping that check would loosen the fail-closed reading.
@@ -555,25 +579,35 @@ def verdict_of(checks) -> str:
 
 
 # The checks on which this tool insists, none of them certain to run on a given
-# commit: the 4 github-actions jobs Plugin manifests, Skill discovery, Agent Plugins
-# manifest and CI status tests, for which the workflows of this repository ask GitHub
-# for a run on pull request events and on each push to main. CLAUDE.md lists the
-# first 3 Actions jobs as the checks required on main; the tool also insists on CI
-# status tests, the job that runs the workflow shape check. The Cloudflare Pages
-# build is not in this list: on 2026-12-06 the maintainer decided to build the site
-# from the separate repository cleanlanguage_site, and on 2026-12-07 decided to remove
-# that check from the required set of main, leaving Plugin manifests, Skill discovery
-# and Agent Plugins manifest (both recorded in the maintainer decision record). The
-# Pages build job of this repository, which runs the 6 offline site gates, is not in
-# this list either: those gates are to run locally before every merge (CLAUDE.md), a
-# procedural step that no check in this tree enforces. verdict_of reads every run:
-# a run not completed reads as pending, and a completed run whose conclusion is not
-# in PASSING_CONCLUSIONS reads as a failure. The success-only rule covers only the 4
+# commit: the 5 github-actions jobs Plugin manifests, Skill discovery, Agent Plugins
+# manifest, CI status tests and Draft guard, for which the workflows of this
+# repository ask GitHub for a run on pull request events into main and on each push
+# to main. CLAUDE.md lists the first 3 Actions jobs as the checks required on main;
+# the tool also insists on CI status tests, the job that runs the workflow shape
+# check, and on Draft guard, the main merge guard of .github/workflows/draft-guard.yml,
+# for which a run is asked on a pull request into main (opened, edited, reopened and
+# synchronize) and on each push to main. No run of Draft guard is asked for on a
+# pull request into another branch. The draft branch holds the content Draft guard
+# refuses on main, so for the head of a pull request into draft (--base draft) the
+# tool insists on every check here except Draft guard (BASE_EXEMPT); the base is the
+# caller's statement and is not read from GitHub. Read with the default, --base main,
+# the head of a pull request into another branch never reads green, a safe failure.
+# The Cloudflare Pages build is not in this list, for either base: on 2026-12-06 the
+# maintainer decided to build the site from the separate repository
+# cleanlanguage_site, and on 2026-12-07 decided to remove that check from the
+# required set of main, leaving Plugin manifests, Skill discovery and Agent Plugins
+# manifest (both recorded in the maintainer decision record). The Pages build job of
+# this repository, which runs the 6 offline site gates, is not in this list either:
+# those gates are to run locally before every merge (CLAUDE.md), a procedural step
+# that no check in this tree enforces. verdict_of reads every run: a run not
+# completed reads as pending, and a completed run whose conclusion is not in
+# PASSING_CONCLUSIONS reads as a failure. The success-only rule covers only the 5
 # Actions jobs of this list: for them, skipped and neutral also read as a failure.
 # Any other run, whether of the github-actions app (the Pages build job included) or
 # of another app (the Cloudflare Pages build included), is never required, and its
-# skipped or neutral conclusion counts as passed. A passing reading missing any of the
-# 4 means that check has not registered yet (or the head carries a skip marker, the
+# skipped or neutral conclusion counts as passed. A passing reading missing any of
+# them that the base does not exempt means that check has not registered yet (or the
+# head carries a skip marker, the
 # pull request's merge with main has conflicts, the commit is older than the
 # workflow that runs the check, or the branch is malformed), so it is not green
 # until all are present. Each Actions job is matched by its exact display name
@@ -599,17 +633,27 @@ REQUIRED_ACTIONS_JOBS = (
     ("Skill discovery", _actions_job("Skill discovery")),
     ("Agent Plugins manifest", _actions_job("Agent Plugins manifest")),
     ("CI status tests", _actions_job("CI status tests")),
+    ("Draft guard", _actions_job("Draft guard")),
 )
 
 REQUIRED_CHECKS = REQUIRED_ACTIONS_JOBS
+
+
+# The branches --base accepts, and for each the required checks it does not insist
+# on. Draft guard runs only for main, and the draft branch holds the content it
+# refuses, so a commit headed to draft is read without it.
+BASE_EXEMPT = {"main": frozenset(), "draft": frozenset({"Draft guard"})}
+BASES = tuple(BASE_EXEMPT)
 
 
 def _required_actions_job(c) -> bool:
     return any(matches(c) for _, matches in REQUIRED_ACTIONS_JOBS)
 
 
-def missing_required(checks) -> list:
-    return [label for label, matches in REQUIRED_CHECKS if not any(matches(c) for c in checks)]
+def missing_required(checks, base: str = "main") -> list:
+    exempt = BASE_EXEMPT[base]
+    return [label for label, matches in REQUIRED_CHECKS
+            if label not in exempt and not any(matches(c) for c in checks)]
 
 
 def snapshot(checks) -> str:
@@ -626,7 +670,7 @@ def report(checks, stream=sys.stdout) -> None:
 
 
 def main() -> int:
-    full_sha, repo, wait, timeout, interval = parse_args(sys.argv[1:])
+    full_sha, repo, wait, timeout, interval, base = parse_args(sys.argv[1:])
     # Create the deadline before the preflight call, gh repo view, so that the
     # wait window bounds that call too.
     deadline = time.time() + timeout
@@ -699,7 +743,7 @@ def main() -> int:
         last_checks = checks
         last_read_ok = True
         verdict = verdict_of(checks)
-        missing = missing_required(checks)
+        missing = missing_required(checks, base)
         if verdict == "pass" and missing:
             verdict = "pending"
             sys.stderr.write(
