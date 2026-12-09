@@ -962,8 +962,9 @@ run_case "Draft guard failing beside the other 4 and CF green -> red" \
   "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" '{"status":"completed","conclusion":"failure","name":"Draft guard","app":{"slug":"github-actions"}}' "$CF")" "" "" 1
 # The base of the change decides whether Draft guard is insisted on. A commit
 # headed to main (--base main, the default) needs it; a commit headed to the
-# draft branch (--base draft), whose content Draft guard is meant to refuse and
-# where it never runs, is read on the other 4 alone. Without the base handling,
+# draft branch (--base draft), whose content Draft guard is meant to refuse, is
+# read without insisting on Draft guard, though a Draft guard run that does
+# appear on it still counts. Without the base handling,
 # the first draft case reads pending (exit 2) and fails. The cases with no
 # --base option pin the default: were draft the default, those that leave Draft
 # guard out would read green and fail. The --base main cases pin only the
@@ -1934,8 +1935,9 @@ CASE_NEEDLE="required check(s) Plugin manifests, Skill discovery, Agent Plugins 
 # another branch gets no Draft guard run, so its head never reads green through
 # ci-status read with the default --base main, a safe failure, unless that commit
 # carries a passing Draft guard run; ci-status matches a Draft guard run by its
-# name and app, not by its event or branch, so any passing run of that name on the
-# commit counts, for example one from a pull request into main or a push to main;
+# name and app, not by its event or branch, so any passing github-actions run of
+# that name on the commit counts, for example one from a pull request into main or
+# a push to main;
 # a commit headed to the draft branch is read with --base draft, which
 # does not insist on Draft guard, though a Draft guard run that does appear still
 # counts. The
@@ -2179,9 +2181,9 @@ on = tree.get("on")
 # into another branch gets no run, so its head never reads green with the default
 # --base main, a safe failure, unless that commit carries a passing Draft guard
 # run; ci-status matches a Draft guard run by its name and app, not by its event or
-# branch, so any passing run of that name on the commit counts, for example one
-# from a pull request into main or a push to main; a pull request into draft is
-# read with --base draft, which does not insist on Draft guard.
+# branch, so any passing github-actions run of that name on the commit counts, for
+# example one from a pull request into main or a push to main; a pull request into
+# draft is read with --base draft, which does not insist on Draft guard.
 DRAFT_GUARD_PULL_REQUEST = {"types": ["edited", "opened", "reopened", "synchronize"], "branches": ["main"]}
 if not isinstance(on, dict) or set(on) != {"pull_request", "push"}:
     found.append("on-block")

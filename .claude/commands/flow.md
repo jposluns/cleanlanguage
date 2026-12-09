@@ -315,8 +315,8 @@ first 4 for a PR into `draft`; it never insists on the Cloudflare Pages build), 
 (the tool does not read the base itself, and a PR into any other branch asks for no `Draft guard` run of
 its own, so its head never reads green when read with the default or `--base main`, unless that commit
 carries a passing `Draft guard` run, which the tool matches by its name and app, not by its event or
-branch, so any passing run of that name on the commit counts, for example one from a PR into `main` or a
-push to `main`; the tool reads the
+branch, so any passing `github-actions` run of that name on the commit counts, for example one from a PR
+into `main` or a push to `main`; the tool reads the
 check-runs API; never rely on the `actions/runs` or
 `commits/<sha>/status` endpoints; the GitHub Actions `Pages build` run is not a merge condition, but
 `tools/ci-status.sh` reads it when GitHub reports it, so a completed run of it whose conclusion is not

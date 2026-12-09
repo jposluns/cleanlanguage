@@ -23,9 +23,9 @@ the pull request shows is `draft`; the tool does not read the base itself. A
 pull request into a branch other than `main` or `draft` never reads green
 when read with the default or `--base main`, unless its head commit carries
 a passing `Draft guard` run. The tool matches a `Draft guard` run by its
-name and app, not by its event or branch, so any passing run of that name
-on the commit counts, for example one from a pull request into `main` or a
-push to `main`. Do not merge while any
+name and app, not by its event or branch, so any passing `github-actions`
+run of that name on the commit counts, for example one from a pull request
+into `main` or a push to `main`. Do not merge while any
 required check is failing or still pending, and do not merge a pull request
 that has unresolved review threads requesting changes.
 

@@ -9,11 +9,15 @@ name: Draft guard
 # runs the check; see its main_guard_problems() for scope.
 #
 # A direct push to main lands before any run of this check can refuse it, as the
-# push trigger below starts a run only after the push, so branch protection on
-# main must require this check (the job named Draft guard). The trigger lists edited beside the
-# default activities, so retargeting a pull request onto main runs the guard.
-# It also runs on every push to main, as the other checks tools/ci-status.sh
-# insists on do, so a reading of main's head can turn green.
+# push trigger below asks for a run only after the push, so branch protection on
+# main must require this check (the job named Draft guard). The triggers ask
+# GitHub for a run of this job on the pull_request activities opened, edited
+# (which covers a retarget onto main), reopened and synchronize of a pull
+# request into main, and on each push to main, as the triggers of the other
+# checks tools/ci-status.sh insists on do, so a reading of main's head can turn
+# green. They do not guarantee a run: for example, GitHub starts no run for a
+# head commit whose message carries a skip marker, and no new run for a pull
+# request whose merge with main has conflicts.
 #
 # tools/test-ci-status.sh checks the shape of this workflow, as its wf_shape comment states.
 

@@ -76,8 +76,8 @@ appear on it still counts. Any value other than main or draft is refused
 (exit 3). A pull request into any other branch asks for no Draft guard run, so read with the
 default or --base main its head never reads green, a safe failure, unless that commit
 carries a passing Draft guard run. The tool matches a Draft guard run by its name and app,
-not by its event or branch, so any passing run of that name on the commit counts, for
-example one from a pull request into main or a push to main. The tool
+not by its event or branch, so any passing github-actions run of that name on the commit
+counts, for example one from a pull request into main or a push to main. The tool
 no longer insists on the
 Cloudflare Pages build, with either base. On 2026-12-06 the maintainer decided to move the
 site build to the separate repository cleanlanguage_site, and on 2026-12-07 the maintainer
@@ -599,8 +599,9 @@ def verdict_of(checks) -> str:
 # caller's statement and is not read from GitHub. Read with the default, --base main,
 # the head of a pull request into another branch never reads green, a safe failure,
 # unless that commit carries a passing Draft guard run. The tool matches a Draft guard
-# run by its name and app, not by its event or branch, so any passing run of that name
-# on the commit counts, for example one from a pull request into main or a push to main.
+# run by its name and app, not by its event or branch, so any passing github-actions
+# run of that name on the commit counts, for example one from a pull request into main
+# or a push to main.
 # The Cloudflare Pages build is not in this list, for either base: on 2026-12-06 the
 # maintainer decided to build the site from the separate repository
 # cleanlanguage_site, and on 2026-12-07 decided to remove that check from the
