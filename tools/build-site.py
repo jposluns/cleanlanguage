@@ -833,7 +833,7 @@ SCHEME_SWITCH = (
 )
 # The header block as mast() is meant to write it, held apart from mast() so that validate() refuses a change to
 # either that the parsed reading misses: the markup is pinned here, and only the values come from site.json (the
-# base path, name, tld, GitHub URL and nav pages, with aria-current on the page's own entry).
+# base path, name, tld, GitHub URL and nav pages, with aria-current on the page's own entry or its "slot" entry).
 MAST_BLOCK = (
     '<header class="mast"><a class="brand" href="{base}"><span class="name">{name}<span class="tld">{tld}</span></span>'
     '<span class="rule" aria-hidden="true"></span></a><nav class="nav" aria-label="Site">{items}'
@@ -1488,7 +1488,7 @@ def mast(config: dict, page: dict, base: str, pages_by_id: dict) -> str:
     items = []
     for page_id in config["nav"]:
         target = pages_by_id[page_id]
-        current = ' aria-current="page"' if target["id"] == page["id"] else ""
+        current = ' aria-current="page"' if target["id"] in (page["id"], page.get("slot")) else ""
         items.append(f'<a href="{base}{target["path"]}"{current}>{html.escape(target["nav_label"], quote=False)}</a>')
     items.append(external(config["github"], "GitHub"))
     return (
@@ -2423,8 +2423,9 @@ def pinned_mast(config: dict, page: dict, base: str) -> str:
     """The header block MAST_BLOCK pins for 1 page, with the values site.json gives."""
     pages_by_id = {entry["id"]: entry for entry in config["pages"]}
     items = "".join(
-        MAST_ITEM.format(href=base + pages_by_id[page_id]["path"], current=' aria-current="page"' if page_id == page["id"]
-                         else "", label=html.escape(pages_by_id[page_id]["nav_label"], quote=False))
+        MAST_ITEM.format(href=base + pages_by_id[page_id]["path"], current=' aria-current="page"'
+                         if page_id == page["id"] or page_id == page.get("slot") else "",
+                         label=html.escape(pages_by_id[page_id]["nav_label"], quote=False))
         for page_id in config["nav"]
     )
     return MAST_BLOCK.format(base=base, name=config["name"], tld=config["tld"], items=items, github=config["github"],

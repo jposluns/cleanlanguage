@@ -212,11 +212,12 @@ def class_names(value: str) -> list[str]:
 def pinned_mast(config: dict, page: str, base: str) -> str:
     """MAST_BLOCK for the generated page at page (such as license/index.html), with the values site.json gives."""
     pages_by_id = {entry["id"]: entry for entry in config["pages"]}
-    own = next((entry["id"] for entry in config["pages"]
+    own = next((entry for entry in config["pages"]
                 if (entry["path"] if entry["path"].endswith(".html") else entry["path"] + "index.html") == page), None)
+    marked = (own["id"], own.get("slot")) if own is not None else ()
     current = ' aria-current="page"'
     items = "".join(
-        f'<a href="{base}{pages_by_id[page_id]["path"]}"{current if page_id == own else ""}>'
+        f'<a href="{base}{pages_by_id[page_id]["path"]}"{current if page_id in marked else ""}>'
         f'{html.escape(pages_by_id[page_id]["nav_label"], quote=False)}</a>' for page_id in config["nav"])
     return MAST_BLOCK.format(base=base, name=config["name"], tld=config["tld"], items=items, github=config["github"],
                              switch=SWITCH)
@@ -369,7 +370,7 @@ def scheme_problems(page: str, text: str, base: str, config: dict) -> list[str]:
     return problems
 
 
-PAGE = "site-src/pages/demo.html"
+PAGE = "site-src/pages/use.html"
 ANCHOR = "<p>This pair preserves every fact; only the style changes.</p>"
 # A second working switch: scheme.js wires and shows every element with data-scheme-toggle.
 TOGGLE = '<p><button class="scheme" type="button" data-scheme-toggle hidden><span class="vh">Dark mode</span></button></p>'
@@ -926,7 +927,7 @@ REFUSALS = [
     ("an external image", inject('<img src="https://example.org/x.png" alt="">')),
     ("a JSON-LD block on a noindex page", lambda root: edit(
         root, "site-src/pages/404.html", "</h1>", '</h1><script type="application/ld+json">{}</script>')),
-    ("a page with no modified date", lambda root: set_page(root, "demo", modified=None)),
+    ("a page with no modified date", lambda root: set_page(root, "use", modified=None)),
     ("a static file that is also generated", lambda root: edit(
         root, "site-src/site.json", '"README.md",', '"README.md", "404.html",')),
     ("an in-page link with no target", inject('<p><a href="#nowhere">x</a></p>')),
@@ -1846,13 +1847,13 @@ def check_rail_reader(failures: list[str]) -> int:
         ("an h2's id attribute in upper case after a class", '<h2 id="default">', '<h2 class="sec" ID="default">'),
     ]
     rails = []
-    for name, old, new in [("the committed demo page", "", "")] + cases:
+    for name, old, new in [("the committed use page", "", "")] + cases:
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))
             if old:
                 edit(root, PAGE, old, new)
             result = run(root, "--out", str(Path(scratch) / "out"))
-            built = Path(scratch) / "out" / "demo" / "index.html"
+            built = Path(scratch) / "out" / "use" / "index.html"
             rail = re.search(r'<nav class="rail".*?</nav>', built.read_text(encoding="utf-8")) if built.is_file() else None
             rails.append(rail.group(0) if rail else None)
             if result.returncode != 0 or rail is None or (old and rails[-1] != rails[0]):
@@ -2646,7 +2647,7 @@ def check_unreadable(failures: list[str]) -> int:
     for name, fault in (
         ("static_files is not a list", lambda root: edit(root, "site-src/site.json", '"static_files": [', '"static_files": "none", "unused": [')),
         ("a static file outside site/", lambda root: edit(root, "site-src/site.json", '"README.md",', '"../README.md",')),
-        ("a malformed modified date", lambda root: set_page(root, "demo", modified="3 November 2026")),
+        ("a malformed modified date", lambda root: set_page(root, "use", modified="3 November 2026")),
     ):
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))
@@ -2787,7 +2788,7 @@ def check_source_positions(failures: list[str]) -> int:
     """Each source refusal names where the refused markup starts in the source as the generator reads it, with its
     tokens and rail written in (the line counted from 1, the column from 0, as getpos() counts them): called directly
     on 2 lines for each kind (through with_about() for the tree rules), and once through a build, where a < in text on
-    line 11 of instructions.html is reported on a later line, after the lines that {{instructions}} writes in."""
+    line 11 of for-ai.html is reported on a later line, after the lines that {{instructions}} writes in."""
     cases = [
         ("a < in text", "<p>x</p>\n<p>1 < 2</p>"),
         ("a body start tag", "<p>x</p>\n<p>1 <body hidden></p>"),
@@ -2817,7 +2818,7 @@ def check_source_positions(failures: list[str]) -> int:
             failures.append(f"source position '{name}': {where!r} is not in the refusal ({problem[:200] or 'none'})")
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
-        path = root / "site-src" / "pages" / "instructions.html"
+        path = root / "site-src" / "pages" / "for-ai.html"
         lines = path.read_text(encoding="utf-8").split("\n")
         lines[10] += "<p>1 < 2</p>"
         path.write_text("\n".join(lines), encoding="utf-8")
@@ -2825,7 +2826,7 @@ def check_source_positions(failures: list[str]) -> int:
         reported = re.search(r"a < that begins no start tag, end tag or comment of the grammar at line ([0-9]+), "
                              r"column [0-9]+ of the source with its tokens and rail written in", result.stderr)
         if result.returncode != 1 or reported is None or int(reported.group(1)) <= 11:
-            failures.append(f"source position 'a < in text on line 11 of instructions.html': exit {result.returncode}, "
+            failures.append(f"source position 'a < in text on line 11 of for-ai.html': exit {result.returncode}, "
                             f"expected 1 with a later line ({result.stderr.strip()[:200]})")
     return len(cases) + len(tree_cases) + 1
 
@@ -2906,7 +2907,7 @@ def check_clean_build(failures: list[str]) -> int:
             rendered = re.sub(r"`([^`]*)`", r"<code>\1</code>", rendered)
             if rendered not in examples:
                 failures.append(f"clean build: example text missing: {paragraph[:60]!r}")
-        instructions = (out / "instructions/index.html").read_text(encoding="utf-8")
+        instructions = (out / "for-ai/index.html").read_text(encoding="utf-8")
         source = (root / "site/downloads/cleanlanguage-instructions.md").read_text(encoding="utf-8").rstrip("\n")
         match = re.search(r'<pre id="instructions-text" class="hascopy prompt-flow"><button class="copy" type="button" data-copy="instructions-text" hidden>Copy</button>(.*?)</pre>', instructions, re.S)
         if match is None or html.unescape(match.group(1)) != source:
@@ -3049,7 +3050,7 @@ def check_stated_count(failures: list[str]) -> int:
                 failures.append(f"stated count, {name}: build exit {result.returncode}: {result.stderr.strip()[:200]}")
                 continue
             held = len(download.read_bytes().decode("utf-8"))
-            stated = STATED_COUNT.findall((out / "instructions/index.html").read_text(encoding="utf-8"))
+            stated = STATED_COUNT.findall((out / "for-ai/index.html").read_text(encoding="utf-8"))
             if stated != [str(held)]:
                 failures.append(f"stated count, {name}: the page states {stated} characters, the download holds {held}")
     return len(cases) + 1
@@ -3712,17 +3713,24 @@ LICENCE_SIGNATURE = (
     'jeff<span class="gold">' '@' '</span>posluns<span class="gold">.ca</span><span class="post"> Project</span>'
 )
 LICENCE_CALLOUT = (
-    '<div class="callout"><p>Jeff Posluns prefers to publish openly and releases each project under the licence '
-    'that best fits it: open source licences for software,'
-    ' and Creative Commons licences for documentation and content.</p>'
-    '<p>This project, its documentation and this site are under the Apache License 2.0.</p></div>'
+    '<div class="callout"><p>Jeff Posluns and the project teams prefer to publish openly. Under their policy, a '
+    'project focused on tooling, skills, plugins or capabilities licenses its own work under the Apache License 2.0 '
+    'by default. A project focused on written content licenses its own written content under Creative Commons '
+    'Attribution-ShareAlike 4.0 (CC BY-SA 4.0) and its own tooling under the Apache License 2.0, again by default. '
+    "For a particular project, file or release, check its licence files and notices and the project's licence page "
+    'where there is one; this policy does not itself grant any permission. The exceptions are separately stated '
+    'terms, public-domain dedications, and rights the licences do not grant, such as names and marks. A later '
+    'licensing change does not revoke permissions already granted under the Apache License 2.0 or CC BY-SA 4.0, and '
+    'those grants keep their conditions; other terms govern themselves.</p></div>'
 )
 # The pin of the whole served licence page: the sha256 of site/license/index.html, the page under the Apache License,
 # Version 2.0, as committed and as the copied generator builds it, with nothing normalized, so any change to the page
-# fails until the pin is updated on purpose. To update it: read the whole page, confirm that it states the licence and
-# summarizes it as the licence text reads, replace the digest in the same commit as the change, and name the update in
-# the pull request description.
-LICENCE_PAGE_SHA256S = {False: "8c64791dc381fc437bca811ef67d4e6a6b44c277896bef0449ec952a344b96d2", True: None}
+# fails until the pin is updated on purpose. To update it: read the whole page, confirm that it carries the owner's
+# callout first, then names the licence, links its full text, lists the parts under other terms and closes with the
+# note that the licence text governs, with no summary of what the licence permits, replace the digest in the same
+# commit as the change, and name the update in the pull request description.
+LICENCE_PAGE_SHA256S = {False: "8c64791dc381fc437bca811ef67d4e6a6b44c277896bef0449ec952a344b96d2",
+                        True: "778351e1a9d8f6f71535ef87a34d5f53c792681d0c2313b692826e3b5c1555b3"}
 LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
 LICENCE_BUILD = "the build of the copied generator"
@@ -3771,9 +3779,8 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     made in a fresh scratch root and rebuilt before the assertions, must fail with this case's own message and never
     with a build error: 1 capital restored in the copied generator's signature; main's template item restored whole in
     the page source, which must fail naming both of the LICENCE_ABSENT terms it holds, the first and the third; the
-    first term of LICENCE_ABSENT added to the page source; the second term added there, outside the callout; the 17
-    callout bytes restored; and the closing sentence of the summary shortened, which only the pin refuses. It counts
-    as 1 case."""
+    first term of LICENCE_ABSENT added to the page source; the second term added there, outside the callout; 1
+    callout hyphen made a space; and the closing note shortened, which only the pin refuses. It counts as 1 case."""
     failures += [f"licence page: {problem}" for problem in licence_pin_problems(
         "the served site/license/index.html", (REPO_ROOT / "site" / "license" / "index.html").read_bytes())]
     # The second item of the Parts list on main's site-src/pages/license.html line 9, whole, as the change removed it,
@@ -3797,10 +3804,10 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
          " Version 2.0 or " "CC" "0 1.0 (SPDX: ", "the licence page holds " "CC" "0"),
         ("the second term of LICENCE_ABSENT added", "site-src/pages/license.html", " Version 2.0 (SPDX: ",
          " Version 2.0 or " "public " "domain (SPDX: ", "the licence page holds " "public " "domain"),
-        ("the 17 callout bytes restored", "site-src/pages/license.html", "for software, and ",
-         "for software, and " + "public " "domain or ", "the owner's callout sentence"),
-        ("the closing sentence of the summary shortened", "site-src/pages/license.html",
-         "this is a summary, not legal advice.", "this is a summary.", "is not the pinned page"),
+        ("1 callout hyphen made a space", "site-src/pages/license.html", "terms, public-domain dedications",
+         "terms, " + "public " "domain dedications", "the owner's callout sentence"),
+        ("the closing note shortened", "site-src/pages/license.html",
+         "this page is not legal advice.", "this page is not advice.", "is not the pinned page"),
     ]
     for name, relative, old, new, expected in [(None, None, None, None, None)] + flips:
         with tempfile.TemporaryDirectory() as scratch:
@@ -3832,7 +3839,7 @@ def check_check_mode(failures: list[str]) -> int:
     for name, fault in (
         ("a changed output byte", lambda d: (d / "verify/index.html").write_text((d / "verify/index.html").read_text(encoding="utf-8") + " ", encoding="utf-8")),
         ("an extra output file", leave("stale.html")),
-        ("a missing output file", lambda d: (d / "demo/index.html").unlink()),
+        ("a missing output file", lambda d: (d / "use/index.html").unlink()),
         ("a missing static file", lambda d: (d / "robots.txt").unlink()),
         ("an old live page left behind", leave("privacy/index.html")),
         ("an old stylesheet left behind", leave("styles.css")),
@@ -5083,7 +5090,7 @@ GUARD_PASSES = (
      lambda root: guard_body(root, '<svg><desc>A mark</desc></svg><script>if (1 < 2) {}</script>')),
     ("a self-closing svg title", lambda root: guard_body(root, '<svg><title/></svg>')),
     ("an svg path and circle", lambda root: guard_body(root, '<svg><circle r="1"/><path d="M0 0"></path></svg>')),
-    # The shape of the noscript in site-src/pages/instructions.html:7.
+    # The shape of the noscript in site-src/pages/for-ai.html:7.
     ("the instructions page's noscript",
      lambda root: guard_body(root, '<noscript><p>Your browser has JavaScript switched off, so the Copy button is '
                                    'unavailable. Select the text below to copy it, or use the download links above.'
