@@ -59,10 +59,12 @@ Every FIFO, Unix socket, symlink and device node that a smoke case makes is
 made through make_node. Where the OS refuses to make that kind of node, with
 EPERM, EACCES, EOPNOTSUPP or ENOSYS from the call that makes it, the smoke
 case or subtest skips with a message that names the kind of node, its path
-and the error; the seam still tests the gate's refusal of that kind. Any
-other error from that call, such as a path that already exists, or a socket
-path longer than a socket address holds, as under a long TMPDIR, is raised,
-so the case errors.
+and the error; the seam still tests the gate's refusal of that kind. A Unix
+socket is bound through its final name from inside its parent folder, so the
+depth of TMPDIR does not matter. Any other error from that call, such as a
+path that already exists, or a final name longer than a socket address
+holds, is raised, so the case errors; a fault in the folder work of the bind
+helper is raised as RuntimeError, which make_node does not catch either.
 test_make_node_skips_only_on_refusal tests this policy. It names the 4
 refusal errors itself, not through REFUSAL_ERRNOS, and requires a skip on
 each of them, for a test node at cleanlanguage/node and for a FIFO at
@@ -83,6 +85,15 @@ whose other cases pass ends with OK (skipped=N) and exit 0.
 The script then prints, after unittest's summary, each skip that unittest
 recorded, with the test's id, which for a subtest carries its parameters, so
 each skipped subtest is named once.
+
+test_bind_socket_holds_at_any_depth tests the bind helper directly. It makes
+its folders, symlinks and sockets itself and runs no gate, so it is not 1 of
+the real-node smoke cases above. It calls bind_socket_at directly in its
+error subtests and binds its deep socket through make_node. It skips only
+where creating or binding a Unix socket is refused with a refusal errno,
+and its 3 subtests that rest on folder modes skip as root, since root
+ignores those modes. It errors loudly where the OS refuses 1 of its own
+symlinks or chmod calls.
 
 These residuals remain:
 
@@ -239,11 +250,63 @@ def single_edits(data: bytes, every_kind_at=None):
             yield "delete", offset, data[:offset] + data[offset + 1:]
 
 
+def bind_socket_at(path: Path) -> socket.socket:
+    """Bind a Unix socket at ``path`` through its final name only, from
+    inside its parent folder, so the address fits a socket address at any
+    folder depth the file system itself accepts. Return the bound socket,
+    which the caller closes. The socket is created before any folder
+    descriptor is opened, so a failure to create it leaks nothing. An
+    OSError escapes only from creating the socket and from bind itself:
+    creation errors are the OS refusing the socket, and bind errors also
+    include non-refusals such as EADDRINUSE, which a caller that skips
+    only on refusal errnos raises loudly. Every OSError from the folder
+    work (saving the working folder, opening or entering the parent,
+    returning to the working folder) is raised as RuntimeError, so such a
+    caller never mistakes it for the OS refusing the socket; an exception
+    that is not an OSError, and an OSError from a close, escape as
+    themselves. The working folder changes for the bind alone and is
+    restored in a finally, so nothing may rely on it meanwhile; where the
+    restoration itself fails, the RuntimeError is loud and the process
+    stays in the parent folder."""
+    listener = socket.socket(socket.AF_UNIX)
+    try:
+        try:
+            saved = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        except OSError as error:
+            raise RuntimeError(f"cannot open the working folder: {error}") from error
+        try:
+            try:
+                parent = os.open(path.parent,
+                                 os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+            except OSError as error:
+                raise RuntimeError(f"cannot open {path.parent}: {error}") from error
+            try:
+                try:
+                    os.fchdir(parent)
+                except OSError as error:
+                    raise RuntimeError(f"cannot enter {path.parent}: {error}") from error
+                try:
+                    listener.bind(os.fsencode(path.name))
+                finally:
+                    try:
+                        os.fchdir(saved)
+                    except OSError as error:
+                        raise RuntimeError(f"cannot return to the working folder: {error}") from error
+            finally:
+                os.close(parent)
+        finally:
+            os.close(saved)
+    except BaseException:
+        listener.close()
+        raise
+    return listener
+
+
 def bind_socket(path: Path) -> None:
-    """Bind a Unix socket at ``path`` and close it, which leaves the socket
-    file in place."""
-    with socket.socket(socket.AF_UNIX) as listener:
-        listener.bind(str(path))
+    """Bind a Unix socket at ``path`` through its final name only and close
+    it, which leaves the socket file in place at any folder depth the file
+    system accepts."""
+    bind_socket_at(path).close()
 
 
 class FifoWitness:
@@ -478,8 +541,11 @@ class AgentPluginManifestTest(unittest.TestCase):
         case cannot set up the state it tests, so it skips with a message
         that names ``kind``, ``path`` relative to the fixture root and the
         error.
-        Any other error, such as a path that already exists or a socket path
-        longer than a socket address holds, is raised, so the case errors."""
+        Any other error, such as a path that already exists or a final name
+        longer than a socket address holds, is raised, so the case errors. A
+        socket is bound through its final name from inside its parent folder,
+        so the depth of the path does not matter, and a fault in that folder
+        work is a RuntimeError, which is not caught here."""
         try:
             create(*args)
         except OSError as error:
@@ -874,6 +940,134 @@ class AgentPluginManifestTest(unittest.TestCase):
                 self.make_node("a Unix socket", copy, bind_socket, copy)
                 self.assert_real_kind(copy, "socket")
                 self.expect_exit(1, f"cleanlanguage/{name} is not a regular file")
+
+    def test_bind_socket_holds_at_any_depth(self):
+        # bind_socket_at binds through the final name from inside the parent
+        # folder, so a socket path longer than a socket address holds still
+        # binds. The case tests the helper directly and runs no gate. Every
+        # OSError of the helper's folder work must arrive as RuntimeError,
+        # since EACCES, a refusal errno, would otherwise make make_node skip
+        # the case; each of the 4 wrappers has a subtest that errors without
+        # it, and the symlink subtest fails without O_NOFOLLOW, at its
+        # assertRaises. The error subtests come before any deep bind, so they
+        # hold where the OS refuses bind itself. Every chmod sits inside a try
+        # whose finally restores mode 0700, so the fixture stays removable.
+        try:
+            socket.socket(socket.AF_UNIX).close()
+        except OSError as error:
+            if error.errno not in REFUSAL_ERRNOS:
+                raise
+            self.skipTest(f"the OS refused to create a Unix socket: {error}")
+        base = gate.REPO_ROOT / "bind"
+        base.mkdir()
+        as_root = "root ignores folder modes, so this subtest needs a uid other than 0"
+
+        def identity():
+            info = os.stat(".")
+            return info.st_dev, info.st_ino
+
+        with self.subTest(parent="a symlink"):
+            real = base / "real"
+            real.mkdir()
+            link = base / "link"
+            link.symlink_to(real)
+            with self.assertRaises(RuntimeError):
+                bind_socket_at(link / "socket")
+            self.assertEqual(os.listdir(real), [])
+        with self.subTest(parent="missing"):
+            with self.assertRaises(RuntimeError):
+                bind_socket_at(base / "missing" / "socket")
+        with self.subTest(parent="mode 0300"):
+            if os.geteuid() == 0:
+                self.skipTest(as_root)
+            unreadable = base / "unreadable"
+            unreadable.mkdir()
+            try:
+                os.chmod(unreadable, 0o300)
+                with self.assertRaises(RuntimeError):
+                    bind_socket_at(unreadable / "socket")
+            finally:
+                os.chmod(unreadable, 0o700)
+        with self.subTest(working_folder="mode 0300"):
+            if os.geteuid() == 0:
+                self.skipTest(as_root)
+            working = base / "working"
+            working.mkdir()
+            target = base / "target-of-working"
+            target.mkdir(mode=0o700)
+            kept = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+            try:
+                os.chdir(working)
+                os.chmod(working, 0o300)
+                with self.assertRaises(RuntimeError):
+                    bind_socket_at(target / "socket")
+            finally:
+                os.chmod(working, 0o700)
+                os.fchdir(kept)
+                os.close(kept)
+        with self.subTest(parent="mode 0400"):
+            if os.geteuid() == 0:
+                self.skipTest(as_root)
+            unsearchable = base / "unsearchable"
+            unsearchable.mkdir()
+            before = identity()
+            try:
+                os.chmod(unsearchable, 0o400)
+                with self.assertRaises(RuntimeError):
+                    bind_socket_at(unsearchable / "socket")
+            finally:
+                os.chmod(unsearchable, 0o700)
+            self.assertEqual(identity(), before)
+        with self.subTest(working_folder="return refused"):
+            # No folder mode lets the helper save the working folder and
+            # then refuses the return, so the second fchdir is made to fail.
+            # The first one really enters the parent, so the process stays
+            # there, and the finally returns through a kept descriptor.
+            target = base / "target-of-return"
+            target.mkdir(mode=0o700)
+            real_fchdir = os.fchdir
+            calls = []
+
+            def fchdir_once(fd):
+                calls.append(fd)
+                if len(calls) == 1:
+                    return real_fchdir(fd)
+                raise OSError(errno.EACCES, os.strerror(errno.EACCES))
+
+            kept = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+            try:
+                os.fchdir = fchdir_once
+                with self.assertRaises(RuntimeError):
+                    bind_socket_at(target / "socket")
+                info = os.stat(target)
+                self.assertEqual(identity(), (info.st_dev, info.st_ino))
+            finally:
+                os.fchdir = real_fchdir
+                os.fchdir(kept)
+                os.close(kept)
+        target = gate.REPO_ROOT / ("d" * 60) / ("e" * 60) / ("f" * 60) / "socket"
+        target.parent.mkdir(parents=True)
+        self.assertGreaterEqual(len(os.fsencode(target)), 200)
+        before = identity()
+        try:
+            self.make_node("a Unix socket", target, bind_socket, target)
+        finally:
+            self.assertEqual(identity(), before)
+        self.assertTrue(stat.S_ISSOCK(REAL_LSTAT(target).st_mode))
+        with self.subTest(again="the same name"):
+            with self.assertRaises(OSError) as caught:
+                bind_socket_at(target)
+            self.assertEqual(caught.exception.errno, errno.EADDRINUSE)
+            self.assertEqual(identity(), before)
+        with self.subTest(again="a dangling symlink"):
+            link = target.parent / "dangling"
+            absent = target.parent / "absent"
+            link.symlink_to(absent)
+            with self.assertRaises(OSError) as caught:
+                bind_socket_at(link)
+            self.assertEqual(caught.exception.errno, errno.EADDRINUSE)
+            self.assertTrue(link.is_symlink())
+            self.assertFalse(os.path.lexists(absent))
 
     def test_licence_copy_device_fails(self):
         # A character device with the numbers of /dev/null reads as empty
