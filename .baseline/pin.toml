@@ -2,16 +2,16 @@
 # Written by tools/copy-baseline.py and checked by tools/check-baseline-pin.py; the paths under
 # assets/baseline/ are relative to the site's output root (site/draft/ while staged, site/ after
 # promotion), and each build tool's key under .baseline/ is relative to the repository root, outside site/.
-# Source: https://posluns.ca/baseline/baseline-1.17.0.tar.gz, archive sha256 0610142fbaf0721eb7bdd65f57ff2c5e5a3607de4d733961b068fd15f8b90ea4;
-# SHA256SUMS sha256 254b59bbc51fa27f93c0e720ad6df255aba6b762460b300c8b0c37adae1fcab1, copied to .baseline/SHA256SUMS.
+# Source: unreleased draft copy of baseline 1.17.3 (posluns, commit 5ce786cb), for /draft/ only, archive sha256 66e5d7e92c2d27c1ba8ba9c415976277734a277f0b96873320c9197bd8f01594;
+# SHA256SUMS sha256 fb14ff4ab87b14a8a580f3d846ef59ffd12e4493b9878dd22a617a9a19c080aa, copied to .baseline/SHA256SUMS.
 # Never edit a copied file; a new version arrives as a new copy and a new pin.
-version = "1.17.0"
+version = "1.17.3"
 
 [files]
 "assets/baseline/LICENSE" = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
 "assets/baseline/NOTICE.md" = "161ad1da47a6083558c90e407b0ddd37765827c7ec304b2584497faa2992b5eb"
-"assets/baseline/baseline.css" = "e68b28ffd3da96186cbd5aa772da77364485e3315ab2107a4d36c7be8c2994aa"
-"assets/baseline/copy.js" = "9bf99b50471889b768c795af5a4f84f526cecf7622a1f1265ca3d088b31339a4"
+"assets/baseline/baseline.css" = "ab9210069a77d5c4dac18087e50e9ba75bc544ab1673ca9f3b5ed1fb991780db"
+"assets/baseline/copy.js" = "a5078520b537bf9d7c9c5f04ddc0d6007d05b55e2a205b5ff3101e756de74647"
 "assets/baseline/fonts.css" = "b9573d444f52dc81cae6e2620aedfe819976858bd7224bfa721ec00b8880dfad"
 "assets/baseline/fonts/dancing-script-LICENSE.txt" = "c02c0002d3bbd41a16933c162888c400469c7029f1362ca9d60d5ed20ea7d157"
 "assets/baseline/fonts/dancing-script-wght-normal.ttf" = "21808625578fe8d8cd10cb684be546dca077b27cd03a53a2f1ec11dc743c924c"
@@ -38,13 +38,13 @@ version = "1.17.0"
 "assets/baseline/marks/github-invertocat-white.svg" = "ccd84c89b1056345608fc3489357f8acc7397e49a3cdc2d418b6c8016911d47b"
 "assets/baseline/marks/linkedin-in-bug.png" = "3c0149f26168b5fe0f43e68664abe40341a6443b3cd435d18a73e12f64f8b600"
 "assets/baseline/marks/orcid-id.svg" = "195be086656233fc1a0089086d9190d28dc6abce39c2290612d1893233e1f166"
-"assets/baseline/palettes.css" = "d3e4326a5c694df7479241ce1a22dc70a2624c5d4457f30cf9ee67d233b5ac55"
+"assets/baseline/palettes.css" = "b774a4e22aec1991b07ec3d17c70f343066e93380b50c30869406ce59bb3ab65"
 "assets/baseline/rail.js" = "83a27465fe49c60282e31306a64d3c19c98bd13dc8125fa75fb2a3c9c74d3bc2"
 "assets/baseline/scheme.js" = "39d035d986f53c987cbe92516b9a5fd499af5c7fcdda701ea896c63c45ef1634"
 "assets/baseline/search.js" = "ff39a504d988c51510be466b2ad7e5eb2edf8299eead35b4070a20ac768359bb"
 "assets/baseline/select.js" = "2c4e1f1a2cc00c49dc013fd421b16c14cdc89eb873fc57f7768be90604d4bf90"
-".baseline/check_palette.py" = "00ed3de3eed31bdc2e0cebfaca3f8c9a7a407c32bf0f39ee212cd2d22acbdea0"
-".baseline/build_card.js" = "ba911dd4c51752f015916c1214abd378c167cfb837bee3b4b66721e5fbc98d00"
+".baseline/check_palette.py" = "4502a095b98a94031ca0a6fe9adc8544381e58b84739b18dd752f3900ab98654"
+".baseline/build_card.js" = "3ab9bcc1963ef9ed11fd5b19928a16e9662360defe77c4fdad7b83f07e70aaa6"
 ".baseline/card-fonts/Inter-Bold.otf" = "00fd6f4691ee8884a33b46bf45851b341927c37c30064f558e1befb242971c49"
 ".baseline/card-fonts/Inter-ExtraBold.otf" = "2012ceaf1470372c415f95c00495a1ad1ebdcd1cd6a6225808f011d459a9b12a"
 ".baseline/card-fonts/Inter-Regular.otf" = "be6d709dcb730ddaf050cbdae6fe89bd56d5d14dc66885639bbf6f06bd03521b"

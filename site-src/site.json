@@ -1,6 +1,7 @@
 {
   "schema": 1,
-  "base": "/",
+  "base": "/draft/",
+  "preview": true,
   "origin": "https://cleanlanguage.ai",
   "site_class": "site-cleanlanguage",
   "name": "CleanLanguage",

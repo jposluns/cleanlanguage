@@ -8,7 +8,20 @@ out the value of every palette token on <html class="site-<name>"> in each of th
 pairing that contrast-report.txt checks, with the same thresholds: text pairs 4.5:1, the focus ring and the
 strong rule 3:1, rainbow ink on its slice 3:1; from 1.7.0 also the matrix tints (text on the row tints and heat
 steps 4.5:1, the focus ring on the row tints 3:1) and the column-group accents as text on every surface and tint
-(4.5:1), so a palette from before 1.7.0, which lacks these tokens, fails. From 1.8.0 the focus ring inside a heat
+(4.5:1), so a palette from before 1.7.0, which lacks these tokens, fails. From 1.17.3 the heading ink --heading-fg
+is checked as text (4.5:1) on every surface a heading sits on (--bg, --band-tint-bg, --box-bg, --surface-raised and
+--callout-bg; --surface-raised is checked in its own right because the source view and the banner's narrow panel
+paint it directly, so a site's --box-bg override cannot stand in for it) and
+must be at least 5.0 apart from --text in OKLab (x 100) on those surfaces. On dark bands --band-dark-heading must be at least
+15.0 apart from --band-dark-fg in OKLab (x 100), so the band's heading is obviously not its text. A palette without its own heading colours (palettes.css
+before 1.17.3, where --heading-fg falls back to var(--text)) fails: replace
+palettes.css and this gate together. Also from 1.17.3 the wide banner's text, in every banner variant (.banner and
+.banner-fill alike; until 1.17.2 a filled title's gradient sat on the bare picture, a ground this gate cannot
+check), sits on the --banner-scrim backing: --banner-ink (the title, set per site in palettes.css) and
+--banner-tagline are each checked as text (4.5:1) on --banner-scrim. Each state requires its site's
+--banner-ink in palettes.css, and the resolved ink must be at least 5.0 apart from --text in OKLab (x 100).
+The title and tagline must be at least 5.0 apart in OKLab (x 100) in both layouts: --banner-ink and
+--banner-tagline on the wide banner, --heading-fg and --text on the narrow panel. From 1.8.0 the focus ring inside a heat
 cell is drawn in --text (baseline.css), so --focus is not checked on the heat steps; instead neighbouring heat steps
 must lie at least 2.5 apart in OKLab (x 100), so the 5 steps stay distinguishable. It also checks that the 3 light states agree on every token and
 the 3 dark states agree, so an override written in only 1 of a scheme's 2 forms fails.
@@ -17,7 +30,7 @@ From 1.9.1 it also reads the package's baseline.css (by default the one beside p
 in the order a page loads them: palettes.css, site-palette.css, baseline.css. baseline.css declares the family
 tokens (gold, silver, the 3 ordering colours) and the component tokens (chips, buttons, navigation, rails, the
 install picker, the search input, tags, table headers, from 1.11.2 the warm inline ink --ink-warm and, from
-1.11.3, the heading ink --heading-fg of plain and tinted bands) inside
+1.11.3, the heading ink --heading-fg, from 1.17.3 the ink of every page title and section heading) inside
 :where(), so a site may override any of them in site-palette.css with no template change; this gate resolves
 each component token through the palette token it names (var(--...)) or the site's override, and checks every
 pair in COMPONENT_PAIRS and FAMILY_PAIRS below.
@@ -30,7 +43,7 @@ the palettes.css of the package it sits in (../palettes.css).
 
 Exit status: 0 when every check passes; 1 when any pairing misses its threshold, the states of a scheme
 disagree, or an input cannot be read or evaluated (the gate fails closed); 2 for a usage error.
-site-palette.css may hold only palette tokens (custom properties named in TOKENS or RAINBOW below) in rules
+site-palette.css may hold only palette tokens (custom properties named in TOKENS, RAINBOW, FAMILY or COMPONENT below) in rules
 whose selector targets the <html> element; anything else is reported as a failure.
 """
 import argparse
@@ -60,8 +73,11 @@ COMPONENT = ["chip-fg", "chip-border", "chip-hover-fg", "chip-hover-border", "ch
              "box-bg", "box-border",
              # from 1.11.2: the warm inline ink (span.warm)
              "ink-warm",
-             # from 1.11.3: the heading ink of plain and tinted bands (their h2 and h3)
-             "heading-fg"]
+             # from 1.11.3 the heading ink of plain and tinted bands; from 1.17.3 the ink of every page title and
+             # section heading (h1, h2, h3 and .doc h4), set per site in palettes.css
+             "heading-fg",
+             # from 1.17.3: the wide banner's title ink, tagline ink and the solid backing both sit on
+             "banner-ink", "banner-tagline", "banner-scrim"]
 # (foreground, [grounds], threshold): text 4.5:1; the boundary of a control 3:1. Tokens not listed are decorative.
 COMPONENT_PAIRS = (
     [(t, ["bg"], 4.5) for t in ["chip-fg", "chip-hover-fg", "chip-pressed-fg", "nav-fg",
@@ -86,8 +102,18 @@ COMPONENT_PAIRS = (
     # band-tint-bg, pair-after-bg and box-bg
     + [("ink-warm", ["bg", "surface-raised", "surface-sunken", "code-bg", "callout-bg",
                      "row-tint", "row-hover", "band-tint-bg", "pair-after-bg", "box-bg"], 4.5)]
-    # from 1.11.3: the heading ink of plain and tinted bands, as text on the 2 grounds those bands give a heading
-    + [("heading-fg", ["bg", "band-tint-bg"], 4.5)])
+    # from 1.11.3 the heading ink of plain and tinted bands; from 1.17.3 every page title and section heading
+    # reads it, so it is checked as text on every surface a heading sits on: the page and plain band (--bg), the
+    # tinted band (--band-tint-bg), the card-grid box and entry card (--box-bg, by default --surface-raised),
+    # --surface-raised itself, in its own right, because the source view and the banner's narrow panel paint it
+    # directly, so a site that overrides --box-bg still has its headings checked on the raised surface, and the
+    # callout (--callout-bg). A dark band's headings keep --band-dark-heading, checked on --band-dark-bg above.
+    + [("heading-fg", ["bg", "band-tint-bg", "box-bg", "surface-raised", "callout-bg"], 4.5)]
+    # from 1.17.3 the wide banner's title (--banner-ink) and tagline (--banner-tagline) sit on the solid
+    # --banner-scrim backing over the picture in every banner variant (.banner and .banner-fill alike), so each
+    # is checked as text on that actual backing, with any permitted site override resolved. The checks below
+    # also enforce title/tagline separation on both layouts and hold --banner-ink apart from --text.
+    + [("banner-ink", ["banner-scrim"], 4.5), ("banner-tagline", ["banner-scrim"], 4.5)])
 FAMILY_PAIRS = [(t, ["bg"], 4.5) for t in ["gold", "silver", "ord-progress", "ord-speed", "ord-cost"]]
 RAINBOW = (["rainbow-%d" % i for i in range(1, 7)] + ["rainbow-join-%d" % i for i in range(1, 7)]
            + ["rainbow-ink-%d" % i for i in range(1, 7)] + ["band-grey"])
@@ -113,6 +139,10 @@ HEATS = ["heat-%d" % i for i in range(5)]
 HEAT_FG = ["text", "link", "link-hover"]
 GRPS = ["grp-%d" % i for i in range(1, 7)]
 HEAT_MIN_STEP = 0.025
+INK_MIN_DISTANCE = 0.05  # 5.0 on the reported OKLab x 100 scale
+DARK_BAND_MIN_DISTANCE = 0.15  # 15.0: a dark band's heading must be obviously not its text
+# Inks whose bundled values must come from the generator's per-site blocks.
+SITE_INKS = ("heading-fg", "banner-ink")
 # The 6 states: (device prefers dark, data-scheme attribute or None) and the scheme each shows.
 STATES = [(False, None, "light"), (False, "light", "light"), (True, "light", "light"),
           (True, None, "dark"), (False, "dark", "dark"), (True, "dark", "dark")]
@@ -124,7 +154,7 @@ class CheckError(Exception):
 
 # ------------------------------------------------------------------ contrast (WCAG 2.x)
 def parse_hex(v):
-    m = re.fullmatch(r"#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})", v.strip())
+    m = re.fullmatch(r"#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})", v.strip(" \t\n\r\f"))
     if not m:
         return None
     h = m.group(1)
@@ -159,30 +189,68 @@ def oklab(rgb):
 
 
 # ------------------------------------------------------------------ a small CSS reader
-def strip_comments(css):
-    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+CSS_SPACE = " \t\n\r\f"
+LEXEME = re.compile(r"""
+    (?P<comment>/\*.*?\*/) |
+    (?P<string>"(?:\\.|[^"\\\n\r\f])*"|'(?:\\.|[^'\\\n\r\f])*') |
+    (?P<group>[\[\]()]) |
+    (?P<delimiter>[{};]) |
+    (?P<unsupported>/\*|["'\\\x00\v]|(?<![\w-])(?i:url)\((?![ \t\n\r\f]*["']))
+""", re.S | re.X)
 
 
-def blocks(css, path):
-    """Yield (prelude, body) for each top-level block, matching braces."""
-    i, n = 0, len(css)
-    while i < n:
-        j = css.find("{", i)
-        if j < 0:
-            if css[i:].strip():
-                raise CheckError("%s: text after the last rule: %r" % (path, css[i:].strip()[:40]))
-            return
-        depth, k = 1, j + 1
-        while k < n and depth:
-            if css[k] == "{":
-                depth += 1
-            elif css[k] == "}":
-                depth -= 1
-            k += 1
-        if depth:
-            raise CheckError("%s: unbalanced braces" % path)
-        yield css[i:j].strip(), css[j + 1:k - 1]
-        i = k
+def css_structure(css, path):
+    """Replace comments with whitespace and mask delimiters inside strings and groups."""
+    # Keep offsets aligned so structure identifies boundaries in the original tokens.
+    clean, structure = list(css), list(css)
+    groups = []
+    for token in LEXEME.finditer(css):
+        item = token[0]
+        kind = token.lastgroup
+        if kind == "comment":
+            clean[token.start():token.end()] = structure[token.start():token.end()] = " " * len(item)
+        elif kind == "string":
+            structure[token.start():token.end()] = "~" * len(item)
+        elif kind == "unsupported":
+            raise CheckError("%s: cannot tokenize CSS near %r" % (path, css[token.start():token.start() + 24]))
+        elif kind == "group":
+            if item in "([":
+                groups.append(item)
+            elif not groups or groups.pop() != {")": "(", "]": "["}[item]:
+                raise CheckError("%s: unbalanced CSS group" % path)
+        elif groups:
+            structure[token.start()] = "~"
+    if groups:
+        raise CheckError("%s: unbalanced CSS group" % path)
+    return "".join(clean), "".join(structure)
+
+
+def block_spans(css, structure, path):
+    """Yield the offsets of each top-level rule prelude, opening brace and closing brace."""
+    i, depth = 0, 0
+    for token in re.finditer(r"[{};]", structure):
+        if depth == 0:
+            if token[0] != "{":
+                raise CheckError("%s: unsupported CSS statement near %r" % (path, css[i:token.end()].strip()[:80]))
+            j = token.start()
+        if token[0] == "{":
+            depth += 1
+        elif token[0] == "}":
+            depth -= 1
+            if depth == 0:
+                k = token.start()
+                yield i, j, k
+                i = token.end()
+    if depth:
+        raise CheckError("%s: unbalanced braces" % path)
+    if css[i:].strip(CSS_SPACE):
+        raise CheckError("%s: text after the last rule: %r" % (path, css[i:].strip(CSS_SPACE)[:40]))
+
+
+def blocks(css, structure, path):
+    """Yield a rule prelude and the original and masked bodies for each top-level block."""
+    for start, opening, closing in block_spans(css, structure, path):
+        yield css[start:opening].strip(CSS_SPACE), css[opening + 1:closing], structure[opening + 1:closing]
 
 
 def split_top(s, sep=","):
@@ -198,22 +266,23 @@ def split_top(s, sep=","):
         else:
             cur += c
     out.append(cur)
-    return [x.strip() for x in out if x.strip()]
+    return [x.strip(CSS_SPACE) for x in out]
 
 
-SIMPLE = re.compile(r"""\s*(?:
+CSS_IDENT = r"(?:[a-zA-Z_]|-[a-zA-Z_-])[a-zA-Z0-9_-]*"
+SIMPLE = re.compile(rf"""\s*(?:
     (?P<root>:root) |
     (?P<html>html)(?![\w-]) |
-    \.(?P<cls>[\w-]+) |
+    \.(?P<cls>{CSS_IDENT}) |
     \[\s*data-scheme\s*(?:=\s*(?P<q>["']?)(?P<val>[\w-]+)(?P=q))?\s*\] |
     :(?P<fn>not|is|where)\(
-)""", re.X)
+)""", re.X | re.ASCII)
 
 
 def parse_compound(sel):
     """Parse a compound selector that can target <html>. Returns a list of parts, or None when the
     selector has a combinator or any part that cannot match the root element alone."""
-    parts, i, s = [], 0, sel.strip()
+    parts, i, s = [], 0, sel.strip(CSS_SPACE)
     if not s:
         return None
     while i < len(s):
@@ -223,6 +292,8 @@ def parse_compound(sel):
         if m.group("root"):
             parts.append(("root",))
         elif m.group("html"):
+            if i:
+                return None
             parts.append(("html",))
         elif m.group("cls"):
             parts.append(("cls", m.group("cls")))
@@ -245,7 +316,10 @@ def parse_compound(sel):
                 return None
             continue
         else:
-            parts.append(("attr", m.group("val")))
+            val = m.group("val")
+            if val and not m.group("q") and not re.fullmatch(CSS_IDENT, val):
+                return None
+            parts.append(("attr", val))
         i = m.end()
         if i < len(s) and s[i].isspace():
             return None  # a combinator: the rule targets a descendant, not <html>
@@ -285,102 +359,143 @@ def matches(parts, site, attr):
     return True
 
 
-def media_true(cond, dark, path):
-    c = re.sub(r"\s+", " ", cond.strip().lower())
-    if c in ("(prefers-color-scheme: dark)", "screen and (prefers-color-scheme: dark)"):
-        return dark
-    if c in ("(prefers-color-scheme: light)", "screen and (prefers-color-scheme: light)"):
-        return not dark
-    if not strict_media.get(path, True):
-        return False  # baseline.css: a rule under any other condition sets no colour token
-    raise CheckError("%s: unsupported @media condition %r (only prefers-color-scheme)" % (path, cond))
+SCHEME_MEDIA = {
+    "(prefers-color-scheme: " + scheme + ")": scheme
+    for scheme in ("light", "dark")
+}
+SCHEME_MEDIA.update({"screen and " + condition: scheme for condition, scheme in SCHEME_MEDIA.items()})
+AT_RULE = re.compile(r"@([a-zA-Z-][\w-]*)", re.ASCII)
+IMPORTANT = re.compile(r"![ \t\n\r\f]*important$", re.IGNORECASE | re.ASCII)
+TOKEN_REF = re.compile(r"var\([ \t\n\r\f]*--([a-z0-9-]+)[ \t\n\r\f]*\)")
+CHECKED = set(TOKENS) | set(RAINBOW) | set(FAMILY) | set(COMPONENT)
+CHECKED_NAME = re.compile(r"(?<![\w-])--(?:%s)(?![\w-])" % "|".join(sorted(CHECKED)))
+CHECKED_DECL = re.compile(CHECKED_NAME.pattern + r"[ \t\n\r\f]*:")
 
 
-strict_media = {}
+GENERATED_SITE = re.compile(r"/\* ([a-z0-9-]+): [^\n]+, OKLCH hue [0-9]+ \*/")
 
 
-def read_rules(path, strict):
-    """Return a list of rules: (media condition or None, [(parts, specificity)], {name: (value, important)}).
-    strict (site-palette.css): every declaration must be a palette token in a rule that targets <html>."""
+def generated_selectors(site):
+    """The four rules emitted after each site heading in gen_palettes.py."""
+    cls = ".site-" + site
+    return (cls, cls + ':not([data-scheme="light"])',
+            '[data-scheme="light"]' + cls, '[data-scheme="dark"]' + cls)
+
+
+def read_rules(path, strict, generated=False):
+    """Read only declarations whose values, selectors and enclosing rules the gate can resolve."""
     try:
-        with open(path, encoding="utf-8") as f:
-            css = strip_comments(f.read())
-    except OSError as e:
-        raise CheckError("cannot read %s: %s" % (path, e))
-    known = set(TOKENS) | set(RAINBOW) | set(FAMILY) | set(COMPONENT)
-    rules, problems = [], []
-    strict_media[path] = strict
+        with open(path, encoding="utf-8-sig") as f:
+            raw = f.read()
+        css, structure = css_structure(raw, path)
+    except (OSError, UnicodeError) as e:
+        raise CheckError("cannot read %s: %s" % (path, e)) from e
+    rules = []
 
-    def add(prelude, body, media):
-        decls = {}
-        for d in body.split(";"):
-            if not d.strip():
+    def add(prelude, body, structure, media, origin=None):
+        if not strict and not CHECKED_DECL.search(structure):
+            return
+        if "{" in structure or "}" in structure:
+            raise CheckError("%s: nested rules in %r cannot be resolved by the palette gate" % (path, prelude))
+        decls = []
+        start = 0
+        for end in [match.start() for match in re.finditer(";", structure)] + [len(body)]:
+            declaration = body[start:end].strip(CSS_SPACE)
+            masked = structure[start:end]
+            start = end + 1
+            if not declaration:
                 continue
-            if ":" not in d:
-                if strict:
-                    problems.append("%s: cannot read the declaration %r" % (path, d.strip()))
+            name, colon, value = (part.strip(CSS_SPACE) for part in declaration.partition(":"))
+            if not colon or not name.startswith("--") or name[2:] not in CHECKED:
+                if strict or CHECKED_DECL.search(masked) or name.startswith("@"):
+                    raise CheckError("%s: cannot resolve declaration %r in %r" % (path, declaration, prelude))
                 continue
-            name, value = d.split(":", 1)
-            name, value = name.strip(), value.strip()
-            important = bool(re.search(r"!\s*important\s*$", value))
-            value = re.sub(r"!\s*important\s*$", "", value).strip()
-            if name.startswith("--") and name[2:] in known:
-                decls[name[2:]] = (value, important)
-            elif strict:
-                problems.append("%s: %s { %s } is not a palette token; site-palette.css holds palette tokens only"
-                                % (path, prelude, name))
-        sels = []
-        for s in split_top(prelude):
-            parts = parse_compound(s)
-            if parts is None:
-                if strict and decls:
-                    problems.append("%s: the selector %r does not target <html>; palette tokens are set on "
-                                    "the site class (see site-palette.example.css)" % (path, s))
-                continue
-            sels.append((parts, specificity(parts)))
-        if decls and sels:
-            rules.append((media, sels, decls))
+            priority = IMPORTANT.search(value)
+            if priority:
+                value = value[:priority.start()].rstrip(CSS_SPACE)
+            ref = TOKEN_REF.fullmatch(value)
+            if parse_hex(value) is None and not (ref and ref[1] in CHECKED):
+                raise CheckError("%s: cannot resolve value %r for %s in %r; expected a hex colour or var() of a checked token"
+                                 % (path, value, name, prelude))
+            decls.append((name[2:], value, priority is not None))
+        if decls:
+            sels = []
+            for selector in split_top(prelude):
+                parts = parse_compound(selector)
+                if parts is None:
+                    raise CheckError("%s: the palette gate cannot resolve selector %r for a checked declaration"
+                                     % (path, selector))
+                sels.append((parts, specificity(parts)))
+            rules.append((media, sels, decls, origin))
 
-    for prelude, body in blocks(css, path):
-        if prelude.startswith("@media"):
-            for p2, b2 in blocks(body, path):
-                if p2.startswith("@"):
-                    if strict:
-                        problems.append("%s: nested at-rule %r is not supported" % (path, p2))
-                    continue
-                add(p2, b2, prelude[len("@media"):].strip())
-        elif prelude.startswith("@"):
-            if strict:
-                problems.append("%s: at-rule %r is not allowed in site-palette.css" % (path, prelude.split()[0]))
+    section = None
+    slot = 0
+    for start, opening, closing in block_spans(css, structure, path):
+        prelude = css[start:opening].strip(CSS_SPACE)
+        body, masked = css[opening + 1:closing], structure[opening + 1:closing]
+        if generated:
+            for token in LEXEME.finditer(raw, start, opening):
+                if token.lastgroup == "comment":
+                    heading = GENERATED_SITE.fullmatch(token[0])
+                    if heading:
+                        section, slot = heading[1], 0
+        selector = generated_selectors(section)[slot] if section is not None and slot < 4 else None
+        origin = (section, slot)
+        if not prelude.startswith("@"):
+            add(prelude, body, masked, None, origin if slot != 1 and prelude == selector else None)
         else:
-            add(prelude, body, None)
-    if problems:
-        raise CheckError("\n".join(problems))
+            at_rule = AT_RULE.match(prelude)
+            if at_rule and at_rule[1].lower() == "media":
+                cond = re.sub(r"[ \t\n\r\f]+", " ", prelude[at_rule.end():].strip(CSS_SPACE)).lower()
+            else:
+                cond = ""
+            if cond in SCHEME_MEDIA:
+                media = SCHEME_MEDIA[cond]
+                children = list(blocks(body, masked, path))
+                for child, content, child_mask in children:
+                    if not child.startswith("@"):
+                        own = (slot == 1 and prelude == "@media (prefers-color-scheme: dark)"
+                               and len(children) == 1 and child == selector)
+                        add(child, content, child_mask, media, origin if own else None)
+                    elif strict or CHECKED_DECL.search(child_mask) or CHECKED_NAME.search(child):
+                        raise CheckError("%s: unsupported at-rule %r in palette input" % (path, child))
+            else:
+                argument = prelude[at_rule.end():].lstrip(CSS_SPACE) if at_rule else ""
+                if strict or CHECKED_DECL.search(masked) or CHECKED_NAME.match(argument):
+                    raise CheckError("%s: unsupported at-rule %r in palette input" % (path, prelude))
+        slot += 1
     return rules
+
+
+def matching_rules(sheets, site, dark, attr):
+    device = "dark" if dark else "light"
+    for path, rules in sheets:
+        for media, sels, decls, origin in rules:
+            if media is not None and media != device:
+                continue
+            spec = max((sp for parts, sp in sels if matches(parts, site, attr)), default=None)
+            if spec is not None:
+                yield path, spec, decls, origin
 
 
 def resolve(sheets, site, dark, attr):
     """The cascaded value of each token on <html class="site-<site>"> in 1 state."""
     best = {}
     order = 0
-    for path, rules in sheets:
-        for media, sels, decls in rules:
+    for path, spec, decls, _ in matching_rules(sheets, site, dark, attr):
+        for name, value, important in decls:
             order += 1
-            if media is not None and not media_true(media, dark, path):
-                continue
-            spec = max((sp for parts, sp in sels if matches(parts, site, attr)), default=None)
-            if spec is None:
-                continue
-            for name, (value, important) in decls.items():
-                key = (important, spec, order)
-                if name not in best or key >= best[name][0]:
-                    best[name] = (key, value, path)
-    return {k: (v[1], v[2]) for k, v in best.items()}
+            key = (important, spec, order)
+            if name not in best or key > best[name][0]:
+                best[name] = (key, value, path)
+    return {k: (value, path) for k, (_, value, path) in best.items()}
 
 
 def sites_in(rules):
     names = set()
-    for _, sels, _ in rules:
+    for _, sels, _, origin in rules:
+        if origin is not None:
+            names.add(origin[0])
         for parts, _ in sels:
             for p in parts:
                 if p[0] == "cls" and p[1].startswith("site-"):
@@ -392,17 +507,53 @@ def sites_in(rules):
 def deref(tok, vals, depth=0):
     """A token's value with any var(--other) reference followed, as the browser computes it."""
     v = vals.get(tok, (None,))[0]
-    m = re.fullmatch(r"var\(\s*--([a-z0-9-]+)\s*\)", v or "")
+    m = TOKEN_REF.fullmatch(v or "")
     if m and depth < 6:
         return deref(m.group(1), vals, depth + 1)
     return v
 
 
-def check_site(sheets, site, out, site_path=None):
+def check_site_inks(shipped, winners, site, dark, attr, scheme, out):
+    """Compare the shipped cascade to the generated rule designated for this state."""
+    device = "dark" if dark else "light"
+    context = "%s / %s (%s device, data-scheme=%s)" % (site, scheme, device, attr or "unset")
+    slot = {"light": 2, "dark": 3}.get(attr, int(dark))
+    expected = {}
+    seen = set()
+    failures = 0
+    for path, _, decls, origin in matching_rules(shipped, site, dark, attr):
+        for name, value, important in decls:
+            if name not in SITE_INKS:
+                continue
+            if (origin is None or origin[0] != site or important or parse_hex(value) is None
+                    or (origin, name) in seen):
+                failures += 1
+                out.append("FAIL %s: --%s applies outside its generated site declaration in %s"
+                           % (context, name, os.path.basename(path)))
+                continue
+            seen.add((origin, name))
+            if origin[1] == slot:
+                expected[name] = value
+    for name in SITE_INKS:
+        if name not in expected:
+            failures += 1
+            out.append("FAIL %s: missing site-specific --%s in palettes.css" % (context, name))
+        else:
+            value = deref(name, winners)
+            if parse_hex(value or "") != parse_hex(expected[name]):
+                failures += 1
+                out.append("FAIL %s: winning --%s in shipped stylesheets is %r; expected %s from palettes.css"
+                           % (context, name, value, expected[name]))
+    return failures
+
+
+def check_site(sheets, shipped, auxiliary, site, out, site_path=None):
     failures = 0
     per_state = {}
     for dark, attr, scheme in STATES:
-        per_state[(dark, attr)] = resolve(sheets, site, dark, attr)
+        bundled_values = resolve(shipped, site, dark, attr)
+        failures += check_site_inks(shipped + auxiliary, bundled_values, site, dark, attr, scheme, out)
+        per_state[(dark, attr)] = resolve(sheets, site, dark, attr) if site_path else bundled_values
     # 1. The 3 states of each scheme agree on every token.
     for scheme in ("light", "dark"):
         states = [(d, a) for d, a, s in STATES if s == scheme]
@@ -433,12 +584,20 @@ def check_site(sheets, site, out, site_path=None):
                            % (site, scheme, tok, vals[tok][0]))
                 continue
             rgb[tok] = c
-        for tok in FAMILY + COMPONENT:  # from 1.9.1, declared in baseline.css; may be overridden by the site
+        # From 1.9.1 declared in baseline.css (may be overridden by the site); from 1.17.3 the 2 site inks
+        # (SITE_INKS, --heading-fg and --banner-ink) are declared per site in palettes.css only.
+        for tok in FAMILY + COMPONENT:
             v = deref(tok, vals)
             if v is None:
                 failures += 1
-                if tok == "heading-fg":
-                    need = "1.11.3"
+                if tok in SITE_INKS:
+                    # An unset site ink points at an older palettes.css, not at baseline.css: 1.17.3's
+                    # baseline.css declares neither, so the hint names the file that must carry it.
+                    out.append("FAIL %s / %s: --%s is not set (is palettes.css 1.17.3 or later beside baseline.css?)"
+                               % (site, scheme, tok))
+                    continue
+                if tok in ("banner-tagline", "banner-scrim"):
+                    need = "1.17.3"
                 elif tok == "ink-warm":
                     need = "1.11.2"
                 elif tok.startswith(("band-", "banner-", "pair-", "box-")):
@@ -509,6 +668,21 @@ def check_site(sheets, site, out, site_path=None):
             failures += bad
             if bad or fg in changed or site_path is None:
                 out.append("  %-34s %6.2f:1  needs %.1f%s" % ("%s on %s (lowest)" % (fg, on), r, thr, "  FAIL" if bad else ""))
+        # The narrow banner uses the same heading and body inks as the other ordinary surfaces.
+        ink_pairs = [
+            ("wide banner title vs tagline", "banner-ink", "banner-tagline", INK_MIN_DISTANCE),
+            ("wide banner title vs body", "banner-ink", "text", INK_MIN_DISTANCE),
+            ("heading vs body, narrow title", "heading-fg", "text", INK_MIN_DISTANCE),
+            ("dark-band heading vs body", "band-dark-heading", "band-dark-fg", DARK_BAND_MIN_DISTANCE),
+        ]
+        for label, fg, body, minimum in ink_pairs:
+            if fg in rgb and body in rgb:
+                distance = sum((a - b) ** 2 for a, b in zip(oklab(rgb[fg]), oklab(rgb[body]))) ** 0.5
+                bad = distance < minimum
+                failures += bad
+                out.append("  %-47s %5.2f  needs %.1f%s" % (label + " (OKLab x 100)",
+                                                            100 * distance, 100 * minimum,
+                                                            "  FAIL" if bad else ""))
         for i in range(1, 7):
             ink, own = "rainbow-ink-%d" % i, "rainbow-%d" % i
             joins = ["rainbow-join-%d" % i, "rainbow-join-%d" % (6 if i == 1 else i - 1)]
@@ -531,14 +705,25 @@ def main(argv=None):
     args = ap.parse_args(argv)
     out = []
     try:
-        sheets = [(os.path.normpath(args.palettes), read_rules(args.palettes, strict=False))]
+        palette = (os.path.normpath(args.palettes), read_rules(args.palettes, strict=False, generated=True))
+        base = args.baseline or os.path.join(os.path.dirname(os.path.abspath(args.palettes)), "baseline.css")
+        baseline = (os.path.normpath(base), read_rules(base, strict=False))
+        package = os.path.dirname(os.path.abspath(base))
+        # Only fonts.css joins every page's cascade. The example and the banner reference override
+        # ship with the package, so check them for stray ink declarations as well.
+        shipped = [palette, baseline]
+        auxiliary = []
+        for name in ("fonts.css", "site-palette.example.css", "reference/vendorreplies-palette.css"):
+            path = os.path.join(package, name)
+            if os.path.isfile(path):
+                target = shipped if name == "fonts.css" else auxiliary
+                target.insert(0, (path, read_rules(path, strict=False)))
+        sheets = list(shipped)
         site_path = None
         if args.site_palette:
             site_path = os.path.normpath(args.site_palette)
-            sheets.append((site_path, read_rules(args.site_palette, strict=True)))
-        base = args.baseline or os.path.join(os.path.dirname(os.path.abspath(args.palettes)), "baseline.css")
-        sheets.append((os.path.normpath(base), read_rules(base, strict=False)))
-        known = sites_in(sheets[0][1])
+            sheets.insert(-1, (site_path, read_rules(args.site_palette, strict=True)))
+        known = sites_in(palette[1])
         if not known:
             raise CheckError("%s: no .site-<name> palette found" % args.palettes)
         sites = args.site or known
@@ -547,7 +732,7 @@ def main(argv=None):
                 raise CheckError("unknown site %r; palettes.css defines: %s" % (s, ", ".join(known)))
         failures = 0
         for s in sites:
-            failures += check_site(sheets, s, out, site_path)
+            failures += check_site(sheets, shipped, auxiliary, s, out, site_path)
     except CheckError as e:
         print("\n".join(out))
         print("ERROR: %s" % e)
