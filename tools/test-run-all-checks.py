@@ -111,7 +111,7 @@ LEDGER = REPO_ROOT / "tools" / "battery-site-ledger.py"
 ALLOWLIST = REPO_ROOT / "tools" / "battery-site-ledger.tsv"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "40130fe50a39907551e8f7e0c4a1361ce8ff2ece8c8468e623b032fb09082f9d"
+SCRIPT_SHA256 = "1b3d64a88fdb60cce66b2cf7386942c98703f6d47881ca4f461af64f742c026e"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((

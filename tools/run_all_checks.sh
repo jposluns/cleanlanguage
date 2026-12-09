@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Runs on this machine the run text of the workflow steps that
-# tools/test-run-all-checks.py reads, the steps of the 19 workflows under
+# tools/test-run-all-checks.py reads, the steps of the 20 workflows under
 # .github/workflows that a pull_request or a push to main triggers, in the order
 # of their files and of their steps, a command that an earlier workflow already
 # runs being run once. Each distinct run text of those steps has a run line of
@@ -160,6 +160,8 @@ run python3 -I tools/test-check-licence-names.py
 run python3 -I tools/check-licence-names.py
 # ci-status-test.yml
 run bash tools/test-ci-status.sh
+# draft-guard.yml
+run python3 -I tools/build-site.py --main-guard
 # install-page.yml
 run python3 -I tools/check-python-version.py
 run python3 -I tools/test-install-page.py

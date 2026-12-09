@@ -82,6 +82,9 @@ fresh() {
       portable-text-skill-source.sha256 build-site.py check-install-page.py sitemap-config.json release-notes-text.py; do
     cp -p "${repo_root}/tools/${t}" "${work}/tools/${t}"
   done
+  # tools/build-site.py, which --update runs, reads the noindex pages with the vendored HTML5 parser of the root it
+  # builds, so the copy carries tools/vendor as a checkout does.
+  cp -R "${repo_root}/tools/vendor" "${work}/tools/vendor"
   cp -R "${repo_root}/cleanlanguage/skills/cleanlanguage" "${work}/cleanlanguage/skills/cleanlanguage"
   cp -p "${repo_root}"/site/downloads/*.md "${work}/site/downloads/"
   cp -R "${repo_root}/site-src" "${work}/site-src"

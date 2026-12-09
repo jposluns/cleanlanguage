@@ -8,11 +8,22 @@ further approval. On this repository the
 required checks are the GitHub Actions checks `Plugin manifests`, `Skill
 discovery`, and `Agent Plugins manifest`, each of the 3 pinned to the GitHub
 Actions app. `tools/ci-status.sh` insists on those 3 checks and also on the
-GitHub Actions check `CI status tests`; it does not insist on the Cloudflare
-Pages build. Of the 4 GitHub Actions checks it insists on, it reads any
-conclusion other than success, skipped and neutral included, as a failure. Do
-not merge while any required check is failing or still pending, and do not
-merge a pull request that has unresolved review threads requesting changes.
+GitHub Actions checks `CI status tests` and `Draft guard`; it does not insist
+on the Cloudflare Pages build. Of the 5 GitHub Actions checks it insists on, it
+reads any conclusion other than success, skipped and neutral included, as a
+failure. The ruleset for `main` does not require `CI status tests` or `Draft
+guard`; adding `Draft guard` to it is a maintainer action outside this
+repository. Do not merge a pull request into `main` until `tools/ci-status.sh
+<sha>` reads the head green, which includes `Draft guard`. `Draft guard` runs
+only for `main`, and the `draft` branch holds the content it refuses, so for a
+pull request into `draft`, read the head with `tools/ci-status.sh --base draft
+<sha>`: it insists on the other 4 checks and not on `Draft guard`, and a `Draft
+guard` run that failed still reads red. Pass `--base draft` only when the base
+the pull request shows is `draft`; the tool does not read the base itself. A
+pull request into any other branch never reads green when read with the
+default or `--base main`. Do not merge while any
+required check is failing or still pending, and do not merge a pull request
+that has unresolved review threads requesting changes.
 
 The 6 offline site gates of `tools/pages-build.sh` are not among those checks.
 The GitHub Actions run of them (the `Pages build` workflow) is not a merge
