@@ -596,7 +596,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "38ff72b3e3789f106254bf3c47fd711b07a46e9c4789a38cb9151fa04f9511f8"
+GATE_SHA256 = "83c0d9f974af9ebb8518c2dd1242d826d4e2a86083db6496b05681f705fad1bf"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -1980,6 +1980,27 @@ CASES = [
     ("a redirect from every page", edit(REDIRECTS, "/claude/download ", "/* / 302\n/claude/download "), (1, REDIRECT)),
     ("a redirect between 2 downloads", append(REDIRECTS, "/downloads/old.md /downloads/cleanlanguage-instructions.md 301\n"), 0),
     ("a redirect from the install pages only in a comment", append(REDIRECTS, "# /install/* / 302\n"), 0),
+    # The fold of the family pages into /install/ sends each family page's path, with and without its closing slash,
+    # to /install/ with the status 301 (FOLD_REDIRECTS); only those exact lines pass, and any other text still fails.
+    ("the 10 fold redirects of the family pages to /install/",
+        append(REDIRECTS, "".join(f"/install/{fam}{end} /install/ 301\n" for fam in
+                                  ("claude", "chatgpt", "gemini", "copilot", "other-ai") for end in ("", "/"))), 0),
+    ("a fold redirect with the status 302", append(REDIRECTS, "/install/claude/ /install/ 302\n"), (1, REDIRECT)),
+    ("a fold redirect as a rewrite", append(REDIRECTS, "/install/claude/ /install/ 200\n"), (1, REDIRECT)),
+    ("a fold redirect to another destination", append(REDIRECTS, "/install/claude/ / 301\n"), (1, REDIRECT)),
+    ("a fold redirect to the family's anchor", append(REDIRECTS, "/install/claude/ /install/#claude 301\n"),
+        (1, REDIRECT)),
+    ("a fold redirect with a wildcard", append(REDIRECTS, "/install/claude/* /install/ 301\n"), (1, REDIRECT)),
+    ("a fold redirect indented", append(REDIRECTS, " /install/claude/ /install/ 301\n"), (1, REDIRECT)),
+    ("a fold redirect with 2 spaces between fields", append(REDIRECTS, "/install/claude/  /install/ 301\n"),
+        (1, REDIRECT)),
+    ("a fold redirect with a trailing space", append(REDIRECTS, "/install/claude/ /install/ 301 \n"), (1, REDIRECT)),
+    ("a fold redirect in capitals", append(REDIRECTS, "/INSTALL/CLAUDE/ /install/ 301\n"), (1, REDIRECT)),
+    ("a fold redirect of a family that does not exist", append(REDIRECTS, "/install/other/ /install/ 301\n"),
+        (1, REDIRECT)),
+    ("a fold redirect of /install/ itself", append(REDIRECTS, "/install/ /install/ 301\n"), (1, REDIRECT)),
+    ("a fold redirect under a full URL", append(REDIRECTS, "https://cleanlanguage.ai/install/claude/ /install/ 301\n"),
+        (1, REDIRECT)),
     ("the redirects file missing", remove(REDIRECTS), 3),
     ("the baseline pin missing", remove(".baseline/pin.toml"), (3, PIN_UNREAD)),
     ("the baseline pin malformed", edit(".baseline/pin.toml", 'version = "', 'version = "x'), (3, PIN_UNREAD)),
@@ -3259,8 +3280,8 @@ READER_NAMES = ("die", "exact_path_problem", "fold", "list_folder", "load_path",
                 "target_problem")
 # Check 7: the other names of the gate that those functions read and that a statement of the gate binds, its constants
 # and imports, as reader_names() derives them.
-READER_GLOBALS = ("EXACT_SEGMENT", "LITERAL_SEGMENT", "LOADED_SEGMENTS", "Path", "REDIRECT_TARGETS", "REPO_ROOT",
-                  "REQUESTED_FILES", "REUSED_NAMES", "functools", "os", "re", "stat", "sys", "types")
+READER_GLOBALS = ("EXACT_SEGMENT", "FOLD_REDIRECTS", "LITERAL_SEGMENT", "LOADED_SEGMENTS", "Path", "REDIRECT_TARGETS",
+                  "REPO_ROOT", "REQUESTED_FILES", "REUSED_NAMES", "functools", "os", "re", "stat", "sys", "types")
 # Check 7: the sha256 of reader_pin_text() for each name of READER_NAMES and READER_GLOBALS, in UTF-8, recorded after a
 # reviewer read the code and the value of each. A reviewer records a new digest only after reading the change.
 READER_SHA256 = {
@@ -3275,9 +3296,10 @@ READER_SHA256 = {
     "pinned_files": "3bd69b5a098bac275f719dff08f9a3dcc7794db1372361a76e072a653c09517f",
     "reaches_install": "be81c8b70d07bb5d0ac4db0b1d54f641558aae970eba6ab1a6d1e2f92c9cb8e7",
     "redirect_break": "775340540fd3db064acb684840f4eb493f12474e564b8e70ab788f809d1d8cac",
-    "redirect_problems": "3c0fc6b777b51eabb2800c71eb768e1b5fd366b86f222b7302f61f56711a5390",
+    "redirect_problems": "0b46f8f52f9dc7767ab97cf2fe31968f15182c83739a285256acdef5781635d6",
     "target_problem": "9ab8d4bcd7a3c5ca07cc7aa9ec13f69d4e24e6fb087e6f5a27015101ae5a22cd",
     "EXACT_SEGMENT": "8c6c96af990441a69281d416c0b374cdf4bc9351ab4cac03c0370b9b325e619d",
+    "FOLD_REDIRECTS": "85a5eff27fd31e4a607516b94da7f2add4f64ed9e4ba74b57fd28c1dc3f15d9d",
     "LITERAL_SEGMENT": "da8c981cf383c8012d57b9730ef442cf3e9af548d13489a5aef74e8a711d90fd",
     "LOADED_SEGMENTS": "f2d981503e02ea36966dbfb4b710c5e38aacc7bcc313d4b8df38349d8de5f61a",
     "Path": "bfcf7cb24e3c30ca249a994d501cee4566fcd9d61ec865d109197e5bb0639a13",

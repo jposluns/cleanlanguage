@@ -267,7 +267,13 @@ What it verifies
    ``str.splitlines()`` would end a line at some of them, so that a field
    after one would go unjudged, and the gate does not know how Cloudflare
    Pages reads each. A rule whose source ``reaches_install`` reads as able
-   to match an install page fails, and so does a rule whose source's first
+   to match an install page fails, unless the whole line is 1 of the 10 of
+   ``FOLD_REDIRECTS``: each family page's path, with and without its closing
+   slash, sent to ``/install/`` with the status 301 and no other field,
+   each field separated by 1 space, as the fold of the family pages into
+   ``/install/`` sends them; any other text, such as an indented line, a
+   wildcard, another destination or another status, still fails. So does a
+   rule whose source's first
    segment, after any ``https://`` and host, is 1 of ``REQUESTED_FILES``
    (``favicon.ico``) in any letter case, the files that this gate judges
    among those that a browser may request from the site's root without a
@@ -850,6 +856,12 @@ WHERE = "site/install/index.html"
 
 FAMILIES = ["claude", "chatgpt", "gemini", "copilot", "other-ai"]
 FAMILY_PAGES = {fam: REPO_ROOT / "site" / "install" / fam / "index.html" for fam in FAMILIES}
+# Check 7: the only lines of site/_redirects whose source reaches_install reads as able to match an install page and
+# that pass: the fold of the family pages into /install/ sends each family page's path, with and without its closing
+# slash, to /install/ with the status 301 and no other field. A line passes only as this exact text, so an indented
+# line, a wildcard, a placeholder, another letter case, another destination or another status still fails.
+FOLD_REDIRECTS = tuple(f"/install/{fam}{end} /install/ 301" for fam in ("claude", "chatgpt", "gemini", "copilot",
+                                                                        "other-ai") for end in ("", "/"))
 # The name each family page's h1 must hold in its visible text, both read by name_text: without regard to case, with
 # U+0000 and the characters of ZERO_WIDTH other than U+00A0 deleted, and with each run of whitespace, U+00A0 included,
 # read as 1 space; in the h1, each br that no element hides also reads as 1 space (PageParser). On /install/, each
@@ -1956,7 +1968,7 @@ def target_problem(fields: list[str]) -> str | None:
 def redirect_problems(redirects: str) -> list[str]:
     """Check 7: each line of site/_redirects that holds a character that redirect_break() refuses, and each rule whose
     source fails, whatever its destination and status, when reaches_install reads it as able to match an install page
-    or when its first segment, after any https:// and host, is 1 of REQUESTED_FILES in any letter case. A rule whose
+    and the whole line is not 1 of FOLD_REDIRECTS, or when its first segment, after any https:// and host, is 1 of REQUESTED_FILES in any letter case. A rule whose
     source's first segment is 1 of LOADED_SEGMENTS, in any letter case, passes only when its source is an exact path
     (exact_path_problem()), nothing under site/ occupies it (occupied()) and target_problem() finds nothing; it fails
     otherwise. A rule whose source's first segment is none of these is not judged further. The lines end only at a
@@ -1976,6 +1988,8 @@ def redirect_problems(redirects: str) -> list[str]:
         source = fields[0]
         head = f"site/_redirects line {number} has the source {source}, "
         if reaches_install(source):
+            if line in FOLD_REDIRECTS:
+                continue
             problems.append(head + reach)
             continue
         requested = fold(path_segment(source))
@@ -2397,7 +2411,8 @@ def main() -> int:
         "load sets or detaches any header but those of INSTALL_HEADERS, with their values, no line of "
         "site/_redirects holds a control character, a line or paragraph separator, a byte order mark or whitespace "
         "but the space and the line feed, no rule of "
-        "site/_redirects has a source that the gate reads, failing closed, as able to match an install page or "
+        "site/_redirects but the 10 lines of FOLD_REDIRECTS, which send each family page's path to /install/ with "
+        "the status 301, has a source that the gate reads, failing closed, as able to match an install page or "
         "/favicon.ico, and each rule whose source is under the loaded segments sends an exact path that nothing "
         "under site/ occupies, compared in any letter case, to a file under /assets/baseline/logos/ that the "
         "baseline pin holds, with the status 301 and no other field (any matching of Cloudflare Pages beyond this "

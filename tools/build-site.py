@@ -937,6 +937,9 @@ CHECKSUM_PUBLISHED_PHRASE = "The published checksum for version"
 # The verify page's download block in its source: steps 1 to 3, from the step 1 label to the end of the step 3 token
 # (verify_download_block()).
 VERIFY_SOURCE = SRC / "pages" / "verify.html"
+# The deep-link ids of the AI families on /install/, as tools/check-install-page.py's FAMILIES names them; the home
+# page's count of assistants is the number of them that the install page's source holds exactly once.
+INSTALL_FAMILY_IDS = ("claude", "chatgpt", "gemini", "copilot", "other-ai")
 DOWNLOAD_START = '<p class="lbl blk">Step 1</p>\n'
 DOWNLOAD_END = "{{release.sum_compare}}"
 # The verify page among the outputs of the / build (verify_page()).
@@ -2998,10 +3001,19 @@ def build(
     _, channel_sections = parse_sections(read_text(root, REFS / "context-modes.md"), str(REFS / "context-modes.md"))
     _, checklist_sections = parse_sections(read_text(root, REFS / "qa-checklist.md"), str(REFS / "qa-checklist.md"))
     instructions = read_text(root, DOWNLOADS / "cleanlanguage-instructions.md").rstrip("\n")
-    # Each AI family has its own setup page under install/; the home page counts them.
-    families = sum(1 for page in pages if str(page.get("path", "")).startswith("install/") and page.get("path") != "install/")
+    # The home page counts the AI families that the install page covers: each family keeps its deep-link id on
+    # /install/ (tools/check-install-page.py's check 3), whether its steps sit on a page of its own under install/ or
+    # are folded into /install/ itself, so the count reads the install page's source and not the family pages.
+    install_pages = [page for page in pages if page.get("path") == "install/"]
+    if len(install_pages) != 1 or not isinstance(install_pages[0].get("source"), str):
+        raise BuildError("site-src/site.json lists no single install page at install/ with a source; the home page "
+                         "would read no count of assistants")
+    install_source = read_text(root, SRC / "pages" / install_pages[0]["source"])
+    families = sum(1 for family in INSTALL_FAMILY_IDS
+                   if len(re.findall(rf'\bid="{re.escape(family)}"', install_source)) == 1)
     if families == 0:
-        raise BuildError("site-src/site.json lists no family install pages under install/; the home page would read 0 assistants")
+        raise BuildError(f"site-src/pages/{install_pages[0]['source']} holds no family id of {', '.join(INSTALL_FAMILY_IDS)} "
+                         "exactly once; the home page would read 0 assistants")
     values = {
         "base": base,
         **release,
