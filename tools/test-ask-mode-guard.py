@@ -7,16 +7,16 @@ code and the verdict the guard prints. Every behaviour case but 1 puts that path
 directory and sets up what it leads to, or its absence, except that in the 2 owner rename cases it
 can lead to a file outside that directory, as described below; the device case uses a path below
 /dev/null, since only root can create a device node. The directory that holds the mode file is a
-real directory with mode 0755 unless a case sets up another state there. Most cases run the guard
-as a script; 7 cases load it as a module in that subprocess and inject a fault before they call
-its main function: a read that fails after the open, and, for each of the type, owner and write
-checks, 1 case where the file opened is not the one the mode file's path led to before the guard
-called os.open, and 1 case where it is not the one the path leads to just after the open; renames
-inside the wrapped os.open set up both. The owner rename cases rename a symlink above the
-directory that holds the mode file, since the guard requires that directory itself to be a real
-directory. The files a case creates belong to the uid running the tests, so every case passes that
-uid through the test-only --expect-owner-uid argument, except the 2 cases that pass another uid or
-none to test the expected owner. The owner rename cases need a readable file that another uid owns:
+real directory with mode 0755 unless a case sets up another state there. Most cases run the guard as
+a script; 7 cases load it as a module in that subprocess and inject a fault before they call its
+main function: a read that fails after the open, and, for each of the type, owner and write checks,
+1 case where the file opened is not the one the mode file's path led to before the guard called
+os.open, and 1 case where it is not the one the path leads to just after the open; renames inside
+the wrapped os.open set up both. The owner rename cases rename a symlink above the directory that
+holds the mode file, since the guard requires that directory itself to be a real directory. The
+files a case creates belong to the uid running the tests, so every case passes that uid through the
+test-only --expect-owner-uid argument, except the 2 cases that pass another uid or none to test the
+expected owner. The owner rename cases need a readable file that another uid owns:
 run as root, they create one and give it to uid 65534; otherwise they use the first suitable file
 among /etc/passwd, /etc/group, /etc/hosts and the Python interpreter, and skip when none is
 suitable. A missing guard fails every behaviour case rather than skipping it, so an absent file
@@ -28,28 +28,27 @@ and checks the mode file and owner uid it uses when it receives no argument. Ano
 ask_mode_guard: exactly 1 must, as the AskUserQuestion entry, with neither test-only argument.
 The 2 Unix socket cases make their socket file through make_socket_file, a helper that binds the
 final name from inside the socket's parent folder in a short-lived child process, so the depth of
-the temporary directory does not matter and the test process never changes its own working
-folder; there is no restore step whose failure could strand the run or end the process. The child
-closes its socket and its folder descriptor explicitly before it writes its report, and
-read_bind_report accepts only a well-formed report: 1 JSON line on stdout and nothing else,
-nothing on stderr, the exact fields and field types of its step, and the exit status that the step
-requires. The cases require that lstat finds a socket before they run the guard. They skip only
-where the OS refuses to create or bind a Unix socket, with an errno in REFUSAL_ERRNOS, as a
-well-formed report says. Every other fault errors the case: a well-formed create or bind failure
-report whose errno is not in REFUSAL_ERRNOS, or is null, is an OSError that bind_or_skip raises,
-and a fault of the child's folder work, of a close, of its spawn or of its report, any output on
-stderr, and a reported success that left no socket, is a RuntimeError. The deep case fails on any
-skip whose cause is no such refusal. The plain run names no skipped case, so a verbose run is
-what shows which case skipped.
+the temporary directory does not matter and the test process never changes its own working folder;
+there is no restore step whose failure could strand the run or end the process. The child closes its
+socket and its folder descriptor explicitly before it writes its report, and read_bind_report
+accepts only a well-formed report: 1 JSON line on stdout and nothing else, nothing on stderr, the
+exact fields and field types of its step, and the exit status that the step requires. The cases
+require that lstat finds a socket before they run the guard. They skip only where the OS refuses to
+create or bind a Unix socket, with an errno in REFUSAL_ERRNOS, as a well-formed report says. Every
+other fault errors the case: a well-formed create or bind failure report whose errno is not in
+REFUSAL_ERRNOS, or is null, is an OSError that bind_or_skip raises, and a fault of the child's
+folder work, of a close, of its spawn or of its report, any output on stderr, and a reported success
+that left no socket, is a RuntimeError. The deep case fails on any skip whose cause is no such
+refusal. The plain run names no skipped case, so a verbose run is what shows which case skipped.
 The helper and its skip policy, bind_or_skip, have cases of their own in BindSocketAt, which run no
 guard; among them, test_bind_child_faults_raise_runtime_error runs the helper with child programs
-that write malformed or faulty reports, including a boolean errno, a missing message, garbage
-before a valid report, stdout that is not valid UTF-8, output on stderr and a close that fails
-before the report or at exit, each after a refusal, and a reported success that left no node or a
-regular file in place of the socket, and requires RuntimeError for each, with no real socket, so
-it runs on every runner that can spawn the child. StrictTearDown requires that a fixture the shared
-teardown cannot remove errors its case, and SetUpFailure requires that a fault in the shared setUp
-removes the fixture, since no tearDown runs then.
+that write malformed or faulty reports, including a boolean errno, a missing message, garbage before
+a valid report, stdout that is not valid UTF-8, output on stderr and a close that fails before the
+report or at exit, each after a refusal, and a reported success that left no node or a regular file
+in place of the socket, and requires RuntimeError for each, with no real socket, so it runs on every
+runner that can spawn the child. StrictTearDown requires that a fixture the shared teardown cannot
+remove errors its case, and SetUpFailure requires that a fault in the shared setUp removes the
+fixture, since no tearDown runs then.
 
 Usage: python3 -I tools/test-ask-mode-guard.py
 """
@@ -452,8 +451,8 @@ BIND_FAULTS = (
      f"    {CLOSE_FAILS}\n"
      "os.close = close_fails\n" + BIND_CHILD, "could not close"),
 )
-# A child that makes a regular file at the socket's path and reports done, so the os.lstat check
-# of make_socket_file finds a node that is not a socket. The subtest that runs it removes the file.
+# A child that makes a regular file at the socket's path and reports done, so the os.lstat check of
+# make_socket_file finds a node that is not a socket. The subtest that runs it removes the file.
 REGULAR_FILE_CHILD = (
     "import os, sys\n"
     "path = os.path.join(sys.argv[1], sys.argv[2])\n"
@@ -1140,19 +1139,18 @@ class BindSocketAt(unittest.TestCase):
         # would otherwise read as EPERM, a missing message, garbage before a valid refusal, a
         # report nested too deeply to parse, which json.loads meets with RecursionError, stdout
         # that is not valid UTF-8, output on stderr after a valid refusal, a close error in an
-        # exit handler after a refusal, and the real BIND_CHILD whose socket or folder
-        # descriptor fails to close after an injected bind refusal, which also errors a child
-        # that leaves its descriptors to process exit, since its refusal then arrives as OSError,
-        # which assertRaises(RuntimeError) lets through. A reported success must raise
-        # RuntimeError both where no node is at the path ("cannot be examined") and where
-        # REGULAR_FILE_CHILD left a regular file there ("no socket is at"), which that subtest
-        # then removes. A name led by NUL must fail at the spawn as RuntimeError. Each entry of
-        # BIND_REFUSALS is a well-formed create or bind failure report, 2 with a refusal errno
-        # and 1 with a null errno, which is no refusal, and must still arrive as OSError with the
-        # reported errno, or with errno None for the null, so a parser that rejects every report
-        # errors too, since its RuntimeError passes through assertRaises(OSError). No entry
-        # makes a real socket, so the case needs no socket and runs wherever the test can spawn
-        # the child.
+        # exit handler after a refusal, and the real BIND_CHILD whose socket or folder descriptor
+        # fails to close after an injected bind refusal, which also errors a child that leaves
+        # its descriptors to process exit, since its refusal then arrives as OSError, which
+        # assertRaises(RuntimeError) lets through. A reported success must raise RuntimeError
+        # both where no node is at the path ("cannot be examined") and where REGULAR_FILE_CHILD
+        # left a regular file there ("no socket is at"), which that subtest then removes. A name
+        # led by NUL must fail at the spawn as RuntimeError. Each entry of BIND_REFUSALS is a
+        # well-formed create or bind failure report, 2 with a refusal errno and 1 with a null
+        # errno, which is no refusal, and must still arrive as OSError with the reported errno,
+        # or with errno None for the null, so a parser that rejects every report errors too,
+        # since its RuntimeError passes through assertRaises(OSError). No entry makes a real
+        # socket, so the case needs no socket and runs wherever the test can spawn the child.
         target = self._tmp / "socket"
         for label, child, fragment in BIND_FAULTS:
             with self.subTest(fault=label):
@@ -1184,11 +1182,11 @@ class BindSocketAt(unittest.TestCase):
         # symlink to a socket at the path must raise RuntimeError ("no socket is at"); a check
         # through os.stat, which follows the symlink, would accept it. The fake subtest pins that
         # wherever the test can spawn the child: the child reports done and makes nothing, and
-        # while it runs, os.lstat of the path and os.stat of it with follow_symlinks=False give
-        # a symlink and os.stat of it gives a socket, so it needs no socket. The real subtest
-        # makes the socket and the symlink through SYMLINK_TO_SOCKET_CHILD and bind_or_skip, so
-        # it skips only where the OS refuses to create or bind the socket with a refusal errno,
-        # and it requires that the real path is a symlink that os.stat follows to a socket.
+        # while it runs, os.lstat of the path and os.stat of it with follow_symlinks=False give a
+        # symlink and os.stat of it gives a socket, so it needs no socket. The real subtest makes
+        # the socket and the symlink through SYMLINK_TO_SOCKET_CHILD and bind_or_skip, so it
+        # skips only where the OS refuses to create or bind the socket with a refusal errno, and
+        # it requires that the real path is a symlink that os.stat follows to a socket.
         target = self._tmp / "socket"
         real_stat, real_lstat = os.stat, os.lstat
 
@@ -1235,9 +1233,9 @@ class BindSocketAt(unittest.TestCase):
         # An OSError of the child's folder work must arrive as RuntimeError, never as the OSError
         # itself, since EACCES, a refusal errno, would otherwise make bind_or_skip skip the case:
         # the symlink and missing parent subtests pin that wherever the test can spawn the child,
-        # since the child fails at its folder step before it creates a socket, so these 2
-        # subtests need no socket. The symlink subtest also fails or errors without O_NOFOLLOW
-        # in the child: it fails where creating and binding the socket are permitted, at its
+        # since the child fails at its folder step before it creates a socket, so these 2 subtests
+        # need no socket. The symlink subtest also fails or errors without O_NOFOLLOW in the
+        # child: it fails where creating and binding the socket are permitted, at its
         # assertRaises, since the bind then lands inside the real folder, and errors where either
         # is refused, on the raw OSError of the refusal.
         # The deep subtest errors against an absolute in-process bind, on the errno free OSError,
@@ -1291,10 +1289,10 @@ class BindSocketAt(unittest.TestCase):
         # errors its subtest, and one added to it is skipped, which fails its subtest.
         # bind_or_skip must skip on each of the 4, naming the path and the error, and raise every
         # other error: an OSError for every other errno the errno module names (EADDRINUSE at a
-        # name that exists among them), one for the number 1 above the highest it names, the
-        # errno free OSError that an absolute bind raises for a long path, and a
-        # RuntimeError standing for any fault of the helper but a well-formed create or bind
-        # failure report, which a handler widened to Exception would wrongly skip.
+        # name that exists among them), one for the number 1 above the highest it names, the errno
+        # free OSError that an absolute bind raises for a long path, and a RuntimeError standing
+        # for any fault of the helper but a well-formed create or bind failure report, which a
+        # handler widened to Exception would wrongly skip.
         refusals = {errno.EPERM, errno.EACCES, errno.EOPNOTSUPP, errno.ENOSYS}
         target = self._tmp / "socket"
 

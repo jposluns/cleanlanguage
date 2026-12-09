@@ -6,13 +6,13 @@ success paths offline with the standard library. The fixture also holds a root
 LICENSE and NOTICE.md and their copies under cleanlanguage/. The cases name the
 2 files in COPIED_FILES below, not in the gate's own list.
 
-The gate's refusal of each kind of licence copy is tested on every runner,
-with no skip, through a seam. FakeNode answers os.stat and os.lstat, called
-with the exact path string of 1 file and no dir_fd, with a stat result of the
-kind under test, while the file behind it stays a real, regular copy equal to
-its root file. It records a call of io.open, open, os.open, os.listdir or
-os.scandir whose path argument is that exact path string only when the call
-looks that name up on io, builtins or os at the time of the call.
+The gate's refusal of each kind of licence copy is tested on every runner, with
+no skip, through a seam. FakeNode answers os.stat and os.lstat, called with the
+exact path string of 1 file and no dir_fd, with a stat result of the kind under
+test, while the file behind it stays a real, regular copy equal to its root
+file. It records a call of io.open, open, os.open, os.listdir or os.scandir
+whose path argument is that exact path string only when the call looks that
+name up on io, builtins or os at the time of the call.
 The gate asks for the type of a copy through pathlib's is_symlink, exists and
 is_file, which look up os.lstat and os.stat when they are called, so the gate
 sees the fake's type. For each copy and each of the 11 kinds in COPY_KINDS (a
@@ -20,23 +20,23 @@ symlink to a regular file, to a FIFO or to a character device, a dangling
 symlink, a missing copy, a folder, a FIFO, a socket, a character device, a
 block device and a type that Linux does not use),
 test_licence_copy_kind_refused_untouched requires exit 1, the message for that
-kind and no recorded access to the copy, so a gate that opens, reads or lists
-a copy before refusing it through a call that the fake records fails, whether
-or not it ignores the error; one that reads the copy before refusing it
-through a route that the fake does not record passes that case, as the
-residuals below say. A control requires that a regular type through the same
-fake passes, that the fake answered the gate and that the recorder saw the gate
-read the copy, so a fake that no longer reaches the gate fails. A further seam
-case gives a root LICENSE or NOTICE.md the type of a symlink and requires that
-the gate read it through: it passes when its bytes equal the copy, and fails
-with the message that the copy differs when they do not.
+kind and no recorded access to the copy, so a gate that opens, reads or lists a
+copy before refusing it through a call that the fake records fails, whether or
+not it ignores the error; one that reads the copy before refusing it through a
+route that the fake does not record passes that case, as the residuals below
+say. A control requires that a regular type through the same fake passes, that
+the fake answered the gate and that the recorder saw the gate read the copy, so
+a fake that no longer reaches the gate fails. A further seam case gives a root
+LICENSE or NOTICE.md the type of a symlink and requires that the gate read it
+through: it passes when its bytes equal the copy, and fails with the message
+that the copy differs when they do not.
 
 Real-node smoke cases make, where the OS allows it, a copy that is a symlink
-(to the root file, to a FIFO, or to a path that does not exist), a FIFO, a
-Unix socket or a character device, and a root file that is a symlink. Each
-requires that the real node has the type that FakeNode gives that kind, and
-runs the gate on it. They check outcomes only: the exit code, the message,
-that the gate ends and, for a FIFO, whether anything opened it for reading:
+(to the root file, to a FIFO, or to a path that does not exist), a FIFO, a Unix
+socket or a character device, and a root file that is a symlink. Each requires
+that the real node has the type that FakeNode gives that kind, and runs the
+gate on it. They check outcomes only: the exit code, the message, that the gate
+ends and, for a FIFO, whether anything opened it for reading:
 
 - The edit sweep makes every copy that differs from its root file by 1 byte
   inserted (a space, a CR or an LF), 1 byte deleted, or 1 byte replaced (a
@@ -46,72 +46,78 @@ that the gate ends and, for a FIFO, whether anything opened it for reading:
   offsets 0, len - 1 and len (where only an insertion exists). The gate must
   refuse every one of them with exit 1 and the message that the copy differs
   from the root file.
-- A copy that is a FIFO, or a symlink to a FIFO, is checked in a process of
-  its own, which must exit 1 with the copy's message within FIFO_TIMEOUT
-  seconds, while a FifoWitness waits to open the FIFO for writing. A gate
-  that opens the FIFO for reading before refusing the copy, with or without
-  blocking, ends that wait, so it fails the case.
+- A copy that is a FIFO, or a symlink to a FIFO, is checked in a process of its
+  own, which must exit 1 with the copy's message within FIFO_TIMEOUT seconds,
+  while a FifoWitness waits to open the FIFO for writing. A gate that opens the
+  FIFO for reading before refusing the copy, with or without blocking, ends
+  that wait, so it fails the case.
 - A gate that reads a missing copy, a folder or a socket with its own
-  read_bytes before refusing it stops with exit 3, not 1, so it fails the
-  case for a missing copy, for a folder or for a socket.
+  read_bytes before refusing it stops with exit 3, not 1, so it fails the case
+  for a missing copy, for a folder or for a socket.
 
 Every FIFO, Unix socket, symlink and device node that a smoke case makes is
 made through make_node. Where the OS refuses to make that kind of node, with
-EPERM, EACCES, EOPNOTSUPP or ENOSYS from the call that makes it, the smoke
-case or subtest skips with a message that names the kind of node, its path
-and the error; the seam still tests the gate's refusal of that kind. Any
-other error from that call, such as a path that already exists, is raised,
-so the case errors. A Unix socket file is made by make_socket_file, which
-binds the final name from inside the socket's parent folder in a
-short-lived child process, so the depth of TMPDIR does not matter and the
-test process never changes its own working folder; there is no restore
-step whose failure could strand the run or end the process. The child
-closes its socket and its folder descriptor explicitly before it writes
-its report, and read_bind_report accepts only a well-formed report: 1 JSON
-line on stdout and nothing else, nothing on stderr, the exact fields and
-field types of its step, and the exit status that the step requires. Only
-a well-formed report that creating the socket or binding it failed
-arrives as OSError. Every other fault arrives as RuntimeError, which
-make_node does not catch: one of the child's folder work, of a close, of
-its spawn or of its report, any output on stderr, and a reported success
-that left no socket. So only creating the socket and bind in the child
-can skip a socket case.
-test_bind_child_faults_raise_runtime_error runs the helper with child
-programs that write malformed or faulty reports, including a boolean
-errno, a missing message, garbage before a valid report, stdout that is
-not valid UTF-8, output on stderr and a close that fails before the
-report or at exit, each after a refusal, and a reported success that left
-no node or a regular file in place of the socket, and requires
-RuntimeError for each, while well-formed create or bind failure reports,
-with a refusal errno or with a null errno, still arrive as OSError. It
-makes no real socket, so it runs on every runner that can spawn the child.
-test_bind_socket_holds_at_any_depth tests the bind helper directly: it
-makes its folders and symlinks itself, runs no gate, skips only where
-creating or binding a Unix socket is refused with a refusal errno, fails
-where the helper calls os.chdir, os.fchdir, posix.chdir or posix.fchdir
-or leaves this process in another working folder, and errors loudly
-where the OS refuses one of its own folders or symlinks, so it is not one
-of the smoke cases above. test_driver_writes_no_bytecode requires that the
-interpreter that driver_command launches writes no bytecode beside the
-gate it imports, and SetUpFailure requires that a fault in setUp restores
-the gate's paths and removes the fixture, since no tearDown runs then.
-test_make_node_skips_only_on_refusal tests this policy. It names the 4
-refusal errors itself, not through REFUSAL_ERRNOS, and requires a skip on
-each of them, for a test node at cleanlanguage/node and for a FIFO at
-LICENSE.fifo in the fixture root, whose message is, character for
-character, the one that names the kind, the path and the error, so a
-message that drops any of the 3, names 1 fixed kind or puts every path
-under cleanlanguage/ fails. It requires make_node to raise, not skip,
-each error of a fixed set: for each other errno that the errno module names
-on the running platform (ENOSPC, EINVAL and EROFS among them) and for the
-number 1 above the highest that the module names, an OSError with that
-errno, a message and a path; 1 OSError with no errno, whose message is
-"AF_UNIX path too long", which is what Python raises for a socket path
-longer than a socket address holds; and 1 ValueError, which is not an
-OSError, whose message is "embedded null character in path". A skip on any
-error of that set fails it; the residuals below name what it does not
-catch. unittest counts a skipped case as skipped, not as failed, so a run
-whose other cases pass ends with OK (skipped=N) and exit 0.
+EPERM, EACCES, EOPNOTSUPP or ENOSYS from the call that makes it, the smoke case
+or subtest skips with a message that names the kind of node, its path and the
+error; the seam still tests the gate's refusal of that kind. Any other error
+from that call, such as a path that already exists, is raised, so the case
+errors. A Unix socket file is made by make_socket_file, which binds the final
+name from inside the socket's parent folder in a short-lived child process, so
+the depth of TMPDIR does not matter and the test process never changes its own
+working folder; there is no restore step whose failure could strand the run or
+end the process. The child closes its socket and its folder descriptor
+explicitly before it writes its report, and read_bind_report accepts only a
+well-formed report: 1 JSON line on stdout and nothing else, nothing on stderr,
+the exact fields and field types of its step, and the exit status that the step
+requires. Only a well-formed report that creating the socket or binding it
+failed arrives as OSError. Every other fault arrives as RuntimeError, which
+make_node does not catch: one of the child's folder work, of a close, of its
+spawn or of its report, any output on stderr, and a reported success that left
+no socket. So only creating the socket and bind in the child can skip a socket
+case.
+test_bind_child_faults_raise_runtime_error runs the helper with child programs
+that write malformed or faulty reports, including a boolean errno, a missing
+message, garbage before a valid report, stdout that is not valid UTF-8, output
+on stderr and a close that fails before the report or at exit, each after a
+refusal, and a reported success that left no node or a regular file in place of
+the socket, and requires RuntimeError for each, while well-formed create or
+bind failure reports, with a refusal errno or with a null errno, still arrive
+as OSError. It makes no real socket, so it runs on every runner that can spawn
+the child.
+test_symlink_to_a_socket_raises_runtime_error requires RuntimeError for a
+reported success that left a symlink to a socket at the path, since
+make_socket_file requires the socket with os.lstat and a check through os.stat,
+which follows the symlink, would accept it: once through FakeNode, whose lstat
+of the path gives a symlink and whose stat gives a socket, which runs on every
+runner that can spawn the child and requires that the helper asked the fake,
+and once through a real symlink to a bound socket, which skips only where the
+OS refuses the socket.
+test_bind_socket_holds_at_any_depth tests the bind helper directly: it makes
+its folders and symlinks itself, runs no gate, skips only where creating or
+binding a Unix socket is refused with a refusal errno, fails where the helper
+calls os.chdir, os.fchdir, posix.chdir or posix.fchdir or leaves this process
+in another working folder, and errors loudly where the OS refuses one of its
+own folders or symlinks, so it is not one of the smoke cases above.
+test_driver_writes_no_bytecode requires that the interpreter that
+driver_command launches writes no bytecode beside the gate it imports, and
+SetUpFailure requires that a fault in setUp restores the gate's paths and
+removes the fixture, since no tearDown runs then.
+test_make_node_skips_only_on_refusal tests this policy. It names the 4 refusal
+errors itself, not through REFUSAL_ERRNOS, and requires a skip on each of them,
+for a test node at cleanlanguage/node and for a FIFO at LICENSE.fifo in the
+fixture root, whose message is, character for character, the one that names the
+kind, the path and the error, so a message that drops any of the 3, names 1
+fixed kind or puts every path under cleanlanguage/ fails. It requires make_node
+to raise, not skip, each error of a fixed set: for each other errno that the
+errno module names on the running platform (ENOSPC, EINVAL and EROFS among
+them) and for the number 1 above the highest that the module names, an OSError
+with that errno, a message and a path; 1 OSError with no errno, whose message
+is "AF_UNIX path too long", which is what Python raises for a socket path
+longer than a socket address holds; and 1 ValueError, which is not an OSError,
+whose message is "embedded null character in path". A skip on any error of that
+set fails it; the residuals below name what it does not catch. unittest counts
+a skipped case as skipped, not as failed, so a run whose other cases pass ends
+with OK (skipped=N) and exit 0.
 The script then prints, after unittest's summary, each skip that unittest
 recorded, with the test's id, which for a subtest carries its parameters, so
 each skipped subtest is named once.
@@ -119,60 +125,56 @@ each skipped subtest is named once.
 These residuals remain:
 
 - The seam reaches the gate only while the gate asks for a file type through
-  os.stat or os.lstat looked up when it is called. A gate that asks another
-  way sees the real regular copy through that query, so the refusal
-  subtests for each kind that the query refuses fail, and the control fails
-  too when the gate no longer calls os.lstat, or no longer calls os.stat,
-  with the exact path string: a false alarm on a correct refactor, never a
-  silent pass, and whoever changes that route must update FakeNode.
+  os.stat or os.lstat looked up when it is called. A gate that asks another way
+  sees the real regular copy through that query, so the refusal subtests for
+  each kind that the query refuses fail, and the control fails too when the
+  gate no longer calls os.lstat, or no longer calls os.stat, with the exact
+  path string: a false alarm on a correct refactor, never a silent pass, and
+  whoever changes that route must update FakeNode.
 - Only a call of io.open, open, os.open, os.listdir or os.scandir whose path
-  argument is the exact path string, with or without a dir_fd, and that
-  looks that name up on io, builtins or os at the time of the call is
-  recorded. The seam does not catch a read before the refusal through
-  io.FileIO, a bytes path, another spelling of the path (such as one
-  relative to a dir_fd), a reference to 1 of those 5 functions taken
-  before FakeNode is in place (such as a name bound at import), the same
-  function reached through another module (such as posix.open), a
-  subprocess or ctypes. Where the OS lets the test make a FIFO,
-  the FIFO smoke cases catch such a read, since it opens the FIFO for
-  reading. The cases for a missing copy and for a folder, on every runner,
-  and the smoke cases for a socket and for a dangling symlink, where the OS
-  lets the test make those, catch one that lets through an error that it
-  meets on that copy. So when the OS refuses to make every kind of node, one
-  that lets no such error through passes every case, such as one that
-  ignores the errors of its open and of its read, or one that ignores the
-  error of its open when its open of a folder fails, as that of io.FileIO
-  does.
-- The seam case for a root file answers only os.stat and os.lstat called
-  with the exact path string and no dir_fd, so it catches a gate that
-  refuses a root symlink that such a call reports, including os.stat with
-  follow_symlinks=False and os.path.islink of that string. A gate that
-  finds the symlink any other way is not caught, such as through
-  os.readlink, a call with a dir_fd, or os.stat, os.lstat or a function that
-  calls them, such as os.path.islink, given a bytes path or another spelling
-  of the path. The real-node case catches it where the OS lets the test make
-  a symlink.
+  argument is the exact path string, with or without a dir_fd, and that looks
+  that name up on io, builtins or os at the time of the call is recorded. The
+  seam does not catch a read before the refusal through io.FileIO, a bytes
+  path, another spelling of the path (such as one relative to a dir_fd), a
+  reference to 1 of those 5 functions taken before FakeNode is in place (such
+  as a name bound at import), the same function reached through another module
+  (such as posix.open), a subprocess or ctypes. Where the OS lets the test make
+  a FIFO, the FIFO smoke cases catch such a read, since it opens the FIFO for
+  reading. The cases for a missing copy and for a folder, on every runner, and
+  the smoke cases for a socket and for a dangling symlink, where the OS lets
+  the test make those, catch one that lets through an error that it meets on
+  that copy. So when the OS refuses to make every kind of node, one that lets
+  no such error through passes every case, such as one that ignores the errors
+  of its open and of its read, or one that ignores the error of its open when
+  its open of a folder fails, as that of io.FileIO does.
+- The seam case for a root file answers only os.stat and os.lstat called with
+  the exact path string and no dir_fd, so it catches a gate that refuses a root
+  symlink that such a call reports, including os.stat with
+  follow_symlinks=False and os.path.islink of that string. A gate that finds
+  the symlink any other way is not caught, such as through os.readlink, a call
+  with a dir_fd, or os.stat, os.lstat or a function that calls them, such as
+  os.path.islink, given a bytes path or another spelling of the path. The
+  real-node case catches it where the OS lets the test make a symlink.
 - The gate reads only the type bits of a stat result, so no case checks the
   rest of the result that FakeNode gives: a fake whose permission bits are
-  other than 0o777 for a symlink and 0o644 for any other type, or whose
-  other fields differ from those of the real file, passes every case.
-- test_make_node_skips_only_on_refusal tries a fixed set of errors for a
-  raise: each errno that the errno module names other than the 4 refusal
-  errors and 1 errno number that it does not name, each as an OSError with
-  a message and a path; 1 OSError with no errno, whose message is "AF_UNIX
-  path too long"; and 1 exception that is not an OSError, a ValueError
-  whose message is "embedded null character in path". A make_node that
-  skips only on an error outside that set is not caught, such as another
-  errno number that the errno module does not name, an OSError with no
-  errno and another message, an OSError with an errno of the set but no
-  path, a ValueError with another message, or another exception that is
-  not an OSError.
+  other than 0o777 for a symlink and 0o644 for any other type, or whose other
+  fields differ from those of the real file, passes every case.
+- test_make_node_skips_only_on_refusal tries a fixed set of errors for a raise:
+  each errno that the errno module names other than the 4 refusal errors and 1
+  errno number that it does not name, each as an OSError with a message and a
+  path; 1 OSError with no errno, whose message is "AF_UNIX path too long"; and
+  1 exception that is not an OSError, a ValueError whose message is "embedded
+  null character in path". A make_node that skips only on an error outside that
+  set is not caught, such as another errno number that the errno module does
+  not name, an OSError with no errno and another message, an OSError with an
+  errno of the set but no path, a ValueError with another message, or another
+  exception that is not an OSError.
 - Where the OS refuses to make a kind of node, nothing on that runner checks
-  that FakeNode describes that kind as the kernel does. No unprivileged run
-  can make a block device, so that kind has no smoke case, and a character
-  device has one only where the run has the CAP_MKNOD capability.
-- Deleting the lines that print the skip records fails no case; unittest's
-  own summary still reads skipped=N.
+  that FakeNode describes that kind as the kernel does. No unprivileged run can
+  make a block device, so that kind has no smoke case, and a character device
+  has one only where the run has the CAP_MKNOD capability.
+- Deleting the lines that print the skip records fails no case; unittest's own
+  summary still reads skipped=N.
 - The seam has been run on Python 3.14 only. If a Python release reaches the
   type of a file another way, the seam fails closed, as in the first item.
 """
@@ -558,8 +560,8 @@ BIND_FAULTS = (
      f"    {CLOSE_FAILS}\n"
      "os.close = close_fails\n" + BIND_CHILD, "could not close"),
 )
-# A child that makes a regular file at the socket's path and reports done, so the os.lstat check
-# of make_socket_file finds a node that is not a socket. The subtest that runs it removes the file.
+# A child that makes a regular file at the socket's path and reports done, so the os.lstat check of
+# make_socket_file finds a node that is not a socket. The subtest that runs it removes the file.
 REGULAR_FILE_CHILD = (
     "import os, sys\n"
     "path = os.path.join(sys.argv[1], sys.argv[2])\n"
@@ -603,9 +605,8 @@ class FifoWitness:
     the FIFO without writing, so a gate that reads it gets no bytes and ends.
     Start the witness before the gate, and call ``opened_by_reader`` before
     ``release``, so that release's own open of the FIFO is not counted. An
-    open by the gate before the thread begins to wait would go unrecorded,
-    so that race can only hide an open, never report one that did not
-    happen.
+    open by the gate before the thread begins to wait would go unrecorded, so
+    that race can only hide an open, never report one that did not happen.
     """
 
     def __init__(self, path: Path):
@@ -828,13 +829,12 @@ class AgentPluginManifestTest(unittest.TestCase):
         """Make the node of ``kind`` (a FIFO, a Unix socket, a symlink or a
         device) at ``path`` by calling ``create(*args)``. Where the OS refuses
         to make that kind of node, with an error in REFUSAL_ERRNOS, the smoke
-        case cannot set up the state it tests, so it skips with a message
-        that names ``kind``, ``path`` relative to the fixture root and the
-        error.
-        Any other error, such as a path that already exists, is raised, so
-        the case errors; the bind helper raises RuntimeError for every fault
-        but a well-formed report that creating or binding the socket failed,
-        and this handler does not catch it."""
+        case cannot set up the state it tests, so it skips with a message that
+        names ``kind``, ``path`` relative to the fixture root and the error.
+        Any other error, such as a path that already exists, is raised, so the
+        case errors; the bind helper raises RuntimeError for every fault but a
+        well-formed report that creating or binding the socket failed, and
+        this handler does not catch it."""
         try:
             create(*args)
         except OSError as error:
@@ -1110,11 +1110,11 @@ class AgentPluginManifestTest(unittest.TestCase):
         # path for each other errno that the errno module names and for the
         # number 1 above the highest it names, 1 OSError with no errno whose
         # message is "AF_UNIX path too long" (as Python raises for a socket
-        # path longer than a socket address holds) and 1 ValueError, which
-        # is not an OSError, whose message is "embedded null character in
-        # path". A skip counts as a pass in unittest, so a skip on any of
-        # them is caught here and fails the subtest; a skip only on an error
-        # outside that set is not, as the module docstring's residuals say.
+        # path longer than a socket address holds) and 1 ValueError, which is
+        # not an OSError, whose message is "embedded null character in path".
+        # A skip counts as a pass in unittest, so a skip on any of them is
+        # caught here and fails the subtest; a skip only on an error outside
+        # that set is not, as the module docstring's residuals say.
         path = gate.REPO_ROOT / "cleanlanguage" / "node"
         refusals = {errno.EPERM, errno.EACCES, errno.EOPNOTSUPP, errno.ENOSYS}
         # Each node: its kind, its path and the path that the message gives.
@@ -1305,11 +1305,12 @@ class AgentPluginManifestTest(unittest.TestCase):
         target = base / "socket"
         with self.subTest(node="a fake symlink to a socket"):
             try:
-                with FakeNode(target, stat.S_IFLNK, stat.S_IFSOCK):
+                with FakeNode(target, stat.S_IFLNK, stat.S_IFSOCK) as fake:
                     with self.assertRaises(RuntimeError) as caught:
                         make_socket_file(target, REGULAR_FILE_CHILD)
                 self.assertIs(type(caught.exception), RuntimeError)
                 self.assertIn("no socket is at", str(caught.exception))
+                self.assertIn("lstat", fake.answered)
             finally:
                 target.unlink(missing_ok=True)
         with self.subTest(node="a real symlink to a socket"):
@@ -1345,12 +1346,12 @@ class AgentPluginManifestTest(unittest.TestCase):
         self.assertEqual(os.listdir(copy.parent), [copy.name])
 
     def test_bind_socket_holds_at_any_depth(self):
-        # make_socket_file binds the final name from inside the parent
-        # folder of the socket, in a short-lived child process, so a socket
-        # path longer than a socket address holds still binds and the test
-        # process never changes its own working folder. The case tests the
-        # bind helper directly, makes its folders and symlinks itself and
-        # runs no gate, so it is not a smoke case.
+        # make_socket_file binds the final name from inside the parent folder
+        # of the socket, in a short-lived child process, so a socket path
+        # longer than a socket address holds still binds and the test process
+        # never changes its own working folder. The case tests the bind
+        # helper directly, makes its folders and symlinks itself and runs no
+        # gate, so it is not a smoke case.
         # An OSError of the child's folder work must arrive as RuntimeError,
         # never as the OSError itself, since EACCES, a refusal errno, would
         # otherwise make make_node skip the case: the symlink and missing
