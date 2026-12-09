@@ -5647,10 +5647,12 @@ def check_main_guard(failures: list[str]) -> int:
 
 
 def check_guard_workflow(failures: list[str]) -> int:
-    """.github/workflows/draft-guard.yml runs the main guard on every pull_request activity that can bring a change
-    to main: opened, edited (a retarget onto main), reopened and synchronize, into main, and on every push to main
-    (so tools/ci-status.sh, which insists on Draft guard, can read a push to main green), in a job named Draft guard
-    (the name tools/ci-status.sh insists on and branch protection must require), and runs exactly
+    """.github/workflows/draft-guard.yml lists as its triggers every pull_request activity that can bring a change to
+    main: opened, edited (a retarget onto main), reopened and synchronize, into main, and each push to main (so
+    tools/ci-status.sh, which insists on Draft guard, can read a push to main green). The triggers ask GitHub for a
+    run and do not guarantee one: for example, GitHub starts no run for a head commit whose message carries a skip
+    marker, and no new run for a pull request whose merge with main has conflicts. Its job is named Draft guard
+    (the name tools/ci-status.sh insists on and branch protection must require) and runs exactly
     python3 -I tools/build-site.py --main-guard."""
     text = (REPO_ROOT / ".github/workflows/draft-guard.yml").read_text(encoding="utf-8")
     trigger = re.search(r"^on:\n  pull_request:\n    types: \[([^\]\n]*)\]\n    branches:\n      - main\n"

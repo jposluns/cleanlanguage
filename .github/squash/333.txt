@@ -1,0 +1,28 @@
+Correct the notes on when a non-main pull request reads green (#333)
+
+Corrects the prose that explains how tools/ci-status.py reads a pull
+request into a branch other than main, and how the Draft guard triggers
+ask for a run. Comments, docstrings and documentation only; no
+executable line changes.
+
+A pull request into a branch other than main or draft asks for no
+Draft guard run of its own, so read with the default or --base main its
+head never reads green, unless that commit carries a passing Draft
+guard run. The tool matches such a run by its name and app, not by its
+event or branch, so a passing run from a pull request into main or a
+push to main counts. CLAUDE.md, .claude/commands/flow.md, the
+docstring and comments of tools/ci-status.py and the comments of
+tools/test-ci-status.sh now state this. With --base draft the tool does
+not insist on Draft guard, but a Draft guard run that does appear still
+counts like any other run of the 5 Actions jobs.
+
+The header comment of .github/workflows/draft-guard.yml names
+main_guard_problems() in tools/build-site.py, lists the pull_request
+activity types that its triggers ask for, and says that only its push
+trigger matches that of the 4 other checks tools/ci-status.sh insists
+on. A trigger asks GitHub for a run and does not guarantee one: a skip
+marker in the head commit message, or a merge with main that has
+conflicts, stops it. The docstring of check_guard_workflow in
+tools/test-build-site.py and the comments of tools/test-ci-status.sh
+say the same, and both that header and those comments use the term
+default activity types, as GitHub does.

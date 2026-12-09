@@ -67,12 +67,18 @@ a merge. With --base draft, for the head of a pull request into the draft branch
 insists on the other 4 and not on Draft guard, which never runs on such a pull request: the
 draft branch holds the very content that Draft guard refuses on main, so insisting on it
 would block every merge into draft. A Draft guard run that does appear on such a head still
-counts like any other run, so a failed one reads red. --base names the branch the caller
+counts like any other run of the 5 Actions jobs: any conclusion other than success reads red,
+and an unfinished run keeps the reading from green. --base names the branch the caller
 says the commit is headed to; the tool does not read the base of a pull request, so the
 caller must pass the base that the pull request shows, and a commit headed to main read with
---base draft is read without Draft guard. Any value other than main or draft is refused
-(exit 3). The head of a pull request into any other branch gets no Draft guard run, so read
-with the default it never reads green, a safe failure. The tool no longer insists on the
+--base draft is read without insisting on Draft guard, though a Draft guard run that does
+appear on it still counts. Any value other than main or draft is refused
+(exit 3). A pull request into any other branch asks for no Draft guard run, so read with the
+default or --base main its head never reads green, a safe failure, unless that commit
+carries a passing Draft guard run. The tool matches a Draft guard run by its name and app,
+not by its event or branch, so any passing github-actions run of that name on the commit
+counts, for example one from a pull request into main or a push to main. The tool
+no longer insists on the
 Cloudflare Pages build, with either base. On 2026-12-06 the maintainer decided to move the
 site build to the separate repository cleanlanguage_site, and on 2026-12-07 the maintainer
 decided to remove the Cloudflare Pages check from the required set of main, leaving Plugin
@@ -93,9 +99,9 @@ draft) means that check has not registered (a malformed branch, a head whose com
 carries a skip marker, a pull request head whose merge with main has conflicts, a commit
 older than the workflow that runs the check, such as a main commit from before CI status
 tests or Draft guard ran on pushes to main, or the head of a pull request into a branch other
-than main read with --base main, which gets no Draft guard run); such a reading is
-downgraded from pass to pending, never to a red, and the message names the missing check and
-says only that it has not registered for the commit. A
+than main read with --base main, for which that pull request asks for no Draft guard run);
+such a reading is downgraded from pass to pending, never to a red, and the message names the
+missing check and says only that it has not registered for the commit. A
 commit that legitimately ran none of them never reads green, a safe failure. Residual: a
 name and an app cannot tell which workflow produced a run, so a pull request that deletes
 one of those workflows and adds another job with the same display name satisfies the check;
@@ -591,7 +597,11 @@ def verdict_of(checks) -> str:
 # refuses on main, so for the head of a pull request into draft (--base draft) the
 # tool insists on every check here except Draft guard (BASE_EXEMPT); the base is the
 # caller's statement and is not read from GitHub. Read with the default, --base main,
-# the head of a pull request into another branch never reads green, a safe failure.
+# the head of a pull request into another branch never reads green, a safe failure,
+# unless that commit carries a passing Draft guard run. The tool matches a Draft guard
+# run by its name and app, not by its event or branch, so any passing github-actions
+# run of that name on the commit counts, for example one from a pull request into main
+# or a push to main.
 # The Cloudflare Pages build is not in this list, for either base: on 2026-12-06 the
 # maintainer decided to build the site from the separate repository
 # cleanlanguage_site, and on 2026-12-07 decided to remove that check from the
@@ -641,7 +651,8 @@ REQUIRED_CHECKS = REQUIRED_ACTIONS_JOBS
 
 # The branches --base accepts, and for each the required checks it does not insist
 # on. Draft guard runs only for main, and the draft branch holds the content it
-# refuses, so a commit headed to draft is read without it.
+# refuses, so a commit headed to draft is read without insisting on it; a run of it
+# that does appear still counts.
 BASE_EXEMPT = {"main": frozenset(), "draft": frozenset({"Draft guard"})}
 BASES = tuple(BASE_EXEMPT)
 
