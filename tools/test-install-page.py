@@ -659,7 +659,7 @@ REDIRECTS = "site/_redirects"
 # and occupied() of check 7 finds them. The gate does not read their url(), and a stylesheet that a page links and the
 # copy lacks does not fail it.
 FILES = [PAGE, CLAUDE, CHATGPT, GEMINI, COPILOT, OTHER, HEADERS, REDIRECTS, "tools/check-headers.py",
-         "tools/check-inline-code.py", "tools/check-baseline-pin.py", ".baseline/pin.toml",
+         "tools/release_assets.py", "tools/check-inline-code.py", "tools/check-baseline-pin.py", ".baseline/pin.toml",
          "site/assets/baseline/fonts.css", "site/assets/baseline/palettes.css", "site/assets/baseline/baseline.css"]
 # The meta and link elements, by the gate's head_key(), whose attribute here the gate's HEAD_PIN leaves free (None):
 # the page's own text, address and dates, which the gate treats as metadata only and which change with each page and

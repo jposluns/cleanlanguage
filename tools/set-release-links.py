@@ -153,6 +153,95 @@ TOOLS = Path(__file__).resolve().parent
 SITE = REPO_ROOT / "site"
 REPO_SLUG = "jposluns/cleanlanguage"
 
+
+def die(message: str) -> None:
+    print(f"set-release-links: {message}", file=sys.stderr)
+    raise SystemExit(2)
+
+
+def _load_sibling(name: str, needs: tuple[str, ...]):
+    """Load tools/<name>.py by its explicit path, leaving sys.path unchanged.
+
+    The source is always read, compiled and run as a fresh module, so no cached
+    bytecode stands in for it. The module is in sys.modules under name while it
+    runs, and is removed from it when the load fails. A source that is not a
+    regular file, or that cannot be read, compiled or run, or that lacks any
+    name in needs, is refused (exit 2).
+    """
+    path = TOOLS / f"{name}.py"
+    try:
+        info = os.lstat(path)
+    except OSError as error:
+        die(f"tools/{path.name} could not be read: {error}")
+    if not stat.S_ISREG(info.st_mode):
+        die(f"tools/{path.name} is not a regular file")
+    try:
+        source = path.read_bytes()
+    except OSError as error:
+        die(f"tools/{path.name} could not be read: {error}")
+    module = types.ModuleType(name)
+    module.__file__ = str(path)
+    sys.modules[name] = module
+    try:
+        exec(compile(source, str(path), "exec", dont_inherit=True), module.__dict__)
+    except (Exception, SystemExit) as error:
+        sys.modules.pop(name, None)
+        die(f"tools/{path.name} could not be loaded: {error!r}")
+    for attribute in needs:
+        if not hasattr(module, attribute):
+            sys.modules.pop(name, None)
+            die(f"tools/{path.name} defines no {attribute}")
+    return module
+
+
+# The release asset names, from their one definition, loaded by explicit path so sys.path never names the tools folder.
+release_assets = _load_sibling("release_assets", ("SKILL_STEM", "PLUGIN_STEM", "ZIP_SUFFIX", "SUM_SUFFIX",
+                                                  "SUMS_NAME", "LATEST_NAME", "zip_regex", "skill_zip", "plugin_zip",
+                                                  "sums_names", "VERSION"))
+SKILL_STEM = release_assets.SKILL_STEM
+PLUGIN_STEM = release_assets.PLUGIN_STEM
+ZIP_SUFFIX = release_assets.ZIP_SUFFIX
+SUM_SUFFIX = release_assets.SUM_SUFFIX
+SUMS_NAME = release_assets.SUMS_NAME
+# SUMS_LINES below reads the skill zip line first: refuse to run if the shared definition (sums_names) orders the
+# sums file otherwise, so the order has one source and a change to it fails here rather than misreading a digest.
+# 2 checks. First, a proof from the stems alone that holds at every version: each zip name is its stem, a hyphen,
+# the version (which begins with an ASCII digit in every grammar that reads it) and the same suffix, so the byte order
+# of the 2 names is decided inside the 2 stems and their hyphens, or, where one of those is a prefix of the other, by
+# the next byte of the longer against a digit; the proof holds only when that byte is no digit and puts the skill zip
+# first (today the hyphen of the skill stem meets p, 0x70, after every digit), so a plugin stem of the skill stem, a
+# hyphen and a digit, such as one ending -9999, fails here. Second, sums_names itself at a sample of 126 versions
+# (every leading digit and 1 to 3 digits per field). The second check is a sample only: a sums_names, or a name
+# builder other than stem, hyphen, version and suffix, that orders the file otherwise only at a version outside it
+# passes here; this writer checks the order again at the version it writes (rewrite), and the checkers that read
+# the file do not.
+SUMS_ORDER_VERSIONS = tuple(f"{major}.{minor}.{patch}" for major in (*map(str, range(10)), "10", "99", "100", "999")
+                            for minor in ("0", "9", "10") for patch in ("0", "9", "10"))
+
+
+def _skill_zip_first_at_every_version(skill_stem: object, plugin_stem: object) -> bool:
+    """True when the skill zip name sorts before the plugin zip name, bytewise, at every version that begins with an
+    ASCII digit, decided from the 2 stems alone."""
+    if not isinstance(skill_stem, str) or not isinstance(plugin_stem, str):
+        return False
+    skill = (skill_stem + "-").encode("utf-8", "surrogatepass")
+    plugin = (plugin_stem + "-").encode("utf-8", "surrogatepass")
+    for skill_byte, plugin_byte in zip(skill, plugin):
+        if skill_byte != plugin_byte:
+            return skill_byte < plugin_byte
+    if len(skill) < len(plugin):
+        return plugin[len(skill)] > 0x39
+    if len(skill) > len(plugin):
+        return skill[len(plugin)] < 0x30
+    return False
+
+
+if not _skill_zip_first_at_every_version(release_assets.SKILL_STEM, release_assets.PLUGIN_STEM) or any(
+        release_assets.sums_names(v) != (release_assets.skill_zip(v), release_assets.plugin_zip(v))
+        for v in SUMS_ORDER_VERSIONS):
+    die(f"tools/release_assets.py orders {SUMS_NAME} other than the skill zip line first")
+LATEST_NAME = release_assets.LATEST_NAME
+
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 # The zero placeholder a version bump passes until the release is published. A checksum other than it with at least
 # NEAR_PLACEHOLDER_ZEROS 0 digits of its 64, such as a mistyped placeholder, is refused, as tools/build-site.py
@@ -161,9 +250,10 @@ PLACEHOLDER = "0" * 64
 NEAR_PLACEHOLDER_ZEROS = 56
 # site/downloads/SHA256SUMS, the record of the hosted plugin version and checksum: 2 lines in sha256sum form, the skill
 # zip line first and then the plugin zip line (their LC_ALL=C name order), both naming the 1 hosted version.
-SUMS_LINES = re.compile(r"([0-9a-f]{64})  cleanlanguage-([0-9]+\.[0-9]+\.[0-9]+)\.zip\n"
-                        r"([0-9a-f]{64})  cleanlanguage-plugin-([0-9]+\.[0-9]+\.[0-9]+)\.zip\n")
-PLUGIN_LATEST = "/downloads/cleanlanguage-plugin-latest.zip"
+SUMS_LINES = re.compile(r"([0-9a-f]{64})  " + release_assets.zip_regex(SKILL_STEM, r"([0-9]+\.[0-9]+\.[0-9]+)")
+                        + r"\n" r"([0-9a-f]{64})  "
+                        + release_assets.zip_regex(PLUGIN_STEM, r"([0-9]+\.[0-9]+\.[0-9]+)") + r"\n")
+PLUGIN_LATEST = f"/downloads/{PLUGIN_STEM}-{LATEST_NAME}{ZIP_SUFFIX}"
 # The Cache-Control values of the 2 site/_headers rules the writer owns (owned_header_rules): a year and immutable for
 # the version-named plugin zip, whose bytes never change, and 5 minutes for SHA256SUMS, which each release rewrites.
 LONG_CACHE = "public, max-age=31536000, immutable"
@@ -171,10 +261,10 @@ SHORT_CACHE = "public, max-age=300"
 # The path line of a site/_headers rule the writer owns: SHA256SUMS, or any name that starts cleanlanguage-plugin, the
 # names OWNED_PATTERN of tools/check-headers.py fails while their file is not hosted, so a rule for a version no longer
 # hosted, or for the unversioned cleanlanguage-plugin.zip, is removed with the rest. A path line holds no line feed.
-OWNED_RULE_PATH = re.compile(r"/downloads/(?:SHA256SUMS|cleanlanguage-plugin.*)")
+OWNED_RULE_PATH = re.compile(r"/downloads/(?:" + re.escape(SUMS_NAME) + "|" + re.escape(PLUGIN_STEM) + r".*)")
 # The static_files entries of the hosted plugin side, in site-src/site.json: the same names under downloads/, and with
 # re.S also such a cleanlanguage-plugin entry that holds a line feed, so the writer removes it too.
-HOSTED_STATIC = re.compile(r"downloads/(?:SHA256SUMS|cleanlanguage-plugin.*)", re.S)
+HOSTED_STATIC = re.compile(r"downloads/(?:" + re.escape(SUMS_NAME) + "|" + re.escape(PLUGIN_STEM) + r".*)", re.S)
 # The logo files under /assets/baseline/logos/ that the site served at baseline 1.11.4 and stopped serving with the
 # move to baseline 1.13.0, whose copy holds only the logos the pages load (LOGOS in tools/check-baseline-pin.py). Each
 # is redirected (301) to the full-colour logo of its own project, <key>.svg, which the pages still load, so an outside
@@ -203,11 +293,6 @@ DROPPED_LOGOS = {
     "secureconfig-mono.svg": "secureconfig.svg",
     "secureconfig-touch.png": "secureconfig.svg",
 }
-
-
-def die(message: str) -> None:
-    print(f"set-release-links: {message}", file=sys.stderr)
-    raise SystemExit(2)
 
 
 def version_key(version: str) -> tuple[int, int, int] | None:
@@ -240,7 +325,7 @@ def redirects_body(zip_url: str, sum_url: str, hosted: str | None = None) -> str
     """The text of site/_redirects; with hosted, a plugin version, it also holds the plugin latest line for it."""
     dropped = "".join(f"/assets/baseline/logos/{name} /assets/baseline/logos/{target} 301\n"
                       for name, target in DROPPED_LOGOS.items())
-    plugin = f"{PLUGIN_LATEST} /downloads/cleanlanguage-plugin-{hosted}.zip 302\n" if hosted is not None else ""
+    plugin = f"{PLUGIN_LATEST} /downloads/{PLUGIN_STEM}-{hosted}{ZIP_SUFFIX} 302\n" if hosted is not None else ""
     return (
         f"/claude/download {zip_url} 302\n"
         f"/download {zip_url} 302\n"
@@ -362,7 +447,7 @@ def hosted_sums() -> re.Match | None:
     """The SUMS_LINES match of the committed site/downloads/SHA256SUMS (group 1 the skill digest, 2 the skill
     version, 3 the plugin digest, 4 the plugin version), or None while that file is absent. A SHA256SUMS that is not
     2 well-formed lines naming 1 version is refused."""
-    data = regular_bytes(SITE / "downloads" / "SHA256SUMS")
+    data = regular_bytes(SITE / "downloads" / SUMS_NAME)
     if data is None:
         return None
     try:
@@ -370,7 +455,7 @@ def hosted_sums() -> re.Match | None:
     except UnicodeError:
         match = None
     if match is None or match.group(2) != match.group(4):
-        die("site/downloads/SHA256SUMS is not 2 lines in sha256sum form, the skill zip line and then the plugin zip "
+        die(f"site/downloads/{SUMS_NAME} is not 2 lines in sha256sum form, the skill zip line and then the plugin zip "
             "line, naming 1 version")
     return match
 
@@ -378,7 +463,7 @@ def hosted_sums() -> re.Match | None:
 def check_hosted_plugin(version: str, plugin_checksum: str) -> None:
     """Refuse unless site/downloads/cleanlanguage-plugin-<version>.zip is a regular file that hashes to
     plugin_checksum."""
-    name = f"site/downloads/cleanlanguage-plugin-{version}.zip"
+    name = f"site/downloads/{PLUGIN_STEM}-{version}{ZIP_SUFFIX}"
     data = regular_bytes(REPO_ROOT / name)
     if data is None:
         die(f"{name} does not exist; commit the published plugin zip before passing --plugin-checksum, and pass "
@@ -393,7 +478,7 @@ def check_kept_plugin(version: str, recorded: str) -> None:
     site/downloads/SHA256SUMS names and that a run keeping that file keeps, is a regular file that does not hash to
     recorded, the digest its line gives: check 9 of tools/check-release-links.py fails such a zip. A zip that is
     absent, or that is not a regular file, is left to check 7 (header_check_problems), which refuses the run for it."""
-    name = f"site/downloads/cleanlanguage-plugin-{version}.zip"
+    name = f"site/downloads/{PLUGIN_STEM}-{version}{ZIP_SUFFIX}"
     path = REPO_ROOT / name
     if not folders_present(path):
         return
@@ -410,8 +495,8 @@ def check_kept_plugin(version: str, recorded: str) -> None:
     except OSError as error:
         die(f"{name} could not be read: {error}")
     if digest != recorded:
-        die(f"{name} hashes to {digest}, but site/downloads/SHA256SUMS, which this run keeps, gives {recorded}, so "
-            f"check 9 of tools/check-release-links.py would fail; commit the plugin zip that SHA256SUMS records, or "
+        die(f"{name} hashes to {digest}, but site/downloads/{SUMS_NAME}, which this run keeps, gives {recorded}, so "
+            f"check 9 of tools/check-release-links.py would fail; commit the plugin zip that {SUMS_NAME} records, or "
             f"pass {flip_steps()}")
 
 
@@ -421,7 +506,7 @@ def plugin_entries() -> list[str]:
     zip that SHA256SUMS names, or to none while SHA256SUMS is absent. Empty while site/downloads is absent; a
     site/downloads, or a folder of it, that is not a folder, or a listing that fails, is refused (exit 2)."""
     downloads = SITE / "downloads"
-    if not folders_present(downloads / "SHA256SUMS"):
+    if not folders_present(downloads / SUMS_NAME):
         return []
     try:
         info = os.lstat(downloads)
@@ -433,7 +518,7 @@ def plugin_entries() -> list[str]:
         die("site/downloads is not a folder")
     try:
         with os.scandir(downloads) as entries:
-            return sorted(entry.name for entry in entries if entry.name.startswith("cleanlanguage-plugin"))
+            return sorted(entry.name for entry in entries if entry.name.startswith(PLUGIN_STEM))
     except OSError as error:
         die(f"site/downloads could not be read: {error}")
 
@@ -443,16 +528,16 @@ def refuse_other_plugin_entries(version: str, tag: str, hosted: str | None) -> N
     version the run leaves SHA256SUMS naming, or any plugin entry while hosted is None: check 9 fails each such entry,
     so the run would leave a tree that check fails. The message names each entry and says to remove it in the same
     pull request."""
-    keep = None if hosted is None else f"cleanlanguage-plugin-{hosted}.zip"
+    keep = None if hosted is None else f"{PLUGIN_STEM}-{hosted}{ZIP_SUFFIX}"
     others = [f"site/downloads/{name}" for name in plugin_entries() if name != keep]
     if not others:
         return
-    leaves = (f"site/downloads/SHA256SUMS naming {keep}" if keep is not None else
-              "no plugin zip hosted, since site/downloads/SHA256SUMS is absent")
+    leaves = (f"site/downloads/{SUMS_NAME} naming {keep}" if keep is not None else
+              f"no plugin zip hosted, since site/downloads/{SUMS_NAME} is absent")
     message = (f"{', '.join(others)} {'is' if len(others) == 1 else 'are'} hosted, but this run leaves {leaves}, "
                f"so check 9 of tools/check-release-links.py would fail; remove {'it' if len(others) == 1 else 'each'} "
                f"in the same pull request")
-    if f"site/downloads/cleanlanguage-plugin-{version}.zip" in others:
+    if f"site/downloads/{PLUGIN_STEM}-{version}{ZIP_SUFFIX}" in others:
         message += (f", or, once {tag} is published, pass {flip_steps()}, with the plugin zip of {tag} as the "
                     f"published one and every other plugin zip removed as well")
     die(message)
@@ -461,14 +546,14 @@ def refuse_other_plugin_entries(version: str, tag: str, hosted: str | None) -> N
 def owned_header_rules(version: str) -> list[str]:
     """The 2 site/_headers rules the writer owns while the plugin zip of version is hosted, each without its final
     LF."""
-    name = f"cleanlanguage-plugin-{version}.zip"
+    name = f"{PLUGIN_STEM}-{version}{ZIP_SUFFIX}"
     return [
         f"/downloads/{name}\n"
         f"  Content-Type: application/zip\n"
         f'  Content-Disposition: attachment; filename="{name}"\n'
         f"  X-Robots-Tag: noindex\n"
         f"  Cache-Control: {LONG_CACHE}",
-        f"/downloads/SHA256SUMS\n"
+        f"/downloads/{SUMS_NAME}\n"
         f"  Content-Type: text/plain; charset=utf-8\n"
         f"  X-Robots-Tag: noindex\n"
         f"  Cache-Control: {SHORT_CACHE}",
@@ -586,7 +671,7 @@ def header_check_problems(text: str, writes_sums: bool) -> None:
     try:
         with contextlib.redirect_stderr(stderr):
             entries = module.parse(text)
-            names = set(module.hosted_files()) | ({"SHA256SUMS"} if writes_sums else set())
+            names = set(module.hosted_files()) | ({SUMS_NAME} if writes_sums else set())
             problems = list(module.check(entries, names))
     except SystemExit:
         problems = [stderr.getvalue().strip() or "check 7 stopped with no message"]
@@ -614,7 +699,7 @@ def hosted_statics(text: str, hosted: str | None) -> str:
         die("site-src/site.json static_files is not a list of file paths, 1 a line")
     kept = [entry for entry in entries if not HOSTED_STATIC.fullmatch(entry)]
     if hosted is not None:
-        kept += [f"downloads/cleanlanguage-plugin-{hosted}.zip", "downloads/SHA256SUMS"]
+        kept += [f"downloads/{PLUGIN_STEM}-{hosted}{ZIP_SUFFIX}", f"downloads/{SUMS_NAME}"]
     start, end = found[0].span(1)
     return text[:start] + ",\n".join("    " + json.dumps(entry) for entry in kept) + text[end:]
 
@@ -622,8 +707,8 @@ def hosted_statics(text: str, hosted: str | None) -> str:
 def rewrite(version: str, tag: str, checksum: str, date: str,
             plugin_checksum: str | None = None) -> dict[Path, str | bytes]:
     base = f"https://github.com/{REPO_SLUG}/releases/download/{tag}"
-    zip_url = f"{base}/cleanlanguage-{version}.zip"
-    sum_url = f"{zip_url}.sha256"
+    zip_url = f"{base}/{SKILL_STEM}-{version}{ZIP_SUFFIX}"
+    sum_url = f"{zip_url}{SUM_SUFFIX}"
 
     # With plugin_checksum the hosted plugin side names this release; without it, the version the committed
     # site/downloads/SHA256SUMS names, or nothing while that file is absent. The committed file is read and
@@ -639,10 +724,10 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
         # holds a published checksum, to the SKILL.md version (this run's version) and that checksum. Without
         # --plugin-checksum the file is kept as it is, so a run whose kept skill line breaks that rule is refused.
         if sums is not None and checksum != PLACEHOLDER and (sums.group(2) != version or sums.group(1) != checksum):
-            die(f"site/downloads/SHA256SUMS names the skill zip of version {sums.group(2)} with the digest "
+            die(f"site/downloads/{SUMS_NAME} names the skill zip of version {sums.group(2)} with the digest "
                 f"{sums.group(1)}, but this run publishes version {version} with the checksum {checksum}; pass "
                 f"{flip_steps()}, with the plugin zip of {tag} under site/downloads/ as the published one, so "
-                f"SHA256SUMS names this release")
+                f"{SUMS_NAME} names this release")
         # The pre-tag window: while release.json holds the zero placeholder, the hosted plugin side is the previous
         # release's, so check 9 and the live gate hold the hosted version below the SKILL.md version (this run's
         # version). A committed SHA256SUMS that names this version or a later one is refused. A --version that is not
@@ -650,9 +735,9 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
         # reads) cannot be shown below it, so it is refused.
         if (sums is not None and checksum == PLACEHOLDER and version_key(version) is not None
                 and (version_key(committed) is None or version_key(committed) >= version_key(version))):
-            die(f"site/downloads/SHA256SUMS names the plugin zip of version {sums.group(4)}, but this run writes the "
+            die(f"site/downloads/{SUMS_NAME} names the plugin zip of version {sums.group(4)}, but this run writes the "
                 f"zero placeholder for version {version}; while release.json holds the zero placeholder, the hosted "
-                f"version must be below the release version, so SHA256SUMS can name no unpublished release")
+                f"version must be below the release version, so {SUMS_NAME} can name no unpublished release")
         # The kept zip is held to the digest its kept line gives, in --check mode as in a write, before any write, as
         # --plugin-checksum holds the zip it names.
         if sums is not None:
@@ -668,8 +753,13 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
     if headers is not None:
         planned[SITE / "_headers"] = headers
     if plugin_checksum is not None:
-        planned[SITE / "downloads" / "SHA256SUMS"] = (f"{checksum}  cleanlanguage-{version}.zip\n"
-                                                      f"{plugin_checksum}  cleanlanguage-plugin-{version}.zip\n")
+        # The line order is the shared definition's, sums_names (LC_ALL=C name order). SUMS_LINES reads the skill
+        # line first, so the order is checked again at the version written, beyond the load-time guard.
+        if release_assets.sums_names(version) != (release_assets.skill_zip(version), release_assets.plugin_zip(version)):
+            die(f"tools/release_assets.py orders {SUMS_NAME} other than the skill zip line first at {version}")
+        digests = {release_assets.skill_zip(version): checksum, release_assets.plugin_zip(version): plugin_checksum}
+        planned[SITE / "downloads" / SUMS_NAME] = "".join(f"{digests[name]}  {name}\n"
+                                                          for name in release_assets.sums_names(version))
     planned.update(site_pages(release, date, hosted))
     return planned
 
@@ -776,8 +866,10 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="report changes without writing")
     args = parser.parse_args()
 
-    # --version and --date are checked with re.fullmatch, since a $ anchor admits a final LF.
-    if not re.fullmatch(r"[0-9][0-9.]*", args.version):
+    # --version and --date are checked with re.fullmatch, since a $ anchor admits a final LF. The version must be
+    # the strict X.Y.Z the release_assets builders take (its VERSION), so a looser one such as 1.2 is refused here
+    # (exit 2) before any builder runs, never as a ValueError traceback from inside one.
+    if release_assets.VERSION.fullmatch(args.version) is None:
         die(f"{args.version!r} is not a version number")
     checksum = valid_checksum(args.checksum, "")
     plugin_checksum = None
@@ -785,7 +877,7 @@ def main() -> int:
         plugin_checksum = valid_checksum(args.plugin_checksum, "--plugin-checksum ")
         if checksum == PLACEHOLDER:
             die("--plugin-checksum is refused while --checksum is the zero placeholder; the plugin side keeps the "
-                "version that site/downloads/SHA256SUMS names until the release is published")
+                f"version that site/downloads/{SUMS_NAME} names until the release is published")
     # re.ASCII limits \d to 0-9; without it \d matches a digit of any script, such as U+0664.
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.date, re.ASCII):
         die(f"{args.date!r} is not a YYYY-MM-DD date")
@@ -818,7 +910,7 @@ def main() -> int:
     # refusal names it, and before any write, in --check mode as in a write.
     headers_path = SITE / "_headers"
     header_check_problems(planned[headers_path] if headers_path in planned else
-                          regular_bytes(headers_path).decode("utf-8"), SITE / "downloads" / "SHA256SUMS" in planned)
+                          regular_bytes(headers_path).decode("utf-8"), SITE / "downloads" / SUMS_NAME in planned)
     if not args.check:
         for path, _ in writes:
             writable_or_die(path)

@@ -706,12 +706,48 @@ grep -q "\"id\": \"install\", .*\"modified\": \"${seed_date}\"" site-src/site.js
 # 1. Validate, package, and verify the zip, exactly as the release does,
 #    including the release-date check the workflow runs with the UTC day.
 tools/release-package.sh --tag "${dry_tag}" --release-date "${dry_date}"
+# The asset names come from tools/release_assets.py, the one definition of
+# them: its 7 published names of the dry-run version, in its order (the stable
+# skill zip and its .sha256, the version-named skill zip and its .sha256, the
+# version-named plugin zip and its .sha256, and the sums file), then the skill
+# zip name of the version the run replaces and the plugin latest name. A read
+# that does not give exactly 7 names, a missing module included, is refused,
+# and so is a read whose module exits other than 0, whatever it printed: a
+# command substitution keeps that status (a process substitution would drop
+# it), and a failed read empties the text, which the 7-name check refuses. A
+# command substitution also strips trailing LFs, so the read ends with a dot
+# that keeps them: text that does not end with LF and the dot, or that holds
+# a blank line (a trailing blank eighth line included), is emptied too. It
+# also drops NUL bytes, so tr turns each into a slash first, under pipefail
+# keeping the module's exit status, and text holding a slash, which no name
+# holds, is emptied as well.
+published_text="$(python3 -I tools/release_assets.py published "${dry_version}" | tr '\000' '/' && printf '.')" || published_text=""
+case "${published_text}" in
+  */* | $'\n'* | *$'\n\n'*) published_text="" ;;
+  *$'\n.') published_text="${published_text%$'\n.'}" ;;
+  *) published_text="" ;;
+esac
+mapfile -t published <<< "${published_text}"
+[ "${#published[@]}" -eq 7 ] || fail "expected exactly 7 published names from tools/release_assets.py"
+stable_zip="${published[0]}"
+stable_sum="${published[1]}"
+skill_zip="${published[2]}"
+skill_sum="${published[3]}"
+plugin_zip="${published[4]}"
+plugin_sum="${published[5]}"
+sums_name="${published[6]}"
+old_skill_zip="$(python3 -I tools/release_assets.py name skill-zip "${version}")" \
+  || fail "could not read the skill zip name of ${version} from the asset name module"
+[ -n "${old_skill_zip}" ] || fail "could not read the skill zip name of ${version} from the asset name module"
+plugin_latest="$(python3 -I tools/release_assets.py name plugin-latest)" \
+  || fail "could not read plugin-latest from the asset name module"
+[ -n "${plugin_latest}" ] || fail "could not read plugin-latest from the asset name module"
 # The build writes 7 outputs: the stable and version-named skill zips, the
-# version-named plugin zip, a .sha256 beside each, and SHA256SUMS.
-for output in cleanlanguage.zip "cleanlanguage-${dry_version}.zip" \
-  "cleanlanguage-plugin-${dry_version}.zip" cleanlanguage.zip.sha256 \
-  "cleanlanguage-${dry_version}.zip.sha256" "cleanlanguage-plugin-${dry_version}.zip.sha256" \
-  SHA256SUMS; do
+# version-named plugin zip, a .sha256 beside each, and the sums file.
+for output in "${stable_zip}" "${skill_zip}" \
+  "${plugin_zip}" "${stable_sum}" \
+  "${skill_sum}" "${plugin_sum}" \
+  "${sums_name}"; do
   [ -f "dist/${output}" ] \
     || fail "the build did not write dist/${output}"
 done
@@ -720,11 +756,11 @@ done
 #     and a hostile ZIPOPT must yield the identical archives and checksums, the
 #     skill zip and the plugin zip alike, so a third party who rebuilds the
 #     commit to verify the release gets our bytes.
-first_sum="$(cut -d' ' -f1 < dist/cleanlanguage.zip.sha256)"
-first_plugin_sum="$(cut -d' ' -f1 < "dist/cleanlanguage-plugin-${dry_version}.zip.sha256")"
+first_sum="$(cut -d' ' -f1 < "dist/${stable_sum}")"
+first_plugin_sum="$(cut -d' ' -f1 < "dist/${plugin_sum}")"
 ( umask 077; ZIPOPT="-0" ZIP="-1" tools/release-package.sh --tag "${dry_tag}" --release-date "${dry_date}" >/dev/null )
-second_sum="$(cut -d' ' -f1 < dist/cleanlanguage.zip.sha256)"
-second_plugin_sum="$(cut -d' ' -f1 < "dist/cleanlanguage-plugin-${dry_version}.zip.sha256")"
+second_sum="$(cut -d' ' -f1 < "dist/${stable_sum}")"
+second_plugin_sum="$(cut -d' ' -f1 < "dist/${plugin_sum}")"
 [ "${first_sum}" = "${second_sum}" ] \
   || fail "the build is not reproducible: ${first_sum} vs ${second_sum} under a different umask/ZIPOPT"
 [ "${first_plugin_sum}" = "${second_plugin_sum}" ] \
@@ -734,18 +770,28 @@ second_plugin_sum="$(cut -d' ' -f1 < "dist/cleanlanguage-plugin-${dry_version}.z
 # outputs from dist/. For the same reason the plugin zip is copied into the
 # worktree's site/downloads/ here, where the post-release pull request commits
 # the published one, and dist/SHA256SUMS is held by its sha256 for step 4.
-checksum="$(cut -d' ' -f1 < "dist/cleanlanguage-${dry_version}.zip.sha256")"
-plugin_checksum="$(cut -d' ' -f1 < "dist/cleanlanguage-plugin-${dry_version}.zip.sha256")"
-sums_digest="$(sha256sum < dist/SHA256SUMS)" || fail "could not hash dist/SHA256SUMS"
+checksum="$(cut -d' ' -f1 < "dist/${skill_sum}")"
+plugin_checksum="$(cut -d' ' -f1 < "dist/${plugin_sum}")"
+sums_digest="$(sha256sum < "dist/${sums_name}")" || fail "could not hash dist/${sums_name}"
 # A tree that already hosts a plugin zip (the published state after an earlier
 # release) holds the previous version's zip in site/downloads/. The release
 # pull request removes it in the same pull request as it commits the new one,
 # as the writer's refusal of any other plugin entry says, so the dry run
 # removes each previously hosted plugin zip here, as git rm would, before it
 # copies in the new one. An entry of that name that is not a regular file is
-# left in place, so the writer refuses it as it would in a real release.
+# left in place, so the writer refuses it as it would in a real release. The
+# glob comes from tools/release_assets.py and is refused unless its sha256
+# equals the digest pinned here; it is expanded unquoted, so it globs as a
+# written glob does, and the [ -f ] test skips the word itself when nothing
+# matches.
+plugin_glob_digest=422970002d0a817b6f1f9cdd705dfd3de4b87b30d256f2dde4a8a0e548b06f46
+readonly plugin_glob_digest
+plugin_glob="$(python3 -I tools/release_assets.py name plugin-glob)" || fail "could not read plugin-glob from tools/release_assets.py"
+readonly plugin_glob
+[ "$(printf '%s' "${plugin_glob}" | sha256sum)" = "${plugin_glob_digest}  -" ] \
+  || fail "plugin-glob drift against the pinned digest"
 previous_zips=()
-for previous in site/downloads/cleanlanguage-plugin-*.zip; do
+for previous in site/downloads/${plugin_glob}; do
   if [ -f "${previous}" ] && [ ! -L "${previous}" ]; then
     previous_zips+=("${previous}")
   fi
@@ -753,8 +799,8 @@ done
 for previous in "${previous_zips[@]}"; do
   rm -f -- "${previous}" || fail "could not remove the previously hosted ${previous}"
 done
-cp -- "dist/cleanlanguage-plugin-${dry_version}.zip" "site/downloads/cleanlanguage-plugin-${dry_version}.zip" \
-  || fail "could not copy dist/cleanlanguage-plugin-${dry_version}.zip into site/downloads/"
+cp -- "dist/${plugin_zip}" "site/downloads/${plugin_zip}" \
+  || fail "could not copy dist/${plugin_zip} into site/downloads/"
 
 # 1b. Prove the release-date check is live: the same commit, asked to release
 #     on the sentinel day its Released line does not name, must be refused for
@@ -767,10 +813,10 @@ case "${date_err}" in
   *"does not match the release date (${seed_date})"*) ;;
   *) fail "the packager refused the sentinel release date for another reason: ${date_err}" ;;
 esac
-for output in cleanlanguage.zip cleanlanguage.zip.sha256 \
-  "cleanlanguage-${dry_version}.zip" "cleanlanguage-${dry_version}.zip.sha256" \
-  "cleanlanguage-plugin-${dry_version}.zip" "cleanlanguage-plugin-${dry_version}.zip.sha256" \
-  SHA256SUMS; do
+for output in "${stable_zip}" "${stable_sum}" \
+  "${skill_zip}" "${skill_sum}" \
+  "${plugin_zip}" "${plugin_sum}" \
+  "${sums_name}"; do
   [ ! -e "dist/${output}" ] \
     || fail "the refused build left dist/${output} in place"
 done
@@ -833,27 +879,27 @@ assert_lacks() {
     *) fail "could not search ${file} for a text that must be absent from it (grep exit ${rc})" ;;
   esac
 }
-assert_contains site/_redirects "releases/download/${dry_tag}/cleanlanguage-${dry_version}.zip"
-assert_contains site/install/index.html "cleanlanguage-${dry_version}.zip"
-assert_contains site/verify/index.html "cleanlanguage-${dry_version}.zip.sha256"
+assert_contains site/_redirects "releases/download/${dry_tag}/${skill_zip}"
+assert_contains site/install/index.html "${skill_zip}"
+assert_contains site/verify/index.html "${skill_sum}"
 assert_contains site/verify/index.html "${checksum}"
 assert_contains site/verify/index.html "published checksum for version ${dry_version} is"
 # No page may still name the release it replaced, in a URL or written out bare
 # (the install page's example download name, the verify page's hash commands).
 for page in site/install/index.html site/verify/index.html; do
-  assert_lacks "${page}" "${page} still names cleanlanguage-${version}.zip after the rewrite" \
-    -F "cleanlanguage-${version}.zip"
+  assert_lacks "${page}" "${page} still names ${old_skill_zip} after the rewrite" \
+    -F "${old_skill_zip}"
 done
 # The generated pages name the new version everywhere: the download block, the
 # version labels, the checksum, the hash commands, and the install page's example
 # filename (the version text the old writer left behind), and no old version.
 assert_contains site-src/release.json "\"version\": \"${dry_version}\""
 assert_contains site-src/release.json "\"checksum\": \"${checksum}\""
-assert_contains site/install/index.html "releases/download/${dry_tag}/cleanlanguage-${dry_version}.zip"
+assert_contains site/install/index.html "releases/download/${dry_tag}/${skill_zip}"
 assert_contains site/install/index.html "zip, version ${dry_version}"
-assert_contains site/install/index.html "for example <code>cleanlanguage-${dry_version}.zip</code>"
+assert_contains site/install/index.html "for example <code>${skill_zip}</code>"
 assert_contains site/verify/index.html "<code class=\"sum\" id=\"published-checksum\">${checksum}</code>"
-assert_contains site/verify/index.html "sha256sum cleanlanguage-${dry_version}.zip"
+assert_contains site/verify/index.html "sha256sum ${skill_zip}"
 for page in site/install/index.html site/verify/index.html; do
   assert_lacks "${page}" "${page} still names version ${version} after the flip" "version ${version}\b"
 done
@@ -875,10 +921,10 @@ assert_contains site/_redirects "^/apple-touch-icon.png /assets/baseline/logos/c
 # The hosted plugin side: the plugin latest line, and site/downloads/SHA256SUMS
 # byte for byte the dist/SHA256SUMS of the build, compared by the sha256 held
 # before 1b.
-grep -qxF "/downloads/cleanlanguage-plugin-latest.zip /downloads/cleanlanguage-plugin-${dry_version}.zip 302" site/_redirects \
+grep -qxF "/downloads/${plugin_latest} /downloads/${plugin_zip} 302" site/_redirects \
   || fail "expected site/_redirects to hold the plugin latest line for ${dry_version}"
-[ "$(sha256sum < site/downloads/SHA256SUMS)" = "${sums_digest}" ] \
-  || fail "site/downloads/SHA256SUMS is not byte-equal to the dist/SHA256SUMS of the build"
+[ "$(sha256sum < "site/downloads/${sums_name}")" = "${sums_digest}" ] \
+  || fail "site/downloads/${sums_name} is not byte-equal to the dist/${sums_name} of the build"
 # Each plugin zip the tree hosted before the flip is gone, and no header rule,
 # redirect or static entry names it any more. The search is grep with the
 # exit handling of assert_lacks, written out here rather than as a call of

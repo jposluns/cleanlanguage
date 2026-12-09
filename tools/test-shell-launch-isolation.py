@@ -324,6 +324,21 @@ EXCEPTIONS = (
      ),
      (),
      'an error message that names the extractor; the line runs no Python'),
+    ('tools/release-dry-run.sh',
+     literal(
+         '[ "${#published[@]}" -eq 7 ] || fail "expected exactly 7 published names from tools/release_assets.py"',
+         'plugin_glob="$(python3 -I tools/release_assets.py name plugin-glob)" || fail "could not read plugin-glob from tools/release_assets.py"',
+     ),
+     (),
+     'a refusal message that names the release asset module (TODO 398); the only launch on the line is the python3 -I '
+     'one'),
+    ('tools/release-package.sh',
+     literal(
+         'assets_output_ere="$(python3 -I tools/release_assets.py output-ere)" || fail "could not read output-ere from tools/release_assets.py"',
+     ),
+     (),
+     'a refusal message that names the release asset module (TODO 398); the only launch on the line is the python3 -I '
+     'one'),
     ('tools/release-package.sh',
      literal(
          'fail "tools/skill-release-date.py is unavailable or broken (probe exit ${probe_rc}), so the Released line could not be checked"',
@@ -408,7 +423,7 @@ EXCEPTIONS = (
      '-c and the quote, and the program loads and runs the file in its isolated interpreter'),
     ('tools/test-portable-text-release-date.sh',
      literal(
-         'for t in check-portable-text-sync.sh build-portable-text.py skill-version.py skill-release-date.py skill-release-date-client.py       portable-text-skill-source.sha256 build-site.py check-install-page.py sitemap-config.json release-notes-text.py; do',
+         'for t in check-portable-text-sync.sh build-portable-text.py skill-version.py skill-release-date.py skill-release-date-client.py       portable-text-skill-source.sha256 build-site.py check-install-page.py sitemap-config.json release-notes-text.py release_assets.py; do',
          'expect_fail_line "an undated version with a 4301-digit part relays the extractor reason"   "tools/skill-release-date.py rejected the version ${long_version} as malformed: skill-release-date: a part of the version has more than 4300 digits: \'${long_version}\'"',
          'rm -f "${work}/tools/skill-release-date.py"',
          'expect_fail "a missing extractor is reported as unavailable" "tools/skill-release-date.py is unavailable or broken"',

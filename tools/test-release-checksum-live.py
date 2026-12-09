@@ -1020,6 +1020,7 @@ class ConditionalPassTest(unittest.TestCase):
         readers of this test. A stop while loading fails the test, since the
         gate must load and reach main whatever the extractor holds."""
         shutil.copy2(MODULE_PATH, tools / MODULE_PATH.name)
+        shutil.copy2(MODULE_PATH.parent / "release_assets.py", tools / "release_assets.py")
         if body is not None:
             (tools / "skill-release-date.py").write_text(body, encoding="utf-8")
         fresh_spec = importlib.util.spec_from_file_location(
@@ -5205,6 +5206,7 @@ class ModuleLoadTest(unittest.TestCase):
             (tools / "build-site.py").write_text(
                 (MODULE_PATH.parent / "build-site.py").read_text(encoding="utf-8") + STAND_IN_RENDER, encoding="utf-8")
             shutil.copyfile(MODULE_PATH.parent / "check-install-page.py", tools / "check-install-page.py")
+            shutil.copyfile(MODULE_PATH.parent / "release_assets.py", tools / "release_assets.py")
             (root / "fixture-render.html").write_bytes(page.read_bytes())
             source = root / "site-src" / "pages" / "verify.html"
             source.parent.mkdir(parents=True)
@@ -5986,6 +5988,7 @@ class WholePageTest(unittest.TestCase):
         unhost(self.root)
         (self.root / "tools").mkdir(exist_ok=True)
         shutil.copyfile(MODULE_PATH.parent / "build-site.py", self.root / "tools" / "build-site.py")
+        shutil.copyfile(MODULE_PATH.parent / "release_assets.py", self.root / "tools" / "release_assets.py")
         self.page = self.root / "site/verify/index.html"
         generator_spec = importlib.util.spec_from_file_location("build_site_for_live", self.root / "tools/build-site.py")
         self.generator = importlib.util.module_from_spec(generator_spec)
@@ -6263,6 +6266,7 @@ class GeneratorLoadTest(unittest.TestCase):
                 with self.subTest(f"{defined}: tools/build-site.py {name}"), tempfile.TemporaryDirectory() as tmp:
                     path = Path(tmp) / "build-site.py"
                     shutil.copyfile(self.GENERATOR, path)
+                    shutil.copyfile(self.GENERATOR.parent / "release_assets.py", Path(tmp) / "release_assets.py")
                     fault(path)
                     with mock.patch.object(gate, "GENERATOR", path), self.assertRaises(LookupError) as raised:
                         render(CURRENT, ZIP_SUM)
@@ -6285,6 +6289,7 @@ class GeneratorLoadTest(unittest.TestCase):
                 with self.subTest(f"{render.__name__}: {shown} at import"), tempfile.TemporaryDirectory() as tmp:
                     path = Path(tmp) / "build-site.py"
                     path.write_bytes(self.GENERATOR.read_bytes() + f"\n{statement}\n".encode("ascii"))
+                    shutil.copyfile(self.GENERATOR.parent / "release_assets.py", Path(tmp) / "release_assets.py")
                     with mock.patch.object(gate, "GENERATOR", path), self.assertRaises(LookupError) as raised:
                         render(CURRENT, ZIP_SUM)
                     self.assertTrue(str(raised.exception).startswith("tools/build-site.py could not render"),
@@ -6324,7 +6329,8 @@ class WorkflowPathsTest(unittest.TestCase):
     # whose shared functions these tests compare with the gate's, and the generator the gate renders the page with.
     OWN_FILES = ("site/verify/index.html", "tools/check-release-checksum-live.py",
                  "tools/test-release-checksum-live.py", ".github/workflows/release-checksum-live.yml",
-                 "tools/skill-release-date.py", "tools/check-release-links.py", "tools/build-site.py")
+                 "tools/skill-release-date.py", "tools/check-release-links.py", "tools/build-site.py",
+                 "tools/release_assets.py")
 
     @classmethod
     def expected(cls) -> set[str]:

@@ -597,7 +597,7 @@ import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-TOOLS = ("release-package.sh", "skill-release-date.py", "skill-release-date-client.py")
+TOOLS = ("release-package.sh", "skill-release-date.py", "skill-release-date-client.py", "release_assets.py")
 REFERENCE_COMMIT = "8d6de113182691d313c7cb6bdfb01df7423d280c"
 # The 2 edits that adapt the packager of REFERENCE_COMMIT to the licence
 # copies, each as (text, replacement); each text must occur exactly once in
@@ -1842,7 +1842,7 @@ class DistTests(unittest.TestCase):
         LF, or that holds a NUL byte after a name (a command substitution
         drops NUL bytes) is refused by the SHA256SUMS grammar check and leaves
         no output in dist/."""
-        joined = '  done <<< "${sums_order}" > SHA256SUMS\n'
+        joined = '  done <<< "${sums_order}" > "${sums_file}"\n'
         for label, change in (("no final LF", "  truncate -s -1 SHA256SUMS\n"),
                               ("CR LF", "  sed -i 's/$/\\r/' SHA256SUMS\n"),
                               ("a 3rd line", "  printf '%s\\n' extra >> SHA256SUMS\n"),
@@ -1859,7 +1859,7 @@ class DistTests(unittest.TestCase):
         versioned zips, whose 1st digest has a character that is not
         lower-case hexadecimal in its 1st place, is refused by the digest
         grammar of the SHA256SUMS check and leaves no output in dist/."""
-        joined = '  done <<< "${sums_order}" > SHA256SUMS\n'
+        joined = '  done <<< "${sums_order}" > "${sums_file}"\n'
         for label, change in (("an upper-case G", "  sed -i '1s/^./G/' SHA256SUMS\n"),
                               ("an upper-case hexadecimal A", "  sed -i '1s/^./A/' SHA256SUMS\n")):
             with self.subTest(label):
@@ -2943,6 +2943,134 @@ class DistTests(unittest.TestCase):
         self.assertLess(elapsed, bound, "the timeout was raised after %.1f seconds" % elapsed)
         time.sleep(max(0.0, 4 - elapsed))
         self.assertFalse(late.exists(), "a child in the build's process group outlived the timeout")
+
+
+class OutputEreTests(unittest.TestCase):
+    """The output-ere read of tools/release-package.sh: the packager reads
+    its output-name pattern from tools/release_assets.py and refuses,
+    before its exit trap exists, a module that is missing or whose pattern
+    differs from the pinned digest; remove_outputs refuses on its own an
+    unset or drifted pattern. Each case runs the packager in a tree of its
+    own holding only tools/, and plants in dist/ a file of no output name
+    and a file of an output name; both must survive."""
+    READ_LINE = "release-package: could not read output-ere from tools/release_assets.py"
+    DRIFT_LINE = "release-package: output-ere drift against the pinned digest"
+    REMOVE_DRIFT_LINE = "release-package: remove_outputs: output-ere drift; removing nothing"
+    REMOVE_UNSET_LINE = "release-package: remove_outputs: assets_output_ere is unset; removing nothing"
+    REMOVE_PREFIX = "release-package: remove_outputs:"
+    DIGEST_CHECK = ('if [ "${assets_output_ere_digest%% *}" != "${assets_output_ere_sha256}" ]; then\n'
+                    '  fail "output-ere drift against the pinned digest"\nfi\n')
+    ASSIGNMENT = ('assets_output_ere="$(python3 -I tools/release_assets.py output-ere)" || fail "could not read '
+                  'output-ere from tools/release_assets.py"\nreadonly assets_output_ere\n'
+                  'assets_output_ere_digest="$(printf \'%s\' "${assets_output_ere}" | sha256sum)"\n')
+    PLANTED = {"keep.txt": b"not an output\n", "cleanlanguage.zip": b"an output name, planted\n"}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix=TEMP_PREFIX)
+        self.addCleanup(self.tmp.cleanup)
+        self.tree = Path(self.tmp.name) / "tree"
+        (self.tree / "tools").mkdir(parents=True)
+        (self.tree / "dist").mkdir()
+        for name, data in self.PLANTED.items():
+            (self.tree / "dist" / name).write_bytes(data)
+        self.packager = self.tree / "tools" / "release-package.sh"
+        shutil.copyfile(REPO / "tools" / "release-package.sh", self.packager)
+        shutil.copyfile(REPO / "tools" / "release_assets.py", self.tree / "tools" / "release_assets.py")
+
+    def fault_module(self, printed: str):
+        """Replace the tree's module with 1 whose output-ere prints printed
+        and exits 0."""
+        (self.tree / "tools" / "release_assets.py").write_text(
+            "import sys\nif sys.argv[1:] == ['output-ere']:\n    sys.stdout.write(%r)\n" % printed,
+            encoding="utf-8")
+
+    def patch_packager(self, edits: tuple):
+        """Apply edits, pairs of a text the packager holds exactly once and its
+        replacement."""
+        text = self.packager.read_text(encoding="utf-8")
+        for old, new in edits:
+            self.assertEqual(text.count(old), 1, "the packager does not hold exactly 1 %r" % old)
+            text = text.replace(old, new)
+        self.packager.write_text(text, encoding="utf-8")
+
+    def run_tree_packager(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_CONFIG") and k not in SHELL_VARIABLES}
+        env["TMPDIR"] = self.tmp.name
+        proc = subprocess.run(["bash", str(self.packager)], cwd=str(self.tree), env=env, stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=BUILD_TIMEOUT, start_new_session=True)
+        return proc.returncode, proc.stderr
+
+    def assert_planted_survive(self):
+        self.assertEqual(sorted(os.listdir(self.tree / "dist")), sorted(self.PLANTED))
+        for name, data in self.PLANTED.items():
+            path = self.tree / "dist" / name
+            self.assertTrue(path.is_file() and not path.is_symlink(), "the packager removed %s" % name)
+            self.assertEqual(path.read_bytes(), data, "the packager changed %s" % name)
+
+    def assert_refused_before_trap(self, line: str):
+        code, stderr = self.run_tree_packager()
+        self.assertEqual(code, 1, stderr)
+        self.assertEqual(stderr.splitlines()[-1:], [line], stderr)
+        self.assertNotIn(self.REMOVE_PREFIX, stderr, "remove_outputs ran, so the exit trap was installed")
+        self.assert_planted_survive()
+        return stderr
+
+    def test_pinned_digest_matches_output_ere(self):
+        """The digest pinned in the packager is the sha256 of the pattern
+        that output-ere of the real module prints."""
+        text = (REPO / "tools" / "release-package.sh").read_text(encoding="utf-8")
+        pinned = re.findall(r'^assets_output_ere_sha256="([0-9a-f]{64})"$', text, re.M)
+        self.assertEqual(len(pinned), 1, "the packager does not pin exactly 1 output-ere digest")
+        proc = subprocess.run(["python3", "-I", "tools/release_assets.py", "output-ere"], cwd=str(REPO),
+                              capture_output=True, text=True, timeout=BUILD_TIMEOUT)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        value = proc.stdout[:-1] if proc.stdout.endswith("\n") else proc.stdout
+        self.assertEqual(hashlib.sha256(value.encode("utf-8")).hexdigest(), pinned[0])
+
+    def test_missing_module_refused(self):
+        """T1: with tools/release_assets.py absent, the packager exits 1 with
+        the could-not-read line last on stderr, after the interpreter's own
+        line naming the missing file, and removes nothing."""
+        (self.tree / "tools" / "release_assets.py").unlink()
+        stderr = self.assert_refused_before_trap(self.READ_LINE)
+        earlier = stderr.splitlines()[:-1]
+        self.assertTrue(any("can't open file" in line and "release_assets.py" in line for line in earlier), stderr)
+
+    def test_drifted_module_refused(self):
+        """T2: a module whose output-ere prints nothing, or the too-broad
+        ^(.*)$, each exiting 0, is refused by the drift line and the packager
+        removes nothing."""
+        for printed in ("", "^(.*)$"):
+            with self.subTest(printed=printed):
+                self.setUp()
+                self.fault_module(printed)
+                self.assert_refused_before_trap(self.DRIFT_LINE)
+
+    def test_remove_outputs_refuses_drift(self):
+        """T3, first copy: with the top-level digest check deleted, a drifted
+        pattern reaches remove_outputs at the first removal, which prints only
+        its drift line and removes nothing."""
+        self.fault_module("^(.*)$")
+        self.patch_packager(((self.DIGEST_CHECK, ""),))
+        code, stderr = self.run_tree_packager()
+        self.assertEqual(code, 1, stderr)
+        lines = [line for line in stderr.splitlines() if line.startswith(self.REMOVE_PREFIX)]
+        self.assertTrue(lines, stderr)
+        self.assertEqual(set(lines), {self.REMOVE_DRIFT_LINE}, stderr)
+        self.assert_planted_survive()
+
+    def test_remove_outputs_refuses_unset(self):
+        """T3, second copy: with the assignment and the digest check deleted,
+        remove_outputs prints only its unset line, no unbound variable error
+        appears, and nothing is removed."""
+        self.patch_packager(((self.ASSIGNMENT, ""), (self.DIGEST_CHECK, "")))
+        code, stderr = self.run_tree_packager()
+        self.assertEqual(code, 1, stderr)
+        lines = [line for line in stderr.splitlines() if line.startswith(self.REMOVE_PREFIX)]
+        self.assertTrue(lines, stderr)
+        self.assertEqual(set(lines), {self.REMOVE_UNSET_LINE}, stderr)
+        self.assertNotIn("unbound variable", stderr)
+        self.assert_planted_survive()
 
 
 class TraceReaderTests(unittest.TestCase):
@@ -4736,6 +4864,12 @@ class TraceReaderTests(unittest.TestCase):
                       "builtin_stand_in", "kill_not_knowing", "recording_trap", "shopt_not_knowing", "assert_traps",
                       "test_unknown_signal_names_skipped", "test_unknown_shell_options_skipped", "end_left_group",
                       "test_build_past_its_limit_ends_within_bound"),
+        "OutputEreTests": ("READ_LINE", "DRIFT_LINE", "REMOVE_DRIFT_LINE", "REMOVE_UNSET_LINE", "REMOVE_PREFIX",
+                           "DIGEST_CHECK", "ASSIGNMENT", "PLANTED", "setUp", "fault_module", "patch_packager",
+                           "run_tree_packager", "assert_planted_survive", "assert_refused_before_trap",
+                           "test_pinned_digest_matches_output_ere", "test_missing_module_refused",
+                           "test_drifted_module_refused", "test_remove_outputs_refuses_drift",
+                           "test_remove_outputs_refuses_unset"),
         "TraceReaderTests": ("CLONE", "FORK", "SHARED", "MAKERS", "made", "written", "chained", "CUTTERS", "OWNERS",
                              "FIRST_KINDS", "orders", "first_call", "allowance_trace", "hexed", "SIGNATURES", "FLAGS",
                              "PATH_ORDINALS", "PROCESS_KINDS", "UNUSABLE_DESCRIPTORS", "PIN_RESULTS", "removing_paths",

@@ -547,6 +547,7 @@ def run_packager(version_block: str | None, plugin_version: str, locale: str | N
             os.chmod(wt / "tools" / "release-package.sh", 0o755)
             shutil.copyfile(RELEASE_DATE_TOOL, wt / "tools" / "skill-release-date.py")
             shutil.copyfile(CLIENT, wt / "tools" / "skill-release-date-client.py")
+            shutil.copyfile(PACKAGER.parent / "release_assets.py", wt / "tools" / "release_assets.py")
             for name, body in (("skill-release-date.py", extractor), ("skill-release-date-client.py", client)):
                 if body == "missing":
                     (wt / "tools" / name).unlink()
@@ -1865,6 +1866,7 @@ class ZipLayoutTest(unittest.TestCase):
                 os.chmod(wt / "tools" / "release-package.sh", 0o755)
                 shutil.copyfile(RELEASE_DATE_TOOL, wt / "tools" / "skill-release-date.py")
                 shutil.copyfile(CLIENT, wt / "tools" / "skill-release-date-client.py")
+                shutil.copyfile(PACKAGER.parent / "release_assets.py", wt / "tools" / "release_assets.py")
                 code, _stdout, stderr = run_bounded(["bash", str(wt / "tools" / "release-package.sh")],
                                                     "release-package.sh")
                 self.assertEqual(code, 0, stderr)

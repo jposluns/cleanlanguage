@@ -2,7 +2,8 @@ name: Release dry run
 
 # Proves the local, side-effect-free part of the release path without publishing: packaging, the site
 # rewrite, the date stamps, and the gates the post-release site pull request
-# must pass. The Python version check and 7 test suites run in the checkout,
+# must pass. The Python version check, 8 test suites and the release asset
+# name lint run in the checkout,
 # and the version-consumer tests among them also build in temporary worktrees
 # made from the checkout, while the ref comparison tests build throwaway
 # repositories in a temporary folder. The last step, tools/release-dry-run.sh, does the
@@ -92,6 +93,14 @@ jobs:
       - name: Dry-run ref comparison contract
         shell: bash
         run: python3 -I tools/test-release-dry-run-refs.py
+
+      - name: Release asset names contract
+        shell: bash
+        run: python3 -I tools/test-release-asset-names.py
+
+      - name: Release asset name lint
+        shell: bash
+        run: python3 -I tools/check-release-asset-names.py --root .
 
       - name: Run the release dry run
         shell: bash

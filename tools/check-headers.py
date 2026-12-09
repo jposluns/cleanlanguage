@@ -140,11 +140,55 @@ import os
 import re
 import stat
 import sys
+import types
 import unicodedata
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 HEADERS = REPO_ROOT / "site" / "_headers"
+
+
+def _load_sibling(name: str, needs: tuple[str, ...]):
+    """Load tools/<name>.py by its explicit path, leaving sys.path unchanged.
+
+    The source is always read, compiled and run as a fresh module, so no cached
+    bytecode stands in for it. The module is in sys.modules under name while it
+    runs, and is removed from it when the load fails. A source that is not a
+    regular file, or that cannot be read, compiled or run, or that lacks any
+    name in needs, means that the check could not run (exit 3).
+    """
+    path = Path(__file__).resolve().parent / f"{name}.py"
+
+    def fail(message: str):
+        sys.modules.pop(name, None)
+        print(f"check-headers: tools/{path.name} {message}", file=sys.stderr)
+        raise SystemExit(3)
+
+    try:
+        info = os.lstat(path)
+    except OSError as error:
+        fail(f"could not be read: {error}")
+    if not stat.S_ISREG(info.st_mode):
+        fail("is not a regular file")
+    try:
+        source = path.read_bytes()
+    except OSError as error:
+        fail(f"could not be read: {error}")
+    module = types.ModuleType(name)
+    module.__file__ = str(path)
+    sys.modules[name] = module
+    try:
+        exec(compile(source, str(path), "exec", dont_inherit=True), module.__dict__)
+    except (Exception, SystemExit) as error:
+        fail(f"could not be loaded: {error!r}")
+    for attribute in needs:
+        if not hasattr(module, attribute):
+            fail(f"defines no {attribute}")
+    return module
+
+
+# The release asset names, from their one definition (TODO 398), loaded by explicit path, never through sys.path.
+release_assets = _load_sibling("release_assets", ("PLUGIN_STEM", "SUMS_NAME", "VERSION", "zip_regex"))
 
 ALL_PATHS = "/*"
 
@@ -181,14 +225,16 @@ DRAFT_RULE = [
 # Cache-Control lines of site/_headers: a year and immutable for the version-named plugin zip, 5 minutes for SHA256SUMS.
 LONG_CACHE = "public, max-age=31536000, immutable"
 SHORT_CACHE = "public, max-age=300"
-PLUGIN_ZIP = re.compile(r"cleanlanguage-plugin-[0-9]+\.[0-9]+\.[0-9]+\.zip")
-OWNED_PATTERN = re.compile(r"/downloads/(?:SHA256SUMS|cleanlanguage-plugin.*)")
+PLUGIN_ZIP = re.compile(release_assets.zip_regex(release_assets.PLUGIN_STEM, release_assets.VERSION.pattern))
+OWNED_PATTERN = re.compile(
+    "/downloads/(?:" + re.escape(release_assets.SUMS_NAME) + "|" + re.escape(release_assets.PLUGIN_STEM) + ".*)"
+)
 
 
 def owned_rule(name: str) -> list[tuple[str, str, str]]:
     """Check 7: (kind, header name in lower case, value) of each line of the rule for the hosted file name, in
     order."""
-    if name == "SHA256SUMS":
+    if name == release_assets.SUMS_NAME:
         return [("set", "content-type", "text/plain; charset=utf-8"), ("set", "x-robots-tag", "noindex"),
                 ("set", "cache-control", SHORT_CACHE)]
     return [("set", "content-type", "application/zip"),
@@ -368,7 +414,7 @@ def hosted_files() -> set[str]:
         die(f"site/downloads could not be listed: {error}")
     hosted = set()
     for entry in entries:
-        if entry.name == "SHA256SUMS" or PLUGIN_ZIP.fullmatch(entry.name):
+        if entry.name == release_assets.SUMS_NAME or PLUGIN_ZIP.fullmatch(entry.name):
             try:
                 mode = os.lstat(entry.path).st_mode
             except OSError as error:

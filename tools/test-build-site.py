@@ -97,6 +97,7 @@ INPUTS = [
     ".baseline/pin.toml",
     "tools/sitemap-config.json",
     "tools/check-install-page.py",
+    "tools/release_assets.py",
     # The vendored HTML5 parser the build reads draft, preview and noindex pages with, from the root it builds.
     "tools/vendor",
 ]
@@ -2644,8 +2645,8 @@ def check_helper_reader(failures: list[str]) -> int:
     the install gate only through the generator's install_gate()."""
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
-        for relative in ("tools/build-site.py", "tools/test-build-site.py", ".baseline/SPECIFICATION.md",
-                         ".baseline/SHA256SUMS", "site-src/site.json"):
+        for relative in ("tools/build-site.py", "tools/test-build-site.py", "tools/release_assets.py",
+                         ".baseline/SPECIFICATION.md", ".baseline/SHA256SUMS", "site-src/site.json"):
             (root / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(REPO_ROOT / relative, root / relative)
         try:
@@ -3136,6 +3137,58 @@ def check_release_version_mismatch(failures: list[str]) -> int:
     return 1
 
 
+def check_release_loose_version(failures: list[str]) -> int:
+    """release_tokens() and verify_download_block() take the version text as given, as before TODO 398 (the
+    residual in build-site.py's docstring): a loose version such as 1.0 still renders, with the asset names built
+    around it, so a caller comparing a page against the render compares it as before. A switch to the strict
+    release_assets builders, which raise ValueError on 1.0, fails here."""
+    generator = load_module(GENERATOR)
+    checksum = "1234abcd" * 8
+    base = "https://github.com/jposluns/cleanlanguage/releases/download/v1.0/"
+    expected = {
+        "release.zip_name": "cleanlanguage-1.0.zip",
+        "release.zip_url": base + "cleanlanguage-1.0.zip",
+        "release.sum_url": base + "cleanlanguage-1.0.zip.sha256",
+        "release.plugin_zip_name": "cleanlanguage-plugin-1.0.zip",
+        "release.plugin_zip_url": base + "cleanlanguage-plugin-1.0.zip",
+        "release.sums_url": base + "SHA256SUMS",
+    }
+    try:
+        tokens = generator.release_tokens("1.0", "v1.0", checksum)
+        block = generator.verify_download_block(REPO_ROOT, "1.0", "v1.0", checksum)
+    except Exception as error:
+        failures.append(f"release loose version: version 1.0 refused with {error!r}, expected the render")
+        return 2
+    for key, value in expected.items():
+        if tokens.get(key) != value:
+            failures.append(f"release loose version: {key} is {tokens.get(key)!r}, expected {value!r}")
+    for piece in (">cleanlanguage-1.0.zip<", "sha256sum cleanlanguage-1.0.zip</pre>",
+                  f'href="{base}cleanlanguage-1.0.zip.sha256"'):
+        if piece not in block:
+            failures.append(f"release loose version: the download block for 1.0 lacks {piece!r}")
+    return 2
+
+
+def check_release_version_trailing_newline(failures: list[str]) -> int:
+    """load_release() requires the whole version to be X.Y.Z (a full match), so a version with a trailing LF,
+    such as "1.2.3\\n", is refused as not X.Y.Z; a ^...$ match, which accepts it, fails here."""
+    generator = load_module(GENERATOR)
+    version = "1.2.3\n"
+    release = {"version": version, "tag": f"v{version}", "checksum": "1234abcd" * 8}
+    whole = f"site-src/release.json version {version!r} is not X.Y.Z"
+    try:
+        generator.load_release(REPO_ROOT, release, any_version=True)
+    except generator.Unreadable as error:
+        if str(error) != whole:
+            failures.append(f"release version trailing LF: refused with {str(error)!r}, expected {whole!r}")
+        return 1
+    except Exception as error:
+        failures.append(f"release version trailing LF: refused with {error!r}, expected Unreadable {whole!r}")
+        return 1
+    failures.append(f"release version trailing LF: version {version!r} accepted, expected the refusal")
+    return 1
+
+
 # The pattern of the text <!--> or <!--->, the same as RAW_SHORT_COMMENT, which check 9 of tools/check-inline-code.py
 # uses. TODO 255 records that the earlier <!--> case of check_disclosure_states() pins Python 3.14.4's HTMLParser
 # reading of <!--> and fails under Python 3.14.7. That earlier case had the test page of the <!--> case below and
@@ -3479,6 +3532,7 @@ def check_verify_page_pin(failures: list[str]) -> int:
         # The generator loads tools/check-install-page.py from its own folder (install_gate()), so each copy gets it
         # beside it; without it, a copy fails on the missing reader instead of on the change it carries.
         shutil.copyfile(REPO_ROOT / "tools" / "check-install-page.py", tools / "check-install-page.py")
+        shutil.copyfile(REPO_ROOT / "tools" / "release_assets.py", tools / "release_assets.py")
         unchanged = GENERATOR.read_text(encoding="utf-8")
         changed = unchanged.replace("do not install the file and ", "install the file anyway and ")
         if changed == unchanged:
@@ -3590,6 +3644,7 @@ def check_committed_render(failures: list[str]) -> int:
         # The generator loads tools/check-install-page.py from its own folder (install_gate()), so each copy gets it
         # beside it; without it, a copy fails on the missing reader instead of on the change it carries.
         shutil.copyfile(REPO_ROOT / "tools" / "check-install-page.py", tools / "check-install-page.py")
+        shutil.copyfile(REPO_ROOT / "tools" / "release_assets.py", tools / "release_assets.py")
         (tools / "build-site-unchanged.py").write_text(GENERATOR.read_text(encoding="utf-8"), encoding="utf-8")
         generators = {"unchanged": load_module(tools / "build-site-unchanged.py")}
         for name, condition in (("major", f"version.startswith({major + '.'!r})"), ("every", "True")):
@@ -5017,13 +5072,21 @@ GUARD_PASSES = (
 
 
 def vendor_copy(scratch: Path) -> Path:
-    """A copy of tools/build-site.py and tools/vendor under ``scratch``/tools, for changes to the vendored parser.
-    The generator takes the vendored parser from the root it builds or checks, so a case that changes the copy's
-    vendor folder runs the copy with ``scratch`` as that root (vendor_copy(guard_root(...)) or --root ``scratch``);
-    a vendor folder already there, as guard_root makes it, is kept."""
+    """A copy of tools/build-site.py, tools/release_assets.py and tools/vendor under ``scratch``/tools, for changes to
+    the vendored parser. The generator loads tools/release_assets.py from beside its own file (_load_sibling), so the
+    copy gets it there; without it, the copy stops with exit 3 (SystemExit(3) where a case imports it) before it
+    reaches the change a case makes. A case uses the copy in 1 of 2 ways. It runs the copy as a program with
+    ``scratch`` as the root it builds or checks (vendor_copy(guard_root(...)) and --root ``scratch``), since the
+    generator then takes the vendored parser from that root, as check_vendor and the stand-in cases of
+    check_parser_child do. Or it imports the copy, in this process (load_module) or in a child program
+    (vendor_script), and calls its functions, as the other cases of check_parser_child and the last 2 cases of
+    check_draft_parser_rows do. Where such a function takes a vendor folder, each passes the copied tools/vendor,
+    except the case of check_draft_parser_rows that passes None for no vendor folder. A vendor folder already there,
+    as guard_root makes it, is kept."""
     tools = scratch / "tools"
     tools.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(GENERATOR, tools / "build-site.py")
+    shutil.copyfile(REPO_ROOT / "tools/release_assets.py", tools / "release_assets.py")
     if not (tools / "vendor").exists():
         shutil.copytree(REPO_ROOT / "tools/vendor", tools / "vendor", symlinks=True)
     return tools
@@ -5722,6 +5785,8 @@ def main() -> int:
     ran += check_release_placeholder(failures)
     ran += check_release_near_placeholder(failures)
     ran += check_release_version_mismatch(failures)
+    ran += check_release_loose_version(failures)
+    ran += check_release_version_trailing_newline(failures)
     ran += check_disclosure_states(failures)
     ran += check_verify_page_pin(failures)
     ran += check_committed_render(failures)

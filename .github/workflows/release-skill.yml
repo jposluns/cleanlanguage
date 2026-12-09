@@ -284,6 +284,50 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # The 7 published asset names, in the workflow's order, come from
+          # the one shared definition, the release_assets module; the step
+          # refuses unless the module exits 0 and gives exactly 7 lines (a
+          # command substitution keeps its exit status, which a process
+          # substitution would drop). Every name below is read from this
+          # array, never spelled here. A command substitution also strips
+          # trailing LFs, so the read ends with a dot that keeps them: text
+          # that does not end with LF and the dot, or that holds a blank line
+          # (a trailing blank eighth line included), is emptied, which the
+          # 7-name count refuses. A command substitution also drops NUL
+          # bytes, so tr turns each into a slash first, under pipefail
+          # keeping the module's exit status, and text holding a slash,
+          # which no name holds, is emptied too.
+          # Departures from plan step 6, kept: the refusal messages name "the
+          # release asset name module", not the module path, which the
+          # workflow launch isolation test refuses in a message; and
+          # a failed read has its own refusal line before the count refusal.
+          if ! published_text="$(python3 -I tools/release_assets.py published "${VERSION}" | tr '\000' '/' && printf '.')"; then
+            echo "release-skill: could not read the published names from the release asset name module" >&2
+            exit 1
+          fi
+          case "${published_text}" in
+            */* | $'\n'* | *$'\n\n'*) published_text="" ;;
+            *$'\n.') published_text="${published_text%$'\n.'}" ;;
+            *) published_text="" ;;
+          esac
+          mapfile -t published_names <<< "${published_text}"
+          if [ "${#published_names[@]}" -ne 7 ]; then
+            echo "release-skill: expected exactly 7 published names from the release asset name module" >&2
+            exit 1
+          fi
+          stable_zip="${published_names[0]}"
+          stable_sum="${published_names[1]}"
+          skill_zip="${published_names[2]}"
+          skill_sum="${published_names[3]}"
+          plugin_zip="${published_names[4]}"
+          plugin_sum="${published_names[5]}"
+          sums_name="${published_names[6]}"
+          asset_patterns=()
+          create_assets=()
+          for asset in "${published_names[@]}"; do
+            asset_patterns+=(--pattern "${asset}")
+            create_assets+=("dist/${asset}")
+          done
           # Item 26 helpers. The publication-window check is used only for a
           # dated release (RELEASE_DATED=1): check_publish_window refuses to
           # start publishing unless the UTC clock, read at the call, is still
@@ -463,7 +507,7 @@ jobs:
               # grep -q exits on its first match, so a here-string (not a printf
               # pipe) avoids a SIGPIPE that set -o pipefail would turn into a
               # present asset reported as missing on a long asset list.
-              for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" SHA256SUMS; do
+              for asset in "${published_names[@]}"; do
                 grep -qxF -- "${asset}" <<< "${published_assets}" || {
                   echo "Published release ${RELEASE_TAG} is missing the asset ${asset}." >&2
                   echo "This workflow never changes a published release, so it cannot be completed in place; cut a corrective new version." >&2
@@ -474,13 +518,7 @@ jobs:
               verify_dir="$(mktemp -d)"
               trap 'rm -rf "${verify_dir}"' EXIT
               gh release download "${RELEASE_TAG}" --dir "${verify_dir}" --clobber \
-                --pattern "cleanlanguage.zip" \
-                --pattern "cleanlanguage.zip.sha256" \
-                --pattern "cleanlanguage-${VERSION}.zip" \
-                --pattern "cleanlanguage-${VERSION}.zip.sha256" \
-                --pattern "cleanlanguage-plugin-${VERSION}.zip" \
-                --pattern "cleanlanguage-plugin-${VERSION}.zip.sha256" \
-                --pattern "SHA256SUMS"
+                "${asset_patterns[@]}"
               verify_published_asset() {
                 zip="$1"; manifest="$2"
                 # The manifest must be EXACTLY the bytes sha256sum writes: a
@@ -506,20 +544,34 @@ jobs:
                   || { echo "Published ${zip} (${computed}) does not match its published checksum (${claimed})." >&2; return 1; }
                 return 0
               }
-              verify_published_asset cleanlanguage.zip cleanlanguage.zip.sha256 \
+              verify_published_asset "${stable_zip}" "${stable_sum}" \
                 || { echo "The published release ${RELEASE_TAG} fails verification against its own published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
-              verify_published_asset "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" \
+              verify_published_asset "${skill_zip}" "${skill_sum}" \
                 || { echo "The published release ${RELEASE_TAG} fails verification against its own published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
-              verify_published_asset "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" \
+              verify_published_asset "${plugin_zip}" "${plugin_sum}" \
                 || { echo "The published release ${RELEASE_TAG} fails verification against its own published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
               # SHA256SUMS must be exactly the 2 versioned manifests joined in
               # LC_ALL=C name order (the skill zip's sorts first), each line
               # byte-equal to its manifest; the manifests are bound to the
               # downloaded bytes by verify_published_asset above, so SHA256SUMS
-              # is bound to them too.
-              cmp -s "${verify_dir}/SHA256SUMS" <(cat "${verify_dir}/cleanlanguage-${VERSION}.zip.sha256" "${verify_dir}/cleanlanguage-plugin-${VERSION}.zip.sha256") \
-                || { echo "The published SHA256SUMS of ${RELEASE_TAG} is not exactly the 2 versioned published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
-              cmp -s "${verify_dir}/cleanlanguage.zip" "${verify_dir}/cleanlanguage-${VERSION}.zip" \
+              # is bound to them too. The order is taken as the packager takes
+              # it (tools/release-package.sh) and as release_assets.sums_names
+              # defines it, LC_ALL=C name order, never spelled here. The
+              # expected bytes are written to a file first and each cat is
+              # checked, so a manifest that cannot be read fails the check
+              # (with its own refusal) rather than shortening the expected
+              # text (a process substitution would drop the status of cat
+              # before cmp).
+              sums_order="$(printf '%s\n' "${skill_sum}" "${plugin_sum}" | LC_ALL=C sort)"
+              sums_expected="${verify_dir}/.expected-sums"
+              : > "${sums_expected}"
+              sums_unread=0
+              while IFS= read -r manifest; do
+                cat -- "${verify_dir}/${manifest}" >> "${sums_expected}" || sums_unread=1
+              done <<< "${sums_order}"
+              { [ "${sums_unread}" -eq 0 ] && cmp -s "${verify_dir}/${sums_name}" "${sums_expected}"; } \
+                || { echo "The published ${sums_name} of ${RELEASE_TAG} is not exactly the 2 versioned published checksums. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
+              cmp -s "${verify_dir}/${stable_zip}" "${verify_dir}/${skill_zip}" \
                 || { echo "The published stable and version-named zips of ${RELEASE_TAG} differ. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
               rm -rf "${verify_dir}"; trap - EXIT
               # Item 26, item 57: a re-run ends green only on the same
@@ -635,13 +687,7 @@ jobs:
             check_publish_window
           fi
           gh release create "${RELEASE_TAG}" --verify-tag \
-            dist/cleanlanguage.zip \
-            dist/cleanlanguage.zip.sha256 \
-            "dist/cleanlanguage-${VERSION}.zip" \
-            "dist/cleanlanguage-${VERSION}.zip.sha256" \
-            "dist/cleanlanguage-plugin-${VERSION}.zip" \
-            "dist/cleanlanguage-plugin-${VERSION}.zip.sha256" \
-            dist/SHA256SUMS \
+            "${create_assets[@]}" \
             --title "Clean Language ${RELEASE_TAG}" \
             --notes-file "release-notes/${VERSION}.md"
           # The first-publication asset readback: every asset the create call
@@ -655,14 +701,8 @@ jobs:
           first_dir="$(mktemp -d)"
           trap 'rm -rf "${first_dir}"' EXIT
           gh release download "${RELEASE_TAG}" --dir "${first_dir}" --clobber \
-            --pattern "cleanlanguage.zip" \
-            --pattern "cleanlanguage.zip.sha256" \
-            --pattern "cleanlanguage-${VERSION}.zip" \
-            --pattern "cleanlanguage-${VERSION}.zip.sha256" \
-            --pattern "cleanlanguage-plugin-${VERSION}.zip" \
-            --pattern "cleanlanguage-plugin-${VERSION}.zip.sha256" \
-            --pattern "SHA256SUMS"
-          for asset in cleanlanguage.zip cleanlanguage.zip.sha256 "cleanlanguage-${VERSION}.zip" "cleanlanguage-${VERSION}.zip.sha256" "cleanlanguage-plugin-${VERSION}.zip" "cleanlanguage-plugin-${VERSION}.zip.sha256" SHA256SUMS; do
+            "${asset_patterns[@]}"
+          for asset in "${published_names[@]}"; do
             if ! grep -qxF -- "${asset}" <<< "${published_assets}" \
               || [ -L "${first_dir}/${asset}" ] || [ ! -f "${first_dir}/${asset}" ] \
               || [ -L "dist/${asset}" ] || [ ! -f "dist/${asset}" ] \
@@ -675,7 +715,7 @@ jobs:
           done
           # The stable zip is an alias of the version-named zip, so the 2
           # published zips must be byte-equal, as the re-run also requires.
-          cmp -s "${first_dir}/cleanlanguage.zip" "${first_dir}/cleanlanguage-${VERSION}.zip" || {
+          cmp -s "${first_dir}/${stable_zip}" "${first_dir}/${skill_zip}" || {
             echo "::error::The published stable and version-named zips of ${RELEASE_TAG} differ. This workflow never republishes a published release; cut a corrective new version." >&2
             echo "${SUPERSEDED_RELEASE_ADVICE}" >&2
             exit 1
