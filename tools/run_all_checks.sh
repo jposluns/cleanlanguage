@@ -45,7 +45,8 @@
 # The site ledger: before the first run line, tools/battery-site-ledger.py
 # create builds a venv in a temporary folder, with system site packages, whose
 # site-packages holds a .pth hook that appends one record per child in which
-# site runs, and this script puts the venv's bin at the head of PATH. Each run
+# site runs, and this script puts the venv's bin at the head of PATH and the
+# physical folder that holds the temporary folder in TMPDIR. Each run
 # line is enclosed in a begin mark and an end mark that carries its exit status.
 # After the last run line, or from the EXIT trap that the lines before the first
 # run line set when no line has checked the ledger (a job of a split battery
@@ -72,15 +73,23 @@ failed=()
 # The site ledger: a venv whose site-packages records every child in which site
 # runs, put at the head of PATH for every command below. A relative TMPDIR gives
 # a relative folder, which a child that changes its folder would read from there
-# and so miss the venv; the folder is made absolute from the repository root.
+# and so miss the venv; the folder is made absolute from the repository root,
+# then physical (no symlink and no .. component), so that create, mark, check
+# and every child name one folder by one spelling. Every command below gets the
+# folder that holds the ledger folder, so spelled, as TMPDIR, so check knows the
+# temporary root exactly from the ledger folder and never has to guess it; the
+# root is TMPDIR's own folder with no folder added below it, so a socket path
+# under it grows by no more than the physical spelling adds.
 ledger_dir="$(mktemp -d)" || exit 1
 case "$ledger_dir" in
   /*) ;;
   *) ledger_dir="$PWD/$ledger_dir" ;;
 esac
+ledger_dir="$(cd -P -- "$ledger_dir" && pwd -P)" || exit 1
 python3 -I -S tools/battery-site-ledger.py create "$ledger_dir" || exit 1
 PATH="$ledger_dir/venv/bin:$PATH"
-export PATH
+TMPDIR="${ledger_dir%/*}"
+export PATH TMPDIR
 ledger_checked=0
 
 # ledger_check: check the site ledger once and record a failure.

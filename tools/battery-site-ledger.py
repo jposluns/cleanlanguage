@@ -29,7 +29,16 @@ for it; a module of that name already in sys.modules from any other file fails t
 module appends one JSON line (pid, ppid, sys.executable and the raw sys.orig_argv, escaped
 to ASCII) to the ledger in one os.write. The module imports only os and sys, which site has already
 loaded, so it changes no import a child makes later. Normalization of the argv happens in
-create and check, never in the child.
+create and check, never in the child. The child binds one thing at launch: each argv element
+after argv[0] that names a path under the temporary root (an absolute path, or a relative
+path joined to the working folder, read lexically, in the root's own or physical spelling)
+and not inside DIR (whose venv interpreter links to the base one by design) is resolved
+through symlinks (os.path.realpath), and when the resolved path differs from
+the lexical one and lies outside the physical root, or is or lies inside the physical
+repository root or DIR, the record carries it as "resolved": [[index, path], ...]. check
+reads such an element as that physical path, so a launch reached through a link that a
+test made inside the root, at any depth, reads as the file it reached (for example
+<repo>/tools/x.py), even when the link is gone by the time check runs.
 
 A hook error fails closed, as plan 396 states: the child runs no program text, exits 97,
 writes one stderr line when stderr accepts it, and leaves no record. The .pth guard catches
@@ -72,9 +81,10 @@ canary and mark checks but matches no record and judges no row stale, and it say
 line, so a bad row fails the run as itself and not as a flood of unlisted launches.
 Every record is matched against the rows of its run line first, so a row matched by a top-
 level record still counts; the top-level exemption then accepts an unmatched record only when
-it is the first record of a pid within its run line whose ppid is BATTERY_PID and whose argv
-equals the words of the current run line, both normalized and localized the same way, so a
-host path, a -c program or a long element in a run line compares as its record reads it. A
+it is the first record of a pid within its run line whose ppid is BATTERY_PID and whose raw
+argv, joined by one space, equals the text of the current run line, which run marks with
+"$*", the words bash ran joined the same way; the mark is never parsed again, so a quoted
+word of a run line (a -c program with a space) compares whole. A
 nonce file that is missing, unreadable or not of the nonce shape fails check as itself.
 
 A row's run line is judged against the text of tools/run_all_checks.sh in the checkout (each
@@ -89,23 +99,36 @@ ledger with no mark and only its canaries therefore passes: it holds no launch t
 The children's append and the mark append open the ledger with O_NOFOLLOW, so a ledger
 replaced by a symlink takes no record: the child exits 97 and mark exits 1.
 
-Host dependences, each failing closed as an unlisted record: <tmp> reads the temporary
-directory as check sees it and as resolved through symlinks, and <reltmp> reads it as check
-sees it, so a child that falls back to /tmp under a cleared environment while TMPDIR names
-another folder keeps its path as is; the repository root and the ledger DIR read their
-tokens as given, as resolved, and as spelled through the temporary directory when that
-directory is a symlink and holds them (see host_paths), so a spelling of either through any
-other symlink (a logical working folder under a linked home folder) keeps its text; a folder
-directly under the temporary directory that is or holds either of them, compared through
-symlinks (a link to the checkout), keeps its text and never reads <tmp>; a record whose
-temporary folder name holds a character outside letters, digits, the underscore, the dot
-and the hyphen keeps that name.
+The temporary root is the folder that holds DIR: tools/run_all_checks.sh makes DIR (a
+mktemp folder under TMPDIR) absolute and physical (cd -P and pwd -P) and exports the folder
+that holds it, so spelled, as TMPDIR for every run line, so every child that honours TMPDIR
+spells the root as one absolute path with no symlink and no .. component, with no folder
+added below TMPDIR's own (a socket path under it grows by no more than the physical spelling
+adds). check reads <tmp> and <reltmp> from that root alone (the folder that holds DIR),
+never from its own TMPDIR, so the fold is fixed once by DIR and no environment of check can
+move or widen it. A spelling that names the root and the repository root or the ledger DIR
+(a tie: TMPDIR set to the checkout) reads the repository or ledger token and never <tmp>,
+which fails closed.
 
-Residual (a merge): when the temporary directory is the repository root or the ledger DIR,
-a folder of the mkdtemp shape directly under it reads <tmp> whether a mkdtemp call or the
-checkout made it, because nothing on the path tells the two apart; a checkout folder with
-such a name (tmpab12cd34) may then share a row with a random folder. Plan 396 lists this
-under residual R15.
+Host dependences, each failing closed as an unlisted record: a child that makes its
+temporary files under another folder (a cleared environment falls back to /tmp) keeps that
+path as is; the repository root and the ledger DIR read their tokens as given, as resolved,
+and as spelled through the root when the root is a symlink and holds them (see host_paths),
+so a spelling of either through any other symlink (a logical working folder under a linked
+home folder) keeps its text; a folder directly under the root that is or holds either of
+them, compared through symlinks when check runs (a link to the checkout), keeps its text;
+the three paths also read their tokens as JSON text escapes them, and in no other encoding,
+and a folder named in JSON text through an escaped root is never compared through symlinks.
+
+Residual (a merge, by design): an argv names a file by its text, so two launches whose argv
+are equal after the fold share a row whatever files they name. A symlink that a test makes
+inside the root, at any depth, that leads outside the root or into the repository root or
+DIR is read at launch (see the resolved member above), whether or not it is still there
+when check runs. What stays a merge: a link inside the root to another folder inside the
+root that holds neither (both name temporary files, which the fold already reads by name);
+a path inside a -c program, inside JSON text, or after other text in an element (such as
+--root=PATH), which the child does not resolve; a relative path whose lexical spelling is
+not under the root; and a link made or changed after the child started.
 A host whose PIDs wrap inside one run line, so that the run line's own python3 reuses the
 pid of an earlier child of the same run line, fails that run line's top-level record.
 
@@ -119,8 +142,10 @@ row matches both programs. Plan 396 lists this as residual R13.
 
 Allowlist rows, tab-separated: RUN-LINE, ARGV-PATTERN (a regular expression that must match
 the whole shlex-joined normalized argv, in which check also reads the ledger DIR as <ledger>,
-the repository root as <repo> and the temporary directory with one folder name directly under
-it, when a slash follows the name, as <tmp> (the name alone, never code after it), and with a
+the repository root as <repo> and the temporary root with one folder name directly under
+it, when a slash follows the name, as <tmp> (the name alone, never code after it; at the
+start of an element the name may hold any character but the slash and the colon, and
+elsewhere only letters, digits, the underscore, the dot and the hyphen), and with a
 folder named as a whole path as <tmp> only when its name has the mkdtemp shape (a known prefix
 and 8 random characters), so a row does not depend on the checkout path or a random folder
 name while distinct files under the temporary directory stay distinct; an element that
@@ -149,7 +174,6 @@ import shutil
 import stat
 import subprocess
 import sys
-import tempfile
 import venv
 from pathlib import Path
 
@@ -182,8 +206,14 @@ PTH = "00-cl-site-ledger.pth"
 # it is never . or ..; so a match never crosses a quote, white space, a bracket, an operator
 # or a statement end, and in a -c program it reads the folder name alone and keeps the code
 # after the path, so two programs that differ after a temporary path keep distinct digests.
-# A folder whose name holds any other character is kept as is, which fails closed.
+# A folder whose name holds any other character is kept as is there, which fails closed.
 TMP_FOLDER = r"/(?!\.\.?/)[\w.-]+(?=/)"
+# The same at the very start of an element, which is then a path: the name holds any
+# character but the slash and the colon (a colon ends a path list), so a mkdtemp prefix with
+# a space, an apostrophe, a shell metacharacter, a line feed or a letter outside ASCII reads
+# <tmp> too: what follows the root at the start of an element is a path, so the name is a
+# folder name whatever its characters, as a name of TMP_FOLDER's characters is.
+TMP_LEAD = r"/(?!\.\.?/)[^/:]+(?=/)"
 # The temporary directory reads <tmp> only where no path or name character comes before it
 # (a letter, digit, underscore, dot, hyphen, or the > that ends a token already read), so
 # code such as a/tmp/b/2 and a longer path that ends in the same text (/private/tmp/b/x,
@@ -303,11 +333,45 @@ try:
         return "".join(out)
 
     _argv = list(getattr(sys, "orig_argv", sys.argv))
+    _ROOT = {root!r}
+    _REAL_ROOT = {real_root!r}
+    _OWN = {own!r}
+    _DIR = {dirs!r}
+
+    def _under(path, folder):
+        return path == folder or path.startswith(folder.rstrip("/") + "/")
+
+    _resolved = []
+    for _i in range(1, len(_argv)):
+        _e = _argv[_i]
+        if len(_e) > 4096:
+            continue
+        if _e[:1] == "/":
+            _p = _e
+        else:
+            try:
+                _p = os.path.join(os.getcwd(), _e)
+            except OSError:
+                continue
+        _n = os.path.normpath(_p)
+        if any(_under(_n, _d) for _d in _DIR):
+            # DIR is the ledger's own folder: its venv interpreter links to the base one.
+            continue
+        if _under(_n, _ROOT):
+            _lex = _REAL_ROOT + _n[len(_ROOT):]
+        elif _under(_n, _REAL_ROOT):
+            _lex = _n
+        else:
+            continue
+        _real = os.path.realpath(_p)
+        if _real != _lex and (not _under(_real, _REAL_ROOT) or any(_under(_real, _o) for _o in _OWN)):
+            _resolved.append('[' + str(_i) + ',"' + _esc(_real) + '"]')
     _data = (
         '{{"kind":"record","pid":' + str(os.getpid())
         + ',"ppid":' + str(os.getppid())
         + ',"executable":"' + _esc(sys.executable)
-        + '","argv":[' + ",".join('"' + _esc(_e) + '"' for _e in _argv) + "]}}\n"
+        + '","argv":[' + ",".join('"' + _esc(_e) + '"' for _e in _argv) + "]"
+        + (',"resolved":[' + ",".join(_resolved) + "]" if _resolved else "") + "}}\n"
     ).encode("ascii")
     _fd = os.open(_LEDGER, os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW)
     try:
@@ -330,7 +394,15 @@ def pth_line(module_path: Path) -> str:
 
 
 def module_text(directory: Path) -> str:
-    return MODULE_TEXT.format(ledger=str(directory / LEDGER))
+    # The temporary root as check reads it (the folder that holds DIR), its physical
+    # spelling, and the physical repository root and DIR, fixed when create writes the hook.
+    root = os.path.dirname(os.path.normpath(str(directory)))
+    own = (os.path.realpath(str(REPO)), os.path.realpath(str(directory)))
+    dirs = (os.path.normpath(str(directory)), os.path.realpath(str(directory)))
+    return MODULE_TEXT.format(
+        ledger=str(directory / LEDGER), root=root, real_root=os.path.realpath(root), own=own,
+        dirs=dirs,
+    )
 
 
 class LedgerError(Exception):
@@ -458,12 +530,13 @@ def localize(element: str, directory: Path, repo: Path, tmp: str) -> str:
     inside the temporary directory a script reads <repo>/..., in either spelling of that
     directory, and with the temporary directory inside the checkout
     (TMPDIR=<checkout>/.tmp) a random folder still reads <tmp>, not <repo>/.tmp/NAME. When
-    the temporary directory is spelled as the repository root or the ledger DIR, only a
-    folder of the mkdtemp shape directly under it reads <tmp> (a checkout folder of that
-    shape included, the residual in the module docstring) and every other path under it
-    reads <repo> or <ledger>; the repository root and the ledger DIR end at PATH_END. A
-    folder directly under the temporary directory that is or holds the repository root or
-    the ledger DIR, compared through symlinks (holds_path), keeps its text.
+    the temporary directory is spelled as the repository root or the ledger DIR (a tie,
+    TMPDIR set to the checkout), nothing under it reads <tmp>: every path under
+    it reads <repo> or <ledger>, which end at PATH_END. A folder directly under the
+    temporary directory that is or holds the repository root or the ledger DIR, compared
+    through symlinks when check runs (holds_path), keeps its text. At the start of an
+    element the folder name may hold any character but the slash and the colon
+    (TMP_LEAD); elsewhere it holds only the characters of TMP_FOLDER.
 
     The temporary directory reads <tmp> only where no path or name character comes before it
     (TMP_START), so code such as a/tmp/b/2 keeps its text; the module docstring states the
@@ -512,18 +585,15 @@ def localize(element: str, directory: Path, repo: Path, tmp: str) -> str:
     for path, tokens in host_paths(str(directory), str(repo), tmp):
         start = TMP_START + re.escape(path)
         if tokens == ("<tmp>",):
+            # An element that starts with the root and one folder name is a path: the name
+            # may hold any character but the slash and the colon (TMP_LEAD).
+            lead = re.match(re.escape(path) + TMP_LEAD, element)
+            if lead is not None:
+                element = fold(lead) + element[lead.end():]
             element = re.sub(start + TMP_FOLDER, fold, element)
             element = re.sub(start + MKDTEMP_FOLDER, fold, element)
             continue
-        if "<tmp>" in tokens:
-            # A tie: the temporary directory is spelled as the repository root or the
-            # ledger DIR. Only a folder of the mkdtemp shape directly under it reads <tmp>;
-            # every other path under it reads the other token, so a checkout file or a
-            # ledger file outside such a folder never reads <tmp>. A checkout folder that
-            # has the mkdtemp shape reads <tmp> too: the residual in the module docstring.
-            element = re.sub(start + MKDTEMP_FOLDER, "<tmp>", element)
-        token = next(token for token in tokens if token != "<tmp>")
-        element = re.sub(start + PATH_END, token, element)
+        element = re.sub(start + PATH_END, tokens[0], element)
     return element
 
 
@@ -537,9 +607,13 @@ def host_paths(directory: str, repo: str, tmp: str) -> tuple[tuple[str, tuple[st
     REPO is resolved while TMPDIR may name a link, and a child that reaches the checkout
     through the link (a shell's logical pwd) then spells it <link>/wt, which must read
     <repo>, not <tmp>/..., where it would merge with a copy of the checkout in a random
-    folder. A spelling shared by two paths (the temporary directory is the repository root
-    or the ledger DIR) carries both tokens, in the order <ledger>, <repo>, <tmp>; localize
-    reads such a tie as its comment says. "" and / are never read.
+    folder. A spelling of the temporary directory that is also a spelling of the repository
+    root or the ledger DIR (a tie, TMPDIR set to the checkout) carries only
+    their token, so localize never reads <tmp> there. "" and / are never read. Each
+    spelling also reads its token as JSON text spells it (json.dumps with its default ASCII
+    escapes, as the hook suites pass argv lists), so a root whose name holds a letter
+    outside ASCII reads its token there too; any other encoding of a path (percent escapes,
+    ascii(), shell quoting inside a -c program) keeps its text, which fails closed.
     """
     real_tmp = os.path.realpath(tmp) if tmp not in ("", "/") else tmp
     tokens: dict[str, list[str]] = {}
@@ -551,9 +625,20 @@ def host_paths(directory: str, repo: str, tmp: str) -> tuple[tuple[str, tuple[st
         if token != "<tmp>" and real_tmp != tmp and holds_path(real_tmp, real):
             # Join the part below the resolved directory, so a link to / keeps its slash.
             spellings.append(os.path.normpath(os.path.join(tmp, os.path.relpath(real, real_tmp))))
+        # A path inside JSON text (json.dumps, ASCII by default) spells a letter outside
+        # ASCII, a quote or a backslash as an escape, so each spelling reads so escaped too.
+        spellings += [json.dumps(spelling)[1:-1] for spelling in spellings]
         for spelling in spellings:
-            if spelling not in ("", "/") and token not in tokens.setdefault(spelling, []):
-                tokens[spelling].append(token)
+            if spelling in ("", "/"):
+                continue
+            found = tokens.setdefault(spelling, [])
+            if token == "<tmp>" and found:
+                # A tie: the root is spelled as the repository root or the ledger DIR. Their
+                # token wins and <tmp> is never read there, so no checkout or ledger path
+                # can merge with a random folder.
+                continue
+            if token not in found:
+                found.append(token)
     return tuple(
         (spelling, tuple(found))
         for spelling, found in sorted(tokens.items(), key=lambda item: len(item[0]), reverse=True)
@@ -690,13 +775,15 @@ def known_shape(obj: object) -> bool:
         return False
     kind = obj.get("kind")
     if kind == "record":
+        keys = {"kind", "pid", "ppid", "executable", "argv"}
         return (
-            set(obj) == {"kind", "pid", "ppid", "executable", "argv"}
+            set(obj) in (keys, keys | {"resolved"})
             and is_int(obj["pid"])
             and is_int(obj["ppid"])
             and isinstance(obj["executable"], str)
             and isinstance(obj["argv"], list)
             and all(isinstance(e, str) for e in obj["argv"])
+            and ("resolved" not in obj or resolved_shape(obj["resolved"], len(obj["argv"])))
         )
     if kind == "mark":
         if obj.get("mark") == "begin":
@@ -708,6 +795,29 @@ def known_shape(obj: object) -> bool:
                 and isinstance(obj["text"], str)
             )
     return False
+
+
+def resolved_shape(resolved: object, count: int) -> bool:
+    """A nonempty list of [index, path] pairs, indexes rising from 1 and below COUNT."""
+    if not isinstance(resolved, list) or not resolved:
+        return False
+    last = 0
+    for pair in resolved:
+        if not (isinstance(pair, list) and len(pair) == 2 and is_int(pair[0])
+                and isinstance(pair[1], str) and last < pair[0] < count):
+            return False
+        last = pair[0]
+    return True
+
+
+def launch_argv(entry: dict) -> list[str]:
+    """The argv of a record with each element that the hook resolved at launch (a path under
+    the root that reached a file outside it, or inside the repository root or DIR, through a
+    symlink) replaced by the physical path the hook read then."""
+    argv = list(entry["argv"])
+    for index, path in entry.get("resolved", []):
+        argv[index] = path
+    return argv
 
 
 class AllowlistError(LedgerError):
@@ -728,7 +838,8 @@ def row_problem(number: int, line: str, seen: set) -> tuple[str | None, tuple | 
         return f"allowlist row {number}: empty RUN-LINE or ARGV-PATTERN", None
     try:
         compiled = re.compile(pattern)
-    except re.error as exc:
+    except (re.error, OverflowError, RecursionError) as exc:
+        # A repeat count past the C limit raises OverflowError, not re.error.
         return f"allowlist row {number}: pattern does not compile: {exc}", None
     file_part, sep, line_part = anchor.rpartition(":")
     # ASCII digits only: str.isdigit also accepts digits such as U+00B2, which int refuses.
@@ -753,7 +864,8 @@ def row_problem(number: int, line: str, seen: set) -> tuple[str | None, tuple | 
         anchor_text = anchor_path.read_bytes().decode("utf-8", "replace")
     except FileNotFoundError:
         return f"allowlist row {number}: ANCHOR file missing: {file_part}", None
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
+        # A NUL in the path raises ValueError before any system call.
         return f"allowlist row {number}: ANCHOR file unreadable: {file_part}: {exc}", None
     # Only a line feed ends a line; the last line counts whether or not one ends it.
     anchor_lines = anchor_text.split("\n")
@@ -787,16 +899,22 @@ def load_allowlist(path: Path) -> list[tuple[str, str, re.Pattern, str, str, str
     """Load every row; on any bad row raise AllowlistError naming every bad row, not the first.
 
     The first fault of each row is its cause; the remaining rows are still read, so one
-    run of check names all the bad rows at once.
+    run of check names all the bad rows at once. The bytes are decoded without newline
+    translation and only a line feed ends a line, as runner_run_lines reads the runner, so
+    a carriage return or another line break character stays inside its line: a comment
+    stays one comment, and a row number is the line feed count.
     """
     try:
-        text = path.read_text(encoding="utf-8")
+        text = path.read_bytes().decode("utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise AllowlistError([f"allowlist unreadable: {path}: {exc}"]) from None
     rows = []
     problems = []
     seen = set()
-    for number, line in enumerate(text.splitlines(), 1):
+    lines = text.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    for number, line in enumerate(lines, 1):
         if not line.strip() or line.startswith("#"):
             continue
         problem, row = row_problem(number, line, seen)
@@ -833,9 +951,13 @@ def cmd_create(directory: Path) -> int:
     if directory.exists() and (not directory.is_dir() or any(directory.iterdir())):
         raise LedgerError(f"refusing a nonempty or non-folder DIR: {directory}")
     directory.mkdir(parents=True, exist_ok=True)
-    venv.EnvBuilder(system_site_packages=True, symlinks=True, with_pip=False).create(
-        str(directory / "venv")
-    )
+    try:
+        venv.EnvBuilder(system_site_packages=True, symlinks=True, with_pip=False).create(
+            str(directory / "venv")
+        )
+    except ValueError as exc:
+        # venv refuses a folder whose path holds the PATH separator with ValueError.
+        raise LedgerError(f"cannot build the venv: {exc}") from None
     lib = purelib(directory)
     ledger = directory / LEDGER
     (lib / f"{MODULE}.py").write_text(module_text(directory), encoding="utf-8")
@@ -893,13 +1015,16 @@ def check_entries(
     rows = rows or []
     bin_path = venv_bin(directory)
     ledger_dir = Path(os.path.normpath(os.path.abspath(str(directory))))
-    tmp = os.path.normpath(os.path.abspath(tempfile.gettempdir()))
+    # The battery's temporary root is the folder that holds DIR, which the runner exports
+    # as TMPDIR: fixed by DIR, never check's own TMPDIR.
+    tmp = os.path.dirname(str(ledger_dir))
 
     def local(element: str) -> str:
         return localize(element, ledger_dir, REPO, tmp)
 
+    # RAW keeps the argv as the child recorded it, for the top-level exemption.
     entries = [
-        dict(entry, argv=normalize(entry["argv"], bin_path, local))
+        dict(entry, argv=normalize(launch_argv(entry), bin_path, local), raw=entry["argv"])
         if entry["kind"] == "record"
         else entry
         for entry in entries
@@ -956,13 +1081,6 @@ def check_entries(
             continue
         if not match:
             continue
-        # The run line's words are normalized and localized as the record's argv was, so
-        # the exemption compares like with like: a host path, a -c program or a long
-        # element in the run line reads the same token as in its record.
-        try:
-            words = normalize(shlex.split(current), bin_path, local)
-        except ValueError:
-            words = None
         # Allowlist matching runs for every record, the top-level one included, so a row
         # matched only by a run line's own python3 counts as matched; the exemption below
         # only decides whether an unmatched record fails.
@@ -973,7 +1091,10 @@ def check_entries(
                 hit = True
         if hit:
             continue
-        if first and entry["ppid"] == battery_pid and entry["argv"] == words:
+        # run marks its line with "$*", the words bash ran joined by one space, so the raw
+        # argv joined the same way is compared with the mark text: no shell parse of the
+        # mark, which would split a quoted word (a -c program) that bash kept whole.
+        if first and entry["ppid"] == battery_pid and " ".join(entry["raw"]) == current:
             continue
         causes.append(f"unlisted record under {current!r}: {argv_text}")
     if current is not None:

@@ -36,15 +36,20 @@ itself, a sibling folder, another file in a random folder) still matches no row.
 test_reltmp_reads_only_mkdtemp_folders_never_the_checkout covers checkouts inside and
 outside the temporary directory, DEPTHS adds a temporary directory inside the checkout, and
 test_symlinked_tmp_keeps_the_folder_that_holds_the_checkout compares through a symlinked
-temporary directory, and test_symlinked_tmp_reads_the_checkout_through_the_link_as_repo
-runs that case through check. SplitBatteryTests run job 0 and one job K of the build
+temporary directory, and test_check_reads_its_own_temporary_root_not_its_tmpdir pins, through
+check, that the root is the folder that holds DIR, never check's TMPDIR, and that a
+folder name with a space, an apostrophe and a letter outside ASCII reads <tmp> at the start
+of an element. SplitBatteryTests run job 0 and one job K of the build
 host's split of tools/run_all_checks.sh, as the host builds them, and pin that each checks
 its own ledger: a clean job removes it and a job with an unlisted launch fails; the
 relative TMPDIR case pins that the venv bin on PATH is absolute. The stub tree's runner (STUB_RUNNER) gives
 check the run lines its rows are judged against. test_top_level_exemption_compares_like_with_like pins that the run
-line's words are normalized and localized as the record is.
+line's mark, the "$*" text that run gives it, is compared with the record's raw argv joined by one space.
 test_pythonpath_stub_module_does_not_replace_the_hook and
 test_foreign_cached_module_stops_child pin that the hook loads only the module create wrote.
+LaunchLinkTests pin that a checkout script reached through a link in a random folder, at any
+depth, reads as <repo>/... from the path the hook resolved at launch, with the link kept or
+removed before check, and that a link which stays inside the root keeps its text.
 LocalizeTests also pin that <tmp> reads the random folder name alone, never code after a
 temporary path, and that the longest host path is read first; NormalizeTests pin the
 interpreter options as CPython parses them, attached arguments included, and one of them
@@ -456,6 +461,20 @@ class CreateTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("nonempty", result.stderr)
 
+    def test_create_names_a_dir_that_holds_the_path_separator(self) -> None:
+        """venv refuses a folder whose path holds a colon; create names it, no traceback."""
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        result = subprocess.run(
+            [sys.executable, "-I", "-S", str(TOOL), "create", str(tmp / "a:b")],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("cannot build the venv", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
     def test_purelib_program_names_the_venv_folder_without_site(self) -> None:
         """The program names the venv's purelib from its argument, never from the prefix of
         the interpreter that runs it. Before Python 3.14 a venv interpreter under -S keeps
@@ -558,8 +577,10 @@ class CheckTests(LedgerCase):
     def test_top_level_exemption_compares_like_with_like(self) -> None:
         """The run line reads as its record does: a host path, a -c program, a long element.
 
-        Each run line passes only if check normalizes and localizes its words as it does the
-        record's argv; a record that differs after normalization still fails.
+        Each mark is the text that run gives it, "$*": the words bash ran, joined by one
+        space, so a quoted -c program with a space loses its quotes. Each run line passes
+        only if check compares the record's raw argv joined the same way, never a shell
+        parse of the mark, which splits that program in two.
         """
         self.write_rows("")
         repo = str(self.tree.resolve())
@@ -572,7 +593,7 @@ class CheckTests(LedgerCase):
             [PY_WORD, FLAG_I, "tools/x.py", str(self.dir) + "/in.json"],
         )
         for pid, argv in enumerate(cases, 10):
-            line = shlex.join(argv)
+            line = " ".join(argv)
             self.mark("begin", line)
             self.append({"kind": "record", "pid": pid, "ppid": BATTERY_PID, "executable": "e",
                          "argv": argv})
@@ -582,7 +603,7 @@ class CheckTests(LedgerCase):
 
     def test_top_level_exemption_still_needs_the_same_program(self) -> None:
         self.write_rows("")
-        line = shlex.join([PY_WORD, FLAG_I, "-c", "import sys"])
+        line = " ".join([PY_WORD, FLAG_I, "-c", "import sys"])
         self.mark("begin", line)
         self.append({"kind": "record", "pid": 7, "ppid": BATTERY_PID, "executable": "e",
                      "argv": [PY_WORD, FLAG_I, "-c", "import os"]})
@@ -646,29 +667,65 @@ class CheckTests(LedgerCase):
                 runner.write_bytes(text.encode("utf-8"))
                 self.assertEqual(set(tool.runner_run_lines(runner)), expected)
 
-    def test_symlinked_tmp_reads_the_checkout_through_the_link_as_repo(self) -> None:
-        """With TMPDIR a symlink to the folder that holds the checkout, check reads the
-        checkout spelled through the link as <repo>, and a copy in a random folder beside
-        it as <tmp>, so the two never share a row, end to end."""
-        base = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, base, True)
-        link = base / "link"
-        os.symlink(str(self.tmp), str(link))
-        self.write_rows("run-c\t" + PY_WORD + r" -I '<repo>/tools/x\.py'"
-                        + "\ttools/anchor.txt:1\tPROBE\tthe checkout's script\n")
+    def test_check_reads_its_own_temporary_root_not_its_tmpdir(self) -> None:
+        """check folds the folder that holds DIR, the root that the runner exports as
+        TMPDIR, whatever TMPDIR check runs with.
+
+        A folder under that root named as the release package suite names its own (a space,
+        an apostrophe and a letter outside ASCII) reads <tmp> and matches the row; the same
+        script under the folder given to check as TMPDIR keeps its text and is unlisted.
+        """
+        other = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, other, True)
+        self.write_rows("run-c\t" + PY_WORD + r" -I '<tmp>/tools/x\.py'"
+                        + "\ttools/anchor.txt:1\tPROBE\ta script in a temporary folder\n")
         self.mark("begin", "run-c")
-        for pid, script in ((8, link / "tree" / "tools" / "x.py"),
-                            (9, link / "tmpabcd1234" / "tools" / "x.py")):
+        odd = "release-package-dist it's " + chr(0xE9) + " ab12cd34"
+        for pid, script in ((8, self.dir.parent / odd / "tools" / "x.py"),
+                            (9, other / "tmpabcd1234" / "tools" / "x.py")):
             self.append({"kind": "record", "pid": pid, "ppid": 1, "executable": "e",
                          "argv": [PY_WORD, FLAG_I, str(script)]})
         self.mark("end", "0", "run-c")
         result = self.tool_run("check", str(self.dir), str(BATTERY_PID),
-                               env=dict(os.environ, TMPDIR=str(link)))
+                               env=dict(os.environ, TMPDIR=str(other)))
         self.assertEqual(result.returncode, 1, result.stderr)
         unlisted = [line for line in result.stderr.splitlines() if "unlisted record" in line]
         self.assertEqual(len(unlisted), 1, result.stderr)
-        self.assertIn("'<tmp>/tools/x.py'", unlisted[0])
+        # check prints the argv shlex-joined, so the path appears quoted as shlex quotes it.
+        self.assertIn(shlex.quote(str(other / "tmpabcd1234" / "tools" / "x.py")), unlisted[0])
         self.assertNotIn("stale row", result.stderr)
+
+    def test_commented_row_after_a_carriage_return_stays_a_comment(self) -> None:
+        """Only a line feed ends an allowlist line, so text after a carriage return or a
+        Unicode line break inside a comment stays in that comment and lists nothing."""
+        spec = importlib.util.spec_from_file_location("stub_ledger", self.tool)
+        tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        allowlist = self.tree / "tools" / "battery-site-ledger.tsv"
+        self.assertEqual(len(tool.load_allowlist(allowlist)), 1)
+        for brk in ("\r", "\x0c", "\u2028"):
+            with self.subTest(brk=repr(brk)):
+                self.write_rows("# disabled:" + brk + self.rows)
+                self.assertEqual(tool.load_allowlist(allowlist), [])
+        self.write_rows("# disabled:\r" + self.rows)
+        self.run_listed()
+        self.assert_fails("unlisted record under 'run-a'")
+
+    def test_check_names_an_overflowing_repeat_and_a_nul_anchor_and_goes_on(self) -> None:
+        """A repeat count past the C limit and a NUL in an ANCHOR path are bad rows, never a
+        traceback, and the rows after them are still read."""
+        overflow = self.rows.replace("'<venv>/python3'", "a{999999999999}")
+        nul = self.rows.replace("tools/anchor.txt:2", "tools/anc\x00hor.txt:2").replace(
+            "PROBE\ta probe", "PROBE\tanother probe")
+        unknown = ("run-a\t" + PY_WORD + r"\ \-I\ y" + "\ttools/anchor.txt:1\tNOPE\tclass\n")
+        self.write_rows(overflow + nul + unknown)
+        self.run_listed()
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("allowlist row 2: pattern does not compile", result.stderr)
+        self.assertIn("allowlist row 3: ANCHOR file unreadable", result.stderr)
+        self.assertIn("allowlist row 4: unknown CLASS 'NOPE'", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
 
     def test_self_reexec_is_not_exempt(self) -> None:
         self.write_rows("")
@@ -681,10 +738,10 @@ class CheckTests(LedgerCase):
         self.assert_fails("unlisted record")
 
     def test_host_paths_read_as_fixed_tokens(self) -> None:
-        scratch = Path(tempfile.mkdtemp(prefix="cl-ledger-"))
-        self.addCleanup(shutil.rmtree, scratch, True)
         repo = str(self.tree.resolve())
-        temp = str(Path(os.path.abspath(tempfile.gettempdir())) / scratch.name)
+        # A folder that a child made under the battery's temporary root, the folder that
+        # holds DIR.
+        temp = str(self.dir.parent / "cl-ledger-ab12cd34")
         long_tail = "a" * 300
         # The long element reads <tmp> before its digest; = stands before the temporary path
         # because a name character there keeps the text (TMP_START).
@@ -785,6 +842,17 @@ class CheckTests(LedgerCase):
     def test_check_fails_on_unknown_shape(self) -> None:
         self.append({"kind": "record", "pid": 1})
         self.assert_fails("known shape")
+
+    def test_check_fails_on_a_boolean_pid_ppid_or_status(self) -> None:
+        """JSON true is a Python bool, which isinstance(..., int) accepts; is_int refuses it."""
+        record = {"kind": "record", "pid": 1, "ppid": 1, "executable": "e", "argv": ["x"]}
+        for bad in (dict(record, pid=True), dict(record, ppid=False),
+                    {"kind": "mark", "mark": "end", "status": True, "text": "run-a"}):
+            with self.subTest(bad=bad):
+                lines = self.ledger.read_bytes()
+                self.append(bad)
+                self.assert_fails("known shape")
+                self.ledger.write_bytes(lines)
 
     def test_check_fails_on_undecodable_bytes(self) -> None:
         with open(self.ledger, "ab") as handle:
@@ -1011,11 +1079,42 @@ class LocalizeTests(unittest.TestCase):
                 self.assertNotEqual(first[3], second[3])
         self.assertEqual(self.local("open('/tmp/tmpab12cd/x'); y=1/2"), "open('<tmp>/x'); y=1/2")
 
-    def test_folder_name_with_space_quote_or_dot_segment_is_kept(self) -> None:
-        for element in ("/tmp/pre it's ab12cd/x", "/tmp/a b/x", "/tmp/it's/x", "/tmp/../x",
-                        "/tmp/./x"):
+    def test_folder_name_with_any_character_reads_tmp_only_at_an_element_start(self) -> None:
+        """An element that starts with the root and one folder name is a path, so the name
+        may hold a space, an apostrophe, a shell metacharacter, a line feed or a letter
+        outside ASCII (the release package suite's own prefix); inside other text such a name
+        is kept, so a match never crosses a quote into code. A . or .. segment, and a name
+        with a colon (a path list), are kept everywhere."""
+        odd = "release-package-dist it's " + chr(0xE9) + " 2ji5lr4h"
+        for element in ("/tmp/" + odd + "/oracle-plant", "/tmp/a b/x", "/tmp/it's/x",
+                        "/tmp/a;$(b)`c`|&/x", "/tmp/a\nb/x", "/tmp/" + chr(0x10000) + "/x"):
+            with self.subTest(element=element):
+                self.assertEqual(self.local(element), "<tmp>/" + element.rsplit("/", 1)[1])
+        for element in ("/tmp/../x", "/tmp/./x", "/tmp/a:b/x", "open('/tmp/a b/x')",
+                        "--out=/tmp/" + odd + "/x", "x /tmp/a b/x"):
             with self.subTest(element=element):
                 self.assertEqual(self.local(element), element)
+
+    def test_paths_inside_json_text_read_their_tokens(self) -> None:
+        """A path inside JSON text (json.dumps escapes a letter outside ASCII, a quote and a
+        backslash) reads its token as it does in its own spelling, so an argv list that a hook
+        suite passes as JSON reads alike under a root of any name."""
+        odd = "/w/t it's " + chr(0xE9) + ' "q" \\'
+        directory = odd + "/cl-ledger-ab12cd34"
+        # The root is the folder that holds DIR, as the runner exports it.
+        repo, tmp = odd + "/wt", odd
+        element = json.dumps([tmp + "/orch-enum-ab12cd34/TODO.md", directory + "/venv/bin/python3",
+                              repo + "/tools/x.py"])
+        self.assertNotEqual(element, json.dumps(json.loads(element), ensure_ascii=False))
+        self.assertEqual(
+            self.tool.localize(element, Path(directory), Path(repo), tmp),
+            json.dumps(["<tmp>/TODO.md", "<ledger>/venv/bin/python3", "<repo>/tools/x.py"]),
+        )
+        self.assertEqual(
+            self.tool.localize(json.dumps("/other " + chr(0xE9) + "/orch-enum-ab12cd34/x"),
+                               Path(directory), Path(repo), tmp),
+            json.dumps("/other " + chr(0xE9) + "/orch-enum-ab12cd34/x"),
+        )
 
     def test_longest_host_path_is_read_first(self) -> None:
         """TMPDIR inside the checkout still reads <tmp>; a checkout inside it reads <repo>."""
@@ -1124,18 +1223,22 @@ class LocalizeTests(unittest.TestCase):
             "<repo>/tools/x.py",
         )
 
-    def test_tmp_spelled_as_the_checkout_or_ledger_reads_mkdtemp_folders_alone(self) -> None:
-        """On a tie, a folder of the mkdtemp shape reads <tmp>; every other path reads the
-        checkout's or the ledger's token, so a checkout file never merges with a random one."""
+    def test_tmp_spelled_as_the_checkout_or_ledger_never_reads_tmp(self) -> None:
+        """On a tie (TMPDIR set to the checkout), every path reads the
+        checkout's or the ledger's token and nothing reads <tmp>, so a checkout or ledger
+        folder of the mkdtemp shape (or a link of that name to either) never merges with a
+        random folder."""
         for directory, repo, token in (("/ledger-x", "/t", "<repo>"),
                                        ("/t", "/repo-x", "<ledger>")):
             def local(element: str) -> str:
                 return self.tool.localize(element, Path(directory), Path(repo), "/t")
 
             with self.subTest(token=token):
-                self.assertEqual(local("/t/tmpab12cd34/x"), "<tmp>/x")
-                self.assertEqual(local("/t/tmpzz99yy88/x"), "<tmp>/x")
-                self.assertEqual(local("/t/orch-enum-ab12cd34"), "<tmp>")
+                spellings = dict(self.tool.host_paths(directory, repo, "/t"))
+                self.assertEqual(spellings["/t"], (token,), spellings)
+                self.assertEqual(local("/t/tmpab12cd34/x"), token + "/tmpab12cd34/x")
+                self.assertEqual(local("/t/orch-enum-ab12cd34"), token + "/orch-enum-ab12cd34")
+                self.assertEqual(local("/t/a b/x"), token + "/a b/x")
                 self.assertEqual(local("/t/tools/x.py"), token + "/tools/x.py")
                 self.assertEqual(local("/t/venv/bin/x"), token + "/venv/bin/x")
                 self.assertEqual(local("/t/ledger.jsonl"), token + "/ledger.jsonl")
@@ -1388,6 +1491,74 @@ class AttachedOptionRecordTests(LedgerCase):
         )
 
 
+class LaunchLinkTests(LedgerCase):
+    """The hook resolves, at launch, an argv path under the temporary root that a symlink
+    leads out of the root or into the repository root or DIR, so a script of the checkout
+    reached through a link that a test made in a random folder, at any depth, never shares
+    the row of a fixture of the same name, whether or not the link is still there when check
+    runs. A link that stays inside the root and leads to neither keeps its text."""
+
+    rows = ("run-c\t'<venv>/python3' '<tmp>/sub/tooldir/x\\.py'\ttools/anchor.txt:1\tPROBE\t"
+            "a fixture in a random folder\n")
+
+    def launch_through_link(self, remove: bool) -> subprocess.CompletedProcess:
+        root = self.dir.parent
+        (self.tree / "tools" / "x.py").write_text("pass\n", encoding="utf-8")
+        fixture = Path(tempfile.mkdtemp(prefix="orch-enum-", dir=str(root))) / "sub" / "tooldir"
+        fixture.mkdir(parents=True)
+        (fixture / "x.py").write_text("pass\n", encoding="utf-8")
+        link = Path(tempfile.mkdtemp(prefix="orch-enum-", dir=str(root))) / "sub" / "tooldir"
+        link.parent.mkdir()
+        os.symlink(str(self.tree / "tools"), str(link))
+        self.mark("begin", "run-c")
+        for script in (fixture / "x.py", link / "x.py"):
+            result = self.child([str(script)])
+            self.assertEqual(result.returncode, 0, result.stderr)
+        if remove:
+            os.unlink(str(link))
+        self.mark("end", "0", "run-c")
+        records = self.records()
+        self.assertNotIn("resolved", records[-2])
+        self.assertEqual(records[-1]["resolved"], [[1, os.path.realpath(str(self.tree / "tools" / "x.py"))]])
+        return self.check()
+
+    def assert_reads_the_checkout_script(self, result: subprocess.CompletedProcess) -> None:
+        self.assertEqual(result.returncode, 1, result.stderr)
+        unlisted = [line for line in result.stderr.splitlines() if "unlisted record" in line]
+        self.assertEqual(len(unlisted), 1, result.stderr)
+        self.assertIn("'<venv>/python3' '<repo>/tools/x.py'", unlisted[0])
+        self.assertNotIn("stale row", result.stderr)
+
+    def test_a_nested_link_to_the_checkout_reads_as_the_checkout_script(self) -> None:
+        self.assert_reads_the_checkout_script(self.launch_through_link(remove=False))
+
+    def test_a_link_removed_before_check_still_reads_as_the_checkout_script(self) -> None:
+        self.assert_reads_the_checkout_script(self.launch_through_link(remove=True))
+
+    def test_a_link_inside_the_root_or_dir_keeps_its_text(self) -> None:
+        """A link to a file of the same random folder, as the enumerator and migrator suites
+        pass, and the ledger venv's own interpreter, which links to the base interpreter
+        outside the root, as the stage 2 suite passes it, both keep their text."""
+        folder = Path(tempfile.mkdtemp(prefix="orch-enum-", dir=str(self.dir.parent)))
+        (folder / "TODO.md").write_text("", encoding="utf-8")
+        os.symlink(str(folder / "TODO.md"), str(folder / "link.md"))
+        self.assertFalse(os.path.realpath(self.py).startswith(str(self.dir.parent) + "/"))
+        result = self.child([FLAG_I, "-c", "pass", str(folder / "link.md"), "TODO.md", self.py],
+                            cwd=str(folder))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("resolved", self.records()[-1])
+
+    def test_record_shape_reads_the_resolved_member(self) -> None:
+        tool = load_tool()
+        base = {"kind": "record", "pid": 1, "ppid": 2, "executable": "e", "argv": ["a", "b", "c"]}
+        self.assertTrue(tool.known_shape(base))
+        self.assertTrue(tool.known_shape(dict(base, resolved=[[1, "/x"], [2, "/y"]])))
+        for bad in ([], [[0, "/x"]], [[3, "/x"]], [[True, "/x"]], [[2, "/x"], [1, "/y"]],
+                    [[1, "/x"], [1, "/y"]], [[1, 2]], [[1]], "/x", [[1, "/x", 3]]):
+            self.assertFalse(tool.known_shape(dict(base, resolved=bad)), bad)
+        self.assertEqual(tool.launch_argv(dict(base, resolved=[[2, "/y"]])), ["a", "b", "/y"])
+
+
 class SplitBatteryTests(unittest.TestCase):
     """The build host's required battery splits tools/run_all_checks.sh into jobs.
 
@@ -1405,10 +1576,21 @@ class SplitBatteryTests(unittest.TestCase):
     # the ledger venv's interpreter and loads site.
     UNLISTED = "bash -c '" + PY_WORD + " -c pass'"
 
-    def run_job(self, text: str, relative: bool = False) -> tuple:
+    # A run line that passes only when TMPDIR is absolute and physical (no symlink and no ..
+    # component) and is the folder that holds the job's own ledger folder.
+    ROOT_GATE = ("run bash -c 'test \"$TMPDIR\" = \"$(cd -P -- \"$TMPDIR\" && pwd -P)\" "
+                 "&& set -- \"$TMPDIR\"/tmp.*/ledger.jsonl && test \"$#\" = 1 && test -f \"$1\"'\n")
+
+    def run_job(self, text: str, relative: bool = False, through_link: bool = False) -> tuple:
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp, True)
         tmpdir = os.path.relpath(str(tmp), str(REPO)) if relative else str(tmp)
+        if through_link:
+            # A symlink, then .., which the kernel and mktemp read through the link's target
+            # (tmp/deep) and a lexical normpath reads as tmp itself.
+            (tmp / "deep" / "sub").mkdir(parents=True)
+            os.symlink(str(tmp / "deep" / "sub"), str(tmp / "lnk"))
+            tmpdir = str(tmp / "lnk") + "/.."
         result = subprocess.run(
             ["bash", "-c", text, str(RUN_ALL)],
             cwd=str(REPO),
@@ -1418,7 +1600,8 @@ class SplitBatteryTests(unittest.TestCase):
             text=True,
             check=False,
         )
-        ledgers = glob.glob(str(tmp) + "/*/ledger.jsonl")
+        ledgers = glob.glob(str(tmp) + "/*/ledger.jsonl") + glob.glob(
+            str(tmp) + "/deep/*/ledger.jsonl")
         return result, result.stdout + result.stderr, ledgers
 
     def runner_lines(self) -> list[str]:
@@ -1476,6 +1659,19 @@ class SplitBatteryTests(unittest.TestCase):
         self.assertIn("unlisted record under", output)
         self.assertEqual(len(ledgers), 1, output)
 
+    def test_one_gate_job_exports_its_ledger_root_as_a_physical_tmpdir(self) -> None:
+        """Under a relative TMPDIR, and under one spelled through a symlink and then .., the
+        run line gets the folder that holds the ledger folder as TMPDIR, absolute and
+        physical, and create,
+        mark and check name one folder, so the job passes and removes its ledger."""
+        for relative, through_link in ((True, False), (False, True), (False, False)):
+            with self.subTest(relative=relative, through_link=through_link):
+                result, output, ledgers = self.run_job(
+                    self.job_k(self.ROOT_GATE), relative=relative, through_link=through_link)
+                self.assertEqual(result.returncode, 0, output)
+                self.assertNotIn("site ledger", output, output)
+                self.assertEqual(ledgers, [], output)
+
 
 class AllowlistTests(unittest.TestCase):
     def test_allowlist_rows_are_well_formed(self) -> None:
@@ -1483,11 +1679,9 @@ class AllowlistTests(unittest.TestCase):
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         rows = module.load_allowlist(ALLOWLIST)
-        run_lines = set()
-        for line in RUN_ALL.read_text(encoding="utf-8").splitlines():
-            stripped = line.strip()
-            if stripped.startswith("run "):
-                run_lines.add(stripped[4:])
+        # The run lines as check reads them, so an indented line that the build host's
+        # splitter and check do not take as a run line fails here too.
+        run_lines = module.runner_run_lines(RUN_ALL)
         for row in rows:
             self.assertIn(row[0], run_lines, f"row run line not in run_all_checks.sh: {row[0]}")
 

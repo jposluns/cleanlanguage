@@ -5183,10 +5183,27 @@ def check_vendor_pin(failures: list[str]) -> int:
     return 2
 
 
+# Runs the script named by its first operand as __main__ with the rest as its arguments, after putting back at the
+# front of sys.path what an unisolated script launch would search: the script folder, each PYTHONPATH entry (which -I
+# ignores) and, wider than such a launch, the working folder. Launched under -I and -S, so site never runs.
+PARENT_PATH_PROGRAM = (
+    "import os, runpy, sys\n"
+    "sys.argv = sys.argv[1:]\n"
+    "paths = [os.path.dirname(os.path.abspath(sys.argv[0]))]\n"
+    "paths += [entry for entry in os.environ.get('PYTHONPATH', '').split(os.pathsep) if entry]\n"
+    "sys.path[:0] = paths + [os.getcwd()]\n"
+    "runpy.run_path(sys.argv[0], run_name='__main__')\n"
+)
+
+
 def check_parser_child(failures: list[str]) -> int:
     """Each page is parsed in a parser child (tools/build-site.py PARSER_CHILD) that imports tools/vendor and the
     standard library alone: a stand-in for each vendored package in tools/, the working folder and PYTHONPATH, with
-    the vendored copy removed (pin updated), is never run and the guard refuses. On a copy of the generator, each
+    the vendored copy removed (pin updated), is never run and the guard refuses. The copy's parent is run twice for
+    each stand-in: as an isolated script, and under -I and -S with the search path that an unisolated script launch
+    would give it put back by PARENT_PATH_PROGRAM (the script folder, each PYTHONPATH entry and the working folder),
+    so a parent that imports a vendored package in its own process finds the stand-in and fails the case. On a copy
+    of the generator, each
     CHILD_FAILURES case refuses the page with its phrase: a child that cannot start, fails, runs too long, writes
     output that is not its readings, or imports a vendored package from elsewhere; a page as bytes or not UTF-8; and a
     vendored copy off its pin, which starts no child. The child runs under -I and -S with an empty environment
@@ -5206,12 +5223,17 @@ def check_parser_child(failures: list[str]) -> int:
                 (folder / f"{package}.py").write_text(f"open({str(marker)!r}, 'w').close()\n", encoding="utf-8")
             env = {key: value for key, value in os.environ.items() if not key.startswith("PYTHON")}
             env["PYTHONPATH"] = str(elsewhere)
-            result = subprocess.run([sys.executable, "-I", "-S", str(tools / "build-site.py"), "--root", str(root),
-                                     "--main-guard"], capture_output=True, text=True, cwd=elsewhere, env=env)
-            if result.returncode != 1 or marker.exists() or "does not import" not in result.stdout:
-                failures.append(f"parser child, a stand-in {package}: exit {result.returncode}, stand-in ran "
-                                f"{marker.exists()}, expected 1 with 'does not import' and the stand-in never run "
-                                f"({result.stdout.strip()[:300]})")
+            launches = (("an isolated parent", []), ("a parent with the unisolated search path",
+                                                      ["-c", PARENT_PATH_PROGRAM]))
+            for leg, program in launches:
+                cases += bool(program)
+                result = subprocess.run([sys.executable, "-I", "-S", *program, str(tools / "build-site.py"), "--root",
+                                         str(root), "--main-guard"], capture_output=True, text=True, cwd=elsewhere,
+                                        env=env)
+                if result.returncode != 1 or marker.exists() or "does not import" not in result.stdout:
+                    failures.append(f"parser child, a stand-in {package}, {leg}: exit {result.returncode}, stand-in "
+                                    f"ran {marker.exists()}, expected 1 with 'does not import' and the stand-in never "
+                                    f"run ({result.stdout.strip()[:300]} {result.stderr.strip()[-300:]})")
     home = (REPO_ROOT / "site/index.html").read_text(encoding="utf-8")
     page = home.replace("<head>", "<head>" + ROBOTS_META, 1)
     with tempfile.TemporaryDirectory() as scratch:

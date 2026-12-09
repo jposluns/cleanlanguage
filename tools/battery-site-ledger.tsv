@@ -8,9 +8,11 @@
 #                 argv of the record (an argv[0] in the venv bin reads <venv>/NAME, the
 #                 program after -c reads <c:SHA12>, an element over 256 characters reads
 #                 <long:SHA12>; before any digest, the ledger folder reads <ledger>,
-#                 the repository root reads <repo>, the temporary directory with one
-#                 folder name directly under it, when a slash follows the name, reads
-#                 <tmp> (the name alone: letters, digits, _, . and -), as does a
+#                 the repository root reads <repo>, the temporary directory (the
+#                 folder that holds the ledger folder, which the runner exports as TMPDIR) with
+#                 one folder name directly under it, when a slash follows the name,
+#                 reads <tmp> (the name alone: at the start of an element any
+#                 character but / and :, elsewhere letters, digits, _, . and -), as does a
 #                 folder named as a whole path whose name has the mkdtemp shape (a
 #                 known prefix and 8 random characters); the temporary directory,
 #                 the repository root and the ledger folder read so only where no
@@ -68,7 +70,7 @@ bash tools/test-version-selectors.sh	python3\ \-I\ tools/skill\-version\.py\ '<t
 bash tools/test-version-selectors.sh	python3\ \-I\ tools/skill\-version\.py\ '<tmp>/nul_outside'	tools/check-portable-text-sync.sh:85	PINNED	the version_of helper runs the shared extractor with -I alone; test-version-selectors.sh pins and extracts that spelling, so it keeps site; this is one selector fixture
 bash tools/test-version-selectors.sh	python3\ \-I\ tools/skill\-version\.py\ '<tmp>/two_part'	tools/check-portable-text-sync.sh:85	PINNED	the version_of helper runs the shared extractor with -I alone; test-version-selectors.sh pins and extracts that spelling, so it keeps site; this is one selector fixture
 bash tools/test-version-selectors.sh	python3\ \-I\ tools/skill\-version\.py\ cleanlanguage/skills/cleanlanguage/SKILL\.md	tools/check-portable-text-sync.sh:85	PINNED	the version_of helper runs the shared extractor with -I alone; test-version-selectors.sh pins and extracts that spelling, so it keeps site; the same argv also comes from the extracted release-skill.yml:80 working tree read
-python3 -I tools/test-child-launch-site.py	'<venv>/python3'\ \-I\ \-c\ '<c:fea1c81b0d87>'	tools/test-child-launch-site.py:658	PROBE	the lint's own probe runs the -I form alone on purpose to read what site loads
+python3 -I tools/test-child-launch-site.py	'<venv>/python3'\ \-I\ \-c\ '<c:fea1c81b0d87>'	tools/test-child-launch-site.py:665	PROBE	the lint's own probe runs the -I form alone on purpose to read what site loads
 python3 -I tools/test-pages-build.py	python3\ \-I\ tools/build\-site\.py\ \-\-check	tools/pages-build.sh:67	GATE_ARGS	pages-build.sh runs each gate as python3 -I with its arguments; the gate list is passed through, so the launch keeps the -I spelling; test-pages-build.py runs its copy of the script with stub gates, each reaching line 67
 python3 -I tools/test-pages-build.py	python3\ \-I\ tools/check\-baseline\-pin\.py	tools/pages-build.sh:67	GATE_ARGS	pages-build.sh runs each gate as python3 -I with its arguments; the gate list is passed through, so the launch keeps the -I spelling; test-pages-build.py runs its copy of the script with stub gates, each reaching line 67
 python3 -I tools/test-pages-build.py	python3\ \-I\ tools/check\-headers\.py	tools/pages-build.sh:67	GATE_ARGS	pages-build.sh runs each gate as python3 -I with its arguments; the gate list is passed through, so the launch keeps the -I spelling; test-pages-build.py runs its copy of the script with stub gates, each reaching line 67

@@ -111,7 +111,7 @@ LEDGER = REPO_ROOT / "tools" / "battery-site-ledger.py"
 ALLOWLIST = REPO_ROOT / "tools" / "battery-site-ledger.tsv"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "1b3d64a88fdb60cce66b2cf7386942c98703f6d47881ca4f461af64f742c026e"
+SCRIPT_SHA256 = "fb3a85dca1a5def165426c978af97580783a2f871e66eedee33718d8aa5ef0e4"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -459,7 +459,8 @@ def run_case(lines: list, pinned: tuple, codes: str = "", version=None, claude: 
                                   timeout=300).returncode
         log = (tmp / "log").read_text(encoding="utf-8").splitlines()
         output = ((tmp / "out").read_bytes() + (tmp / "err").read_bytes()).decode("utf-8", "replace")
-        log = [re.sub(r"plugin validate \S+/skills --strict", "plugin validate STAGED --strict", l) for l in log]
+        # The staged folder lies under TMPDIR, whose name may hold a space; | ends a log field.
+        log = [re.sub(r"plugin validate /[^|]+/skills --strict", "plugin validate STAGED --strict", l) for l in log]
         return code, log, output
 
 

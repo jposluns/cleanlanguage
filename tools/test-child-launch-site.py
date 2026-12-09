@@ -41,7 +41,9 @@ Rules, each returning findings as (file, line, rule, text):
    chain that holds at least one literal string segment is read: a chain of names alone, such
    as sys.executable + flags, is not.
 3. shell: in every tools/*.sh, after joining backslash-continued lines and skipping comment lines,
-   (a) each ``python3 -I -`` stdin-program launch must be ``python3 -I -S -``; (b) each line that
+   (a) each ``python3 -I -`` stdin-program launch must be ``python3 -I -S -``, where the dash
+   ends its word as bash ends an unquoted word: at white space, the end of the line, or one of
+   ; & | ( ) < > (so ``-;``, ``->/dev/null`` and ``-<<TAG`` are read); (b) each line that
    names the extractor or the client by its tools/ path and holds a python or pypy word must
    launch each named path as ``python3 -I -S <path>``. A path that stands among the operands of a
    stdin-program launch, with no ; & | ` or $( and no other python word between them, is data and
@@ -90,7 +92,8 @@ client by path, and stdin-program launches spelt exactly ``python3 -I -`` or ``p
 with one space between words. It does not read a shell launch of any other tools/ script, such
 as ``python3 -I tools/skill-version.py``; a ``python3 -I -c`` launch; a launch of a script by a
 variable or a path outside tools/; a stdin-program launch with other spacing, another option,
--IS, a versioned interpreter word, or with no -I; a here-document whose operator is not on the
+-IS, a versioned interpreter word, or with no -I, or whose dash quotes or a backquote continue
+(-'' or -"" is the word - to bash); a here-document whose operator is not on the
 physical line of its stdin-program launch, or a second here-document on that line; one that
 cat or another command writes to a file that a later command runs; or shell text inside Python
 constants other than rule 2(b)'s named-tool line test. Rule 4 does not see a zero passed through a
@@ -101,12 +104,13 @@ launches and the product self re-execs keep -I alone (exception table).
 
 Known launches outside the scope (a list of what is known, not a bound: unlisted spellings are
 not checked). These carry -S, but the check does not read them, so a removal is not caught:
-tools/test-portable-text-release-date.sh:150, 157 and 326; the stand-in client re-exec at
-tools/test-portable-text-release-date.sh:397, in the file that cat writes at :390;
-tools/test-ci-status.sh:324, 513, 573, 625, 2587, 3043, 3070, 3072, 3089, 3115, 3188, 3297,
-3384 and 3447; tools/release-package.sh:325, 516, 521, 523 and 529;
+tools/test-portable-text-release-date.sh:153, 160 and 329; the stand-in client re-exec at
+tools/test-portable-text-release-date.sh:400, in the file that cat writes at :393;
+tools/test-ci-status.sh:329, 518, 578, 630, 3635, 4092, 4119, 4121, 4138, 4164, 4237, 4346,
+4433 and 4496; tools/release-package.sh:347, 549, 556, 558 and 564;
 tools/ci-status.sh:196 and 259; tools/pages-build.sh:55; tools/check-portable-text-sync.sh:233,
-234, 236, 242 and 260; tools/release-dry-run.sh:783, 789, 802 to 806, 810 to 812, 815 and 910;
+234, 236, 242 and 260; tools/release-dry-run.sh:624, 783, 789, 802 to 806, 810 to 812, 815
+and 910; the ledger tool launches at tools/run_all_checks.sh:89, 98, 121 and 130;
 the fixture wrapper text that tools/test-release-dry-run-refs.py:1551, 3295, 3352 and 3405
 writes; and the hosted and pre-tag fixture launches of tools/test-release-dry-run-refs.py,
 -I -S as call arguments, which rule 1 does not read. These pass the caller's arguments to an
@@ -119,7 +123,7 @@ gate launch ``python3 -I "$@"`` that tools/test-shell-launch-isolation.py pins; 
 ``python3 -I tools/skill-version.py`` launches at tools/check-portable-text-sync.sh:85 and
 tools/release-dry-run.sh:536, a spelling that tools/test-version-selectors.sh pins; the
 workflow run texts replayed at tools/test-version-selectors.sh:334 and 364 and
-tools/test-release-skill-workflow.py:1066 and 1083, since top-level workflow launches keep -I
+tools/test-release-skill-workflow.py:1140 and 1157, since top-level workflow launches keep -I
 alone; the run_all_checks.sh suite launches; and the planted command text at
 tools/test-release-package-dist.py:814 (ANCHOR rows in battery-site-ledger.tsv). The check reads only
 tools/; launches elsewhere are neither read nor listed, such as the child launches of the vendored
@@ -148,8 +152,11 @@ CORE_ZERO = re.compile(r"setrlimit\s*\(\s*resource\.RLIMIT_CORE\s*,\s*[(\[]\s*0\
 TOOL_PATH = re.compile(r"(?<![A-Za-z0-9_-])tools/skill-release-date(?:-client)?\.py(?![\w.-])")
 PYTHON_WORD = re.compile(r"(?<!\.)(?:python|pypy)[0-9.]*(?![\w-])")
 NO_SITE_BEFORE = re.compile(r"(?:^|(?<=[ \t(|&;!`\"']))python3 -I -S $")
-STDIN_LAUNCH = re.compile(r"(?:^|(?<=[ \t(|&;!`\"']))python3 -I (?:-S )?-(?=\s|$|<)")
-STDIN_WITH_SITE = re.compile(r"(?:^|(?<=[ \t(|&;!`\"']))python3 -I -(?=\s|$|<)")
+# The dash of a stdin-program launch ends its word where bash ends an unquoted word: at white
+# space, the end of the line, or one of ; & | ( ) < >, so ->/dev/null, -; and -<<TAG read too.
+WORD_END = r"(?=[\s;&|()<>]|$)"
+STDIN_LAUNCH = re.compile(r"(?:^|(?<=[ \t(|&;!`\"']))python3 -I (?:-S )?-" + WORD_END)
+STDIN_WITH_SITE = re.compile(r"(?:^|(?<=[ \t(|&;!`\"']))python3 -I -" + WORD_END)
 COMMAND_BREAK = re.compile(r"[;&|`\n]|\$\(")
 HERE_OP = re.compile(r"(?<!<)<<(?!<)")
 HERE_DOC = re.compile(r"<<(-?)[ \t]*(?:'([A-Za-z0-9_]+)'|\"([A-Za-z0-9_]+)\"|([A-Za-z0-9_]+))(?=[\s;&|<>()]|$)")
@@ -758,6 +765,21 @@ class ChildLaunchSiteTest(unittest.TestCase):
                          [(1, "3: stdin-program launch without python3 -I -S")])
         body = "import subprocess, sys\nsubprocess.run([" + EXE + ", '-I', 'x.py'])\n"
         self.assertEqual([line for line, _ in shell_findings("python3 -I -S -<<'PY'\n" + body + "PY\n")], [3])
+
+    def test_rule_3_stdin_launch_with_an_attached_delimiter(self):
+        """Bash ends the dash's word at ; & | ( ) < > as at white space, so each of these
+        launches reads its program from stdin with site loaded unless it carries -S."""
+        unsited = "3: stdin-program launch without python3 -I -S"
+        for text in ("python3 -I ->/dev/null <<'PY'\nprint(1)\nPY\n", "python3 -I -;\n",
+                     "python3 -I -|cat\n", "python3 -I -&\n", "(python3 -I -)\n",
+                     "python3 -I -</dev/null\n", "x=$(python3 -I -)\n"):
+            self.assertIn((1, unsited), shell_findings(text), text)
+            self.assertNotIn((1, unsited), shell_findings(text.replace("-I -", "-I -S -", 1)), text)
+        for text in ("python3 -I -x\n", "python3 -I -S -x\n", "python3 -I --\n"):
+            self.assertEqual(shell_findings(text), [], text)
+        body = "import subprocess, sys\nsubprocess.run([" + EXE + ", '-I', 'x.py'])\n"
+        for head in ("python3 -I -S ->/dev/null <<'PY'\n", "(python3 -I -S -)<<'PY'\n"):
+            self.assertEqual([line for line, _ in shell_findings(head + body + "PY\n")], [3], head)
 
     def test_rule_2a_needs_a_separator_after_the_no_site_flag(self):
         q = "'"
