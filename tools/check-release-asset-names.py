@@ -114,17 +114,24 @@ not # is read the same way, under the number of its LF line, so a bare
 carriage return cannot hide a name behind a #-led start. Inside
 tools/copy-baseline.py and tools/check-baseline-pin.py the sums name is exempt
 (their .baseline protocol). In tools/build-site.py one value alone is exempt
-from the sums branch, as the table EXEMPT_VALUES keys it by file and name: the
-str constant assigned by the one module-level statement that assigns to
-VENDOR_MANIFEST_NAME alone (one target, a plain name). That value names the
-manifest of the vendored HTML5 parser under tools/vendor, a file distinct from
-the release sums asset that happens to share its name. It is spared only when
-it equals the sums name exactly, letter case included, and then only that
-constant is spared, so another value on the same line or anywhere else in the
-file is a hit. When no such statement exists, more than one does (an annotated
-or nested assignment, or one with more targets, is not such a statement), or
-it assigns anything else, nothing is spared, a sums-name match there is a hit,
-and the exemption is stale.
+from the sums branch. The table EXEMPT_VALUES pairs that file with the name
+VENDOR_MANIFEST_NAME; the lint reads it as a mapping from file to name, so a
+file has at most one exempt name, and a later pair for the same file would
+replace an earlier one. The value spared is the str constant assigned by the
+one module-level plain assignment to VENDOR_MANIFEST_NAME (an ast.Assign with
+one target, a plain name). That value names the manifest of the vendored
+HTML5 parser under tools/vendor, a file distinct from the release sums asset
+that happens to share its name. It is spared only when it equals the sums
+name exactly, letter case included, and then only that constant is spared,
+so a sums name in any other value the walk reads, on the same line or
+anywhere else in the file, is a hit. When no such assignment exists, more than
+one does, or it assigns anything else, nothing is spared, a sums-name match
+there is a hit, and the exemption is stale. Only plain module-level
+assignments are counted: an annotated or nested assignment, or one with more
+targets, is not such an assignment, and neither it nor any other statement
+that binds the name (an augmented assignment, a for target, an import, a del,
+an assignment expression or a global rebinding in a function) counts as one
+or cancels it (residual 12).
 
 What it does not catch (residuals, each stated here):
 1. A sums-name misuse inside the 2 exempt baseline files, which hold the sums
@@ -222,8 +229,14 @@ What it does not catch (residuals, each stated here):
 12. A misuse through the exempt value of tools/build-site.py: code that reads
     VENDOR_MANIFEST_NAME, or any name bound to its value, where the release
     sums asset is meant is not caught, since a name reached through a variable
-    is outside the claim; only the spelled constant of that one statement is
-    spared, and a spelled sums name anywhere else in that file is a hit.
+    is outside the claim. Any other statement that binds VENDOR_MANIFEST_NAME
+    and is not a plain module-level assignment (an annotated, augmented or
+    nested assignment, one with more targets, a for target, an import, a del,
+    an assignment expression or a global rebinding in a function) leaves the
+    constant of the one plain assignment spared and the exemption not stale.
+    Only that spelled constant is spared: a sums name in any other value the
+    walk reads in that file is a hit, while one in a comment or docstring
+    there is not read, as in every file.
 Files never read: every file outside the scope above, notably the install
 page site-src/pages/install.html, INSTALL.md (which spells asset names and is
 pinned by no cross-check), README.md, release notes, site/, plugin/,
@@ -511,8 +524,10 @@ def build_branches(release_assets) -> dict[str, re.Pattern]:
 
 # Files that may match the sums branch only (their .baseline protocol).
 EXEMPT = ("tools/copy-baseline.py", "tools/check-baseline-pin.py")
-# Values that may match the sums branch only, each a file and a name: the str constant of the one module-level
-# statement that assigns to that name alone, when it is the sums name exactly (the manifest of the vendored parser).
+# Values that may match the sums branch only. Each pair is a file and a name, read as a mapping from file to name, so
+# a file has one exempt name at most: the str constant of the one module-level plain assignment to that name (an
+# ast.Assign with one target, a plain name), when it is the sums name exactly (the manifest of the vendored parser).
+# No other statement that binds the name counts as that assignment or cancels it.
 EXEMPT_VALUES = (("tools/build-site.py", "VENDOR_MANIFEST_NAME"),)
 
 SCOPES = (
@@ -570,9 +585,10 @@ def _flat(node: ast.AST) -> str:
 
 
 def exempt_value(tree: ast.AST, name: str, sums: str) -> ast.AST | None:
-    """The str constant node that the one module-level statement assigning to name alone (one target, a plain name)
-    assigns, when that constant is sums exactly; None when no such statement, or more than one, exists, or when it
-    assigns anything else."""
+    """The str constant node that the one module-level plain assignment to name (an ast.Assign with one target, a
+    plain name) assigns, when that constant is sums exactly; None when no such assignment, or more than one, exists,
+    or when it assigns anything else. No other statement that binds name (an annotated or augmented assignment, a
+    for target, an import, a del) is counted, so none counts as that assignment or cancels it."""
     assigned = [statement.value for statement in tree.body
                 if isinstance(statement, ast.Assign) and len(statement.targets) == 1
                 and isinstance(statement.targets[0], ast.Name) and statement.targets[0].id == name]

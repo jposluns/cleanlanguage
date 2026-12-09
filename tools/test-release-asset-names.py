@@ -241,6 +241,12 @@ def hit_and_refuse(hits, refusals):
     return ("BOTH", (hits, refusals))
 
 
+def in_turn(*cases):
+    """Several trees one row checks in turn, each a pair of changes and expected result; the row fails when any
+    does."""
+    return ("TURN", cases)
+
+
 ROWS = {
     "b1": ({"tools/case.py": 'X = "cleanlanguage.zip"\n'}, hit("tools/case.py:1")),
     "b2": ({"tools/case.py": 'X = ("clean" "language.zip")\n'}, hit("tools/case.py:1")),
@@ -366,15 +372,21 @@ ROWS = {
     # unparsable, never a traceback. UnparsableTest pins RecursionError, which depends on the stack size.
     "f7": ({"tools/case.py": "X = " + "+" * 6000 + "1\n"}, refuse("refuse: unparsable: tools/case.py")),
     "f8": ({"tools/case.py": "X = " + "-" * 200000 + "1\n"}, refuse("refuse: unparsable: tools/case.py")),
-    # v1 to v9: the exempt value of tools/build-site.py (T0 holds it alone, so every ok row pins that it is spared).
-    # Only the one constant is spared: the sums name elsewhere in the file (v1) or on the same line (v2) is a hit.
-    # Nothing is spared, and the exemption is stale, when the statement is doubled (v3), its value differs in letter
-    # case (v4) or is bytes (v8), the file is missing (v5), or the assignment is nested (v6), annotated (v7) or has
-    # more targets (v9).
+    # v1 to v13: the exempt value of tools/build-site.py (T0 holds it alone, so every ok row pins that it is spared).
+    # Only the one constant is spared: the sums name elsewhere in the file (v1) is a hit. v2 checks 2 trees in turn,
+    # since the lint prints a line once however many matches it holds: the assignment sharing its line with other
+    # code is no hit, which fails when the exemption is removed, and a second sums name on that line is a hit, which
+    # fails when the exemption is widened to the line or the file. Nothing is spared, and the exemption is stale,
+    # when the statement is doubled (v3), its value differs in letter case (v4), is bytes (v8) or is no constant
+    # (v13), the file is missing (v5), or the assignment is nested (v6), annotated (v7) or has more targets (v9).
+    # v10: the value is compared with the module's sums name, never a spelled copy of it. v11: only the sums branch
+    # is lifted from the spared value, so a match of another branch there is a hit. v12: an augmented assignment is
+    # no plain assignment, so it neither counts as one nor cancels the exemption.
     "v1": ({"tools/build-site.py": 'VENDOR_MANIFEST_NAME = "SHA256SUMS"\ndef f():\n    return "SHA256SUMS"\n'},
            hit("tools/build-site.py:3")),
-    "v2": ({"tools/build-site.py": 'VENDOR_MANIFEST_NAME = "SHA256SUMS"; X = "SHA256SUMS"\n'},
-           hit("tools/build-site.py:1")),
+    "v2": ({}, in_turn(({"tools/build-site.py": 'VENDOR_MANIFEST_NAME = "SHA256SUMS"; X = 1\n'}, ok(5)),
+                       ({"tools/build-site.py": 'VENDOR_MANIFEST_NAME = "SHA256SUMS"; X = "SHA256SUMS"\n'},
+                        hit("tools/build-site.py:1")))),
     "v3": ({"tools/build-site.py": 'VENDOR_MANIFEST_NAME = "SHA256SUMS"\nVENDOR_MANIFEST_NAME = "SHA256SUMS"\n'},
            hit_and_refuse(("tools/build-site.py:1", "tools/build-site.py:2"),
                           ("refuse: stale-exemption: tools/build-site.py",))),
@@ -389,6 +401,20 @@ ROWS = {
            hit_and_refuse(("tools/build-site.py:1",), ("refuse: stale-exemption: tools/build-site.py",))),
     "v9": ({"tools/build-site.py": 'VENDOR_MANIFEST_NAME = X = "SHA256SUMS"\n'},
            hit_and_refuse(("tools/build-site.py:1",), ("refuse: stale-exemption: tools/build-site.py",))),
+    # v10 and v11 hold the real module with SUMS_NAME rebound after it, which the lint reads as the sums name.
+    "v10": ({"tools/release_assets.py": MODULE_PATH.read_text(encoding="utf-8") + 'SUMS_NAME = "B2SUMS"\n',
+             "tools/copy-baseline.py": 'P = ".baseline/B2SUMS"\n',
+             "tools/check-baseline-pin.py": 'P = ".baseline/B2SUMS"\n',
+             "tools/build-site.py": 'VENDOR_MANIFEST_NAME = "B2SUMS"\n'}, ok(5)),
+    "v11": ({"tools/release_assets.py": MODULE_PATH.read_text(encoding="utf-8")
+             + 'SUMS_NAME = "cleanlanguage-plugin.sums"\n',
+             "tools/copy-baseline.py": 'P = "cleanlanguage-plugin.sums"\n',
+             "tools/check-baseline-pin.py": 'P = "cleanlanguage-plugin.sums"\n',
+             "tools/build-site.py": 'VENDOR_MANIFEST_NAME = "cleanlanguage-plugin.sums"\n'},
+            hit("tools/build-site.py:1", "tools/check-baseline-pin.py:1", "tools/copy-baseline.py:1")),
+    "v12": ({"tools/build-site.py": 'VENDOR_MANIFEST_NAME = "SHA256SUMS"\nVENDOR_MANIFEST_NAME += ""\n'}, ok(5)),
+    "v13": ({"tools/build-site.py": "VENDOR_MANIFEST_NAME = SUMS\n"},
+            refuse("refuse: stale-exemption: tools/build-site.py")),
 }
 
 
@@ -445,7 +471,16 @@ def build_fixture(root: Path, changes: dict) -> None:
 
 class LintTableTest(unittest.TestCase):
     def check_row(self, name):
-        changes, (kind, value) = ROWS[name]
+        changes, expected = ROWS[name]
+        if expected[0] == "TURN":
+            for step, (step_changes, step_expected) in enumerate(expected[1], start=1):
+                with self.subTest(step=step):
+                    self.check_tree(name, step_changes, step_expected)
+        else:
+            self.check_tree(name, changes, expected)
+
+    def check_tree(self, name, changes, expected):
+        kind, value = expected
         if any(content is UNREADABLE or content is UNREADABLE_FOLDER for content in changes.values()) and os.geteuid() == 0:
             self.skipTest("root reads a mode 000 file, so this row needs a uid other than 0")
         if name in ("g5", "n2") and not hasattr(ast, "TemplateStr"):

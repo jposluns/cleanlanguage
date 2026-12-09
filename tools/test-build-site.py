@@ -5074,10 +5074,14 @@ GUARD_PASSES = (
 def vendor_copy(scratch: Path) -> Path:
     """A copy of tools/build-site.py, tools/release_assets.py and tools/vendor under ``scratch``/tools, for changes to
     the vendored parser. The generator loads tools/release_assets.py from beside its own file (_load_sibling), so the
-    copy gets it there; without it, the copy stops with exit 3 before it reaches the change a case makes.
-    The generator takes the vendored parser from the root it builds or checks, so a case that changes the copy's
-    vendor folder runs the copy with ``scratch`` as that root (vendor_copy(guard_root(...)) or --root ``scratch``);
-    a vendor folder already there, as guard_root makes it, is kept."""
+    copy gets it there; without it, the copy stops with exit 3 (SystemExit(3) where a case imports it) before it
+    reaches the change a case makes. A case uses the copy in one of 2 ways. It runs the copy as a program with
+    ``scratch`` as the root it builds or checks (vendor_copy(guard_root(...)) and --root ``scratch``), since the
+    generator then takes the vendored parser from that root, as check_vendor and the stand-in cases of
+    check_parser_child do. Or it imports the copy, in this process (load_module) or in a child program
+    (vendor_script), and calls its functions, passing the copied tools/vendor where a function takes a vendor folder,
+    as the other cases of check_parser_child and check_draft_parser_rows do. A vendor folder already there, as
+    guard_root makes it, is kept."""
     tools = scratch / "tools"
     tools.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(GENERATOR, tools / "build-site.py")
