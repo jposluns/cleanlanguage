@@ -67,21 +67,36 @@ tools/test-release-asset-names.py. Each check of both exemption
 paths, for the 2 baseline tools and for the value in
 tools/build-site.py, fails a case there when it is removed, and so do
 the str type checks of an f-string part, of an f-string field and of
-the docstring skip. Rows v14 to v17 pin the plain-name target check,
-the restriction to the file the table names, the per-file refusal of
-that file and that no shell or workflow line is spared. Rows b10b and
-n5 pin the str checks of the docstring skip and of an f-string field,
-and the 4 cases of ExemptValueTest pin the rest. Of those 4, 3 call
-the lint's code in the test's own process on a tree or table built
-there, since neither a parsed source nor the table of 1 pair reaches
-the check: a constant of a str subclass, a literal part of an f-string
-that is no str, and 2 pairs of EXEMPT_VALUES for 1 file. The 4th runs
-row v8 under -bb, where comparing the bytes value with the sums name
-would raise. Case v2 checks 2 trees, since the lint prints a line once
-however many matches it holds, so it fails both when the exemption is
-removed and when it is widened to the line or the file. A repository
-case adds a sums name to the real tools/build-site.py and expects a
-hit.
+the docstring skip. Row e1 and most other rows fail when a baseline
+tool leaves EXEMPT, when the pair leaves EXEMPT_VALUES, or when a
+sums name an exemption covers is no longer lifted or recorded. On the
+baseline path, rows e2, e3 and v11 pin that only the sums branch is
+lifted; rows e4, e5, e7, f4 and t1 pin the stale exemption, e7 for a
+file whose values hold no sums name; and row e6 pins that a file
+refused on another ground gets no stale-exemption line. Rows v1 to
+v13 pin the exempt value itself: the assignment that holds it, the
+constant and its comparison with the module's sums name, that only
+that constant is spared, and the stale exemption of its file. Rows
+v14 to v17 pin the plain-name target check, the restriction to the
+file the table names, the per-file refusal of that file and that no
+shell or workflow line is spared. On both paths, a case of RootTest
+and 1 of UntypedEntryTest pin that a tools/ that cannot be listed
+gives no stale-exemption line. Rows b10b and n5 pin the str checks of
+the docstring skip and of an f-string field. The 4 cases of
+ExemptValueTest pin the str type check of the exempt value, the str
+check of an f-string part, and the reading of EXEMPT_VALUES as a mapping
+from file to name, in which a later pair for a file replaces an earlier
+one. Of those 4, 3 call the lint's code in the test's own process on a
+tree or table built there, since neither a parsed source nor the table
+of 1 pair reaches the check: a constant of a str subclass, a literal
+part of an f-string that is no str, and 2 pairs of EXEMPT_VALUES for 1
+file. That last case also fails when the lint fixes the exempt name in
+place of reading it from the table. The 4th runs row v8 under -bb,
+where comparing the bytes value with the sums name would raise. Case v2
+checks 2 trees, since the lint prints a line once however many matches
+it holds, so it fails both when the exemption is removed and when it is
+widened to the line or the file. A repository case adds a sums name to
+the real tools/build-site.py and expects a hit.
 
 tools/test-build-site.py now copies tools/release_assets.py into each
 folder where it puts a copy of the generator: in vendor_copy(); in

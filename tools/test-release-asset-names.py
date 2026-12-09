@@ -372,6 +372,9 @@ ROWS = {
            hit(".github/workflows/case.yml:1")),
     # e6: an exempt file refused on another ground gives that refusal alone, with no stale-exemption beside it.
     "e6": ({"tools/copy-baseline.py": "def (:\n"}, refuse("refuse: unparsable: tools/copy-baseline.py")),
+    # e7: an exempt file whose string values hold no sums-name match is stale. The int of e4 is no value the walk
+    # reads, so e4 never reaches the test that a value of an exempt file matched the sums branch; e7 does.
+    "e7": ({"tools/copy-baseline.py": 'P = "other"\n'}, refuse("refuse: stale-exemption: tools/copy-baseline.py")),
     # f7 and f8: a source nested past the parser's stack raises MemoryError, not SyntaxError, and is refused as
     # unparsable, never a traceback. UnparsableTest pins RecursionError, which depends on the stack size.
     "f7": ({"tools/case.py": "X = " + "+" * 6000 + "1\n"}, refuse("refuse: unparsable: tools/case.py")),
@@ -1333,7 +1336,8 @@ class ExemptValueTest(unittest.TestCase):
     """Checks of the exempt value and of the f-string join that no row reaches as the callers run the lint: the str
     type check of the exempt value, run under -bb and on a tree whose constant is of a str subclass; the str check
     of a literal part of an f-string, which every literal part of a parsed source passes; and the replacement of an
-    earlier pair of EXEMPT_VALUES by a later one, which the table of 1 pair cannot show."""
+    earlier pair of EXEMPT_VALUES by a later one, with the reading of the exempt name from that table rather than a
+    name fixed in the lint, which the table of 1 pair cannot show."""
 
     def test_bytes_value_is_never_compared_with_the_sums_name(self):
         # Row v8 run under -bb, where comparing bytes with str raises: the str type check comes first, so the bytes
@@ -1374,7 +1378,8 @@ class ExemptValueTest(unittest.TestCase):
 
     def test_later_pair_for_a_file_replaces_an_earlier_one(self):
         # EXEMPT_VALUES is read as a mapping, so of 2 pairs for 1 file the later names the exempt name: with
-        # VENDOR_MANIFEST_NAME later the value is spared, and with it earlier nothing is and the exemption is stale.
+        # VENDOR_MANIFEST_NAME later the value is spared, and with it earlier nothing is and the exemption is stale. A
+        # lint that fixes the name VENDOR_MANIFEST_NAME in place of reading it from the table fails the second tree.
         spared = (("tools/build-site.py", "OTHER_NAME"), ("tools/build-site.py", "VENDOR_MANIFEST_NAME"))
         for pairs, expected in (
                 (spared, (0, "ok: 5 files\n", "")),

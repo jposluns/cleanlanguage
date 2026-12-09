@@ -188,33 +188,37 @@ What it does not catch (residuals, each stated here):
    only over-matches); the brace-free interior of the ${ } span; the
    60-second limit on git; the device and inode comparison of git's answer
    with PATH (a textual comparison passes every case, none of which reaches
-   PATH through a symlinked parent); running git by its real path rather than by the name
-   found (the same file unless a race of residual 6 intervenes);
-   RecursionError from a real source (the cases raise it from a stand-in
-   parse, since whether a real source raises it depends on the stack size);
-   the /proc/self/cwd cases of the real-path test and of the entry
-   resolution, which run only where that link exists; the escape of each
-   character of the escape class other than those the cases hold (LF, CR,
-   tab, U+007F, U+0085, U+2028 and U+2029); the refusal of a
-   release_assets constant holding a character of that class other than
-   those the cases hold (LF, U+0001, U+0085 and U+2028); and the put-back of
-   a prior sys.modules entry whose value is None (the cases hold a module
-   entry and no entry). The PATH variable git itself receives is pinned only
-   by a case that calls the search in the test's own process, since git
-   rev-parse runs no other program and so no process case can see it. Of
-   the checks of the exempt value and the join, 3 are pinned only by cases
-   that call the lint in the test's own process on a tree or table built
-   there: the exact str type of the exempt value (no parsed source gives a
-   constant of a str subclass), the str check of a literal part of an
-   f-string (every literal part of a parsed source is a str) and the
-   replacement of an earlier pair by a later one in EXEMPT_VALUES (the table
-   holds 1 pair). A process case pins the str type check of the exempt
-   value only under -bb, where comparing a bytes value with the sums name
-   raises; neither caller runs the lint so, and without -bb that comparison
-   is false either way. The unreadable refusals of
-   PATH, a folder under it, a scope folder and a scoped file, including those
-   of a PATH or scope folder that can be listed but not searched, are pinned
-   only when the cases run under a uid other than 0.
+   PATH through a symlinked parent); running git by its real path rather than
+   by the name found (the same file unless a race of residual 6 intervenes);
+   RecursionError from a real source (the cases raise it from a stand-in parse,
+   since whether a real source raises it depends on the stack size); the
+   /proc/self/cwd cases of the real-path test and of the entry resolution,
+   which run only where that link exists; the escape of each character of the
+   escape class other than those the cases hold (LF, CR, tab, U+007F, U+0085,
+   U+2028 and U+2029); the refusal of a release_assets constant holding a
+   character of that class other than those the cases hold (LF, U+0001, U+0085
+   and U+2028); and the put-back of a prior sys.modules entry whose value is
+   None (the cases hold a module entry and no entry). The PATH variable git
+   itself receives is pinned only by a case that calls the search in the test's
+   own process, since git rev-parse runs no other program and so no process
+   case can see it. Of the checks of the exempt value and the join, 4 are
+   pinned only by cases that call the lint in the test's own process on a tree
+   or table built there: the exact str type of the exempt value (no parsed
+   source gives a constant of a str subclass), the str check of a literal part
+   of an f-string (every literal part of a parsed source is a str), the
+   replacement of an earlier pair by a later one in EXEMPT_VALUES, and the
+   reading of the exempt name from that table rather than a name fixed in the
+   lint (the table holds 1 pair, and a lint that fixes the name of that pair
+   passes every process case). Without the str type check of the exempt value,
+   a process run of the lint on a bytes value compares it with the sums name:
+   under -b that writes a BytesWarning to stderr, under -bb it raises, and with
+   neither flag the comparison is false and the output is unchanged. So a
+   process case can pin the check only under -b or -bb, and under -b only by
+   comparing the whole stderr; the process case runs under -bb, and neither
+   caller runs the lint with either flag. The unreadable refusals of PATH, a
+   folder under it, a scope folder and a scoped file, including those of a PATH
+   or scope folder that can be listed but not searched, are pinned only when
+   the cases run under a uid other than 0.
 10. No process-level case pins a whole output stream of the packager or the
     dry run: they print progress to stdout, and in a module-missing case the
     interpreter writes its own diagnostic line, naming the fixture path, to
