@@ -5145,7 +5145,7 @@ def check_vendor(failures: list[str]) -> int:
             root = guard_root(Path(scratch))
             tools = vendor_copy(root)
             change(tools / "vendor")
-            result = subprocess.run([sys.executable, "-I", str(tools / "build-site.py"), "--root", str(root),
+            result = subprocess.run([sys.executable, "-I", "-S", str(tools / "build-site.py"), "--root", str(root),
                                      "--main-guard"], capture_output=True, text=True)
             refused = [page for page in read
                        if f"site/{page} cannot be read by the vendored HTML5 parser" in result.stdout]
@@ -5206,7 +5206,7 @@ def check_parser_child(failures: list[str]) -> int:
                 (folder / f"{package}.py").write_text(f"open({str(marker)!r}, 'w').close()\n", encoding="utf-8")
             env = {key: value for key, value in os.environ.items() if not key.startswith("PYTHON")}
             env["PYTHONPATH"] = str(elsewhere)
-            result = subprocess.run([sys.executable, str(tools / "build-site.py"), "--root", str(root),
+            result = subprocess.run([sys.executable, "-I", "-S", str(tools / "build-site.py"), "--root", str(root),
                                      "--main-guard"], capture_output=True, text=True, cwd=elsewhere, env=env)
             if result.returncode != 1 or marker.exists() or "does not import" not in result.stdout:
                 failures.append(f"parser child, a stand-in {package}: exit {result.returncode}, stand-in ran "
@@ -5260,8 +5260,8 @@ def check_parser_child(failures: list[str]) -> int:
                 "with contextlib.redirect_stderr(buffer):\n    code = m.main(['--main-guard'])\n"
                 "print('exit', code, buffer.getvalue().strip())\n")
         env = {key: value for key, value in os.environ.items() if not key.startswith("PYTHON")}
-        result = subprocess.run([sys.executable, "-c", vendor_script(tools, body)], capture_output=True, text=True,
-                                env=env, cwd=scratch)
+        result = subprocess.run([sys.executable, "-I", "-S", "-c", vendor_script(tools, body)], capture_output=True,
+                                text=True, env=env, cwd=scratch)
         if "exit 1 build-site: a planted vendor refusal" not in result.stdout or result.returncode != 0:
             failures.append(f"parser child, a VendorError that reaches main(): got exit {result.returncode} "
                             f"({result.stdout.strip()[:300]} {result.stderr.strip()[-300:]})")

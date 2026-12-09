@@ -768,7 +768,7 @@ class PreviewRefusalTest(unittest.TestCase):
         if site is not None:
             (scratch / "site-src").mkdir()
             (scratch / "site-src" / "site.json").write_text(site, encoding="utf-8")
-        result = subprocess.run([sys.executable, "-I", str(tools / "generate-sitemap.py"), *args],
+        result = subprocess.run([sys.executable, "-I", "-S", str(tools / "generate-sitemap.py"), *args],
                                 capture_output=True, text=True)
         return result, scratch
 
