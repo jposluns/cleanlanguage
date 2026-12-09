@@ -65,17 +65,34 @@ so the case errors. A Unix socket file is made by make_socket_file, which
 binds the final name from inside the socket's parent folder in a
 short-lived child process, so the depth of TMPDIR does not matter and the
 test process never changes its own working folder; there is no restore
-step whose failure could strand the run or end the process, and the
-child's folder change and descriptors end with the child. A fault of the
-child's folder work, of its spawn or of its report arrives as
-RuntimeError, which make_node does not catch, so only creating the socket
-and bind in the child can skip a socket case.
+step whose failure could strand the run or end the process. The child
+closes its socket and its folder descriptor explicitly before it writes
+its report, and read_bind_report accepts only a well-formed report: 1 JSON
+line on stdout and nothing else, nothing on stderr, the exact fields and
+field types of its step, and the exit status that the step requires. Only
+a well-formed report that creating the socket or binding it failed
+arrives as OSError. Every other fault arrives as RuntimeError, which
+make_node does not catch: one of the child's folder work, of a close, of
+its spawn or of its report, any output on stderr, and a reported success
+that left no socket. So only creating the socket and bind in the child
+can skip a socket case.
+test_bind_child_faults_raise_runtime_error runs the helper with child
+programs that write malformed or faulty reports, including a boolean
+errno, a missing message, garbage before a valid report, stdout that is
+not valid UTF-8, output on stderr and a close that fails before the
+report or at exit, each after a refusal, and requires RuntimeError for
+each, while well-formed refusals still arrive as OSError. It makes no
+real socket, so it runs on every runner that can spawn the child.
 test_bind_socket_holds_at_any_depth tests the bind helper directly: it
 makes its folders and symlinks itself, runs no gate, skips only where
 creating or binding a Unix socket is refused with a refusal errno, fails
-where the helper changes this process's working folder, and errors loudly
+where the helper calls os.chdir, os.fchdir, posix.chdir or posix.fchdir
+or leaves this process in another working folder, and errors loudly
 where the OS refuses one of its own folders or symlinks, so it is not one
-of the smoke cases above.
+of the smoke cases above. test_driver_writes_no_bytecode requires that the
+interpreter that driver_command launches writes no bytecode beside the
+gate it imports, and SetUpFailure requires that a fault in setUp restores
+the gate's paths and removes the fixture, since no tearDown runs then.
 test_make_node_skips_only_on_refusal tests this policy. It names the 4
 refusal errors itself, not through REFUSAL_ERRNOS, and requires a skip on
 each of them, for a test node at cleanlanguage/node and for a FIFO at
@@ -166,8 +183,8 @@ import importlib.util
 import io
 import json
 import os
+import posix
 import signal
-import socket
 import stat
 import subprocess
 import sys
@@ -218,7 +235,8 @@ KIND_TYPES = {label: (ltype, ftype) for label, ltype, ftype, _ in COPY_KINDS}
 # The real calls, taken before any FakeNode replaces them.
 REAL_STAT = os.stat
 REAL_LSTAT = os.lstat
-# Runs the gate's licence-copy check on the fixture root given as argv[2].
+# Runs the gate's licence-copy check on the fixture root given as argv[2]. driver_command
+# launches it with -B, so its import of the gate writes no bytecode beside the gate.
 DRIVER = (
     "import importlib.util, sys\n"
     "from pathlib import Path\n"
@@ -252,80 +270,165 @@ def single_edits(data: bytes, every_kind_at=None):
             yield "delete", offset, data[:offset] + data[offset + 1:]
 
 
+def driver_command(module: Path, root: Path) -> list:
+    """The command that runs DRIVER on the gate at ``module`` for the fixture root ``root``, in
+    an interpreter of its own. -B keeps that interpreter's import of the gate from writing
+    bytecode beside the gate, which for the real gate is under tools/ in the repository."""
+    return [sys.executable, "-I", "-B", "-c", DRIVER, str(module), str(root)]
+
+
 # The child program behind make_socket_file. It opens the parent folder of the socket with
-# O_NOFOLLOW, enters it with fchdir, and binds the final name, so only the child's own working
-# folder ever changes and the address it binds is the final name alone. It prints exactly 1 JSON
-# report line: the step that failed (folder, create or bind) with the message and the errno, null
-# where the error carries none, or done; its descriptors and its folder change end with the child.
+# O_NOFOLLOW, enters it with fchdir, creates the socket and binds the final name, so only the
+# child's own working folder ever changes and the address it binds is the final name alone. It
+# stops at the first step that fails (folder, create or bind). It then closes the socket and the
+# folder descriptor it opened, explicitly and in that order, and only after that writes its
+# report; the first close that fails replaces the step with close and its error, even after a
+# failed bind. The report is exactly 1 JSON line on stdout: the step done alone, with exit status
+# 0, or the step that failed with its errno (null where the error carries none) and its message,
+# with exit status 1. The child writes nothing to stderr itself, so anything there, such as a
+# traceback from an exit handler, is a fault.
 BIND_CHILD = (
     "import json, os, socket, sys\n"
-    "def report(step, error=None):\n"
-    "    payload = {'step': step}\n"
-    "    if error is not None:\n"
-    "        payload['errno'] = error.errno\n"
-    "        payload['message'] = error.strerror or str(error)\n"
-    "    print(json.dumps(payload))\n"
-    "    sys.exit(0 if error is None else 1)\n"
+    "step, error, folder, listener = 'done', None, None, None\n"
     "try:\n"
-    "    os.fchdir(os.open(sys.argv[1], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC))\n"
-    "except OSError as error:\n"
-    "    report('folder', error)\n"
-    "try:\n"
-    "    listener = socket.socket(socket.AF_UNIX)\n"
-    "except OSError as error:\n"
-    "    report('create', error)\n"
-    "try:\n"
-    "    listener.bind(os.fsencode(sys.argv[2]))\n"
-    "except OSError as error:\n"
-    "    report('bind', error)\n"
-    "report('done')\n")
+    "    folder = os.open(sys.argv[1], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)\n"
+    "    os.fchdir(folder)\n"
+    "except OSError as caught:\n"
+    "    step, error = 'folder', caught\n"
+    "if error is None:\n"
+    "    try:\n"
+    "        listener = socket.socket(socket.AF_UNIX)\n"
+    "    except OSError as caught:\n"
+    "        step, error = 'create', caught\n"
+    "if error is None:\n"
+    "    try:\n"
+    "        listener.bind(os.fsencode(sys.argv[2]))\n"
+    "    except OSError as caught:\n"
+    "        step, error = 'bind', caught\n"
+    "closes = []\n"
+    "if listener is not None:\n"
+    "    closes.append(listener.close)\n"
+    "if folder is not None:\n"
+    "    closes.append(lambda: os.close(folder))\n"
+    "for close in closes:\n"
+    "    try:\n"
+    "        close()\n"
+    "    except OSError as caught:\n"
+    "        if step != 'close':\n"
+    "            step, error = 'close', caught\n"
+    "payload = {'step': step}\n"
+    "if error is not None:\n"
+    "    payload['errno'] = error.errno\n"
+    "    payload['message'] = error.strerror or str(error)\n"
+    "sys.stdout.write(json.dumps(payload) + '\\n')\n"
+    "sys.stdout.flush()\n"
+    "sys.exit(0 if error is None else 1)\n")
+# The exit status that the bind child must give with each step it can report.
+REPORT_STATUS = {"done": 0, "folder": 1, "create": 1, "bind": 1, "close": 1}
 
 
-def make_socket_file(path: Path) -> None:
-    """Make a Unix socket file at ``path`` by binding its final name from inside its parent
-    folder in a short-lived child process, so the address fits a socket address at any folder
-    depth the file system itself accepts and the test process never changes its own working
-    folder. There is no working folder to restore and no descriptor to close here: the child's
-    folder change and descriptors end with it, and the socket file stays at ``path`` for the
-    caller's teardown to remove.
+def read_bind_report(path: Path, status: int, stdout: bytes, stderr: bytes) -> None:
+    """Read the report of the bind child for ``path`` from its exit status and its raw output,
+    and accept only a well-formed report: nothing on stderr; stdout valid UTF-8 holding exactly
+    1 line, ended by LF, and nothing else; that line a bare JSON object with no repeated key and
+    exactly the fields its step requires, which for done is step alone and for every other step
+    is step, errno and message; step a string naming 1 of the steps in REPORT_STATUS; errno an
+    int that is not a bool, or null where the error carried none; message a string; and the exit
+    status that REPORT_STATUS gives the step, so a child that ended on a signal never matches.
+    Any violation is raised as RuntimeError naming the fault, never as OSError, so no refusal
+    policy can skip it. A well-formed report of a failed create or bind is raised as OSError,
+    with the reported errno where there is one, and is the only OSError raised here; a
+    well-formed report of a failed folder step or close is raised as RuntimeError, and done
+    returns None."""
+    def fault(what):
+        return RuntimeError(f"the bind child for {path} {what}; exit status {status}, "
+                            f"stdout {stdout!r}, stderr {stderr!r}")
 
-    Only the child's creating of the socket and its bind may raise OSError here, rebuilt from
-    the child's report with the errno it carried, so the caller's skip policy reads exactly the
-    OS's answer to the socket. Every other fault is raised as RuntimeError, which no refusal
-    policy catches: the child's folder work (opening or entering the parent), a spawn that
-    fails or runs out of time, a child that ended on a signal or without a readable report, and
-    a reported success that left no socket at ``path``, which this function requires with
-    os.lstat before it returns. The child opens the parent with O_NOFOLLOW, so a symlink at the
-    parent itself is refused there, not one higher up. bind can be refused by the parent's own
-    mode, such as EACCES in a folder without write permission, which then reads as a refusal;
-    the fixtures are fresh 0700 and 0755 folders the tests themselves make. ``path.name`` is
-    not checked: an empty or NUL-led name would bind in the Linux abstract namespace, with no
-    file at ``path``; the names in use are fixed literals."""
-    command = [sys.executable, "-I", "-c", BIND_CHILD, str(path.parent), path.name]
+    def unique(pairs):
+        keys = [key for key, _ in pairs]
+        if len(set(keys)) != len(keys):
+            raise ValueError(f"repeated key among {keys}")
+        return dict(pairs)
+
+    if stderr:
+        raise fault("wrote to stderr")
     try:
-        child = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True,
-                               text=True, timeout=30)
-    except OSError as error:
+        text = stdout.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise fault(f"wrote stdout that is not valid UTF-8 ({error})") from error
+    lines = text.split("\n")
+    if len(lines) != 2 or lines[1]:
+        raise fault("did not write exactly 1 report line ended by LF and nothing else")
+    line = lines[0]
+    if not (line.startswith("{") and line.endswith("}")):
+        raise fault("wrote a report line that is not a bare JSON object")
+    try:
+        report = json.loads(line, object_pairs_hook=unique)
+    except ValueError as error:
+        raise fault(f"wrote a report line that is not valid JSON ({error})") from error
+    if not isinstance(report, dict):
+        raise fault("wrote a report line that is not a JSON object")
+    step = report.get("step")
+    if not isinstance(step, str) or step not in REPORT_STATUS:
+        raise fault(f"reported the step {step!r}, which is not 1 of {sorted(REPORT_STATUS)}")
+    fields = ["step"] if step == "done" else ["errno", "message", "step"]
+    if sorted(report) != fields:
+        raise fault(f"reported the fields {sorted(report)} for the step {step}, not {fields}")
+    number = report.get("errno")
+    message = report.get("message")
+    if step != "done":
+        if number is not None and (isinstance(number, bool) or not isinstance(number, int)):
+            raise fault(f"reported the errno {number!r}, which is neither an int that is not "
+                        f"a bool nor null")
+        if not isinstance(message, str):
+            raise fault(f"reported the message {message!r}, which is not a string")
+    if status != REPORT_STATUS[step]:
+        raise fault(f"reported the step {step}, which requires exit status "
+                    f"{REPORT_STATUS[step]}")
+    if step in ("create", "bind"):
+        if number is None:
+            raise OSError(f"the bind child could not {step} a Unix socket at {path}: {message}")
+        raise OSError(number, message, str(path))
+    if step == "folder":
+        raise fault(f"could not open or enter the parent folder: {message}")
+    if step == "close":
+        raise fault(f"could not close its socket or its folder descriptor: {message}")
+
+
+def make_socket_file(path: Path, child: str = BIND_CHILD) -> None:
+    """Make a Unix socket file at ``path`` by binding its final name from inside its parent
+    folder in a short-lived child process that runs ``child``, so the address fits a socket
+    address at any folder depth the file system itself accepts and the test process never
+    changes its own working folder. Only the cases that inject a faulty child pass another
+    program. There is no working folder to restore here and no descriptor of the child's to
+    close: the child closes its socket and its folder descriptor itself before it reports, and
+    the socket file stays at ``path`` for the caller's teardown to remove.
+
+    Every fault reaches a caller as 1 of 2 error types. OSError comes only from a well-formed
+    report of a failed create or bind, rebuilt by read_bind_report with the errno the child
+    carried, so the caller's skip policy reads exactly the OS's answer to the socket.
+    RuntimeError, which no refusal policy catches, comes from every other fault: a spawn that
+    fails, including the ValueError of an argument that holds a NUL character, so a NUL-led
+    name never reaches a child at all; a child that runs out of time; any report that
+    read_bind_report does not accept, any output on stderr and any exit status that does not
+    match the step, a signal included, even where the step is a refusal; a reported failure of
+    the folder work (opening or entering the parent) or of a close; and a reported success that
+    left no socket at ``path``, which this function requires with os.lstat before it returns.
+    The child opens the parent with O_NOFOLLOW, so a symlink at the parent itself is refused
+    there, not one higher up. bind can be refused by the parent's own mode, such as EACCES in a
+    folder without write permission, which then reads as a refusal; the fixtures are fresh 0700
+    and 0755 folders the tests themselves make. An empty name would bind in the Linux abstract
+    namespace, and the os.lstat check would then find no socket at ``path``; the names in use
+    are fixed literals."""
+    command = [sys.executable, "-I", "-B", "-c", child, str(path.parent), path.name]
+    try:
+        ended = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True,
+                               timeout=30)
+    except (OSError, ValueError) as error:
         raise RuntimeError(f"cannot spawn the bind child for {path}: {error}") from error
     except subprocess.SubprocessError as error:
         raise RuntimeError(f"the bind child for {path} did not finish: {error}") from error
-    lines = child.stdout.splitlines()
-    try:
-        report = json.loads(lines[-1])
-        step = report["step"]
-        number = report.get("errno")
-        message = report.get("message", "")
-    except (IndexError, KeyError, TypeError, ValueError) as error:
-        raise RuntimeError(f"the bind child for {path} ended with status {child.returncode} and "
-                           f"no readable report; stdout {child.stdout!r}, "
-                           f"stderr {child.stderr!r}") from error
-    if step in ("create", "bind") and child.returncode == 1:
-        if isinstance(number, int):
-            raise OSError(number, message, str(path))
-        raise OSError(f"the bind child could not {step} a Unix socket at {path}: {message}")
-    if step != "done" or child.returncode != 0:
-        raise RuntimeError(f"the bind child for {path} reported {report} with exit status "
-                           f"{child.returncode}; stderr {child.stderr!r}")
+    read_bind_report(path, ended.returncode, ended.stdout, ended.stderr)
     try:
         found = stat.S_ISSOCK(os.lstat(path).st_mode)
     except OSError as error:
@@ -342,6 +445,114 @@ def bind_socket(path: Path) -> None:
     raise OSError, which makes make_node's skip policy read exactly the
     OS's answer to the socket."""
     make_socket_file(path)
+
+
+def fake_child(stdout: bytes, status: int, stderr: bytes = b"") -> str:
+    """A child program for make_socket_file that writes ``stdout`` and ``stderr`` as raw bytes
+    and exits with ``status``, standing for a bind child whose report is under test."""
+    return ("import sys\n"
+            f"sys.stdout.buffer.write({stdout!r})\n"
+            f"sys.stderr.buffer.write({stderr!r})\n"
+            f"sys.exit({status})\n")
+
+
+def fake_socket(close: str) -> str:
+    """A prelude for BIND_CHILD that replaces socket.socket with a socket whose bind is refused
+    with EPERM and whose close runs the statement ``close``, so a refusal and a close fault can
+    be staged on any runner, with no real socket."""
+    return ("import errno, os, socket\n"
+            "class FakeSocket:\n"
+            "    def __init__(self, *args):\n"
+            "        pass\n"
+            "    def bind(self, address):\n"
+            "        raise OSError(errno.EPERM, os.strerror(errno.EPERM))\n"
+            "    def close(self):\n"
+            f"        {close}\n"
+            "socket.socket = FakeSocket\n")
+
+
+# A well-formed report of a bind refused with EPERM.
+REFUSAL_LINE = b'{"step": "bind", "errno": 1, "message": "Operation not permitted"}\n'
+# The statement of a close that fails with EIO.
+CLOSE_FAILS = "raise OSError(errno.EIO, os.strerror(errno.EIO))"
+# Each faulty child that make_socket_file must raise as RuntimeError, with a fragment of the
+# message that names the fault.
+BIND_FAULTS = (
+    ("a boolean errno",
+     fake_child(b'{"step": "bind", "errno": true, "message": "m"}\n', 1), "the errno True,"),
+    ("a missing message",
+     fake_child(b'{"step": "bind", "errno": 1}\n', 1), "the fields ['errno', 'step']"),
+    ("garbage before a valid report",
+     fake_child(b"garbage\n" + REFUSAL_LINE, 1), "exactly 1 report line"),
+    ("stdout that is not valid UTF-8",
+     fake_child(b'{"step": "bind", "errno": 1, "message": "\xff"}\n', 1), "not valid UTF-8"),
+    ("garbage after a valid report",
+     fake_child(REFUSAL_LINE + b"garbage\n", 1), "exactly 1 report line"),
+    ("a report without its LF", fake_child(REFUSAL_LINE[:-1], 1), "exactly 1 report line"),
+    ("no report", fake_child(b"", 1), "exactly 1 report line"),
+    ("a report led by a space", fake_child(b" " + REFUSAL_LINE, 1), "not a bare JSON object"),
+    ("a report that is not JSON", fake_child(b"{step}\n", 1), "not valid JSON"),
+    ("a repeated key",
+     fake_child(b'{"step": "bind", "errno": 1, "message": "m", "errno": 1}\n', 1),
+     "repeated key"),
+    ("a step that is not a string",
+     fake_child(b'{"step": 1, "errno": 1, "message": "m"}\n', 1), "the step 1,"),
+    ("an unknown step",
+     fake_child(b'{"step": "listen", "errno": 1, "message": "m"}\n', 1), "the step 'listen',"),
+    ("a missing errno",
+     fake_child(b'{"step": "bind", "message": "m"}\n', 1), "the fields ['message', 'step']"),
+    ("an errno on done", fake_child(b'{"step": "done", "errno": null}\n', 0),
+     "the fields ['errno', 'step']"),
+    ("an unknown field",
+     fake_child(b'{"step": "bind", "errno": 1, "message": "m", "extra": 0}\n', 1),
+     "the fields ['errno', 'extra', 'message', 'step']"),
+    ("a string errno",
+     fake_child(b'{"step": "bind", "errno": "1", "message": "m"}\n', 1), "the errno '1',"),
+    ("a float errno",
+     fake_child(b'{"step": "bind", "errno": 1.0, "message": "m"}\n', 1), "the errno 1.0,"),
+    ("a message that is not a string",
+     fake_child(b'{"step": "bind", "errno": 1, "message": 5}\n', 1), "the message 5,"),
+    ("a refusal with exit status 0", fake_child(REFUSAL_LINE, 0), "requires exit status 1"),
+    ("a refusal with exit status 2", fake_child(REFUSAL_LINE, 2), "requires exit status 1"),
+    ("done with exit status 1", fake_child(b'{"step": "done"}\n', 1), "requires exit status 0"),
+    ("a refusal and then a signal",
+     "import os, signal, sys\n"
+     f"sys.stdout.buffer.write({REFUSAL_LINE!r})\n"
+     "sys.stdout.flush()\n"
+     "os.kill(os.getpid(), signal.SIGKILL)\n", "requires exit status 1"),
+    ("a refusal with output on stderr", fake_child(REFUSAL_LINE, 1, b"warning\n"),
+     "wrote to stderr"),
+    ("done with output on stderr", fake_child(b'{"step": "done"}\n', 0, b"warning\n"),
+     "wrote to stderr"),
+    ("a reported folder failure",
+     fake_child(b'{"step": "folder", "errno": 13, "message": "Permission denied"}\n', 1),
+     "could not open or enter the parent folder"),
+    ("a reported close failure",
+     fake_child(b'{"step": "close", "errno": 5, "message": "Input/output error"}\n', 1),
+     "could not close"),
+    ("done that left no socket", fake_child(b'{"step": "done"}\n', 0), "reported success"),
+    ("a close error at exit after a refusal",
+     "import atexit, errno, os\n"
+     "def close_at_exit():\n"
+     f"    {CLOSE_FAILS}\n"
+     "atexit.register(close_at_exit)\n" + fake_socket("pass") + BIND_CHILD,
+     "wrote to stderr"),
+    ("a socket close error after a refusal", fake_socket(CLOSE_FAILS) + BIND_CHILD,
+     "could not close"),
+    ("a folder close error after a refusal",
+     fake_socket("pass") + "def close_fails(fd):\n"
+     f"    {CLOSE_FAILS}\n"
+     "os.close = close_fails\n" + BIND_CHILD, "could not close"),
+)
+# Each well-formed refusal that make_socket_file must raise as OSError, with its errno.
+BIND_REFUSALS = (
+    ("a bind refusal through BIND_CHILD", fake_socket("pass") + BIND_CHILD, errno.EPERM),
+    ("a create refusal",
+     fake_child(b'{"step": "create", "errno": 13, "message": "Permission denied"}\n', 1),
+     errno.EACCES),
+    ("a bind failure with no errno",
+     fake_child(b'{"step": "bind", "errno": null, "message": "m"}\n', 1), None),
+)
 
 
 class FifoWitness:
@@ -491,23 +702,30 @@ def valid_manifest():
 
 class AgentPluginManifestTest(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        root = Path(self._tmp.name)
         self._saved = (gate.REPO_ROOT, gate.MANIFEST, gate.CLAUDE_MANIFEST, gate.MARKETPLACE)
-        gate.REPO_ROOT = root
-        gate.MANIFEST = root / "cleanlanguage" / "plugin.json"
-        gate.CLAUDE_MANIFEST = root / "cleanlanguage" / ".claude-plugin" / "plugin.json"
-        gate.MARKETPLACE = root / ".claude-plugin" / "marketplace.json"
-        gate.MANIFEST.parent.mkdir(parents=True)
-        gate.CLAUDE_MANIFEST.parent.mkdir(parents=True)
-        gate.MARKETPLACE.parent.mkdir(parents=True)
-        gate.CLAUDE_MANIFEST.write_text(
-            json.dumps({"name": "cleanlanguage", "version": "1.0.14"}), encoding="utf-8"
-        )
-        gate.MARKETPLACE.write_text(
-            json.dumps({"plugins": [{"name": "cleanlanguage"}]}), encoding="utf-8"
-        )
-        self.restore_licence_files()
+        self._tmp = tempfile.TemporaryDirectory()
+        try:
+            root = Path(self._tmp.name)
+            gate.REPO_ROOT = root
+            gate.MANIFEST = root / "cleanlanguage" / "plugin.json"
+            gate.CLAUDE_MANIFEST = root / "cleanlanguage" / ".claude-plugin" / "plugin.json"
+            gate.MARKETPLACE = root / ".claude-plugin" / "marketplace.json"
+            gate.MANIFEST.parent.mkdir(parents=True)
+            gate.CLAUDE_MANIFEST.parent.mkdir(parents=True)
+            gate.MARKETPLACE.parent.mkdir(parents=True)
+            gate.CLAUDE_MANIFEST.write_text(
+                json.dumps({"name": "cleanlanguage", "version": "1.0.14"}), encoding="utf-8"
+            )
+            gate.MARKETPLACE.write_text(
+                json.dumps({"plugins": [{"name": "cleanlanguage"}]}), encoding="utf-8"
+            )
+            self.restore_licence_files()
+        except BaseException:
+            # unittest runs no tearDown when setUp fails, so restore the gate's paths and remove
+            # the fixture here; SetUpFailure pins it.
+            (gate.REPO_ROOT, gate.MANIFEST, gate.CLAUDE_MANIFEST, gate.MARKETPLACE) = self._saved
+            self._tmp.cleanup()
+            raise
 
     def restore_licence_files(self):
         """Write each root licence file and a regular, equal copy, replacing
@@ -543,7 +761,7 @@ class AgentPluginManifestTest(unittest.TestCase):
         1 with ``needle`` within FIFO_TIMEOUT seconds; on timeout, kill the
         process group, so a reader the gate started ends too."""
         proc = subprocess.Popen(
-            [sys.executable, "-I", "-c", DRIVER, str(MODULE_PATH), str(gate.REPO_ROOT)],
+            driver_command(MODULE_PATH, gate.REPO_ROOT),
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
         )
         try:
@@ -577,9 +795,9 @@ class AgentPluginManifestTest(unittest.TestCase):
         that names ``kind``, ``path`` relative to the fixture root and the
         error.
         Any other error, such as a path that already exists, is raised, so
-        the case errors; the bind helper raises RuntimeError for a fault of
-        its child's folder work, spawn or report, which this handler does
-        not catch."""
+        the case errors; the bind helper raises RuntimeError for every fault
+        but a well-formed report that creating or binding the socket failed,
+        and this handler does not catch it."""
         try:
             create(*args)
         except OSError as error:
@@ -975,34 +1193,85 @@ class AgentPluginManifestTest(unittest.TestCase):
                 self.assert_real_kind(copy, "socket")
                 self.expect_exit(1, f"cleanlanguage/{name} is not a regular file")
 
+    def test_bind_child_faults_raise_runtime_error(self):
+        # make_socket_file must raise RuntimeError, which make_node does not
+        # catch, for every report that read_bind_report does not accept and
+        # for every fault but a well-formed report that creating or binding
+        # the socket failed, so none of them can skip a socket case. Each
+        # entry of BIND_FAULTS runs as the child and must raise RuntimeError
+        # whose message names its fault: among them a boolean errno, which
+        # would otherwise read as EPERM, a missing message, garbage before a
+        # valid refusal, stdout that is not valid UTF-8, output on stderr
+        # after a valid refusal, a close error in an exit handler after a
+        # refusal, and the real BIND_CHILD whose socket or folder descriptor
+        # fails to close after an injected bind refusal, which also fails a
+        # child that leaves its descriptors to process exit. A name led by
+        # NUL must fail at the spawn as RuntimeError. Each entry of
+        # BIND_REFUSALS is well formed and must still arrive as OSError with
+        # its errno, so a parser that refuses every report fails too. No
+        # entry makes a real socket, so the case needs no socket and runs
+        # wherever the test can spawn the child.
+        base = gate.REPO_ROOT / "report"
+        base.mkdir()
+        target = base / "socket"
+        for label, child, fragment in BIND_FAULTS:
+            with self.subTest(fault=label):
+                with self.assertRaises(RuntimeError) as caught:
+                    make_socket_file(target, child)
+                self.assertIn(fragment, str(caught.exception))
+        with self.subTest(fault="a name led by NUL"):
+            with self.assertRaises(RuntimeError) as caught:
+                make_socket_file(base / "\0socket")
+            self.assertIn("cannot spawn", str(caught.exception))
+        for label, child, number in BIND_REFUSALS:
+            with self.subTest(refusal=label):
+                with self.assertRaises(OSError) as caught:
+                    make_socket_file(target, child)
+                self.assertEqual(caught.exception.errno, number)
+        self.assertEqual(os.listdir(base), [])
+
+    def test_driver_writes_no_bytecode(self):
+        # The FIFO cases run the gate through driver_command in an
+        # interpreter of their own, which imports the gate from its file;
+        # without -B that import writes a __pycache__ folder beside the
+        # gate, which for the real gate is under tools/. The case runs the
+        # command on a copy of the gate in the fixture and requires that
+        # the copy's folder holds nothing else afterwards.
+        copy = gate.REPO_ROOT / "gate" / MODULE_PATH.name
+        copy.parent.mkdir()
+        copy.write_bytes(MODULE_PATH.read_bytes())
+        result = subprocess.run(driver_command(copy, gate.REPO_ROOT), stdin=subprocess.DEVNULL,
+                                capture_output=True, timeout=FIFO_TIMEOUT)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(os.listdir(copy.parent), [copy.name])
+
     def test_bind_socket_holds_at_any_depth(self):
-        # make_socket_file binds through the final name from inside the
-        # parent folder of the socket, in a short-lived child process, so a
-        # socket path longer than a socket address holds still binds and the
-        # test process never changes its own working folder: the deep
-        # subtest, bound through make_node as the smoke case binds, errors
-        # against an absolute in-process bind with the errno free OSError on
-        # every runner that can create a socket, whatever the host's TMPDIR,
-        # and its patch of os.chdir and os.fchdir fails any helper that
-        # changes this process's folder, on every runner, with the identity
-        # check as the second witness where the bind runs. The case tests
-        # the bind helper directly, makes its folders and symlinks itself
-        # and runs no gate, so it is not a smoke case. An OSError of the
-        # child's folder work must arrive as RuntimeError, never as the
-        # OSError itself, since EACCES, a refusal errno, would otherwise
-        # make make_node skip the case: the symlink and missing parent
-        # subtests pin that, on every runner. The symlink subtest also fails
-        # without O_NOFOLLOW in the child: where bind is permitted, at its
-        # assertRaises, since the bind then lands inside the real folder,
-        # and where bind is refused, through the raw OSError of the bind,
-        # which errors it.
-        try:
-            probe = socket.socket(socket.AF_UNIX)
-        except OSError as error:
-            if error.errno not in REFUSAL_ERRNOS:
-                raise
-            self.skipTest(f"the OS refused to create a Unix socket: {error}")
-        probe.close()
+        # make_socket_file binds the final name from inside the parent
+        # folder of the socket, in a short-lived child process, so a socket
+        # path longer than a socket address holds still binds and the test
+        # process never changes its own working folder. The case tests the
+        # bind helper directly, makes its folders and symlinks itself and
+        # runs no gate, so it is not a smoke case.
+        # An OSError of the child's folder work must arrive as RuntimeError,
+        # never as the OSError itself, since EACCES, a refusal errno, would
+        # otherwise make make_node skip the case: the symlink and missing
+        # parent subtests pin that wherever the test can spawn the child,
+        # since the child fails at its folder step before it creates a
+        # socket, so these 2 subtests need no socket. The symlink subtest
+        # also fails without O_NOFOLLOW in the child: where creating and
+        # binding the socket are permitted, at its assertRaises, since the
+        # bind then lands inside the real folder, and where either is
+        # refused, through the raw OSError of the refusal, which errors it.
+        # The deep subtest, bound through make_node as the smoke case binds,
+        # errors against an absolute in-process bind with the errno free
+        # OSError wherever creating a socket is permitted, whatever the
+        # host's TMPDIR, and skips where creating or binding is refused.
+        # While it runs, os.chdir, os.fchdir, posix.chdir and posix.fchdir
+        # are replaced, so a helper that calls any of them fails it, unless
+        # the OS refuses the socket before that call; the identity check of
+        # the working folder afterwards fails it for a folder change by any
+        # route that is not undone. A change by another route, such as
+        # ctypes, that is undone before the helper returns is not caught.
         base = gate.REPO_ROOT / "bind"
         base.mkdir()
         with self.subTest(parent="a symlink"):
@@ -1029,12 +1298,12 @@ class AgentPluginManifestTest(unittest.TestCase):
                 changes.append(args)
                 raise AssertionError("the test process changed its working folder")
 
-            saved_chdir, saved_fchdir = os.chdir, os.fchdir
-            os.chdir, os.fchdir = forbid, forbid
+            saved = (os.chdir, os.fchdir, posix.chdir, posix.fchdir)
+            os.chdir, os.fchdir, posix.chdir, posix.fchdir = forbid, forbid, forbid, forbid
             try:
                 self.make_node("a Unix socket", target, bind_socket, target)
             finally:
-                os.chdir, os.fchdir = saved_chdir, saved_fchdir
+                os.chdir, os.fchdir, posix.chdir, posix.fchdir = saved
                 info = os.stat(".")
                 self.assertEqual((info.st_dev, info.st_ino), before)
             self.assertEqual(changes, [])
@@ -1091,6 +1360,33 @@ class AgentPluginManifestTest(unittest.TestCase):
         self.write(valid_manifest())
         (gate.REPO_ROOT / "LICENSE").unlink()
         self.expect_exit(3, "LICENSE could not be read")
+
+
+class SetUpFailure(unittest.TestCase):
+    """unittest runs no tearDown when setUp fails, so a fault in AgentPluginManifestTest.setUp
+    after its fixture exists must restore the gate's paths and remove the fixture there. The
+    case injects a PermissionError where setUp writes the licence files and requires both; a
+    setUp without that handling leaves the gate pointed at the fixture and the fixture in place,
+    which the case then removes itself, so a red run leaks nothing."""
+
+    def test_setup_failure_restores_the_gate_and_removes_the_fixture(self):
+        class Broken(AgentPluginManifestTest):
+            def restore_licence_files(self):
+                raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), "injected")
+
+        before = (gate.REPO_ROOT, gate.MANIFEST, gate.CLAUDE_MANIFEST, gate.MARKETPLACE)
+        case = Broken("test_unreadable_root_licence_fails_closed")
+        try:
+            with self.assertRaises(PermissionError):
+                case.setUp()
+        finally:
+            after = (gate.REPO_ROOT, gate.MANIFEST, gate.CLAUDE_MANIFEST, gate.MARKETPLACE)
+            (gate.REPO_ROOT, gate.MANIFEST, gate.CLAUDE_MANIFEST, gate.MARKETPLACE) = before
+            leaked = os.path.lexists(case._tmp.name)
+            if leaked:
+                case._tmp.cleanup()
+        self.assertEqual(after, before, "setUp left the gate pointed at its fixture")
+        self.assertFalse(leaked, f"setUp left its fixture {case._tmp.name} behind")
 
 
 if __name__ == "__main__":
