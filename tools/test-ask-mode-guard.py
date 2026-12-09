@@ -16,16 +16,16 @@ the wrapped os.open set up both. The owner rename cases rename a symlink above t
 holds the mode file, since the guard requires that directory itself to be a real directory. The
 files a case creates belong to the uid running the tests, so every case passes that uid through the
 test-only --expect-owner-uid argument, except the 2 cases that pass another uid or none to test the
-expected owner. The owner rename cases need a readable file that another uid owns:
-run as root, they create one and give it to uid 65534; otherwise they use the first suitable file
-among /etc/passwd, /etc/group, /etc/hosts and the Python interpreter, and skip when none is
-suitable. A missing guard fails every behaviour case rather than skipping it, so an absent file
-cannot read as a green run. Every deny must carry the complete record-and-continue instruction, and
-1 case checks that the vendored orch_ask_guard words that instruction the same way. Because the
-behaviour cases bypass the guard's production mode file, 1 case loads the guard without running it
-and checks the mode file and owner uid it uses when it receives no argument. Another case reads only
-.claude/settings.json and checks every hook, under every event and matcher, whose definition names
-ask_mode_guard: exactly 1 must, as the AskUserQuestion entry, with neither test-only argument.
+expected owner. The owner rename cases need a readable file that another uid owns: run as root, they
+create one and give it to uid 65534; otherwise they use the first suitable file among /etc/passwd,
+/etc/group, /etc/hosts and the Python interpreter, and skip when none is suitable. A missing guard
+fails every behaviour case rather than skipping it, so an absent file cannot read as a green run.
+Every deny must carry the complete record-and-continue instruction, and 1 case checks that the
+vendored orch_ask_guard words that instruction the same way. Because the behaviour cases bypass the
+guard's production mode file, 1 case loads the guard without running it and checks the mode file and
+owner uid it uses when it receives no argument. Another case reads only .claude/settings.json and
+checks every hook, under every event and matcher, whose definition names ask_mode_guard: exactly 1
+must, as the AskUserQuestion entry, with neither test-only argument.
 The 2 Unix socket cases make their socket file through make_socket_file, a helper that binds the
 final name from inside the socket's parent folder in a short-lived child process, so the depth of
 the temporary directory does not matter and the test process never changes its own working folder;

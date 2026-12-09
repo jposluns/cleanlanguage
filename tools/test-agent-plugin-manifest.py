@@ -70,11 +70,11 @@ explicitly before it writes its report, and read_bind_report accepts only a
 well-formed report: 1 JSON line on stdout and nothing else, nothing on stderr,
 the exact fields and field types of its step, and the exit status that the step
 requires. Only a well-formed report that creating the socket or binding it
-failed arrives as OSError. Every other fault arrives as RuntimeError, which
-make_node does not catch: one of the child's folder work, of a close, of its
-spawn or of its report, any output on stderr, and a reported success that left
-no socket. So only creating the socket and bind in the child can skip a socket
-case.
+failed arrives as OSError.
+Every other fault arrives as RuntimeError, which make_node does not catch: one
+of the child's folder work, of a close, of its spawn or of its report, any
+output on stderr, and a reported success that left no socket.
+So only creating the socket and bind in the child can skip a socket case.
 test_bind_child_faults_raise_runtime_error runs the helper with child programs
 that write malformed or faulty reports, including a boolean errno, a missing
 message, garbage before a valid report, stdout that is not valid UTF-8, output
@@ -154,7 +154,10 @@ These residuals remain:
   the symlink any other way is not caught, such as through os.readlink, a call
   with a dir_fd, or os.stat, os.lstat or a function that calls them, such as
   os.path.islink, given a bytes path or another spelling of the path. The
-  real-node case catches it where the OS lets the test make a symlink.
+  real-node case catches it where the OS lets the test make a symlink. Since a
+  correct gate never asks for the type of a root file, the seam case cannot
+  require that the gate asked the fake, and the real-node case is the one that
+  catches a gate that finds the symlink another way.
 - The gate reads only the type bits of a stat result, so no case checks the
   rest of the result that FakeNode gives: a fake whose permission bits are
   other than 0o777 for a symlink and 0o644 for any other type, or whose other
@@ -1328,6 +1331,29 @@ class AgentPluginManifestTest(unittest.TestCase):
             finally:
                 target.unlink(missing_ok=True)
                 real.unlink(missing_ok=True)
+        self.assertEqual(os.listdir(base), [])
+
+    def test_socket_check_decides_on_the_fake_lstat(self):
+        # make_socket_file must decide on the answer of its own os.lstat
+        # call. REGULAR_FILE_CHILD leaves a regular file at the path, and
+        # FakeNode answers os.lstat and os.stat of the path with a socket,
+        # so the helper returns only when it decides on the fake's answer.
+        # A helper that asks os.lstat but decides on another call, such as
+        # posix.lstat, finds the regular file and raises RuntimeError.
+        base = gate.REPO_ROOT / "decides"
+        base.mkdir()
+        target = base / "socket"
+        try:
+            with FakeNode(target, stat.S_IFSOCK, stat.S_IFSOCK) as fake:
+                try:
+                    make_socket_file(target, REGULAR_FILE_CHILD)
+                except RuntimeError as error:
+                    self.fail(f"the helper did not decide on the fake's lstat: {error}")
+            self.assertIn("lstat", fake.answered)
+            self.assertTrue(stat.S_ISREG(REAL_LSTAT(target).st_mode),
+                            f"no regular file at {target}")
+        finally:
+            target.unlink(missing_ok=True)
         self.assertEqual(os.listdir(base), [])
 
     def test_driver_writes_no_bytecode(self):
