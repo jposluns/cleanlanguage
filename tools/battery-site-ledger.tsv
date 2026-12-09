@@ -12,18 +12,22 @@
 #                 folder name directly under it, when a slash follows the name, reads
 #                 <tmp> (the name alone: letters, digits, _, . and -), as does a
 #                 folder named as a whole path whose name has the mkdtemp shape (a
-#                 known prefix and 8 random characters); the temporary directory
-#                 reads so only where no letter, digit, _, ., - or > comes before
-#                 it; an element that starts with the temporary directory spelled
-#                 relative to the repository root and one folder name of the mkdtemp
-#                 shape reads that prefix and name as <reltmp>, unless that folder
-#                 is, holds or lies inside the repository root or the ledger folder;
+#                 known prefix and 8 random characters); the temporary directory,
+#                 the repository root and the ledger folder read so only where no
+#                 letter, digit, _, ., - or > comes before them; an element that
+#                 starts with the temporary directory spelled relative to the
+#                 repository root and one folder name of the mkdtemp shape reads that
+#                 prefix and name as <reltmp>, unless that folder is or holds the
+#                 repository root or the ledger folder, compared through symlinks;
 #                 shlex.join quotes these elements, so a pattern matches
 #                 '<venv>/python3', with the quotes)
 #   ANCHOR        repo-relative path:line of the launch in the source, never
 #                 absolute and with no .. component; the line must name a launch,
 #                 so an anchor that drifted to a blank line, a fi or a function head
-#                 (a Python def or a shell function head) fails the load
+#                 at any indentation (a Python def, a shell head with the function
+#                 keyword, or a shell name() head that opens its brace on that line)
+#                 fails the load; a shell head whose body opens on a later line is
+#                 not refused, because a Python call line has the same text
 #   CLASS         one of NEEDS_SITE, PINNED, GATE_ARGS, PROBE, RECORD, REPLAY, VENDORED
 #   REASON        why this launch keeps site, checked against ANCHOR at review
 #

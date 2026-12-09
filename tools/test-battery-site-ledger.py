@@ -34,7 +34,11 @@ test_relative_backlog_row_is_not_widened pins the whole shape of the one <reltmp
 shows that a relative path that does not lead to that row's backlog file (the checkout
 itself, a sibling folder, another file in a random folder) still matches no row.
 test_reltmp_reads_only_mkdtemp_folders_never_the_checkout covers checkouts inside and
-outside the temporary directory. test_pythonpath_stub_module_does_not_replace_the_hook and
+outside the temporary directory, DEPTHS adds a temporary directory inside the checkout, and
+test_symlinked_tmp_keeps_the_folder_that_holds_the_checkout compares through a symlinked
+temporary directory. test_top_level_exemption_compares_like_with_like pins that the run
+line's words are normalized and localized as the record is.
+test_pythonpath_stub_module_does_not_replace_the_hook and
 test_foreign_cached_module_stops_child pin that the hook loads only the module create wrote.
 LocalizeTests also pin that <tmp> reads the random folder name alone, never code after a
 temporary path, and that the longest host path is read first; NormalizeTests pin the
@@ -502,6 +506,40 @@ class CheckTests(LedgerCase):
         result = self.check()
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_top_level_exemption_compares_like_with_like(self) -> None:
+        """The run line reads as its record does: a host path, a -c program, a long element.
+
+        Each run line passes only if check normalizes and localizes its words as it does the
+        record's argv; a record that differs after normalization still fails.
+        """
+        self.write_rows("")
+        repo = str(self.tree.resolve())
+        program = "import sys"
+        long_arg = "a" * 300
+        cases = (
+            [PY_WORD, FLAG_I, repo + "/tools/x.py"],
+            [PY_WORD, FLAG_I, "-c", program],
+            [PY_WORD, FLAG_I, "tools/x.py", long_arg],
+            [PY_WORD, FLAG_I, "tools/x.py", str(self.dir) + "/in.json"],
+        )
+        for pid, argv in enumerate(cases, 10):
+            line = shlex.join(argv)
+            self.mark("begin", line)
+            self.append({"kind": "record", "pid": pid, "ppid": BATTERY_PID, "executable": "e",
+                         "argv": argv})
+            self.mark("end", "1", line)
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_top_level_exemption_still_needs_the_same_program(self) -> None:
+        self.write_rows("")
+        line = shlex.join([PY_WORD, FLAG_I, "-c", "import sys"])
+        self.mark("begin", line)
+        self.append({"kind": "record", "pid": 7, "ppid": BATTERY_PID, "executable": "e",
+                     "argv": [PY_WORD, FLAG_I, "-c", "import os"]})
+        self.mark("end", "1", line)
+        self.assert_fails("unlisted record")
+
     def test_check_fails_on_row_of_unmarked_run_line(self) -> None:
         self.mark("begin", "run-z")
         self.mark("end", "1", "run-z")
@@ -755,7 +793,9 @@ class CheckTests(LedgerCase):
 
     def test_check_fails_on_function_head_anchor(self) -> None:
         heads = ("def run_child(argv):", "async def run_" + PY_WORD + "(argv):",
-                 "run_" + PY_WORD + "() {", "function run_" + PY_WORD + " {")
+                 "run_" + PY_WORD + "() {", "function run_" + PY_WORD + " {",
+                 "    def run_child(argv):", "\tasync def run_" + PY_WORD + "(argv):",
+                 "  run_" + PY_WORD + "() {", "    function run_" + PY_WORD + " {")
         (self.tree / "tools" / "heads.txt").write_text("\n".join(heads) + "\n",
                                                        encoding="utf-8")
         tool = load_tool()
@@ -763,8 +803,28 @@ class CheckTests(LedgerCase):
             with self.subTest(head=head):
                 self.assertIsNotNone(tool.ANCHOR_LAUNCH.search(head))
                 self.assertIsNotNone(tool.FUNCTION_HEAD.match(head))
+        # The claim is narrowed to these shapes: a name() line with no brace is a Python call
+        # as often as a shell head, so it stays a launch line.
+        for call in ("run_" + PY_WORD + "()", "    run_" + PY_WORD + "()"):
+            with self.subTest(call=call):
+                self.assertIsNone(tool.FUNCTION_HEAD.match(call))
         self.assert_row_fails(self.rows.replace("anchor.txt:2", "heads.txt:1"),
                               "stale ANCHOR tools/heads.txt:1: the line is a function head")
+        self.assert_row_fails(self.rows.replace("anchor.txt:2", "heads.txt:7"),
+                              "stale ANCHOR tools/heads.txt:7: the line is a function head")
+
+    def test_check_names_a_non_ascii_digit_anchor_and_goes_on(self) -> None:
+        """A superscript digit is no line number; check names that row and the next bad one."""
+        bad = self.rows.replace("anchor.txt:2", "anchor.txt:²")
+        unknown = ("run-a\t" + PY_WORD + r"\ \-I\ y" + "\ttools/anchor.txt:1\tNOPE\tclass\n")
+        self.write_rows(bad + unknown)
+        self.run_listed()
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("allowlist row 2: ANCHOR is not path:line", result.stderr)
+        self.assertIn("allowlist row 3: unknown CLASS 'NOPE'", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertNotIn("closing canary", result.stderr)
 
     def test_every_bad_row_is_named_and_no_record_is_matched(self) -> None:
         """A bad allowlist fails as itself: each bad row is named, no launch reads unlisted."""
@@ -836,6 +896,40 @@ class LocalizeTests(unittest.TestCase):
             "<repo>/tools/x.py",
         )
 
+    def test_repo_and_ledger_read_only_at_a_path_start(self) -> None:
+        """A longer path that ends with the repository or ledger path keeps its text."""
+        for element in ("/x/repo-x/tools/a.py", "a/repo-x/b", "x./repo-x/b",
+                        "/x/ledger-x/in.json", "<tmp>/repo-x/a", "open('/x/repo-x/a')"):
+            with self.subTest(element=element):
+                self.assertEqual(self.local(element), element)
+        self.assertEqual(self.local("/repo-x/tools/a.py"), "<repo>/tools/a.py")
+        self.assertEqual(self.local("--path=/repo-x/a"), "--path=<repo>/a")
+        self.assertEqual(self.local("open('/ledger-x/in.json')"), "open('<ledger>/in.json')")
+
+    def test_symlinked_tmp_keeps_the_folder_that_holds_the_checkout(self) -> None:
+        """The relative folder is compared through symlinks with the checkout and the ledger."""
+        base = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, base, True)
+        real = base / "real"
+        link = base / "link"
+        repo = real / "orch-enum-ab12cd34" / "wt"
+        repo.mkdir(parents=True)
+        (real / "tmpzz99yy88").mkdir()
+        os.symlink(str(real), str(link))
+        repo = Path(os.path.realpath(str(repo)))
+        for target, ledger, expected in (
+            # The folder that holds the checkout, spelled through the link: kept.
+            ("orch-enum-ab12cd34/TODO.md", "/ledger-x", None),
+            # The ledger folder, spelled through the link while check reads it resolved: kept.
+            ("tmpzz99yy88/ledger.jsonl", str(real / "tmpzz99yy88"), None),
+            # A random folder beside them: <reltmp>.
+            ("orch-enum-zz99yy88/TODO.md", "/ledger-x", "<reltmp>/TODO.md"),
+        ):
+            element = os.path.relpath(str(link / target), str(repo))
+            with self.subTest(element=element):
+                got = self.tool.localize(element, Path(ledger), repo, str(link))
+                self.assertEqual(got, element if expected is None else expected)
+
     def test_files_under_tmp_stay_distinct(self) -> None:
         self.assertNotEqual(self.local("/tmp/a.py"), self.local("/tmp/b.py"))
         self.assertEqual(self.local("/tmp/a.py"), "/tmp/a.py")
@@ -880,26 +974,28 @@ class LocalizeTests(unittest.TestCase):
         second = self.tool.normalize(argv + ["/tmp/b.py"], bin_path, self.local)
         self.assertNotEqual(first, second)
 
-    # Checkouts one and two levels below the temporary directory, and one outside it, each
-    # with the relative path from that checkout to the same file under the temporary directory.
+    # Checkouts one and two levels below the temporary directory, one outside it, and one
+    # that holds it (TMPDIR=<checkout>/.tmp), each with the temporary directory and the
+    # relative path from that checkout to the same file under the temporary directory.
     DEPTHS = (
-        ("/tmp/wt", "../"),
-        ("/tmp/a/wt", "../../"),
-        ("/home/u/src/wt", "../../../../tmp/"),
+        ("/tmp/wt", "../", "/tmp"),
+        ("/tmp/a/wt", "../../", "/tmp"),
+        ("/home/u/src/wt", "../../../../tmp/", "/tmp"),
+        ("/home/u/src/wt", ".tmp/", "/home/u/src/wt/.tmp"),
     )
     BACKLOG = "orch-enum-ab12cd34/TODO.md"
 
     def test_relative_tmp_reads_the_same_at_any_checkout_depth(self) -> None:
         """The relative prefix and the random folder name read <reltmp>, as <tmp> does."""
-        for repo, prefix in self.DEPTHS:
-            with self.subTest(repo=repo):
+        for repo, prefix, tmp in self.DEPTHS:
+            with self.subTest(repo=repo, tmp=tmp):
                 for backlog in (self.BACKLOG, "orch-enum-zz99yy88/TODO.md"):
                     got = self.tool.localize(
-                        prefix + backlog, Path("/ledger-x"), Path(repo), "/tmp"
+                        prefix + backlog, Path("/ledger-x"), Path(repo), tmp
                     )
                     self.assertEqual(got, "<reltmp>/TODO.md")
                 got = self.tool.localize(
-                    prefix + "orch-enum-ab12cd34", Path("/ledger-x"), Path(repo), "/tmp"
+                    prefix + "orch-enum-ab12cd34", Path("/ledger-x"), Path(repo), tmp
                 )
                 self.assertEqual(got, "<reltmp>")
 
@@ -946,14 +1042,14 @@ class LocalizeTests(unittest.TestCase):
                 got = self.tool.localize(element, Path("/ledger-x"), repo, "/tmp")
                 self.assertEqual(got, element)
 
-    def enumerator_rows_matching(self, repo: str, path: str) -> list:
+    def enumerator_rows_matching(self, repo: str, path: str, tmp: str = "/tmp") -> list:
         rows = self.tool.load_allowlist(ALLOWLIST)
         bin_path = "/ledger-x/venv/bin"
         script = repo + "/tools/orch-enumerate-backlog.py"
         argv = [bin_path + "/" + PY_WORD, FLAG_I, script, path]
 
         def local(element: str) -> str:
-            return self.tool.localize(element, Path("/ledger-x"), Path(repo), "/tmp")
+            return self.tool.localize(element, Path("/ledger-x"), Path(repo), tmp)
 
         text = shlex.join(self.tool.normalize(argv, bin_path, local))
         run_line = PY_WORD + " " + FLAG_I + " tools/test-orch-enumerate-backlog.py"
@@ -961,10 +1057,10 @@ class LocalizeTests(unittest.TestCase):
 
     def test_relative_backlog_row_holds_at_any_checkout_depth(self) -> None:
         """The allowlist row for the relative backlog path matches it from every depth."""
-        for repo, prefix in self.DEPTHS:
-            with self.subTest(repo=repo):
+        for repo, prefix, tmp in self.DEPTHS:
+            with self.subTest(repo=repo, tmp=tmp):
                 self.assertEqual(
-                    self.enumerator_rows_matching(repo, prefix + self.BACKLOG),
+                    self.enumerator_rows_matching(repo, prefix + self.BACKLOG, tmp),
                     ["tools/test-orch-enumerate-backlog.py:295"],
                 )
 

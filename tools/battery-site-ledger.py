@@ -57,7 +57,9 @@ exemption; a stale row (one whose run line was never marked, so it was renamed, 
 did not run, or one with zero matches under a run line whose end mark carries status 0);
 and a malformed or duplicate row, an unknown CLASS, an empty REASON, or an ANCHOR whose path
 is absolute or holds a .. component, whose file is missing or unreadable, whose line is
-missing, or whose line names no launch or is a function head. The last line of an anchor
+missing, or whose line names no launch or is a function head of the shapes FUNCTION_HEAD
+reads (a Python def, a shell function keyword head, or a shell name() head that opens its
+brace on that line, at any indentation). The last line of an anchor
 file counts as a line whether or not a line feed ends it.
 check names every bad row, not only the first. When any row is bad, check still runs the
 canary and mark checks but matches no record and judges no row stale, and it says so in one
@@ -65,8 +67,9 @@ line, so a bad row fails the run as itself and not as a flood of unlisted launch
 Every record is matched against the rows of its run line first, so a row matched by a top-
 level record still counts; the top-level exemption then accepts an unmatched record only when
 it is the first record of a pid within its run line whose ppid is BATTERY_PID and whose argv
-equals the words of the current run line. A nonce file that is missing, unreadable or not of
-the nonce shape fails check as itself.
+equals the words of the current run line, both normalized and localized the same way, so a
+host path, a -c program or a long element in a run line compares as its record reads it. A
+nonce file that is missing, unreadable or not of the nonce shape fails check as itself.
 
 The children's append and the mark append open the ledger with O_NOFOLLOW, so a ledger
 replaced by a symlink takes no record: the child exits 97 and mark exits 1.
@@ -95,10 +98,13 @@ folder named as a whole path as <tmp> only when its name has the mkdtemp shape (
 and 8 random characters), so a row does not depend on the checkout path or a random folder
 name while distinct files under the temporary directory stay distinct; an element that
 starts with the temporary directory spelled relative to the repository root and one folder
-name of the mkdtemp shape reads that prefix and name as <reltmp>, unless that folder is,
-holds or lies inside the repository root or the ledger DIR, so a row for a relative path
-depends on neither the checkout depth nor the random name), ANCHOR (repo-relative path:line
-of the launch, with no .. component), CLASS and REASON. Lines that start with # are comments.
+name of the mkdtemp shape reads that prefix and name as <reltmp>, unless that folder is or
+holds the repository root or the ledger DIR (compared through symlinks), so a row for a
+relative path depends on neither the checkout depth nor the random name; the repository
+root and the ledger DIR, like the temporary directory, read as tokens only where TMP_START
+admits, so a longer path that ends with either keeps its text), ANCHOR (repo-relative
+path:line of the launch, with no .. component), CLASS and REASON. Lines that start with #
+are comments.
 """
 
 from __future__ import annotations
@@ -129,10 +135,13 @@ PTH = "00-cl-site-ledger.pth"
 # An ANCHOR line must name a launch: a python word, an executable reference, an interpreter
 # constant, a subprocess or exec call, or a call of a run function (the line that runs a
 # replayed script). A line that drifted to a blank line, a fi or most comments names none
-# of these, and a function head (FUNCTION_HEAD: a Python def, or a shell function head such
-# as run_py() { or function run_py) is refused even when its name holds run or python, so
-# load_allowlist reads each as a stale anchor. The check is textual: a comment that names
-# python still passes it, which the row review must catch.
+# of these, and a function head (FUNCTION_HEAD, at any indentation: a Python def or async
+# def, a shell head with the function keyword, or a shell head such as run_py() { that
+# opens its brace on the same line) is refused even when its name holds run or python, so
+# load_allowlist reads each as a stale anchor. A shell head whose body opens on a later
+# line (run_py() alone) or in a subshell is not refused, because a Python call line has the
+# same text. The check is textual: a comment that names python still passes it, which the
+# row review must catch.
 # One folder name directly under the temporary directory, read only when a slash follows it.
 # The name holds only letters, digits, the underscore, the dot and the hyphen, the characters
 # of every mkdtemp prefix in this tree and of the random part that mkdtemp and mktemp add, and
@@ -169,6 +178,8 @@ ANCHOR_LAUNCH = re.compile(r"python|executable|\bPY\b|subprocess|\bexec\w*\(|\br
 FUNCTION_HEAD = re.compile(
     r"\s*(?:(?:async\s+)?def\s|function\s|[\w.:-]+\s*\(\s*\)\s*\{)"
 )
+# An ANCHOR line number: ASCII digits alone.
+ASCII_DIGITS = re.compile(r"[0-9]+")
 # The canary nonce, as secrets.token_hex(16) gives it.
 NONCE_SHAPE = re.compile(r"[0-9a-f]{32}")
 # The interpreter options that take an argument, as CPython's getopt reads them: a short
@@ -401,10 +412,14 @@ def localize(element: str, directory: Path, repo: Path, tmp: str) -> str:
     ../orch-enum-ab12cd34/TODO.md from a checkout one level below the temporary directory
     and ../../orch-enum-ab12cd34/TODO.md from one two levels below both read
     <reltmp>/TODO.md. The repository root and the ledger DIR win over <reltmp>: a folder
-    that is, holds or lies inside either of them is kept, so with the checkout directly
-    under the temporary directory (relative ..) the checkout itself (../wt/TODO.md) and a
-    folder of any other shape beside it (../sibling/TODO.md, ../tmp.x/TODO.md) are kept,
-    and never merge with a random temporary folder. Only that exact prefix, at the start of
+    that is or holds either of them, compared through symlinks (holds_path), is kept, so
+    with the checkout directly under the temporary directory (relative ..) the checkout
+    itself (../wt/TODO.md) and a folder of any other shape beside it (../sibling/TODO.md,
+    ../tmp.x/TODO.md) are kept, and never merge with a random temporary folder. A random
+    folder that lies inside the checkout, as with TMPDIR=<checkout>/.tmp (relative .tmp),
+    still reads <reltmp>. The repository root and the ledger DIR read <repo> and <ledger>
+    only where TMP_START admits, so a longer path that ends with either (/x/repo/a) keeps
+    its text. Only that exact prefix, at the start of
     the element, is read: a relative path inside a -c program or after other text cannot be
     told from any other relative path, so reading it there would merge unrelated paths;
     such a path, and a file directly under the temporary directory spelled relatively, is
@@ -420,9 +435,7 @@ def localize(element: str, directory: Path, repo: Path, tmp: str) -> str:
             found = re.match(re.escape(relative) + MKDTEMP_FOLDER, element)
         if found is not None:
             folder = os.path.normpath(os.path.join(str(repo), found.group(0)))
-            if not any(
-                related_paths(folder, os.path.normpath(str(own))) for own in (repo, directory)
-            ):
+            if not any(holds_path(folder, str(own)) for own in (repo, directory)):
                 element = "<reltmp>" + element[found.end():]
     paths = ((str(directory), "<ledger>"), (str(repo), "<repo>"), (tmp, "<tmp>"))
     for path, token in sorted(paths, key=lambda pair: len(pair[0]), reverse=True):
@@ -432,15 +445,22 @@ def localize(element: str, directory: Path, repo: Path, tmp: str) -> str:
             element = re.sub(TMP_START + re.escape(path) + TMP_FOLDER, token, element)
             element = re.sub(TMP_START + re.escape(path) + MKDTEMP_FOLDER, token, element)
         else:
-            element = re.sub(re.escape(path) + r"(?![^/\s'\"\]])", token, element)
+            element = re.sub(
+                TMP_START + re.escape(path) + r"(?![^/\s'\"\]])", token, element
+            )
     return element
 
 
-def related_paths(one: str, two: str) -> bool:
-    """Whether two normalized absolute paths are equal or one lies inside the other."""
-    return one == two or one.startswith(two.rstrip("/") + "/") or two.startswith(
-        one.rstrip("/") + "/"
-    )
+def holds_path(folder: str, own: str) -> bool:
+    """Whether FOLDER is OWN or holds it, both read through symlinks (os.path.realpath).
+
+    The relative spelling joins the resolved repository root with the temporary directory
+    as check sees it, unresolved, so the two may name one folder by two spellings; reading
+    both through realpath compares the folders themselves, on any host.
+    """
+    folder = os.path.realpath(folder)
+    own = os.path.realpath(own)
+    return folder == own or own.startswith(folder.rstrip("/") + "/")
 
 
 def append_line(path: Path, obj: dict) -> None:
@@ -537,7 +557,8 @@ def row_problem(number: int, line: str, seen: set) -> tuple[str | None, tuple | 
     except re.error as exc:
         return f"allowlist row {number}: pattern does not compile: {exc}", None
     file_part, sep, line_part = anchor.rpartition(":")
-    if not sep or not file_part or not line_part.isdigit() or int(line_part) < 1:
+    # ASCII digits only: str.isdigit also accepts digits such as U+00B2, which int refuses.
+    if not sep or not file_part or not ASCII_DIGITS.fullmatch(line_part) or int(line_part) < 1:
         return f"allowlist row {number}: ANCHOR is not path:line", None
     if os.path.isabs(file_part) or ".." in file_part.split("/"):
         return (
@@ -673,11 +694,12 @@ def check_entries(
     bin_path = venv_bin(directory)
     ledger_dir = Path(os.path.normpath(os.path.abspath(str(directory))))
     tmp = os.path.normpath(os.path.abspath(tempfile.gettempdir()))
+
+    def local(element: str) -> str:
+        return localize(element, ledger_dir, REPO, tmp)
+
     entries = [
-        dict(
-            entry,
-            argv=normalize(entry["argv"], bin_path, lambda e: localize(e, ledger_dir, REPO, tmp)),
-        )
+        dict(entry, argv=normalize(entry["argv"], bin_path, local))
         if entry["kind"] == "record"
         else entry
         for entry in entries
@@ -738,8 +760,11 @@ def check_entries(
             continue
         if not match:
             continue
+        # The run line's words are normalized and localized as the record's argv was, so
+        # the exemption compares like with like: a host path, a -c program or a long
+        # element in the run line reads the same token as in its record.
         try:
-            words = shlex.split(current)
+            words = normalize(shlex.split(current), bin_path, local)
         except ValueError:
             words = None
         # Allowlist matching runs for every record, the top-level one included, so a row
