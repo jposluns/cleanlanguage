@@ -32,9 +32,11 @@ folder first and binds the final name alone, so the depth of the temporary direc
 matter, and require that lstat finds a socket before they run the guard. They skip only where the
 OS refuses to create or bind a Unix socket, with an errno in REFUSAL_ERRNOS: a fault of the
 helper's folder work or cleanup is a RuntimeError, so it errors the case, and the deep case fails
-on any skip whose cause is no such refusal. The plain run names no skipped case, so a verbose run
-is what shows which case skipped. The helper and its skip policy, bind_or_skip, have cases of
-their own in BindSocketAt, which run no guard.
+on any skip whose cause is no such refusal. Where the helper can return to the working folder
+neither by descriptor nor by the saved path, it ends the process with os._exit(71), so no later
+case runs from a wrong folder. The plain run names no skipped case, so a verbose run is what
+shows which case skipped. The helper and its skip policy, bind_or_skip, have cases of their own
+in BindSocketAt, which run no guard.
 
 Usage: python3 -I tools/test-ask-mode-guard.py
 """
@@ -163,28 +165,34 @@ def bind_socket_at(path: Path) -> socket.socket:
     of the folder work (saving the working folder, opening or entering the
     parent, returning to the working folder) and of a close is raised as
     RuntimeError, with the error it was handling, if any, chained as its
-    context. Each cleanup step sits in its own enclosing finally, and the
-    socket is closed through an except BaseException, so every step is
-    attempted whatever the steps before it did, for any exception. Both
-    folder descriptors are opened with O_CLOEXEC, and the socket is
-    created before either, so a refused creation opens nothing.
+    context, except the twice failed return below, which ends the process.
+    Each cleanup step sits in its own enclosing finally, and the socket is
+    closed through an except BaseException, so every step is attempted
+    whatever the steps before it did, for any exception. Both folder
+    descriptors are opened with O_CLOEXEC, and the socket is created
+    before either, so a refused creation opens nothing.
 
     The working folder changes for the bind alone, so nothing may rely on
-    it meanwhile; where the return itself fails, the RuntimeError is loud
-    and the process stays in the parent folder. O_NOFOLLOW refuses a
-    symlink at the parent itself, not one higher up. bind can be refused
-    by the parent's own mode, such as EACCES in a folder without write
-    permission, which then reads as a refusal; the fixtures are fresh
-    0700 and 0755 folders the tests themselves make. ``path.name`` is not
-    checked: an empty or NUL-led name would bind in the Linux abstract
-    namespace, with no file at ``path``; the names in use are fixed
-    literals. The returned socket's own address is the final name alone."""
+    it meanwhile. Where the return by descriptor fails, the helper returns
+    by the path it saved before the change and raises the RuntimeError;
+    where that return fails too, a raised error would count as 1 test's
+    error and let the next test run from the wrong folder, so the helper
+    writes both errors to the standard error stream and ends the process
+    with os._exit(71). O_NOFOLLOW refuses a symlink at the parent itself,
+    not one higher up. bind can be refused by the parent's own mode, such
+    as EACCES in a folder without write permission, which then reads as a
+    refusal; the fixtures are fresh 0700 and 0755 folders the tests
+    themselves make. ``path.name`` is not checked: an empty or NUL-led
+    name would bind in the Linux abstract namespace, with no file at
+    ``path``; the names in use are fixed literals. The returned socket's
+    own address is the final name alone."""
     listener = socket.socket(socket.AF_UNIX)
     try:
         try:
+            saved_path = os.getcwd()
             saved = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
         except OSError as error:
-            raise RuntimeError(f"cannot open the working folder: {error}") from error
+            raise RuntimeError(f"cannot save the working folder: {error}") from error
         try:
             try:
                 parent = os.open(path.parent,
@@ -202,6 +210,17 @@ def bind_socket_at(path: Path) -> socket.socket:
                     try:
                         os.fchdir(saved)
                     except OSError as error:
+                        try:
+                            os.chdir(saved_path)
+                        except OSError as second:
+                            note = ("bind_socket_at cannot return to the working folder by "
+                                    f"descriptor ({error}) or by path ({second}); the next "
+                                    f"test would run from {path.parent}, so the process ends "
+                                    "with exit code 71\n")
+                            try:
+                                os.write(2, note.encode("utf-8", "backslashreplace"))
+                            finally:
+                                os._exit(71)
                         raise RuntimeError(f"cannot return to the working folder: {error}") from error
             finally:
                 try:
@@ -250,7 +269,10 @@ class AskModeGuard(unittest.TestCase):
         self.mode_file = self.host_dir / "operating-mode"
 
     def tearDown(self):
-        shutil.rmtree(self._tmp, ignore_errors=True)
+        # A removal error must reach unittest, as BindSocketAt.tearDown lets it, so no case can
+        # pass while its fixture leaks; the 2 cases that narrow a folder mode widen it again in
+        # their own finally, so the removal has nothing to heal.
+        shutil.rmtree(self._tmp)
 
     # --- helpers -------------------------------------------------------------------------------------
     def write_mode(self, content, mode=0o644, path=None):
@@ -503,8 +525,11 @@ class AskModeGuard(unittest.TestCase):
         # case may skip only where the OS refuses Unix sockets: a skip whose cause, the exception
         # it was raised while handling, is not an OSError carrying 1 of the 4 refusal errnos named
         # here, fails. The errno free OSError of an absolute bind at this depth is no refusal, so
-        # the case fails against an inline absolute bind, or a skip policy wider than the refusal
-        # errnos, on every runner that can create a socket.
+        # the case fails against an inline absolute bind on every runner that can create a socket.
+        # A skip policy wider than the refusal errnos alone does not fail it: where the bind
+        # succeeds nothing skips, and where the OS refuses the bind the skip still carries a
+        # refusal cause; test_bind_or_skip_skips_only_on_refusal is what fails against that
+        # widening.
         deep = self._tmp / ("d" * 60) / ("e" * 60) / ("f" * 60)
         deep.mkdir(parents=True)
         self.host_dir = deep / "orch-operator"
@@ -875,8 +900,11 @@ class BindSocketAt(unittest.TestCase):
         # whatever the host's TMPDIR. An OSError of the helper's folder work must arrive as
         # RuntimeError, never as the OSError itself, since EACCES, a refusal errno, would
         # otherwise make bind_or_skip skip the case: the symlink and missing parent subtests pin
-        # that on every runner, before any bind, and the symlink subtest also fails without
-        # O_NOFOLLOW, at its assertRaises, since the bind then lands inside the real folder.
+        # that for the parent open, on every runner, before any bind; the other folder-work
+        # wrappers have no subtest that goes red when one is removed. The symlink subtest also
+        # fails without O_NOFOLLOW: where bind is permitted, at its assertRaises, since the bind
+        # then lands inside the real folder, and where bind is refused, through the raw OSError
+        # of the bind, which errors it.
         try:
             probe = socket.socket(socket.AF_UNIX)
         except OSError as error:

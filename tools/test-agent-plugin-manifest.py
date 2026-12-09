@@ -65,11 +65,14 @@ so the case errors. A Unix socket is bound through its final name from
 inside its parent folder (bind_socket_at), so the depth of TMPDIR does not
 matter; an OSError of that helper's folder work or of a close arrives as
 RuntimeError, which make_node does not catch, so only creating the socket
-and bind itself can skip a socket case. test_bind_socket_holds_at_any_depth
-tests the bind helper directly: it makes its folders and symlinks itself,
-runs no gate, skips only where creating a Unix socket is refused with a
-refusal errno, and errors loudly where the OS refuses one of its own
-folders or symlinks, so it is not one of the smoke cases above.
+and bind itself can skip a socket case. Where the helper can return to
+the working folder neither by descriptor nor by the saved path, it ends
+the process with os._exit(71), so no later case runs from a wrong folder.
+test_bind_socket_holds_at_any_depth tests the bind helper directly: it
+makes its folders and symlinks itself, runs no gate, skips only where
+creating or binding a Unix socket is refused with a refusal errno, and
+errors loudly where the OS refuses one of its own folders or symlinks, so
+it is not one of the smoke cases above.
 test_make_node_skips_only_on_refusal tests this policy. It names the 4
 refusal errors itself, not through REFUSAL_ERRNOS, and requires a skip on
 each of them, for a test node at cleanlanguage/node and for a FIFO at
@@ -257,28 +260,34 @@ def bind_socket_at(path: Path) -> socket.socket:
     of the folder work (saving the working folder, opening or entering the
     parent, returning to the working folder) and of a close is raised as
     RuntimeError, with the error it was handling, if any, chained as its
-    context. Each cleanup step sits in its own enclosing finally, and the
-    socket is closed through an except BaseException, so every step is
-    attempted whatever the steps before it did, for any exception. Both
-    folder descriptors are opened with O_CLOEXEC, and the socket is
-    created before either, so a refused creation opens nothing.
+    context, except the twice failed return below, which ends the process.
+    Each cleanup step sits in its own enclosing finally, and the socket is
+    closed through an except BaseException, so every step is attempted
+    whatever the steps before it did, for any exception. Both folder
+    descriptors are opened with O_CLOEXEC, and the socket is created
+    before either, so a refused creation opens nothing.
 
     The working folder changes for the bind alone, so nothing may rely on
-    it meanwhile; where the return itself fails, the RuntimeError is loud
-    and the process stays in the parent folder. O_NOFOLLOW refuses a
-    symlink at the parent itself, not one higher up. bind can be refused
-    by the parent's own mode, such as EACCES in a folder without write
-    permission, which then reads as a refusal; the fixtures are fresh
-    0700 and 0755 folders the tests themselves make. ``path.name`` is not
-    checked: an empty or NUL-led name would bind in the Linux abstract
-    namespace, with no file at ``path``; the names in use are fixed
-    literals. The returned socket's own address is the final name alone."""
+    it meanwhile. Where the return by descriptor fails, the helper returns
+    by the path it saved before the change and raises the RuntimeError;
+    where that return fails too, a raised error would count as 1 test's
+    error and let the next test run from the wrong folder, so the helper
+    writes both errors to the standard error stream and ends the process
+    with os._exit(71). O_NOFOLLOW refuses a symlink at the parent itself,
+    not one higher up. bind can be refused by the parent's own mode, such
+    as EACCES in a folder without write permission, which then reads as a
+    refusal; the fixtures are fresh 0700 and 0755 folders the tests
+    themselves make. ``path.name`` is not checked: an empty or NUL-led
+    name would bind in the Linux abstract namespace, with no file at
+    ``path``; the names in use are fixed literals. The returned socket's
+    own address is the final name alone."""
     listener = socket.socket(socket.AF_UNIX)
     try:
         try:
+            saved_path = os.getcwd()
             saved = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
         except OSError as error:
-            raise RuntimeError(f"cannot open the working folder: {error}") from error
+            raise RuntimeError(f"cannot save the working folder: {error}") from error
         try:
             try:
                 parent = os.open(path.parent,
@@ -296,6 +305,17 @@ def bind_socket_at(path: Path) -> socket.socket:
                     try:
                         os.fchdir(saved)
                     except OSError as error:
+                        try:
+                            os.chdir(saved_path)
+                        except OSError as second:
+                            note = ("bind_socket_at cannot return to the working folder by "
+                                    f"descriptor ({error}) or by path ({second}); the next "
+                                    f"test would run from {path.parent}, so the process ends "
+                                    "with exit code 71\n")
+                            try:
+                                os.write(2, note.encode("utf-8", "backslashreplace"))
+                            finally:
+                                os._exit(71)
                         raise RuntimeError(f"cannot return to the working folder: {error}") from error
             finally:
                 try:
@@ -971,9 +991,12 @@ class AgentPluginManifestTest(unittest.TestCase):
         # OSError of the helper's folder work must arrive as RuntimeError,
         # never as the OSError itself, since EACCES, a refusal errno, would
         # otherwise make make_node skip the case: the symlink and missing
-        # parent subtests pin that on every runner, before any bind, and the
-        # symlink subtest also fails without O_NOFOLLOW, at its assertRaises,
-        # since the bind then lands inside the real folder.
+        # parent subtests pin that for the parent open, on every runner,
+        # before any bind; the other folder-work wrappers have no subtest
+        # that goes red when one is removed. The symlink subtest also fails
+        # without O_NOFOLLOW: where bind is permitted, at its assertRaises,
+        # since the bind then lands inside the real folder, and where bind
+        # is refused, through the raw OSError of the bind, which errors it.
         try:
             probe = socket.socket(socket.AF_UNIX)
         except OSError as error:
