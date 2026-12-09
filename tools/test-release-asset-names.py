@@ -1169,7 +1169,8 @@ class RootTest(unittest.TestCase):
         # refusal, and hits are sorted bytewise: 0x80 sorts before the 0xC3 that starts the UTF-8 of U+00E9, which as
         # text sorts first. The lint runs as a process, and in this process with streams that refuse the lone
         # surrogate such a name decodes to, as the interpreter's stdout does under a UTF-8 locale such as
-        # en_US.UTF-8 (under C or C.UTF-8 it escapes it instead, so a process run alone cannot pin this).
+        # en_US.UTF-8 (under C or C.UTF-8 it escapes it instead, so a process run pins this only under a locale such
+        # as en_US.UTF-8, and the process run here keeps the locale the suite is given, which may be C).
         expected = (1, b"tools/case\x80.sh:1\ntools/case\xc3\xa9.sh:1\n", b"refuse: not-utf8: tools/bad\xff.sh\n")
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -1335,9 +1336,9 @@ class UntypedEntryTest(unittest.TestCase):
 class ExemptValueTest(unittest.TestCase):
     """Checks of the exempt value and of the f-string join that no row reaches as the callers run the lint: the str
     type check of the exempt value, run under -bb and on a tree whose constant is of a str subclass; the str check
-    of a literal part of an f-string, which every literal part of a parsed source passes; and the replacement of an
-    earlier pair of EXEMPT_VALUES by a later one, with the reading of the exempt name from that table rather than a
-    name fixed in the lint, which the table of 1 pair cannot show."""
+    of a literal part of an f-string, which every literal part of a parsed source passes; and the reading of
+    EXEMPT_VALUES as a mapping from each file to its own name, in which a later pair for a file replaces an earlier
+    one, rather than a file or a name fixed in the lint, which the table of 1 pair cannot show."""
 
     def test_bytes_value_is_never_compared_with_the_sums_name(self):
         # Row v8 run under -bb, where comparing bytes with str raises: the str type check comes first, so the bytes
@@ -1376,6 +1377,16 @@ class ExemptValueTest(unittest.TestCase):
                 node = ast.JoinedStr(values=[ast.Constant("cleanlanguage-"), ast.Constant(other), ast.Constant(".zip")])
                 self.assertEqual(lint._flat(node), "cleanlanguage-\0.zip")
 
+    def run_with_table(self, pairs, changes) -> tuple[int, str, str]:
+        """The lint's main, run in this process with pairs as its EXEMPT_VALUES, on a fixture with changes."""
+        lint = load_lint()
+        lint.EXEMPT_VALUES = pairs
+        out, err = io.StringIO(), io.StringIO()
+        with tempfile.TemporaryDirectory() as temp:
+            build_fixture(Path(temp), changes)
+            code = call_main(lint, temp, out, err)
+        return code, out.getvalue(), err.getvalue()
+
     def test_later_pair_for_a_file_replaces_an_earlier_one(self):
         # EXEMPT_VALUES is read as a mapping, so of 2 pairs for 1 file the later names the exempt name: with
         # VENDOR_MANIFEST_NAME later the value is spared, and with it earlier nothing is and the exemption is stale. A
@@ -1385,13 +1396,22 @@ class ExemptValueTest(unittest.TestCase):
                 (spared, (0, "ok: 5 files\n", "")),
                 (spared[::-1], (1, "tools/build-site.py:1\n", "refuse: stale-exemption: tools/build-site.py\n"))):
             with self.subTest(later=pairs[-1][1]):
-                lint = load_lint()
-                lint.EXEMPT_VALUES = pairs
-                out, err = io.StringIO(), io.StringIO()
-                with tempfile.TemporaryDirectory() as temp:
-                    build_fixture(Path(temp), {})
-                    code = call_main(lint, temp, out, err)
-                self.assertEqual((code, out.getvalue(), err.getvalue()), expected)
+                self.assertEqual(self.run_with_table(pairs, {}), expected)
+
+    def test_each_file_of_the_table_has_its_own_name(self):
+        # EXEMPT_VALUES is read as a mapping from file to name, so with 2 files each file's value is spared under its
+        # own name, and the stale test covers every file of the table. A lint that fixes the file of the exempt value,
+        # keeps 1 pair alone, or gives every file the name of 1 pair fails the first tree; a lint whose stale test
+        # covers a fixed file, or 1 file of the table alone, fails the second, in which both files are stale.
+        pairs = (("tools/build-site.py", "VENDOR_MANIFEST_NAME"), ("tools/case.py", "OTHER_NAME"))
+        for value, expected in (
+                ("SHA256SUMS", (0, "ok: 6 files\n", "")),
+                ("other", (1, "", "refuse: stale-exemption: tools/build-site.py\n"
+                                  "refuse: stale-exemption: tools/case.py\n"))):
+            with self.subTest(value=value):
+                changes = {"tools/build-site.py": f'VENDOR_MANIFEST_NAME = "{value}"\n',
+                           "tools/case.py": f'OTHER_NAME = "{value}"\n'}
+                self.assertEqual(self.run_with_table(pairs, changes), expected)
 
 
 class UnparsableTest(unittest.TestCase):
@@ -1423,7 +1443,8 @@ class UnparsableTest(unittest.TestCase):
 class PathEntryTest(unittest.TestCase):
     """The git search, called in this process: each absolute entry of the PATH variable is resolved here, so
     /proc/self/cwd names this process's working directory, and git receives the resolved entries less any that is the
-    root or lies inside it. git rev-parse runs no other program, so no process case can see the PATH git receives."""
+    root or lies inside it. The real git runs no other program, and no process case runs a stand-in git that reports
+    the PATH git receives."""
 
     def find(self, lint, root: Path, variable: str, cwd: Path):
         saved_path, saved_cwd = os.environ.get("PATH"), os.getcwd()

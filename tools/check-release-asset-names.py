@@ -181,7 +181,7 @@ What it does not catch (residuals, each stated here):
    from the release_assets constants (a hand-written equivalent passes every
    case); latin-1 as the bytes codec; lineno rather than end_lineno for a
    multi-line constant; the order of the 4 sanitizing steps as such; the
-   module and class docstring skips (only function docstrings are pinned);
+   class docstring skip (the module and function docstring skips are pinned);
    the quote and backtick exclusions of the zip branch's class (only the
    whitespace exclusion is pinned); 1 U+0000 per expression field as the
    join marker; U+0000 as the sanitizer's replacement (the empty string
@@ -200,25 +200,28 @@ What it does not catch (residuals, each stated here):
    and U+2028); and the put-back of a prior sys.modules entry whose value is
    None (the cases hold a module entry and no entry). The PATH variable git
    itself receives is pinned only by a case that calls the search in the test's
-   own process, since git rev-parse runs no other program and so no process
-   case can see it. Of the checks of the exempt value and the join, 4 are
-   pinned only by cases that call the lint in the test's own process on a tree
-   or table built there: the exact str type of the exempt value (no parsed
-   source gives a constant of a str subclass), the str check of a literal part
-   of an f-string (every literal part of a parsed source is a str), the
-   replacement of an earlier pair by a later one in EXEMPT_VALUES, and the
-   reading of the exempt name from that table rather than a name fixed in the
-   lint (the table holds 1 pair, and a lint that fixes the name of that pair
-   passes every process case). Without the str type check of the exempt value,
-   a process run of the lint on a bytes value compares it with the sums name:
-   under -b that writes a BytesWarning to stderr, under -bb it raises, and with
-   neither flag the comparison is false and the output is unchanged. So a
-   process case can pin the check only under -b or -bb, and under -b only by
-   comparing the whole stderr; the process case runs under -bb, and neither
-   caller runs the lint with either flag. The unreadable refusals of PATH, a
-   folder under it, a scope folder and a scoped file, including those of a PATH
-   or scope folder that can be listed but not searched, are pinned only when
-   the cases run under a uid other than 0.
+   own process, since the real git runs no other program and no process case
+   runs a stand-in git that reports it. Of the checks of the exempt value and
+   the join, 3 are pinned only by cases that call the lint in the test's own
+   process on a tree or table built there: the exact str type of the exempt
+   value (no parsed source gives a constant of a str subclass), the str check
+   of a literal part of an f-string (every literal part of a parsed source is
+   a str), and the reading of EXEMPT_VALUES as a mapping from each file to its
+   own name, in which a later pair for a file replaces an earlier one (the
+   table holds 1 pair, so a lint that fixes the file or the name of that pair,
+   or keeps 1 pair alone, passes every process case). Without the str type
+   check of the exempt value, a process run of the lint on a bytes value
+   compares it with the sums name: under -b that writes a BytesWarning to
+   stderr, under -bb it raises, and with neither flag the comparison is false
+   and the output is unchanged. So a process case can pin the check only under
+   -b or -bb, and under -b by any check of stderr that sees the BytesWarning
+   line (the exit status and stdout are unchanged there); the process case
+   runs under -bb, and neither caller runs the lint with either flag. The
+   unreadable refusals of PATH, a folder under it, a scope folder and a scoped
+   file, including those of a PATH or scope folder that can be listed but not
+   searched, are pinned only when the cases run under a uid other than 0,
+   except the refusal of a scope folder that cannot be listed, which a case
+   that replaces the listing in the test's own process pins under any uid.
 10. No process-level case pins a whole output stream of the packager or the
     dry run: they print progress to stdout, and in a module-missing case the
     interpreter writes its own diagnostic line, naming the fixture path, to
