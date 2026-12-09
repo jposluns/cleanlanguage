@@ -36,7 +36,10 @@ itself, a sibling folder, another file in a random folder) still matches no row.
 test_reltmp_reads_only_mkdtemp_folders_never_the_checkout covers checkouts inside and
 outside the temporary directory, DEPTHS adds a temporary directory inside the checkout, and
 test_symlinked_tmp_keeps_the_folder_that_holds_the_checkout compares through a symlinked
-temporary directory. test_top_level_exemption_compares_like_with_like pins that the run
+temporary directory, and test_symlinked_tmp_reads_the_checkout_through_the_link_as_repo
+runs that case through check. SplitBatteryTests run job 0 and one job K of the build
+host's split of tools/run_all_checks.sh, and the stub tree's runner (STUB_RUNNER) gives
+check the run lines its rows are judged against. test_top_level_exemption_compares_like_with_like pins that the run
 line's words are normalized and localized as the record is.
 test_pythonpath_stub_module_does_not_replace_the_hook and
 test_foreign_cached_module_stops_child pin that the hook loads only the module create wrote.
@@ -79,6 +82,14 @@ ANCHOR_TEXT = PY_WORD + " one\n" + PY_WORD + " two\n" + PY_WORD + " three\nfi\n"
 GUARD_LINE = "cl-site-ledger: hook import failed\n"
 RECORD_LINE = "cl-site-ledger: record failed\n"
 MODULES_PROGRAM = "import sys; print('\\n'.join(sorted(sys.modules)))"
+# The stub tree's runner: the run lines that the rows of these tests name, and one comment
+# line and one function head that are not run lines.
+STUB_RUNNER = (
+    "# run run-z is a comment, not a run line\n"
+    "run() {\n  \"$@\"\n}\n"
+    "run run-a\nrun run-b\nrun run-c  # a trailing comment\n"
+    "run " + PY_WORD + " " + FLAG_I + " tools/x.py\n"
+)
 
 
 def load_tool():
@@ -104,6 +115,7 @@ class LedgerCase(unittest.TestCase):
         self.tool = self.tree / "tools" / "battery-site-ledger.py"
         shutil.copyfile(TOOL, self.tool)
         (self.tree / "tools" / "anchor.txt").write_text(ANCHOR_TEXT, encoding="utf-8")
+        (self.tree / "tools" / "run_all_checks.sh").write_text(STUB_RUNNER, encoding="utf-8")
         self.write_rows(self.rows)
         self.dir = self.tmp / "ledger"
         result = self.tool_run("create", str(self.dir))
@@ -117,7 +129,8 @@ class LedgerCase(unittest.TestCase):
         )
 
     def tool_run(
-        self, *args: str, tool: Path | None = None, cwd: Path | None = None
+        self, *args: str, tool: Path | None = None, cwd: Path | None = None,
+        env: dict | None = None,
     ) -> subprocess.CompletedProcess:
         return subprocess.run(
             [sys.executable, "-I", "-S", str(tool or self.tool), *args],
@@ -125,6 +138,7 @@ class LedgerCase(unittest.TestCase):
             text=True,
             check=False,
             cwd=None if cwd is None else str(cwd),
+            env=env,
         )
 
     def child(self, args: list, **kwargs) -> subprocess.CompletedProcess:
@@ -540,14 +554,66 @@ class CheckTests(LedgerCase):
         self.mark("end", "1", line)
         self.assert_fails("unlisted record")
 
-    def test_check_fails_on_row_of_unmarked_run_line(self) -> None:
+    def test_check_fails_on_row_whose_run_line_is_not_in_the_runner(self) -> None:
+        """A row is stale when its run line is no run line of the runner, marked or not.
+
+        run-z appears in the stub runner only in a comment, so it is not a run line.
+        """
+        self.write_rows(self.rows.replace("run-a", "run-z"))
         self.mark("begin", "run-z")
         self.mark("end", "1", "run-z")
-        self.assert_fails("its run line 'run-a' was never marked")
+        self.assert_fails(
+            "its run line 'run-z' is not a run line of tools/run_all_checks.sh"
+        )
 
-    def test_check_fails_on_ledger_with_only_canaries(self) -> None:
-        self.write_rows("")
-        self.assert_fails("only canaries")
+    def test_row_of_a_runner_line_not_run_in_this_ledger_is_not_stale(self) -> None:
+        """A job of a split battery runs another run line; the rows of run-a are not judged."""
+        self.mark("begin", "run-b")
+        self.mark("end", "0", "run-b")
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_ledger_with_only_canaries_passes(self) -> None:
+        """A job that runs no run line (job 0 of a split battery) holds no launch to list."""
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.dir.exists())
+
+    def test_check_fails_on_missing_runner(self) -> None:
+        (self.tree / "tools" / "run_all_checks.sh").unlink()
+        self.run_listed()
+        self.assert_fails("runner unreadable")
+
+    def test_check_fails_on_runner_line_that_is_not_shell_words(self) -> None:
+        (self.tree / "tools" / "run_all_checks.sh").write_text(
+            STUB_RUNNER + "run 'unclosed\n", encoding="utf-8"
+        )
+        self.run_listed()
+        self.assert_fails("is not shell words")
+
+    def test_symlinked_tmp_reads_the_checkout_through_the_link_as_repo(self) -> None:
+        """With TMPDIR a symlink to the folder that holds the checkout, check reads the
+        checkout spelled through the link as <repo>, and a copy in a random folder beside
+        it as <tmp>, so the two never share a row (round 4 finding 3, end to end)."""
+        base = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, base, True)
+        link = base / "link"
+        os.symlink(str(self.tmp), str(link))
+        self.write_rows("run-c\t" + PY_WORD + r" -I '<repo>/tools/x\.py'"
+                        + "\ttools/anchor.txt:1\tPROBE\tthe checkout's script\n")
+        self.mark("begin", "run-c")
+        for pid, script in ((8, link / "tree" / "tools" / "x.py"),
+                            (9, link / "tmpabcd1234" / "tools" / "x.py")):
+            self.append({"kind": "record", "pid": pid, "ppid": 1, "executable": "e",
+                         "argv": [PY_WORD, FLAG_I, str(script)]})
+        self.mark("end", "0", "run-c")
+        result = self.tool_run("check", str(self.dir), str(BATTERY_PID),
+                               env=dict(os.environ, TMPDIR=str(link)))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        unlisted = [line for line in result.stderr.splitlines() if "unlisted record" in line]
+        self.assertEqual(len(unlisted), 1, result.stderr)
+        self.assertIn("'<tmp>/tools/x.py'", unlisted[0])
+        self.assertNotIn("stale row", result.stderr)
 
     def test_self_reexec_is_not_exempt(self) -> None:
         self.write_rows("")
@@ -690,7 +756,7 @@ class CheckTests(LedgerCase):
         entries = tool.read_ledger(self.ledger)
         entries.append({"kind": "record", "pid": 9, "ppid": 1, "executable": "e",
                         "argv": tool.canary_argv(self.dir, "0" * 32)})
-        causes = tool.check_entries(self.dir, BATTERY_PID, entries, None, "f" * 32)
+        causes = tool.check_entries(self.dir, BATTERY_PID, entries, None, "f" * 32, frozenset())
         self.assertIn("closing canary unrecorded: the last ledger line is not its record", causes)
 
     def test_check_fails_on_unbalanced_marks(self) -> None:
@@ -906,6 +972,44 @@ class LocalizeTests(unittest.TestCase):
         self.assertEqual(self.local("--path=/repo-x/a"), "--path=<repo>/a")
         self.assertEqual(self.local("open('/ledger-x/in.json')"), "open('<ledger>/in.json')")
 
+    def test_repo_and_ledger_end_at_a_path_list_delimiter(self) -> None:
+        """A colon, comma, semicolon or bracket ends <repo> and <ledger>; a name character
+        does not, and a folder of the mkdtemp shape keeps its narrower end."""
+        for element, expected in (
+            ("/repo-x:/other", "<repo>:/other"),
+            ("/repo-x,/other", "<repo>,/other"),
+            ("/ledger-x;x", "<ledger>;x"),
+            ("PYTHONPATH=/repo-x:/ledger-x/a", "PYTHONPATH=<repo>:<ledger>/a"),
+            ("f(/repo-x)", "f(<repo>)"),
+            ("{/repo-x}", "{<repo>}"),
+            ("/repo-x/a:/repo-x/b", "<repo>/a:<repo>/b"),
+            ("/repo-xy/a", "/repo-xy/a"),
+            ("/repo-x.old/a", "/repo-x.old/a"),
+            ("/repo-x-2/a", "/repo-x-2/a"),
+            ("/repo-x_2:/a", "/repo-x_2:/a"),
+            ("/tmp/tmpab12cd34:/a", "/tmp/tmpab12cd34:/a"),
+        ):
+            with self.subTest(element=element):
+                self.assertEqual(self.local(element), expected)
+
+    def test_tmp_spelled_as_the_checkout_or_ledger_reads_mkdtemp_folders_alone(self) -> None:
+        """On a tie, a folder of the mkdtemp shape reads <tmp>; every other path reads the
+        checkout's or the ledger's token, so a checkout file never merges with a random one."""
+        for directory, repo, token in (("/ledger-x", "/t", "<repo>"),
+                                       ("/t", "/repo-x", "<ledger>")):
+            def local(element: str) -> str:
+                return self.tool.localize(element, Path(directory), Path(repo), "/t")
+
+            with self.subTest(token=token):
+                self.assertEqual(local("/t/tmpab12cd34/x"), "<tmp>/x")
+                self.assertEqual(local("/t/tmpzz99yy88/x"), "<tmp>/x")
+                self.assertEqual(local("/t/orch-enum-ab12cd34"), "<tmp>")
+                self.assertEqual(local("/t/tools/x.py"), token + "/tools/x.py")
+                self.assertEqual(local("/t/venv/bin/x"), token + "/venv/bin/x")
+                self.assertEqual(local("/t/ledger.jsonl"), token + "/ledger.jsonl")
+                self.assertEqual(local("/t/tmp.Ab12Cd34Ef/x"), token + "/tmp.Ab12Cd34Ef/x")
+                self.assertNotEqual(local("/t/tools/a.py"), local("/t/site/a.py"))
+
     def test_symlinked_tmp_keeps_the_folder_that_holds_the_checkout(self) -> None:
         """The relative folder is compared through symlinks with the checkout and the ledger."""
         base = Path(tempfile.mkdtemp())
@@ -920,8 +1024,10 @@ class LocalizeTests(unittest.TestCase):
         for target, ledger, expected in (
             # The folder that holds the checkout, spelled through the link: kept.
             ("orch-enum-ab12cd34/TODO.md", "/ledger-x", None),
-            # The ledger folder, spelled through the link while check reads it resolved: kept.
-            ("tmpzz99yy88/ledger.jsonl", str(real / "tmpzz99yy88"), None),
+            # The ledger folder, given through the link as check reads it (made absolute, not
+            # resolved), while the relative folder joins the resolved checkout: kept only
+            # because holds_path resolves both, so a normpath of OWN fails this leg.
+            ("tmpzz99yy88/ledger.jsonl", str(link / "tmpzz99yy88"), None),
             # A random folder beside them: <reltmp>.
             ("orch-enum-zz99yy88/TODO.md", "/ledger-x", "<reltmp>/TODO.md"),
         ):
@@ -1148,6 +1254,55 @@ class AttachedOptionRecordTests(LedgerCase):
         self.assertEqual(
             argv, ["<venv>/python3", FLAG_I + "Xutf8", "-c<c:" + tool.digest(program) + ">", "-Xdev"]
         )
+
+
+class SplitBatteryTests(unittest.TestCase):
+    """The build host's required battery splits tools/run_all_checks.sh into jobs.
+
+    Job 0 is the runner with every line that starts with "run " replaced by a colon; job K
+    is the prelude (every line before the first run line), run line K and, here, the tail
+    (every line after the last run line, which runs check). Each job runs as bash -c SCRIPT
+    RUNNER from the repository root with a TMPDIR of its own, as the host runs it. The
+    ledger check of each job must pass: a row whose run line another job runs is not stale
+    in this one. The one run line used, the Python version check, launches no child; a
+    failure of that command itself is not the ledger's and is not asserted on.
+    """
+
+    def run_job(self, text: str) -> subprocess.CompletedProcess:
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        return subprocess.run(
+            ["bash", "-c", text, str(RUN_ALL)],
+            cwd=str(REPO),
+            env=dict(os.environ, TMPDIR=str(tmp)),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def runner_lines(self) -> list[str]:
+        return RUN_ALL.read_text(encoding="utf-8").splitlines(keepends=True)
+
+    def test_job_that_runs_no_run_line_passes_the_ledger_check(self) -> None:
+        lines = self.runner_lines()
+        text = "".join(":\n" if line.startswith("run ") else line for line in lines)
+        self.assertNotIn("\nrun ", text)
+        result = self.run_job(text)
+        output = result.stdout + result.stderr
+        self.assertNotIn("site ledger check", output, output)
+        self.assertEqual(result.returncode, 0, output)
+
+    def test_job_that_runs_one_run_line_passes_the_ledger_check(self) -> None:
+        lines = self.runner_lines()
+        gates = [index for index, line in enumerate(lines) if line.startswith("run ")]
+        target = "run " + PY_WORD + " " + FLAG_I + " tools/check-python-version.py\n"
+        self.assertIn(target, lines)
+        text = ("".join(lines[: gates[0]]) + target + "".join(lines[gates[-1] + 1:]))
+        result = self.run_job(text)
+        output = result.stdout + result.stderr
+        self.assertIn("==> " + target[4:-1] + "\n", result.stdout, output)
+        self.assertNotIn("site ledger", output, output)
 
 
 class AllowlistTests(unittest.TestCase):

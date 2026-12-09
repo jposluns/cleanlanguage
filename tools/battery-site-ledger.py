@@ -14,8 +14,9 @@ message on error:
   mark DIR begin TEXT          append one begin mark for the run line TEXT.
   mark DIR end STATUS TEXT     append one end mark carrying the exit status of TEXT.
   check DIR BATTERY_PID        run the closing canary, then check every line of the ledger
-                               against tools/battery-site-ledger.tsv; on success remove DIR,
-                               on failure keep it and print its path.
+                               against tools/battery-site-ledger.tsv and the run lines of
+                               tools/run_all_checks.sh; on success remove DIR, on failure
+                               keep it and print its path.
 
 Each child whose site processes the venv purelib loads the module through the .pth from the
 absolute path that create wrote, never by an import that searches sys.path, so a module of
@@ -51,10 +52,11 @@ at launch may leave a truncated first line, which check reports as a parse failu
 check fails, naming the cause, on: a missing, symlinked or unreadable ledger; undecodable
 ledger bytes; a line that is not one JSON object of the known shape; a partial last line; a
 missing, unreadable or malformed nonce file; a lost arming canary; a failed closing canary;
-a ledger with no mark (only canaries); unbalanced marks; a record with no enclosing begin
-mark; a record that is neither matched by a row of its run line nor the top-level
-exemption; a stale row (one whose run line was never marked, so it was renamed, removed or
-did not run, or one with zero matches under a run line whose end mark carries status 0);
+an unreadable tools/run_all_checks.sh or a run line of it that is not shell words;
+unbalanced marks; a record with no enclosing begin mark; a record that is neither matched
+by a row of its run line nor the top-level exemption; a stale row (one whose run line is
+not a run line of tools/run_all_checks.sh, so it was renamed or removed, or one with zero
+matches under a run line whose end mark carries status 0 in this ledger);
 and a malformed or duplicate row, an unknown CLASS, an empty REASON, or an ANCHOR whose path
 is absolute or holds a .. component, whose file is missing or unreadable, whose line is
 missing, or whose line names no launch or is a function head of the shapes FUNCTION_HEAD
@@ -71,14 +73,27 @@ equals the words of the current run line, both normalized and localized the same
 host path, a -c program or a long element in a run line compares as its record reads it. A
 nonce file that is missing, unreadable or not of the nonce shape fails check as itself.
 
+A row's run line is judged against the text of tools/run_all_checks.sh in the checkout (each
+line that starts with "run ", read as shell words and joined by one space, as run's "$*"
+gives a line with no expansion), never against the marks of one ledger, so the battery may
+run whole or split into jobs that each run some of its run lines (a job that runs none, or
+one, of them) and arm a ledger of their own. Each ledger still fails on any record that no
+row of its run line lists; a row with no match fails in the ledger whose run line passed
+without it; a row whose run line is no run line of the runner fails in every ledger. A
+ledger with no mark and only its canaries therefore passes: it holds no launch to list.
+
 The children's append and the mark append open the ledger with O_NOFOLLOW, so a ledger
 replaced by a symlink takes no record: the child exits 97 and mark exits 1.
 
-Host dependences, each failing closed as an unlisted record: <tmp> and <reltmp> read the
-temporary directory as check sees it, unresolved, so a child that reaches it through a
-symlink (a resolved path) or falls back to /tmp under a cleared environment while TMPDIR
-names another folder keeps its path as is; a record whose temporary folder name holds a
-character outside letters, digits, the underscore, the dot and the hyphen keeps that name.
+Host dependences, each failing closed as an unlisted record: <tmp> reads the temporary
+directory as check sees it and as resolved through symlinks, and <reltmp> reads it as check
+sees it, so a child that falls back to /tmp under a cleared environment while TMPDIR names
+another folder keeps its path as is; the repository root and the ledger DIR read their
+tokens as given, as resolved, and as spelled through the temporary directory when that
+directory is a symlink and holds them (see host_paths), so a spelling of either through any
+other symlink (a logical working folder under a linked home folder) keeps its text; a
+record whose temporary folder name holds a character outside letters, digits, the
+underscore, the dot and the hyphen keeps that name.
 A host whose PIDs wrap inside one run line, so that the run line's own python3 reuses the
 pid of an earlier child of the same run line, fails that run line's top-level record.
 
@@ -102,13 +117,16 @@ name of the mkdtemp shape reads that prefix and name as <reltmp>, unless that fo
 holds the repository root or the ledger DIR (compared through symlinks), so a row for a
 relative path depends on neither the checkout depth nor the random name; the repository
 root and the ledger DIR, like the temporary directory, read as tokens only where TMP_START
-admits, so a longer path that ends with either keeps its text), ANCHOR (repo-relative
+admits, so a longer path that ends with either keeps its text, and only where PATH_END
+admits after them, so a longer name that starts with either keeps its text while a path
+list delimiter such as a colon or a comma ends them), ANCHOR (repo-relative
 path:line of the launch, with no .. component), CLASS and REASON. Lines that start with #
 are comments.
 """
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -125,6 +143,10 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 ALLOWLIST = REPO / "tools" / "battery-site-ledger.tsv"
+RUNNER = REPO / "tools" / "run_all_checks.sh"
+# A run line of the runner: a line that starts with "run ", the pattern by which the build
+# host's job splitter finds the gate lines it splits the runner at.
+GATE_LINE = re.compile(r"run ")
 CLASSES = frozenset(
     ("NEEDS_SITE", "PINNED", "GATE_ARGS", "PROBE", "RECORD", "REPLAY", "VENDORED")
 )
@@ -155,6 +177,14 @@ TMP_FOLDER = r"/(?!\.\.?/)[\w.-]+(?=/)"
 # code such as a/tmp/b/2 and a longer path that ends in the same text (/private/tmp/b/x,
 # <repo>/tmp/b/x) keep their text; see the residual in the module docstring.
 TMP_START = r"(?<![\w.>-])"
+# The repository root and the ledger DIR end where no name character (a letter, digit,
+# underscore, dot or hyphen) follows them: at a slash, white space, a quote, a bracket, or a
+# delimiter of a path list such as a colon, a comma or a semicolon, so a longer name that
+# starts with either (/x/repo-old) keeps its text. Neither token folds a random name, so
+# reading one before any such character merges no two paths. MKDTEMP_FOLDER keeps its
+# narrower end, because it folds a random name: a colon or comma after it could merge two
+# files whose names differ only in their random part, so such a folder stays unread.
+PATH_END = r"(?![\w.-])"
 # A folder that tempfile.mkdtemp or TemporaryDirectory made directly under the temporary
 # directory, named as a whole path (no slash follows it, as when a test passes the folder
 # itself), also reads <tmp>, but only in the exact shape tempfile gives: one of these known
@@ -396,10 +426,15 @@ def localize(element: str, directory: Path, repo: Path, tmp: str) -> str:
     alike. A folder named as a whole path, with no slash after it, reads <tmp> only when its
     name has the mkdtemp shape of MKDTEMP_FOLDER (a known prefix and 8 random characters).
 
-    The three paths are read longest first, so whichever lies inside another is read as
-    itself: with the checkout inside the temporary directory a script reads <repo>/..., and
-    with the temporary directory inside the checkout (TMPDIR=<checkout>/.tmp) a random
-    folder still reads <tmp>, not <repo>/.tmp/NAME.
+    The three paths are read in every spelling host_paths gives (as given, resolved, and the
+    ledger DIR and the repository root spelled through a symlinked temporary directory),
+    longest first, so whichever lies inside another is read as itself: with the checkout
+    inside the temporary directory a script reads <repo>/..., in either spelling of that
+    directory, and with the temporary directory inside the checkout
+    (TMPDIR=<checkout>/.tmp) a random folder still reads <tmp>, not <repo>/.tmp/NAME. When
+    the temporary directory is spelled as the repository root or the ledger DIR, only a
+    folder of the mkdtemp shape directly under it reads <tmp> and every other path under it
+    reads <repo> or <ledger>; the repository root and the ledger DIR end at PATH_END.
 
     The temporary directory reads <tmp> only where no path or name character comes before it
     (TMP_START), so code such as a/tmp/b/2 keeps its text; the module docstring states the
@@ -437,18 +472,53 @@ def localize(element: str, directory: Path, repo: Path, tmp: str) -> str:
             folder = os.path.normpath(os.path.join(str(repo), found.group(0)))
             if not any(holds_path(folder, str(own)) for own in (repo, directory)):
                 element = "<reltmp>" + element[found.end():]
-    paths = ((str(directory), "<ledger>"), (str(repo), "<repo>"), (tmp, "<tmp>"))
-    for path, token in sorted(paths, key=lambda pair: len(pair[0]), reverse=True):
+    for path, tokens in host_paths(str(directory), str(repo), tmp):
+        start = TMP_START + re.escape(path)
+        if tokens == ("<tmp>",):
+            element = re.sub(start + TMP_FOLDER, "<tmp>", element)
+            element = re.sub(start + MKDTEMP_FOLDER, "<tmp>", element)
+            continue
+        if "<tmp>" in tokens:
+            # A tie: the temporary directory is spelled as the repository root or the
+            # ledger DIR. Only a folder of the mkdtemp shape directly under it reads <tmp>;
+            # every other path under it reads the other token, so a checkout file or a
+            # ledger file never reads <tmp> and merges with a file in a random folder.
+            element = re.sub(start + MKDTEMP_FOLDER, "<tmp>", element)
+        token = next(token for token in tokens if token != "<tmp>")
+        element = re.sub(start + PATH_END, token, element)
+    return element
+
+
+@functools.lru_cache(maxsize=None)
+def host_paths(directory: str, repo: str, tmp: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """Every spelling of the three host paths with its tokens, longest spelling first.
+
+    Each path reads its token as given and as resolved through symlinks (os.path.realpath).
+    The ledger DIR and the repository root also read their token as spelled through the
+    temporary directory as check sees it, when that directory is a symlink and holds them:
+    REPO is resolved while TMPDIR may name a link, and a child that reaches the checkout
+    through the link (a shell's logical pwd) then spells it <link>/wt, which must read
+    <repo>, not <tmp>/..., where it would merge with a copy of the checkout in a random
+    folder. A spelling shared by two paths (the temporary directory is the repository root
+    or the ledger DIR) carries both tokens, in the order <ledger>, <repo>, <tmp>; localize
+    reads such a tie as its comment says. "" and / are never read.
+    """
+    real_tmp = os.path.realpath(tmp) if tmp not in ("", "/") else tmp
+    tokens: dict[str, list[str]] = {}
+    for path, token in ((directory, "<ledger>"), (repo, "<repo>"), (tmp, "<tmp>")):
         if path in ("", "/"):
             continue
-        if token == "<tmp>":
-            element = re.sub(TMP_START + re.escape(path) + TMP_FOLDER, token, element)
-            element = re.sub(TMP_START + re.escape(path) + MKDTEMP_FOLDER, token, element)
-        else:
-            element = re.sub(
-                TMP_START + re.escape(path) + r"(?![^/\s'\"\]])", token, element
-            )
-    return element
+        real = os.path.realpath(path)
+        spellings = [path, real]
+        if token != "<tmp>" and real_tmp != tmp and holds_path(real_tmp, real):
+            spellings.append(os.path.normpath(tmp + real[len(real_tmp):]))
+        for spelling in spellings:
+            if spelling not in ("", "/") and token not in tokens.setdefault(spelling, []):
+                tokens[spelling].append(token)
+    return tuple(
+        (spelling, tuple(found))
+        for spelling, found in sorted(tokens.items(), key=lambda item: len(item[0]), reverse=True)
+    )
 
 
 def holds_path(folder: str, own: str) -> bool:
@@ -461,6 +531,29 @@ def holds_path(folder: str, own: str) -> bool:
     folder = os.path.realpath(folder)
     own = os.path.realpath(own)
     return folder == own or own.startswith(folder.rstrip("/") + "/")
+
+
+def runner_run_lines(path: Path) -> frozenset:
+    """The run lines of the runner at PATH, each as the text run's "$*" gives its mark.
+
+    A line that starts with "run " (GATE_LINE) is read as shell words, with a trailing
+    comment dropped, and the words after run are joined by one space. An unreadable runner,
+    or a run line that is not shell words, fails check as itself.
+    """
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise LedgerError(f"runner unreadable: {path}: {exc}") from None
+    lines = set()
+    for number, line in enumerate(text.split("\n"), 1):
+        if not GATE_LINE.match(line):
+            continue
+        try:
+            words = shlex.split(line, comments=True)
+        except ValueError:
+            raise LedgerError(f"runner line {number} is not shell words: {path}") from None
+        lines.add(" ".join(words[1:]))
+    return frozenset(lines)
 
 
 def append_line(path: Path, obj: dict) -> None:
@@ -680,13 +773,23 @@ def cmd_mark(directory: Path, args: list[str]) -> int:
 
 
 def check_entries(
-    directory: Path, battery_pid: int, entries: list[dict], rows: list | None, closing: str
+    directory: Path,
+    battery_pid: int,
+    entries: list[dict],
+    rows: list | None,
+    closing: str,
+    run_lines: frozenset | None,
 ) -> list[str]:
     """Check the canaries, the marks and every record; ROWS None checks no record against rows.
 
     cmd_check passes None when the allowlist is malformed: the canary, mark and enclosing
     begin checks still run, because they do not depend on the rows, but no record is
     matched and no row is judged stale, so a bad row is never reported as unlisted launches.
+
+    RUN_LINES holds the run lines of the runner (runner_run_lines). A row whose run line is
+    not among them is stale; a row whose run line is among them but has no mark in this
+    ledger is not judged here, because a job of a split battery runs only some run lines.
+    cmd_check passes None when the runner cannot be read, a cause it has already named.
     """
     causes = []
     match = rows is not None
@@ -729,15 +832,11 @@ def check_entries(
         entries = entries[:-1]
     matches = [0] * len(rows)
     passed_lines = set()
-    begun_lines = set()
     seen_pids = set()
     current = None
-    if not any(entry["kind"] == "mark" for entry in entries):
-        causes.append("no run line marked: the ledger holds only canaries")
     for entry in entries:
         if entry["kind"] == "mark":
             if entry["mark"] == "begin":
-                begun_lines.add(entry["text"])
                 if current is not None:
                     causes.append(f"unbalanced marks: begin of {entry['text']!r} inside {current!r}")
                 current = entry["text"]
@@ -783,10 +882,10 @@ def check_entries(
     if current is not None:
         causes.append(f"unbalanced marks: {current!r} has no end mark")
     for index, row in enumerate(rows):
-        if row[0] not in begun_lines:
+        if run_lines is not None and row[0] not in run_lines:
             causes.append(
-                f"stale row (anchor {row[3]}): its run line {row[0]!r} was never marked, "
-                "so it was renamed, removed or did not run"
+                f"stale row (anchor {row[3]}): its run line {row[0]!r} is not a run line of "
+                "tools/run_all_checks.sh, so it was renamed or removed"
             )
         elif matches[index] == 0 and row[0] in passed_lines:
             causes.append(f"stale row (anchor {row[3]}): no match under {row[0]!r}, which passed")
@@ -811,6 +910,11 @@ def cmd_check(directory: Path, battery_pid: int) -> int:
             f"no record matched: the allowlist is malformed ({len(exc.problems)} cause(s) "
             "above); fix it and run the battery again"
         )
+    run_lines = None
+    try:
+        run_lines = runner_run_lines(RUNNER)
+    except LedgerError as exc:
+        causes.append(str(exc))
     closing = secrets.token_hex(16)
     ledger = directory / LEDGER
     entries = None
@@ -823,7 +927,7 @@ def cmd_check(directory: Path, battery_pid: int) -> int:
     except (LedgerError, OSError) as exc:
         causes.append(str(exc))
     if entries is not None:
-        causes.extend(check_entries(directory, battery_pid, entries, rows, closing))
+        causes.extend(check_entries(directory, battery_pid, entries, rows, closing, run_lines))
     if causes:
         for cause in causes:
             print(f"battery-site-ledger: {cause}", file=sys.stderr)
