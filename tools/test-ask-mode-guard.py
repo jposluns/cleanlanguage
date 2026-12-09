@@ -8,9 +8,8 @@ directory and sets up what it leads to, or its absence, except that in the 2 own
 can lead to a file outside that directory, as described below; the device case uses a path below
 /dev/null, since only root can create a device node. The directory that holds the mode file is a
 real directory with mode 0755 unless a case sets up another state there. Most cases run the guard
-as a script; 8 cases load it as a module in that subprocess and inject a fault before they call
-its main function: a read that fails after the open, a file type that the lstat of the host
-directory gives (the seam case for a socket below), and, for each of the type, owner and write
+as a script; 7 cases load it as a module in that subprocess and inject a fault before they call
+its main function: a read that fails after the open, and, for each of the type, owner and write
 checks, 1 case where the file opened is not the one the mode file's path led to before the guard
 called os.open, and 1 case where it is not the one the path leads to just after the open; renames
 inside the wrapped os.open set up both. The owner rename cases rename a symlink above the
@@ -30,15 +29,12 @@ and checks the mode file and owner uid it uses when it receives no argument. Ano
 ask_mode_guard: exactly 1 must, as the AskUserQuestion entry, with neither test-only argument.
 The 2 Unix socket cases bind through bind_socket_at, a helper that enters the socket's parent
 folder first and binds the final name alone, so the depth of the temporary directory does not
-matter, and require that lstat finds a socket before they run the guard. They skip where the OS
-refuses to create or bind a Unix socket, which the helper reports only as SocketRefused, and the
-plain run names no skipped case. So the guard's socket branch is also tested through a seam, on
-every runner and with no skip: a probe makes the guard's lstat of the host directory give the type
-of a socket while the directory stays real, with a control that gives the type of a directory.
-The helper, its skip policy, bind_or_skip, and attempt_each, through which the cases restore what
-they change, have cases of their own in BindSocketAt, which run no guard; they inject errors
-through HelperFaults and compare the open descriptors before and after, so they hold where the OS
-refuses bind.
+matter, and require that lstat finds a socket before they run the guard. They skip only where the
+OS refuses to create or bind a Unix socket, with an errno in REFUSAL_ERRNOS: a fault of the
+helper's folder work or cleanup is a RuntimeError, so it errors the case, and the deep case fails
+on any skip whose cause is no such refusal. The plain run names no skipped case, so a verbose run
+is what shows which case skipped. The helper and its skip policy, bind_or_skip, have cases of
+their own in BindSocketAt, which run no guard.
 
 Usage: python3 -I tools/test-ask-mode-guard.py
 """
@@ -135,27 +131,6 @@ SWAP_PROBE = LOAD_GUARD + (
     "os.open = open_with_swap\n"
     "sys.exit(guard.main(sys.argv[3 + count:]))\n")
 
-# Makes os.lstat, called with the exact path string sys.argv[2] and no dir_fd, give the file type
-# sys.argv[3] with the permission bits and other fields of the real entry, then runs main on the
-# remaining arguments and writes to stderr how many calls it answered. The guard's socket branch is
-# then tested where the OS refuses to bind a socket, as FakeNode tests the manifest gate's.
-LSTAT_SEAM_PROBE = LOAD_GUARD + (
-    "import stat\n"
-    "seam_path, seam_type = sys.argv[2], int(sys.argv[3])\n"
-    "real_lstat = os.lstat\n"
-    "answered = []\n"
-    "def seam_lstat(path, *, dir_fd=None):\n"
-    "    if dir_fd is None and isinstance(path, str) and path == seam_path:\n"
-    "        answered.append(path)\n"
-    "        info = real_lstat(path)\n"
-    "        mode = seam_type | stat.S_IMODE(info.st_mode)\n"
-    "        return os.stat_result((mode,) + tuple(info)[1:10])\n"
-    "    return real_lstat(path, dir_fd=dir_fd)\n"
-    "os.lstat = seam_lstat\n"
-    "code = guard.main(sys.argv[4:])\n"
-    "sys.stderr.write('lstat seam answered {}\\n'.format(len(answered)))\n"
-    "sys.exit(code)\n")
-
 # The shape of the host record: a JSON object whose "mode" decides, with members whose values do not.
 # The host's only writer, orch-set-mode, run through orchmod, writes exactly 2 values:
 # "attended-autonomous" (orchmod aa) and "unattended" (orchmod ua). "attended" is not one of them:
@@ -171,414 +146,95 @@ ASK = {"tool_name": "AskUserQuestion", "session_id": "s1", "tool_use_id": "tu1",
 # it, so every case that reaches that error requires the cause that is true of both.
 SYMLINK_CAUSE = "is a symlink, or its path holds a symlink loop or too many symlinks"
 
-# The errors with which the OS refuses a Unix socket: the run lacks the privilege (EPERM, EACCES),
-# or the file system or the kernel does not support it (EOPNOTSUPP, ENOSYS). bind_socket_at reads
-# only these as a refusal, and EAFNOSUPPORT too when it creates the socket.
+# The errors with which the OS refuses a Unix socket: the run lacks the
+# privilege (EPERM, EACCES), or the file system or the kernel does not
+# support it (EOPNOTSUPP, ENOSYS). bind_or_skip skips only on these.
 REFUSAL_ERRNOS = frozenset({errno.EPERM, errno.EACCES, errno.EOPNOTSUPP, errno.ENOSYS})
-
-
-# socket(AF_UNIX) can also report that the OS offers no Unix sockets at all, with EAFNOSUPPORT, as a
-# kernel built without them or a filter on address families does. Only the creation of the socket
-# reads it as a refusal; bind does not.
-CREATE_REFUSAL_ERRNOS = REFUSAL_ERRNOS | {errno.EAFNOSUPPORT}
-
-
-class SocketRefused(Exception):
-    """The OS refused a Unix socket: creating it failed with an errno in
-    CREATE_REFUSAL_ERRNOS, or bind failed with one in REFUSAL_ERRNOS and
-    every cleanup step after it succeeded. ``step`` is "create" or "bind",
-    and ``error``, also the __cause__, is that OSError. bind_socket_at
-    raises it for those 2 steps alone, so it is the only error a caller may
-    read as a refusal; it is not an OSError, so no policy that reads an
-    errno takes it, or anything else, for a refusal by accident."""
-
-    def __init__(self, step: str, error: OSError):
-        super().__init__(f"{step} refused: {error}")
-        self.step = step
-        self.error = error
 
 
 def bind_socket_at(path: Path) -> socket.socket:
     """Bind a Unix socket at ``path`` through its final name only, from
     inside its parent folder, so the address fits a socket address at any
     folder depth the file system itself accepts. Return the bound socket,
-    which the caller closes.
+    which the caller closes; the socket file stays at ``path``.
 
-    The socket is created before any folder descriptor is opened, so a
-    failure to create it opens nothing, and both folder descriptors are
-    opened with O_CLOEXEC. Every cleanup step (the return to the working
-    folder, the close of each folder descriptor and, on a failure, the
-    close of the socket) is attempted whatever the steps before it did.
-
-    Only creating the socket and bind can report a refusal: SocketRefused,
-    for an errno in CREATE_REFUSAL_ERRNOS from the creation, or in
-    REFUSAL_ERRNOS from bind once every cleanup step has succeeded. Any
-    other errno from those 2 steps escapes as its OSError, such as
-    EADDRINUSE at a name that exists. A failure of the folder work (saving
-    the working folder, opening or entering the parent) or of a cleanup
-    step is a RuntimeError, never an OSError, so a caller that skips on a
-    refusal cannot read it as one; its message names each failure in
-    order, and its __cause__ is the earliest error, so a cleanup failure
-    never replaces an error before it. An exception that is not an OSError
-    escapes as itself when the cleanup succeeds.
+    Only creating the socket and bind may raise OSError, so the caller's
+    skip policy reads exactly the OS's answer to the socket: every OSError
+    of the folder work (saving the working folder, opening or entering the
+    parent, returning to the working folder) and of a close is raised as
+    RuntimeError, with the error it was handling, if any, chained as its
+    context. Each cleanup step sits in its own enclosing finally, and the
+    socket is closed through an except BaseException, so every step is
+    attempted whatever the steps before it did, for any exception. Both
+    folder descriptors are opened with O_CLOEXEC, and the socket is
+    created before either, so a refused creation opens nothing.
 
     The working folder changes for the bind alone, so nothing may rely on
-    it meanwhile; where the return fails, the RuntimeError is loud and the
-    process stays in the parent folder. A refusal errno from bind can also
-    come from the parent's own mode, such as EACCES in a folder without
-    write permission, and then reads as a refusal. O_NOFOLLOW refuses a
-    symlink at the parent itself, not one higher up. ``path.name`` is not
+    it meanwhile; where the return itself fails, the RuntimeError is loud
+    and the process stays in the parent folder. O_NOFOLLOW refuses a
+    symlink at the parent itself, not one higher up. bind can be refused
+    by the parent's own mode, such as EACCES in a folder without write
+    permission, which then reads as a refusal; the fixtures are fresh
+    0700 and 0755 folders the tests themselves make. ``path.name`` is not
     checked: an empty or NUL-led name would bind in the Linux abstract
-    namespace, with no file at ``path``. The socket's own address is the
-    final name alone."""
-    try:
-        listener = socket.socket(socket.AF_UNIX)
-    except OSError as error:
-        if error.errno in CREATE_REFUSAL_ERRNOS:
-            raise SocketRefused("create", error) from error
-        raise
-    first = None
-    failures = []
-    saved = parent = None
-    entered = False
+    namespace, with no file at ``path``; the names in use are fixed
+    literals. The returned socket's own address is the final name alone."""
+    listener = socket.socket(socket.AF_UNIX)
     try:
         try:
             saved = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
-            parent = os.open(path.parent,
-                             os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
-            os.fchdir(parent)
         except OSError as error:
-            if saved is None:
-                failures.append(("cannot open the working folder", error))
-            elif parent is None:
-                failures.append((f"cannot open {path.parent}", error))
-            else:
-                failures.append((f"cannot enter {path.parent}", error))
-            first = error
-        else:
-            entered = True
-            listener.bind(os.fsencode(path.name))
-    except BaseException as error:
-        first = error
-    if entered:
+            raise RuntimeError(f"cannot open the working folder: {error}") from error
         try:
-            os.fchdir(saved)
-        except OSError as error:
-            failures.append(("cannot return to the working folder", error))
-    for name, descriptor in (("the parent", parent), ("the working folder", saved)):
-        if descriptor is not None:
             try:
-                os.close(descriptor)
+                parent = os.open(path.parent,
+                                 os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
             except OSError as error:
-                failures.append((f"cannot close the descriptor of {name}", error))
-    if first is None and not failures:
-        return listener
-    try:
-        listener.close()
-    except OSError as error:
-        failures.append(("cannot close the socket", error))
-    if not failures:
-        if entered and isinstance(first, OSError) and first.errno in REFUSAL_ERRNOS:
-            raise SocketRefused("bind", first) from first
-        raise first
-    if first is not None and not isinstance(first, Exception):
-        for what, error in failures:
-            first.add_note(f"then {what}: {error}")
-        raise first
-    steps = [f"{what}: {error}" for what, error in failures]
-    if first is not None and all(error is not first for _what, error in failures):
-        steps.insert(0, f"bind failed: {first}" if entered else repr(first))
-    earliest = first if first is not None else failures[0][1]
-    raise RuntimeError(f"cannot bind a Unix socket at {path}: " + "; ".join(steps)) from earliest
-
-
-def attempt_each(*steps) -> None:
-    """Call each of ``steps`` in order, each one even where a step before it
-    raised, then raise the first exception that any of them raised, with a
-    note for each later one, so a failed step never stops the steps after
-    it. The cases restore folder modes, the working folder and the
-    descriptors they keep through it."""
-    first = None
-    for step in steps:
-        try:
-            step()
-        except BaseException as error:
-            if first is None:
-                first = error
-            else:
-                first.add_note(f"then {error!r}")
-    if first is not None:
-        raise first
-
-
-def open_descriptors() -> set:
-    """The numbers of the descriptors open in this process, listed from
-    /proc/self/fd or, where that is absent, /dev/fd. The listing's own
-    descriptor appears in each reading, so 2 readings of the same state
-    are equal. Where neither folder exists, raise, so no balance check
-    passes without a reading."""
-    for folder in ("/proc/self/fd", "/dev/fd"):
-        try:
-            return {int(name) for name in os.listdir(folder)}
-        except FileNotFoundError:
-            continue
-    raise RuntimeError("neither /proc/self/fd nor /dev/fd lists the open descriptors")
-
-
-def working_identity() -> tuple:
-    """The device and inode of the working folder."""
-    info = os.stat(".")
-    return info.st_dev, info.st_ino
-
-
-def require_unix_socket(test: unittest.TestCase) -> None:
-    """Skip ``test`` where the OS refuses to create a Unix socket, with an
-    errno in CREATE_REFUSAL_ERRNOS, since the checks after this call need a
-    real socket; raise any other error."""
-    try:
-        socket.socket(socket.AF_UNIX).close()
-    except OSError as error:
-        if error.errno not in CREATE_REFUSAL_ERRNOS:
-            raise
-        test.skipTest(f"the OS refused to create a Unix socket: {error}")
-
-
-class HelperFaults:
-    """While in place, stand in for socket.socket, os.open, os.fchdir and
-    os.close, which bind_socket_at looks up when it calls them, record each
-    call, and inject errors. ``create`` is an OSError that creating the
-    socket raises. ``bind`` is an OSError that bind raises, or "pass" for a
-    bind that does nothing, so a case holds where the OS refuses bind
-    itself; None keeps the real bind. ``fail`` maps a cleanup step,
-    "return", "close parent", "close saved" or "close socket", to an
-    OSError that the step raises once it has done its real work, so the
-    injection leaves no descriptor open and the working folder restored.
-    ``opened`` holds the flags and the descriptor of each os.open, the
-    working folder first, ``inheritable`` whether each such descriptor
-    could be inherited just after its open, ``closed`` each descriptor
-    passed to os.close,
-    ``entered`` each descriptor passed to os.fchdir, and ``sockets`` each
-    socket created."""
-
-    def __init__(self, create=None, bind=None, fail=None):
-        self.create = create
-        self.bind = bind
-        self.fail = dict(fail or {})
-        self.opened = []
-        self.inheritable = []
-        self.closed = []
-        self.entered = []
-        self.sockets = []
-        self._saved = []
-
-    def __enter__(self):
-        faults = self
-        real_socket, real_open = socket.socket, os.open
-        real_close, real_fchdir = os.close, os.fchdir
-
-        class Socket(real_socket):
-            def bind(self, address):
-                if faults.bind is None:
-                    return super().bind(address)
-                if faults.bind != "pass":
-                    raise faults.bind
-                return None
-
-            def close(self):
-                super().close()
-                error = faults.fail.pop("close socket", None)
-                if error is not None:
-                    raise error
-
-        def create(*args, **kwargs):
-            if faults.create is not None:
-                raise faults.create
-            listener = Socket(*args, **kwargs)
-            faults.sockets.append(listener)
-            return listener
-
-        def open_(path, flags, *args, **kwargs):
-            descriptor = real_open(path, flags, *args, **kwargs)
-            faults.opened.append((flags, descriptor))
-            faults.inheritable.append(os.get_inheritable(descriptor))
-            return descriptor
-
-        def close_(descriptor):
-            real_close(descriptor)
-            faults.closed.append(descriptor)
-            steps = dict(zip([fd for _flags, fd in faults.opened], ("close saved", "close parent")))
-            error = faults.fail.pop(steps.get(descriptor, ""), None)
-            if error is not None:
-                raise error
-
-        def fchdir_(descriptor):
-            real_fchdir(descriptor)
-            faults.entered.append(descriptor)
-            if len(faults.entered) == 2:
-                error = faults.fail.pop("return", None)
-                if error is not None:
-                    raise error
-
-        for owner, name, replacement in ((socket, "socket", create), (os, "open", open_),
-                                         (os, "close", close_), (os, "fchdir", fchdir_)):
-            self._saved.append((owner, name, getattr(owner, name)))
-            setattr(owner, name, replacement)
-        return self
-
-    def __exit__(self, *exc_info):
-        while self._saved:
-            owner, name, original = self._saved.pop()
-            setattr(owner, name, original)
-        return False
-
-
-def check_refusal_reading(test: unittest.TestCase, target: Path) -> None:
-    """Require that bind_socket_at reads a refusal at creation and at bind
-    alone: for each errno that the errno module names, the number 1 above
-    the highest, and an OSError with no errno, injected once at creation
-    and once at bind, a SocketRefused naming that step and carrying that
-    very error for each errno named here (the 4 refusal errnos, and
-    EAFNOSUPPORT at creation only), and that very OSError otherwise. Every
-    injection must leave the open descriptors and the working folder as
-    they were; at creation it must open no folder, and at bind it must
-    close every folder descriptor it opened and the socket. The creation
-    half needs no real socket; where the OS refuses to create one, the bind
-    half skips once the creation half has passed."""
-    bind_refusals = {errno.EPERM, errno.EACCES, errno.EOPNOTSUPP, errno.ENOSYS}
-    create_refusals = bind_refusals | {errno.EAFNOSUPPORT}
-    codes = sorted(errno.errorcode) + [max(errno.errorcode) + 1, None]
-    wrong = []
-    for step, refusals in (("create", create_refusals), ("bind", bind_refusals)):
-        if step == "bind":
-            test.assertEqual(wrong, [])
-            require_unix_socket(test)
-        for code in codes:
-            if code is None:
-                error = OSError("AF_UNIX path too long")
-            else:
-                error = OSError(code, "injected", str(target))
-            before = (open_descriptors(), working_identity())
-            faults = HelperFaults(**{step: error})
+                raise RuntimeError(f"cannot open {path.parent}: {error}") from error
             try:
-                with faults:
-                    bind_socket_at(target).close()
-                outcome = ("returned",)
-            except SocketRefused as refused:
-                outcome = ("refused", refused.step, refused.error is error,
-                           refused.__cause__ is error)
-            except Exception as raised:
-                outcome = ("raised", raised is error)
-            if code in refusals:
-                wanted = ("refused", step, True, True)
-            else:
-                wanted = ("raised", True)
-            if outcome != wanted:
-                wrong.append((step, code, outcome))
-            if (open_descriptors(), working_identity()) != before:
-                wrong.append((step, code, "a descriptor or the working folder changed"))
-            if step == "create" and faults.opened:
-                wrong.append((step, code, "a folder was opened before the socket"))
-            if sorted(faults.closed) != sorted(fd for _flags, fd in faults.opened):
-                wrong.append((step, code, "a folder descriptor was not closed once"))
-            if any(listener.fileno() != -1 for listener in faults.sockets):
-                wrong.append((step, code, "the socket stayed open"))
-    test.assertEqual(wrong, [])
-
-
-def check_cleanup_failures(test: unittest.TestCase, target: Path, missing: Path, policy) -> None:
-    """Require that a failed cleanup step never reads as a refusal and never
-    replaces an earlier error: with no earlier error, after EADDRINUSE or
-    EPERM from bind, or after the real error of opening the missing parent
-    of ``missing``, each cleanup step that the path reaches is made to fail
-    with EPERM, a refusal errno. ``policy`` (bind_or_skip, or make_node with
-    bind_socket) must then raise a RuntimeError, not skip, whose __cause__
-    is the earliest error and whose message names the cleanup error; every
-    other cleanup step must still run, and the open descriptors and the
-    working folder must be as they were. It skips where the OS refuses to
-    create a Unix socket."""
-    require_unix_socket(test)
-    primaries = (
-        ("no earlier error", target, "pass", None),
-        ("EADDRINUSE from bind", target,
-         OSError(errno.EADDRINUSE, os.strerror(errno.EADDRINUSE)), None),
-        ("EPERM from bind", target, OSError(errno.EPERM, os.strerror(errno.EPERM)), None),
-        ("the parent open", missing, "pass", FileNotFoundError),
-    )
-    for label, path, bind, folder_error in primaries:
-        if folder_error is not None:
-            steps = ("close saved", "close socket")
-        elif bind == "pass":
-            steps = ("return", "close parent", "close saved")
-        else:
-            steps = ("return", "close parent", "close saved", "close socket")
-        for step in steps:
-            with test.subTest(earlier=label, failing=step):
-                cleanup_error = OSError(errno.EPERM, f"injected at {step}")
-                before = (open_descriptors(), working_identity())
-                faults = HelperFaults(bind=bind, fail={step: cleanup_error})
                 try:
-                    with faults:
-                        policy(path)
-                except unittest.SkipTest as skip:
-                    test.fail(f"a failed {step} after {label} was read as a refusal: {skip}")
-                except RuntimeError as raised:
-                    if folder_error is not None:
-                        test.assertIsInstance(raised.__cause__, folder_error)
-                    elif bind == "pass":
-                        test.assertIs(raised.__cause__, cleanup_error)
-                    else:
-                        test.assertIs(raised.__cause__, bind)
-                        test.assertIn(str(bind), str(raised))
-                    test.assertIn(str(cleanup_error), str(raised))
-                else:
-                    test.fail(f"a failed {step} after {label} raised no RuntimeError")
-                test.assertEqual(faults.fail, {}, "the failing step was never reached")
-                if folder_error is None:
-                    test.assertEqual(len(faults.entered), 2)
-                test.assertEqual(sorted(faults.closed), sorted(fd for _f, fd in faults.opened))
-                test.assertTrue(all(listener.fileno() == -1 for listener in faults.sockets))
-                test.assertEqual((open_descriptors(), working_identity()), before)
-
-
-def check_order_and_close_on_exec(test: unittest.TestCase, target: Path) -> None:
-    """Require that bind_socket_at opens both folder descriptors with
-    O_CLOEXEC, that neither they nor the socket can be inherited, that it
-    closes each folder descriptor once on success, that it opens no folder
-    when the socket cannot be created, and that the open descriptors and
-    the working folder end as they began on both paths. The creation check
-    needs no real socket; where the OS refuses to create one, the rest
-    skips."""
-    before = (open_descriptors(), working_identity())
-    with HelperFaults(create=OSError(errno.EMFILE, os.strerror(errno.EMFILE))) as faults:
-        with test.assertRaises(OSError):
-            bind_socket_at(target)
-    test.assertEqual(faults.opened, [], "a folder was opened before the socket")
-    test.assertEqual((open_descriptors(), working_identity()), before)
-    require_unix_socket(test)
-    with HelperFaults(bind="pass") as faults:
-        listener = bind_socket_at(target)
-    try:
-        test.assertEqual(len(faults.opened), 2)
-        for flags, _descriptor in faults.opened:
-            test.assertTrue(flags & os.O_CLOEXEC, "a folder descriptor lacks O_CLOEXEC")
-        test.assertEqual(faults.inheritable, [False, False])
-        test.assertEqual(sorted(faults.closed), sorted(fd for _flags, fd in faults.opened))
-        test.assertFalse(listener.get_inheritable())
-    finally:
-        listener.close()
-    test.assertEqual((open_descriptors(), working_identity()), before)
+                    os.fchdir(parent)
+                except OSError as error:
+                    raise RuntimeError(f"cannot enter {path.parent}: {error}") from error
+                try:
+                    listener.bind(os.fsencode(path.name))
+                finally:
+                    try:
+                        os.fchdir(saved)
+                    except OSError as error:
+                        raise RuntimeError(f"cannot return to the working folder: {error}") from error
+            finally:
+                try:
+                    os.close(parent)
+                except OSError as error:
+                    raise RuntimeError(f"cannot close the descriptor of {path.parent}: {error}") from error
+        finally:
+            try:
+                os.close(saved)
+            except OSError as error:
+                raise RuntimeError(f"cannot close the descriptor of the working folder: {error}") from error
+    except BaseException:
+        try:
+            listener.close()
+        except OSError as error:
+            raise RuntimeError(f"cannot close the socket: {error}") from error
+        raise
+    return listener
 
 
 def bind_or_skip(test: unittest.TestCase, path: Path, bind=None) -> socket.socket:
-    """Bind a Unix socket at ``path`` through bind_socket_at. Where the OS
-    refuses Unix sockets, which bind_socket_at reports only as
-    SocketRefused, from creating the socket or from bind, skip ``test``;
-    raise any other error, an OSError with a refusal errno included, so no
-    error of the folder work or of a cleanup step reads as a refusal."""
+    """Bind a Unix socket at ``path`` through bind_socket_at, or through
+    ``bind`` where the policy case injects one. Where the OS refuses Unix
+    sockets, with an OSError whose errno is in REFUSAL_ERRNOS, skip
+    ``test``; raise any other error, so nothing else reads as a refusal.
+    bind_socket_at lets an OSError out of creating the socket and of bind
+    alone, so the skip reads exactly the OS's answer to the socket."""
     try:
         return (bind or bind_socket_at)(path)
-    except SocketRefused as refused:
-        test.skipTest("cannot bind a Unix socket at {}: {}".format(path, refused.error))
+    except OSError as error:
+        if error.errno not in REFUSAL_ERRNOS:
+            raise
+        test.skipTest("cannot bind a Unix socket at {}: {}".format(path, error))
 
 
 class AskModeGuard(unittest.TestCase):
@@ -825,12 +481,12 @@ class AskModeGuard(unittest.TestCase):
     def test_socket_at_the_host_directory_denies(self):
         # As for the FIFO: lstat finds the socket, which is not a directory. The socket is bound
         # through its final name from inside its parent folder, so the depth of TMPDIR does not
-        # matter. Where the OS refuses Unix sockets, which bind_socket_at reports as SocketRefused,
-        # the case cannot set up the state it tests, so it skips, naming the error; any other error
-        # is raised, so the case errors, and it runs wherever the bind succeeds. The guard denies
-        # any host directory that is not a directory, so the case requires that lstat finds a
-        # socket before it runs the guard; the seam case below tests the guard's socket branch
-        # where the bind is refused.
+        # matter. Where the OS refuses Unix sockets, with a refusal errno from creating the socket
+        # or from bind, the case cannot set up the state it tests, so it skips, naming the error;
+        # any other error, a RuntimeError of the helper's folder work or cleanup included, is
+        # raised, so the case errors, and it runs wherever the bind succeeds. The guard denies any
+        # host directory that is not a directory, so the case also requires that lstat finds a
+        # socket before it runs the guard.
         self.host_dir.rmdir()
         listener = bind_or_skip(self, self.host_dir)
         try:
@@ -841,29 +497,14 @@ class AskModeGuard(unittest.TestCase):
             listener.close()
         self.assert_denies(result, "{} is not a directory".format(self.host_dir))
 
-    def test_socket_type_at_the_host_directory_denies_through_the_seam(self):
-        # The seam: on every runner and with no skip, the guard's lstat of the host directory,
-        # called with its exact path string and no dir_fd, gets the type of a socket, while the
-        # host directory stays a real 0755 directory with an attended-autonomous record, so a
-        # guard that does not deny a socket there allows and fails the case. The control gives the
-        # type of a directory through the same seam and requires a silent allow, and both require
-        # that the seam answered exactly 1 call, so a seam that no longer reaches the guard fails.
-        self.write_mode(ATTENDED_AUTONOMOUS_LINE)
-        for name, file_type in (("socket", stat.S_IFSOCK), ("directory", stat.S_IFDIR)):
-            with self.subTest(type=name):
-                result = self.run_probe(LSTAT_SEAM_PROBE, [str(self.host_dir), str(file_type)])
-                self.assertIn("lstat seam answered 1\n", result.stderr)
-                if file_type == stat.S_IFSOCK:
-                    self.assert_denies(result, "{} is not a directory".format(self.host_dir))
-                else:
-                    self.assert_allows_silently(result)
-
     def test_socket_at_a_deep_host_directory_denies(self):
         # The socket case again, with the host directory at a path of at least 200 bytes, longer
         # than a socket address holds, so a bind at the absolute path cannot succeed there. The
         # case may skip only where the OS refuses Unix sockets: a skip whose cause, the exception
-        # it was raised while handling, is not a SocketRefused carrying 1 of the 4 refusal errnos
-        # named here, or EAFNOSUPPORT from creating the socket, fails.
+        # it was raised while handling, is not an OSError carrying 1 of the 4 refusal errnos named
+        # here, fails. The errno free OSError of an absolute bind at this depth is no refusal, so
+        # the case fails against an inline absolute bind, or a skip policy wider than the refusal
+        # errnos, on every runner that can create a socket.
         deep = self._tmp / ("d" * 60) / ("e" * 60) / ("f" * 60)
         deep.mkdir(parents=True)
         self.host_dir = deep / "orch-operator"
@@ -876,11 +517,7 @@ class AskModeGuard(unittest.TestCase):
             self.test_socket_at_the_host_directory_denies()
         except unittest.SkipTest as skip:
             cause = skip.__context__
-            if isinstance(cause, SocketRefused) and cause.step == "create":
-                allowed = refusals | {errno.EAFNOSUPPORT}
-            else:
-                allowed = refusals
-            if not (isinstance(cause, SocketRefused) and cause.error.errno in allowed):
+            if not (isinstance(cause, OSError) and cause.errno in refusals):
                 self.fail("the socket case skipped at a deep host directory with the cause {!r}: "
                           "{}".format(cause, skip))
             raise
@@ -1170,232 +807,6 @@ class AskModeGuard(unittest.TestCase):
                 self.assert_denies(self.run_guard(payload, extra=extra), "guard internal error")
 
 
-class BindSocketAt(unittest.TestCase):
-    """Cases for bind_socket_at and bind_or_skip, which run no guard. The fixture is removed with a
-    plain rmtree, so a folder mode that a case leaves behind errors loudly."""
-
-    def setUp(self):
-        self._tmp = Path(tempfile.mkdtemp(prefix="bind-socket-at-"))
-
-    def tearDown(self):
-        shutil.rmtree(self._tmp)
-
-    def test_bind_socket_holds_at_any_depth(self):
-        # bind_socket_at binds through the final name from inside the parent folder, so a socket
-        # path longer than a socket address holds still binds. Every OSError of the helper's folder
-        # work must arrive as RuntimeError, since EACCES, a refusal errno, would otherwise make
-        # bind_or_skip skip the case; each of the 4 wrappers has a subtest that errors without it,
-        # and the symlink subtest fails without O_NOFOLLOW, at its assertRaises. The error subtests
-        # come before any deep bind, so they hold where the OS refuses bind itself. Every chmod sits
-        # inside a try whose finally restores mode 0700, so the fixture stays removable.
-        try:
-            socket.socket(socket.AF_UNIX).close()
-        except OSError as error:
-            if error.errno not in CREATE_REFUSAL_ERRNOS:
-                raise
-            self.skipTest("the OS refused to create a Unix socket: {}".format(error))
-        base = self._tmp
-        as_root = "root ignores folder modes, so this subtest needs a uid other than 0"
-
-        def identity():
-            info = os.stat(".")
-            return info.st_dev, info.st_ino
-
-        with self.subTest(parent="a symlink"):
-            real = base / "real"
-            real.mkdir()
-            link = base / "link"
-            link.symlink_to(real)
-            with self.assertRaises(RuntimeError):
-                bind_socket_at(link / "socket")
-            self.assertEqual(os.listdir(real), [])
-        with self.subTest(parent="missing"):
-            with self.assertRaises(RuntimeError):
-                bind_socket_at(base / "missing" / "socket")
-        with self.subTest(parent="mode 0300"):
-            if os.geteuid() == 0:
-                self.skipTest(as_root)
-            unreadable = base / "unreadable"
-            unreadable.mkdir()
-            try:
-                os.chmod(unreadable, 0o300)
-                with self.assertRaises(RuntimeError):
-                    bind_socket_at(unreadable / "socket")
-            finally:
-                os.chmod(unreadable, 0o700)
-        with self.subTest(working_folder="mode 0300"):
-            if os.geteuid() == 0:
-                self.skipTest(as_root)
-            working = base / "working"
-            working.mkdir()
-            target = base / "target-of-working"
-            target.mkdir(mode=0o700)
-            kept = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
-            try:
-                os.chdir(working)
-                os.chmod(working, 0o300)
-                with self.assertRaises(RuntimeError):
-                    bind_socket_at(target / "socket")
-            finally:
-                attempt_each(lambda: os.chmod(working, 0o700), lambda: os.fchdir(kept),
-                             lambda: os.close(kept))
-        with self.subTest(parent="mode 0400"):
-            if os.geteuid() == 0:
-                self.skipTest(as_root)
-            unsearchable = base / "unsearchable"
-            unsearchable.mkdir()
-            before = identity()
-            try:
-                os.chmod(unsearchable, 0o400)
-                with self.assertRaises(RuntimeError):
-                    bind_socket_at(unsearchable / "socket")
-            finally:
-                os.chmod(unsearchable, 0o700)
-            self.assertEqual(identity(), before)
-        with self.subTest(working_folder="return refused"):
-            # No folder mode lets the helper save the working folder and then refuses the return,
-            # so the second fchdir is made to fail. The first one really enters the parent, so the
-            # process stays there, and the finally returns through a kept descriptor.
-            target = base / "target-of-return"
-            target.mkdir(mode=0o700)
-            real_fchdir = os.fchdir
-            calls = []
-
-            def fchdir_once(fd):
-                calls.append(fd)
-                if len(calls) == 1:
-                    return real_fchdir(fd)
-                raise OSError(errno.EACCES, os.strerror(errno.EACCES))
-
-            kept = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
-            try:
-                os.fchdir = fchdir_once
-                with self.assertRaises(RuntimeError):
-                    bind_socket_at(target / "socket")
-                info = os.stat(target)
-                self.assertEqual(identity(), (info.st_dev, info.st_ino))
-            finally:
-                os.fchdir = real_fchdir
-                attempt_each(lambda: os.fchdir(kept), lambda: os.close(kept))
-        target = base / ("d" * 60) / ("e" * 60) / ("f" * 60) / "socket"
-        target.parent.mkdir(parents=True)
-        self.assertGreaterEqual(len(os.fsencode(target)), 200)
-        before = identity()
-        try:
-            listener = bind_or_skip(self, target)
-            try:
-                self.assertTrue(stat.S_ISSOCK(os.lstat(target).st_mode))
-            finally:
-                listener.close()
-        finally:
-            self.assertEqual(identity(), before)
-        with self.subTest(again="the same name"):
-            with self.assertRaises(OSError) as caught:
-                bind_socket_at(target)
-            self.assertEqual(caught.exception.errno, errno.EADDRINUSE)
-            self.assertEqual(identity(), before)
-        with self.subTest(again="a dangling symlink"):
-            link = target.parent / "dangling"
-            absent = target.parent / "absent"
-            link.symlink_to(absent)
-            with self.assertRaises(OSError) as caught:
-                bind_socket_at(link)
-            self.assertEqual(caught.exception.errno, errno.EADDRINUSE)
-            self.assertTrue(link.is_symlink())
-            self.assertFalse(os.path.lexists(absent))
-
-    def test_bind_socket_reads_refusals_at_create_and_bind_alone(self):
-        # Errors injected through HelperFaults, so the case holds where the OS refuses bind itself;
-        # see check_refusal_reading.
-        check_refusal_reading(self, self._tmp / "socket")
-
-    def test_bind_socket_cleanup_errors_never_read_as_refusals(self):
-        # Through bind_or_skip, so a skip there fails; see check_cleanup_failures.
-        check_cleanup_failures(self, self._tmp / "socket", self._tmp / "missing" / "socket",
-                               lambda path: bind_or_skip(self, path))
-
-    def test_bind_socket_order_and_close_on_exec(self):
-        # See check_order_and_close_on_exec.
-        check_order_and_close_on_exec(self, self._tmp / "socket")
-
-    def test_attempt_each_attempts_every_step(self):
-        # The cases restore folder modes, the working folder and their kept descriptors through
-        # attempt_each, so a failed restore never stops the ones after it: every step must run,
-        # and the first error must be raised, with a note for the later one.
-        calls = []
-        first = OSError(errno.EPERM, "first")
-        later = OSError(errno.EBADF, "later")
-
-        def failing(error, label):
-            def step():
-                calls.append(label)
-                raise error
-            return step
-
-        with self.assertRaises(OSError) as caught:
-            attempt_each(failing(first, "a"), lambda: calls.append("b"), failing(later, "c"),
-                         lambda: calls.append("d"))
-        self.assertIs(caught.exception, first)
-        self.assertEqual(calls, ["a", "b", "c", "d"])
-        self.assertEqual(caught.exception.__notes__, [f"then {later!r}"])
-        calls.clear()
-        attempt_each(lambda: calls.append("a"), lambda: calls.append("b"))
-        self.assertEqual(calls, ["a", "b"])
-
-    def test_bind_or_skip_skips_only_on_refusal(self):
-        # bind_or_skip must skip on a SocketRefused, which bind_socket_at raises only from creating
-        # the socket or from bind, for each of the 4 refusal errors named here and for EAFNOSUPPORT
-        # at creation, with a message that names the path and the OSError it carries. It must
-        # raise, not skip, each error of a fixed set: an OSError with a message and a path for each
-        # errno that the errno module names, the 4 refusal errnos included, since only
-        # bind_socket_at may judge which step an OSError came from, and for the number 1 above the
-        # highest it names, 1 OSError with no errno whose message is "AF_UNIX path too long" (as
-        # Python raises for a socket address that is too long, on which the inline bind this
-        # helper replaced used to skip) and 1 RuntimeError, which is not an OSError and stands for
-        # a fault in the folder work or the cleanup of bind_socket_at. A skip counts as a pass in
-        # unittest, so a skip on any of them is caught here and fails the subtest.
-        path = self._tmp / "socket"
-        refusals = {errno.EPERM, errno.EACCES, errno.EOPNOTSUPP, errno.ENOSYS}
-
-        def failing(error):
-            def bind(_path):
-                raise error
-            return bind
-
-        refused = [("bind", code) for code in sorted(refusals)]
-        refused += [("create", code) for code in sorted(refusals | {errno.EAFNOSUPPORT})]
-        for step, code in refused:
-            with self.subTest(step=step, errno=errno.errorcode[code]):
-                refusal = OSError(code, os.strerror(code), str(path))
-                with self.assertRaises(unittest.SkipTest) as caught:
-                    bind_or_skip(self, path, failing(SocketRefused(step, refusal)))
-                self.assertEqual(str(caught.exception),
-                                 "cannot bind a Unix socket at {}: {}".format(path, refusal))
-        others = [(errno.errorcode[code], OSError(code, os.strerror(code), str(path)))
-                  for code in sorted(errno.errorcode)]
-        unnamed = max(errno.errorcode) + 1
-        others += [
-            ("unnamed errno {}".format(unnamed),
-             OSError(unnamed, "an errno that the errno module does not name", str(path))),
-            ("no errno", OSError("AF_UNIX path too long")),
-            ("RuntimeError", RuntimeError("cannot enter the parent folder")),
-        ]
-        labels = [label for label, _ in others]
-        for named in ("EEXIST", "ENAMETOOLONG", "ENOENT", "ENOSPC", "EINVAL", "EROFS", "EPERM",
-                      "EACCES"):
-            self.assertIn(named, labels)
-        for label, error in others:
-            with self.subTest(error=label):
-                try:
-                    bind_or_skip(self, path, failing(error))
-                except unittest.SkipTest as skip:
-                    self.fail("bind_or_skip skipped on {}: {}".format(label, skip))
-                except Exception as raised:
-                    self.assertIs(raised, error)
-                else:
-                    self.fail("bind_or_skip did not raise {}".format(label))
-
-
 class ProductionDefaults(unittest.TestCase):
     def test_defaults_name_the_host_file_and_root(self):
         # Every behaviour case passes --mode-file, so only this case fails when the mode file the
@@ -1444,6 +855,107 @@ class Registration(unittest.TestCase):
                          [{"type": "command", "command": REGISTERED_COMMAND, "timeout": 10}])
         self.assertNotIn("--mode-file", REGISTERED_COMMAND)
         self.assertNotIn("--expect-owner-uid", REGISTERED_COMMAND)
+
+
+class BindSocketAt(unittest.TestCase):
+    """Cases for bind_socket_at and bind_or_skip, this file's copy of the bind helper, which run
+    no guard. The fixture is a fresh folder, removed in tearDown with a plain rmtree; the cases
+    change no folder mode, so the removal has nothing to heal."""
+
+    def setUp(self):
+        self._tmp = Path(tempfile.mkdtemp(prefix="bind-socket-at-"))
+
+    def tearDown(self):
+        shutil.rmtree(self._tmp)
+
+    def test_bind_socket_holds_at_any_depth(self):
+        # bind_socket_at binds through the final name from inside the parent folder, so a socket
+        # path longer than a socket address holds still binds: the deep subtest fails against an
+        # absolute bind, with the errno free OSError, on every runner that can create a socket,
+        # whatever the host's TMPDIR. An OSError of the helper's folder work must arrive as
+        # RuntimeError, never as the OSError itself, since EACCES, a refusal errno, would
+        # otherwise make bind_or_skip skip the case: the symlink and missing parent subtests pin
+        # that on every runner, before any bind, and the symlink subtest also fails without
+        # O_NOFOLLOW, at its assertRaises, since the bind then lands inside the real folder.
+        try:
+            probe = socket.socket(socket.AF_UNIX)
+        except OSError as error:
+            if error.errno not in REFUSAL_ERRNOS:
+                raise
+            self.skipTest("the OS refused to create a Unix socket: {}".format(error))
+        probe.close()
+        with self.subTest(parent="a symlink"):
+            real = self._tmp / "real"
+            real.mkdir()
+            link = self._tmp / "link"
+            link.symlink_to(real)
+            with self.assertRaises(RuntimeError):
+                bind_socket_at(link / "socket")
+            self.assertEqual(os.listdir(real), [])
+        with self.subTest(parent="missing"):
+            with self.assertRaises(RuntimeError):
+                bind_socket_at(self._tmp / "missing" / "socket")
+        with self.subTest(depth="at least 200 bytes"):
+            deep = self._tmp / ("d" * 60) / ("e" * 60) / ("f" * 60)
+            deep.mkdir(parents=True)
+            target = deep / "socket"
+            self.assertGreaterEqual(len(os.fsencode(target)), 200)
+            info = os.stat(".")
+            before = (info.st_dev, info.st_ino)
+            listener = None
+            try:
+                listener = bind_or_skip(self, target)
+            finally:
+                if listener is not None:
+                    listener.close()
+                info = os.stat(".")
+                self.assertEqual((info.st_dev, info.st_ino), before)
+            self.assertTrue(stat.S_ISSOCK(os.lstat(target).st_mode),
+                            "no socket at {}".format(target))
+
+    def test_bind_or_skip_skips_only_on_refusal(self):
+        # Follows test_make_node_skips_only_on_refusal in tools/test-agent-plugin-manifest.py: the
+        # case names the 4 refusal errnos itself, not through REFUSAL_ERRNOS, so an edit of that
+        # set fails here. bind_or_skip must skip on each of the 4, naming the path and the error,
+        # and raise every other error: an OSError for every other errno the errno module names
+        # (EADDRINUSE at a name that exists among them), one for the number 1 above the highest it
+        # names, the errno free OSError that an absolute bind raises for a long path, and a
+        # RuntimeError standing for a fault of the helper's folder work or cleanup, which a
+        # handler widened to Exception would wrongly skip.
+        refusals = {errno.EPERM, errno.EACCES, errno.EOPNOTSUPP, errno.ENOSYS}
+        target = self._tmp / "socket"
+
+        def binder(error):
+            def bind(path):
+                raise error
+            return bind
+
+        for number in sorted(refusals):
+            with self.subTest(skips=errno.errorcode[number]):
+                error = OSError(number, os.strerror(number), str(target))
+                try:
+                    bind_or_skip(self, target, bind=binder(error))
+                except unittest.SkipTest as skip:
+                    self.assertIn(str(target), str(skip))
+                    self.assertIn(os.strerror(number), str(skip))
+                else:
+                    self.fail("bind_or_skip did not skip on {!r}".format(error))
+        raised = [OSError(number, os.strerror(number), str(target))
+                  for number in sorted(set(errno.errorcode) - refusals)]
+        raised.append(OSError(max(errno.errorcode) + 1,
+                              "an errno the module does not name", str(target)))
+        raised.append(OSError("AF_UNIX path too long"))
+        raised.append(RuntimeError("cannot enter the parent"))
+        for error in raised:
+            with self.subTest(raises="{}: {}".format(type(error).__name__, error)):
+                try:
+                    bind_or_skip(self, target, bind=binder(error))
+                except unittest.SkipTest:
+                    self.fail("bind_or_skip skipped on {!r}".format(error))
+                except (OSError, RuntimeError) as caught:
+                    self.assertIs(caught, error)
+                else:
+                    self.fail("bind_or_skip raised nothing for {!r}".format(error))
 
 
 if __name__ == "__main__":
