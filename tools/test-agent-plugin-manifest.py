@@ -84,8 +84,7 @@ report or at exit, each after a refusal, and a reported success that left
 no node or a regular file in place of the socket, and requires
 RuntimeError for each, while well-formed create or bind failure reports,
 with a refusal errno or with a null errno, still arrive as OSError. It
-makes no real socket, so it runs on every runner that can spawn the
-child.
+makes no real socket, so it runs on every runner that can spawn the child.
 test_bind_socket_holds_at_any_depth tests the bind helper directly: it
 makes its folders and symlinks itself, runs no gate, skips only where
 creating or binding a Unix socket is refused with a refusal errno, fails
@@ -566,6 +565,20 @@ REGULAR_FILE_CHILD = (
     "path = os.path.join(sys.argv[1], sys.argv[2])\n"
     "os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))\n"
     "sys.stdout.buffer.write(b'{\"step\": \"done\"}\\n')\n")
+# A child that runs BIND_CHILD on the socket's name with .real appended and, only once that bind
+# has succeeded, makes a symlink at the socket's own name that leads to the socket it bound, so
+# os.stat of the path finds a socket and os.lstat finds a symlink. A refused create or bind
+# arrives as BIND_CHILD reports it. The case that runs it removes both nodes.
+SYMLINK_TO_SOCKET_CHILD = (
+    "import os, sys\n"
+    "name = sys.argv[2]\n"
+    "sys.argv[2] = name + '.real'\n"
+    "exit_with = sys.exit\n"
+    "def finish(status):\n"
+    "    if status == 0:\n"
+    "        os.symlink(sys.argv[2], name)\n"
+    "    exit_with(status)\n"
+    "sys.exit = finish\n" + BIND_CHILD)
 # Each well-formed create or bind failure report that make_socket_file must raise as OSError,
 # with the reported errno, or with errno None where the report carries a null errno. The first 2
 # carry a refusal errno; the third, with a null errno, is no refusal, and make_node raises it.
@@ -1272,6 +1285,48 @@ class AgentPluginManifestTest(unittest.TestCase):
                 with self.assertRaises(OSError) as caught:
                     make_socket_file(target, child)
                 self.assertEqual(caught.exception.errno, number)
+        self.assertEqual(os.listdir(base), [])
+
+    def test_symlink_to_a_socket_raises_runtime_error(self):
+        # make_socket_file requires the socket with os.lstat, so a reported
+        # success that left a symlink to a socket at the path must raise
+        # RuntimeError ("no socket is at"); a check through os.stat, which
+        # follows the symlink, would accept it. The fake subtest pins that
+        # wherever the test can spawn the child: REGULAR_FILE_CHILD leaves a
+        # regular file at the path, and FakeNode answers os.lstat of the
+        # path with a symlink and os.stat of it with a socket, so it needs
+        # no socket. The real subtest makes the socket and the symlink
+        # through SYMLINK_TO_SOCKET_CHILD and make_node, so it skips only
+        # where the OS refuses to create or bind the socket with a refusal
+        # errno, and it requires that the real path is a symlink that
+        # os.stat follows to a socket.
+        base = gate.REPO_ROOT / "symlink"
+        base.mkdir()
+        target = base / "socket"
+        with self.subTest(node="a fake symlink to a socket"):
+            try:
+                with FakeNode(target, stat.S_IFLNK, stat.S_IFSOCK):
+                    with self.assertRaises(RuntimeError) as caught:
+                        make_socket_file(target, REGULAR_FILE_CHILD)
+                self.assertIs(type(caught.exception), RuntimeError)
+                self.assertIn("no socket is at", str(caught.exception))
+            finally:
+                target.unlink(missing_ok=True)
+        with self.subTest(node="a real symlink to a socket"):
+            real = base / "socket.real"
+            try:
+                with self.assertRaises(RuntimeError) as caught:
+                    self.make_node("a Unix socket", target, make_socket_file, target,
+                                   SYMLINK_TO_SOCKET_CHILD)
+                self.assertIs(type(caught.exception), RuntimeError)
+                self.assertIn("no socket is at", str(caught.exception))
+                self.assertTrue(stat.S_ISLNK(REAL_LSTAT(target).st_mode),
+                                f"no symlink at {target}")
+                self.assertTrue(stat.S_ISSOCK(REAL_STAT(target).st_mode),
+                                f"{target} does not lead to a socket")
+            finally:
+                target.unlink(missing_ok=True)
+                real.unlink(missing_ok=True)
         self.assertEqual(os.listdir(base), [])
 
     def test_driver_writes_no_bytecode(self):

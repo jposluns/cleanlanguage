@@ -14,12 +14,11 @@ checks, 1 case where the file opened is not the one the mode file's path led to 
 called os.open, and 1 case where it is not the one the path leads to just after the open; renames
 inside the wrapped os.open set up both. The owner rename cases rename a symlink above the
 directory that holds the mode file, since the guard requires that directory itself to be a real
-directory. The files a
-case creates belong to the uid running the tests, so every case passes that uid through the
-test-only --expect-owner-uid argument, except the 2 cases that pass another uid or none to test the
-expected owner. The owner rename cases need a readable file that another uid
-owns: run as root, they create one and give it to uid 65534; otherwise they use the first suitable
-file among /etc/passwd, /etc/group, /etc/hosts and the Python interpreter, and skip when none is
+directory. The files a case creates belong to the uid running the tests, so every case passes that
+uid through the test-only --expect-owner-uid argument, except the 2 cases that pass another uid or
+none to test the expected owner. The owner rename cases need a readable file that another uid owns:
+run as root, they create one and give it to uid 65534; otherwise they use the first suitable file
+among /etc/passwd, /etc/group, /etc/hosts and the Python interpreter, and skip when none is
 suitable. A missing guard fails every behaviour case rather than skipping it, so an absent file
 cannot read as a green run. Every deny must carry the complete record-and-continue instruction, and
 1 case checks that the vendored orch_ask_guard words that instruction the same way. Because the
@@ -48,9 +47,9 @@ that write malformed or faulty reports, including a boolean errno, a missing mes
 before a valid report, stdout that is not valid UTF-8, output on stderr and a close that fails
 before the report or at exit, each after a refusal, and a reported success that left no node or a
 regular file in place of the socket, and requires RuntimeError for each, with no real socket, so
-it runs on every runner that can spawn the child. StrictTearDown requires that a
-fixture the shared teardown cannot remove errors its case, and SetUpFailure requires that a fault
-in the shared setUp removes the fixture, since no tearDown runs then.
+it runs on every runner that can spawn the child. StrictTearDown requires that a fixture the shared
+teardown cannot remove errors its case, and SetUpFailure requires that a fault in the shared setUp
+removes the fixture, since no tearDown runs then.
 
 Usage: python3 -I tools/test-ask-mode-guard.py
 """
@@ -460,6 +459,20 @@ REGULAR_FILE_CHILD = (
     "path = os.path.join(sys.argv[1], sys.argv[2])\n"
     "os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))\n"
     "sys.stdout.buffer.write(b'{\"step\": \"done\"}\\n')\n")
+# A child that runs BIND_CHILD on the socket's name with .real appended and, only once that bind
+# has succeeded, makes a symlink at the socket's own name that leads to the socket it bound, so
+# os.stat of the path finds a socket and os.lstat finds a symlink. A refused create or bind
+# arrives as BIND_CHILD reports it. The case that runs it removes both nodes.
+SYMLINK_TO_SOCKET_CHILD = (
+    "import os, sys\n"
+    "name = sys.argv[2]\n"
+    "sys.argv[2] = name + '.real'\n"
+    "exit_with = sys.exit\n"
+    "def finish(status):\n"
+    "    if status == 0:\n"
+    "        os.symlink(sys.argv[2], name)\n"
+    "    exit_with(status)\n"
+    "sys.exit = finish\n" + BIND_CHILD)
 # Each well-formed create or bind failure report that make_socket_file must raise as OSError,
 # with the reported errno, or with errno None where the report carries a null errno. The first 2
 # carry a refusal errno; the third, with a null errno, is no refusal, and bind_or_skip raises it.
@@ -1164,6 +1177,55 @@ class BindSocketAt(unittest.TestCase):
                 with self.assertRaises(OSError) as caught:
                     make_socket_file(target, child)
                 self.assertEqual(caught.exception.errno, number)
+        self.assertEqual(os.listdir(self._tmp), [])
+
+    def test_symlink_to_a_socket_raises_runtime_error(self):
+        # make_socket_file requires the socket with os.lstat, so a reported success that left a
+        # symlink to a socket at the path must raise RuntimeError ("no socket is at"); a check
+        # through os.stat, which follows the symlink, would accept it. The fake subtest pins that
+        # wherever the test can spawn the child: the child reports done and makes nothing, and
+        # while it runs, os.lstat of the path and os.stat of it with follow_symlinks=False give
+        # a symlink and os.stat of it gives a socket, so it needs no socket. The real subtest
+        # makes the socket and the symlink through SYMLINK_TO_SOCKET_CHILD and bind_or_skip, so
+        # it skips only where the OS refuses to create or bind the socket with a refusal errno,
+        # and it requires that the real path is a symlink that os.stat follows to a socket.
+        target = self._tmp / "socket"
+        real_stat, real_lstat = os.stat, os.lstat
+
+        def fake_stat(path, *, dir_fd=None, follow_symlinks=True):
+            if (dir_fd is None and isinstance(path, (str, os.PathLike))
+                    and os.fspath(path) == str(target)):
+                mode = stat.S_IFSOCK | 0o755 if follow_symlinks else stat.S_IFLNK | 0o777
+                return os.stat_result((mode,) + (0,) * 9)
+            return real_stat(path, dir_fd=dir_fd, follow_symlinks=follow_symlinks)
+
+        def fake_lstat(path, *, dir_fd=None):
+            return fake_stat(path, dir_fd=dir_fd, follow_symlinks=False)
+
+        with self.subTest(node="a fake symlink to a socket"):
+            os.stat, os.lstat = fake_stat, fake_lstat
+            try:
+                with self.assertRaises(RuntimeError) as caught:
+                    make_socket_file(target, fake_child(b'{"step": "done"}\n', 0))
+            finally:
+                os.stat, os.lstat = real_stat, real_lstat
+            self.assertIs(type(caught.exception), RuntimeError)
+            self.assertIn("no socket is at", str(caught.exception))
+        with self.subTest(node="a real symlink to a socket"):
+            real = self._tmp / "socket.real"
+            try:
+                with self.assertRaises(RuntimeError) as caught:
+                    bind_or_skip(self, target,
+                                 bind=lambda path: make_socket_file(path, SYMLINK_TO_SOCKET_CHILD))
+                self.assertIs(type(caught.exception), RuntimeError)
+                self.assertIn("no socket is at", str(caught.exception))
+                self.assertTrue(stat.S_ISLNK(os.lstat(target).st_mode),
+                                "no symlink at {}".format(target))
+                self.assertTrue(stat.S_ISSOCK(os.stat(target).st_mode),
+                                "{} does not lead to a socket".format(target))
+            finally:
+                target.unlink(missing_ok=True)
+                real.unlink(missing_ok=True)
         self.assertEqual(os.listdir(self._tmp), [])
 
     def test_bind_socket_holds_at_any_depth(self):
