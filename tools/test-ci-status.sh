@@ -962,8 +962,9 @@ run_case "Draft guard failing beside the other 4 and CF green -> red" \
   "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" '{"status":"completed","conclusion":"failure","name":"Draft guard","app":{"slug":"github-actions"}}' "$CF")" "" "" 1
 # The base of the change decides whether Draft guard is insisted on. A commit
 # headed to main (--base main, the default) needs it; a commit headed to the
-# draft branch (--base draft), whose content Draft guard is meant to refuse and
-# where it never runs, is read on the other 4 alone. Without the base handling,
+# draft branch (--base draft), whose content Draft guard is meant to refuse, is
+# read without insisting on Draft guard, though a Draft guard run that does
+# appear on it still counts. Without the base handling,
 # the first draft case reads pending (exit 2) and fails. The cases with no
 # --base option pin the default: were draft the default, those that leave Draft
 # guard out would read green and fail. The --base main cases pin only the
@@ -1928,11 +1929,18 @@ CASE_NEEDLE="required check(s) Plugin manifests, Skill discovery, Agent Plugins 
 # filtered to main alone. The pull_request trigger holds nothing, except that for
 # the job Draft guard it holds exactly types opened, edited, reopened and
 # synchronize, in any order, and branches filtered to main alone; those types
-# include every activity that runs a bare pull_request trigger, so no head pushed
-# to a pull request into main goes without the check, and a pull request into
+# include every activity that runs a bare pull_request trigger, so each head pushed
+# to a pull request into main asks GitHub for the check, though a skip marker or a
+# merge conflict can still stop the run, and a pull request into
 # another branch gets no Draft guard run, so its head never reads green through
-# ci-status read with the default --base main, a safe failure; a commit headed to
-# the draft branch is read with --base draft, without Draft guard. The
+# ci-status read with the default --base main, a safe failure, unless that commit
+# carries a passing Draft guard run; ci-status matches a Draft guard run by its
+# name and app, not by its event or branch, so any passing github-actions run of
+# that name on the commit counts, for example one from a pull request into main or
+# a push to main;
+# a commit headed to the draft branch is read with --base draft, which
+# does not insist on Draft guard, though a Draft guard run that does appear still
+# counts. The
 # permissions block is exactly
 # contents: read. A top-level env, if present, holds only CLAUDE_CODE_VERSION,
 # set to a dotted version number such as 2.1.310, which cannot change whether or
@@ -2166,12 +2174,16 @@ if "env" in tree:
                 found.append("env-value-" + key)
 on = tree.get("on")
 # Draft guard alone may filter its pull_request trigger, and only to exactly the
-# default activities and edited (a retarget onto main) on pull requests into main.
-# Those types include every activity that runs a bare pull_request trigger, so no
-# head pushed to a pull request into main goes without the check; a pull request
+# default activity types and edited (a retarget onto main) on pull requests into main.
+# Those types include every activity that runs a bare pull_request trigger, so each
+# head pushed to a pull request into main asks GitHub for the check, though a skip
+# marker or a merge conflict can still stop the run; a pull request
 # into another branch gets no run, so its head never reads green with the default
-# --base main, a safe failure; a pull request into draft is read with --base
-# draft, which does not insist on Draft guard.
+# --base main, a safe failure, unless that commit carries a passing Draft guard
+# run; ci-status matches a Draft guard run by its name and app, not by its event or
+# branch, so any passing github-actions run of that name on the commit counts, for
+# example one from a pull request into main or a push to main; a pull request into
+# draft is read with --base draft, which does not insist on Draft guard.
 DRAFT_GUARD_PULL_REQUEST = {"types": ["edited", "opened", "reopened", "synchronize"], "branches": ["main"]}
 if not isinstance(on, dict) or set(on) != {"pull_request", "push"}:
     found.append("on-block")
