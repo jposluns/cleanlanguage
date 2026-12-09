@@ -1,50 +1,45 @@
 # Asking the maintainer questions
 
-**Superseded in part.** On 2026-10-29 the maintainer decided that these questions
-are asked in the AskUserQuestion dialog in the four-role shape. The maintainer
-wrote "the SOP is askuser." The four roles, in this order, are: predicted,
-the choice the asker predicts the maintainer will make, drawn from the record of
-past maintainer decisions and naming the pattern it rests on; best on the merits,
-what the asker judges best for the project; maximal, the go-wild optimum, the
-most thorough or over-engineered option, shown to teach what is possible and
-never the default; and free-form, where the maintainer answers in their own
-words. These four roles replace the Option A to D lettering in the Format
-section. Wherever that section says Option A, read the best-on-the-merits option,
-whatever its position; it carries the clear recommendation and the brief
-statement of why it is recommended. If the maintainer chooses against it, the
-asker asks once, explains plainly why it is better, and lets the maintainer
-confirm or change their mind; after that, the choice stands. Option B is the
-predicted option unless it is the same as the best-on-the-merits option; then
-one option carries both roles, the asker says so and why, and there is no
-separate Option B. Option C is the maximal option, and Option D is the
-free-form answer, given through the dialog's own free-text field rather than a
-listed option. One AskUserQuestion round may carry up to 4 questions,
-whatever their weight. Where the text below differs, this note governs. In the
-last bullet under Format, read "question" as "round": the next round follows
-only after the current one is answered. A timeout never authorizes an
-irreversible or outward action; a decision left unanswered is recorded, and the
-step it gates is held while other work continues; the mode rules in `/flow`
-set whether that step then falls under the unattended vote rule, which is in
-the machine-local orchestrator instructions, as `/flow` states. A
-fleet-wide decision SOP owned by lab_infra, the infrastructure orchestrator for
-the fleet, will later replace this rule.
-
 When work reaches a point that needs a decision only the maintainer can make, ask
 for it directly. Follow this format so the maintainer can decide quickly and in
-order.
+order. A fleet-wide decision SOP owned by lab_infra, the infrastructure
+orchestrator for the fleet, will later replace this rule.
 
 ## Format
 
-- Ask one round at a time: give brief prose context, then the AskUser four-role
-  dialog (the AskUserQuestion tool). Keep one decision per question.
-- Give each question a clear recommendation and viable alternatives:
-  - **Option A**: the recommended answer, marked as recommended.
-  - **Option B** and **Option C**: two other viable options.
-  - **Option D**: a free-form answer, so the maintainer can give a different
-    direction in their own words.
-- State briefly why Option A is recommended and what each option changes.
-- Ask the next question only after the current one is answered. Continue in
-  priority order until every open decision is resolved.
+On 2026-10-29 the maintainer decided that these questions are asked in the
+AskUser dialog (the AskUserQuestion tool) in the four-role shape. The maintainer
+wrote "the SOP is askuser." The four roles replace the earlier Option A to D
+lettering.
+
+- Ask one round at a time, in priority order: give brief prose context, then the
+  dialog. Ask the next round only after the current one is answered, and continue
+  until every open decision is resolved.
+- Keep one decision per question. One round may carry up to 4 questions,
+  whatever their weight.
+- Give each question a clear recommendation and viable alternatives, in the four
+  roles, in this order:
+  - **Predicted**: the choice the asker predicts the maintainer will make, drawn
+    from the record of past maintainer decisions and naming the pattern it rests
+    on.
+  - **Best on the merits**: what the asker judges best for the project, marked as
+    recommended whatever its position. When the predicted option is the same as
+    the best-on-the-merits option, one option carries both roles, the asker says
+    so and why, and there is no separate predicted option.
+  - **Maximal**: the go-wild optimum, the most thorough or over-engineered
+    option, shown to teach what is possible and never the default.
+  - **Free-form**: the maintainer answers in their own words in the dialog's own
+    free-text field, not a listed option, and so can give a different direction.
+- State briefly why the best-on-the-merits option is recommended and what each
+  option changes.
+- If the maintainer chooses against the best-on-the-merits option, ask once,
+  explain plainly why it is better, and let the maintainer confirm or change
+  their mind; after that, the choice stands.
+- A timeout never authorizes an irreversible or outward action; a decision left
+  unanswered is recorded, and the step it gates is held while other work
+  continues; the mode rules in `/flow` set whether that step then falls under the
+  unattended vote rule, which is in the machine-local orchestrator instructions,
+  as `/flow` states.
 
 ## When to ask
 

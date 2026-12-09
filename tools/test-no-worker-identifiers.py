@@ -188,11 +188,12 @@ test_a_file_kept_outside_git_is_scanned_only_as_its_stored_pointer. A surface th
 in this tree is outside the input of the suite, so no case pins it.
 
 Accepted false failures: a legitimate new third-party address is caught and needs a maintainer
-decision; an email-shaped text that is no address is caught and is reworded to a reserved domain,
-or is added to ALLOWLIST after review; a fixture address at a reserved domain whose domain run
-also ends a shorter domain that is not reserved, such as 1 at mail.corp.example.com or 1
-that appends the label example to an ordinary domain, is caught, since that shorter candidate
-is not exempt, and is reworded to a reserved domain with no such shorter domain; and an action
+decision; an email-shaped text that is no address is caught and is reworded to a reserved
+documentation domain, or is added to ALLOWLIST after review; a fixture address at a reserved
+domain whose domain run also ends a shorter domain that is not reserved, such as 1 at
+mail.corp.example.com or 1 that appends the label example to an ordinary domain, is caught,
+since that shorter candidate is not exempt, and is reworded to a reserved documentation domain
+with no such shorter domain; and an action
 pinned to a version tag in which a dot is followed directly by 2 or more letters, such as
 v1.2.3-alpha.beta.1 or v2.0.0-rc.ab, is caught, since a domain then ends after those letters,
 unless every domain that the tag ends is exempt, as in v1.2.3-pre.test.1, whose letters form a
