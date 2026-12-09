@@ -1322,8 +1322,26 @@ class WriterTest(unittest.TestCase):
                      "/downloads/cleanlanguage-8k.md /downloads/cleanlanguage-instructions-8k.md 302",
                      f"/download https://github.com/jposluns/cleanlanguage/releases/download/v{self.next}/cleanlanguage-{self.next}.zip 302"):
             self.assertIn(line + "\n", redirects)
-        # The 14 fixed and release lines, and 1 line for each of the 22 logo files the site no longer serves.
-        self.assertEqual(len(redirects.splitlines()), 14 + 22)
+        # Every moved page path 301s to its new page, with and without the trailing slash.
+        moved = {"/standard": "/details/", "/demo": "/use/", "/instructions": "/for-ai/",
+                 "/install/claude": "/install/", "/install/chatgpt": "/install/", "/install/gemini": "/install/",
+                 "/install/copilot": "/install/", "/install/other-ai": "/install/"}
+        for source, target in moved.items():
+            for path in (source, source + "/"):
+                self.assertIn(f"{path} {target} 301\n", redirects)
+                self.assertEqual(sum(1 for rule in redirects.splitlines() if rule.split(" ")[0] == path), 1, path)
+        rules = [rule.split(" ") for rule in redirects.splitlines()]
+        sources = {rule[0] for rule in rules}
+        for rule in rules:
+            # No chain: no rule points at a path another rule redirects.
+            self.assertNotIn(rule[1], sources, rule)
+        for kept in ("/patterns", "/channels", "/examples", "/checklist", "/verify", "/about", "/install"):
+            # The kept pages, /verify/, the new About page and the install page itself take no rule.
+            self.assertNotIn(kept, sources)
+            self.assertNotIn(kept + "/", sources)
+        # The 14 fixed and release lines, 2 lines for each of the 8 moved page paths, and 1 line for each of the 22
+        # logo files the site no longer serves.
+        self.assertEqual(len(redirects.splitlines()), 14 + 2 * 8 + 22)
 
     def test_the_committed_redirects_match_the_writer(self):
         # The committed file is exactly what the writer writes for the current release and the plugin version the
@@ -3042,6 +3060,22 @@ FIXED_LINES = ("/claude/download {zip_url} 302\n"
                "/downloads/cleanlanguage-8k.md /downloads/cleanlanguage-instructions-8k.md 302\n"
                "/privacy https://posluns.ca/privacy/ 301\n"
                "/privacy/ https://posluns.ca/privacy/ 301\n"
+               "/standard /details/ 301\n"
+               "/standard/ /details/ 301\n"
+               "/demo /use/ 301\n"
+               "/demo/ /use/ 301\n"
+               "/instructions /for-ai/ 301\n"
+               "/instructions/ /for-ai/ 301\n"
+               "/install/claude /install/ 301\n"
+               "/install/claude/ /install/ 301\n"
+               "/install/chatgpt /install/ 301\n"
+               "/install/chatgpt/ /install/ 301\n"
+               "/install/gemini /install/ 301\n"
+               "/install/gemini/ /install/ 301\n"
+               "/install/copilot /install/ 301\n"
+               "/install/copilot/ /install/ 301\n"
+               "/install/other-ai /install/ 301\n"
+               "/install/other-ai/ /install/ 301\n"
                "/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301\n"
                "/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301\n")
 

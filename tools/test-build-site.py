@@ -456,14 +456,16 @@ ANCESTORS = [("html", class_names(SITE_CLASS)), ("body", []), ("main", []), ("di
 REGION_CHILDREN = [("p", ["lbl"]), ("div", [])]
 
 
-# The stylesheets every page loads, in the order the generator links them: the pinned baseline's 3, and the optional
-# per-site one when it exists.
-STYLESHEETS = [REPO_ROOT / "site/assets/baseline" / name for name in ("fonts.css", "palettes.css", "baseline.css")] + [
-    path for path in [REPO_ROOT / "site-src/assets/site.css"] if path.exists()]
 # A selector, whitespace collapsed, that matches() here and the generator's selector_matches() read: compound
-# selectors, each a name or *, then .class parts, or .class parts alone, joined by descendant or child (>) combinators.
+# selectors, each a name or *, then .class parts, or .class parts alone, joined by descendant or child (>) combinators,
+# the last optionally followed by [attribute] presence parts and a ::before or ::after pseudo-element (PSEUDO), which
+# sets the case of generated content only, so such a selector matches no element's own text; uppercase_coverage()
+# fails when its content is anything but attr() of an attribute that the generator's SOURCE_ATTRIBUTES leaves out.
 COMPOUND = r"(?:(?:[a-z][a-z0-9]*|\*)(?:\.[A-Za-z0-9_-]+)*|(?:\.[A-Za-z0-9_-]+)+)"
-SIMPLE_SELECTOR = re.compile(rf"{COMPOUND}(?: > {COMPOUND}| {COMPOUND})*")
+PSEUDO = r"(?:\[[a-z][a-z0-9-]*\])*::(?:before|after)"
+SIMPLE_SELECTOR = re.compile(rf"{COMPOUND}(?: > {COMPOUND}| {COMPOUND})*(?:{PSEUDO})?")
+# The content a pseudo-element rule of UPPERCASE may show: an attribute's value, attr(name), and nothing else.
+GENERATED = re.compile(r"attr\(\s*([a-z][a-z0-9-]*)\s*\)")
 # The properties that can show text in small capitals, which the label rule does not read, and what in their value
 # (lower case, whitespace collapsed) fails closed: a caps keyword (small-caps, all-small-caps, petite-caps,
 # all-petite-caps, titling-caps) or unicase, a small-capital OpenType feature (smcp, c2sc, pcap, c2pc, unic, titl), a
@@ -527,8 +529,10 @@ def transform_rules(sheets: list[str]) -> tuple[list[tuple[str, str]], list[str]
 
 
 def specificity(selector: str) -> tuple[int, int]:
-    """The specificity of selector, a SIMPLE_SELECTOR, as (.class parts, names other than *)."""
-    return len(re.findall(r"\.[A-Za-z0-9_-]+", selector)), len(re.findall(r"(?:^|[ >])[a-z]", selector))
+    """The specificity of selector, a SIMPLE_SELECTOR, as (.class and [attribute] parts, names other than * and
+    pseudo-elements)."""
+    return (len(re.findall(r"\.[A-Za-z0-9_-]+|\[", selector)),
+            len(re.findall(r"(?:^|[ >])[a-z]", selector)) + selector.count("::"))
 
 
 def shown_upper(open_elements: list[tuple[str, list[str]]], inherited: bool) -> bool:
@@ -544,7 +548,10 @@ def shown_upper(open_elements: list[tuple[str, list[str]]], inherited: bool) -> 
 
 def matches(selector: str, open_elements: list[tuple[str, list[str]]]) -> bool:
     """Whether selector, a SIMPLE_SELECTOR, matches the last of open_elements, (name, classes) outermost first, given
-    the others as its ancestors."""
+    the others as its ancestors; none when its subject has a pseudo-element, whose generated content is not the
+    element's own text."""
+    if "::" in selector:
+        return False
     *rest, subject = selector.replace(">", " > ").split()
     name, *classes = subject.split(".")
     if not open_elements or name not in ("", "*", open_elements[-1][0]):
@@ -570,9 +577,40 @@ def uppercase_coverage(listed: list[str], resets: list[str], sheets: list[str]) 
                      for selector in found if selector not in given]
         problems += [f"{name} names {selector!r}, which no text-transform: {value} rule names"
                      for selector in given if selector not in found]
+    # A pseudo-element rule that sets uppercase shows its generated content so; the label rule reads none of it, so
+    # its content must be attr() of an attribute that no page source may carry (the generator's SOURCE_ATTRIBUTES).
+    admitted = {name.lower() for name in LOADED.SOURCE_ATTRIBUTES}
+    for selector, contents in generated_contents(sheets).items():
+        if (selector, "uppercase") not in rules:
+            continue
+        for content in contents or ["(none)"]:
+            shown = GENERATED.fullmatch(content)
+            if shown is None:
+                problems.append(f"the stylesheets show the content {content!r} of {selector!r} in upper case, "
+                                "which the generator does not read")
+            elif shown.group(1) in admitted:
+                problems.append(f"the stylesheets show the source attribute {shown.group(1)!r} of {selector!r} in "
+                                "upper case, which the generator does not read")
     return problems + [f"{selector!r} is not a selector that selector_matches() reads"
                        for selector in [selector for selector, _ in rules] + listed + resets
                        if not SIMPLE_SELECTOR.fullmatch(selector)]
+
+
+def generated_contents(sheets: list[str]) -> dict[str, list[str]]:
+    """Each selector, whitespace collapsed, with a pseudo-element (::) of each innermost rule of sheets (stylesheet
+    texts, comments removed, a selector list split at commas), with the content values it sets, whitespace collapsed,
+    in order."""
+    found: dict[str, list[str]] = {}
+    for sheet in sheets:
+        for prelude, body in re.findall(r"([^{}]*)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", sheet, flags=re.S)):
+            selectors = [" ".join(selector.split()) for selector in prelude.split(",")]
+            contents = [" ".join(value.split()) for name, _, value in
+                        (declaration.partition(":") for declaration in body.split(";"))
+                        if name.strip().lower() == "content"]
+            for selector in selectors:
+                if "::" in selector:
+                    found.setdefault(selector, []).extend(contents)
+    return found
 
 
 def label_text(joined: str) -> str:
@@ -673,6 +711,18 @@ except LOADED.Unreadable as error:
     print(f"test-build-site: failures:\n  - the install gate, read by the generator's install_gate(): {error}")
     raise SystemExit(1)
 IS_HIDING = GATE.is_hiding_element
+# The output root that the generator's own out_dir_for() gives site.json's base (site/ for /, site/draft/ for /draft/),
+# which holds the baseline copy the built pages link; a base it refuses fails this test with exit 1.
+try:
+    OUTPUT_ROOT = REPO_ROOT / LOADED.out_dir_for(json.loads((REPO_ROOT / "site-src/site.json").read_text(
+        encoding="utf-8"))["base"])
+except LOADED.Unreadable as error:
+    print(f"test-build-site: failures:\n  - the output root, read by the generator's out_dir_for(): {error}")
+    raise SystemExit(1)
+# The stylesheets every page loads, in the order the generator links them: the pinned baseline's 3 under the output
+# root, and the optional per-site one when it exists.
+STYLESHEETS = [OUTPUT_ROOT / "assets/baseline" / name for name in ("fonts.css", "palettes.css", "baseline.css")] + [
+    path for path in [REPO_ROOT / "site-src/assets/site.css"] if path.exists()]
 # The selectors of the rules that set text-transform to uppercase and to none, read from the stylesheets themselves,
 # apart from the generator's UPPERCASE_SELECTORS and RESET_SELECTORS (check_uppercase_selectors() compares them). A
 # stylesheet that cannot be read fails this test with exit 1, rather than stopping it with a traceback.
@@ -2404,7 +2454,37 @@ def check_uppercase_selectors(failures: list[str]) -> int:
         ("a font shorthand and a font-variant-caps that show no small capitals", listed, resets,
             sheets + ['.added { font: 500 clamp(1rem, 2vw, 2rem)/1 "Public Sans", serif; font-variant-caps: normal }'],
             None),
+        # A pseudo-element's generated content shows in upper case where its rule says so; the label rule reads it
+        # only when no page source can give it text, so attr() of a source attribute, or other content, fails.
+        ("1 more pseudo-element rule", listed, resets,
+            sheets + ["@media print { table.added td[data-x]::after { content: attr(data-x); "
+                      "text-transform: uppercase } }"],
+            "names 'table.added td[data-x]::after', which UPPERCASE_SELECTORS lacks"),
+        ("a pseudo-element rule that shows a source attribute", listed + ["td[alt]::before"], resets,
+            sheets + ["td[alt]::before { content: attr(alt); text-transform: uppercase }"],
+            f"the source attribute 'alt' of 'td[alt]::before' in upper case, {unread}"),
+        ("a pseudo-element rule that shows a string", listed + [".lbl::before"], resets,
+            sheets + ['.lbl::before { content: "About this project"; text-transform: uppercase }'],
+            f"the content '\"About this project\"' of '.lbl::before' in upper case, {unread}"),
+        ("a pseudo-element rule whose content another rule sets", listed + ["td[id]::before"], resets,
+            sheets + ["td[id]::before { text-transform: uppercase }", "td[id]::before { content: attr(id) }"],
+            f"the source attribute 'id' of 'td[id]::before' in upper case, {unread}"),
+        ("a pseudo-element on an inner compound", listed + [".lbl::before b"], resets,
+            sheets + [".lbl::before b { text-transform: uppercase }"],
+            "'.lbl::before b' is not a selector that selector_matches() reads"),
     ]
+    # The 1.17.3 rule table.stack td[data-th]::before shows its generated content in upper case, not the td's own
+    # text: neither reader matches a td with it, and its specificity is that of CSS, 2 class-level parts and 3 names.
+    stack = "table.stack td[data-th]::before"
+    cell = [("table", ["stack"]), ("tbody", []), ("tr", []), ("td", [])]
+    for reader, read in (("the generator's selector_matches()", LOADED.selector_matches), ("matches()", matches)):
+        if read(stack, cell):
+            failures.append(f"uppercase selectors, {reader} matches {stack!r} on a td's own text")
+    for reader, read in (("the generator's specificity()", LOADED.specificity), ("specificity()", specificity)):
+        if read(stack) != (2, 3):
+            failures.append(f"uppercase selectors, {reader} gives {stack!r} {read(stack)}, not (2, 3)")
+    if "data-th" in {name.lower() for name in LOADED.SOURCE_ATTRIBUTES}:
+        failures.append("uppercase selectors, SOURCE_ATTRIBUTES admits data-th, which table.stack shows in upper case")
     for name, given, given_resets, texts, expected in cases:
         problems = uppercase_coverage(given, given_resets, texts)
         if expected is None and problems:
@@ -2415,7 +2495,7 @@ def check_uppercase_selectors(failures: list[str]) -> int:
                  if unicodedata.category(chr(code)) in LOADED.VALUE_CATEGORIES]
     if ignorable:
         failures.append(f"VALUE_CATEGORIES admits Default_Ignorable_Code_Points: {[f'U+{c:04X}' for c in ignorable]}")
-    return len(cases) + 1
+    return len(cases) + 6
 
 
 def check_about_spacing(failures: list[str]) -> int:

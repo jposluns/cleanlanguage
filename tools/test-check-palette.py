@@ -44,11 +44,18 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 WRAPPER = REPO_ROOT / "tools" / "check-palette.py"
 TOOL = ".baseline/check_palette.py"
 PIN = ".baseline/pin.toml"
-PALETTES = "site/assets/baseline/palettes.css"
-# From baseline 1.9.1 the pinned gate also reads the baseline.css beside the palettes it is given.
-BASELINE_CSS = "site/assets/baseline/baseline.css"
 SITE_JSON = "site-src/site.json"
+# The output root of the committed site.json's base, as the wrapper reads it: site for /, site/draft for /draft/.
+BASE = json.loads((REPO_ROOT / SITE_JSON).read_text(encoding="utf-8"))["base"]
+OUTPUT_ROOT = "site" if BASE == "/" else "site/" + BASE.strip("/")
+# The palettes of that output root, which the committed tree's gate reads.
+PALETTES = f"{OUTPUT_ROOT}/assets/baseline/palettes.css"
+# From baseline 1.9.1 the pinned gate also reads the baseline.css beside the palettes it is given.
+BASELINE_CSS = f"{OUTPUT_ROOT}/assets/baseline/baseline.css"
 FILES = [TOOL, PIN, PALETTES, BASELINE_CSS, SITE_JSON]
+# The palettes of the output root at base /, and the baseline.css beside them.
+LIVE_PALETTES = "site/assets/baseline/palettes.css"
+LIVE_BASELINE_CSS = "site/assets/baseline/baseline.css"
 # The palettes of the output root at base /draft/, and the baseline.css beside them.
 DRAFT_PALETTES = "site/draft/assets/baseline/palettes.css"
 DRAFT_BASELINE_CSS = "site/draft/assets/baseline/baseline.css"
@@ -136,14 +143,25 @@ def write_site_json(text: str):
     return lambda root: (root / SITE_JSON).write_text(text, encoding="utf-8")
 
 
-def copy_palettes_to_draft(root: Path) -> None:
-    (root / DRAFT_PALETTES).parent.mkdir(parents=True)
-    shutil.copyfile(root / PALETTES, root / DRAFT_PALETTES)
-    shutil.copyfile(root / BASELINE_CSS, root / DRAFT_BASELINE_CSS)
+def copy_palettes(palettes: str, baseline_css: str):
+    """Copy the committed output root's palettes and the baseline.css beside them to palettes and baseline_css,
+    unless they are those files already."""
+    def apply(root: Path) -> None:
+        if palettes == PALETTES:
+            return
+        (root / palettes).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / PALETTES, root / palettes)
+        shutil.copyfile(root / BASELINE_CSS, root / baseline_css)
+    return apply
+
+
+copy_palettes_to_draft = copy_palettes(DRAFT_PALETTES, DRAFT_BASELINE_CSS)
+copy_palettes_to_live = copy_palettes(LIVE_PALETTES, LIVE_BASELINE_CSS)
 
 
 def remove_site_palettes(root: Path) -> None:
-    (root / PALETTES).unlink()
+    """Remove the palettes of the output root at base /, which the committed tree holds only when its base is /."""
+    (root / LIVE_PALETTES).unlink(missing_ok=OUTPUT_ROOT != "site")
 
 
 def remove_baseline_css(root: Path) -> None:
@@ -192,13 +210,19 @@ CASES = [
     ("the pinned gate deleted", delete_tool, 3, f"{TOOL} could not be read: [Errno 2] "),
     ("the pinned gate as a link to a byte-identical copy", link_tool, 3, f"{TOOL} is not a regular file"),
     ("dark --text-muted set to the dark --bg", dark_text_muted_on_bg, 1, CONTRAST_FAILED),
-    ("a site-palette.css under site/assets/", plant_site_palette, 1,
-        "check-palette: site/assets/site-palette.css exists"),
+    (f"a site-palette.css under {OUTPUT_ROOT}/assets/", lambda root: plant_site_palette(root, f"{OUTPUT_ROOT}/assets"),
+        1, f"check-palette: {OUTPUT_ROOT}/assets/site-palette.css exists"),
+    ("base / with a site-palette.css under site/assets/", both(set_base("/"), copy_palettes_to_live, plant_site_palette),
+        1, "check-palette: site/assets/site-palette.css exists"),
     ("baseline.css missing beside the palettes", remove_baseline_css, 1, "/baseline.css: [Errno 2] "),
     ("baseline.css lacking a component token", drop_component_token, 1,
         "FAIL cleanlanguage / light: --th-rule is not set"),
     ("base / with a contrast failure only under site/draft/", both(
-        set_base("/"), copy_palettes_to_draft, lambda root: dark_text_muted_on_bg(root, DRAFT_PALETTES)), 0),
+        set_base("/"), copy_palettes_to_live, copy_palettes_to_draft,
+        lambda root: dark_text_muted_on_bg(root, DRAFT_PALETTES)), 0),
+    ("base / with a contrast failure under site/", both(
+        set_base("/"), copy_palettes_to_live, lambda root: dark_text_muted_on_bg(root, LIVE_PALETTES)), 1,
+        CONTRAST_FAILED),
     ("base /draft/ with a contrast failure only under site/draft/", both(
         set_base("/draft/"), copy_palettes_to_draft, lambda root: dark_text_muted_on_bg(root, DRAFT_PALETTES)), 1,
         CONTRAST_FAILED),
