@@ -14,7 +14,7 @@ re.escape(SUM_SUFFIX).
 
 CLI, each output line LF-ended:
   published X.Y.Z        the 7 published names
-  name KIND [X.Y.Z]      one name; KIND is stable-zip, stable-sum, skill-zip, skill-sum,
+  name KIND [X.Y.Z]      1 name; KIND is stable-zip, stable-sum, skill-zip, skill-sum,
                          plugin-zip, plugin-sum or sums (each with a version), or plugin-latest
                          or plugin-glob (no version)
   output-ere             the ERE of the packager's owned outputs, locale-safe

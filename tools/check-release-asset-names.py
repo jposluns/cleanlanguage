@@ -12,11 +12,11 @@ the folder this file lies in, the path it was run by, or the working
 directory. Every caller passes the root: tools/run_all_checks.sh and the
 Release asset name lint step of .github/workflows/release-dry-run.yml pass
 --root . from the repository root, and tools/test-release-asset-names.py
-passes the root of each fixture. Usage other than exactly --root and one
+passes the root of each fixture. Usage other than exactly --root and 1
 nonempty PATH is refused with exit 3 and the usage line. Before anything under
 PATH is read, PATH and its folders are checked in 2 stages. Each cause found
-is printed on stderr as one line, refuse: KIND: --root 'PATH' (PATH written as
-a Python string literal, so it stays one line) or refuse: KIND: FOLDER/,
+is printed on stderr as 1 line, refuse: KIND: --root 'PATH' (PATH written as
+a Python string literal, so it stays 1 line) or refuse: KIND: FOLDER/,
 sorted bytewise, with exit 3. The first stage checks PATH itself and stops at
 its first cause, which is then printed alone: git and the folder checks do
 not run on a PATH it refuses, and nothing under PATH is examined.
@@ -61,7 +61,7 @@ not of type str exactly (a subclass is refused) holding a character other
 than a dot, or holds a control character, U+2028 or U+2029 (the class the
 output escapes; it holds LF and every character at which a YAML reader may
 end a piece, so a name holding one of those could never match a shell or
-workflow line), is refused with exit 3 and one line.
+workflow line), is refused with exit 3 and 1 line.
 Any exception the module raises while it loads or while those 4 names are
 read, SystemExit and every other BaseException included, gives that refusal.
 While it loads, the module is registered as sys.modules["release_assets"],
@@ -92,16 +92,16 @@ it is parsed is refused the same way); and an exempt file that is missing or
 holds no sums-name match, or the file of an exempt value that is missing or
 whose value is not spared as stated below (stale-exemption), unless that file
 is already refused on another ground or lies in a scope folder refused as
-unreadable, so one cause gives one refusal line. The empty-scope refusal of
+unreadable, so 1 cause gives 1 refusal line. The empty-scope refusal of
 tools/ fires only when the tools/ read holds no regular file of its set, so
 never while this lint lies there.
 
 What it catches. A release asset name (the skill stem running to the zip
 suffix with no whitespace, quote or backtick between, the plugin stem, or the
-sums name, matched case-insensitively) written as one literal contiguous token
-on one line of a file it reads. Python files are read as values by an AST walk:
+sums name, matched case-insensitively) written as 1 literal contiguous token
+on 1 line of a file it reads. Python files are read as values by an AST walk:
 str constants, bytes constants decoded as latin-1, and f-strings and t-strings
-joined with one U+0000 per expression field; a field that is itself a plain
+joined with 1 U+0000 per expression field; a field that is itself a plain
 string constant, or a nested f-string or t-string, with no conversion and no
 format spec, is joined as its own joined text instead (PEP 701 and PEP 750
 nesting), so f"{'x'}-{v}.zip" and t"x-{f'{v}.zip'}" read as the literal they
@@ -113,19 +113,19 @@ reader may break a line there: each piece whose first non-blank character is
 not # is read the same way, under the number of its LF line, so a bare
 carriage return cannot hide a name behind a #-led start. Inside
 tools/copy-baseline.py and tools/check-baseline-pin.py the sums name is exempt
-(their .baseline protocol). In tools/build-site.py one value alone is exempt
+(their .baseline protocol). In tools/build-site.py 1 value alone is exempt
 from the sums branch. The table EXEMPT_VALUES pairs that file with the name
 VENDOR_MANIFEST_NAME; the lint reads it as a mapping from file to name, so a
-file has at most one exempt name, and a later pair for the same file would
+file has at most 1 exempt name, and a later pair for the same file would
 replace an earlier one. The value spared is the str constant assigned by the
 one module-level plain assignment to VENDOR_MANIFEST_NAME (an ast.Assign with
-one target, a plain name). That value names the manifest of the vendored
+1 target, a plain name). That value names the manifest of the vendored
 HTML5 parser under tools/vendor, a file distinct from the release sums asset
 that happens to share its name. It is spared only when it equals the sums
 name exactly, letter case included, and then only that constant is spared,
 so a sums name in any other value the walk reads, on the same line or
 anywhere else in the file, is a hit. When no such assignment exists, more than
-one does, or it assigns anything else, nothing is spared, a sums-name match
+1 does, or it assigns anything else, nothing is spared, a sums-name match
 there is a hit, and the exemption is stale. Only plain module-level
 assignments are counted: an annotated or nested assignment, or one with more
 targets, is not such an assignment, and neither it nor any other statement
@@ -155,8 +155,8 @@ What it does not catch (residuals, each stated here):
    trees follows a sweep of the copies those suites make; a tree built by
    other means may remain, and such a miss fails loudly, not silently.
 5. The 2 pinned digests of the values that drive deletion, the packager's
-   output ERE and the dry run's plugin glob, are a deliberate two-place
-   update; a one-sided edit fails.
+   output ERE and the dry run's plugin glob, are deliberately updated in 2
+   places; a one-sided edit fails.
 6. Races with a concurrent writer under the same user. In
    tools/release-package.sh, dist/ swapped for a symlink between its test and
    its cd -P sends the removal into the link's target, where only
@@ -175,23 +175,20 @@ What it does not catch (residuals, each stated here):
    assets; a wrong variable there passes every test and this lint.
 9. These pieces of this lint have no self-test, so a regression of one can
    pass every case: Python comments (not in the AST, so no undo of the walk
-   makes one hit); the raw-side match of a plain literal, which the sanitized
+   makes a hit); the raw-side match of a plain literal, which the sanitized
    side also finds (rows r1 to r3 and the repository reverts pin the raw side
    only where sanitizing loses the name); the construction of the pattern
    from the release_assets constants (a hand-written equivalent passes every
    case); latin-1 as the bytes codec; lineno rather than end_lineno for a
    multi-line constant; the order of the 4 sanitizing steps as such; the
    module and class docstring skips (only function docstrings are pinned);
-   the str-only restriction of the docstring skip; the str type check of
-   the exempt value (no source the parser reads gives a constant that
-   equals the sums name and is not a str); the quote and backtick
-   exclusions of the zip branch's class (only the whitespace exclusion is
-   pinned); one U+0000 per expression field as the join marker; U+0000 as
-   the sanitizer's replacement (the empty string only over-matches); the
-   brace-free interior of the ${ } span; the 60-second limit on git; the
-   device and inode comparison of git's answer with PATH (a textual
-   comparison passes every case, none of which reaches PATH through a
-   symlinked parent); running git by its real path rather than by the name
+   the quote and backtick exclusions of the zip branch's class (only the
+   whitespace exclusion is pinned); 1 U+0000 per expression field as the
+   join marker; U+0000 as the sanitizer's replacement (the empty string
+   only over-matches); the brace-free interior of the ${ } span; the
+   60-second limit on git; the device and inode comparison of git's answer
+   with PATH (a textual comparison passes every case, none of which reaches
+   PATH through a symlinked parent); running git by its real path rather than by the name
    found (the same file unless a race of residual 6 intervenes);
    RecursionError from a real source (the cases raise it from a stand-in
    parse, since whether a real source raises it depends on the stack size);
@@ -204,8 +201,17 @@ What it does not catch (residuals, each stated here):
    a prior sys.modules entry whose value is None (the cases hold a module
    entry and no entry). The PATH variable git itself receives is pinned only
    by a case that calls the search in the test's own process, since git
-   rev-parse runs no other program and so no process case can see it. The
-   unreadable refusals of
+   rev-parse runs no other program and so no process case can see it. Of
+   the checks of the exempt value and the join, 3 are pinned only by cases
+   that call the lint in the test's own process on a tree or table built
+   there: the exact str type of the exempt value (no parsed source gives a
+   constant of a str subclass), the str check of a literal part of an
+   f-string (every literal part of a parsed source is a str) and the
+   replacement of an earlier pair by a later one in EXEMPT_VALUES (the table
+   holds 1 pair). A process case pins the str type check of the exempt
+   value only under -bb, where comparing a bytes value with the sums name
+   raises; neither caller runs the lint so, and without -bb that comparison
+   is false either way. The unreadable refusals of
    PATH, a folder under it, a scope folder and a scoped file, including those
    of a PATH or scope folder that can be listed but not searched, are pinned
    only when the cases run under a uid other than 0.
@@ -253,11 +259,11 @@ homoglyphs. Upper-case and mixed-case names are caught (the branches are
 case-insensitive), including an upper-case .ZIP suffix; an upper-case .SHA256
 suffix alone is no more caught than a lower-case one. Over-matches are
 accepted: a trailing inline shell comment is read as code, a piece after a
-carriage return is read even where a shell reads the whole line as one
+carriage return is read even where a shell reads the whole line as 1
 comment, and the sanitized side can join pieces a span or quote held apart.
 
 Output: each hit as PATH:LINE on stdout, sorted bytewise by path as written,
-then by line, one line for each line however many matches it holds, and each
+then by line, 1 line for each line however many matches it holds, and each
 scope refusal as refuse: KIND: PATH on stderr, sorted bytewise as written;
 when both exist, both are printed. Exit 1 when any hit or scope refusal
 exists; otherwise exit 0 with ok: N files on stdout, N the count of files
@@ -270,7 +276,7 @@ line or forge another record for a reader that decodes the output as UTF-8,
 and an escape cannot be confused with a name that spells one. Every other
 output line, a refusal of the root, its folders or the module included, has
 each such character written the same way (its backslashes are not doubled),
-so it too stays one line. Every output line, on either stream, is written as
+so it too stays 1 line. Every output line, on either stream, is written as
 UTF-8 bytes, with each byte of a file name that is not UTF-8 written back as
 that byte, so no file name can stop the output. Such a byte is not escaped:
 a reader that decodes the output other than as UTF-8 (as latin-1, say, where
@@ -324,7 +330,7 @@ def described(error: BaseException) -> str:
 
 
 def emit(line: str, stream) -> None:
-    """Write line and an LF to stream as UTF-8 bytes, each line-breaking character in it escaped so it stays one
+    """Write line and an LF to stream as UTF-8 bytes, each line-breaking character in it escaped so it stays 1
     line. A file name byte that is not UTF-8, which the listing decoded to a lone surrogate, is written back as that
     byte, so no name raises UnicodeEncodeError; a stream with no byte buffer gets the same text."""
     data = str.encode(LINE_BREAKING.sub(_escape, line), "utf-8", "surrogateescape") + b"\n"
@@ -527,8 +533,8 @@ def build_branches(release_assets) -> dict[str, re.Pattern]:
 # Files that may match the sums branch only (their .baseline protocol).
 EXEMPT = ("tools/copy-baseline.py", "tools/check-baseline-pin.py")
 # Values that may match the sums branch only. Each pair is a file and a name, read as a mapping from file to name, so
-# a file has one exempt name at most: the str constant of the one module-level plain assignment to that name (an
-# ast.Assign with one target, a plain name), when it is the sums name exactly (the manifest of the vendored parser).
+# a file has 1 exempt name at most: the str constant of the one module-level plain assignment to that name (an
+# ast.Assign with 1 target, a plain name), when it is the sums name exactly (the manifest of the vendored parser).
 # No other statement that binds the name counts as that assignment or cancels it.
 EXEMPT_VALUES = (("tools/build-site.py", "VENDOR_MANIFEST_NAME"),)
 
@@ -566,7 +572,7 @@ JOINED = tuple(getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if ha
 
 
 def _flat(node: ast.AST) -> str:
-    """The joined text of an f-string or t-string node: literal parts as written, one U+0000 per expression field,
+    """The joined text of an f-string or t-string node: literal parts as written, 1 U+0000 per expression field,
     except that a field with no conversion and no format spec whose value is a str constant or itself an f-string
     or t-string (PEP 701 and PEP 750 nesting) is joined as that value's own text."""
     parts = []
@@ -587,8 +593,8 @@ def _flat(node: ast.AST) -> str:
 
 
 def exempt_value(tree: ast.AST, name: str, sums: str) -> ast.AST | None:
-    """The str constant node that the one module-level plain assignment to name (an ast.Assign with one target, a
-    plain name) assigns, when that constant is sums exactly; None when no such assignment, or more than one, exists,
+    """The str constant node that the one module-level plain assignment to name (an ast.Assign with 1 target, a
+    plain name) assigns, when that constant is sums exactly; None when no such assignment, or more than 1, exists,
     or when it assigns anything else. No other statement that binds name (an annotated or augmented assignment, a
     for target, an import, a del) is counted, so none counts as that assignment or cancels it."""
     assigned = [statement.value for statement in tree.body
@@ -656,7 +662,7 @@ def main(argv: list[str] | None = None) -> int:
     for label, folder, suffixes in SCOPES:
         # A folder that cannot be listed or searched, or an entry whose type cannot be read (is_symlink and is_file
         # fall back to lstat where the filesystem gives no d_type), is refused as unreadable, never taken as an empty
-        # scope. A folder that can be listed but not searched would otherwise give one refusal per file.
+        # scope. A folder that can be listed but not searched would otherwise give 1 refusal per file.
         try:
             with _scandir(root / folder) as listing:
                 entries = sorted(listing, key=lambda entry: entry.name)
@@ -723,7 +729,7 @@ def main(argv: list[str] | None = None) -> int:
                 if found:
                     hits.add((shown(rel), number))
     # An exempt file refused on another ground, or lying in a scope folder refused as unreadable, was never read, so
-    # its stale-exemption would be a second line for one cause. An exempt name holds no character shown escapes, so
+    # its stale-exemption would be a second line for 1 cause. An exempt name holds no character shown escapes, so
     # its refusal lines spell it as it is. The file of an exempt value is stale when its value was not spared.
     for rel in (*EXEMPT, *valued):
         unlisted = f"refuse: unreadable: {rel.rsplit('/', 1)[0]}/"

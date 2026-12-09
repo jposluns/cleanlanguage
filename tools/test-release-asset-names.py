@@ -15,7 +15,7 @@ rows named beside it, each fixture a git work tree whose root the lint is given 
 root cases pin each refusal of the root and its folders (exit 3), that git is never taken from
 inside the root (run from the root, as the callers run the lint) nor from a default list when the
 PATH variable is unset, that a file name that is not UTF-8 is printed back byte for byte, and that
-a name holding a line-breaking character is written escaped on one line. Part (c)
+a name holding a line-breaking character is written escaped on 1 line. Part (c)
 runs the lint on the repository, on 2 reverts, and on a sums name added to tools/build-site.py
 outside its exempt value. Part (d) pins the wiring of the 5 Python tools,
 the 2 scripts and release-skill.yml to the module, and the SHA256SUMS order guards of the 3
@@ -191,7 +191,7 @@ class CliTest(unittest.TestCase):
                 self.assert_usage(args)
 
 
-# Part (b): the lint self-tests, exactly the plan section 5 table plus row b17 (section 11, T6).
+# Part (b): the lint self-tests, the plan section 5 table plus row b17 (section 11, T6) and the rows named beside it.
 LINT_PATH = TOOLS / "check-release-asset-names.py"
 REPO = TOOLS.parent
 T0 = {
@@ -242,7 +242,7 @@ def hit_and_refuse(hits, refusals):
 
 
 def in_turn(*cases):
-    """Several trees one row checks in turn, each a pair of changes and expected result; the row fails when any
+    """Several trees 1 row checks in turn, each a pair of changes and expected result; the row fails when any
     does."""
     return ("TURN", cases)
 
@@ -277,6 +277,10 @@ ROWS = {
     "b9p": ({"tools/case.py": 'X = "CLEANLANGUAGE-PLUGIN"\n'}, hit("tools/case.py:1")),
     "b9s": ({"tools/case.py": 'X = "sha256sums"\n'}, hit("tools/case.py:1")),
     "b10a": ({"tools/case.py": 'async def f():\n    """cleanlanguage.zip"""\n'}, ok(6)),
+    # b10b: a bytes constant in the place of a docstring is no docstring, so it is read like any other value.
+    "b10b": ({"tools/case.py": 'def f():\n    b"cleanlanguage.zip"\n'}, hit("tools/case.py:2")),
+    # n5: a field whose value is a constant other than a str (an int, a bytes or None) stays 1 U+0000.
+    "n5": ({"tools/case.py": "X = f\"{1}{b'x'}{None}\"\n"}, ok(6)),
     # g1 to g5 pin the scope handling: a folder with a scoped name is no file of the set, so the empty-scope test
     # sees no regular file (g1); a symlinked scope folder is refused (g2); an unreadable file is refused, not a
     # traceback (g3, skipped as root); a coding declaration is honoured as the interpreter honours it, so a name the
@@ -310,7 +314,7 @@ ROWS = {
     "s11": ({"tools/case.sh": "echo cleanlanguage-`x.zip\n"}, hit("tools/case.sh:1")),
     "e1": ({}, ok(5)),
     # n1 and n2: nested PEP 701 and PEP 750 string forms are joined as the literal they spell
-    # (n2 skipped where the interpreter has no t-strings). n3: a field with a format spec stays one U+0000.
+    # (n2 skipped where the interpreter has no t-strings). n3: a field with a format spec stays 1 U+0000.
     # l1: the lint is in its own scope, so a name added to a string of the lint is a hit. g6: a scope folder that
     # cannot be listed is refused as unreadable, never taken as empty (skipped as root).
     "n1": ({"tools/case.py": "X = f\"{'cleanlanguage'}-{v}.zip\"\n"}, hit("tools/case.py:1")),
@@ -359,14 +363,14 @@ ROWS = {
     # w1: a subfolder of .github/workflows/ is not read; w2: nor is a file there with another suffix.
     "w1": ({".github/workflows/sub/case.yml": "run: rm -f dist/SHA256SUMS\n"}, ok(5)),
     "w2": ({".github/workflows/notes.txt": "run: rm -f dist/SHA256SUMS\n"}, ok(5)),
-    # n4: a field with a conversion stays one U+0000, even when its value is a str constant.
+    # n4: a field with a conversion stays 1 U+0000, even when its value is a str constant.
     "n4": ({"tools/case.py": "X = f\"{'cleanlanguage'!s}-{v}.zip\"\n"}, ok(6)),
     # c4 and c5: U+0085 and U+2029 end a piece as a carriage return and U+2028 do.
     "c4": ({".github/workflows/case.yml": "# note\x85run: rm -f dist/SHA256SUMS\n"},
            hit(".github/workflows/case.yml:1")),
     "c5": ({".github/workflows/case.yml": "# note run: rm -f dist/SHA256SUMS\n"},
            hit(".github/workflows/case.yml:1")),
-    # e6: an exempt file refused on another ground gives that one refusal, no stale-exemption beside it.
+    # e6: an exempt file refused on another ground gives that refusal alone, with no stale-exemption beside it.
     "e6": ({"tools/copy-baseline.py": "def (:\n"}, refuse("refuse: unparsable: tools/copy-baseline.py")),
     # f7 and f8: a source nested past the parser's stack raises MemoryError, not SyntaxError, and is refused as
     # unparsable, never a traceback. UnparsableTest pins RecursionError, which depends on the stack size.
@@ -415,15 +419,26 @@ ROWS = {
     "v12": ({"tools/build-site.py": 'VENDOR_MANIFEST_NAME = "SHA256SUMS"\nVENDOR_MANIFEST_NAME += ""\n'}, ok(5)),
     "v13": ({"tools/build-site.py": "VENDOR_MANIFEST_NAME = SUMS\n"},
             refuse("refuse: stale-exemption: tools/build-site.py")),
+    # v14 to v17 pin checks that v1 to v13 do not reach. v14: a target that is no plain name (an
+    # attribute, a subscript or a tuple) is passed over, never read for a name. v15: the value is spared only in the
+    # file the table names, so the same assignment in another file is a hit. v16: the file of an exempt value refused
+    # on another ground gives that refusal alone, with no stale-exemption beside it. v17: a shell or workflow line,
+    # whose values have no node, is never spared, so a sums name there is a hit beside the spared value.
+    "v14": ({"tools/build-site.py": 'VENDOR_MANIFEST_NAME = "SHA256SUMS"\nX.y = 1\nX[0] = 1\nA, B = 1, 2\n'}, ok(5)),
+    "v15": ({"tools/case.py": 'VENDOR_MANIFEST_NAME = "SHA256SUMS"\n'}, hit("tools/case.py:1")),
+    "v16": ({"tools/build-site.py": "def (:\n"}, refuse("refuse: unparsable: tools/build-site.py")),
+    "v17": ({"tools/case.sh": "rm SHA256SUMS\n", ".github/workflows/case.yml": "run: rm SHA256SUMS\n"},
+            hit(".github/workflows/case.yml:1", "tools/case.sh:1")),
 }
 
 
-def run_lint(root, lint: Path = LINT_PATH, cwd=None, env=None, args=None) -> subprocess.CompletedProcess:
+def run_lint(root, lint: Path = LINT_PATH, cwd=None, env=None, args=None, flags=()) -> subprocess.CompletedProcess:
     """Run lint (the repository's own by default) with --root root, from cwd or else a working directory outside
-    root: the lint reads the root it is given, never the folder it lies in or the working directory."""
+    root: the lint reads the root it is given, never the folder it lies in or the working directory. flags are
+    interpreter options given before -I."""
     argv = ["--root", str(root)] if args is None else args
     with tempfile.TemporaryDirectory() as elsewhere:
-        return subprocess.run([sys.executable, "-I", str(lint), *argv], cwd=cwd or elsewhere, env=env,
+        return subprocess.run([sys.executable, *flags, "-I", str(lint), *argv], cwd=cwd or elsewhere, env=env,
                               capture_output=True, check=False)
 
 
@@ -804,7 +819,7 @@ class PublishedSumsCheckTest(unittest.TestCase):
             self.assertEqual((result.returncode, result.stdout), (0, b"reached\n"), result.stderr)
 
 
-# The root comes from --root alone, and each refusal of the root and its folders is exit 3 with one line each,
+# The root comes from --root alone, and each refusal of the root and its folders is exit 3 with 1 line each,
 # every cause gathered before exit.
 USAGE_LINE = b"check-release-asset-names: usage: check-release-asset-names.py --root PATH\n"
 
@@ -813,7 +828,7 @@ def root_line(kind: str, argument: str) -> bytes:
     return f"refuse: {kind}: --root {argument!r}\n".encode()
 
 
-# Appended to the module: its class raises on any second read of one of the 4 names the lint reads.
+# Appended to the module: its class raises on a second read of any of the 4 names the lint reads.
 READ_ONCE_MODULE = """
 import types as _types
 
@@ -1090,7 +1105,7 @@ class RootTest(unittest.TestCase):
             ('SUMS_NAME = "SHA256\\x85SUMS"\n', "defines SUMS_NAME holding a control character, U+2028 or U+2029"),
             ('SKILL_STEM = "clean\\u2028language"\n',
              "defines SKILL_STEM holding a control character, U+2028 or U+2029"),
-            # An exception whose repr holds a line break stays one line: the break is escaped, never written.
+            # An exception whose repr holds a line break stays 1 line: the break is escaped, never written.
             ("class Failure(Exception):\n    def __repr__(self):\n        return 'Failure\\nrefuse: forged'\n"
              "raise Failure()\n",
              "could not be loaded: Failure\\x0arefuse: forged"),
@@ -1177,8 +1192,8 @@ class RootTest(unittest.TestCase):
                 self.assertEqual((code, out.buffer.getvalue(), err.buffer.getvalue()), expected)
 
     def test_file_name_with_a_line_break_is_escaped(self):
-        # A scoped name holding a character a reader may take as a line break is written escaped, so one cause stays
-        # one line and no name forges a record; a backslash is doubled, so a name that spells an escape stays
+        # A scoped name holding a character a reader may take as a line break is written escaped, so 1 cause stays
+        # 1 line and no name forges a record; a backslash is doubled, so a name that spells an escape stays
         # distinct. Both streams are pinned whole, sorted bytewise as written. Each refused name holds a backslash
         # before its break, so a refusal line that skips the name escape (the line escape of emit alone leaves the
         # backslash single) fails here.
@@ -1303,7 +1318,7 @@ class UntypedEntryTest(unittest.TestCase):
                          (1, "", "refuse: unreadable: .github/workflows/ok.yml\n"))
 
     def test_unlisted_tools_gives_no_stale_exemption(self):
-        # A tools/ that cannot be listed is one refusal; the exempt files in it were never read, so no stale-exemption
+        # A tools/ that cannot be listed is 1 refusal; the exempt files in it were never read, so no stale-exemption
         # line is added. This runs under any uid, unlike the mode case of RootTest.
         def scandir_for(real_scandir):
             def scandir(path):
@@ -1312,6 +1327,66 @@ class UntypedEntryTest(unittest.TestCase):
                 return real_scandir(path)
             return scandir
         self.assertEqual(run_in_process({}, scandir_for), (1, "", "refuse: unreadable: tools/\n"))
+
+
+class ExemptValueTest(unittest.TestCase):
+    """Checks of the exempt value and of the f-string join that no row reaches as the callers run the lint: the str
+    type check of the exempt value, run under -bb and on a tree whose constant is of a str subclass; the str check
+    of a literal part of an f-string, which every literal part of a parsed source passes; and the replacement of an
+    earlier pair of EXEMPT_VALUES by a later one, which the table of 1 pair cannot show."""
+
+    def test_bytes_value_is_never_compared_with_the_sums_name(self):
+        # Row v8 run under -bb, where comparing bytes with str raises: the str type check comes first, so the bytes
+        # value is passed over with the result of v8 and never compared, which would end in a traceback naming
+        # BytesWarning.
+        changes, expected = ROWS["v8"]
+        with tempfile.TemporaryDirectory() as temp:
+            build_fixture(Path(temp), changes)
+            result = run_lint(temp, flags=("-bb",))
+        hits, refusals = expected[1]
+        self.assertEqual((result.returncode, result.stdout, result.stderr),
+                         (1, "".join(f"{line}\n" for line in hits).encode(),
+                          "".join(f"{line}\n" for line in refusals).encode()))
+
+    def test_value_of_a_str_subclass_is_not_spared(self):
+        # The type check is exact: a constant of a str subclass that equals the sums name is not spared. No source
+        # gives such a constant, so the tree is parsed and its constant replaced here.
+        lint = load_lint()
+
+        class Text(str):
+            pass
+
+        for value, spared in (("SHA256SUMS", True), (Text("SHA256SUMS"), False)):
+            with self.subTest(value_type=type(value).__name__):
+                tree = ast.parse('VENDOR_MANIFEST_NAME = "x"\n')
+                tree.body[0].value.value = value
+                self.assertIs(lint.exempt_value(tree, "VENDOR_MANIFEST_NAME", "SHA256SUMS"),
+                              tree.body[0].value if spared else None)
+
+    def test_literal_part_that_is_no_str_is_a_field_marker(self):
+        # A literal part of a parsed f-string is always a str constant, so the str check of a part is pinned on a
+        # node built here: a part holding any other constant is joined as 1 U+0000, never as its value.
+        lint = load_lint()
+        for other in (5, b"x", None):
+            with self.subTest(other=other):
+                node = ast.JoinedStr(values=[ast.Constant("cleanlanguage-"), ast.Constant(other), ast.Constant(".zip")])
+                self.assertEqual(lint._flat(node), "cleanlanguage-\0.zip")
+
+    def test_later_pair_for_a_file_replaces_an_earlier_one(self):
+        # EXEMPT_VALUES is read as a mapping, so of 2 pairs for 1 file the later names the exempt name: with
+        # VENDOR_MANIFEST_NAME later the value is spared, and with it earlier nothing is and the exemption is stale.
+        spared = (("tools/build-site.py", "OTHER_NAME"), ("tools/build-site.py", "VENDOR_MANIFEST_NAME"))
+        for pairs, expected in (
+                (spared, (0, "ok: 5 files\n", "")),
+                (spared[::-1], (1, "tools/build-site.py:1\n", "refuse: stale-exemption: tools/build-site.py\n"))):
+            with self.subTest(later=pairs[-1][1]):
+                lint = load_lint()
+                lint.EXEMPT_VALUES = pairs
+                out, err = io.StringIO(), io.StringIO()
+                with tempfile.TemporaryDirectory() as temp:
+                    build_fixture(Path(temp), {})
+                    code = call_main(lint, temp, out, err)
+                self.assertEqual((code, out.getvalue(), err.getvalue()), expected)
 
 
 class UnparsableTest(unittest.TestCase):
@@ -1512,7 +1587,7 @@ class StemProofTest(unittest.TestCase):
 
 # set-release-links.py checks the SHA256SUMS order again at the version it writes. The sums_names below reverses the
 # order only from major version 1000, outside the load-time sample, so the tool loads, and the write of 5000.0.0
-# must be refused by that check, in --check mode, with exit 2 and one line; at 1.0.0 the check passes.
+# must be refused by that check, in --check mode, with exit 2 and 1 line; at 1.0.0 the check passes.
 WRITER_REVERSAL = ("_sums = sums_names\n"
                    "def sums_names(v):\n"
                    "    names = _sums(v)\n"
@@ -1550,7 +1625,7 @@ class ReleaseWriterOrderTest(unittest.TestCase):
 
 
 # set-release-links.py refuses a version the strict builders refuse, with exit 2 and
-# one line, before any builder runs (it used to end in a ValueError traceback).
+# 1 line, before any builder runs (it used to end in a ValueError traceback).
 class ReleaseWriterVersionTest(unittest.TestCase):
     def test_loose_version_is_refused(self):
         for version in ("1.2", "1.2.3.4", "1..2", "01.2.3x"):
