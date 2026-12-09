@@ -1337,8 +1337,9 @@ class ExemptValueTest(unittest.TestCase):
     """Checks of the exempt value and of the f-string join that no row reaches as the callers run the lint: the str
     type check of the exempt value, run under -bb and on a tree whose constant is of a str subclass; the str check
     of a literal part of an f-string, which every literal part of a parsed source passes; and the reading of
-    EXEMPT_VALUES as a mapping from each file to its own name, in which a later pair for a file replaces an earlier
-    one, rather than a file or a name fixed in the lint, which the table of 1 pair cannot show."""
+    EXEMPT_VALUES, on tables of 2 pairs, as a mapping from each file to its own name, in which a later pair for a
+    file replaces an earlier one, rather than a file or a name fixed in the lint, which the table of 1 pair cannot
+    show."""
 
     def test_bytes_value_is_never_compared_with_the_sums_name(self):
         # Row v8 run under -bb, where comparing bytes with str raises: the str type check comes first, so the bytes
@@ -1399,26 +1400,36 @@ class ExemptValueTest(unittest.TestCase):
                 self.assertEqual(self.run_with_table(pairs, {}), expected)
 
     def test_each_file_of_the_table_has_its_own_name(self):
-        # EXEMPT_VALUES is read as a mapping from file to name, so with 2 files each file's value is spared under its
-        # own name, and the stale test covers every file of the table. A lint that fixes the file of the exempt value,
-        # keeps 1 pair alone, or gives every file the name of 1 pair fails the first tree; a lint whose stale test
-        # covers a fixed file, or 1 file of the table alone, fails the second, in which both files are stale. A lint
-        # that spares a file of the table under any name of the table, or counts it fresh under one, fails the third,
-        # in which tools/case.py holds the name of the other pair.
+        # A table of 2 pairs, for 2 files, run as given and reversed. Each file holds 1 of 3 things: the sums name
+        # bound to its own name (own), the sums name bound to the name of the other pair (other), or another value
+        # bound to its own name (neither). The trees cover all 9 combinations for the 2 files under each order, 18
+        # trees in all. Traced through the lint, a file that holds own is spared and fresh, so it gives no hit and no
+        # refusal; one that holds other gives a hit on line 1 and a stale exemption; and one that holds neither gives
+        # a stale exemption alone. So on this table, in either order, each file is spared, and counted fresh, under its
+        # own name and not under the name of the other pair, whichever of the 3 the other file holds.
         pairs = (("tools/build-site.py", "VENDOR_MANIFEST_NAME"), ("tools/case.py", "OTHER_NAME"))
-        for value, expected in (
-                ("SHA256SUMS", (0, "ok: 6 files\n", "")),
-                ("other", (1, "", "refuse: stale-exemption: tools/build-site.py\n"
-                                  "refuse: stale-exemption: tools/case.py\n"))):
-            with self.subTest(value=value):
-                changes = {"tools/build-site.py": f'VENDOR_MANIFEST_NAME = "{value}"\n',
-                           "tools/case.py": f'OTHER_NAME = "{value}"\n'}
-                self.assertEqual(self.run_with_table(pairs, changes), expected)
-        with self.subTest(value="the name of the other pair"):
-            changes = {"tools/build-site.py": 'VENDOR_MANIFEST_NAME = "SHA256SUMS"\n',
-                       "tools/case.py": 'VENDOR_MANIFEST_NAME = "SHA256SUMS"\n'}
-            self.assertEqual(self.run_with_table(pairs, changes),
-                             (1, "tools/case.py:1\n", "refuse: stale-exemption: tools/case.py\n"))
+        holds = {"own": '{own} = "SHA256SUMS"\n', "other": '{other} = "SHA256SUMS"\n', "neither": '{own} = "other"\n'}
+        site_hit, case_hit = "tools/build-site.py:1\n", "tools/case.py:1\n"
+        site_stale = "refuse: stale-exemption: tools/build-site.py\n"
+        case_stale = "refuse: stale-exemption: tools/case.py\n"
+        expected = {
+            ("own", "own"): (0, "ok: 6 files\n", ""),
+            ("own", "other"): (1, case_hit, case_stale),
+            ("own", "neither"): (1, "", case_stale),
+            ("other", "own"): (1, site_hit, site_stale),
+            ("other", "other"): (1, site_hit + case_hit, site_stale + case_stale),
+            ("other", "neither"): (1, site_hit, site_stale + case_stale),
+            ("neither", "own"): (1, "", site_stale),
+            ("neither", "other"): (1, case_hit, site_stale + case_stale),
+            ("neither", "neither"): (1, "", site_stale + case_stale),
+        }
+        self.assertEqual(set(expected), {(site, case) for site in holds for case in holds})
+        for order, table in (("as given", pairs), ("reversed", pairs[::-1])):
+            for (site, case), result in expected.items():
+                with self.subTest(order=order, build_site=site, case=case):
+                    changes = {rel: holds[held].format(own=own, other=other)
+                               for (rel, own), (_, other), held in zip(pairs, pairs[::-1], (site, case))}
+                    self.assertEqual(self.run_with_table(table, changes), result)
 
 
 class UnparsableTest(unittest.TestCase):

@@ -206,22 +206,23 @@ What it does not catch (residuals, each stated here):
    process on a tree or table built there: the exact str type of the exempt
    value (no parsed source gives a constant of a str subclass), the str check
    of a literal part of an f-string (every literal part of a parsed source is
-   a str), and the reading of EXEMPT_VALUES as a mapping from each file to its
-   own name, in which a later pair for a file replaces an earlier one (the
-   table holds 1 pair, so a lint that fixes the file or the name of that pair,
-   or keeps 1 pair alone, passes every process case). Without the str type
-   check of the exempt value, a process run of the lint on a bytes value
-   compares it with the sums name: under -b that writes a BytesWarning to
-   stderr, under -bb it raises, and with neither flag the comparison is false
-   and the output is unchanged. So a process case can pin the check only under
-   -b or -bb, and under -b by any check of stderr that sees the BytesWarning
-   line (the exit status and stdout are unchanged there); the process case
-   runs under -bb, and neither caller runs the lint with either flag. The
-   unreadable refusals of PATH, a folder under it, a scope folder and a scoped
-   file, including those of a PATH or scope folder that can be listed but not
-   searched, are pinned only when the cases run under a uid other than 0,
-   except the refusal of a scope folder that cannot be listed, which a case
-   that replaces the listing in the test's own process pins under any uid.
+   a str), and the reading of EXEMPT_VALUES, on tables of 2 pairs, as a mapping
+   from each file to its own name, in which a later pair for a file replaces an
+   earlier one (the table holds 1 pair, so a lint that fixes the file or the
+   name of that pair, or keeps 1 pair alone, passes every process case).
+   Without the str type check of the exempt value, a process run of the lint on
+   a bytes value compares it with the sums name: under -b that writes a
+   BytesWarning to stderr, under -bb it raises, and with neither flag the
+   comparison is false and the output is unchanged. So a process case can pin
+   the check only under -b or -bb, and under -b by any check of stderr that
+   sees the BytesWarning line (the exit status and stdout are unchanged there);
+   the process case runs under -bb, and neither caller runs the lint with
+   either flag. The unreadable refusals of PATH, a folder under it, a scope
+   folder and a scoped file, including those of a PATH or scope folder that can
+   be listed but not searched, are pinned only when the cases run under a uid
+   other than 0, except the refusal of a scope folder that cannot be listed,
+   which a case that replaces the listing in the test's own process pins under
+   any uid.
 10. No process-level case pins a whole output stream of the packager or the
     dry run: they print progress to stdout, and in a module-missing case the
     interpreter writes its own diagnostic line, naming the fixture path, to
