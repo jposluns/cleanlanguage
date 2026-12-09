@@ -983,10 +983,10 @@ REFUSALS = [
         root, "cleanlanguage/skills/cleanlanguage/references/qa-checklist.md", "## Tone\n\n", "## Tone\n\nA paragraph.\n\n")),
     ("a list rail with fewer than 2 sections", lambda root: edit(
         root, "site-src/site.json", '"source": "404.html", ', '"source": "404.html", "rail": "list", ')),
-    ("a family page linking #get in-page, left on /install/", lambda root: edit(
-        root, "site-src/pages/install-claude.html", 'href="{{base}}install/#get"', 'href="#get"')),
-    ("a family page linking an anchor /install/ lacks", lambda root: edit(
-        root, "site-src/pages/install-gemini.html", 'href="{{base}}install/#test"', 'href="{{base}}install/#gemini-test"')),
+    ("a page linking #claude in-page, left on /install/", lambda root: edit(
+        root, "site-src/pages/disclosure.html", 'href="{{base}}install/#claude"', 'href="#claude"')),
+    ("a page linking an anchor /install/ lacks", lambda root: edit(
+        root, "site-src/pages/disclosure.html", 'href="{{base}}install/#gemini"', 'href="{{base}}install/#gemini-test"')),
 ]
 
 
@@ -2926,17 +2926,12 @@ def check_clean_build(failures: list[str]) -> int:
     return 1
 
 
-FAMILY_TITLES = {
-    "claude": "Install in Claude",
-    "chatgpt": "Install in ChatGPT",
-    "gemini": "Install in Gemini",
-    "copilot": "Install in Copilot",
-    "other-ai": "Install in other AI systems",
-}
+FAMILY_IDS = ("claude", "chatgpt", "gemini", "copilot", "other-ai")
 
 
 def check_family_pages(failures: list[str]) -> int:
-    """The 5 family install pages build with publish metadata, and the home page counts them."""
+    """The 5 AI families are folded into /install/: it holds each family's deep-link id once, with the #get and
+    #test targets, no family page of its own is generated, and the home page counts the 5 families."""
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
         out = Path(scratch) / "out"
@@ -2944,28 +2939,32 @@ def check_family_pages(failures: list[str]) -> int:
         if result.returncode != 0:
             failures.append(f"family pages: exit {result.returncode}: {result.stderr.strip()}")
             return 1
-        for family, title in FAMILY_TITLES.items():
-            path = out / "install" / family / "index.html"
-            if not path.is_file():
-                failures.append(f"family pages: install/{family}/index.html was not generated")
-                continue
-            text = path.read_text(encoding="utf-8")
-            for needed in (f"<title>{title} | CleanLanguage.ai</title>", f'<link rel="canonical" href="https://cleanlanguage.ai/install/{family}/">',
-                           '<meta property="article:published_time" content="', 'href="/install/#get"', 'href="/install/#test"'):
-                if needed not in text:
-                    failures.append(f"family pages: install/{family}/index.html lacks {needed!r}")
+        install = out / "install" / "index.html"
+        if not install.is_file():
+            failures.append("family pages: install/index.html was not generated")
+        else:
+            text = install.read_text(encoding="utf-8")
+            for family in FAMILY_IDS + ("get", "test"):
+                if len(re.findall(rf'\bid="{re.escape(family)}"', text)) != 1:
+                    failures.append(f'family pages: install/index.html does not hold id="{family}" exactly once')
+            if '<meta property="article:published_time" content="' not in text:
+                failures.append("family pages: install/index.html lacks its published time")
+        for family in FAMILY_IDS:
+            if (out / "install" / family).exists():
+                failures.append(f"family pages: install/{family}/ was generated, but its steps are folded into /install/")
         home = (out / "index.html").read_text(encoding="utf-8")
         if '<span class="n">5 assistants</span>' not in home:
             failures.append("family pages: the home page does not count 5 assistants")
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
-        path = root / "site-src" / "site.json"
-        data = json.loads(path.read_text(encoding="utf-8"))
-        data["pages"] = [page for page in data["pages"] if not page["path"].startswith("install/") or page["path"] == "install/"]
-        path.write_text(json.dumps(data), encoding="utf-8")
+        path = root / "site-src" / "pages" / "install.html"
+        text = path.read_text(encoding="utf-8")
+        for family in FAMILY_IDS:
+            text = text.replace(f'id="{family}"', f'id="{family}-gone"')
+        path.write_text(text, encoding="utf-8")
         result = run(root, "--out", str(Path(scratch) / "out"))
-        if result.returncode != 1 or "no family install pages" not in result.stderr:
-            failures.append(f"family pages: no family pages gave exit {result.returncode}, expected 1 with the count refusal: {result.stderr.strip()[:200]}")
+        if result.returncode != 1 or "holds no family id" not in result.stderr:
+            failures.append(f"family pages: an install page with no family id gave exit {result.returncode}, expected 1 with the count refusal: {result.stderr.strip()[:200]}")
     return 2
 
 
