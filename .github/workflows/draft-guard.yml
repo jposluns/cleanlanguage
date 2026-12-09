@@ -6,23 +6,23 @@ name: Draft guard
 # block of site/_headers carries an X-Robots-Tag line. A pull request into main
 # fails while any of these survives, or while a committed page outside the
 # per-page noindex list carries a robots meta. The generator's main guard mode
-# runs the check; see its main_guard_problems() for scope.
+# runs the check; see main_guard_problems() in tools/build-site.py for scope.
 #
 # A direct push to main lands before any run of this check can refuse it, as the
 # push trigger below asks for a run only after the push, so branch protection on
 # main must require this check (the job named Draft guard). The triggers ask
-# GitHub for a run of this job on the pull_request activities opened, edited
+# GitHub for a run of this job on the pull_request activity types opened, edited
 # (which covers a retarget onto main), reopened and synchronize of a pull
 # request into main, and on each push to main. The push trigger is the same as
 # that of each other check tools/ci-status.sh insists on (Plugin manifests,
 # Skill discovery, Agent Plugins manifest and CI status tests), so a run of all
 # 5 is asked for on each push to main and a reading of main's head can turn
-# green. Their pull_request trigger is not the same: it carries no filter, so it
-# asks for a run on the default activities opened, synchronize and reopened of
-# a pull request into any branch, and not on edited. The triggers of this job
-# do not guarantee a run: for example, GitHub starts no run for a head commit
-# whose message carries a skip marker, and no new run for a pull request whose
-# merge with main has conflicts.
+# green. The pull_request trigger of each of the 4 other checks is not the same:
+# it carries no filter, so it asks for a run on the default activity types
+# opened, synchronize and reopened of a pull request into any branch, and not on
+# edited. The triggers of this job do not guarantee a run: for example, GitHub
+# starts no run for a head commit whose message carries a skip marker, and no
+# new run for a pull request whose merge with main has conflicts.
 #
 # tools/test-ci-status.sh checks the shape of this workflow, as its wf_shape comment states.
 
