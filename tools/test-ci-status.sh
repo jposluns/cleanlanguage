@@ -2174,7 +2174,7 @@ if "env" in tree:
                 found.append("env-value-" + key)
 on = tree.get("on")
 # Draft guard alone may filter its pull_request trigger, and only to exactly the
-# default activities and edited (a retarget onto main) on pull requests into main.
+# default activity types and edited (a retarget onto main) on pull requests into main.
 # Those types include every activity that runs a bare pull_request trigger, so each
 # head pushed to a pull request into main asks GitHub for the check, though a skip
 # marker or a merge conflict can still stop the run; a pull request
