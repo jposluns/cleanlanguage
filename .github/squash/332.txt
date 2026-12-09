@@ -84,9 +84,8 @@ and 1 of UntypedEntryTest pin that a tools/ that cannot be listed
 gives no stale-exemption line. Rows b10b and n5 pin the str checks of
 the docstring skip and of an f-string field. The 5 cases of
 ExemptValueTest pin the str type check of the exempt value, the str
-check of an f-string part, and the reading of EXEMPT_VALUES, on tables
-of 2 pairs, as a mapping from each file to its own name, in which a
-later pair for a file replaces an earlier one. Of those 5, 4 call the
+check of an f-string part, and the reading of EXEMPT_VALUES on the 2
+tables of 2 pairs that the cases build. Of those 5, 4 call the
 lint's code in the test's own process on a tree or table built there,
 since neither a parsed source nor the table of 1 pair reaches the check:
 a constant of a str subclass, a literal part of an f-string that is no
@@ -94,12 +93,19 @@ str, 2 pairs of EXEMPT_VALUES for 1 file, and a table of 2 files.
 Between them, the last 2 cases also fail when the lint fixes the exempt
 file or name in place of reading it from the table, keeps 1 pair alone,
 or tests a fixed file, or 1 file of the table, for a stale exemption.
-The case of the table of 2 files runs it as given and reversed, on the 9
-trees in which each file binds the sums name to its own name or to the
-name of the other pair, or binds its own name to another value, in every
-combination. So on that table, in either order, each file is spared, and
-counted fresh, under its own name and not under the name of the other
-pair, whichever of those 3 the other file holds. The 5th runs row v8
+Both tables hold tools/build-site.py and 2 distinct names, and each
+runs as given and reversed. In the table of 2 pairs for 1 file, the
+later pair gives the exempt name. The case of the table of 2 files runs
+on 9 trees, in which each file binds its own name or the name of the
+other pair to the sums name, or binds its own name to another value, in
+every combination. So on that table, in either order, each file is
+spared, and counted fresh, under its own name and not under the name of
+the other pair, whichever of those 3 the other file holds. A reading
+that differs only on tables other than these 2 and the real one, or on
+other trees for these 2, is not pinned. Examples are a table in which 2
+files share 1 name, a table without tools/build-site.py, and a file
+that binds both names of its table. The real table holds 1 pair, so it
+cannot show such a reading. The 5th runs row v8
 under -bb, where comparing the bytes value with the sums name would
 raise. Case v2 checks 2 trees, since the lint prints a line once however
 many matches it holds, so it fails both when the exemption is removed

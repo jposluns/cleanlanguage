@@ -206,10 +206,19 @@ What it does not catch (residuals, each stated here):
    process on a tree or table built there: the exact str type of the exempt
    value (no parsed source gives a constant of a str subclass), the str check
    of a literal part of an f-string (every literal part of a parsed source is
-   a str), and the reading of EXEMPT_VALUES, on tables of 2 pairs, as a mapping
-   from each file to its own name, in which a later pair for a file replaces an
-   earlier one (the table holds 1 pair, so a lint that fixes the file or the
-   name of that pair, or keeps 1 pair alone, passes every process case).
+   a str), and the reading of EXEMPT_VALUES on the 2 tables of 2 pairs that the
+   cases build (the table holds 1 pair, so a lint that fixes the file or the
+   name of that pair, or keeps 1 pair alone, passes every process case). Both
+   tables hold tools/build-site.py and 2 distinct names, and the cases run each
+   as given and reversed. When both pairs are for tools/build-site.py, the
+   later pair gives the exempt name. In the table of 2 files, on 9 trees, each
+   file binds its own name or the name of the other pair to the sums name, or
+   binds its own name to another value. There each file is spared, and
+   counted fresh, under its own name and not under the name of the other pair.
+   A reading that differs only on tables other than these 2 and the real one,
+   or on other trees for these 2, is not pinned. Examples are a table in which
+   2 files share 1 name, a table without tools/build-site.py, and a file that
+   binds both names of its table.
    Without the str type check of the exempt value, a process run of the lint on
    a bytes value compares it with the sums name: under -b that writes a
    BytesWarning to stderr, under -bb it raises, and with neither flag the

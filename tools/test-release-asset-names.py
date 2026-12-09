@@ -1337,9 +1337,14 @@ class ExemptValueTest(unittest.TestCase):
     """Checks of the exempt value and of the f-string join that no row reaches as the callers run the lint: the str
     type check of the exempt value, run under -bb and on a tree whose constant is of a str subclass; the str check
     of a literal part of an f-string, which every literal part of a parsed source passes; and the reading of
-    EXEMPT_VALUES, on tables of 2 pairs, as a mapping from each file to its own name, in which a later pair for a
-    file replaces an earlier one, rather than a file or a name fixed in the lint, which the table of 1 pair cannot
-    show."""
+    EXEMPT_VALUES on the 2 tables of 2 pairs built here, rather than a file or a name fixed in the lint, which the
+    table of 1 pair cannot show. Both tables hold tools/build-site.py and 2 distinct names, and each runs as given
+    and reversed. When both pairs are for tools/build-site.py, the later pair gives the exempt name. In the table of
+    2 files, on 9 trees, each file binds its own name or the name of the other pair to the sums name, or binds its
+    own name to another value. There each file is spared, and counted fresh, under its own name and not
+    under the name of the other pair. A reading that differs only on tables other than these 2 and the real one, or
+    on other trees for these 2, is not pinned. Examples are a table in which 2 files share 1 name, a table without
+    tools/build-site.py, and a file that binds both names of its table."""
 
     def test_bytes_value_is_never_compared_with_the_sums_name(self):
         # Row v8 run under -bb, where comparing bytes with str raises: the str type check comes first, so the bytes
@@ -1400,13 +1405,13 @@ class ExemptValueTest(unittest.TestCase):
                 self.assertEqual(self.run_with_table(pairs, {}), expected)
 
     def test_each_file_of_the_table_has_its_own_name(self):
-        # A table of 2 pairs, for 2 files, run as given and reversed. Each file holds 1 of 3 things: the sums name
-        # bound to its own name (own), the sums name bound to the name of the other pair (other), or another value
-        # bound to its own name (neither). The trees cover all 9 combinations for the 2 files under each order, 18
-        # trees in all. Traced through the lint, a file that holds own is spared and fresh, so it gives no hit and no
-        # refusal; one that holds other gives a hit on line 1 and a stale exemption; and one that holds neither gives
-        # a stale exemption alone. So on this table, in either order, each file is spared, and counted fresh, under its
-        # own name and not under the name of the other pair, whichever of the 3 the other file holds.
+        # A table of 2 pairs, for 2 files, run as given and reversed. Each file holds 1 of 3 things: its own name
+        # bound to the sums name (own), the name of the other pair bound to the sums name (other), or its own name
+        # bound to another value (neither). The 9 trees cover every combination for the 2 files and run under 2 table
+        # orders, 18 runs in all. Traced through the lint, a file that holds own is spared and fresh, so it gives no
+        # hit and no refusal; one that holds other gives a hit on line 1 and a stale exemption; and one that holds
+        # neither gives a stale exemption alone. So on this table, in either order, each file is spared, and counted
+        # fresh, under its own name and not under the name of the other pair, whichever of the 3 the other file holds.
         pairs = (("tools/build-site.py", "VENDOR_MANIFEST_NAME"), ("tools/case.py", "OTHER_NAME"))
         holds = {"own": '{own} = "SHA256SUMS"\n', "other": '{other} = "SHA256SUMS"\n', "neither": '{own} = "other"\n'}
         site_hit, case_hit = "tools/build-site.py:1\n", "tools/case.py:1\n"
