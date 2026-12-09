@@ -1,0 +1,41 @@
+name: Draft guard
+
+# The main merge guard. The draft branch reviews the full-site draft
+# at the site's normal paths with every page held out of indexes: site.json
+# sets "preview": true there, the draft index lives at site/draft/, and the /*
+# block of site/_headers carries an X-Robots-Tag line. A pull request into main
+# fails while any of these survives, or while a committed page outside the
+# per-page noindex list carries a robots meta. The generator's main guard mode
+# runs the check; see its main_guard_problems() for scope.
+#
+# A direct push bypasses Actions, so branch protection on main must require
+# this check (the job named Draft guard). The trigger lists edited beside the
+# default activities, so retargeting a pull request onto main runs the guard.
+# It also runs on every push to main, as the other checks tools/ci-status.sh
+# insists on do, so a reading of main's head can turn green.
+#
+# tools/test-ci-status.sh checks the shape of this workflow, as its wf_shape comment states.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Draft guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Refuse the draft branch's preview state
+        shell: bash
+        run: python3 -I tools/build-site.py --main-guard

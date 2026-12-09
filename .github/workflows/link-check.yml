@@ -16,7 +16,8 @@ name: Link check
 # renders, so the paths below include every input of the generator and the
 # generator itself: site-src/**, .baseline/pin.toml, tools/sitemap-config.json,
 # tools/check-install-page.py (whose hiding reader the generator applies),
-# tools/build-site.py, and the files under site/ and the Markdown it reads.
+# tools/build-site.py, the vendored HTML5 parser under tools/vendor/ (which the
+# generator imports), and the files under site/ and the Markdown it reads.
 #
 # The gate tests also load tools/check-headers.py (check 7, which the writer
 # runs), tools/check-release-checksum-live.py (texts held equal to the writer's)
@@ -35,6 +36,7 @@ on:
       - "tools/check-install-page.py"
       - "tools/release_assets.py"
       - "tools/sitemap-config.json"
+      - "tools/vendor/**"
       - "tools/check-links.py"
       - "tools/check-release-links.py"
       - "tools/set-release-links.py"
@@ -57,6 +59,7 @@ on:
       - "tools/check-install-page.py"
       - "tools/release_assets.py"
       - "tools/sitemap-config.json"
+      - "tools/vendor/**"
       - "tools/check-links.py"
       - "tools/check-release-links.py"
       - "tools/set-release-links.py"

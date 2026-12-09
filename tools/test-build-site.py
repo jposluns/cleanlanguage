@@ -78,6 +78,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GENERATOR = REPO_ROOT / "tools" / "build-site.py"
+# The vendored HTML5 parser of this tree, which a case that calls validate() directly passes as the root's.
+VENDOR = REPO_ROOT / "tools" / "vendor"
 INPUTS = [
     "site-src",
     "cleanlanguage/skills/cleanlanguage/SKILL.md",
@@ -96,6 +98,8 @@ INPUTS = [
     "tools/sitemap-config.json",
     "tools/check-install-page.py",
     "tools/release_assets.py",
+    # The vendored HTML5 parser the build reads draft, preview and noindex pages with, from the root it builds.
+    "tools/vendor",
 ]
 
 
@@ -1921,7 +1925,7 @@ def check_scheme_validation(failures: list[str]) -> int:
     ]
     for name, page_html, passes in cases:
         try:
-            generator.validate(page_html, page, config, "/")
+            generator.validate(page_html, page, config, "/", VENDOR)
             passed = True
         except generator.BuildError:
             passed = False
@@ -1950,7 +1954,7 @@ def check_scheme_validation(failures: list[str]) -> int:
           placed) for name in ADDED_INERT]
     for name, page_html, (generator_says, helper_says) in ruled:
         try:
-            generator.validate(page_html, page, config, "/")
+            generator.validate(page_html, page, config, "/", VENDOR)
             refusal = ""
         except generator.BuildError as error:
             refusal = str(error)
@@ -1990,7 +1994,7 @@ def check_inert_validation(failures: list[str]) -> int:
         if old is not None and old not in texts[page_id]:
             failures.append(f"inert validation '{name}': {old!r} is not in {files[page_id]}")
         try:
-            generator.validate(page_html, pages[page_id], config, "/")
+            generator.validate(page_html, pages[page_id], config, "/", VENDOR)
             passed = True
         except generator.BuildError:
             passed = False
@@ -2049,7 +2053,7 @@ def check_inner_about_rows(failures: list[str]) -> int:
         passes = rule is None
         page_html = text.replace(h1, h1 + row, 1)
         try:
-            generator.validate(page_html, page, config, "/")
+            generator.validate(page_html, page, config, "/", VENDOR)
             refusal = ""
         except generator.BuildError as error:
             refusal = str(error)
@@ -2316,7 +2320,7 @@ def check_about_block(failures: list[str]) -> int:
                 failures.append(f"About block '{name}': {old[:60]!r} is not once in site/index.html")
             page_html = page_html.replace(old, new, 1)
         try:
-            generator.validate(page_html, page, config, "/")
+            generator.validate(page_html, page, config, "/", VENDOR)
             refusal = ""
         except generator.BuildError as error:
             refusal = str(error)
@@ -2437,7 +2441,7 @@ def check_about_spacing(failures: list[str]) -> int:
             failures.append(f"About spacing '{name}': the row is not once in site/index.html, or the fault is a no-op")
         page_html = text.replace(row, new, 1)
         try:
-            generator.validate(page_html, page, config, "/")
+            generator.validate(page_html, page, config, "/", VENDOR)
             refusal = ""
         except generator.BuildError as error:
             refusal = str(error)
@@ -2691,7 +2695,7 @@ def check_page_rules(failures: list[str]) -> int:
     for name, page_id, base, snippet, rule in cases:
         h1 = re.search(r"<h1>[^<]*</h1>", texts[page_id]).group(0)
         try:
-            generator.validate(texts[page_id].replace(h1, h1 + snippet, 1), pages[page_id], config, base)
+            generator.validate(texts[page_id].replace(h1, h1 + snippet, 1), pages[page_id], config, base, VENDOR)
             refusal = ""
         except generator.BuildError as error:
             refusal = str(error)
@@ -2756,13 +2760,24 @@ def check_clean_build(failures: list[str]) -> int:
             failures.append(f"clean build: exit {result.returncode}: {result.stderr.strip()}")
             return 1
         pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html"))
-        if len(pages) != 18:
-            failures.append(f"clean build: {len(pages)} pages, expected 18: {pages}")
         config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
+        # The head rows follow the committed "preview" value, read here and never set: absent (main, and after
+        # promotion), today's rows; true (the draft branch), the preview rows on every page. The page set, the
+        # noindex list, the draft output and the sitemap exclusion are today's only while preview is not set: the
+        # plan's V2 adds the draft index page (noindex, at draft/) and its sitemap exclusion beside "preview": true,
+        # and promotion removes them, so those 4 rows are pinned on the flag-off tree only.
+        preview = config.get("preview") is True
+        if not preview and len(pages) != 18:
+            failures.append(f"clean build: {len(pages)} pages, expected 18: {pages}")
         noindex = {p["path"] if p["path"].endswith(".html") else p["path"] + "index.html"
                    for p in config["pages"] if p.get("noindex")}
-        if noindex != {"404.html"}:
+        if not preview and noindex != {"404.html"}:
             failures.append(f"clean build: the noindex pages are {sorted(noindex)}, expected only 404.html")
+        # Every generated output equals its committed file, the comparison --check makes.
+        for name in sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()):
+            committed = REPO_ROOT / "site" / name
+            if not committed.is_file() or committed.read_bytes() != (out / name).read_bytes():
+                failures.append(f"clean build: {name} is not byte for byte the committed site/{name}")
         modified = {p["id"]: p.get("modified") for p in config["pages"]}
         for page in pages:
             text = (out / page).read_text(encoding="utf-8")
@@ -2775,9 +2790,11 @@ def check_clean_build(failures: list[str]) -> int:
                 failures.append(f"clean build: {page} marks a rail link in the markup")
             robots = text.count('<meta name="robots" content="noindex, nofollow">')
             metadata = "application/ld+json" in text or 'rel="canonical"' in text
-            if page in noindex and (robots != 1 or metadata):
+            if preview and (robots != 1 or metadata):
+                failures.append(f"clean build: {page} must carry 1 noindex meta and no publish metadata while preview is true")
+            if not preview and page in noindex and (robots != 1 or metadata):
                 failures.append(f"clean build: {page} must carry 1 noindex meta and no publish metadata")
-            if page not in noindex and (robots or not metadata or "noindex" in text):
+            if not preview and page not in noindex and (robots or not metadata or "noindex" in text):
                 failures.append(f"clean build: {page} must carry publish metadata and no noindex")
             for value in re.findall(r'(?:href|src)="(/[^"]*)"', text):
                 if value.startswith("/draft/"):
@@ -2785,14 +2802,16 @@ def check_clean_build(failures: list[str]) -> int:
             failures += [f"clean build: {problem}" for problem in scheme_problems(page, text, "/", config)]
             failures += [f"clean build: {problem}" for problem in about_problems(page, text, "/")]
         for page_id, page in (("home", "index.html"), ("install", "install/index.html"), ("license", "license/index.html")):
+            if preview:
+                break  # the preview rows carry no article:modified_time
             stamp = f'<meta property="article:modified_time" content="{modified[page_id]}">'
             if stamp not in (out / page).read_text(encoding="utf-8"):
                 failures.append(f"clean build: {page} lacks its site.json modified date {stamp!r}")
         # Template 1.11.0: a draft is reviewed on the draft branch's own deployment, so the live build has no /draft/.
-        if (out / "draft").exists():
+        if not preview and (out / "draft").exists():
             failures.append("clean build: the / build wrote draft/, which the live site no longer carries")
         sitemap_config = json.loads((root / "tools/sitemap-config.json").read_text(encoding="utf-8"))
-        if "draft/index.html" in sitemap_config["exclude"]:
+        if not preview and "draft/index.html" in sitemap_config["exclude"]:
             failures.append("clean build: the sitemap config still excludes the removed draft holding page")
         checklist = (out / "checklist/index.html").read_text(encoding="utf-8")
         rail_labels = re.findall(r'<li><a href="#[^"]+">([^<]*)</a></li>', checklist.split('<nav class="rail"', 1)[1].split("</nav>", 1)[0])
@@ -3389,10 +3408,19 @@ def check_disclosure_states(failures: list[str]) -> int:
 PIN_VERSION = "9.8.7"
 PIN_CHECKSUM = "0123456789abcdef" * 4
 PIN_DATE = "2000-01-02"
-VERIFY_PAGE_PIN = {
-    "placeholder": "bfef3548dcef53861152bb3e34e2a2c417c56a9d34bc1d579c50a57523dc4048",
-    "published": "f4d7be4b595deb1774b8ea7f6501158b0ce6e1b6f1b8f477ced830e77ba4065b",
+# The committed "preview" value of site-src/site.json, read and never set: the verify and licence pins compare the
+# render that value selects, so on the draft branch ("preview": true) they compare the flag-on render. The flag-on
+# digests are None until the unit that first sets "preview" pins them; a None pin never matches, so that unit fails
+# here until it pins the flag-on render on purpose.
+COMMITTED_PREVIEW = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8")).get("preview") is True
+VERIFY_PAGE_PINS = {
+    False: {
+        "placeholder": "bfef3548dcef53861152bb3e34e2a2c417c56a9d34bc1d579c50a57523dc4048",
+        "published": "f4d7be4b595deb1774b8ea7f6501158b0ce6e1b6f1b8f477ced830e77ba4065b",
+    },
+    True: {"placeholder": None, "published": None},
 }
+VERIFY_PAGE_PIN = VERIFY_PAGE_PINS[COMMITTED_PREVIEW]
 SITE_CSS_PIN = None
 PIN_PROCEDURE = ("if the change is intended, follow the update procedure at VERIFY_PAGE_PIN in tools/test-build-site.py: "
                  "read the rendering, confirm that no part of the page is hidden or contradicted, set the digest in "
@@ -3669,7 +3697,8 @@ LICENCE_CALLOUT = (
 # fails until the pin is updated on purpose. To update it: read the whole page, confirm that it states the licence and
 # summarizes it as the licence text reads, replace the digest in the same commit as the change, and name the update in
 # the pull request description.
-LICENCE_PAGE_SHA256 = "8c64791dc381fc437bca811ef67d4e6a6b44c277896bef0449ec952a344b96d2"
+LICENCE_PAGE_SHA256S = {False: "8c64791dc381fc437bca811ef67d4e6a6b44c277896bef0449ec952a344b96d2", True: None}
+LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
 LICENCE_BUILD = "the build of the copied generator"
 
@@ -3884,8 +3913,7 @@ def check_absent_input_folders(failures: list[str]) -> int:
         shutil.rmtree(root / ".baseline")
         result = run(root, "--check")
         ran += 1
-        path = root.resolve() / ".baseline" / "pin.toml"
-        expected = f"build-site: .baseline/pin.toml could not be read: [Errno 2] No such file or directory: '{path}'\n"
+        expected = "build-site: .baseline/pin.toml could not be read: FileNotFoundError (No such file or directory)\n"
         if result.returncode != 3 or result.stderr != expected:
             failures.append(f"absent input folder: --check exit {result.returncode}, expected 3 with {expected!r}; "
                             f"stderr {result.stderr!r}")
@@ -3894,8 +3922,7 @@ def check_absent_input_folders(failures: list[str]) -> int:
         root.write_text("not a folder\n", encoding="utf-8")
         result = run(root, "--check")
         ran += 1
-        path = root.resolve() / "site-src" / "site.json"
-        expected = f"build-site: site-src/site.json could not be read: [Errno 20] Not a directory: '{path}'\n"
+        expected = "build-site: site-src/site.json could not be read: NotADirectoryError (Not a directory)\n"
         if result.returncode != 3 or result.stderr != expected:
             failures.append(f"root that is a file: --check exit {result.returncode}, expected 3 with {expected!r}; "
                             f"stderr {result.stderr!r}")
@@ -3923,8 +3950,7 @@ def check_unsearchable_input_folder(failures: list[str]) -> int:
             result = run(root, "--check")
         finally:
             parent.chmod(0o755)
-        path = root.resolve() / "cleanlanguage" / "skills"
-        expected = f"build-site: cleanlanguage/skills could not be read: [Errno 13] Permission denied: '{path}'\n"
+        expected = "build-site: cleanlanguage/skills could not be read: PermissionError (Permission denied)\n"
         if result.returncode != 3 or result.stderr != expected:
             failures.append(f"unsearchable input folder: --check exit {result.returncode}, expected 3 with "
                             f"{expected!r}; stderr {result.stderr!r}")
@@ -3961,47 +3987,66 @@ def check_hosted_static_missing(failures: list[str]) -> int:
 
 
 def check_promotion_build(failures: list[str]) -> int:
-    with tempfile.TemporaryDirectory() as scratch:
+    """The promotion build, from the committed tree and from the V2 draft model (model_draft_tree)."""
+    for source in SOURCE_TREES:
+        promotion_build_problems(failures, source)
+    return 10
+
+
+def promotion_build_problems(failures: list[str], source: str) -> None:
+    def copy(scratch: str) -> Path:
         root = make_root(Path(scratch))
+        if source == SOURCE_TREES[1]:
+            model_draft_tree(root)
+        return root
+
+    with tempfile.TemporaryDirectory() as scratch:
+        root = copy(scratch)
         staged(root)
-        edit(root, "tools/sitemap-config.json", ', "draft/index.html"', "")
+        # A staged base with no draft index page: the page and its sitemap exclusion go, whatever the source carries.
+        drop_draft_page(root)
         result = run(root, "--base", "/")
         if result.returncode != 1 or "--promote" not in result.stderr:
-            failures.append("promotion build: a --base / override of a staged base wrote into site/ without --promote")
+            failures.append(f"promotion build from {source}: a --base / override of a staged base wrote into site/ "
+                            f"without --promote ({result.stderr.strip()[:200]})")
         result = run(root, "--base", "/", "--promote")
         if result.returncode != 0 or not (root / "site/index.html").is_file():
-            failures.append(f"promotion build: --base / --promote did not write site/: {result.stderr.strip()[:200]}")
+            failures.append(f"promotion build from {source}: --base / --promote did not write site/: "
+                            f"{result.stderr.strip()[:200]}")
     with tempfile.TemporaryDirectory() as scratch:
-        root = make_root(Path(scratch))
+        root = copy(scratch)
+        # The promotion state: neither "preview" nor "provisional", and no draft index page or its sitemap
+        # exclusion, whatever the source sets.
+        set_config(root, drop=("preview", "provisional"))
+        drop_draft_page(root)
         result = run(root)
         if result.returncode != 0:
-            failures.append(f"promotion build: the configured base / did not write site/ without --promote: {result.stderr.strip()[:200]}")
+            failures.append(f"promotion build from {source}: the configured base / did not write site/ without --promote: {result.stderr.strip()[:200]}")
         result = run(root, "--out", str(Path(scratch) / "bad"), "--date", "2026/11/03")
         if result.returncode != 1:
-            failures.append(f"promotion build: a malformed --date gave exit {result.returncode}, expected 1")
+            failures.append(f"promotion build from {source}: a malformed --date gave exit {result.returncode}, expected 1")
         out = Path(scratch) / "root"
         result = run(root, "--out", str(out), "--date", "2026-11-02")
         if result.returncode != 0:
-            failures.append(f"promotion build: exit {result.returncode}: {result.stderr.strip()}")
-            return 3
+            failures.append(f"promotion build from {source}: exit {result.returncode}: {result.stderr.strip()}")
+            return
         home = (out / "index.html").read_text(encoding="utf-8")
         for needed in ('<link rel="canonical" href="https://cleanlanguage.ai/">', '<link rel="apple-touch-icon" href="/assets/baseline/logos/cleanlanguage-touch.png">', '<meta name="author" content="Jeff Posluns">',
                        '<meta property="article:modified_time" content="2026-11-02">', '"@type": "Person"', 'href="/install/"'):
             if needed not in home:
-                failures.append(f"promotion build: the home page lacks {needed!r}")
+                failures.append(f"promotion build from {source}: the home page lacks {needed!r}")
         if "noindex" in home or "/draft/" in home:
-            failures.append("promotion build: the home page still carries draft paths or noindex")
+            failures.append(f"promotion build from {source}: the home page still carries draft paths or noindex")
         text = (out / "404.html").read_text(encoding="utf-8")
         if '<meta name="robots" content="noindex, nofollow">' not in text or "application/ld+json" in text:
-            failures.append("promotion build: 404.html must stay noindex without publish metadata")
+            failures.append(f"promotion build from {source}: 404.html must stay noindex without publish metadata")
         if (out / "draft").exists():
-            failures.append("promotion build: the / build wrote draft/, which the live site no longer carries")
+            failures.append(f"promotion build from {source}: the / build wrote draft/, which the live site no longer carries")
         config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
         for page in sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html")):
             text = (out / page).read_text(encoding="utf-8")
-            failures += [f"promotion build: {problem}" for problem in scheme_problems(page, text, "/", config)]
-            failures += [f"promotion build: {problem}" for problem in about_problems(page, text, "/")]
-    return 5
+            failures += [f"promotion build from {source}: {problem}" for problem in scheme_problems(page, text, "/", config)]
+            failures += [f"promotion build from {source}: {problem}" for problem in about_problems(page, text, "/")]
 
 
 def check_staged_build(failures: list[str]) -> int:
@@ -4557,6 +4602,1126 @@ def check_case_groups_called(failures: list[str]) -> int:
     return 1 + len(GUARD_FORMS)
 
 
+def set_config(root: Path, drop: tuple[str, ...] = (), **changes) -> dict:
+    """Rewrite the copy's site-src/site.json with the top-level members in ``drop`` removed and ``changes`` set."""
+    path = root / "site-src/site.json"
+    config = json.loads(path.read_text(encoding="utf-8"))
+    for member in drop:
+        config.pop(member, None)
+    config.update(changes)
+    path.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return config
+
+
+def head_rows(text: str) -> tuple[int, bool, bool]:
+    """The robots metas, whether a canonical link is present and whether a JSON-LD block is present."""
+    return (text.count('<meta name="robots" content="noindex, nofollow">'), 'rel="canonical"' in text,
+            "application/ld+json" in text)
+
+
+def check_preview_rows(failures: list[str]) -> int:
+    """A copy with "preview": true builds at base / with the preview rows on every page: exactly 1 robots meta, no
+    canonical and no JSON-LD (new behaviour: the unmodified generator keys these only on the base and on per-page
+    noindex, so it fails this case); and validate(), called on the built home page, passes it as built and refuses it
+    with a canonical link or a JSON-LD block inserted (new behaviour)."""
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        set_config(root, drop=("provisional",), preview=True)
+        out = Path(scratch) / "out"
+        result = run(root, "--out", str(out))
+        if result.returncode != 0:
+            failures.append(f"preview rows: exit {result.returncode}, expected 0: {result.stderr.strip()[:200]}")
+            return 1
+        pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html"))
+        wrong = [page for page in pages if head_rows((out / page).read_text(encoding="utf-8")) != (1, False, False)]
+        if not pages or wrong:
+            failures.append(f"preview rows: {wrong or 'no pages'} lack exactly 1 robots meta with no canonical and no "
+                            "JSON-LD while preview is true")
+            return 1
+        # validate() itself refuses a canonical link and a JSON-LD block on a preview page: the built home page passes
+        # as written and fails with either inserted into its head, whatever head() writes.
+        module = load_module(GENERATOR)
+        config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
+        page = next(p for p in config["pages"] if p["path"] == "")
+        home = (out / "index.html").read_text(encoding="utf-8")
+        for name, tag, phrase in (
+                ("as built", "", None),
+                ("a canonical link", '<link rel="canonical" href="https://cleanlanguage.ai/">',
+                 "a canonical link on a preview page"),
+                ("a canonical link with rel in upper case", '<link rel="Canonical" href="https://cleanlanguage.ai/">',
+                 "a canonical link on a preview page"),
+                ("a JSON-LD block", '<script type="application/ld+json">{}</script>', "a JSON-LD block on a preview page")):
+            try:
+                module.validate(home.replace("<head>", "<head>" + tag, 1), page, config, "/", VENDOR)
+                message = None
+            except module.BuildError as error:
+                message = str(error)
+            if phrase is None and message is not None:
+                failures.append(f"preview rows, validate() {name}: refused ({message[:300]})")
+            elif phrase is not None and (message is None or phrase not in message):
+                failures.append(f"preview rows, validate() with {name}: expected a refusal naming {phrase!r}, got "
+                                f"{(message or 'none')[:300]}")
+    return 5
+
+
+def check_promotion_rows(failures: list[str]) -> int:
+    """A copy with both "preview" and "provisional" removed builds (exit 0) with today's flag-off rows: a robots meta
+    only on per-page noindex pages, promotion metadata on every other page (current behaviour)."""
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        # Model the draft state first, so dropping both members is a change whatever the committed site.json holds.
+        set_config(root, preview=True, provisional=["home-cards"])
+        config = set_config(root, drop=("preview", "provisional"))
+        out = Path(scratch) / "out"
+        result = run(root, "--out", str(out))
+        if result.returncode != 0:
+            failures.append(f"promotion rows: exit {result.returncode}, expected 0: {result.stderr.strip()[:200]}")
+            return 1
+        noindex = {p["path"] if p["path"].endswith(".html") else p["path"] + "index.html"
+                   for p in config["pages"] if p.get("noindex")}
+        for page in sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html")):
+            expected = (1, False, False) if page in noindex else (0, True, True)
+            if head_rows((out / page).read_text(encoding="utf-8")) != expected:
+                failures.append(f"promotion rows: {page} does not carry the flag-off rows {expected}")
+    return 1
+
+
+def check_provisional_refusal(failures: list[str]) -> int:
+    """The promotion block: a copy with "preview" removed and "provisional" set to ["home-cards"] exits 1 naming
+    home-cards (new behaviour: the unmodified generator reads no provisional, so it fails this case); its companion,
+    the same copy with "preview" true, exits 0, which scopes the refusal to flag-off builds (it holds on the
+    unmodified generator too)."""
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        set_config(root, drop=("preview",), provisional=["home-cards"])
+        result = run(root, "--out", str(Path(scratch) / "off"))
+        if result.returncode != 1 or "home-cards" not in result.stderr:
+            failures.append(f"provisional refusal: a flag-off build with provisional home-cards gave exit "
+                            f"{result.returncode}, expected 1 naming home-cards ({result.stderr.strip()[:200]})")
+        set_config(root, preview=True)
+        result = run(root, "--out", str(Path(scratch) / "on"))
+        if result.returncode != 0:
+            failures.append(f"provisional refusal, companion: a preview build with provisional home-cards gave exit "
+                            f"{result.returncode}, expected 0 ({result.stderr.strip()[:200]})")
+    return 2
+
+
+# The owner's ruling: the sha256 of the shared template, site_template.md version 1, committed in 1 line.
+TEMPLATE_DIGEST_LINE = ("a40f499579707cd6467ef86ff6d3d58c38093d7fd7230f281637d79b155f7164  "
+                        "site_template.md version 1\n")
+
+
+def check_template_digest(failures: list[str]) -> int:
+    """site-src/site-template.sha256 holds exactly the 1 line TEMPLATE_DIGEST_LINE, ended by a line feed."""
+    path = REPO_ROOT / "site-src/site-template.sha256"
+    try:
+        data = path.read_bytes()
+    except OSError as error:
+        failures.append(f"template digest: site-src/site-template.sha256 could not be read: {error}")
+        return 1
+    if data != TEMPLATE_DIGEST_LINE.encode("utf-8"):
+        failures.append(f"template digest: site-src/site-template.sha256 holds {data[:200]!r}, expected exactly "
+                        f"{TEMPLATE_DIGEST_LINE!r}")
+    return 1
+
+
+PREVIEW_ROBOTS = '<meta name="robots" content="noindex, nofollow">'
+
+
+def model_draft_tree(root: Path) -> None:
+    """Turn the copy under ``root`` into a model of the plan's V2 draft tree, whatever state the committed tree is in:
+    "preview": true, a noindex draft index page at draft/ in site.json, its sitemap exclusion (when the copy holds
+    tools/sitemap-config.json), and, when the copy holds site/, a site/draft/index.html, an X-Robots-Tag line in the
+    /* rule of site/_headers and the preview robots meta on every committed page. Cases that must hold on the draft
+    branch run on this model as well as on the committed tree."""
+    config = set_config(root, preview=True)
+    template = next(page for page in config["pages"] if page.get("noindex"))
+    if not any(page["path"] == "draft/" for page in config["pages"]):
+        config["pages"].append(dict(template, id="draft", path="draft/", title="Draft", nav_label="Draft"))
+    set_config(root, pages=config["pages"])
+    if (root / "tools/sitemap-config.json").is_file():
+        exclude_draft_home(root)
+    site = root / "site"
+    if site.is_dir():
+        (site / "draft").mkdir(exist_ok=True)
+        # The draft index page as the generator writes the noindex page it is modelled on (a make_root copy holds
+        # no generated page, so a stand-in head carries the preview robots meta there).
+        if (site / template["path"]).is_file():
+            shutil.copyfile(site / template["path"], site / "draft/index.html")
+        else:
+            (site / "draft/index.html").write_text("<!doctype html>\n<html><head></head></html>\n", encoding="utf-8")
+        if "/*\n  X-Robots-Tag: noindex\n" not in (site / "_headers").read_text(encoding="utf-8"):
+            edit(root, "site/_headers", "/*\n", "/*\n  X-Robots-Tag: noindex\n")
+        for page in site.rglob("*.html"):
+            text = page.read_text(encoding="utf-8")
+            if PREVIEW_ROBOTS not in text:
+                page.write_text(text.replace("<head>", "<head>" + PREVIEW_ROBOTS, 1), encoding="utf-8")
+
+
+def drop_draft_page(root: Path) -> None:
+    """Remove the draft index page (any page under draft/) from the copy's site.json and its exclusion from
+    tools/sitemap-config.json, as promotion does; a no-op on a tree that carries neither."""
+    config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
+    set_config(root, pages=[page for page in config["pages"] if not page["path"].startswith("draft/")])
+    path = root / "tools/sitemap-config.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["exclude"] = [entry for entry in data["exclude"] if entry != "draft/index.html"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def main_state(root: Path) -> None:
+    """Put the guard copy under ``root`` into the controlled flag-off state main carries, whatever state its source
+    is in, so each guard case changes exactly 1 thing: no "preview" member, no page under draft/, no site/ entry
+    named draft in any letter case, no X-Robots-Tag line in the /* rule of site/_headers, and no preview robots meta
+    on a page site.json does not mark noindex. Independent of tools/build-site.py, so a fault there cannot hide
+    here."""
+    config = set_config(root, drop=("preview",))
+    config["pages"] = [page for page in config["pages"] if not page["path"].startswith("draft/")]
+    set_config(root, pages=config["pages"])
+    site = root / "site"
+    for entry in os.listdir(site):
+        if entry.lower() == "draft":
+            shutil.rmtree(site / entry)
+    # A first-column line that is neither blank nor a comment starts a rule, its first token the pattern; a comment
+    # line, before the pattern or inside the rule, neither starts nor ends one.
+    headers = site / "_headers"
+    kept, pattern = [], None
+    for line in headers.read_text(encoding="utf-8").split("\n"):
+        content = line.strip()
+        if content and not content.startswith("#") and not line[0].isspace():
+            pattern = content.split()[0]
+        if not (pattern == "/*" and re.match(r"\s+x-robots-tag\s*:", line, re.I)):
+            kept.append(line)
+    headers.write_text("\n".join(kept), encoding="utf-8")
+    noindex = {page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
+               for page in config["pages"] if page.get("noindex")}
+    for page in site.rglob("*.html"):
+        if page.relative_to(site).as_posix() not in noindex:
+            page.write_text(page.read_text(encoding="utf-8").replace(PREVIEW_ROBOTS, ""), encoding="utf-8")
+
+
+# The trees the main guard and promotion cases start from: the committed tree, and a model of the V2 draft tree.
+SOURCE_TREES = ("the committed tree", "the V2 draft model")
+
+
+def guard_root(scratch: Path, source: str = SOURCE_TREES[0]) -> Path:
+    """A copy of what the main guard reads, site-src/site.json and the whole committed site/, made into the V2 draft
+    model when ``source`` names it, then put into main's controlled flag-off state (main_state)."""
+    root = scratch / "repo"
+    (root / "site-src").mkdir(parents=True)
+    shutil.copyfile(REPO_ROOT / "site-src/site.json", root / "site-src/site.json")
+    shutil.copytree(REPO_ROOT / "site", root / "site", symlinks=True)
+    # The guard takes the vendored HTML5 parser from the root it checks.
+    shutil.copytree(REPO_ROOT / "tools/vendor", root / "tools/vendor", symlinks=True)
+    if source == SOURCE_TREES[1]:
+        model_draft_tree(root)
+    main_state(root)
+    return root
+
+
+def guard_headers(root: Path, rule: str) -> None:
+    """Append ``rule`` (a blank line, then its lines) to the copy's site/_headers."""
+    path = root / "site/_headers"
+    path.write_text(path.read_text(encoding="utf-8").rstrip("\n") + "\n\n" + rule + "\n", encoding="utf-8")
+
+
+def guard_body(root: Path, tag: str) -> None:
+    """Put ``tag`` into the copy's site/index.html, just before </body>."""
+    edit(root, "site/index.html", "</body>", tag + "</body>")
+
+
+def guard_home(root: Path, tag: str) -> None:
+    """Put ``tag`` into the copy's site/index.html, just after <head>."""
+    edit(root, "site/index.html", "<head>", "<head>" + tag)
+
+
+# The robots meta of the injected page as both readings of the vendored HTML5 parser report it.
+BOTH_READINGS = "carries a robots meta (scripting off: robots; scripting on: robots)"
+
+# Each rejection branch of the main guard (tools/build-site.py main_guard_problems): a name, the change to the copy,
+# and a phrase of the problem line it must print.
+GUARD_REFUSALS = (
+    ("preview true", lambda root: set_config(root, preview=True), 'sets "preview": true'),
+    ('preview "true"', lambda root: set_config(root, preview="true"), "which is not true or false"),
+    ("preview 1", lambda root: set_config(root, preview=1), "which is not true or false"),
+    ("preview null", lambda root: set_config(root, preview=None), "which is not true or false"),
+    ("site/draft/", lambda root: (root / "site/draft").mkdir(), "site/draft/ exists"),
+    ("site/Draft/", lambda root: (root / "site/Draft").mkdir(), "site/Draft/ exists"),
+    ("X-Robots-Tag in /*", lambda root: guard_headers(root, "/*\n  X-Robots-Tag: noindex"), "sets X-Robots-Tag"),
+    ("X-Robots-Tag after a comment line in /*",
+     lambda root: guard_headers(root, "/*\n# held out of indexes\n  X-Robots-Tag: noindex"), "sets X-Robots-Tag"),
+    ("X-Robots-Tag with a blank before the colon",
+     lambda root: guard_headers(root, "/*\n  X-Robots-Tag : noindex"), "sets X-Robots-Tag"),
+    ("x-robots-tag in lower case", lambda root: guard_headers(root, "/*\n  x-robots-tag: noindex"), "sets X-Robots-Tag"),
+    ("X-Robots-Tag in /:splat", lambda root: guard_headers(root, "/:splat\n  X-Robots-Tag: noindex"), "sets X-Robots-Tag"),
+    ("X-Robots-Tag in a host /* rule",
+     lambda root: guard_headers(root, "https://cleanlanguage.ai/*\n  X-Robots-Tag: noindex"), "sets X-Robots-Tag"),
+    ("X-Robots-Tag in an http host /* rule",
+     lambda root: guard_headers(root, "http://cleanlanguage.ai/*\n  X-Robots-Tag: noindex"), "sets X-Robots-Tag"),
+    ("X-Robots-Tag after a blank line in /*",
+     lambda root: guard_headers(root, "/*\n\n  X-Robots-Tag: noindex"), "sets X-Robots-Tag"),
+    ("X-Robots-Tag in a /* rule with a trailing comment",
+     lambda root: guard_headers(root, "/*  # every path\n  X-Robots-Tag: noindex"), "sets X-Robots-Tag"),
+    ("the generated robots meta", lambda root: guard_home(root, '<meta name="robots" content="noindex, nofollow">'),
+     "carries a robots meta"),
+    ("a robots meta with content first", lambda root: guard_home(root, '<meta content="noindex" name="robots">'),
+     "carries a robots meta"),
+    ("a single-quoted robots meta", lambda root: guard_home(root, "<meta name='robots' content='noindex'>"),
+     "carries a robots meta"),
+    ("an unquoted robots meta", lambda root: guard_home(root, "<meta name=robots content=noindex>"),
+     "carries a robots meta"),
+    ("a robots meta in upper case with blanks around =",
+     lambda root: guard_home(root, '<META NAME = "ROBOTS" CONTENT="noindex" />'), "carries a robots meta"),
+    ("a googlebot meta", lambda root: guard_home(root, '<meta name="googlebot" content="noindex">'),
+     "carries a robots meta"),
+    ("a googlebot-news meta", lambda root: guard_home(root, '<meta name="googlebot-news" content="noindex">'),
+     "carries a robots meta"),
+    ("a robots meta after a closed template",
+     lambda root: guard_home(root, '<template></template><meta name="robots" content="noindex">'),
+     "carries a robots meta"),
+    ("a yandex meta", lambda root: guard_home(root, '<meta name="yandex" content="noindex">'), "carries a robots meta"),
+    ("a baiduspider meta", lambda root: guard_home(root, '<meta name="baiduspider" content="noindex">'),
+     "carries a robots meta"),
+    ("a slurp meta", lambda root: guard_home(root, '<meta name="slurp" content="noindex">'), "carries a robots meta"),
+    # The crawler names of the second review of the parser check (D-519), and unknown names ending in bot or crawler.
+    *((f"a {name} meta", lambda root, name=name: guard_home(root, f'<meta name="{name}" content="noindex">'),
+       f"scripting off: {name}; scripting on: {name}")
+      for name in ("oai-searchbot", "claude-searchbot", "google-cloudvertexbot", "googleother", "mediapartners-google",
+                   "yeti", "archive.org_bot", "examplecrawler", "example_bot", "Example-Crawler")),
+    # A name that is robots only once Unicode whitespace or a zero-width character is dropped.
+    *((f"a robots meta name {label}", lambda root, name=name: guard_home(root, f'<meta name="{name}" content="noindex">'),
+       f"scripting off: {name!r}")
+      for label, name in (("with no-break spaces", "\xa0robots\xa0"), ("with an em space", "robots\u2003"),
+                          ("with a zero-width space", "\u200brobots"))),
+    # A page site.json marks noindex is read by the same parser check as a draft page.
+    ("a crawler meta on the noindex page",
+     lambda root: edit(root, "site/404.html", "<head>", '<head><meta name="googlebot" content="index">'),
+     "site/404.html, marked noindex: a draft, preview or noindex page may carry only metas named"),
+    ("an HTML5 parse error on the noindex page",
+     lambda root: edit(root, "site/404.html", "</h1>", "</h1><!-- a -- b -->"),
+     "site/404.html, marked noindex: a draft, preview or noindex page has HTML5 parse errors"),
+    # The allowlist trims nothing and reads every meta, active or not: an allowed name with a blank around it, beside
+    # the robots meta, and a crawler meta in the body (inactive) are each refused by name.
+    *((f"a meta named {name!r} on the noindex page",
+       lambda root, name=name: edit(root, "site/404.html", "<head>", f'<head><meta name="{name}" content="index">'),
+       "site/404.html, marked noindex: a draft, preview or noindex page may carry only metas named")
+      for name in ("robots ", " robots", "viewport ", "robots\u2003")),
+    ("a googlebot meta in the body of the noindex page",
+     lambda root: edit(root, "site/404.html", "</body>", '<meta name="googlebot" content="index"></body>'),
+     "site/404.html, marked noindex: a draft, preview or noindex page may carry only metas named"),
+    # A page that is not UTF-8, or cannot be read, is refused in 1 line (check_main_guard also refuses a stack trace
+    # and an absolute path in the output).
+    ("a page that is not UTF-8", lambda root: (root / "site/bad.html").write_bytes(b"<p>\xff</p>\n"),
+     "site/bad.html is not valid UTF-8, so the guard refuses it"),
+    *((("an unreadable page", lambda root: os.chmod(root / "site/index.html", 0),
+        "site/index.html cannot be read (PermissionError), so the guard refuses it"),) if os.geteuid() != 0 else ()),
+    # The guard reads each page with the vendored HTML5 parser (tools/build-site.py robots_meta_readings), with
+    # scripting off and with scripting on, and refuses a robots meta in either reading and any HTML5 parse error.
+    ("a robots meta inside a template",
+     lambda root: guard_home(root, '<template><meta name="robots" content="noindex"></template>'), "carries a robots meta"),
+    ("a robots meta in math text", lambda root: guard_home(root, '<math><mi><meta name="robots" content="noindex"></mi></math>'),
+     "carries a robots meta"),
+    ("a robots meta in an svg foreignObject",
+     lambda root: guard_home(root, '<svg><foreignObject><meta name="robots" content="noindex"></foreignObject></svg>'),
+     "carries a robots meta"),
+    ("a robots meta name with blanks around it", lambda root: guard_home(root, '<meta name=" robots " content="noindex">'),
+     "carries a robots meta"),
+    ("a self-closing template in the head", lambda root: guard_home(root, '<template/>'), "HTML5 parse errors"),
+    ("a math element in the head", lambda root: guard_home(root, '<math></math>'), "HTML5 parse errors"),
+    ("a noscript inside svg", lambda root: guard_home(root, '<svg><noscript><p>x</p></noscript></svg>'),
+     "HTML5 parse errors"),
+    ("a robots meta after a noscript inside svg inside a template",
+     lambda root: guard_home(root, '<template><svg><noscript></svg></template><noscript><!--</noscript>'
+                                   '<meta name="robots" content="noindex">--></noscript></svg></template>'),
+     "scripting on: robots"),
+    ("a noscript inside a noscript", lambda root: guard_home(root, '<noscript><noscript><p>x</p></noscript></noscript>'),
+     "HTML5 parse errors"),
+    ("a self-closing noscript", lambda root: guard_home(root, '<noscript/>'), "HTML5 parse errors"),
+    ("a robots meta after a noscript end tag in a comment in a noscript",
+     lambda root: guard_home(root, '<noscript><!--</noscript><meta name="robots" content="noindex">--></noscript>'),
+     "scripting on: robots"),
+    ("a robots meta inside a noscript",
+     lambda root: guard_home(root, '<noscript><meta name="robots" content="noindex"></noscript>'),
+     "scripting off: robots"),
+    ("a robots meta after a noscript end tag in a script in a noscript",
+     lambda root: guard_home(root, '<noscript><script></noscript><meta name="robots" content="noindex"></script>'
+                                   '</noscript>'), "scripting on: robots"),
+    ("a robots meta after a noscript end tag in a title in a noscript",
+     lambda root: guard_home(root, '<noscript><title></noscript><meta name="robots" content="noindex"></title>'
+                                   '</noscript>'), "scripting on: robots"),
+    ("a robots meta after a noscript end tag in a quote in a noscript",
+     lambda root: guard_home(root, '<noscript><p title="</noscript><meta name="robots" content="noindex">">x</p>'
+                                   '</noscript>'), "scripting on: robots"),
+    ("a processing instruction inside a noscript", lambda root: guard_home(root, '<noscript><?x></noscript>'),
+     "HTML5 parse errors"),
+    ("a noscript without an end tag", lambda root: guard_home(root, '<noscript><p>x</p>'), "HTML5 parse errors"),
+    ("a self-closing title after a breakout p in svg",
+     lambda root: guard_home(root, '<svg><p><title/><!--</title><meta name="robots" content="noindex">--></svg>'),
+     "carries a robots meta"),
+    ("a self-closing title after an ancestor end tag in svg",
+     lambda root: guard_home(root, '<b><svg></b><title/><!--</title><meta name="robots" content="noindex">--></svg>'),
+     "carries a robots meta"),
+    ("a robots meta inside svg", lambda root: guard_home(root, '<svg><meta name="robots" content="noindex"></svg>'),
+     "carries a robots meta"),
+    ("a robots meta after an svg end tag inside an svg script",
+     lambda root: guard_home(root, '<svg><script></svg><meta name="robots" content="noindex"></script>'),
+     "carries a robots meta"),
+    ("a robots meta after an svg end tag inside an svg title",
+     lambda root: guard_home(root, '<svg><title></svg><meta name="robots" content="noindex"></title>'),
+     "carries a robots meta"),
+    ("a robots meta in a comment after a script holding <!--<script>",
+     lambda root: guard_home(root, '<script><!--<script></script><!--</script><meta name="robots" content="noindex">'
+                                   '-->'), "carries a robots meta"),
+    ("a robots meta in a quote after a script holding <!--<script>",
+     lambda root: guard_home(root, '<script><!--<script></script><p title="</script>'
+                                   '<meta name="robots" content="noindex">">'), "carries a robots meta"),
+    ("a robots meta after a self-closing title",
+     lambda root: guard_home(root, '<title/><script></title><meta name="robots" content="noindex"></script>'),
+     "carries a robots meta"),
+    ("a robots meta after a CDATA section start",
+     lambda root: guard_home(root, '<![CDATA[><meta name="robots" content="noindex">]]>'), "carries a robots meta"),
+    ("a robots meta after an abrupt comment <!-->",
+     lambda root: guard_home(root, '<!--><meta name="robots" content="noindex">-->'), "carries a robots meta"),
+    ("a robots meta after an abrupt comment <!--->",
+     lambda root: guard_home(root, '<!---><meta name="robots" content="noindex">-->'), "carries a robots meta"),
+    ("a comment holding --", lambda root: guard_home(root, '<!-- a -- b -->'), "HTML5 parse errors"),
+    ("a CDATA section", lambda root: guard_home(root, '<![CDATA[x]]>'), "HTML5 parse errors"),
+    # The bypasses of the fourth review of the html.parser scan (D-519): a select, a quoted end tag attribute, a
+    # doubled = in an attribute, and comment ends that html.parser and an HTML parser read at different places.
+    # Each prints the robots meta of both readings, which the html.parser scan did not.
+    ("a robots meta after a style inside a select",
+     lambda root: guard_home(root, '<select><style></select><meta name="robots" content="noindex"></style>'),
+     BOTH_READINGS),
+    ("a robots meta after a quoted end tag attribute",
+     lambda root: guard_home(root, '</p title="><script>"><meta name="robots" content="noindex"></script>'),
+     BOTH_READINGS),
+    ("a robots meta after a quoted attribute on a noscript end tag",
+     lambda root: guard_home(root, '<noscript></noscript title="><script>"><meta name="robots" content="noindex">'
+                                   '</script>'), BOTH_READINGS),
+    ("a robots meta after a doubled = in an attribute",
+     lambda root: guard_home(root, "<div a==\"><meta name='robots' content='noindex'><!--\" b=\"-->\"></div>"),
+     BOTH_READINGS),
+    ("a robots meta after a comment ending -- >",
+     lambda root: guard_home(root, '<!--x--><!--x-- ><script>--><meta name="robots" content="noindex"></script>'),
+     BOTH_READINGS),
+    ("a robots meta after an empty comment and an abrupt comment",
+     lambda root: guard_home(root, '<!----><!--><meta name="robots" content="noindex">-->'), BOTH_READINGS),
+    # Pages on which only some HTML parsers read a robots meta as active: the HTML5 parse error refuses each.
+    ("a robots meta in a style after an empty end tag in svg",
+     lambda root: guard_body(root, '<svg></></svg><style><meta name=robots>'), "HTML5 parse errors"),
+    ("a robots meta in a textarea after an empty end tag in svg",
+     lambda root: guard_body(root, '<svg></></svg><textarea>x<meta name=robots>'), "HTML5 parse errors"),
+    ("a robots meta after a keygen and an empty end tag in svg",
+     lambda root: guard_body(root, '<keygen><p><svg></></svg><title></style><meta name=robots content=noindex>'),
+     "HTML5 parse errors"),
+    # A meta of a name outside ROBOTS_META_NAME whose content keeps the page out of search indexes.
+    *((f"a {name} meta of {content}", lambda root, name=name, content=content: guard_home(
+        root, f'<meta name="{name}" content="{content}">'), "carries a robots meta")
+      for name, content in (("google-extended", "noindex"), ("bingpreview", "noindex"), ("anything", "none"),
+                            ("apis-google", "nofollow"))),
+    # An obsolete command element, which html5lib 1.1 keeps in the head and a browser does not.
+    ("a command element before a robots meta",
+     lambda root: guard_home(root, '<command><meta name="robots" content="noindex">'), "obsolete-command-element"),
+    # A page under site/assets/baseline is read too.
+    ("a robots meta on a page under site/assets/baseline",
+     lambda root: (root / "site/assets/baseline/preview.html").write_text(
+         '<!doctype html><html><head><meta name="robots" content="noindex, nofollow"><title>x</title></head>'
+         '<body></body></html>', encoding="utf-8"),
+     "site/assets/baseline/preview.html carries a robots meta"),
+    # A site.json whose pages cannot be read, refused in 1 line with no stack trace.
+    *((f"site.json pages {label}", lambda root, pages=pages: set_config(root, pages=pages),
+       'site-src/site.json "pages" is not a list of objects each with a string "path"')
+      for label, pages in (("as a string", "x"), ("holding a page with no path", [{"id": "x"}]),
+                           ("holding a path that is not a string", [{"path": 5}]), ("holding a string", ["x"]))),
+    # A name that is robots or a crawler only once a zero-width character is dropped or its letters are folded beyond
+    # ASCII (robots_name's loose reading), each of index, follow.
+    *((f"a meta named {name!r}", lambda root, name=name: guard_home(
+        root, f'<meta name="{name}" content="index, follow">'), "carries a robots meta")
+      for name in ("\u2060robots", "\ufeffrobots", "\u180erobots", "\u200crobots", "\u200drobots", "robot\u017f",
+                   "\u212abot")),
+    # The vendored parser's pin is checked even when no page is read.
+    ("a changed vendor manifest and no page",
+     lambda root: ([path.unlink() for path in (root / "site").rglob("*.html")],
+                   (root / "tools/vendor/SHA256SUMS").write_text("x\n", encoding="ascii")),
+     "the vendored HTML5 parser cannot be trusted"),
+)
+
+# Changes the main guard must let through: each leaves the copy as main may carry it.
+GUARD_PASSES = (
+    ("the committed tree", lambda root: None),
+    ("preview false", lambda root: set_config(root, preview=False)),
+    ("a robots meta inside a comment", lambda root: guard_home(root, '<!-- <meta name="robots" content="noindex"> -->')),
+    ("X-Robots-Tag on one file's rule", lambda root: guard_headers(root, "/robots.txt\n  X-Robots-Tag: noindex")),
+    ("a detach of X-Robots-Tag in /*", lambda root: guard_headers(root, "/*\n  ! X-Robots-Tag")),
+    ("an accessible svg title", lambda root: guard_body(root, '<svg><title>A mark</title></svg>')),
+    ("a script holding a < after an svg that held a desc",
+     lambda root: guard_body(root, '<svg><desc>A mark</desc></svg><script>if (1 < 2) {}</script>')),
+    ("a self-closing svg title", lambda root: guard_body(root, '<svg><title/></svg>')),
+    ("an svg path and circle", lambda root: guard_body(root, '<svg><circle r="1"/><path d="M0 0"></path></svg>')),
+    # The shape of the noscript in site-src/pages/instructions.html:7.
+    ("the instructions page's noscript",
+     lambda root: guard_body(root, '<noscript><p>Your browser has JavaScript switched off, so the Copy button is '
+                                   'unavailable. Select the text below to copy it, or use the download links above.'
+                                   '</p></noscript>')),
+    ("a noscript paragraph with a plain attribute, then a noscript",
+     lambda root: guard_body(root, '<noscript><p class="note">Turn scripts on.</p></noscript><noscript></noscript>')),
+    ("a link inside a noscript in the head",
+     lambda root: guard_home(root, '<noscript><link rel="stylesheet" href="x.css"></noscript>')),
+    ("a math element in the body", lambda root: guard_body(root, '<math><mi>x</mi></math>')),
+)
+
+
+def vendor_copy(scratch: Path) -> Path:
+    """A copy of tools/build-site.py and tools/vendor under ``scratch``/tools, for changes to the vendored parser.
+    The generator takes the vendored parser from the root it builds or checks, so a case that changes the copy's
+    vendor folder runs the copy with ``scratch`` as that root (vendor_copy(guard_root(...)) or --root ``scratch``);
+    a vendor folder already there, as guard_root makes it, is kept."""
+    tools = scratch / "tools"
+    tools.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(GENERATOR, tools / "build-site.py")
+    if not (tools / "vendor").exists():
+        shutil.copytree(REPO_ROOT / "tools/vendor", tools / "vendor", symlinks=True)
+    return tools
+
+
+def vendor_repin(vendor: Path, count: bool) -> None:
+    """Set the pin of the copied tools/build-site.py beside ``vendor`` to the manifest under ``vendor``:
+    VENDOR_MANIFEST_SHA256, and VENDOR_FILE_COUNT too when ``count`` is true, so a case reaches the layer behind."""
+    manifest = (vendor / "SHA256SUMS").read_bytes()
+    generator = vendor.parent / "build-site.py"
+    text = generator.read_text(encoding="utf-8")
+    text = re.sub(r'^VENDOR_MANIFEST_SHA256 = "[0-9a-f]{64}"$',
+                  f'VENDOR_MANIFEST_SHA256 = "{hashlib.sha256(manifest).hexdigest()}"', text, count=1, flags=re.M)
+    if count:
+        text = re.sub(r"^VENDOR_FILE_COUNT = \d+$", f"VENDOR_FILE_COUNT = {manifest.count(b'\n')}", text, count=1,
+                      flags=re.M)
+    generator.write_text(text, encoding="utf-8")
+
+
+def vendor_relist(vendor: Path, relative: str, content: bytes | None, repin: str | None = "all") -> None:
+    """Write ``content`` to ``relative`` under ``vendor`` (remove it when None, with every file under it when it is a
+    folder) and record the change in the manifest, so the manifest still matches, and then in the pin of the copied
+    generator (vendor_repin): its SHA256 and file count when ``repin`` is "all", its SHA256 alone when "digest", and
+    neither when None."""
+    path = vendor / relative
+    manifest = vendor / "SHA256SUMS"
+    lines = [line for line in manifest.read_text(encoding="ascii").splitlines()
+             if line.split("  ", 1)[1] != relative and not line.split("  ", 1)[1].startswith(relative + "/")]
+    if content is None:
+        shutil.rmtree(path) if path.is_dir() else path.unlink()
+    else:
+        path.write_bytes(content)
+        lines.append(f"{hashlib.sha256(content).hexdigest()}  {relative}")
+    manifest.write_text("".join(line + "\n" for line in sorted(lines, key=lambda line: line.split("  ", 1)[1])),
+                        encoding="ascii")
+    if repin:
+        vendor_repin(vendor, repin == "all")
+
+
+def vendor_link(vendor: Path) -> None:
+    """Move ``vendor`` beside itself and leave a symbolic link to it in its place."""
+    real = vendor.parent / "vendor-real"
+    vendor.rename(real)
+    vendor.symlink_to(real, target_is_directory=True)
+
+
+# The SHA256 of tools/vendor/SHA256SUMS, held here too, so a change to the manifest and to the pin in
+# tools/build-site.py together still fails this suite.
+VENDOR_MANIFEST_PIN = "75f4d7a043dda7314b929cedcbd938120ca63214995cd303348361374dd07ceb"
+UNREADABLE_CASES = os.geteuid() != 0  # a mode-0 path stays readable to root
+
+# Changes to a copy of the vendored parser (vendor_copy) on which the main guard must refuse every page it reads: a
+# name, the change to the copy's vendor folder, and a phrase the output must hold.
+VENDOR_REFUSALS = (
+    ("a vendored file that does not match the manifest",
+     lambda vendor: (vendor / "html5lib/html5parser.py").write_bytes((vendor / "html5lib/html5parser.py").read_bytes()
+                                                                     + b"\n"),
+     "tools/vendor/html5lib/html5parser.py does not match its SHA256"),
+    ("a vendored file the manifest does not list", lambda vendor: (vendor / "html5lib/extra.py").write_text(""),
+     "tools/vendor/html5lib/extra.py is not in the manifest"),
+    ("a vendored file changed and relisted, the pin unchanged",
+     lambda vendor: vendor_relist(vendor, "html5lib/html5parser.py", b"# changed\n", repin=None),
+     "does not have the SHA256 that tools/build-site.py pins"),
+    ("the html5lib LICENSE removed and delisted, the SHA256 pin updated",
+     lambda vendor: vendor_relist(vendor, "html5lib-1.1.dist-info/LICENSE", None, repin="digest"),
+     "lists 55 files, not the 56"),
+    ("an extra file listed, the SHA256 pin updated",
+     lambda vendor: vendor_relist(vendor, "html5lib/extra.py", b"", repin="digest"), "lists 57 files, not the 56"),
+    ("a vendored html5lib of another version, relisted and repinned",
+     lambda vendor: vendor_relist(vendor, "html5lib/__init__.py", (vendor / "html5lib/__init__.py").read_bytes()
+                                  .replace(b'__version__ = "1.1"', b'__version__ = "1.2"')),
+     "the vendored html5lib is not 1.1"),
+    ("tools/vendor a symbolic link", vendor_link, "tools/vendor is a symbolic link"),
+    ("a symbolic link inside tools/vendor", lambda vendor: (vendor / "html5lib/link.py").symlink_to("__init__.py"),
+     "tools/vendor/html5lib/link.py is a symbolic link"),
+    ("a folder the manifest does not list", lambda vendor: (vendor / "html5lib/extra").mkdir(),
+     "tools/vendor/html5lib/extra/ is a folder the manifest does not list"),
+    *((("an unreadable folder", lambda vendor: os.chmod(vendor / "html5lib/filters", 0),
+        "tools/vendor/html5lib/filters cannot be read"),
+       ("an unreadable vendored file", lambda vendor: os.chmod(vendor / "six.py", 0),
+        "tools/vendor/six.py cannot be read")) if UNREADABLE_CASES else ()),
+    ("a bytecode cache the manifest does not list",
+     lambda vendor: ((vendor / "html5lib/__pycache__").mkdir(),
+                     (vendor / "html5lib/__pycache__/__init__.cpython-314.pyc").write_bytes(b"")),
+     "is not in the manifest"),
+    ("a missing manifest", lambda vendor: (vendor / "SHA256SUMS").unlink(), "cannot be read"),
+    ("a manifest entry for a missing file",
+     lambda vendor: (vendor / "SHA256SUMS").write_text((vendor / "SHA256SUMS").read_text(encoding="ascii")
+                                                       + "0" * 64 + "  html5lib/gone.py\n", encoding="ascii"),
+     "html5lib/gone.py in the manifest is missing"),
+    ("a manifest line naming the manifest itself, the SHA256 pin updated",
+     lambda vendor: ((vendor / "SHA256SUMS").write_text((vendor / "SHA256SUMS").read_text(encoding="ascii")
+                                                        + "0" * 64 + "  SHA256SUMS\n", encoding="ascii"),
+                     vendor_repin(vendor, False)),
+     "line 57 of tools/vendor/SHA256SUMS is not a single <sha256>  <path> entry"),
+    ("a vendored html5lib that does not import, listed in the manifest",
+     lambda vendor: vendor_relist(vendor, "html5lib/__init__.py", b"raise ImportError('broken')\n"), "does not import"),
+    # The machine running the tests may hold an html5lib in site-packages; the guard must not fall back to it.
+    ("no vendored html5lib, listed in the manifest", lambda vendor: vendor_relist(vendor, "html5lib", None),
+     "does not import"),
+    ("no vendored webencodings, listed in the manifest", lambda vendor: vendor_relist(vendor, "webencodings", None),
+     "does not import"),
+)
+
+
+def check_vendor(failures: list[str]) -> int:
+    """The vendored HTML5 parser: tools/vendor matches its manifest, and on a copy changed by each VENDOR_REFUSALS
+    case the main guard exits 1 refusing every page it reads, as it fails closed."""
+    problems = load_module(GENERATOR).vendor_problems(REPO_ROOT / "tools/vendor")
+    if problems:
+        failures.append(f"tools/vendor does not match tools/vendor/SHA256SUMS: {problems[:3]}")
+    config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
+    noindex = {page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
+               for page in config["pages"] if page.get("noindex")}
+    read = sorted(path.relative_to(REPO_ROOT / "site").as_posix() for path in (REPO_ROOT / "site").rglob("*.html")
+                  if path.relative_to(REPO_ROOT / "site").as_posix() not in noindex)
+    for name, change, phrase in VENDOR_REFUSALS:
+        with tempfile.TemporaryDirectory() as scratch:
+            root = guard_root(Path(scratch))
+            tools = vendor_copy(root)
+            change(tools / "vendor")
+            result = subprocess.run([sys.executable, "-I", str(tools / "build-site.py"), "--root", str(root),
+                                     "--main-guard"], capture_output=True, text=True)
+            refused = [page for page in read
+                       if f"site/{page} cannot be read by the vendored HTML5 parser" in result.stdout]
+            output = result.stdout + result.stderr
+            if result.returncode != 1 or refused != read or phrase not in result.stdout:
+                failures.append(f"vendored parser, {name}: exit {result.returncode}, refused {len(refused)} of "
+                                f"{len(read)} pages, expected 1 refusing every page printing {phrase!r} "
+                                f"({result.stdout.strip()[:300]} {result.stderr.strip()[:200]})")
+            if "Traceback" in output or scratch in output or str(REPO_ROOT) in output:
+                failures.append(f"vendored parser, {name}: the refusal prints a stack trace or an absolute path "
+                                f"({output.strip()[:300]})")
+            for folder, folders, _ in os.walk(tools / "vendor"):
+                os.chmod(folder, 0o755)
+                for child in folders:
+                    os.chmod(Path(folder) / child, 0o755)
+    return 1 + len(VENDOR_REFUSALS)
+
+
+def vendor_script(tools: Path, body: str) -> str:
+    """A Python program that loads the generator copy under ``tools`` as ``m`` and then runs ``body``."""
+    return ("import importlib.util, os, sys\n"
+            f"spec = importlib.util.spec_from_file_location('generator_copy', {str(tools / 'build-site.py')!r})\n"
+            "m = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(m)\n" + body)
+
+
+def check_vendor_pin(failures: list[str]) -> int:
+    """The pin: tools/build-site.py holds VENDOR_MANIFEST_PIN as the SHA256 of tools/vendor/SHA256SUMS, the manifest
+    lists exactly 56 files, and the committed manifest has that SHA256."""
+    generator = load_module(GENERATOR)
+    manifest = (REPO_ROOT / "tools/vendor/SHA256SUMS").read_bytes()
+    if generator.VENDOR_MANIFEST_SHA256 != VENDOR_MANIFEST_PIN or generator.VENDOR_FILE_COUNT != 56:
+        failures.append("vendor pin: tools/build-site.py does not pin the manifest at VENDOR_MANIFEST_PIN and 56 files")
+    if hashlib.sha256(manifest).hexdigest() != VENDOR_MANIFEST_PIN or manifest.count(b"\n") != 56:
+        failures.append("vendor pin: tools/vendor/SHA256SUMS is not the pinned manifest of 56 files")
+    return 2
+
+
+def check_parser_child(failures: list[str]) -> int:
+    """Each page is parsed in a parser child (tools/build-site.py PARSER_CHILD) that imports tools/vendor and the
+    standard library alone: a stand-in for each vendored package in tools/, the working folder and PYTHONPATH, with
+    the vendored copy removed (pin updated), is never run and the guard refuses. On a copy of the generator, each
+    CHILD_FAILURES case refuses the page with its phrase: a child that cannot start, fails, runs too long, writes
+    output that is not its readings, or imports a vendored package from elsewhere; a page as bytes or not UTF-8; and a
+    vendored copy off its pin, which starts no child. The child runs under -I and -S with an empty environment
+    (locale coercion may add LC_CTYPE), no bytecode is written under tools/vendor, and a VendorError that reaches main()
+    gives exit 1 and a 1-line refusal."""
+    cases = 0
+    for package in VENDOR_PACKAGES_TESTED:
+        cases += 1
+        with tempfile.TemporaryDirectory() as scratch:
+            root = guard_root(Path(scratch))
+            tools = vendor_copy(root)
+            vendor_relist(tools / "vendor", package if package != "six" else "six.py", None)
+            marker = Path(scratch) / "stand-in-ran"
+            elsewhere = Path(scratch) / "elsewhere"
+            elsewhere.mkdir()
+            for folder in (tools, elsewhere):
+                (folder / f"{package}.py").write_text(f"open({str(marker)!r}, 'w').close()\n", encoding="utf-8")
+            env = {key: value for key, value in os.environ.items() if not key.startswith("PYTHON")}
+            env["PYTHONPATH"] = str(elsewhere)
+            result = subprocess.run([sys.executable, str(tools / "build-site.py"), "--root", str(root),
+                                     "--main-guard"], capture_output=True, text=True, cwd=elsewhere, env=env)
+            if result.returncode != 1 or marker.exists() or "does not import" not in result.stdout:
+                failures.append(f"parser child, a stand-in {package}: exit {result.returncode}, stand-in ran "
+                                f"{marker.exists()}, expected 1 with 'does not import' and the stand-in never run "
+                                f"({result.stdout.strip()[:300]})")
+    home = (REPO_ROOT / "site/index.html").read_text(encoding="utf-8")
+    page = home.replace("<head>", "<head>" + ROBOTS_META, 1)
+    with tempfile.TemporaryDirectory() as scratch:
+        tools = vendor_copy(Path(scratch) / "copy")
+        marker = Path(scratch) / "child-ran"
+        elsewhere = Path(scratch) / "elsewhere"
+        elsewhere.mkdir()
+        shutil.copyfile(REPO_ROOT / "tools/vendor/six.py", elsewhere / "six.py")
+        for name, change, phrase in CHILD_FAILURES:
+            cases += 1
+            module = load_module(tools / "build-site.py")
+            text = change(module, Path(scratch), marker, elsewhere, page)
+            try:
+                module.html5_readings(text if text is not None else page, tools / "vendor")
+                message = None
+            except module.VendorError as error:
+                message = str(error)
+            problems = module.draft_robots_problems(text if text is not None else page, tools / "vendor")
+            if message is None or phrase not in message or not problems or phrase not in problems[0] \
+                    or scratch in message or marker.exists():
+                failures.append(f"parser child, {name}: expected a refusal naming {phrase!r} and no child run, got "
+                                f"{message!r} ({problems[:1]})")
+            shutil.rmtree(tools / "vendor")
+            shutil.copytree(REPO_ROOT / "tools/vendor", tools / "vendor", symlinks=True)
+        # The child's flags and environment, reported through the errors member of its readings.
+        cases += 1
+        module = load_module(tools / "build-site.py")
+        module.PARSER_CHILD = ("import json, os, sys\nsys.stdout.write(json.dumps({'errors': [str(sys.flags.isolated), "
+                               "str(sys.flags.no_site), ','.join(sorted(os.environ))], 'metas': [[], []]}))\n")
+        readings, errors = module.html5_readings(page, tools / "vendor")
+        if errors[:2] != ["1", "1"] or errors[2] not in ("", "LC_CTYPE"):
+            failures.append(f"parser child: not run under -I and -S with an empty environment ({errors})")
+        # A parse writes no bytecode under the vendored copy.
+        cases += 1
+        load_module(tools / "build-site.py").html5_readings(page, tools / "vendor")
+        written = sorted(path.relative_to(tools).as_posix() for path in (tools / "vendor").rglob("*")
+                         if path.suffix == ".pyc" or path.name == "__pycache__")
+        if written:
+            failures.append(f"parser child: bytecode written under the vendor copy {written}")
+        # main() turns a VendorError that reaches it into a 1-line refusal and exit 1, with no stack trace, so this
+        # case fails when that catch is removed.
+        cases += 1
+        body = ("import contextlib, io\n"
+                "def refuse(root):\n    raise m.VendorError('a planted vendor refusal')\n"
+                "m.main_guard_problems = refuse\nbuffer = io.StringIO()\n"
+                "with contextlib.redirect_stderr(buffer):\n    code = m.main(['--main-guard'])\n"
+                "print('exit', code, buffer.getvalue().strip())\n")
+        env = {key: value for key, value in os.environ.items() if not key.startswith("PYTHON")}
+        result = subprocess.run([sys.executable, "-c", vendor_script(tools, body)], capture_output=True, text=True,
+                                env=env, cwd=scratch)
+        if "exit 1 build-site: a planted vendor refusal" not in result.stdout or result.returncode != 0:
+            failures.append(f"parser child, a VendorError that reaches main(): got exit {result.returncode} "
+                            f"({result.stdout.strip()[:300]} {result.stderr.strip()[-300:]})")
+    return cases
+
+
+def child_program(module, program: str) -> None:
+    """Make ``program`` the parser child of the generator copy ``module``."""
+    module.PARSER_CHILD = program
+
+
+def child_imports_from(module, scratch: Path, package: str) -> None:
+    """Make the parser child of the generator copy ``module`` find an unchanged copy of the vendored ``package`` (a
+    folder of tools/vendor), made in a folder of ``scratch`` outside the vendored copy, ahead of the vendored copy."""
+    outside = scratch / f"outside-{package}"
+    shutil.copytree(REPO_ROOT / "tools/vendor" / package, outside / package, dirs_exist_ok=True)
+    child_program(module, module.PARSER_CHILD.replace("sys.path[:] = [vendor] + ",
+                                                      f"sys.path[:] = [{str(outside)!r}, vendor] + ", 1))
+
+
+def child_output(module, output: bytes) -> None:
+    """Make the parser child of the generator copy ``module`` a program that writes ``output`` and exits 0."""
+    child_program(module, f"import sys\nsys.stdout.buffer.write({output!r})\n")
+
+
+VENDOR_PACKAGES_TESTED = ("html5lib", "webencodings", "six")
+# Each refusal of the parser child (tools/build-site.py html5_readings): a name, a change to a loaded generator copy
+# (called with the module, the scratch folder, a marker file a child must not create, a folder holding a stand-in
+# six and the page) that returns the text to parse or None for the page, and a phrase the refusal must hold.
+CHILD_FAILURES = (
+    ("a child that cannot start",
+     lambda m, scratch, marker, elsewhere, page: setattr(m, "PARSER_PYTHON", str(scratch / "no-python")),
+     "the HTML5 parser child cannot start (FileNotFoundError)"),
+    ("no interpreter to start the child",
+     lambda m, scratch, marker, elsewhere, page: setattr(m, "PARSER_PYTHON", ""), "no Python interpreter is known"),
+    ("a child that fails", lambda m, scratch, marker, elsewhere, page: child_program(m, "raise SystemExit(9)\n"),
+     "the HTML5 parser child failed (exit status 9)"),
+    ("a child that raises",
+     lambda m, scratch, marker, elsewhere, page: child_program(m, "raise RuntimeError('planted')\n"),
+     "the HTML5 parser child failed (exit status 1)"),
+    ("a child that runs too long",
+     lambda m, scratch, marker, elsewhere, page: (child_program(m, "import time\ntime.sleep(30)\n"),
+                                                  setattr(m, "PARSER_TIMEOUT", 0.5))[0],
+     "the HTML5 parser child did not finish within 0.5 seconds"),
+    *((f"a child writing {label}", lambda m, scratch, marker, elsewhere, page, output=output: child_output(m, output),
+       "the HTML5 parser child wrote output that is not its readings")
+      for label, output in (
+          ("nothing", b""), ("text that is not JSON", b"not json"), ("bytes that are not UTF-8", b'"\xff"'),
+          ("a JSON list", b"[]"), ("a JSON list of the member names", b'["errors", "metas"]'),
+          ("metas that are not a list", b'{"errors": [], "metas": 5}'), ("an extra member", b'{"errors": [], "metas": [[], []], "x": 1}'),
+          ("errors that are not a list", b'{"errors": "x", "metas": [[], []]}'),
+          ("an error code that is not a string", b'{"errors": [1], "metas": [[], []]}'),
+          ("1 reading", b'{"errors": [], "metas": [[]]}'),
+          ("a reading that is not a list", b'{"errors": [], "metas": [{}, []]}'),
+          ("a meta of 2 members", b'{"errors": [], "metas": [[["robots", "noindex"]], []]}'),
+          ("a meta that is not a list", b'{"errors": [], "metas": [[{"a": 1, "b": 2, "c": 3}], []]}'),
+          ("a meta of 4 members", b'{"errors": [], "metas": [[["robots", "noindex", true, 1]], []]}'),
+          ("an active flag that is not a boolean", b'{"errors": [], "metas": [[["robots", "noindex", 1]], []]}'),
+          ("a content that is not a string", b'{"errors": [], "metas": [[["robots", 1, true]], []]}'),
+          )),
+    ("a child writing deeply nested JSON",
+     lambda m, scratch, marker, elsewhere, page: child_program(m, "import sys\nsys.stdout.write('[' * 100000 + ']' * 100000)\n"),
+     "the HTML5 parser child wrote output that is not its readings"),
+    ("a vendored package imported from elsewhere",
+     lambda m, scratch, marker, elsewhere, page: child_program(m, m.PARSER_CHILD.replace(
+         "sys.path[:] = [vendor] + ", f"sys.path[:] = [{str(elsewhere)!r}, vendor] + ", 1)),
+     "a vendored package was not imported from tools/vendor"),
+    # The origin check covers each vendored package, not six alone: html5lib or webencodings imported from an
+    # unchanged copy outside the vendored copy, with the others from it, is refused too.
+    *((f"{package} imported from elsewhere",
+       lambda m, scratch, marker, elsewhere, page, package=package: child_imports_from(m, scratch, package),
+       "a vendored package was not imported from tools/vendor")
+      for package in ("html5lib", "webencodings")),
+    ("a page as bytes", lambda m, scratch, marker, elsewhere, page: page.encode("utf-8"), "as bytes, not as text"),
+    ("a page that is not UTF-8", lambda m, scratch, marker, elsewhere, page: page + "\ud800",
+     "the page is not valid UTF-8"),
+    ("a vendored copy off its pin",
+     lambda m, scratch, marker, elsewhere, page: (
+         child_program(m, f"open({str(marker)!r}, 'w').close()\n"),
+         (scratch / "copy/tools/vendor/html5lib/html5parser.py").write_bytes(b"# changed\n"))[0],
+     "tools/vendor/html5lib/html5parser.py does not match its SHA256"),
+    # A child that writes its readings but also writes to stderr, and readings that json.loads would accept although
+    # they name a member twice or hold a lone surrogate.
+    ("a child writing to stderr",
+     lambda m, scratch, marker, elsewhere, page: child_program(
+         m, "import sys\nsys.stderr.write('x')\nsys.stdout.write('{\"errors\": [], \"metas\": [[], []]}')\n"),
+     "the HTML5 parser child wrote to stderr"),
+    *((f"a child writing {label}", lambda m, scratch, marker, elsewhere, page, output=output: child_output(m, output),
+       "the HTML5 parser child wrote output that is not its readings")
+      for label, output in (
+          ("a member named twice", b'{"errors": ["unexpected-end-tag"], "errors": [], "metas": [[], []]}'),
+          ("a lone surrogate", b'{"errors": ["\\ud800"], "metas": [[], []]}'),
+          ("a meta name that is not a string", b'{"errors": [], "metas": [[[1, "noindex", true]], []]}'),
+          ("3 readings", b'{"errors": [], "metas": [[], [], []]}'))),
+)
+
+# Draft and preview pages that the html.parser scan (PageScan) passes and only the vendored HTML5 parser refuses, each
+# as a change to the built preview home page and a phrase the refusal must hold.
+DRAFT_PARSER_REFUSALS = (
+    ("a second robots meta in upper case",
+     lambda home: home.replace("<head>", '<head><meta name="ROBOTS" content="all">', 1), "exactly 1 active robots meta"),
+    ("a script differential hiding a robots meta of index, follow",
+     lambda home: home.replace(
+         ROBOTS_META, '<script type="application/json"><!--<script></script>' + ROBOTS_META + '<!--</script>-->'
+                      '<meta name="ROBOTS" content="index, follow">', 1), "exactly 1 active robots meta"),
+    ("the robots meta moved into the body",
+     lambda home: home.replace(ROBOTS_META, "", 1).replace("</h1>", "</h1>" + ROBOTS_META, 1),
+     "exactly 1 active robots meta"),
+    ("a robots meta in a template", lambda home: home.replace(
+        "<head>", '<head><template><meta name="ROBOTS" content="all"></template>', 1), "exactly 1 active robots meta"),
+    ("the only robots meta in a template",
+     lambda home: home.replace(ROBOTS_META, "<template>" + ROBOTS_META + "</template>", 1),
+     "exactly 1 active robots meta"),
+    ("the only robots meta in upper case with content all",
+     lambda home: home.replace(ROBOTS_META, '<meta name="ROBOTS" content="all">', 1), "exactly 1 active robots meta"),
+    ("an HTML5 parse error", lambda home: home.replace("</h1>", "</h1><!-- a -- b -->", 1), "HTML5 parse errors"),
+    # The robots meta hidden from the HTML5 parser in a JSON script that the html.parser scan reads as closed, with
+    # no HTML5 parse error, beside a meta that is robots only once trimmed, or whose content is noindex, nofollow
+    # only once trimmed of blanks that are not ASCII whitespace.
+    *((f"a hidden robots meta beside {label}", lambda home, meta=meta: hide_robots(home, meta),
+       "exactly 1 active robots meta")
+      for label, meta in (
+          ("a robots name with ASCII blanks", '<meta name=" robots " content="noindex, nofollow">'),
+          ("a robots name with no-break spaces", '<meta name="\xa0robots\xa0" content="noindex, nofollow">'),
+          ("a robots name with an em space", '<meta name="robots\u2003" content="noindex, nofollow">'),
+          ("a robots content with Unicode blanks", '<meta name="ROBOTS" content="\xa0noindex,\u2000nofollow">'),
+          ("a robots content with a no-break space", '<meta name="robots" content="noindex,\xa0nofollow">'))),
+    # A crawler meta beside the robots meta, which the html.parser scan does not read as a robots meta, refused as a
+    # name outside the closed allowlist DRAFT_META_NAMES, known crawler or not; and a name that is robots only once a
+    # zero-width character is dropped, which the same allowlist refuses.
+    *((f"a {name!r} meta of index, follow",
+       lambda home, name=name: home.replace(ROBOTS_META, ROBOTS_META + f'<meta name="{name}" content="index, follow">',
+                                            1), "may carry only metas named")
+      for name in ("oai-searchbot", "claude-searchbot", "google-cloudvertexbot", "googleother", "mediapartners-google",
+                   "yeti", "archive.org_bot", "examplecrawler", "examplebot", "google-extended", "apis-google",
+                   "bingpreview", "chatgpt-user", "qwantify", "anything", "\u200brobots", "robots\u2060",
+                   "\u180erobots", "ROBOTS\ufeff")),
+    # An obsolete command element before the robots meta: html5lib 1.1 keeps it in the head, a browser ends the head
+    # there and reads the robots meta in the body.
+    ("a command element before the robots meta", lambda home: home.replace(ROBOTS_META, "<command>" + ROBOTS_META, 1),
+     "obsolete-command-element"),
+    # The html.parser scan's own preview refusal, which a page with no robots meta reaches.
+    ("no robots meta", lambda home: home.replace(ROBOTS_META, "", 1),
+     "a preview page must carry exactly 1 robots meta"),
+)
+ROBOTS_META = '<meta name="robots" content="noindex, nofollow">'
+
+
+def hide_robots(home: str, meta: str) -> str:
+    """``home`` with its robots meta inside a JSON script, where the html.parser scan still reads it and the HTML5
+    parser reads script text, and ``meta`` after it."""
+    return home.replace(ROBOTS_META, '<script type="application/json"><!--<script></script>' + ROBOTS_META
+                        + '<script type="application/json">--></script>' + meta, 1)
+
+
+# Pages draft_robots_problems() itself must refuse, though the html.parser scan in validate() refuses some of them
+# too: a name, a change to the built preview home page and a phrase of the refusal.
+DRAFT_ONLY_REFUSALS = (
+    ("the only robots meta named googlebot",
+     lambda home: home.replace(ROBOTS_META, '<meta name="googlebot" content="noindex, nofollow">', 1),
+     "exactly 1 active robots meta"),
+    *((f"the only robots meta {label}", lambda home, meta=meta: home.replace(ROBOTS_META, meta, 1),
+       "exactly 1 active robots meta")
+      for label, meta in (
+          ("named with an ASCII blank", '<meta name=" robots" content="noindex, nofollow">'),
+          ("named with a no-break space", '<meta name="\xa0robots" content="noindex, nofollow">'),
+          ("with a no-break space in its content", '<meta name="robots" content="noindex,\xa0nofollow">'),
+          ("with no content", '<meta name="robots">'))),
+    ("a second robots meta that only scripting off reads",
+     lambda home: home.replace("<head>", '<head><noscript><meta name="robots" content="all"></noscript>', 1),
+     "in the head with scripting off"),
+    ("a robots meta that only a noscript holds",
+     lambda home: home.replace(ROBOTS_META, "<noscript>" + ROBOTS_META + "</noscript>", 1),
+     "in the head with scripting on"),
+)
+
+
+def check_draft_parser_rows(failures: list[str]) -> int:
+    """validate() on the built preview home page refuses each DRAFT_PARSER_REFUSALS change, which only the vendored
+    HTML5 parser sees; draft_robots_problems() refuses, with scripting on, a robots meta that only a noscript holds;
+    and with a vendored copy that cannot be trusted, validate() refuses the page as built."""
+    with tempfile.TemporaryDirectory() as scratch:
+        root = make_root(Path(scratch))
+        set_config(root, drop=("provisional",), preview=True)
+        out = Path(scratch) / "out"
+        result = run(root, "--out", str(out))
+        if result.returncode != 0:
+            failures.append(f"draft parser rows: exit {result.returncode}, expected 0: {result.stderr.strip()[:200]}")
+            return 1
+        module = load_module(GENERATOR)
+        config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
+        page = next(p for p in config["pages"] if p["path"] == "")
+        home = (out / "index.html").read_text(encoding="utf-8")
+        if home.count(ROBOTS_META) != 1:
+            failures.append("draft parser rows: the built preview home page does not hold the robots meta once")
+            return 1
+        vendor = root / "tools/vendor"
+        for name, change, phrase in (("as built", lambda text: text, None), *DRAFT_PARSER_REFUSALS):
+            try:
+                module.validate(change(home), page, config, "/", vendor)
+                message = None
+            except module.BuildError as error:
+                message = str(error)
+            if phrase is None and message is not None:
+                failures.append(f"draft parser rows, {name}: refused ({message[:300]})")
+            elif phrase is not None and (message is None or phrase not in message):
+                failures.append(f"draft parser rows, {name}: expected a refusal naming {phrase!r}, got "
+                                f"{(message or 'none')[:300]}")
+        # html5lib 1.1 never leaves a template, svg or math element inside the head, so the metas reader of the parser
+        # child (CHILD_METAS) is held to reading a robots meta inside each as inactive on a tree built by hand.
+        from xml.etree import ElementTree
+        reader: dict = {}
+        exec(compile(module.CHILD_METAS, "CHILD_METAS", "exec"), reader)
+        for wrapper in ("{http://www.w3.org/1999/xhtml}template", "{http://www.w3.org/2000/svg}svg",
+                        "{http://www.w3.org/1998/Math/MathML}math", None):
+            tree = ElementTree.Element("{http://www.w3.org/1999/xhtml}html")
+            head = ElementTree.SubElement(tree, "{http://www.w3.org/1999/xhtml}head")
+            ElementTree.SubElement(ElementTree.SubElement(head, wrapper) if wrapper else head,
+                                   "{http://www.w3.org/1999/xhtml}meta", name="robots", content="noindex, nofollow")
+            if reader["metas"](tree) != [["robots", "noindex, nofollow", wrapper is None]]:
+                failures.append(f"draft parser rows: a robots meta inside {wrapper} in the head is not read as "
+                                f"{'active' if wrapper is None else 'inactive'} ({reader['metas'](tree)})")
+        for name, change, phrase in DRAFT_ONLY_REFUSALS:
+            problems = module.draft_robots_problems(change(home), vendor)
+            if not any(phrase in problem for problem in problems):
+                failures.append(f"draft parser rows, {name}: draft_robots_problems does not refuse naming {phrase!r} "
+                                f"({problems})")
+        # The same parser check on a draft page (a base other than /) and on a noindex page at base / with preview
+        # off: the robots meta hidden from the HTML5 parser beside a robots meta of index, follow.
+        off = dict(config, preview=False)
+        notfound = next(p for p in config["pages"] if p.get("noindex"))
+        for label, text, entry, base in (
+                ("a draft page", hide_robots(home, '<meta name="ROBOTS" content="index, follow">'), page, "/draft/"),
+                ("a noindex page", hide_robots((out / notfound["path"]).read_text(encoding="utf-8"),
+                                               '<meta name="ROBOTS" content="index, follow">'), notfound, "/")):
+            try:
+                module.validate(text, entry, off, base, vendor)
+                message = None
+            except module.BuildError as error:
+                message = str(error)
+            if message is None or "exactly 1 active robots meta" not in message:
+                failures.append(f"draft parser rows, {label}: the parser check does not refuse a hidden robots meta "
+                                f"({(message or 'none')[:300]})")
+        # The html.parser scan's own refusals (PageScan) on a draft page, a noindex page and a robots meta inside an
+        # element of INERT_TAGS, each named by its own phrase, which draft_robots_problems() does not print.
+        for label, text, entry, config_used, base, phrase in (
+                ("a draft page with no robots meta", home.replace(ROBOTS_META, "", 1), page, off, "/draft/",
+                 "a draft page must carry exactly 1 robots meta"),
+                ("a noindex page with no robots meta",
+                 (out / notfound["path"]).read_text(encoding="utf-8").replace(ROBOTS_META, "", 1), notfound, off, "/",
+                 "a noindex page must carry exactly 1 robots meta"),
+                ("a robots meta inside a noscript in the body",
+                 home.replace("</h1>", "</h1><noscript>" + ROBOTS_META + "</noscript>", 1), page, config, "/",
+                 "a robots meta inside an element of INERT_TAGS")):
+            try:
+                module.validate(text, entry, config_used, base, vendor)
+                message = None
+            except module.BuildError as error:
+                message = str(error)
+            if message is None or phrase not in message:
+                failures.append(f"draft parser rows, {label}: expected a refusal naming {phrase!r}, got "
+                                f"{(message or 'none')[:300]}")
+        tools = vendor_copy(Path(scratch) / "copy")
+        shutil.copyfile(REPO_ROOT / "tools/check-install-page.py", tools / "check-install-page.py")
+        vendor_relist(tools / "vendor", "html5lib/html5parser.py", b"# changed\n", repin=None)
+        copy = load_module(tools / "build-site.py")
+        for label, folder in (("a vendored copy that cannot be trusted", tools / "vendor"),
+                              ("no vendor folder", None)):
+            try:
+                copy.validate(home, page, config, "/", folder)
+                message = None
+            except copy.BuildError as error:
+                message = str(error)
+            if message is None or "the vendored HTML5 parser cannot read the page" not in message:
+                failures.append(f"draft parser rows: {label} does not refuse a preview page "
+                                f"({(message or 'none')[:300]})")
+    return len(DRAFT_PARSER_REFUSALS) + len(DRAFT_ONLY_REFUSALS) + 12
+
+
+def check_draft_model(failures: list[str]) -> int:
+    """The V2 draft model (model_draft_tree) is what the main guard must refuse: --main-guard on it exits 1 naming
+    each of its 4 preview states, and main_state turns it back into a tree the guard passes."""
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch) / "repo"
+        (root / "site-src").mkdir(parents=True)
+        shutil.copyfile(REPO_ROOT / "site-src/site.json", root / "site-src/site.json")
+        shutil.copytree(REPO_ROOT / "site", root / "site", symlinks=True)
+        # The guard takes the vendored HTML5 parser from the root it checks.
+        shutil.copytree(REPO_ROOT / "tools/vendor", root / "tools/vendor", symlinks=True)
+        model_draft_tree(root)
+        result = run(root, "--main-guard")
+        for phrase in ('sets "preview": true', "site/draft/ exists", "sets X-Robots-Tag", "carries a robots meta"):
+            if result.returncode != 1 or phrase not in result.stdout:
+                failures.append(f"draft model: --main-guard exit {result.returncode}, expected 1 printing {phrase!r} "
+                                f"({result.stdout.strip()[:300]})")
+        main_state(root)
+        result = run(root, "--main-guard")
+        if result.returncode != 0:
+            failures.append(f"draft model: after main_state, --main-guard exit {result.returncode}, expected 0 "
+                            f"({result.stdout.strip()[:300]})")
+        # The model is idempotent: on a tree that already is the model, it adds no second X-Robots-Tag line (the
+        # committed file's per-file rules carry their own, counted before the model runs).
+        headers = root / "site/_headers"
+        before = len(re.findall(r"x-robots-tag\s*:", headers.read_text(encoding="utf-8"), re.I))
+        model_draft_tree(root)
+        model_draft_tree(root)
+        count = len(re.findall(r"x-robots-tag\s*:", headers.read_text(encoding="utf-8"), re.I))
+        if count != before + 1:
+            failures.append(f"draft model: modelled twice, site/_headers has {count} X-Robots-Tag lines, expected "
+                            f"{before + 1}")
+        # main_state strips the /* rule's X-Robots-Tag even when a comment line comes just before the pattern.
+        main_state(root)
+        headers.write_text(headers.read_text(encoding="utf-8").rstrip("\n")
+                           + "\n\n# held out of indexes\n/*\n  X-Robots-Tag: noindex\n", encoding="utf-8")
+        main_state(root)
+        result = run(root, "--main-guard")
+        if result.returncode != 0:
+            failures.append(f"draft model: main_state left an X-Robots-Tag after a comment before /*, --main-guard "
+                            f"exit {result.returncode} ({result.stdout.strip()[:300]})")
+    return 4
+
+
+def check_main_guard(failures: list[str]) -> int:
+    """The main merge guard, --main-guard, on copies of site.json and site/ in main's controlled flag-off state, made
+    from the committed tree and from the V2 draft model (guard_root): each GUARD_REFUSALS change exits 1 printing its
+    problem (new behaviour), each GUARD_PASSES change exits 0, --main-guard with another option exits 1, and a copy
+    without site/_headers exits 3, as the guard fails closed."""
+    ran = 0
+    for source in SOURCE_TREES:
+        for name, change, phrase in GUARD_REFUSALS + tuple((n, c, None) for n, c in GUARD_PASSES):
+            ran += 1
+            with tempfile.TemporaryDirectory() as scratch:
+                root = guard_root(Path(scratch), source)
+                change(root)
+                result = run(root, "--main-guard")
+                expected = 0 if phrase is None else 1
+                if result.returncode != expected or (phrase is not None and phrase not in result.stdout):
+                    failures.append(f"main guard from {source}, {name}: exit {result.returncode}, expected {expected}"
+                                    f"{'' if phrase is None else f' printing {phrase!r}'} "
+                                    f"({result.stdout.strip()[:300]} {result.stderr.strip()[:200]})")
+                output = result.stdout + result.stderr
+                if "Traceback" in output or scratch in output or str(REPO_ROOT) in output:
+                    failures.append(f"main guard from {source}, {name}: the output holds a stack trace or an absolute "
+                                    f"path ({output.strip()[:300]})")
+                for folder, _, files in os.walk(root / "site"):
+                    for child in files:
+                        os.chmod(Path(folder) / child, 0o644)
+    with tempfile.TemporaryDirectory() as scratch:
+        root = guard_root(Path(scratch))
+        result = run(root, "--main-guard", "--check")
+        if result.returncode != 1 or "takes no other option" not in result.stderr:
+            failures.append(f"main guard, with --check: exit {result.returncode}, expected 1 ({result.stderr.strip()[:200]})")
+        (root / "site/_headers").unlink()
+        result = run(root, "--main-guard")
+        if result.returncode != 3:
+            failures.append(f"main guard, no site/_headers: exit {result.returncode}, expected 3 ({result.stderr.strip()[:200]})")
+    # An entry under site/ the guard cannot read safely, or site/ itself when it cannot be listed, stops it with exit 3
+    # and 1 line naming the repository path alone, never the absolute path of the root.
+    for label, change, phrase in (
+            ("a symbolic link page", lambda root: (root / "site/linked.html").symlink_to("index.html"),
+             "build-site: site/linked.html is not a regular file"),
+            *((("an unreadable folder", lambda root: ((root / "site/locked").mkdir(), (root / "site/locked").chmod(0)),
+                "build-site: site/locked could not be listed (PermissionError)"),
+               ("site/ that cannot be listed", lambda root: (root / "site").chmod(0),
+                "build-site: site could not be listed (PermissionError)")) if UNREADABLE_CASES else ())):
+        ran += 1
+        with tempfile.TemporaryDirectory() as scratch:
+            root = guard_root(Path(scratch))
+            change(root)
+            try:
+                result = run(root, "--main-guard")
+            finally:
+                os.chmod(root / "site", 0o755)
+                for folder, folders, _ in os.walk(root / "site"):
+                    for child in folders:
+                        os.chmod(Path(folder) / child, 0o755)
+            output = result.stdout + result.stderr
+            if (result.returncode != 3 or phrase not in result.stderr or result.stderr.count("\n") != 1
+                    or scratch in output or "Traceback" in output):
+                failures.append(f"main guard, {label}: exit {result.returncode}, expected 3 printing {phrase!r} in 1 "
+                                f"line with no absolute path ({output.strip()[:300]})")
+    return ran + 2
+
+
+def check_guard_workflow(failures: list[str]) -> int:
+    """.github/workflows/draft-guard.yml runs the main guard on every pull_request activity that can bring a change
+    to main: opened, edited (a retarget onto main), reopened and synchronize, into main, and on every push to main
+    (so tools/ci-status.sh, which insists on Draft guard, can read a push to main green), in a job named Draft guard
+    (the name tools/ci-status.sh insists on and branch protection must require), and runs exactly
+    python3 -I tools/build-site.py --main-guard."""
+    text = (REPO_ROOT / ".github/workflows/draft-guard.yml").read_text(encoding="utf-8")
+    trigger = re.search(r"^on:\n  pull_request:\n    types: \[([^\]\n]*)\]\n    branches:\n      - main\n"
+                        r"  push:\n    branches:\n      - main\n\n", text, re.M)
+    if trigger is None or set(trigger.group(1).replace(" ", "").split(",")) != {"opened", "edited", "reopened",
+                                                                                   "synchronize"}:
+        failures.append("guard workflow: the trigger is not pull_request into main with types opened, edited, "
+                        "reopened and synchronize, and push to main")
+    if not re.search(r"^  guard:\n    name: Draft guard\n", text, re.M):
+        failures.append("guard workflow: the guard job is not named Draft guard")
+    if text.count("run: python3 -I tools/build-site.py --main-guard\n") != 1 or re.search(r"^\s*(if|continue-on-error):",
+                                                                                           text, re.M):
+        failures.append("guard workflow: the step does not run the main guard exactly once, unconditionally")
+    return 3
+
+
 def main() -> int:
     failures: list[str] = []
     ran = 0
@@ -4623,6 +5788,17 @@ def main() -> int:
     ran += check_unsearchable_input_folder(failures)
     ran += check_hosted_static_missing(failures)
     ran += check_promotion_build(failures)
+    ran += check_preview_rows(failures)
+    ran += check_promotion_rows(failures)
+    ran += check_provisional_refusal(failures)
+    ran += check_template_digest(failures)
+    ran += check_main_guard(failures)
+    ran += check_vendor(failures)
+    ran += check_vendor_pin(failures)
+    ran += check_parser_child(failures)
+    ran += check_draft_parser_rows(failures)
+    ran += check_draft_model(failures)
+    ran += check_guard_workflow(failures)
     if failures:
         print("test-build-site: failures:")
         for failure in failures:

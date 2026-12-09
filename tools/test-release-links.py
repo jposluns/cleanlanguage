@@ -1062,6 +1062,7 @@ class WriterTest(unittest.TestCase):
         "site",
         ".baseline/pin.toml",
         "tools/sitemap-config.json",
+        "tools/vendor",
     )
 
     def setUp(self):
@@ -2984,6 +2985,7 @@ class WorkflowPathsTest(unittest.TestCase):
         "site": "site/**",
         ".baseline/pin.toml": ".baseline/pin.toml",
         "tools/sitemap-config.json": "tools/sitemap-config.json",
+        "tools/vendor": "tools/vendor/**",
     }
 
     def test_each_trigger_covers_every_generator_input(self):

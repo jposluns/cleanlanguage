@@ -5,14 +5,15 @@
 # structurally and fail-closed); tools/ci-status.sh is a thin wrapper that execs
 # it, so these tests drive the wrapper exactly as callers do.
 #
-# The gate reports a pass only after two identical readings. It insists on 4
+# The gate reports a pass only after two identical readings. It insists on 5
 # checks: the GitHub Actions jobs Plugin manifests, Skill discovery, Agent Plugins
-# manifest and CI status tests, each matched by its exact display name together
+# manifest, CI status tests and Draft guard, each matched by its exact display name together
 # with the github-actions app slug and read as a failure on any conclusion other
-# than success. It no longer insists on the Cloudflare Pages build (slug
-# cloudflare-workers-and-pages, app id 85455); a run of it is read for its verdict
-# like any other run, and the cases below fail if it is required again or if any
-# of the 4 is dropped. A passing reading missing any of them is downgraded to
+# than success; with --base draft it insists on the first 4 and not on Draft
+# guard. It no longer insists on the Cloudflare Pages build (slug
+# cloudflare-workers-and-pages, app id 85455), with either base; a run of it is
+# read for its verdict like any other run, and the cases below fail if it is
+# required again or if any of the 5 is dropped. A passing reading missing any of them is downgraded to
 # pending, never a red; an unnamed or differently named github-actions run, or a
 # required name posted by another app, does not count. Presence is read from the
 # same reading as the verdict, and the reading is FAIL-CLOSED: a malformed page
@@ -76,7 +77,7 @@ C1=0c83f120fcc4630694465bcf89f7415a21d54dba
 C1_UPPER=0C83F120FCC4630694465BCF89F7415A21D54DBA
 C2=1111111111111111111111111111111111111111
 
-# The 4 required checks, each green, and CF, a green run of the Cloudflare Pages
+# The 5 required checks, each green, and CF, a green run of the Cloudflare Pages
 # app, which is not required and stays in many fixtures as an extra run, as
 # readings taken while the project built its site carried it; as JSON
 # fragments, from which every green fixture is built.
@@ -84,23 +85,24 @@ PM_OK='{"status":"completed","conclusion":"success","name":"Plugin manifests","a
 SD_OK='{"status":"completed","conclusion":"success","name":"Skill discovery","app":{"slug":"github-actions"}}'
 APM_OK='{"status":"completed","conclusion":"success","name":"Agent Plugins manifest","app":{"slug":"github-actions"}}'
 CST_OK='{"status":"completed","conclusion":"success","name":"CI status tests","app":{"slug":"github-actions"}}'
+DG_OK='{"status":"completed","conclusion":"success","name":"Draft guard","app":{"slug":"github-actions"}}'
 CF='{"status":"completed","conclusion":"success","name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85455}}'
-REQ_GA="${PM_OK},${SD_OK},${APM_OK},${CST_OK}"
+REQ_GA="${PM_OK},${SD_OK},${APM_OK},${CST_OK},${DG_OK}"
 # runs FRAGMENT...: one check-runs page holding the fragments in order.
 runs() { local IFS=,; printf '{"check_runs":[%s]}' "$*"; }
-# head_runs HEAD: the 4 required checks and CF, each carrying "head_sha":HEAD, where
+# head_runs HEAD: the 5 required checks and CF, each carrying "head_sha":HEAD, where
 # HEAD is raw JSON.
 head_runs() {
   local f out=()
-  for f in "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF"; do out+=("{\"head_sha\":${1},${f#\{}"); done
+  for f in "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF"; do out+=("{\"head_sha\":${1},${f#\{}"); done
   runs "${out[@]}"
 }
 
 GA_PRESENT="$(runs "$REQ_GA" "$CF")"
-GA_REVERSED="$(runs "$CF" "$CST_OK" "$APM_OK" "$SD_OK" "$PM_OK")"
+GA_REVERSED="$(runs "$CF" "$DG_OK" "$CST_OK" "$APM_OK" "$SD_OK" "$PM_OK")"
 # The reading every github-actions run satisfied before row 66: one unnamed
 # github-actions job (display name check, as the sitemap job has) beside the
-# Cloudflare build. None of the 4 required Actions checks is in it.
+# Cloudflare build. None of the 5 required Actions checks is in it.
 GENERIC_GA='{"check_runs":[
   {"status":"completed","conclusion":"success","name":"check","app":{"slug":"github-actions"}},
   {"status":"completed","conclusion":"success","name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85455}}
@@ -108,10 +110,10 @@ GENERIC_GA='{"check_runs":[
 CLOUDFLARE_ONLY='{"check_runs":[
   {"status":"completed","conclusion":"success","name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85455}}
 ]}'
-GA_IN_PROGRESS="$(runs '{"status":"in_progress","conclusion":null,"name":"Plugin manifests","app":{"slug":"github-actions"}}' "$SD_OK" "$APM_OK" "$CST_OK" "$CF")"
-# A red reading: Plugin manifests failed, beside the other 3 required checks
+GA_IN_PROGRESS="$(runs '{"status":"in_progress","conclusion":null,"name":"Plugin manifests","app":{"slug":"github-actions"}}' "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")"
+# A red reading: Plugin manifests failed, beside the other 4 required checks
 # and CF green. A wait that reaches it ends at once (exit 1), whatever time is left.
-GA_RED="$(runs '{"status":"completed","conclusion":"failure","name":"Plugin manifests","app":{"slug":"github-actions"}}' "$SD_OK" "$APM_OK" "$CST_OK" "$CF")"
+GA_RED="$(runs '{"status":"completed","conclusion":"failure","name":"Plugin manifests","app":{"slug":"github-actions"}}' "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")"
 EMPTY_CONCLUSION='{"check_runs":[
   {"status":"completed","conclusion":"success","name":"check","app":{"slug":"github-actions"}},
   {"status":"completed","conclusion":null,"name":"success","app":{"slug":"external-app"}}
@@ -125,15 +127,15 @@ INJECT_NL_US='{"check_runs":[
   {"status":"completed","conclusion":"success","name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85455}}
 ]}'
 # A required name followed by a unit separator and the github-actions slug,
-# under a null app, beside the other 3 required checks green. A reader that took
+# under a null app, beside the other 4 required checks and CF green. A reader that took
 # the name and slug from the name text (as the earlier shell reader, which split
-# delimited records, could be made to) would see all 4 and call the reading
+# delimited records, could be made to) would see all 5 and call the reading
 # green; the tool takes the slug only from the app object, so the Plugin
 # manifests check stays missing.
-FORGE_US="$(runs '{"status":"completed","conclusion":"success","name":"Plugin manifests\u001fgithub-actions","app":null}' "$SD_OK" "$APM_OK" "$CST_OK" "$CF")"
+FORGE_US="$(runs '{"status":"completed","conclusion":"success","name":"Plugin manifests\u001fgithub-actions","app":null}' "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")"
 # The same with a newline and a whole forged record (status, conclusion, name,
 # slug) after it, under an app whose slug is null.
-FORGE_NL_US="$(runs '{"status":"completed","conclusion":"success","name":"benign\ncompleted\u001fsuccess\u001fPlugin manifests\u001fgithub-actions","app":{"slug":null}}' "$SD_OK" "$APM_OK" "$CST_OK" "$CF")"
+FORGE_NL_US="$(runs '{"status":"completed","conclusion":"success","name":"benign\ncompleted\u001fsuccess\u001fPlugin manifests\u001fgithub-actions","app":{"slug":null}}' "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")"
 MULTIPAGE_GA_P2="$(runs "$CF")
 $(runs "$REQ_GA")"
 # A page whose check_runs is null (malformed) followed by a green page: the whole
@@ -689,7 +691,7 @@ GH
 }
 
 
-run_case "all 4 required checks present -> green" "$GA_PRESENT" "" "" 0
+run_case "all 5 required checks present -> green" "$GA_PRESENT" "" "" 0
 run_case "only external check, no github-actions -> not green" "$CLOUDFLARE_ONLY" "" "" 2
 run_case "unfinished required check -> not green" "$GA_IN_PROGRESS" "" "" 2
 run_case "unreadable check-runs read -> not green" "$GA_PRESENT" "" "f" 3
@@ -718,23 +720,23 @@ run_case "reordered identical check set still confirms green" "$GA_PRESENT" "$GA
 run_case "completed check with null conclusion is not green" "$EMPTY_CONCLUSION" "" "" 1
 # The tool strips nothing from a name: it compares the whole string, control
 # characters included, and takes the slug only from the app object. These 2
-# readings carry none of the 4 required Actions names, so they stay pending
+# readings carry none of the 5 required Actions names, so they stay pending
 # whatever a reader does with control characters; they pin only that such text
 # does not turn a reading red or unreadable.
 run_case "text in a name cannot fabricate github-actions presence" "$INJECT_US" "" "" 2
 run_case "newline and text in a name cannot fabricate presence" "$INJECT_NL_US" "" "" 2
 # These 2 carry a required name with separators and a slug appended, under a
-# null app or a null slug, beside the other 3 required checks green, so a reader
+# null app or a null slug, beside the other 4 required checks and CF green, so a reader
 # that took the name or slug from the name text would read green (exit 0); the
 # tool reads Plugin manifests as missing and names it.
 run_err_case "required name with a separator and slug under a null app does not count" \
   "$FORGE_US" 2 "required check(s) Plugin manifests not registered"
 run_err_case "required name in a forged record after a newline does not count" \
   "$FORGE_NL_US" 2 "required check(s) Plugin manifests not registered"
-# The 4 required github-actions checks are on page 2 of a paginated payload;
+# The 5 required github-actions checks are on page 2 of a paginated payload;
 # read_checks parses every page of the concatenated stream, so they are seen: green.
 run_case "required github-actions checks only on page 2 of a paginated payload -> green" "$MULTIPAGE_GA_P2" "" "" 0
-# read_checks must request --paginate: the fake emits page 2 (the 4 required
+# read_checks must request --paginate: the fake emits page 2 (the 5 required
 # github-actions checks) only when --paginate is passed, so a tool that drops it
 # would miss them and not be green.
 run_paginate_case "read_checks paginates to see page-2 required checks -> green" "$CLOUDFLARE_ONLY" "$(runs "$REQ_GA")" 0
@@ -744,9 +746,9 @@ DUP_KEY='{"check_runs":[{"status":"completed","conclusion":"failure","name":"req
 # A page declaring total_count 2 but delivering one run (truncation): the missing
 # run could be failing, so the reading must be rejected.
 TRUNCATED='{"total_count":2,"check_runs":[{"status":"completed","conclusion":"success","name":"ga","app":{"slug":"github-actions"}}]}'
-# The 4 required github-actions checks present and no Cloudflare Pages run: green,
+# The 5 required github-actions checks present and no Cloudflare Pages run: green,
 # because the Cloudflare build is no longer required.
-MISSING_CLOUDFLARE="{\"total_count\":4,\"check_runs\":[${REQ_GA}]}"
+MISSING_CLOUDFLARE="{\"total_count\":5,\"check_runs\":[${REQ_GA}]}"
 # A duplicate check-run id pads the list to match total_count while hiding a run.
 DUP_ID='{"total_count":3,"check_runs":[{"id":1,"status":"completed","conclusion":"success","name":"pm","app":{"slug":"github-actions"}},{"id":2,"status":"completed","conclusion":"success","name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85455}},{"id":2,"status":"completed","conclusion":"success","name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85455}}]}'
 # total_count present as an explicit null is malformed.
@@ -814,12 +816,12 @@ run_bytes_case "non-UTF-8 output is rejected fail-closed" 3
 # With 2 seconds left and a gh that would end 60 seconds after it starts, this
 # case asserts the kill at the deadline, 1002.0, and exit 3.
 run_cut_off_case "gh read exceeding the wait deadline is not green" 2.000 "2.0 seconds"
-# The Cloudflare Pages build is not required: the 4 required github-actions checks
+# The Cloudflare Pages build is not required: the 5 required github-actions checks
 # green, with no Cloudflare run, confirm green and name no missing check. A gate
 # that required the Cloudflare build again would read this pending (exit 2).
-CASE_ABSENT="not registered" run_case "Cloudflare build absent, 4 required checks green -> green" \
+CASE_ABSENT="not registered" run_case "Cloudflare build absent, 5 required checks green -> green" \
   "$MISSING_CLOUDFLARE" "" "" 0
-run_case "the 4 required checks alone, with no other run -> green" "$(runs "$REQ_GA")" "" "" 0
+run_case "the 5 required checks alone, with no other run -> green" "$(runs "$REQ_GA")" "" "" 0
 # A duplicate check-run id must not pad the count to hide a run.
 run_case "duplicate check-run id is rejected fail-closed" "$DUP_ID" "" "" 3
 # total_count as an explicit null is malformed.
@@ -832,17 +834,17 @@ run_err_case "boolean total_count is rejected fail-closed" \
   "{\"total_count\":true,\"check_runs\":[${PM_OK}]}" 3 \
   "check read failed for 0000000000000000000000000000000000000000: check-runs total_count is not a whole number"
 # Pages that declare different totals cannot both be right. The first page's
-# total matches the 5 runs received, so a reader that kept only the first total
+# total matches the 6 runs received, so a reader that kept only the first total
 # would confirm this reading green.
 run_err_case "pages declaring different total_count values are rejected fail-closed" \
-  "{\"total_count\":5,\"check_runs\":[${PM_OK},${SD_OK}]}"$'\n'"{\"total_count\":6,\"check_runs\":[${APM_OK},${CST_OK},${CF}]}" 3 \
+  "{\"total_count\":6,\"check_runs\":[${PM_OK},${SD_OK}]}"$'\n'"{\"total_count\":7,\"check_runs\":[${APM_OK},${CST_OK},${DG_OK},${CF}]}" 3 \
   "check read failed for 0000000000000000000000000000000000000000: check-runs pages disagree on total_count"
 # A declared total below the runs received means that the payload holds a run
 # the API did not count, so it is as inconsistent as a truncated one. A reader
 # that checked only for truncation would confirm this reading green.
 run_err_case "declared total_count below the runs received is rejected fail-closed" \
-  "{\"total_count\":4,\"check_runs\":[${REQ_GA},${CF}]}" 3 \
-  "check read failed for 0000000000000000000000000000000000000000: check-runs declared 4 runs but the reading received 5"
+  "{\"total_count\":5,\"check_runs\":[${REQ_GA},${CF}]}" 3 \
+  "check read failed for 0000000000000000000000000000000000000000: check-runs declared 5 runs but the reading received 6"
 # A non-object app must not coerce to a null slug.
 run_case "non-object app is rejected fail-closed" "$NONOBJ_APP" "" "" 3
 # A lone surrogate in a name fails closed, it does not crash the report.
@@ -927,27 +929,104 @@ CASE_NEEDLE="check read failed for 0000000000000000000000000000000000000000: the
 # step of that case waits in real time.
 run_deadline_stop_case "wait stops near the deadline, not a whole interval past it"
 
-# The required set is the 4 named GitHub Actions jobs; a Cloudflare run beside
-# them stands in for none of them.
+# The required set is the 5 named GitHub Actions jobs (the first 4 with --base
+# draft); a Cloudflare run beside them stands in for none of them.
 # An Actions job counts only when a run carries its exact display name and the
 # github-actions app slug; every run, duplicates included, still feeds the
 # verdict of the reading.
 run_case "unnamed github-actions run is not a required check -> not green" "$GENERIC_GA" "" "" 2
-run_case "Plugin manifests missing -> not green" "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 2
-run_case "Skill discovery missing -> not green" "$(runs "$PM_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 2
-run_case "Agent Plugins manifest missing -> not green" "$(runs "$PM_OK" "$SD_OK" "$CST_OK" "$CF")" "" "" 2
-run_case "CI status tests missing -> not green" "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CF")" "" "" 2
-run_err_case "a missing required check is named on standard error" "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" 2 \
+run_case "Plugin manifests missing -> not green" "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" "" "" 2
+run_case "Skill discovery missing -> not green" "$(runs "$PM_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" "" "" 2
+run_case "Agent Plugins manifest missing -> not green" "$(runs "$PM_OK" "$SD_OK" "$CST_OK" "$DG_OK" "$CF")" "" "" 2
+run_case "CI status tests missing -> not green" "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$DG_OK" "$CF")" "" "" 2
+# Draft guard, the main merge guard, is insisted on like the other Actions jobs:
+# a head whose other required checks all pass but that has no Draft guard run
+# reads pending and names it; a Draft guard run from another app, or under
+# another letter case, does not count; and Draft guard concluding skipped or
+# neutral reads red, as any required Actions job does. Each of these cases fails
+# if Draft guard is dropped from REQUIRED_ACTIONS_JOBS, except the case of a
+# failing Draft guard below: any run that concludes failure reads red, required
+# or not, so that case pins the verdict only and fails on no such undo.
+run_case "Draft guard missing -> not green" "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 2
+run_err_case "a missing Draft guard is named on standard error" "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" 2 \
+  "required check(s) Draft guard not registered"
+run_case "Draft guard from another app does not count -> not green" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" '{"status":"completed","conclusion":"success","name":"Draft guard","app":{"slug":"evil-app"}}' "$CF")" "" "" 2
+run_case "Draft guard in another letter case does not count -> not green" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" '{"status":"completed","conclusion":"success","name":"draft guard","app":{"slug":"github-actions"}}' "$CF")" "" "" 2
+for concl in skipped neutral; do
+  run_case "Draft guard concluding $concl beside the other 4 and CF green -> red" \
+    "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "{\"status\":\"completed\",\"conclusion\":\"$concl\",\"name\":\"Draft guard\",\"app\":{\"slug\":\"github-actions\"}}" "$CF")" "" "" 1
+done
+run_case "Draft guard failing beside the other 4 and CF green -> red" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" '{"status":"completed","conclusion":"failure","name":"Draft guard","app":{"slug":"github-actions"}}' "$CF")" "" "" 1
+# The base of the change decides whether Draft guard is insisted on. A commit
+# headed to main (--base main, the default) needs it; a commit headed to the
+# draft branch (--base draft), whose content Draft guard is meant to refuse and
+# where it never runs, is read on the other 4 alone. Without the base handling,
+# the first draft case reads pending (exit 2) and fails. The cases with no
+# --base option pin the default: were draft the default, those that leave Draft
+# guard out would read green and fail. The --base main cases pin only the
+# explicit option and pass whatever the default is. With either base the
+# Cloudflare Pages build is not required: a gate that required it again would
+# read the draft cases without it pending (exit 2), and name it.
+run_case "--base draft: the other 4 and CF green without Draft guard -> green" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 0 --base draft
+run_case "--base main: the other 4 and CF green without Draft guard -> not green" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 2 --base main
+CASE_NEEDLE="required check(s) Draft guard not registered" \
+  run_case "--base main: a missing Draft guard is named on standard error" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 2 --base main
+CASE_NEEDLE="required check(s) Draft guard not registered" CASE_ABSENT="Cloudflare Pages not registered" \
+  run_case "--base main: with no Cloudflare run, only Draft guard is named as missing" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK")" "" "" 2 --base main
+run_case "--base draft: all 5 and CF green -> green" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" "" "" 0 --base draft
+run_case "--base draft: CI status tests missing -> not green" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CF")" "" "" 2 --base draft
+CASE_ABSENT="not registered" run_case "--base draft: the first 4 alone, with no Cloudflare run -> green" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK")" "" "" 0 --base draft
+run_case "--base draft: a Draft guard run that failed still reads red" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" '{"status":"completed","conclusion":"failure","name":"Draft guard","app":{"slug":"github-actions"}}' "$CF")" "" "" 1 --base draft
+# A Draft guard run that does appear on a head read with --base draft counts like
+# any other run of the 5 Actions jobs (the docstring of tools/ci-status.py): one
+# that concludes skipped or neutral reads red, as any required Actions job does,
+# and one that is queued or still running keeps the reading pending. A reader that
+# let a skipped or neutral Draft guard pass under --base draft, or ignored an
+# unfinished one there, would read these heads green (exit 0) and fail here.
+for concl in skipped neutral; do
+  run_case "--base draft: a Draft guard run concluding $concl reads red" \
+    "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "{\"status\":\"completed\",\"conclusion\":\"$concl\",\"name\":\"Draft guard\",\"app\":{\"slug\":\"github-actions\"}}" "$CF")" "" "" 1 --base draft
+done
+for st in queued in_progress; do
+  run_case "--base draft: a Draft guard run with the status $st keeps the reading pending" \
+    "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "{\"status\":\"$st\",\"conclusion\":null,\"name\":\"Draft guard\",\"app\":{\"slug\":\"github-actions\"}}" "$CF")" "" "" 2 --base draft
+done
+CASE_NEEDLE="required check(s) Plugin manifests, Skill discovery, Agent Plugins manifest, CI status tests not registered for 0000000000000000000000000000000000000000; not green" \
+  run_case "--base draft: every missing required check but Draft guard is named, in order, and nothing else" \
+  '{"check_runs":[{"status":"completed","conclusion":"success","name":"check","app":{"slug":"github-actions"}}]}' "" "" 2 --base draft
+for bad_base in Draft feature "" "main " refs/heads/draft; do
+  CASE_NEEDLE="is not main or draft" \
+    run_case "--base $(printf '%q' "$bad_base") is refused" \
+    "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 3 --base "$bad_base"
+done
+CASE_NEEDLE="more than one --base given" \
+  run_case "a second --base is refused" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 3 --base main --base draft
+CASE_NEEDLE="is not main or draft" \
+  run_case "--base with no value is refused" \
+  "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 3 --base
+run_err_case "a missing required check is named on standard error" "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" 2 \
   "required check(s) Plugin manifests not registered"
 run_case "required name from another app does not count -> not green" \
-  "$(runs '{"status":"completed","conclusion":"success","name":"Plugin manifests","app":{"slug":"evil-app"}}' "$SD_OK" "$APM_OK" "$CST_OK" "$CF" \
+  "$(runs '{"status":"completed","conclusion":"success","name":"Plugin manifests","app":{"slug":"evil-app"}}' "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF" \
   '{"status":"completed","conclusion":"success","name":"check","app":{"slug":"github-actions"}}')" "" "" 2
 run_case "required name with a null app does not count -> not green" \
-  "$(runs '{"status":"completed","conclusion":"success","name":"Plugin manifests","app":null}' "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 2
+  "$(runs '{"status":"completed","conclusion":"success","name":"Plugin manifests","app":null}' "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" "" "" 2
 run_case "required name in another letter case does not count -> not green" \
-  "$(runs '{"status":"completed","conclusion":"success","name":"plugin manifests","app":{"slug":"github-actions"}}' "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 2
+  "$(runs '{"status":"completed","conclusion":"success","name":"plugin manifests","app":{"slug":"github-actions"}}' "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" "" "" 2
 run_case "required name with a trailing space does not count -> not green" \
-  "$(runs "$PM_OK" '{"status":"completed","conclusion":"success","name":"Skill discovery ","app":{"slug":"github-actions"}}' "$APM_OK" "$CST_OK" "$CF")" "" "" 2
+  "$(runs "$PM_OK" '{"status":"completed","conclusion":"success","name":"Skill discovery ","app":{"slug":"github-actions"}}' "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" "" "" 2
 # The wait of the report case above, on the same fake clock, must time out with
 # exactly its 3 reads and exit at the deadline, 1004.0, so a wait that gives up
 # before the deadline or sleeps past it fails here.
@@ -1086,22 +1165,22 @@ run_cut_off_case "a read whose gh start outlasts the time left is killed once Po
 run_cut_off_case "a read is killed at its deadline while the wall clock stands still" \
   2.000 "2.0 seconds" 0 1002.0 1
 run_case "failed required check -> red" \
-  "$(runs '{"status":"completed","conclusion":"failure","name":"Plugin manifests","app":{"slug":"github-actions"}}' "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 1
+  "$(runs '{"status":"completed","conclusion":"failure","name":"Plugin manifests","app":{"slug":"github-actions"}}' "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" "" "" 1
 run_case "failing impostor of a required name beside the full set -> red" \
   "$(runs "$REQ_GA" "$CF" '{"status":"completed","conclusion":"failure","name":"Skill discovery","app":{"slug":"evil-app"}}')" "" "" 1
 run_case "failing other run while a required check is missing -> red" \
-  "$(runs "$PM_OK" "$SD_OK" "$CST_OK" "$CF" '{"status":"completed","conclusion":"failure","name":"check","app":{"slug":"github-actions"}}')" "" "" 1
+  "$(runs "$PM_OK" "$SD_OK" "$CST_OK" "$DG_OK" "$CF" '{"status":"completed","conclusion":"failure","name":"check","app":{"slug":"github-actions"}}')" "" "" 1
 # The failing run has the lower id and comes first, so collapsing duplicates to
 # the latest or highest-id run would hide it; every run must still count.
 run_case "duplicate required run with an earlier one failing -> red" \
   "$(runs "$PM_OK" '{"id":1,"status":"completed","conclusion":"failure","name":"Skill discovery","app":{"slug":"github-actions"}}' \
-  "{\"id\":2,${SD_OK#\{}" "$APM_OK" "$CST_OK" "$CF")" "" "" 1
-run_case "duplicate required run with both passing -> green" "$(runs "$PM_OK" "$SD_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 0
+  "{\"id\":2,${SD_OK#\{}" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" "" "" 1
+run_case "duplicate required run with both passing -> green" "$(runs "$PM_OK" "$SD_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" "" "" 0
 # The first reading lacks Agent Plugins manifest and must be reported as that
 # required check not registered, not taken as the first of 2 green readings.
 CASE_NEEDLE="required check(s) Agent Plugins manifest not registered" \
   run_case "required check that registers late is waited for -> green" \
-  "$GA_PRESENT" "$(runs "$PM_OK" "$SD_OK" "$CST_OK" "$CF")" "a g g" 0 --wait --timeout 30
+  "$GA_PRESENT" "$(runs "$PM_OK" "$SD_OK" "$CST_OK" "$DG_OK" "$CF")" "a g g" 0 --wait --timeout 30
 # The downgrade holds on every reading, not only until the first green one: a
 # reading that lacks a required check after a green reading, whether it is the
 # confirmation reading or a later reading of a wait, is not green, and the check
@@ -1112,10 +1191,10 @@ CASE_NEEDLE="required check(s) Agent Plugins manifest not registered" \
 # reads take.
 CASE_NEEDLE="required check(s) Plugin manifests not registered" \
   run_case "required check missing from the confirmation reading -> not green" \
-  "$GA_PRESENT" "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "g a a" 2
+  "$GA_PRESENT" "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" "g a a" 2
 CASE_NEEDLE="required check(s) Plugin manifests not registered" CASE_THIRD="$GA_RED" \
   run_case "required check missing from later readings of a wait -> not green" \
-  "$GA_PRESENT" "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "g a a t" 1 --wait --timeout 30
+  "$GA_PRESENT" "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" "g a a t" 1 --wait --timeout 30
 # The Cloudflare build is not required, so a wait whose later readings lack it
 # confirms green on 2 identical readings and names no missing check.
 CASE_ABSENT="not registered" \
@@ -1130,11 +1209,11 @@ CASE_ABSENT="not registered" run_case "red reading lacking a required check does
   "$(runs '{"status":"completed","conclusion":"failure","name":"Plugin manifests","app":{"slug":"github-actions"}}' "$SD_OK" "$APM_OK" "$CST_OK")" "" "" 1
 # The downgrade holds at every reading size: a reading of 6, 12, 100 or 300
 # runs, the extra runs all green, still lacks Plugin manifests and is not green.
-# many_runs N: Skill discovery, Agent Plugins manifest, CI status tests and CF,
-# green, then N - 4 green extra runs named extra 5 to extra N.
+# many_runs N: Skill discovery, Agent Plugins manifest, CI status tests, Draft
+# guard and CF, green, then N - 5 green extra runs named extra 6 to extra N.
 many_runs() {
-  local i out=("$SD_OK" "$APM_OK" "$CST_OK" "$CF")
-  for ((i = 5; i <= $1; i++)); do
+  local i out=("$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")
+  for ((i = 6; i <= $1; i++)); do
     out+=("{\"status\":\"completed\",\"conclusion\":\"success\",\"name\":\"extra $i\",\"app\":{\"slug\":\"github-actions\"}}")
   done
   runs "${out[@]}"
@@ -1144,11 +1223,11 @@ for size in 6 12 100 300; do
     run_case "reading of $size runs missing a required check -> not green" "$(many_runs "$size")" "" "" 2
 done
 # A green commit status is never read: the only gh call is the check-runs read.
-run_log_case "a green commit status never stands in for a missing required check" "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" 2
+run_log_case "a green commit status never stands in for a missing required check" "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" 2
 run_log_case "a green reading makes only the paginated check-runs call" "$GA_PRESENT" 0
 # A present head_sha must name the commit read; absence is tolerated.
 run_case "head_sha of another commit on one run -> unreadable" \
-  "$(runs "{\"head_sha\":\"$C2\",${PM_OK#\{}" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 3
+  "$(runs "{\"head_sha\":\"$C2\",${PM_OK#\{}" "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" "" "" 3
 run_case "head_sha equal to the commit read -> green" "$(head_runs '"0000000000000000000000000000000000000000"')" "" "" 0
 CASE_SHA="$C1_UPPER" run_case "head_sha matches an upper-case sha argument -> green" "$(head_runs "\"$C1\"")" "" "" 0
 CASE_SHA="$C1" run_case "upper-case head_sha matches the commit read -> green" "$(head_runs "\"$C1_UPPER\"")" "" "" 0
@@ -1164,7 +1243,7 @@ run_err_case "an empty head_sha is named on standard error" "$(head_runs '""')" 
 run_err_case "a numeric head_sha is named on standard error" "$(head_runs 7)" 3 \
   "check read failed for 0000000000000000000000000000000000000000: non-string check field head_sha"
 run_err_case "a head_sha of another commit is named on standard error" \
-  "$(runs "{\"head_sha\":\"$C2\",${PM_OK#\{}" "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" 3 \
+  "$(runs "{\"head_sha\":\"$C2\",${PM_OK#\{}" "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" 3 \
   "check read failed for 0000000000000000000000000000000000000000: check run head_sha '$C2' is not the requested commit 0000000000000000000000000000000000000000"
 # head_sha is checked after the id and the app object of its run and before its
 # status, conclusion, name and app slug, so a run whose status is null or absent
@@ -1224,7 +1303,7 @@ run_err_case "a non-string app slug is named on standard error" \
   '{"check_runs":[{"status":"completed","conclusion":"success","name":"x","app":{"slug":7}}]}' 3 \
   "check read failed for 0000000000000000000000000000000000000000: non-string check field app.slug"
 # conclusion, name, app.slug and the app object are nullable: each, null or absent
-# on an extra run beside the 4 green required checks and CF, reads as an empty value,
+# on an extra run beside the 5 green required checks and CF, reads as an empty value,
 # never as a malformed reading. A completed run with no conclusion is a failure,
 # so the conclusion cases use an unfinished run, which reads pending (exit 2).
 run_case "extra run with a null name -> green" \
@@ -1262,16 +1341,16 @@ run_case "extra run with a whitespace-only status -> not green" \
 # required check is missing rather than the reading malformed.
 CASE_NEEDLE="required check(s) Plugin manifests not registered" \
   run_case "Plugin manifests run with a null name does not count -> not green" \
-  "$(runs '{"status":"completed","conclusion":"success","name":null,"app":{"slug":"github-actions"}}' "$SD_OK" "$APM_OK" "$CST_OK" "$CF")" "" "" 2
+  "$(runs '{"status":"completed","conclusion":"success","name":null,"app":{"slug":"github-actions"}}' "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" "" "" 2
 
 # Every per-run check applies to every run, not only to the first or the last. For a
 # head_sha of another commit and for each malformed field, bad_at puts the bad value
-# on one run alone, at each index of a 6-run reading in turn, so a reader that
+# on one run alone, at each index of a 7-run reading in turn, so a reader that
 # checked only some runs would read it as green, pending or red, or fail with
 # another message; the whole reading must be unreadable, and the message must name
 # what is wrong.
-# bad_at FIELD VALUE INDEX: the 4 green required checks, CF and a green extra run, in
-# that order, with FIELD of the run at INDEX (0 to 5) set to the raw JSON VALUE.
+# bad_at FIELD VALUE INDEX: the 5 green required checks, CF and a green extra run, in
+# that order, with FIELD of the run at INDEX (0 to 6) set to the raw JSON VALUE.
 # FIELD is status, conclusion, name, app.slug, app.id, app (the whole app object) or
 # head_sha, which is added to that run alone. Any other INDEX changes no run. Each
 # run is NAME|SLUG|ID; the Cloudflare run carries the app id 85455, the others none.
@@ -1279,6 +1358,7 @@ bad_at() {
   local i=0 spec st cn nm app hs slug id out=()
   for spec in "Plugin manifests|github-actions|" "Skill discovery|github-actions|" \
     "Agent Plugins manifest|github-actions|" "CI status tests|github-actions|" \
+    "Draft guard|github-actions|" \
     "Cloudflare Pages|cloudflare-workers-and-pages|85455" "extra|github-actions|"; do
     slug="${spec#*|}" id="${spec##*|}"
     slug="${slug%|*}"
@@ -1299,9 +1379,9 @@ bad_at() {
   done
   runs "${out[@]}"
 }
-run_case "the bad_at reading with no run changed -> green" "$(bad_at status null 6)" "" "" 0
+run_case "the bad_at reading with no run changed -> green" "$(bad_at status null 7)" "" "" 0
 read_failed="check read failed for 0000000000000000000000000000000000000000"
-for idx in 0 1 2 3 4 5; do
+for idx in 0 1 2 3 4 5 6; do
   run_err_case "head_sha of another commit on run $idx alone -> unreadable" "$(bad_at head_sha "\"$C2\"" "$idx")" 3 \
     "$read_failed: check run head_sha '$C2' is not the requested commit 0000000000000000000000000000000000000000"
   run_err_case "null status on run $idx alone -> unreadable" "$(bad_at status null "$idx")" 3 \
@@ -1321,7 +1401,7 @@ for idx in 0 1 2 3 4 5; do
 done
 # A status that is a JSON array or object is not a string, whatever it holds.
 for bad in '[]' '{}' '["completed"]'; do
-  run_err_case "status $bad on an extra run -> unreadable" "$(bad_at status "$bad" 5)" 3 \
+  run_err_case "status $bad on an extra run -> unreadable" "$(bad_at status "$bad" 6)" 3 \
     "$read_failed: non-string check field status"
 done
 # Only success, neutral and skipped can pass: a required check that concludes
@@ -1330,18 +1410,18 @@ done
 for concl in cancelled stale action_required timed_out startup_failure; do
   run_case "required check concluding $concl -> red" "$(bad_at conclusion "\"$concl\"" 0)" "" "" 1
 done
-# A required GitHub Actions job passes only on success: each of the 4, runs 0 to
-# 3 of bad_at, in turn concluding skipped or neutral, beside the other runs
-# green, reads red, because such a job may not have run its steps. The
-# Cloudflare run, run 4, is not required and keeps the reading GitHub gives any
-# check: concluding skipped or neutral, it passes.
+# A required GitHub Actions job passes only on success: each of the 5, runs 0 to
+# 4 of bad_at (run 4 is Draft guard), in turn concluding skipped or neutral,
+# beside the other runs green, reads red, because such a job may not have run its
+# steps. The Cloudflare run, run 5, is not required and keeps the reading GitHub
+# gives any check: concluding skipped or neutral, it passes.
 for concl in skipped neutral; do
-  for idx in 0 1 2 3; do
+  for idx in 0 1 2 3 4; do
     run_case "required Actions job $idx concluding $concl beside the other runs green -> red" \
       "$(bad_at conclusion "\"$concl\"" "$idx")" "" "" 1
   done
   run_case "Cloudflare run concluding $concl beside the other runs green -> green" \
-    "$(bad_at conclusion "\"$concl\"" 4)" "" "" 0
+    "$(bad_at conclusion "\"$concl\"" 5)" "" "" 0
 done
 # A run counts as finished only when its status is completed: a queued or
 # in-progress required run that already carries the conclusion success is still
@@ -1366,7 +1446,7 @@ done
 # not pending.
 run_case "failed run beside an unfinished run -> red" \
   "$(runs '{"status":"completed","conclusion":"failure","name":"Plugin manifests","app":{"slug":"github-actions"}}' \
-  '{"status":"in_progress","conclusion":null,"name":"Skill discovery","app":{"slug":"github-actions"}}' "$APM_OK" "$CST_OK" "$CF")" "" "" 1
+  '{"status":"in_progress","conclusion":null,"name":"Skill discovery","app":{"slug":"github-actions"}}' "$APM_OK" "$CST_OK" "$DG_OK" "$CF")" "" "" 1
 # A reading with no check runs is unreadable, never a pass or pending, and both
 # lines of the report say so.
 run_err_case "empty check_runs is unreadable and says no checks are recorded" '{"total_count":0,"check_runs":[]}' 3 \
@@ -1376,7 +1456,7 @@ run_err_case "empty check_runs is not treated as a pass" '{"total_count":0,"chec
 
 # Every per-run check applies whatever the other fields of its run hold. A real
 # check run always carries a large integer id and the head_sha of its commit, so
-# the decisive run below carries the id 31234567890, and it follows the 4 green
+# the decisive run below carries the id 31234567890, and it follows the 5 green
 # required checks and CF, the first of them with the id 31234567880. Each check is made
 # on that run with one other field of it changed in turn: the id left out,
 # head_sha naming the commit read, each status, each conclusion, each form of the
@@ -1512,13 +1592,13 @@ gate_bad=(
 )
 gate_pm="{\"id\":${gate_pm_id},${PM_OK#\{}"
 run_case "the gated reading with no field changed -> green" \
-  "$(runs "$gate_pm" "$SD_OK" "$APM_OK" "$CST_OK" "$CF" "$(gated_run)")" "" "" 0
+  "$(runs "$gate_pm" "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF" "$(gated_run)")" "" "" 0
 run_case "the gated reading with head_sha naming the commit read -> green" \
-  "$(runs "$gate_pm" "$SD_OK" "$APM_OK" "$CST_OK" "$CF" "$(gated_run "$gate_head")")" "" "" 0
+  "$(runs "$gate_pm" "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF" "$(gated_run "$gate_head")")" "" "" 0
 run_case "the gated reading with the decisive run in progress -> not green" \
-  "$(runs "$gate_pm" "$SD_OK" "$APM_OK" "$CST_OK" "$CF" "$(gated_run "$gate_head" 'status="in_progress"' conclusion=null)")" "" "" 2
+  "$(runs "$gate_pm" "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF" "$(gated_run "$gate_head" 'status="in_progress"' conclusion=null)")" "" "" 2
 run_case "the gated reading with the decisive run failed -> red" \
-  "$(runs "$gate_pm" "$SD_OK" "$APM_OK" "$CST_OK" "$CF" "$(gated_run "$gate_head" 'conclusion="failure"')")" "" "" 1
+  "$(runs "$gate_pm" "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF" "$(gated_run "$gate_head" 'conclusion="failure"')")" "" "" 1
 # gate_cases CHECKS CONTEXTS: each check of the array named CHECKS, made in each
 # context of the array named CONTEXTS less the changes to the field the check
 # reads; a context left empty by that, or repeating one already made for the
@@ -1544,7 +1624,7 @@ gate_cases() {
       if [ -n "${made["k$key"]+x}" ]; then continue; fi
       made["k$key"]=1
       run_err_case "$what on a run with the id $gate_id and [${key:-no other change}] -> unreadable" \
-        "$(runs "$gate_pm" "$SD_OK" "$APM_OK" "$CST_OK" "$CF" "$(gated_run "${kept[@]}" "$bad")")" 3 "$read_failed: $needle"
+        "$(runs "$gate_pm" "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF" "$(gated_run "${kept[@]}" "$bad")")" 3 "$read_failed: $needle"
     done
   done
 }
@@ -1564,7 +1644,7 @@ for chk in "${gate_checks[@]}"; do
     id=*) small_id='"9"' bad="" ;;
   esac
   run_err_case "$what on a run with the id $small_id -> unreadable" \
-    "$(runs "{\"id\":7,${PM_OK#\{}" "$SD_OK" "$APM_OK" "$CST_OK" "$CF" "$(gated_run "id=$small_id" "$bad")")" 3 "$read_failed: $needle"
+    "$(runs "{\"id\":7,${PM_OK#\{}" "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF" "$(gated_run "id=$small_id" "$bad")")" 3 "$read_failed: $needle"
 done
 # The repeated-id check applies whatever the first run carrying the id holds: the
 # first run below carries the id 31234567890 and each context above in turn (a
@@ -1581,22 +1661,22 @@ for ctx in "${gate_ctx[@]}"; do
   done
   if [ -n "$skip" ]; then continue; fi
   run_err_case "the id of an earlier run with [${ctx:-no other change}] repeated -> unreadable" \
-    "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$CF" "$(gated_run "${specs[@]}")" "$(gated_run "$gate_head")")" 3 \
+    "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF" "$(gated_run "${specs[@]}")" "$(gated_run "$gate_head")")" 3 \
     "$read_failed: duplicate check run id"
 done
 
 # Every computation over the runs of a reading covers every run, wherever it
-# sits: not only the first runs, the last runs, or the first page. The 6-run
+# sits: not only the first runs, the last runs, or the first page. The 7-run
 # bad_at fixture above covers each index of a small reading; the cases below put
 # one decisive run at late positions of a 300-run reading served as 1 page and
-# as 3 pages of 100: runs 0, 6, 49, 50, 99, 100, 101 and 299 of the 1-page
+# as 3 pages of 100: runs 0, 7, 49, 50, 99, 100, 101 and 299 of the 1-page
 # reading, and runs 100 and 199 (the first and last of page 2) and 200 and 299
-# (the first and last of page 3) of the 3-page reading. The 4 green required
-# checks are runs 1 to 4, and CF is run 5. At each position the decisive run
+# (the first and last of page 3) of the 3-page reading. The 5 green required
+# checks are runs 1 to 5, and CF is run 6. At each position the decisive run
 # is, in turn, a head_sha of another commit, each malformed field, a check run that is not an
 # object, an id that is not an integer, a repeat of the id of run 1 (at every
 # position but run 0), a failed run (red), an unfinished run (pending, and no
-# required check is named as missing), and one of the 4 required checks moved
+# required check is named as missing), and one of the 5 required checks moved
 # there from its own run (green); 2 readings that differ only in the conclusion
 # of that run do not confirm (the second differs from the first, so the tool
 # reads again, and that third read fails: exit 3, where a reader that compared
@@ -1659,11 +1739,11 @@ big_bad() {
   esac
   printf '{%s"status":%s,"conclusion":%s,"name":%s,"app":%s}' "$pre" "$st" "$cn" "$nm" "$app"
 }
-big_req=("1=$PM_OK" "2=$SD_OK" "3=$APM_OK" "4=$CST_OK" "5=$CF")
-req_json=("$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK")
-req_names=("Plugin manifests" "Skill discovery" "Agent Plugins manifest" "CI status tests")
-# big_one PAGES INDEX RAW: the 300-run reading in PAGES pages, with the 4 green
-# required checks at runs 1 to 4, CF at run 5 and the run at INDEX replaced by RAW.
+big_req=("1=$PM_OK" "2=$SD_OK" "3=$APM_OK" "4=$CST_OK" "5=$DG_OK" "6=$CF")
+req_json=("$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK")
+req_names=("Plugin manifests" "Skill discovery" "Agent Plugins manifest" "CI status tests" "Draft guard")
+# big_one PAGES INDEX RAW: the 300-run reading in PAGES pages, with the 5 green
+# required checks at runs 1 to 5, CF at run 6 and the run at INDEX replaced by RAW.
 big_one() { big_reading 300 "$1" "${big_req[@]}" "$2=$3"; }
 # big_where PAGES INDEX: that position in words.
 big_where() { printf 'run %s of 300 on page %s of %s' "$2" "$(( $2 / (300 / $1) + 1 ))" "$1"; }
@@ -1672,7 +1752,7 @@ for pages in 1 3; do
     "$(big_reading 300 "$pages" "${big_req[@]}")" "" "" 0
 done
 moved_n=0
-for at in 1:0 1:6 1:49 1:50 1:99 1:100 1:101 1:299 3:100 3:199 3:200 3:299; do
+for at in 1:0 1:7 1:49 1:50 1:99 1:100 1:101 1:299 3:100 3:199 3:200 3:299; do
   pages="${at%%:*}" idx="${at#*:}"
   where="$(big_where "$pages" "$idx")"
   run_err_case "head_sha of another commit on $where alone -> unreadable" \
@@ -1696,18 +1776,18 @@ for at in 1:0 1:6 1:49 1:50 1:99 1:100 1:101 1:299 3:100 3:199 3:200 3:299; do
     "$(big_one "$pages" "$idx" "$(big_bad id '"7"' "$idx")")" 3 "$read_failed: check run id is not an integer"
   if [ "$idx" -ne 0 ]; then
     run_err_case "id of run 1 repeated on $where -> unreadable" \
-      "$(big_reading 300 "$pages" "1={\"id\":7,${PM_OK#\{}" "2=$SD_OK" "3=$APM_OK" "4=$CST_OK" "5=$CF" "$idx=$(big_bad id 7 "$idx")")" 3 \
+      "$(big_reading 300 "$pages" "1={\"id\":7,${PM_OK#\{}" "2=$SD_OK" "3=$APM_OK" "4=$CST_OK" "5=$DG_OK" "6=$CF" "$idx=$(big_bad id 7 "$idx")")" 3 \
       "$read_failed: duplicate check run id"
   fi
   run_case "failed run on $where alone -> red" \
     "$(big_one "$pages" "$idx" "$(big_bad conclusion '"failure"' "$idx")")" "" "" 1
   CASE_ABSENT="not registered" run_case "unfinished run on $where alone -> not green" \
     "$(big_one "$pages" "$idx" "$(big_bad status '"in_progress"' "$idx")")" "" "" 2
-  # One of the 4 required checks, in turn, moved here from its own run, which is
-  # left a green extra run; CF stays at run 5.
-  k=$(( moved_n % 4 )); moved_n=$(( moved_n + 1 ))
-  moved=("5=$CF")
-  for j in 0 1 2 3; do
+  # One of the 5 required checks, in turn, moved here from its own run, which is
+  # left a green extra run; CF stays at run 6.
+  k=$(( moved_n % 5 )); moved_n=$(( moved_n + 1 ))
+  moved=("6=$CF")
+  for j in 0 1 2 3 4; do
     if [ "$j" -eq "$k" ]; then moved+=("$idx=${req_json[j]}"); else moved+=("$(( j + 1 ))=${req_json[j]}"); fi
   done
   run_case "required check ${req_names[k]} as $where is seen -> green" \
@@ -1728,13 +1808,13 @@ done
 
 # Exact matching of each required Actions job: a run counts only when its name is
 # the whole display name and its app slug is the whole github-actions slug. Each
-# near miss below replaces Plugin manifests beside the other 3 required checks
+# near miss below replaces Plugin manifests beside the other 4 required checks
 # and CF green, so a relaxed comparison (prefix, suffix, substring, trimmed or folded)
 # would read green (exit 0); the exact comparison reads it missing (exit 2).
 # near_pm NAME SLUG: that reading, with the Plugin manifests run named NAME under
 # app slug SLUG.
 near_pm() {
-  runs "{\"status\":\"completed\",\"conclusion\":\"success\",\"name\":\"$1\",\"app\":{\"slug\":\"$2\"}}" "$SD_OK" "$APM_OK" "$CST_OK" "$CF"
+  runs "{\"status\":\"completed\",\"conclusion\":\"success\",\"name\":\"$1\",\"app\":{\"slug\":\"$2\"}}" "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$CF"
 }
 for near in "Plugin manifest" "Plugin" "Plugin manifests (pull_request)" "Plugin manifestsx" \
   "xPlugin manifests" "lugin manifests" "Validate Plugin manifests" " Plugin manifests" \
@@ -1751,38 +1831,47 @@ for near in "github-actions-x" "xgithub-actions" "github-action" "ithub-actions"
 done
 # The Cloudflare Pages build is not required. A green run of the Cloudflare app,
 # under its real slug and app id or any other, neither stands in for a missing
-# required Actions job (pending, and only that job is named) nor is needed: the 4
+# required Actions job (pending, and only that job is named) nor is needed: the 5
 # required checks green beside it, or without it, read green, and no Cloudflare
 # check is named as missing. A gate that required the Cloudflare build again,
 # pinned as before to the slug cloudflare-workers-and-pages and app id 85455,
 # would read pending (exit 2), and name it, in the green cases of the 4 other
 # apps below; the first app is that pin, so its green case would stay green, and
-# the cases above with no Cloudflare run at all catch such a gate.
+# the cases above with no Cloudflare run at all catch such a gate. The same holds
+# with --base draft, where the first 4 required checks green beside a Cloudflare
+# run read green and no Cloudflare check is named as missing.
 for app in '{"slug":"cloudflare-workers-and-pages","id":85455}' '{"slug":"cloudflare-pages","id":85455}' \
   '{"slug":"cloudflare-workers-and-pages","id":85456}' '{"slug":"cloudflare-workers-and-pages"}' \
   '{"slug":"cloudflare-workers-and-pages","id":null}'; do
   cf_run="{\"status\":\"completed\",\"conclusion\":\"success\",\"name\":\"Cloudflare Pages\",\"app\":$app}"
   CASE_ABSENT="not registered" \
-    run_case "4 required checks beside a Cloudflare run with the app $app -> green" \
+    run_case "5 required checks beside a Cloudflare run with the app $app -> green" \
     "$(runs "$REQ_GA" "$cf_run")" "" "" 0
+  CASE_ABSENT="not registered" \
+    run_case "--base draft: the first 4 beside a Cloudflare run with the app $app -> green" \
+    "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$cf_run")" "" "" 0 --base draft
   CASE_NEEDLE="required check(s) Plugin manifests not registered" CASE_ABSENT="Cloudflare Pages not registered" \
     run_case "a Cloudflare run with the app $app does not stand in for Plugin manifests -> not green" \
-    "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$cf_run")" "" "" 2
+    "$(runs "$SD_OK" "$APM_OK" "$CST_OK" "$DG_OK" "$cf_run")" "" "" 2
+  CASE_NEEDLE="required check(s) Draft guard not registered" CASE_ABSENT="Cloudflare Pages not registered" \
+    run_case "a Cloudflare run with the app $app does not stand in for Draft guard -> not green" \
+    "$(runs "$PM_OK" "$SD_OK" "$APM_OK" "$CST_OK" "$cf_run")" "" "" 2
 done
-# An integer app id on a github-actions run is valid: the 4 required Actions jobs
+# An integer app id on a github-actions run is valid: the 5 required Actions jobs
 # carrying the github-actions app id 15368 still count.
 run_case "github-actions runs carrying the app id 15368 still count -> green" \
   "$(runs '{"status":"completed","conclusion":"success","name":"Plugin manifests","app":{"slug":"github-actions","id":15368}}' \
     '{"status":"completed","conclusion":"success","name":"Skill discovery","app":{"slug":"github-actions","id":15368}}' \
     '{"status":"completed","conclusion":"success","name":"Agent Plugins manifest","app":{"slug":"github-actions","id":15368}}' \
     '{"status":"completed","conclusion":"success","name":"CI status tests","app":{"slug":"github-actions","id":15368}}' \
+    '{"status":"completed","conclusion":"success","name":"Draft guard","app":{"slug":"github-actions","id":15368}}' \
     "$CF")" "" "" 0
 # A run that is not required is still read for its verdict: a failed or
-# unfinished Cloudflare run beside the 4 required checks green reads red or
+# unfinished Cloudflare run beside the 5 required checks green reads red or
 # pending, never green.
-run_case "failed Cloudflare run beside the 4 required checks green -> red" \
+run_case "failed Cloudflare run beside the 5 required checks green -> red" \
   "$(runs "$REQ_GA" '{"status":"completed","conclusion":"failure","name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85455}}')" "" "" 1
-run_case "unfinished Cloudflare run beside the 4 required checks green -> not green" \
+run_case "unfinished Cloudflare run beside the 5 required checks green -> not green" \
   "$(runs "$REQ_GA" '{"status":"in_progress","conclusion":null,"name":"Cloudflare Pages","app":{"slug":"cloudflare-workers-and-pages","id":85455}}')" "" "" 2
 # The app id is checked whatever the slug: a non-integer app id under an app with
 # no slug, or with a null slug, makes the whole reading unreadable.
@@ -1799,40 +1888,52 @@ for app_id in '"85455"' true false 85455.0 85455e0 '[]' '{}' '[85455]'; do
     "$(runs "$REQ_GA" "{\"status\":\"completed\",\"conclusion\":\"success\",\"name\":\"Cloudflare Pages\",\"app\":{\"slug\":\"cloudflare-workers-and-pages\",\"id\":${app_id}}}")" 3 \
     "check read failed for 0000000000000000000000000000000000000000: check run app.id is not an integer"
 done
-# Every required check missing: the message names all 4, in their declared order,
-# then the commit read, and nothing else, so a fifth required name (such as
-# Cloudflare Pages) after CI status tests fails the case.
+# Every required check missing: the message names all 5, in their declared order,
+# then the commit read, and nothing else, so a sixth required name (such as
+# Cloudflare Pages) after Draft guard fails the case.
 run_err_case "every missing required check is named, in order" \
   '{"check_runs":[{"status":"completed","conclusion":"success","name":"check","app":{"slug":"github-actions"}}]}' 2 \
-  "required check(s) Plugin manifests, Skill discovery, Agent Plugins manifest, CI status tests not registered for 0000000000000000000000000000000000000000; not green"
-CASE_NEEDLE="required check(s) Plugin manifests, Skill discovery, Agent Plugins manifest, CI status tests not registered" \
-  CASE_ABSENT="Cloudflare Pages not registered" run_case "only a Cloudflare run: the 4 Actions checks are named, Cloudflare is not" \
+  "required check(s) Plugin manifests, Skill discovery, Agent Plugins manifest, CI status tests, Draft guard not registered for 0000000000000000000000000000000000000000; not green"
+CASE_NEEDLE="required check(s) Plugin manifests, Skill discovery, Agent Plugins manifest, CI status tests, Draft guard not registered" \
+  CASE_ABSENT="Cloudflare Pages not registered" run_case "only a Cloudflare run: the 5 Actions checks are named, Cloudflare is not" \
   "$CLOUDFLARE_ONLY" "" "" 2
+CASE_NEEDLE="required check(s) Plugin manifests, Skill discovery, Agent Plugins manifest, CI status tests not registered for 0000000000000000000000000000000000000000; not green" \
+  CASE_ABSENT="Cloudflare Pages not registered" run_case "--base draft, only a Cloudflare run: the first 4 Actions checks are named, Cloudflare is not" \
+  "$CLOUDFLARE_ONLY" "" "" 2 --base draft
 
 # The declared required names follow the workflows, and each workflow asks for a
-# run of its job on pull request events and on pushes to main, as the on: block
-# rule below holds; the passage on CI below says what those triggers do not
-# guarantee. wf_shape reads each of the 4 workflows with an allow-list that
-# fails closed, in Python with the standard library only, because the job that
-# runs this suite in CI installs no YAML parser (its only steps are a checkout
-# and bash tools/test-ci-status.sh), so any parser on the runner would be an
-# ambient, unpinned part of the ubuntu-latest image. It accepts only the YAML
-# subset these files use: block mappings and block sequences whose keys are
-# plain unquoted words; scalar values that are plain, or quoted on one line
-# without escapes; a one-line flow list of such scalars; block scalars (| or >,
-# with an optional chomping indicator), whose content is every following line
-# indented more than the column of the key that opened the block, so for
-# "- run: |" the column of run, not of the dash; and comments. Any other line,
-# such as a quoted, anchored, aliased, tagged, explicit or merge key, a flow
-# mapping, a duplicate key, a tab or a non-ASCII character, fails the check and
-# is named by its line number. A failure of the checker itself, a workflow that
-# is missing or cannot be read as UTF-8 text, or a workflow with no line other
-# than blank lines and comments, also fails the check, and is named
-# shape-check-error, unreadable-workflow or empty-workflow, not by a line
+# run of its job on pull request events into main and on pushes to main, as the
+# on: block rule below holds; all but Draft guard also ask for a run on pull
+# request events into another branch. The passage on CI below says what those
+# triggers do not guarantee. wf_shape reads each of the 5 workflows with an
+# allow-list that fails closed, in Python with the standard library only,
+# because the job that runs this suite in CI installs no YAML parser (its only
+# steps are a checkout and bash tools/test-ci-status.sh), so any parser on the
+# runner would be an ambient, unpinned part of the ubuntu-latest image. It
+# accepts only the YAML subset these files use: block mappings and block
+# sequences whose keys are plain unquoted words; scalar values that are plain,
+# or quoted on one line without escapes; a one-line flow list of such scalars;
+# block scalars (| or >, with an optional chomping indicator), whose content is
+# every following line indented more than the column of the key that opened the
+# block, so for "- run: |" the column of run, not of the dash; and comments. Any
+# other line, such as a quoted, anchored, aliased, tagged, explicit or merge
+# key, a flow mapping, a duplicate key, a tab or a non-ASCII character, fails
+# the check and is named by its line number. A failure of the checker itself, a
+# workflow that is missing or cannot be read as UTF-8 text, or a workflow with
+# no line other than blank lines and comments, also fails the check, and is
+# named shape-check-error, unreadable-workflow or empty-workflow, not by a line
 # number, so no report names a line past the end of the file.
 # Within that subset the top level holds only name, on, permissions, env and
-# jobs. The on: block holds only a pull_request trigger with nothing under it and
-# a push trigger filtered to main alone. The permissions block is exactly
+# jobs. The on: block holds only a pull_request trigger and a push trigger
+# filtered to main alone. The pull_request trigger holds nothing, except that for
+# the job Draft guard it holds exactly types opened, edited, reopened and
+# synchronize, in any order, and branches filtered to main alone; those types
+# include every activity that runs a bare pull_request trigger, so no head pushed
+# to a pull request into main goes without the check, and a pull request into
+# another branch gets no Draft guard run, so its head never reads green through
+# ci-status read with the default --base main, a safe failure; a commit headed to
+# the draft branch is read with --base draft, without Draft guard. The
+# permissions block is exactly
 # contents: read. A top-level env, if present, holds only CLAUDE_CODE_VERSION,
 # set to a dotted version number such as 2.1.310, which cannot change whether or
 # how a step runs, so the check admits no BASH_ENV, ENV, SHELLOPTS or BASHOPTS
@@ -1878,7 +1979,7 @@ CASE_NEEDLE="required check(s) Plugin manifests, Skill discovery, Agent Plugins 
 # file, and what the other jobs of the workflow run, are not checked, so a step
 # changed to do nothing still reads green.
 # This comment is the one statement of the check.
-# Each of the 4 workflows holds the line WF_POINTER, and the docstring of
+# Each of the 5 workflows holds the line WF_POINTER, and the docstring of
 # ci-status.py the line PY_POINTER, each pointing here, and none of them
 # restates the check; the pointer check below says how the suite holds that.
 # wf_shape FILE JOB: print a word for each shape problem found, nothing if none.
@@ -1902,7 +2003,7 @@ KEY = r"[A-Za-z_][A-Za-z0-9_-]*"
 COMMENT = r"(?:\s+#.*)?"
 QUOTED = r"""(?:"[^"\\]*"|'[^']*')"""
 # The only forms accepted for the CLAUDE_CODE_VERSION value and for a uses:
-# value, matching what the 4 workflows use today.
+# value, matching what the 5 workflows use today.
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 PINNED_ACTION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*@[0-9a-f]{40}")
 PLAIN = r"[A-Za-z0-9_$./][^#]*?"
@@ -2064,10 +2165,24 @@ if "env" in tree:
             elif not isinstance(value, str) or not VERSION.fullmatch(value):
                 found.append("env-value-" + key)
 on = tree.get("on")
+# Draft guard alone may filter its pull_request trigger, and only to exactly the
+# default activities and edited (a retarget onto main) on pull requests into main.
+# Those types include every activity that runs a bare pull_request trigger, so no
+# head pushed to a pull request into main goes without the check; a pull request
+# into another branch gets no run, so its head never reads green with the default
+# --base main, a safe failure; a pull request into draft is read with --base
+# draft, which does not insist on Draft guard.
+DRAFT_GUARD_PULL_REQUEST = {"types": ["edited", "opened", "reopened", "synchronize"], "branches": ["main"]}
 if not isinstance(on, dict) or set(on) != {"pull_request", "push"}:
     found.append("on-block")
 else:
-    if on["pull_request"] is not None:
+    pr = on["pull_request"]
+    if job == "Draft guard" and isinstance(pr, dict) and set(pr) == {"types", "branches"} \
+            and isinstance(pr["types"], list) and isinstance(pr["branches"], list):
+        pr = {"types": sorted(pr["types"]), "branches": pr["branches"]}
+        if pr != DRAFT_GUARD_PULL_REQUEST:
+            found.append("pull-request-filter")
+    elif pr is not None:
         found.append("pull-request-filter")
     if on["push"] != {"branches": ["main"]}:
         found.append("push-filter")
@@ -2239,7 +2354,8 @@ shape_loop() {
 }
 shaped_jobs=() shaped_wfs=()
 shape_loop "$wf_dir" "plugin-validate.yml:Plugin manifests" "skill-discovery.yml:Skill discovery" \
-  "agent-plugin-manifest.yml:Agent Plugins manifest" "ci-status-test.yml:CI status tests"
+  "agent-plugin-manifest.yml:Agent Plugins manifest" "ci-status-test.yml:CI status tests" \
+  "draft-guard.yml:Draft guard"
 # The loop above and REQUIRED_ACTIONS_JOBS must name the same Actions jobs, so a
 # job added to the gate without its workflow in the loop, or a pair dropped from
 # the loop, fails here instead of leaving a workflow unchecked.
@@ -2258,7 +2374,7 @@ fi
 # workflow of the shape loop holds the comment line WF_POINTER exactly once, and
 # the check reads 1 distinct workflow for each job of the shape loop.
 # ci-status.py holds the line PY_POINTER exactly once, in its module docstring
-# as Python reads it. No comment of those 4 workflows, and no line of
+# as Python reads it. No comment of those 5 workflows, and no line of
 # ci-status.py, holds a phrase of RESTATED, in any letter case. Each phrase
 # names a part of the statement that those files restated before this change,
 # and no pointer needs one, so a copy put back beside a pointer fails here. Each
@@ -3356,6 +3472,62 @@ run_shape_problems_case "an if: on the job is the word wf_shape prints" " job-ke
     runs-on:}"
 run_shape_problems_case "a job that the gate does not declare is declared" " declared" "Docs" \
   "${SD_SHAPE//Skill discovery/Docs}"
+# DG_SHAPE: .github/workflows/draft-guard.yml as it reads once its push trigger
+# filtered to main is added: the pull_request trigger keeps the types and the
+# branches filter that tools/test-build-site.py requires. It is accepted for the
+# job Draft guard alone, and only while the gate declares Draft guard; the same
+# filter on another job, or another filter on Draft guard, is
+# pull-request-filter.
+DG_SHAPE='name: Draft guard
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+    branches:
+      - main
+
+  push:
+    branches:
+      - main
+permissions:
+  contents: read
+jobs:
+  guard:
+    name: Draft guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Refuse the draft branch preview state
+        shell: bash
+        run: python3 -I tools/build-site.py --main-guard'
+run_shape_problems_case "the Draft guard workflow in its accepted shape has no shape problem" "" "Draft guard" "$DG_SHAPE"
+run_shape_problems_case "the Draft guard workflow with no push trigger is on-block" " on-block" "Draft guard" \
+  "${DG_SHAPE/  push:
+    branches:
+      - main
+/}"
+run_shape_problems_case "the Draft guard filter on another job is pull-request-filter" " pull-request-filter" \
+  "Skill discovery" "${DG_SHAPE//Draft guard/Skill discovery}"
+run_shape_problems_case "Draft guard with a types list that drops synchronize is pull-request-filter" \
+  " pull-request-filter" "Draft guard" "${DG_SHAPE/, synchronize]/]}"
+run_shape_problems_case "Draft guard with a types list that adds closed is pull-request-filter" \
+  " pull-request-filter" "Draft guard" "${DG_SHAPE/, synchronize]/, synchronize, closed]}"
+run_shape_problems_case "Draft guard with a branches filter beyond main is pull-request-filter" \
+  " pull-request-filter" "Draft guard" "${DG_SHAPE/      - main
+
+/      - main
+      - draft
+
+}"
+run_shape_problems_case "Draft guard with a types filter alone is pull-request-filter" \
+  " pull-request-filter" "Draft guard" "${DG_SHAPE/    branches:
+      - main
+
+/
+}"
+run_shape_problems_case "Draft guard with an if: on the job is job-key-if" " job-key-if" "Draft guard" \
+  "${DG_SHAPE/    runs-on:/    if: false
+    runs-on:}"
 CASE_OTHER=/ run_shape_problems_case "a grep error in the search of other files is named-elsewhere-error" \
   " named-elsewhere-error" "Skill discovery" "$SD_SHAPE"
 # A relative folder path that starts with a dash reaches each grep of a file in

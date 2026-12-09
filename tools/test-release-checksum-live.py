@@ -163,7 +163,7 @@ GENERATOR_INPUTS = (
     "site-src", "cleanlanguage/skills/cleanlanguage/SKILL.md", "cleanlanguage/skills/cleanlanguage/references",
     "site/downloads", "site/assets/baseline", "site/_headers", "site/_redirects", "site/robots.txt", "site/sitemap.xml",
     "site/.well-known", "site/README.md", "site/images", ".baseline/pin.toml", "tools/sitemap-config.json",
-    "tools/check-install-page.py",
+    "tools/check-install-page.py", "tools/vendor",
 )
 
 

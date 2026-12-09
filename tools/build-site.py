@@ -76,9 +76,13 @@ family footer or ``#copy-status``; a duplicate ``id``; an unreplaced token; an
 in-page fragment with no target; a root-relative link or asset outside the base
 path that is not in ``root_allowlist``; a relative link; an external link
 without ``target="_blank" rel="noopener noreferrer"`` and the "(opens in a new
-tab)" text; a draft page, or a ``noindex`` page at base ``/``, without
-exactly 1 ``noindex, nofollow`` robots meta, and an indexable page at base
-``/`` with one; a JSON-LD block on a draft page or a ``noindex`` page; a page
+tab)" text; a draft page, any page while site.json sets ``"preview": true``,
+or a ``noindex`` page at base ``/``, without exactly 1 ``noindex, nofollow``
+robots meta, and an indexable page at base ``/`` with one while ``preview`` is
+not set; a JSON-LD block on a draft page, a preview page or a ``noindex``
+page, and a canonical link on a preview page (while ``preview`` is true,
+no page carries a canonical link or JSON-LD); a build without ``"preview": true`` while site.json lists any id
+under ``provisional`` (a design awaiting the owner's ruling); a page
 of the ``/`` build with no ``modified`` date (and no ``--date``), or a date
 that is not ``YYYY-MM-DD``; a page without exactly 1 light and dark switch
 (``SCHEME_SWITCH``, exactly, as the last child of ``header.mast``, after
@@ -1013,7 +1017,8 @@ def require_input_folders(root: Path, relative: Path | str) -> None:
         except (FileNotFoundError, NotADirectoryError):
             return
         except OSError as error:
-            raise Unreadable(f"{folder.relative_to(root)} could not be read: {error}") from error
+            raise Unreadable(f"{folder.relative_to(root).as_posix()} could not be read: {type(error).__name__} "
+                             f"({error.strerror})") from None
         if not stat.S_ISDIR(mode):
             raise Unreadable(f"{folder.relative_to(root)} is not a folder; a symbolic link or other entry is refused")
 
@@ -1021,16 +1026,19 @@ def require_input_folders(root: Path, relative: Path | str) -> None:
 def read_text(root: Path, relative: Path | str) -> str:
     path = root / relative
     require_input_folders(root, relative)
+    # An OSError is named by its type and reason alone: its own text holds the absolute path.
     try:
         info = os.lstat(path)
     except OSError as error:
-        raise Unreadable(f"{relative} could not be read: {error}") from error
+        raise Unreadable(f"{relative} could not be read: {type(error).__name__} ({error.strerror})") from None
     if not stat.S_ISREG(info.st_mode):
         raise Unreadable(f"{relative} is not a regular file")
     try:
         return path.read_text(encoding="utf-8", errors="strict")
-    except (OSError, UnicodeError) as error:
-        raise Unreadable(f"{relative} could not be read: {error}") from error
+    except OSError as error:
+        raise Unreadable(f"{relative} could not be read: {type(error).__name__} ({error.strerror})") from None
+    except UnicodeError as error:
+        raise Unreadable(f"{relative} could not be read: {error}") from None
 
 
 def read_json(root: Path, relative: Path) -> dict:
@@ -1409,6 +1417,21 @@ def operating_mode_count(root: Path) -> int:
 
 # Page assembly ----------------------------------------------------------------
 
+def preview_on(config: dict) -> bool:
+    """True when site-src/site.json sets ``"preview": true``, as on the draft branch only: every page then carries
+    exactly 1 robots meta and no promotion metadata (no canonical and no JSON-LD), at base / as at any other base."""
+    return config.get("preview") is True
+
+
+def provisional_ids(config: dict) -> list[str]:
+    """The ids site-src/site.json lists under ``provisional``: designs awaiting the owner's ruling, which block a
+    flag-off build (the promotion block). An absent member is an empty list; any other shape is unreadable."""
+    listed = config.get("provisional", [])
+    if not isinstance(listed, list) or not all(isinstance(item, str) and item for item in listed):
+        raise Unreadable(f"site-src/site.json provisional {listed!r} is not a list of nonempty strings")
+    return listed
+
+
 def page_date(page: dict, override: str | None) -> str | None:
     """The page's modified date: ``--date`` when given, else its ``modified`` entry in site.json."""
     return override if override is not None else page.get("modified")
@@ -1423,7 +1446,7 @@ def head(config: dict, page: dict, base: str, asset_tokens: dict, date: str | No
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
     ]
-    draft = base != "/"
+    draft = base != "/" or preview_on(config)
     if draft or page.get("noindex"):
         lines.append('<meta name="robots" content="noindex, nofollow">')
     lines.append(f"<title>{html.escape(title, quote=False)}</title>")
@@ -1822,6 +1845,8 @@ class PageScan(HTMLParser):
         # element or text between them, before the head ends.
         self.body_at: tuple[int, int] | None = None
         self.robots: list[str] = []
+        # The link elements whose rel, in any letter case, includes canonical.
+        self.canonicals = 0
         # Where each element whose classes include about starts, inside an element of INERT_TAGS or not: on the
         # landing page, the row of the About block the generator writes; anywhere else, About markup.
         self.about_classes: list[tuple[int, int]] = []
@@ -2095,6 +2120,8 @@ class PageScan(HTMLParser):
         if tag == "link" and "stylesheet" in attrs.get("rel", "").lower().split():
             self.sheets.append(self.getpos())
         canonical = tag == "link" and attrs.get("rel") == "canonical"
+        if tag == "link" and "canonical" in attrs.get("rel", "").lower().split():
+            self.canonicals += 1
         for name in ("href", "src"):
             if name in attrs and not canonical:
                 self.links.append((tag, attrs[name]))
@@ -2691,7 +2718,9 @@ def bidi_control(text: str) -> str | None:
             "label rule reads in its stored order")
 
 
-def validate(page_html: str, page: dict, config: dict, base: str) -> PageScan:
+def validate(page_html: str, page: dict, config: dict, base: str, vendor: Path | None = None) -> PageScan:
+    """Refuse a built page that breaks a pin. ``vendor`` is the tools/vendor folder of the root being built
+    (vendor_folder); a draft, preview or noindex page is refused when it is not given."""
     where = page["source"]
     problems = []
     bidi = bidi_control(page_html)
@@ -2768,16 +2797,27 @@ def validate(page_html: str, page: dict, config: dict, base: str) -> PageScan:
             problems.append("an inline executable <script>")
         if kind == "application/ld+json" and base != "/":
             problems.append("a JSON-LD block on a draft page")
+        elif kind == "application/ld+json" and preview_on(config):
+            problems.append("a JSON-LD block on a preview page")
         elif kind == "application/ld+json" and page.get("noindex"):
             problems.append("a JSON-LD block on a noindex page")
+    if preview_on(config) and scan.canonicals:
+        problems.append("a canonical link on a preview page")
     if base != "/" and scan.robots != ["noindex, nofollow"]:
         problems.append("a draft page must carry exactly 1 robots meta, noindex, nofollow")
+    elif preview_on(config):
+        if scan.robots != ["noindex, nofollow"]:
+            problems.append("a preview page must carry exactly 1 robots meta, noindex, nofollow")
     elif base == "/" and page.get("noindex") and scan.robots != ["noindex, nofollow"]:
         problems.append("a noindex page must carry exactly 1 robots meta, noindex, nofollow")
     elif base == "/" and not page.get("noindex") and scan.robots:
         problems.append("an indexable page carries a robots meta")
     if scan.inert_robots:
         problems.append("a robots meta inside an element of INERT_TAGS")
+    # The vendored HTML5 parser alone decides whether a draft, preview or noindex page is held out of search indexes
+    # (draft_robots_problems); the PageScan checks above are a second check, never the only judge.
+    if base != "/" or preview_on(config) or page.get("noindex"):
+        problems += draft_robots_problems(page_html, vendor)
     allow = set(config["root_allowlist"])
     if page["id"] not in config["about_linkers"]:
         for tag, value in scan.links:
@@ -2969,6 +3009,15 @@ def build(
             raise Unreadable(f"site-src/site.json page {page.get('id')!r} modified {modified!r} is not YYYY-MM-DD")
     if date is not None and not DATE.match(date):
         raise BuildError(f"--date {date!r} is not YYYY-MM-DD")
+    if "preview" in config and not isinstance(config["preview"], bool):
+        raise Unreadable(f"site-src/site.json preview {config['preview']!r} is not true or false")
+    held = provisional_ids(config)
+    if held and not preview_on(config):
+        # The promotion block: a design still awaiting the owner's ruling blocks every flag-off (promotion) build.
+        raise BuildError(
+            f"site-src/site.json lists provisional {held}; a build without \"preview\": true refuses while any "
+            "design awaits the owner's ruling"
+        )
     exclusion_base = base
     if configured_exclusion:
         exclusion_base = config.get("base")
@@ -3037,7 +3086,7 @@ def build(
                 "",
             ]
         )
-        scans[page["path"]] = validate(document, page, config, base)
+        scans[page["path"]] = validate(document, page, config, base, vendor_folder(root))
         name = page["path"] + "index.html" if not page["path"].endswith(".html") else page["path"]
         outputs[name] = document.encode("utf-8")
     clashes = sorted(set(statics) & set(outputs))
@@ -3079,20 +3128,24 @@ def resolve_links(root: Path, out: Path, base: str, config: dict, outputs: dict,
         raise BuildError("; ".join(problems))
 
 
-def require_entry(path: Path, folder: bool) -> bool:
+def require_entry(path: Path, folder: bool, shown: str | None = None) -> bool:
     """Read path with lstat: return False when nothing is there, True when it is a folder (folder) or a regular file
-    (not folder); raise Unreadable, naming the path, for anything else, a symbolic link included, so nothing under the
-    output folder is read or written through a link."""
+    (not folder); raise Unreadable, naming the path as ``shown`` when given (a repository-relative name, so no
+    absolute path is printed), for anything else, a symbolic link included, so nothing under the output folder is
+    read or written through a link."""
+    name = path if shown is None else shown
     try:
         mode = os.lstat(path).st_mode
     except (FileNotFoundError, NotADirectoryError):
         return False
     except OSError as error:
+        if shown is not None:
+            raise Unreadable(f"{name} could not be read ({type(error).__name__})") from None
         raise Unreadable(f"{path} could not be read: {error}") from error
     if folder and not stat.S_ISDIR(mode):
-        raise Unreadable(f"{path} is not a folder; a symbolic link or other entry is refused under the output folder")
+        raise Unreadable(f"{name} is not a folder; a symbolic link or other entry is refused under the output folder")
     if not folder and not stat.S_ISREG(mode):
-        raise Unreadable(f"{path} is not a regular file; a symbolic link or other entry is refused under the output folder")
+        raise Unreadable(f"{name} is not a regular file; a symbolic link or other entry is refused under the output folder")
     return True
 
 
@@ -3108,12 +3161,20 @@ def require_output_path(target: Path, name: str) -> None:
     require_entry(path / parts[-1], False)
 
 
-def existing_files(directory: Path) -> list[str]:
-    """The regular files under directory, as paths relative to it, skipping assets/baseline. Every other entry is read
-    with lstat: a folder is walked, and anything that is neither a folder nor a regular file, a symbolic link
-    included, raises Unreadable naming its path."""
+def existing_files(directory: Path, shown: str | None = None, baseline: bool = False) -> list[str]:
+    """The regular files under directory, as paths relative to it, skipping assets/baseline unless ``baseline``. Every
+    other entry is read with lstat: a folder is walked, and anything that is neither a folder nor a regular file, a
+    symbolic link included, raises Unreadable naming its path, under ``shown`` (a repository-relative name for
+    directory) when given, so no absolute path is printed."""
     found = []
-    if not require_entry(directory, True):
+
+    def name(path: Path) -> str | None:
+        if shown is None:
+            return None
+        relative = path.relative_to(directory).as_posix()
+        return shown if relative == "." else f"{shown}/{relative}"
+
+    if not require_entry(directory, True, name(directory)):
         return found
     stack = [directory]
     while stack:
@@ -3121,17 +3182,483 @@ def existing_files(directory: Path) -> list[str]:
         try:
             entries = list(os.scandir(current))
         except OSError as error:
+            if shown is not None:
+                raise Unreadable(f"{name(current)} could not be listed ({type(error).__name__})") from None
             raise Unreadable(f"{current} could not be listed: {error}") from error
         for entry in entries:
             relative = Path(entry.path).relative_to(directory).as_posix()
-            if relative == "assets/baseline":
+            if relative == "assets/baseline" and not baseline:
                 continue
-            if require_entry(Path(entry.path), entry.is_dir(follow_symlinks=False)):
+            if require_entry(Path(entry.path), entry.is_dir(follow_symlinks=False), name(Path(entry.path))):
                 if entry.is_dir(follow_symlinks=False):
                     stack.append(Path(entry.path))
                 else:
                     found.append(relative)
     return sorted(found)
+
+
+# The URL patterns of site/_headers that the main guard reads as covering every path: /*, /:splat and an http or
+# https host URL ending in /* or /:splat.
+ALL_PATHS_PATTERN = re.compile(r"(?:https?://[^/\s]+)?/(?:\*|:splat)", re.I)
+# A header line that sets X-Robots-Tag: the name in any letter case, with any blanks before the colon.
+X_ROBOTS_TAG_LINE = re.compile(r"x-robots-tag[ \t]*:", re.I)
+# A meta name, in ASCII lower case, that the guards read as a robots meta (robots_name): robots; any name ending in bot,
+# spider or crawler, known or not, with any letters, digits, hyphens, underscores or dots before it (googlebot,
+# oai-searchbot, claude-searchbot, google-cloudvertexbot, archive.org_bot, baiduspider), alone or with a suffix after a
+# hyphen, underscore or dot (googlebot-news, adsbot-google); and the crawler tokens that end in none of those
+# (googleother and its suffixed forms, mediapartners-google, google-inspectiontool, yeti, yandex and names that start
+# with it, slurp, teoma and ia_archiver).
+ROBOTS_META_NAME = re.compile(r"robots|[a-z0-9._-]*(?:bot|spider|crawler)(?:[-_.][a-z0-9._-]*)?"
+                              r"|googleother[a-z0-9._-]*|mediapartners-google|google-inspectiontool|yeti"
+                              r"|yandex[a-z0-9._-]*|slurp|teoma|ia_archiver")
+# HTML's ASCII whitespace, and its ASCII lower case, which leaves every other character as it is.
+HTML_SPACE = "\t\n\f\r "
+ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+# Characters a reader may drop from a meta name although HTML does not: every Unicode whitespace character and the
+# zero-width characters.
+LOOSE_NAME_DROPPED = re.compile(r"[\s\u180e\u200b-\u200d\u2060\ufeff]")
+# The closed allowlist of meta names a draft, preview or noindex page may carry (draft_robots_problems), each compared
+# with the name as written in ASCII lower case and trimmed of nothing. The generator writes viewport and robots on such
+# a page (head()); description, theme-color, color-scheme and generator carry no directive to a crawler. Every other
+# meta name, a crawler's name included whether known or not, is refused on such a page, so the list of crawler names
+# is never needed there; only the single robots meta may carry directives.
+DRAFT_META_NAMES = ("viewport", "description", "robots", "theme-color", "color-scheme", "generator")
+# The robots directives that keep a page out of search indexes or stop its links being followed, which the main guard
+# refuses in the content of a meta of any name on a page site.json does not mark noindex.
+BLOCKING_DIRECTIVES = frozenset({"noindex", "nofollow", "none"})
+# The parse error code the parser child adds when the tree holds a command element: html5lib 1.1 keeps an obsolete
+# command start tag inside the head, where the HTML Living Standard reads it as an unknown element that ends the head,
+# so the metas after it are in the body for a browser or a crawler.
+COMMAND_ELEMENT_ERROR = "obsolete-command-element"
+# The vendored HTML5 parser the robots meta guard reads pages with (NOTICE.md): html5lib 1.1 and the modules it
+# imports at run time, six 1.17.0 and webencodings 0.5.1, unpacked from their PyPI wheels into VENDOR. VENDOR_MANIFEST
+# holds the SHA256 of every file under VENDOR but itself, one ``<sha256>  <path>`` line each, sorted by path. The
+# manifest is pinned: its own SHA256 is VENDOR_MANIFEST_SHA256 and it lists exactly VENDOR_FILE_COUNT files, the files
+# of the 3 wheels, so a change to any vendored file is also a change to this file. The guards take the vendored
+# parser from the root they build or check (vendor_folder), never from the folder of this script.
+VENDOR_RELATIVE = Path("tools/vendor")
+VENDOR_DISPLAY = "tools/vendor"
+VENDOR_MANIFEST_NAME = "SHA256SUMS"
+VENDOR_MANIFEST_SHA256 = "75f4d7a043dda7314b929cedcbd938120ca63214995cd303348361374dd07ceb"
+VENDOR_FILE_COUNT = 56
+VENDOR_LINE = re.compile(r"([0-9a-f]{64})  ([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*)")
+HTML_NAMESPACE = "{http://www.w3.org/1999/xhtml}"
+
+
+class VendorError(Exception):
+    """The vendored HTML5 parser cannot be trusted or loaded, so the guard refuses every page."""
+
+
+def vendor_folder(root: Path) -> Path:
+    """The vendored parser of the tree at ``root``: ``root``/tools/vendor."""
+    return root / VENDOR_RELATIVE
+
+
+def vendor_problems(vendor: Path) -> list[str]:
+    """What keeps ``vendor`` from being the pinned vendored parser: ``vendor`` itself a symbolic link or not a folder,
+    a manifest that cannot be read, does not have the SHA256 VENDOR_MANIFEST_SHA256, does not list exactly
+    VENDOR_FILE_COUNT files or holds a line that is not a VENDOR_LINE, a folder or file that cannot be read, a listed
+    file that is missing, not a regular file or has another SHA256, and a file, folder or symbolic link under ``vendor``
+    that the manifest does not list. Every path is named under VENDOR_DISPLAY. Nothing is cached: each call reads the
+    folder again."""
+    shown = VENDOR_DISPLAY
+    try:
+        mode = vendor.lstat().st_mode
+    except OSError as error:
+        return [f"{shown} cannot be read ({type(error).__name__})"]
+    if stat.S_ISLNK(mode):
+        return [f"{shown} is a symbolic link"]
+    if not stat.S_ISDIR(mode):
+        return [f"{shown} is not a folder"]
+    manifest = vendor / VENDOR_MANIFEST_NAME
+    try:
+        if not stat.S_ISREG(manifest.lstat().st_mode):
+            return [f"the manifest {shown}/{VENDOR_MANIFEST_NAME} is not a regular file"]
+        data = manifest.read_bytes()
+        lines = data.decode("ascii").split("\n")
+    except (OSError, UnicodeDecodeError) as error:
+        return [f"the manifest {shown}/{VENDOR_MANIFEST_NAME} cannot be read ({type(error).__name__})"]
+    problems = []
+    if hashlib.sha256(data).hexdigest() != VENDOR_MANIFEST_SHA256:
+        problems.append(f"the manifest {shown}/{VENDOR_MANIFEST_NAME} does not have the SHA256 that "
+                        "tools/build-site.py pins (VENDOR_MANIFEST_SHA256)")
+    if lines[-1] != "" or len(lines) < 2:
+        return problems + [f"the manifest {shown}/{VENDOR_MANIFEST_NAME} is empty or does not end with a line feed"]
+    listed = {}
+    for number, line in enumerate(lines[:-1], 1):
+        match = VENDOR_LINE.fullmatch(line)
+        if match is None or match.group(2) in listed or ".." in match.group(2).split("/") \
+                or match.group(2) == VENDOR_MANIFEST_NAME:
+            problems.append(f"line {number} of {shown}/{VENDOR_MANIFEST_NAME} is not a single <sha256>  <path> entry")
+        else:
+            listed[match.group(2)] = match.group(1)
+    if len(listed) != VENDOR_FILE_COUNT:
+        problems.append(f"the manifest {shown}/{VENDOR_MANIFEST_NAME} lists {len(listed)} files, not the "
+                        f"{VENDOR_FILE_COUNT} files of the 3 wheels")
+    folders_listed = {"/".join(relative.split("/")[:end]) for relative in listed
+                      for end in range(1, relative.count("/") + 1)}
+
+    def unreadable(error: OSError) -> None:
+        where = Path(error.filename) if error.filename else vendor
+        try:
+            relative = where.relative_to(vendor).as_posix()
+        except ValueError:
+            relative = "."
+        problems.append(f"{shown}/{relative} cannot be read ({type(error).__name__})")
+
+    present = set()
+    for directory, folders, files in os.walk(vendor, onerror=unreadable, followlinks=False):
+        for name in folders + files:
+            path = Path(directory) / name
+            relative = path.relative_to(vendor).as_posix()
+            if path.is_symlink():
+                problems.append(f"{shown}/{relative} is a symbolic link")
+            elif name in folders:
+                if relative not in folders_listed:
+                    problems.append(f"{shown}/{relative}/ is a folder the manifest does not list a file in")
+            elif relative != VENDOR_MANIFEST_NAME:
+                present.add(relative)
+    for relative in sorted(present - set(listed)):
+        problems.append(f"{shown}/{relative} is not in the manifest")
+    for relative, digest in sorted(listed.items()):
+        path = vendor / relative
+        try:
+            if relative not in present or not stat.S_ISREG(path.lstat().st_mode):
+                problems.append(f"{shown}/{relative} in the manifest is missing")
+            elif hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+                problems.append(f"{shown}/{relative} does not match its SHA256 in the manifest")
+        except OSError as error:
+            problems.append(f"{shown}/{relative} cannot be read ({type(error).__name__})")
+    return problems
+
+
+# The parser child. Each page the robots meta guards read is parsed in a child process of its own, started as
+# ``PARSER_PYTHON -I -S -c PARSER_CHILD <vendor>`` with an empty environment and ``vendor`` as its working folder,
+# which reads the page from stdin as UTF-8 and writes its readings to stdout as 1 JSON object (child_readings). Under
+# -I -S the child reads no PYTHON* variable, puts neither the working folder, the script folder, the user site folder
+# nor site-packages on its module search path and runs no site, sitecustomize or usercustomize module; the child then
+# puts ``vendor`` first on that path, ahead of the standard library folders the interpreter starts with, so no file of
+# the repository outside tools/vendor, and no installed package, can be imported by the parse. The parent checks the
+# pin of tools/vendor (vendor_problems) before it starts each child, and refuses the page when the child cannot
+# start, exits with any status but 0, runs longer than PARSER_TIMEOUT seconds, or writes anything but its readings.
+# What the child does not cover: it is not a sandbox (the child runs with the rights of the build, can read any file
+# and reach the network the build can); the interpreter that runs it and the standard library folders it starts with
+# are trusted as installed, and a module planted in one of those folders is imported like the standard library; and
+# tools/vendor may change between the pin check and the child's import of it, so a writer that races the build can
+# swap the parser in that window.
+PARSER_PYTHON = sys.executable
+PARSER_TIMEOUT = 60.0
+# The part of the child that reads the metas of a tree, separate so a test can run it on a tree built by hand: every
+# element whose local name is meta in any letter case and in any namespace, as [name, content, active], name and
+# content as written (None when absent). Active means an HTML meta inside the head with no template, svg or math
+# element around it.
+CHILD_METAS = '''
+def metas(tree):
+    found = []
+
+    def walk(element, inside_head, inert):
+        tag = element.tag if isinstance(element.tag, str) else ""
+        local = tag.rpartition("}")[2].lower()
+        if local == "meta":
+            found.append([element.get("name"), element.get("content"),
+                          tag == XHTML + "meta" and inside_head and not inert])
+        head = inside_head or tag == XHTML + "head"
+        shut = inert or local in ("template", "svg", "math")
+        for child in element:
+            walk(child, head, shut)
+
+    walk(tree, False, False)
+    return found
+
+
+XHTML = "{http://www.w3.org/1999/xhtml}"
+'''
+# The child exits CHILD_NO_IMPORT when the vendored parser does not import, CHILD_VERSION when html5lib is not 1.1, and
+# CHILD_OUTSIDE when a vendored package was imported from outside ``vendor``.
+CHILD_NO_IMPORT, CHILD_VERSION, CHILD_OUTSIDE = 2, 3, 4
+PARSER_CHILD = CHILD_METAS + f'''
+import sys
+sys.dont_write_bytecode = True
+vendor = sys.argv[1]
+sys.path[:] = [vendor] + [folder for folder in sys.path if folder]
+import json, os
+text = sys.stdin.buffer.read().decode("utf-8")
+try:
+    import html5lib
+    import html5lib.treebuilders.etree
+except Exception:
+    sys.exit({CHILD_NO_IMPORT})
+for name in ("html5lib", "six", "webencodings"):
+    module = sys.modules.get(name)
+    origin = getattr(module, "__file__", None)
+    if module is not None and (not isinstance(origin, str)
+                               or os.path.commonpath([os.path.realpath(origin), os.path.realpath(vendor)])
+                               != os.path.realpath(vendor)):
+        sys.exit({CHILD_OUTSIDE})
+if getattr(html5lib, "__version__", None) != "1.1":
+    sys.exit({CHILD_VERSION})
+readings = []
+errors = []
+for scripting in (False, True):
+    parser = html5lib.HTMLParser(tree=html5lib.getTreeBuilder("etree"), namespaceHTMLElements=True)
+    tree = parser.parse(text, scripting=scripting)
+    readings.append(metas(tree))
+    errors += [code for _, code, _ in parser.errors if code not in errors]
+    if {COMMAND_ELEMENT_ERROR!r} not in errors and any(
+            isinstance(element.tag, str) and element.tag.rpartition("}}")[2].lower() == "command"
+            for element in tree.iter()):
+        errors.append({COMMAND_ELEMENT_ERROR!r})
+sys.stdout.write(json.dumps({{"errors": errors, "metas": readings}}))
+'''
+CHILD_REFUSALS = {
+    CHILD_NO_IMPORT: "the vendored html5lib does not import",
+    CHILD_VERSION: "the vendored html5lib is not 1.1",
+    CHILD_OUTSIDE: f"a vendored package was not imported from {VENDOR_DISPLAY}",
+}
+
+
+def child_readings(output: bytes) -> tuple[list[list[tuple[str | None, str | None, bool]]], list[str]]:
+    """The readings a parser child wrote: a JSON object with exactly the members errors, a list of parse error codes,
+    and metas, a list of 2 readings (scripting off, then on), each a list of [name, content, active] with name and
+    content a string or null and active a boolean. Raises VendorError on anything else, an object with a member name
+    twice and a string that UTF-8 cannot encode (a lone surrogate) included."""
+    malformed = VendorError("the HTML5 parser child wrote output that is not its readings")
+
+    def unique(pairs: list) -> dict:
+        names = [name for name, _ in pairs]
+        if len(set(names)) != len(names):
+            raise ValueError("a member name twice")
+        return dict(pairs)
+
+    try:
+        data = json.loads(output.decode("utf-8"), object_pairs_hook=unique)
+        json.dumps(data, ensure_ascii=False).encode("utf-8")
+    except (ValueError, RecursionError):  # UnicodeDecodeError, UnicodeEncodeError and JSONDecodeError are ValueErrors
+        raise malformed from None
+    if type(data) is not dict or set(data) != {"errors", "metas"}:
+        raise malformed
+    errors, readings = data["errors"], data["metas"]
+    if type(errors) is not list or any(type(code) is not str for code in errors):
+        raise malformed
+    if type(readings) is not list or len(readings) != 2:
+        raise malformed
+    found = []
+    for reading in readings:
+        if type(reading) is not list:
+            raise malformed
+        for meta in reading:
+            if type(meta) is not list or len(meta) != 3 or type(meta[2]) is not bool \
+                    or any(value is not None and type(value) is not str for value in meta[:2]):
+                raise malformed
+        found.append([tuple(meta) for meta in reading])
+    return found, errors
+
+
+def html5_readings(text: str, vendor: Path | None,
+                   timeout: float | None = None) -> tuple[list[list[tuple[str | None, str | None, bool]]], list[str]]:
+    """The metas of ``text`` (CHILD_METAS) as the vendored HTML5 parser reads it with scripting off and with scripting
+    on, and the codes of the parse errors of either reading, from a parser child (PARSER_CHILD) started once
+    ``vendor``, the tools/vendor folder of the root being built or checked (vendor_folder), is the pinned vendored
+    parser (vendor_problems). Raises VendorError when no vendor folder is given, the pin does not hold, the page is not
+    text that UTF-8 can encode, or the child cannot start, fails, writes anything to stderr, runs longer than
+    ``timeout`` seconds (PARSER_TIMEOUT by default) or writes output that is not its readings (child_readings)."""
+    import subprocess
+    if not isinstance(text, str):
+        raise VendorError("the page reached the vendored HTML5 parser as bytes, not as text")
+    if not isinstance(vendor, Path):
+        raise VendorError(f"no {VENDOR_DISPLAY} folder of the root being built was given to the HTML5 parser child")
+    problems = vendor_problems(vendor)
+    if problems:
+        raise VendorError("; ".join(problems[:3]) + (f"; and {len(problems) - 3} more" if len(problems) > 3 else ""))
+    try:
+        data = text.encode("utf-8")
+    except UnicodeEncodeError:
+        raise VendorError("the page is not valid UTF-8") from None
+    limit = PARSER_TIMEOUT if timeout is None else timeout
+    if not PARSER_PYTHON:
+        raise VendorError("no Python interpreter is known to start the HTML5 parser child")
+    try:
+        result = subprocess.run([PARSER_PYTHON, "-I", "-S", "-c", PARSER_CHILD, str(vendor)], input=data,
+                                capture_output=True, env={}, cwd=str(vendor), timeout=limit)
+    except subprocess.TimeoutExpired:
+        raise VendorError(f"the HTML5 parser child did not finish within {limit:g} seconds") from None
+    except OSError as error:
+        raise VendorError(f"the HTML5 parser child cannot start ({type(error).__name__})") from None
+    if result.returncode in CHILD_REFUSALS:
+        raise VendorError(CHILD_REFUSALS[result.returncode])
+    if result.returncode != 0:
+        raise VendorError(f"the HTML5 parser child failed (exit status {result.returncode})")
+    if result.stderr:
+        raise VendorError("the HTML5 parser child wrote to stderr")
+    return child_readings(result.stdout)
+
+
+def robots_name(name: str | None) -> str | None:
+    """How the guards read a meta's ``name``. HTML compares it in ASCII case-insensitive form and trims nothing:
+    "robots" when it is robots that way, "crawler" when it is another ROBOTS_META_NAME that way, and "loose" when it is
+    a ROBOTS_META_NAME only once its Unicode whitespace and zero-width characters (LOOSE_NAME_DROPPED) are dropped or
+    its letters are folded beyond ASCII, which some reader may still take for a robots meta; None otherwise."""
+    if name is None:
+        return None
+    lowered = name.translate(ASCII_LOWER)
+    if lowered == "robots":
+        return "robots"
+    if ROBOTS_META_NAME.fullmatch(lowered):
+        return "crawler"
+    loose = LOOSE_NAME_DROPPED.sub("", name)
+    if any(ROBOTS_META_NAME.fullmatch(form) for form in (loose.translate(ASCII_LOWER), loose.lower(), loose.casefold())):
+        return "loose"
+    return None
+
+
+def robots_meta_readings(text: str, vendor: Path | None) -> tuple[list[str], list[str], list[str]]:
+    """The names of the robots metas (robots_name not None) in ``text`` as the vendored HTML5 parser under ``vendor``
+    reads it with scripting off and with scripting on, each as written, and the codes of the parse errors of either
+    reading (html5_readings). A meta of any other name whose content holds a directive that keeps a page out of search
+    indexes (BLOCKING_DIRECTIVES, read as robots_content reads them) counts as a robots meta too, so a crawler name
+    missing from ROBOTS_META_NAME is still found. Raises VendorError when the parser child cannot read the page."""
+    readings, errors = html5_readings(text, vendor)
+    off, on = ([name if name.isascii() and name.isprintable() and name == name.strip() else repr(name)
+                for name, content, _ in reading
+                if robots_name(name) or (name is not None and robots_content(content or "") & BLOCKING_DIRECTIVES)]
+               for reading in readings)
+    return off, on, errors
+
+
+def robots_content(content: str) -> set[str]:
+    """The directives of a robots meta's ``content``: its comma-separated tokens, trimmed of ASCII whitespace alone, in
+    ASCII lower case. A token with any other blank, such as U+00A0, keeps it, so it is no directive the guard
+    accepts."""
+    tokens = (token.strip(HTML_SPACE).translate(ASCII_LOWER) for token in content.split(","))
+    return {token for token in tokens if token}
+
+
+def draft_robots_problems(text: str, vendor: Path | None) -> list[str]:
+    """What keeps a draft, preview or noindex page out of search indexes as the vendored HTML5 parser under ``vendor``
+    (the tools/vendor folder of the root being built or checked) alone decides it, with scripting off and with
+    scripting on: every meta that has a name attribute, active or not, has a name in the closed allowlist
+    DRAFT_META_NAMES (viewport, description, robots, theme-color, color-scheme, generator) in ASCII lower case, with
+    nothing trimmed, so a crawler's meta is refused by name whether or not it is known; exactly 1 meta named robots
+    that way, the only meta that may carry directives, active (in the head, outside template, svg and math), whose
+    content holds the directives noindex and nofollow and no other (robots_content); and no HTML5 parse error, a
+    command element included (COMMAND_ELEMENT_ERROR), as parsers may recover from one differently. A page the parser
+    child cannot read is refused."""
+    try:
+        readings, errors = html5_readings(text, vendor)
+    except VendorError as error:
+        return [f"the vendored HTML5 parser cannot read the page ({error})"]
+    problems = []
+    if errors:
+        problems.append(f"a draft, preview or noindex page has HTML5 parse errors ({', '.join(errors)}), on whose "
+                        "recovery parsers may differ")
+    for scripting, reading in zip(("off", "on"), readings):
+        refused = [name for name, _, _ in reading
+                   if name is not None and name.translate(ASCII_LOWER) not in DRAFT_META_NAMES]
+        if refused:
+            problems.append(f"a draft, preview or noindex page may carry only metas named "
+                            f"{', '.join(DRAFT_META_NAMES)} (DRAFT_META_NAMES), not {[name for name in refused]}, "
+                            f"with scripting {scripting}")
+        metas = [(name, content, active) for name, content, active in reading
+                 if name is not None and name.translate(ASCII_LOWER) == "robots"]
+        if len(metas) != 1 or not metas[0][2] or robots_content(metas[0][1] or "") != {"noindex", "nofollow"}:
+            shown = [f"{name!r} ({content!r}{'' if active else ', inactive'})" for name, content, active in metas]
+            problems.append(f"a draft, preview or noindex page must hold exactly 1 active robots meta, noindex, "
+                            f"nofollow, in the head with scripting {scripting}, not {shown}")
+    return problems
+
+
+def all_paths_robots_lines(text: str) -> list[int]:
+    """The line numbers of site/_headers lines that set X-Robots-Tag in a rule whose URL pattern covers every path
+    (ALL_PATHS_PATTERN). A first-column line that is not a comment starts a rule, its first blank-separated token
+    being the pattern; a comment line (``#`` after any blanks) and a blank line neither start nor end a rule, so a
+    header line after a blank line still counts under the pattern before it (tools/check-headers.py refuses such a
+    line; the guard reads it the way that fails closed). A detach (``! X-Robots-Tag``) is not a set, so it is not
+    reported."""
+    found = []
+    pattern = None
+    for number, line in enumerate(text.split("\n"), 1):
+        content = line.strip()
+        if not content or content.startswith("#"):
+            continue
+        elif not line[0].isspace():
+            pattern = content.split()[0]
+        elif pattern is not None and ALL_PATHS_PATTERN.fullmatch(pattern) and X_ROBOTS_TAG_LINE.match(content):
+            found.append(number)
+    return found
+
+
+def main_guard_problems(root: Path) -> list[str]:
+    """The main merge guard: what a pull request into main must not carry from the draft branch. A ``"preview"``
+    member of site-src/site.json that is true or not a boolean, any site/ entry named ``draft`` in any letter case, an
+    ``X-Robots-Tag`` line in a site/_headers rule that covers every path (all_paths_robots_lines), or a robots meta
+    on a committed page that site.json does not mark ``noindex``, in either the scripting off or the scripting on
+    reading of the vendored HTML5 parser (robots_meta_readings), or on such a page an HTML5 parse error in either
+    reading, as parsers may recover from one differently. When that parser cannot be loaded, or fails on a page, the
+    guard refuses the page. The vendored parser is taken from ``root``/tools/vendor and its pin is checked first, even
+    when no page is read; every page under site/ is read, those under site/assets/baseline too; a "pages" member of
+    site.json that is not a list of objects each with a string "path" is refused; and every refusal names
+    repository-relative paths only."""
+    config = read_json(root, SRC / "site.json")
+    problems = []
+    vendor = vendor_folder(root)
+    pinned = vendor_problems(vendor)
+    problems += [f"the vendored HTML5 parser cannot be trusted ({problem})" for problem in pinned[:3]]
+    pages = config.get("pages", [])
+    if not isinstance(pages, list) or any(not isinstance(page, dict) or not isinstance(page.get("path"), str)
+                                          for page in pages):
+        problems.append('site-src/site.json "pages" is not a list of objects each with a string "path", so the guard '
+                        "cannot tell which pages are marked noindex")
+        pages = []
+    if "preview" in config and not isinstance(config["preview"], bool):
+        problems.append(f'site-src/site.json sets "preview" to {config["preview"]!r}, which is not true or false')
+    elif preview_on(config):
+        problems.append('site-src/site.json sets "preview": true')
+    site = root / "site"
+    # An OSError is named by its type alone, as existing_files() names it: its own text holds the absolute path.
+    try:
+        entries = sorted(os.listdir(site)) if site.is_dir() else []
+    except OSError as error:
+        raise Unreadable(f"site could not be listed ({type(error).__name__})") from None
+    for entry in entries:
+        if entry.lower() == "draft":
+            problems.append(f"site/{entry}/ exists")
+    for number in all_paths_robots_lines(read_text(root, Path("site/_headers"))):
+        problems.append(f"site/_headers line {number} sets X-Robots-Tag in a rule that covers every path")
+    noindex = {
+        page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
+        for page in pages
+        if page.get("noindex")
+    }
+    for name in existing_files(site, "site", baseline=True):
+        if not name.endswith(".html"):
+            continue
+        # A page that cannot be read, or is not UTF-8, is refused in 1 line naming its repository path alone.
+        try:
+            text = (site / name).read_bytes().decode("utf-8")
+        except OSError as error:
+            problems.append(f"site/{name} cannot be read ({type(error).__name__}), so the guard refuses it")
+            continue
+        except UnicodeDecodeError:
+            problems.append(f"site/{name} is not valid UTF-8, so the guard refuses it")
+            continue
+        if name in noindex:
+            # A page site.json marks noindex must hold the 1 robots meta a draft page holds, as validate() requires.
+            problems += [f"site/{name}, marked noindex: {problem}" for problem in draft_robots_problems(text, vendor)]
+            continue
+        try:
+            off, on, errors = robots_meta_readings(text, vendor)
+        except VendorError as error:
+            problems.append(f"site/{name} cannot be read by the vendored HTML5 parser ({error}), so the guard "
+                            "refuses it")
+            continue
+        if errors:
+            problems.append(f"site/{name} has HTML5 parse errors ({', '.join(errors)}), on whose recovery "
+                            "parsers may differ, so the guard refuses it")
+        if off or on:
+            problems.append(f"site/{name} carries a robots meta (scripting off: {', '.join(off) or 'none'}; "
+                            f"scripting on: {', '.join(on) or 'none'}), but site-src/site.json does not mark it "
+                            "noindex")
+    return problems
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -3141,16 +3668,29 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", help="write into this folder instead (with --base, for tests)")
     parser.add_argument("--date", help="replace every page's modified date in the / build, YYYY-MM-DD")
     parser.add_argument("--promote", action="store_true", help="allow a --base / build to write into site/ while site.json names another base")
+    parser.add_argument("--main-guard", action="store_true",
+                        help="the main merge guard: refuse a tree that carries the draft branch's preview state")
     parser.add_argument("--root", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     root = Path(args.root).resolve() if args.root else REPO_ROOT
     try:
+        if args.main_guard:
+            if args.check or args.base or args.out or args.date or args.promote:
+                raise BuildError("--main-guard takes no other option")
+            problems = main_guard_problems(root)
+            if problems:
+                print("Main merge guard problems found:")
+                for problem in problems:
+                    print(f"  - {problem}")
+                return 1
+            print("The tree carries no preview state of the draft branch.")
+            return 0
         out, outputs, config = build(root, args.base, args.date)
         target = Path(args.out) if args.out else root / out
         if args.check:
             if args.out or args.base:
                 raise BuildError("--check compares the configured base path's committed output only")
-            present = existing_files(target)
+            present = existing_files(target, out.as_posix())
             statics = config["static_files_in_out"]
             problems = [f"{out / name} is listed in static_files but missing" for name in statics if name not in present]
             for name in sorted(set(present) | set(outputs)):
@@ -3192,6 +3732,9 @@ def main(argv: list[str] | None = None) -> int:
     except Unreadable as error:
         print(f"build-site: {error}", file=sys.stderr)
         return 3
+    except VendorError as error:
+        print(f"build-site: {error}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
