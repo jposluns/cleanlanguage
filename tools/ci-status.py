@@ -71,10 +71,13 @@ counts like any other run of the 5 Actions jobs: any conclusion other than succe
 and an unfinished run keeps the reading from green. --base names the branch the caller
 says the commit is headed to; the tool does not read the base of a pull request, so the
 caller must pass the base that the pull request shows, and a commit headed to main read with
---base draft is read without Draft guard. Any value other than main or draft is refused
+--base draft is read without insisting on Draft guard, though a Draft guard run that does
+appear on it still counts. Any value other than main or draft is refused
 (exit 3). A pull request into any other branch asks for no Draft guard run, so read with the
-default or --base main its head never reads green, a safe failure, unless that commit also
-carries a passing Draft guard run from a pull request into main or a push to main. The tool
+default or --base main its head never reads green, a safe failure, unless that commit
+carries a passing Draft guard run. The tool matches a Draft guard run by its name and app,
+not by its event or branch, so any passing run of that name on the commit counts, for
+example one from a pull request into main or a push to main. The tool
 no longer insists on the
 Cloudflare Pages build, with either base. On 2026-12-06 the maintainer decided to move the
 site build to the separate repository cleanlanguage_site, and on 2026-12-07 the maintainer
@@ -595,8 +598,9 @@ def verdict_of(checks) -> str:
 # tool insists on every check here except Draft guard (BASE_EXEMPT); the base is the
 # caller's statement and is not read from GitHub. Read with the default, --base main,
 # the head of a pull request into another branch never reads green, a safe failure,
-# unless that commit also carries a passing Draft guard run from a pull request into
-# main or a push to main.
+# unless that commit carries a passing Draft guard run. The tool matches a Draft guard
+# run by its name and app, not by its event or branch, so any passing run of that name
+# on the commit counts, for example one from a pull request into main or a push to main.
 # The Cloudflare Pages build is not in this list, for either base: on 2026-12-06 the
 # maintainer decided to build the site from the separate repository
 # cleanlanguage_site, and on 2026-12-07 decided to remove that check from the
@@ -646,7 +650,8 @@ REQUIRED_CHECKS = REQUIRED_ACTIONS_JOBS
 
 # The branches --base accepts, and for each the required checks it does not insist
 # on. Draft guard runs only for main, and the draft branch holds the content it
-# refuses, so a commit headed to draft is read without it.
+# refuses, so a commit headed to draft is read without insisting on it; a run of it
+# that does appear still counts.
 BASE_EXEMPT = {"main": frozenset(), "draft": frozenset({"Draft guard"})}
 BASES = tuple(BASE_EXEMPT)
 

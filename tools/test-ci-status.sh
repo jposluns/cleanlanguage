@@ -1928,13 +1928,17 @@ CASE_NEEDLE="required check(s) Plugin manifests, Skill discovery, Agent Plugins 
 # filtered to main alone. The pull_request trigger holds nothing, except that for
 # the job Draft guard it holds exactly types opened, edited, reopened and
 # synchronize, in any order, and branches filtered to main alone; those types
-# include every activity that runs a bare pull_request trigger, so no head pushed
-# to a pull request into main goes without the check, and a pull request into
+# include every activity that runs a bare pull_request trigger, so each head pushed
+# to a pull request into main asks GitHub for the check, though a skip marker or a
+# merge conflict can still stop the run, and a pull request into
 # another branch gets no Draft guard run, so its head never reads green through
 # ci-status read with the default --base main, a safe failure, unless that commit
-# also carries a passing Draft guard run from a pull request into main or a push
-# to main; a commit headed to the draft branch is read with --base draft, without
-# Draft guard. The
+# carries a passing Draft guard run; ci-status matches a Draft guard run by its
+# name and app, not by its event or branch, so any passing run of that name on the
+# commit counts, for example one from a pull request into main or a push to main;
+# a commit headed to the draft branch is read with --base draft, which
+# does not insist on Draft guard, though a Draft guard run that does appear still
+# counts. The
 # permissions block is exactly
 # contents: read. A top-level env, if present, holds only CLAUDE_CODE_VERSION,
 # set to a dotted version number such as 2.1.310, which cannot change whether or
@@ -2169,12 +2173,15 @@ if "env" in tree:
 on = tree.get("on")
 # Draft guard alone may filter its pull_request trigger, and only to exactly the
 # default activities and edited (a retarget onto main) on pull requests into main.
-# Those types include every activity that runs a bare pull_request trigger, so no
-# head pushed to a pull request into main goes without the check; a pull request
+# Those types include every activity that runs a bare pull_request trigger, so each
+# head pushed to a pull request into main asks GitHub for the check, though a skip
+# marker or a merge conflict can still stop the run; a pull request
 # into another branch gets no run, so its head never reads green with the default
-# --base main, a safe failure, unless that commit also carries a passing Draft
-# guard run from a pull request into main or a push to main; a pull request into
-# draft is read with --base draft, which does not insist on Draft guard.
+# --base main, a safe failure, unless that commit carries a passing Draft guard
+# run; ci-status matches a Draft guard run by its name and app, not by its event or
+# branch, so any passing run of that name on the commit counts, for example one
+# from a pull request into main or a push to main; a pull request into draft is
+# read with --base draft, which does not insist on Draft guard.
 DRAFT_GUARD_PULL_REQUEST = {"types": ["edited", "opened", "reopened", "synchronize"], "branches": ["main"]}
 if not isinstance(on, dict) or set(on) != {"pull_request", "push"}:
     found.append("on-block")

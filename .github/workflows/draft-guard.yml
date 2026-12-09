@@ -8,8 +8,9 @@ name: Draft guard
 # per-page noindex list carries a robots meta. The generator's main guard mode
 # runs the check; see its main_guard_problems() for scope.
 #
-# A direct push bypasses Actions, so branch protection on main must require
-# this check (the job named Draft guard). The trigger lists edited beside the
+# A direct push to main lands before any run of this check can refuse it, as the
+# push trigger below starts a run only after the push, so branch protection on
+# main must require this check (the job named Draft guard). The trigger lists edited beside the
 # default activities, so retargeting a pull request onto main runs the guard.
 # It also runs on every push to main, as the other checks tools/ci-status.sh
 # insists on do, so a reading of main's head can turn green.
