@@ -1931,8 +1931,10 @@ CASE_NEEDLE="required check(s) Plugin manifests, Skill discovery, Agent Plugins 
 # include every activity that runs a bare pull_request trigger, so no head pushed
 # to a pull request into main goes without the check, and a pull request into
 # another branch gets no Draft guard run, so its head never reads green through
-# ci-status read with the default --base main, a safe failure; a commit headed to
-# the draft branch is read with --base draft, without Draft guard. The
+# ci-status read with the default --base main, a safe failure, unless that commit
+# also carries a passing Draft guard run from a pull request into main or a push
+# to main; a commit headed to the draft branch is read with --base draft, without
+# Draft guard. The
 # permissions block is exactly
 # contents: read. A top-level env, if present, holds only CLAUDE_CODE_VERSION,
 # set to a dotted version number such as 2.1.310, which cannot change whether or
@@ -2170,8 +2172,9 @@ on = tree.get("on")
 # Those types include every activity that runs a bare pull_request trigger, so no
 # head pushed to a pull request into main goes without the check; a pull request
 # into another branch gets no run, so its head never reads green with the default
-# --base main, a safe failure; a pull request into draft is read with --base
-# draft, which does not insist on Draft guard.
+# --base main, a safe failure, unless that commit also carries a passing Draft
+# guard run from a pull request into main or a push to main; a pull request into
+# draft is read with --base draft, which does not insist on Draft guard.
 DRAFT_GUARD_PULL_REQUEST = {"types": ["edited", "opened", "reopened", "synchronize"], "branches": ["main"]}
 if not isinstance(on, dict) or set(on) != {"pull_request", "push"}:
     found.append("on-block")

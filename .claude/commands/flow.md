@@ -312,8 +312,10 @@ Merge only via a PR merged on GREEN required checks (the GitHub Actions checks `
 and with `--base main` on `Draft guard`, so on 5 GitHub Actions checks for a PR into `main` and on the
 first 4 for a PR into `draft`; it never insists on the Cloudflare Pages build), read through
 `tools/ci-status.sh --base <base> <sha>`, where `<base>` is the base the PR shows, `main` or `draft`
-(the tool does not read the base itself, and a PR into any other branch never reads green when read with
-the default or `--base main`; the tool reads the check-runs API; never rely on the `actions/runs` or
+(the tool does not read the base itself, and a PR into any other branch asks for no `Draft guard` run of
+its own, so its head never reads green when read with the default or `--base main`, unless that commit
+also carries a passing `Draft guard` run from a PR into `main` or a push to `main`; the tool reads the
+check-runs API; never rely on the `actions/runs` or
 `commits/<sha>/status` endpoints; the GitHub Actions `Pages build` run is not a merge condition, but
 `tools/ci-status.sh` reads it when GitHub reports it, so a completed run of it whose conclusion is not
 success, neutral or skipped turns the reading red, an unfinished one keeps it from green, and a missing one

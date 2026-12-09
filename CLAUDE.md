@@ -20,8 +20,10 @@ pull request into `draft`, read the head with `tools/ci-status.sh --base draft
 <sha>`: it insists on the other 4 checks and not on `Draft guard`, and a `Draft
 guard` run that failed still reads red. Pass `--base draft` only when the base
 the pull request shows is `draft`; the tool does not read the base itself. A
-pull request into any other branch never reads green when read with the
-default or `--base main`. Do not merge while any
+pull request into a branch other than `main` or `draft` never reads green
+when read with the default or `--base main`, unless its head commit also
+carries a passing `Draft guard` run from a pull request into `main` or a
+push to `main`. Do not merge while any
 required check is failing or still pending, and do not merge a pull request
 that has unresolved review threads requesting changes.
 
