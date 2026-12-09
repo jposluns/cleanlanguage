@@ -30,8 +30,12 @@ test_every_bad_row_is_named_and_no_record_is_matched pins that check names every
 and reports no listed launch as unlisted when the allowlist is malformed.
 test_relative_backlog_row_holds_at_any_checkout_depth runs the real allowlist row for the
 relative backlog path against checkouts at several depths, and
-test_relative_backlog_row_is_not_widened shows that a relative path that does not lead to
-the temporary directory still matches no row.
+test_relative_backlog_row_is_not_widened pins the whole shape of the one <reltmp> row and
+shows that a relative path that does not lead to that row's backlog file (the checkout
+itself, a sibling folder, another file in a random folder) still matches no row.
+test_reltmp_reads_only_mkdtemp_folders_never_the_checkout covers checkouts inside and
+outside the temporary directory. test_pythonpath_stub_module_does_not_replace_the_hook and
+test_foreign_cached_module_stops_child pin that the hook loads only the module create wrote.
 LocalizeTests also pin that <tmp> reads the random folder name alone, never code after a
 temporary path, and that the longest host path is read first; NormalizeTests pin the
 interpreter options as CPython parses them, attached arguments included, and one of them
@@ -108,12 +112,15 @@ class LedgerCase(unittest.TestCase):
             "# test allowlist\n" + rows, encoding="utf-8"
         )
 
-    def tool_run(self, *args: str, tool: Path | None = None) -> subprocess.CompletedProcess:
+    def tool_run(
+        self, *args: str, tool: Path | None = None, cwd: Path | None = None
+    ) -> subprocess.CompletedProcess:
         return subprocess.run(
             [sys.executable, "-I", "-S", str(tool or self.tool), *args],
             capture_output=True,
             text=True,
             check=False,
+            cwd=None if cwd is None else str(cwd),
         )
 
     def child(self, args: list, **kwargs) -> subprocess.CompletedProcess:
@@ -334,6 +341,33 @@ class HookErrorTests(LedgerCase):
         self.assert_stopped(result, RECORD_LINE)
         self.assertEqual(target.read_bytes(), before)
 
+    def test_pythonpath_stub_module_does_not_replace_the_hook(self) -> None:
+        """A module of the hook's name on PYTHONPATH, ahead of the purelib, never runs."""
+        stub = self.tmp / "stub"
+        stub.mkdir()
+        (stub / "_cl_site_ledger.py").write_text("print('stub ran')\n", encoding="utf-8")
+        env = dict(os.environ, PYTHONPATH=str(stub))
+        env.pop("PYTHONSAFEPATH", None)
+        before = len(self.records())
+        result = self.child(["-c", self.PROGRAM], text=True, env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "program ran\n")
+        records = self.records()
+        self.assertEqual(len(records), before + 1)
+        self.assertEqual(records[-1]["argv"], [self.py, "-c", self.PROGRAM])
+
+    def test_foreign_cached_module_stops_child(self) -> None:
+        """A _cl_site_ledger already in sys.modules from another file fails the hook."""
+        lib = self.module_path().parent
+        (lib / "00+foreign.pth").write_text(
+            "import sys; sys.modules['_cl_site_ledger'] = type(sys)('_cl_site_ledger')\n",
+            encoding="utf-8",
+        )
+        before = self.ledger.read_bytes()
+        result = self.child([FLAG_I, "-c", self.PROGRAM], text=True)
+        self.assert_stopped(result, GUARD_LINE)
+        self.assertEqual(self.ledger.read_bytes(), before)
+
     def test_hostile_dir_name_records_and_stops(self) -> None:
         hostile = self.tmp / "o'ha\\bck"
         result = self.tool_run("create", str(hostile))
@@ -425,6 +459,13 @@ class CheckTests(LedgerCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(self.dir.exists())
 
+    def test_check_accepts_a_relative_dir(self) -> None:
+        """check makes a relative DIR absolute, so its closing canary reads as the canary."""
+        self.run_listed()
+        result = self.tool_run("check", self.dir.name, str(BATTERY_PID), cwd=self.dir.parent)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.dir.exists())
+
     def test_top_level_launch_is_exempt(self) -> None:
         self.write_rows("")
         self.mark("begin", "python3 -I tools/x.py")
@@ -486,7 +527,9 @@ class CheckTests(LedgerCase):
         repo = str(self.tree.resolve())
         temp = str(Path(os.path.abspath(tempfile.gettempdir())) / scratch.name)
         long_tail = "a" * 300
-        long_digest = hashlib.sha256((long_tail + "<tmp>/x").encode()).hexdigest()[:12]
+        # The long element reads <tmp> before its digest; = stands before the temporary path
+        # because a name character there keeps the text (TMP_START).
+        long_digest = hashlib.sha256((long_tail + "=<tmp>/x").encode()).hexdigest()[:12]
         row = ("run-c\t" + PY_WORD + " -I '<repo>/tools/x.py' '<tmp>/in.json' "
                "'<ledger>/venv/bin/python3' '<long:" + long_digest + ">'"
                "\ttools/anchor.txt:1\tPROBE\thost paths\n")
@@ -494,7 +537,8 @@ class CheckTests(LedgerCase):
         self.mark("begin", "run-c")
         self.append({"kind": "record", "pid": 8, "ppid": 1, "executable": "e",
                      "argv": [PY_WORD, FLAG_I, repo + "/tools/x.py", temp + "/in.json",
-                              str(self.dir) + "/venv/bin/python3", long_tail + temp + "/x"]})
+                              str(self.dir) + "/venv/bin/python3",
+                              long_tail + "=" + temp + "/x"]})
         self.mark("end", "0", "run-c")
         result = self.check()
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -691,6 +735,37 @@ class CheckTests(LedgerCase):
         self.assert_row_fails(self.rows.replace("anchor.txt:2", "anchor.txt:4"),
                               "stale ANCHOR tools/anchor.txt:4")
 
+    def test_check_fails_on_absolute_anchor_path(self) -> None:
+        absolute = str(self.tree / "tools" / "anchor.txt")
+        self.assert_row_fails(self.rows.replace("tools/anchor.txt", absolute),
+                              "ANCHOR path is not repo-relative")
+
+    def test_check_fails_on_parent_anchor_path(self) -> None:
+        parent = "tools/../tools/anchor.txt"
+        self.assert_row_fails(self.rows.replace("tools/anchor.txt", parent),
+                              "ANCHOR path is not repo-relative")
+
+    def test_anchor_on_last_line_without_line_feed_loads(self) -> None:
+        (self.tree / "tools" / "nofeed.txt").write_text("fi\n" + PY_WORD + " last",
+                                                        encoding="utf-8")
+        self.write_rows(self.rows.replace("anchor.txt:2", "nofeed.txt:2"))
+        self.run_listed()
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_check_fails_on_function_head_anchor(self) -> None:
+        heads = ("def run_child(argv):", "async def run_" + PY_WORD + "(argv):",
+                 "run_" + PY_WORD + "() {", "function run_" + PY_WORD + " {")
+        (self.tree / "tools" / "heads.txt").write_text("\n".join(heads) + "\n",
+                                                       encoding="utf-8")
+        tool = load_tool()
+        for head in heads:
+            with self.subTest(head=head):
+                self.assertIsNotNone(tool.ANCHOR_LAUNCH.search(head))
+                self.assertIsNotNone(tool.FUNCTION_HEAD.match(head))
+        self.assert_row_fails(self.rows.replace("anchor.txt:2", "heads.txt:1"),
+                              "stale ANCHOR tools/heads.txt:1: the line is a function head")
+
     def test_every_bad_row_is_named_and_no_record_is_matched(self) -> None:
         """A bad allowlist fails as itself: each bad row is named, no launch reads unlisted."""
         stale = ("run-a\t" + PY_WORD + r"\ \-I\ x" + "\ttools/anchor.txt:4\tPROBE\tstale\n")
@@ -828,6 +903,41 @@ class LocalizeTests(unittest.TestCase):
                 )
                 self.assertEqual(got, "<reltmp>")
 
+    def test_reltmp_reads_only_mkdtemp_folders_never_the_checkout(self) -> None:
+        """With the checkout inside or outside the temporary directory, <repo> and <ledger> win."""
+        cases = (
+            # A checkout directly under the temporary directory (relative ..).
+            ("/tmp/wt", "/ledger-x", "../wt/TODO.md", "../wt/TODO.md"),
+            ("/tmp/wt", "/ledger-x", "../sibling/TODO.md", "../sibling/TODO.md"),
+            ("/tmp/wt", "/ledger-x", "../tmp.x/TODO.md", "../tmp.x/TODO.md"),
+            ("/tmp/wt", "/ledger-x", "../" + self.BACKLOG, "<reltmp>/TODO.md"),
+            ("/tmp/tmpab12cd34", "/ledger-x", "../tmpab12cd34/TODO.md",
+             "../tmpab12cd34/TODO.md"),
+            ("/tmp/wt", "/tmp/tmpzz99yy88", "../tmpzz99yy88/ledger.jsonl",
+             "../tmpzz99yy88/ledger.jsonl"),
+            ("/tmp/orch-enum-ab12cd34/wt", "/ledger-x", "../../" + self.BACKLOG,
+             "../../" + self.BACKLOG),
+            # A checkout outside the temporary directory.
+            ("/home/u/src/wt", "/ledger-x", "../../../../tmp/sibling/TODO.md",
+             "../../../../tmp/sibling/TODO.md"),
+            ("/home/u/src/wt", "/ledger-x", "../../../../tmp/" + self.BACKLOG,
+             "<reltmp>/TODO.md"),
+        )
+        for repo, ledger, element, expected in cases:
+            with self.subTest(repo=repo, element=element):
+                got = self.tool.localize(element, Path(ledger), Path(repo), "/tmp")
+                self.assertEqual(got, expected)
+
+    def test_code_shaped_like_a_temporary_path_keeps_its_text(self) -> None:
+        """A name character before the temporary directory spelling keeps the text as is."""
+        for element in ("x = a/tmp/b/2", "/private/tmp/b/x", "<repo>/tmp/b/x",
+                        "x = a.b/tmp/c/2"):
+            with self.subTest(element=element):
+                self.assertEqual(self.local(element), element)
+        self.assertNotEqual(self.local("x = a/tmp/b/2"), self.local("x = a/tmp/c/2"))
+        self.assertEqual(self.local("y = '/tmp/tmpab12cd/x'"), "y = '<tmp>/x'")
+        self.assertEqual(self.local("file:///tmp/tmpab12cd/x"), "file://<tmp>/x")
+
     def test_relative_tmp_reads_only_the_exact_prefix(self) -> None:
         repo = Path("/tmp/a/wt")
         for element in ("../" + self.BACKLOG, "x/../../" + self.BACKLOG, "../..x/a",
@@ -858,10 +968,31 @@ class LocalizeTests(unittest.TestCase):
                     ["tools/test-orch-enumerate-backlog.py:295"],
                 )
 
+    # The whole shape of the one <reltmp> row: any widening of its pattern fails the pin.
+    BACKLOG_ROW = (
+        PY_WORD + " " + FLAG_I + " tools/test-orch-enumerate-backlog.py",
+        "'<venv>/" + PY_WORD + "'\\ \\" + FLAG_I
+        + "\\ '<repo>/tools/orch\\-enumerate\\-backlog\\.py'\\ '<reltmp>/TODO\\.md'",
+        "tools/test-orch-enumerate-backlog.py:295",
+        "RECORD",
+    )
+
     def test_relative_backlog_row_is_not_widened(self) -> None:
-        """A relative path that does not lead to the temporary directory matches no row."""
-        self.assertEqual(self.enumerator_rows_matching("/tmp/a/wt", "../" + self.BACKLOG), [])
-        self.assertEqual(self.enumerator_rows_matching("/tmp/wt", "../../" + self.BACKLOG), [])
+        """The <reltmp> row keeps its full shape, and no other relative path matches a row."""
+        rows = self.tool.load_allowlist(ALLOWLIST)
+        reltmp_rows = [row[:2] + row[3:5] for row in rows if "<reltmp>" in row[1]]
+        self.assertEqual(reltmp_rows, [self.BACKLOG_ROW])
+        for repo, path in (
+            ("/tmp/a/wt", "../" + self.BACKLOG),
+            ("/tmp/wt", "../../" + self.BACKLOG),
+            ("/tmp/wt", "../wt/TODO.md"),
+            ("/tmp/wt", "../sibling/TODO.md"),
+            ("/tmp/wt", "../orch-enum-ab12cd34/OTHER.md"),
+            ("/tmp/wt", "../orch-enum-ab12cd34/TODO.md.bak"),
+            ("/tmp/wt", "../orch-enum-ab12cd34/a/TODO.md"),
+        ):
+            with self.subTest(repo=repo, path=path):
+                self.assertEqual(self.enumerator_rows_matching(repo, path), [])
 
 
 class NormalizeTests(unittest.TestCase):

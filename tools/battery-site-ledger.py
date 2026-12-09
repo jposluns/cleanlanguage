@@ -17,23 +17,28 @@ message on error:
                                against tools/battery-site-ledger.tsv; on success remove DIR,
                                on failure keep it and print its path.
 
-Each child whose site processes the venv purelib imports the module through the .pth, which
-appends one JSON line (pid, ppid, sys.executable and the raw sys.orig_argv, escaped to ASCII)
-to the ledger in one os.write. The module imports only os and sys, which site has already
+Each child whose site processes the venv purelib loads the module through the .pth from the
+absolute path that create wrote, never by an import that searches sys.path, so a module of
+the same name earlier on sys.path (a PYTHONPATH entry precedes the purelib) cannot stand in
+for it; a module of that name already in sys.modules from any other file fails the hook. The
+module appends one JSON line (pid, ppid, sys.executable and the raw sys.orig_argv, escaped
+to ASCII) to the ledger in one os.write. The module imports only os and sys, which site has already
 loaded, so it changes no import a child makes later. Normalization of the argv happens in
 create and check, never in the child.
 
 A hook error fails closed, as plan 396 states: the child runs no program text, exits 97,
 writes one stderr line when stderr accepts it, and leaves no record. The .pth guard catches
-BaseException around the module import (site.addpackage would otherwise print a traceback
+BaseException around the module load (site.addpackage would otherwise print a traceback
 and carry on) and writes "cl-site-ledger: hook import failed"; the module wraps its whole
 body the same way and writes "cl-site-ledger: record failed"; each calls os._exit(97) in a
 finally, so the exit holds even with fd 2 closed. A ledger folder that cannot take a record
 therefore never lets a child run unrecorded: a launcher that checks the exit fails visibly,
 and a failed closing canary fails check. A launcher that tolerates any exit hides the error
 from the battery, as the plan's residual R12 says. A second site pass in one child finds the
-module cached and adds no record. The ledger path is spliced into the module by repr, so any
-DIR spelling installs correctly. A launch with -S runs no site and leaves no record.
+module cached and adds no record. The ledger path is spliced into the module, and the module
+path into the .pth, by repr, so any DIR spelling installs correctly. check makes DIR absolute
+at entry, as create does, so a relative DIR gives the closing canary an absolute argv[0]. A
+launch with -S runs no site and leaves no record.
 
 The canary launches, ``DIR/venv/bin/python3 -I -c pass NONCE``, deliberately omit -S: they
 exist to prove that site runs the hook.
@@ -50,8 +55,10 @@ a ledger with no mark (only canaries); unbalanced marks; a record with no enclos
 mark; a record that is neither matched by a row of its run line nor the top-level
 exemption; a stale row (one whose run line was never marked, so it was renamed, removed or
 did not run, or one with zero matches under a run line whose end mark carries status 0);
-and a malformed or duplicate row, an unknown CLASS, an empty REASON, or an ANCHOR whose file
-is missing or unreadable, whose line is missing, or whose line names no launch.
+and a malformed or duplicate row, an unknown CLASS, an empty REASON, or an ANCHOR whose path
+is absolute or holds a .. component, whose file is missing or unreadable, whose line is
+missing, or whose line names no launch or is a function head. The last line of an anchor
+file counts as a line whether or not a line feed ends it.
 check names every bad row, not only the first. When any row is bad, check still runs the
 canary and mark checks but matches no record and judges no row stale, and it says so in one
 line, so a bad row fails the run as itself and not as a flood of unlisted launches.
@@ -72,6 +79,14 @@ character outside letters, digits, the underscore, the dot and the hyphen keeps 
 A host whose PIDs wrap inside one run line, so that the run line's own python3 reuses the
 pid of an earlier child of the same run line, fails that run line's top-level record.
 
+Residual (a merge, not a fail-closed case): <tmp> is a text match, because check does not
+parse a -c program and cannot tell a path from other code. It reads the temporary directory
+only where no letter, digit, underscore, dot, hyphen or > comes before it, so code such as
+x = a/tmp/b/2 and a path such as /private/tmp/b/x or <repo>/tmp/b/x keep their text. Code
+that spells the temporary directory and a folder name after any other character, such as
+x = (a)/tmp/b/2 against x = (a)/tmp/c/2, still reads <tmp> and shares one digest, so one
+row matches both programs. Plan 396 lists this as residual R13.
+
 Allowlist rows, tab-separated: RUN-LINE, ARGV-PATTERN (a regular expression that must match
 the whole shlex-joined normalized argv, in which check also reads the ledger DIR as <ledger>,
 the repository root as <repo> and the temporary directory with one folder name directly under
@@ -79,10 +94,11 @@ it, when a slash follows the name, as <tmp> (the name alone, never code after it
 folder named as a whole path as <tmp> only when its name has the mkdtemp shape (a known prefix
 and 8 random characters), so a row does not depend on the checkout path or a random folder
 name while distinct files under the temporary directory stay distinct; an element that
-starts with the temporary directory spelled relative to the repository root and one such
-folder name reads that prefix and name as <reltmp>, so a row for a relative path depends on
-neither the checkout depth nor the random name), ANCHOR
-(repo-relative path:line of the launch), CLASS and REASON. Lines that start with # are comments.
+starts with the temporary directory spelled relative to the repository root and one folder
+name of the mkdtemp shape reads that prefix and name as <reltmp>, unless that folder is,
+holds or lies inside the repository root or the ledger DIR, so a row for a relative path
+depends on neither the checkout depth nor the random name), ANCHOR (repo-relative path:line
+of the launch, with no .. component), CLASS and REASON. Lines that start with # are comments.
 """
 
 from __future__ import annotations
@@ -112,9 +128,11 @@ MODULE = "_cl_site_ledger"
 PTH = "00-cl-site-ledger.pth"
 # An ANCHOR line must name a launch: a python word, an executable reference, an interpreter
 # constant, a subprocess or exec call, or a call of a run function (the line that runs a
-# replayed script). A line that drifted to a blank line, a fi, a function head or most
-# comments names none of these, so load_allowlist reads it as a stale anchor. The check is
-# textual: a comment that names python still passes it, which the row review must catch.
+# replayed script). A line that drifted to a blank line, a fi or most comments names none
+# of these, and a function head (FUNCTION_HEAD: a Python def, or a shell function head such
+# as run_py() { or function run_py) is refused even when its name holds run or python, so
+# load_allowlist reads each as a stale anchor. The check is textual: a comment that names
+# python still passes it, which the row review must catch.
 # One folder name directly under the temporary directory, read only when a slash follows it.
 # The name holds only letters, digits, the underscore, the dot and the hyphen, the characters
 # of every mkdtemp prefix in this tree and of the random part that mkdtemp and mktemp add, and
@@ -123,6 +141,11 @@ PTH = "00-cl-site-ledger.pth"
 # after the path, so two programs that differ after a temporary path keep distinct digests.
 # A folder whose name holds any other character is kept as is, which fails closed.
 TMP_FOLDER = r"/(?!\.\.?/)[\w.-]+(?=/)"
+# The temporary directory reads <tmp> only where no path or name character comes before it
+# (a letter, digit, underscore, dot, hyphen, or the > that ends a token already read), so
+# code such as a/tmp/b/2 and a longer path that ends in the same text (/private/tmp/b/x,
+# <repo>/tmp/b/x) keep their text; see the residual in the module docstring.
+TMP_START = r"(?<![\w.>-])"
 # A folder that tempfile.mkdtemp or TemporaryDirectory made directly under the temporary
 # directory, named as a whole path (no slash follows it, as when a test passes the folder
 # itself), also reads <tmp>, but only in the exact shape tempfile gives: one of these known
@@ -143,6 +166,9 @@ MKDTEMP_FOLDER = (
     + r"[a-z0-9_]{8}(?![^/\s'\"\]])"
 )
 ANCHOR_LAUNCH = re.compile(r"python|executable|\bPY\b|subprocess|\bexec\w*\(|\brun\w*\(")
+FUNCTION_HEAD = re.compile(
+    r"\s*(?:(?:async\s+)?def\s|function\s|[\w.:-]+\s*\(\s*\)\s*\{)"
+)
 # The canary nonce, as secrets.token_hex(16) gives it.
 NONCE_SHAPE = re.compile(r"[0-9a-f]{32}")
 # The interpreter options that take an argument, as CPython's getopt reads them: a short
@@ -155,10 +181,30 @@ LONG_ARG_OPTIONS = frozenset(("--check-hash-based-pycs",))
 # The .pth guard, parsed by exec inside the .pth line and spliced into it by one repr. site
 # wraps the exec of a .pth line in except Exception and carries on, so the guard catches
 # BaseException itself and ends the child with exit 97, even with fd 2 closed, where the
-# os.write raises and the inner finally still exits.
+# os.write raises and the inner finally still exits. The guard loads the module from the
+# absolute path create wrote (spliced in by repr), never by an import that searches
+# sys.path, where a PYTHONPATH entry comes before the purelib and a module of the same name
+# there would run instead and leave no record. It builds the module object itself, with
+# only builtins and the sys and os modules that site has already loaded, so it adds nothing
+# to sys.modules but its own name. A module of that name already in sys.modules is the
+# cached hook of an earlier site pass only when its __file__ is that path; any other entry
+# fails the hook.
 PTH_BLOCK = (
     "try:\n"
-    " import _cl_site_ledger\n"
+    " p = {module!r}\n"
+    " m = sys.modules.get('_cl_site_ledger')\n"
+    " if m is None:\n"
+    "  m = type(sys)('_cl_site_ledger')\n"
+    "  m.__file__ = p\n"
+    "  f = open(p, 'rb')\n"
+    "  try:\n"
+    "   c = compile(f.read(), p, 'exec')\n"
+    "  finally:\n"
+    "   f.close()\n"
+    "  sys.modules['_cl_site_ledger'] = m\n"
+    "  exec(c, m.__dict__)\n"
+    " elif getattr(m, '__file__', None) != p:\n"
+    "  raise ImportError('_cl_site_ledger is not the module create wrote')\n"
     "except BaseException:\n"
     " try:\n"
     "  os.write(2, b'cl-site-ledger: hook import failed\\n')\n"
@@ -211,8 +257,9 @@ except BaseException:
 '''
 
 
-def pth_line(directory: Path) -> str:
-    return "import os; exec(" + repr(PTH_BLOCK) + ")\n"
+def pth_line(module_path: Path) -> str:
+    block = PTH_BLOCK.format(module=str(module_path))
+    return "import os, sys; exec(" + repr(block) + ")\n"
 
 
 def module_text(directory: Path) -> str:
@@ -343,38 +390,57 @@ def localize(element: str, directory: Path, repo: Path, tmp: str) -> str:
     with the temporary directory inside the checkout (TMPDIR=<checkout>/.tmp) a random
     folder still reads <tmp>, not <repo>/.tmp/NAME.
 
+    The temporary directory reads <tmp> only where no path or name character comes before it
+    (TMP_START), so code such as a/tmp/b/2 keeps its text; the module docstring states the
+    residual this leaves.
+
     An element that starts with the temporary directory spelled relative to the repository
-    root (os.path.relpath(tmp, repo)) and one random folder name directly under it, read as
-    for <tmp>, has that prefix and name read as <reltmp>, the way a test that passes a path
-    relative to the battery's working folder spells it. So ../orch-enum-ab12cd34/TODO.md
-    from a checkout one level below the temporary directory and
-    ../../orch-enum-ab12cd34/TODO.md from one two levels below both read <reltmp>/TODO.md.
-    Only that exact prefix, at the start of the element, is read: a relative path inside a
-    -c program or after other text cannot be told from any other relative path, so reading
-    it there would merge unrelated paths; such a path, and a file directly under the
-    temporary directory spelled relatively, is kept, which fails closed.
+    root (os.path.relpath(tmp, repo)) and one folder name of the mkdtemp shape directly
+    under it (MKDTEMP_FOLDER) has that prefix and name read as <reltmp>, the way a test that
+    passes a path relative to the battery's working folder spells it. So
+    ../orch-enum-ab12cd34/TODO.md from a checkout one level below the temporary directory
+    and ../../orch-enum-ab12cd34/TODO.md from one two levels below both read
+    <reltmp>/TODO.md. The repository root and the ledger DIR win over <reltmp>: a folder
+    that is, holds or lies inside either of them is kept, so with the checkout directly
+    under the temporary directory (relative ..) the checkout itself (../wt/TODO.md) and a
+    folder of any other shape beside it (../sibling/TODO.md, ../tmp.x/TODO.md) are kept,
+    and never merge with a random temporary folder. Only that exact prefix, at the start of
+    the element, is read: a relative path inside a -c program or after other text cannot be
+    told from any other relative path, so reading it there would merge unrelated paths;
+    such a path, and a file directly under the temporary directory spelled relatively, is
+    kept, which fails closed.
     """
     if tmp not in ("", "/"):
         # Read the relative prefix first: from a checkout outside the temporary directory
-        # the relative spelling ends in the absolute one (../../tmp/...), which the
-        # substitutions below would otherwise rewrite into ../..<tmp>/...
+        # the relative spelling ends in the absolute one (../../tmp/...), which TMP_START
+        # keeps from reading as ../..<tmp>/..., but the prefix belongs to <reltmp>.
         relative = os.path.relpath(tmp, str(repo))
+        found = None
         if relative != ".":
-            element = re.sub(
-                r"\A" + re.escape(relative) + "(?:" + TMP_FOLDER + "|" + MKDTEMP_FOLDER + ")",
-                "<reltmp>",
-                element,
-            )
+            found = re.match(re.escape(relative) + MKDTEMP_FOLDER, element)
+        if found is not None:
+            folder = os.path.normpath(os.path.join(str(repo), found.group(0)))
+            if not any(
+                related_paths(folder, os.path.normpath(str(own))) for own in (repo, directory)
+            ):
+                element = "<reltmp>" + element[found.end():]
     paths = ((str(directory), "<ledger>"), (str(repo), "<repo>"), (tmp, "<tmp>"))
     for path, token in sorted(paths, key=lambda pair: len(pair[0]), reverse=True):
         if path in ("", "/"):
             continue
         if token == "<tmp>":
-            element = re.sub(re.escape(path) + TMP_FOLDER, token, element)
-            element = re.sub(re.escape(path) + MKDTEMP_FOLDER, token, element)
+            element = re.sub(TMP_START + re.escape(path) + TMP_FOLDER, token, element)
+            element = re.sub(TMP_START + re.escape(path) + MKDTEMP_FOLDER, token, element)
         else:
             element = re.sub(re.escape(path) + r"(?![^/\s'\"\]])", token, element)
     return element
+
+
+def related_paths(one: str, two: str) -> bool:
+    """Whether two normalized absolute paths are equal or one lies inside the other."""
+    return one == two or one.startswith(two.rstrip("/") + "/") or two.startswith(
+        one.rstrip("/") + "/"
+    )
 
 
 def append_line(path: Path, obj: dict) -> None:
@@ -473,6 +539,12 @@ def row_problem(number: int, line: str, seen: set) -> tuple[str | None, tuple | 
     file_part, sep, line_part = anchor.rpartition(":")
     if not sep or not file_part or not line_part.isdigit() or int(line_part) < 1:
         return f"allowlist row {number}: ANCHOR is not path:line", None
+    if os.path.isabs(file_part) or ".." in file_part.split("/"):
+        return (
+            f"allowlist row {number}: ANCHOR path is not repo-relative "
+            f"(absolute or holding ..): {file_part}",
+            None,
+        )
     anchor_path = REPO / file_part
     try:
         anchor_text = anchor_path.read_bytes().decode("utf-8", "replace")
@@ -480,10 +552,19 @@ def row_problem(number: int, line: str, seen: set) -> tuple[str | None, tuple | 
         return f"allowlist row {number}: ANCHOR file missing: {file_part}", None
     except OSError as exc:
         return f"allowlist row {number}: ANCHOR file unreadable: {file_part}: {exc}", None
-    anchor_lines = anchor_text.split("\n")[:-1]
+    # Only a line feed ends a line; the last line counts whether or not one ends it.
+    anchor_lines = anchor_text.split("\n")
+    if anchor_lines[-1] == "":
+        anchor_lines.pop()
     if int(line_part) > len(anchor_lines):
         return f"allowlist row {number}: ANCHOR line missing: {anchor}", None
-    if not ANCHOR_LAUNCH.search(anchor_lines[int(line_part) - 1]):
+    anchor_line = anchor_lines[int(line_part) - 1]
+    if FUNCTION_HEAD.match(anchor_line):
+        return (
+            f"allowlist row {number}: stale ANCHOR {anchor}: the line is a function head",
+            None,
+        )
+    if not ANCHOR_LAUNCH.search(anchor_line):
         return (
             f"allowlist row {number}: stale ANCHOR {anchor}: the line names no interpreter launch",
             None,
@@ -547,7 +628,7 @@ def cmd_create(directory: Path) -> int:
     lib = purelib(directory)
     ledger = directory / LEDGER
     (lib / f"{MODULE}.py").write_text(module_text(directory), encoding="utf-8")
-    (lib / PTH).write_text(pth_line(directory), encoding="utf-8")
+    (lib / PTH).write_text(pth_line(lib / f"{MODULE}.py"), encoding="utf-8")
     os.close(os.open(str(ledger), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
     nonce = secrets.token_hex(16)
     (directory / NONCE_FILE).write_text(nonce + "\n", encoding="ascii")
@@ -692,6 +773,9 @@ def cmd_check(directory: Path, battery_pid: int) -> int:
     # one line says that no record was matched, and the run still fails. Matching against
     # the valid rows alone would report each launch of a bad row as an unlisted record,
     # which is false (the launch is listed, by a bad row) and grows with the battery.
+    # DIR is made absolute once, as cmd_create does, so the closing canary's argv[0] is an
+    # absolute path that normalize reads as the venv interpreter.
+    directory = Path(os.path.abspath(str(directory)))
     causes = []
     rows = None
     try:
