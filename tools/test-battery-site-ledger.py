@@ -32,6 +32,10 @@ test_relative_backlog_row_holds_at_any_checkout_depth runs the real allowlist ro
 relative backlog path against checkouts at several depths, and
 test_relative_backlog_row_is_not_widened shows that a relative path that does not lead to
 the temporary directory still matches no row.
+LocalizeTests also pin that <tmp> reads the random folder name alone, never code after a
+temporary path, and that the longest host path is read first; NormalizeTests pin the
+interpreter options as CPython parses them, attached arguments included, and one of them
+launches the venv interpreter so CPython itself confirms the parse.
 """
 
 from __future__ import annotations
@@ -320,6 +324,16 @@ class HookErrorTests(LedgerCase):
                 self.assertEqual(result.returncode, 97)
                 self.assertEqual(result.stdout, "")
 
+    def test_symlinked_ledger_stops_child(self) -> None:
+        """The child's append does not follow a symlink: exit 97 and the target is unchanged."""
+        target = self.dir / "real.jsonl"
+        self.ledger.rename(target)
+        self.ledger.symlink_to(target)
+        before = target.read_bytes()
+        result = self.child([FLAG_I, "-c", self.PROGRAM], text=True)
+        self.assert_stopped(result, RECORD_LINE)
+        self.assertEqual(target.read_bytes(), before)
+
     def test_hostile_dir_name_records_and_stops(self) -> None:
         hostile = self.tmp / "o'ha\\bck"
         result = self.tool_run("create", str(hostile))
@@ -486,12 +500,69 @@ class CheckTests(LedgerCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_host_path_tokens_do_not_widen_a_row(self) -> None:
-        self.write_rows("run-c\t" + PY_WORD + " -I '<repo>/tools/x.py'\ttools/anchor.txt:1\tPROBE\tp\n")
+        """A token reads a whole path, never the start of a sibling (<checkout>x, <ledger>x).
+
+        The row has a wildcard after the token, so it matches the two records only if the
+        boundary after the repository root and the ledger folder is dropped.
+        """
+        self.write_rows("run-c\t" + PY_WORD + r"\ \-I\ '<(repo|ledger)>[^']*'"
+                        + "\ttools/anchor.txt:1\tPROBE\tp\n")
         self.mark("begin", "run-c")
-        self.append({"kind": "record", "pid": 8, "ppid": 1, "executable": "e",
-                     "argv": [PY_WORD, FLAG_I, str(self.tree.resolve()) + "x/tools/x.py"]})
+        for pid, sibling in ((8, str(self.tree.resolve()) + "x/tools/x.py"),
+                             (9, str(self.dir) + "x/in.json")):
+            self.append({"kind": "record", "pid": pid, "ppid": 1, "executable": "e",
+                         "argv": [PY_WORD, FLAG_I, sibling]})
         self.mark("end", "1", "run-c")
-        self.assert_fails("unlisted record")
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stderr.count("unlisted record under 'run-c'"), 2, result.stderr)
+
+    def test_pid_reused_in_a_later_run_line_is_exempt(self) -> None:
+        """The first-record rule counts per run line, so a reused pid is a new top-level launch."""
+        self.write_rows("")
+        for script in ("tools/a.py", "tools/b.py"):
+            line = PY_WORD + " " + FLAG_I + " " + script
+            self.mark("begin", line)
+            self.append({"kind": "record", "pid": 7, "ppid": BATTERY_PID, "executable": "e",
+                         "argv": [PY_WORD, FLAG_I, script]})
+            self.mark("end", "1", line)
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_check_fails_on_missing_nonce_file_as_itself(self) -> None:
+        self.run_listed()
+        (self.dir / "nonce").unlink()
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("nonce file unreadable", result.stderr)
+        self.assertNotIn("arming canary lost", result.stderr)
+        self.assertNotIn("no enclosing begin mark", result.stderr)
+
+    def test_check_fails_on_undecodable_nonce_file_as_itself(self) -> None:
+        self.run_listed()
+        (self.dir / "nonce").write_bytes(b"\xff" * 32 + b"\n")
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("nonce file unreadable", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertNotIn("arming canary lost", result.stderr)
+
+    def test_check_fails_on_malformed_nonce_file(self) -> None:
+        self.run_listed()
+        (self.dir / "nonce").write_text("abc\n", encoding="ascii")
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("nonce file malformed", result.stderr)
+        self.assertNotIn("arming canary lost", result.stderr)
+
+    def test_mark_does_not_follow_a_symlinked_ledger(self) -> None:
+        target = self.dir / "real.jsonl"
+        self.ledger.rename(target)
+        self.ledger.symlink_to(target)
+        before = target.read_bytes()
+        result = self.tool_run("mark", str(self.dir), "begin", "run-a")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(target.read_bytes(), before)
 
     def test_check_fails_on_missing_ledger(self) -> None:
         self.ledger.unlink()
@@ -530,9 +601,25 @@ class CheckTests(LedgerCase):
         self.module_path().unlink()
         self.assert_fails("closing canary")
 
+    def test_check_fails_on_closing_canary_with_another_nonce(self) -> None:
+        """A last record of the canary's shape but not the closing nonce is not the canary."""
+        self.run_listed()
+        tool = load_tool()
+        entries = tool.read_ledger(self.ledger)
+        entries.append({"kind": "record", "pid": 9, "ppid": 1, "executable": "e",
+                        "argv": tool.canary_argv(self.dir, "0" * 32)})
+        causes = tool.check_entries(self.dir, BATTERY_PID, entries, None, "f" * 32)
+        self.assertIn("closing canary unrecorded: the last ledger line is not its record", causes)
+
     def test_check_fails_on_unbalanced_marks(self) -> None:
         self.mark("begin", "run-a")
         self.assert_fails("unbalanced marks")
+
+    def test_check_fails_on_nested_begin_mark(self) -> None:
+        self.mark("begin", "run-a")
+        self.mark("begin", "run-b")
+        self.mark("end", "0", "run-b")
+        self.assert_fails("unbalanced marks: begin of 'run-b' inside 'run-a'")
 
     def test_check_fails_on_record_without_begin(self) -> None:
         self.child([FLAG_I, "-c", "pass"])
@@ -595,6 +682,11 @@ class CheckTests(LedgerCase):
         self.assert_row_fails(self.rows.replace("anchor.txt:2", "absent.txt:2"),
                               "ANCHOR file missing")
 
+    def test_check_fails_on_anchor_file_unreadable(self) -> None:
+        (self.tree / "tools" / "adir").mkdir()
+        self.assert_row_fails(self.rows.replace("anchor.txt:2", "adir:2"),
+                              "ANCHOR file unreadable: tools/adir")
+
     def test_check_fails_on_stale_anchor(self) -> None:
         self.assert_row_fails(self.rows.replace("anchor.txt:2", "anchor.txt:4"),
                               "stale ANCHOR tools/anchor.txt:4")
@@ -630,7 +722,44 @@ class LocalizeTests(unittest.TestCase):
 
     def test_random_folder_reads_tmp(self) -> None:
         self.assertEqual(self.local("/tmp/tmpab12cd/in.json"), "<tmp>/in.json")
-        self.assertEqual(self.local("/tmp/pre it's é ab12cd/x"), "<tmp>/x")
+        self.assertEqual(self.local("/tmp/tmp.Ab12Cd34Ef/x"), "<tmp>/x")
+        self.assertEqual(self.local("/tmp/pré-ab12cd_9/x"), "<tmp>/x")
+
+    def test_tmp_reads_the_folder_name_alone(self) -> None:
+        """<tmp> never takes in code after a temporary path, so distinct programs stay distinct."""
+        for one, two in (
+            ("print(open(/tmp/x).read()); y=1/2", "print(open(/tmp/x).read()); y=3/2"),
+            ("print(open('/tmp/x').read()); print('a/b')",
+             "print(open('/tmp/x').read()); print('c/b')"),
+            ("open('/tmp/x' if a else 'b/c')", "open('/tmp/x' if a else 'd/c')"),
+        ):
+            with self.subTest(one=one):
+                self.assertEqual(self.local(one), one)
+                self.assertNotEqual(self.local(one), self.local(two))
+                bin_path = "/ledger-x/venv/bin"
+                first = self.tool.normalize([PY_WORD, FLAG_I, "-c", one], bin_path, self.local)
+                second = self.tool.normalize([PY_WORD, FLAG_I, "-c", two], bin_path, self.local)
+                self.assertNotEqual(first[3], second[3])
+        self.assertEqual(self.local("open('/tmp/tmpab12cd/x'); y=1/2"), "open('<tmp>/x'); y=1/2")
+
+    def test_folder_name_with_space_quote_or_dot_segment_is_kept(self) -> None:
+        for element in ("/tmp/pre it's ab12cd/x", "/tmp/a b/x", "/tmp/it's/x", "/tmp/../x",
+                        "/tmp/./x"):
+            with self.subTest(element=element):
+                self.assertEqual(self.local(element), element)
+
+    def test_longest_host_path_is_read_first(self) -> None:
+        """TMPDIR inside the checkout still reads <tmp>; a checkout inside it reads <repo>."""
+        self.assertEqual(
+            self.tool.localize("/repo-x/.tmp/tmpab12cd34/TODO.md", Path("/ledger-x"),
+                               Path("/repo-x"), "/repo-x/.tmp"),
+            "<tmp>/TODO.md",
+        )
+        self.assertEqual(
+            self.tool.localize("/tmp/a/wt/tools/x.py", Path("/ledger-x"), Path("/tmp/a/wt"),
+                               "/tmp"),
+            "<repo>/tools/x.py",
+        )
 
     def test_files_under_tmp_stay_distinct(self) -> None:
         self.assertNotEqual(self.local("/tmp/a.py"), self.local("/tmp/b.py"))
@@ -686,16 +815,23 @@ class LocalizeTests(unittest.TestCase):
     BACKLOG = "orch-enum-ab12cd34/TODO.md"
 
     def test_relative_tmp_reads_the_same_at_any_checkout_depth(self) -> None:
+        """The relative prefix and the random folder name read <reltmp>, as <tmp> does."""
         for repo, prefix in self.DEPTHS:
             with self.subTest(repo=repo):
+                for backlog in (self.BACKLOG, "orch-enum-zz99yy88/TODO.md"):
+                    got = self.tool.localize(
+                        prefix + backlog, Path("/ledger-x"), Path(repo), "/tmp"
+                    )
+                    self.assertEqual(got, "<reltmp>/TODO.md")
                 got = self.tool.localize(
-                    prefix + self.BACKLOG, Path("/ledger-x"), Path(repo), "/tmp"
+                    prefix + "orch-enum-ab12cd34", Path("/ledger-x"), Path(repo), "/tmp"
                 )
-                self.assertEqual(got, "<reltmp>/" + self.BACKLOG)
+                self.assertEqual(got, "<reltmp>")
 
     def test_relative_tmp_reads_only_the_exact_prefix(self) -> None:
         repo = Path("/tmp/a/wt")
-        for element in ("../" + self.BACKLOG, "x/../../" + self.BACKLOG, "../..x/a"):
+        for element in ("../" + self.BACKLOG, "x/../../" + self.BACKLOG, "../..x/a",
+                        "../../x.py", "import a; open('../../" + self.BACKLOG + "')"):
             with self.subTest(element=element):
                 got = self.tool.localize(element, Path("/ledger-x"), repo, "/tmp")
                 self.assertEqual(got, element)
@@ -726,6 +862,65 @@ class LocalizeTests(unittest.TestCase):
         """A relative path that does not lead to the temporary directory matches no row."""
         self.assertEqual(self.enumerator_rows_matching("/tmp/a/wt", "../" + self.BACKLOG), [])
         self.assertEqual(self.enumerator_rows_matching("/tmp/wt", "../../" + self.BACKLOG), [])
+
+
+class NormalizeTests(unittest.TestCase):
+    """The options are read as CPython's getopt reads them, attached arguments included."""
+
+    BIN = "/ledger-x/venv/bin"
+
+    def setUp(self) -> None:
+        self.tool = load_tool()
+
+    def c(self, program: str) -> str:
+        return "<c:" + self.tool.digest(program) + ">"
+
+    def test_option_forms(self) -> None:
+        pass_c = self.c("pass")
+        cases = (
+            (["-Xtracemalloc", "-c", "pass"], ["-Xtracemalloc", "-c", pass_c]),
+            (["-X", "dev", "-c", "pass"], ["-X", "dev", "-c", pass_c]),
+            ([FLAG_I + "X", "dev", "-c", "pass"], [FLAG_I + "X", "dev", "-c", pass_c]),
+            (["-Wdefault", "-c", "pass"], ["-Wdefault", "-c", pass_c]),
+            (["-W", "error", "-c", "pass"], ["-W", "error", "-c", pass_c]),
+            ([FLAG_I + "W", "error", "-c", "pass"], [FLAG_I + "W", "error", "-c", pass_c]),
+            (["-cpass", "x"], ["-c" + pass_c, "x"]),
+            ([FLAG_I + "cpass"], [FLAG_I + "c" + pass_c]),
+            ([FLAG_I + "c", "pass", "-c", "y"], [FLAG_I + "c", pass_c, "-c", "y"]),
+            (["-mmod", "-c", "cfg.ini"], ["-mmod", "-c", "cfg.ini"]),
+            (["-mpydoc", "x"], ["-mpydoc", "x"]),
+            (["-m", "pytest", "-c", "cfg.ini"], ["-m", "pytest", "-c", "cfg.ini"]),
+            ([FLAG_I + "mmod", "-c", "x"], [FLAG_I + "mmod", "-c", "x"]),
+            (["--", "-c", "pass"], ["--", "-c", "pass"]),
+            (["--check-hash-based-pycs", "always", "-c", "pass"],
+             ["--check-hash-based-pycs", "always", "-c", pass_c]),
+            (["--help-env", "-c", "pass"], ["--help-env", "-c", pass_c]),
+            (["script.py", "-c", "pass"], ["script.py", "-c", "pass"]),
+            (["-", "-c", "pass"], ["-", "-c", "pass"]),
+        )
+        for args, expected in cases:
+            with self.subTest(args=args):
+                got = self.tool.normalize([PY_WORD, *args], self.BIN)
+                self.assertEqual(got, [PY_WORD, *expected])
+
+    def test_long_attached_program_is_digested_not_shortened(self) -> None:
+        program = "x = 1\n" * 100
+        got = self.tool.normalize([PY_WORD, "-c" + program], self.BIN)
+        self.assertEqual(got, [PY_WORD, "-c" + self.c(program)])
+
+
+class AttachedOptionRecordTests(LedgerCase):
+    def test_attached_options_match_what_cpython_runs(self) -> None:
+        """CPython runs the attached program, and the record reads it as that program's digest."""
+        program = "import sys; print(sys.flags.utf8_mode, sys.argv[1:])"
+        result = self.child([FLAG_I + "Xutf8", "-c" + program, "-Xdev"], text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "1 ['-Xdev']\n")
+        argv = self.norm(self.records()[-1])
+        tool = load_tool()
+        self.assertEqual(
+            argv, ["<venv>/python3", FLAG_I + "Xutf8", "-c<c:" + tool.digest(program) + ">", "-Xdev"]
+        )
 
 
 class AllowlistTests(unittest.TestCase):

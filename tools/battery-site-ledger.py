@@ -45,29 +45,43 @@ at launch may leave a truncated first line, which check reports as a parse failu
 
 check fails, naming the cause, on: a missing, symlinked or unreadable ledger; undecodable
 ledger bytes; a line that is not one JSON object of the known shape; a partial last line; a
-lost arming canary; a failed closing canary; a ledger with no mark (only canaries);
-unbalanced marks; a record with no enclosing begin mark; a record that is neither matched by
-a row of its run line nor the top-level exemption; a stale row (one whose run line was never
-marked, so it was renamed, removed or did not run, or one with zero matches under a run line
-whose end mark carries status 0); and a malformed or duplicate row, an unknown CLASS, an
-empty REASON, or an ANCHOR whose file or line is missing or whose line names no launch.
+missing, unreadable or malformed nonce file; a lost arming canary; a failed closing canary;
+a ledger with no mark (only canaries); unbalanced marks; a record with no enclosing begin
+mark; a record that is neither matched by a row of its run line nor the top-level
+exemption; a stale row (one whose run line was never marked, so it was renamed, removed or
+did not run, or one with zero matches under a run line whose end mark carries status 0);
+and a malformed or duplicate row, an unknown CLASS, an empty REASON, or an ANCHOR whose file
+is missing or unreadable, whose line is missing, or whose line names no launch.
 check names every bad row, not only the first. When any row is bad, check still runs the
 canary and mark checks but matches no record and judges no row stale, and it says so in one
 line, so a bad row fails the run as itself and not as a flood of unlisted launches.
 Every record is matched against the rows of its run line first, so a row matched by a top-
 level record still counts; the top-level exemption then accepts an unmatched record only when
-it is the first record of a pid whose ppid is BATTERY_PID and whose argv equals the words of
-the current run line.
+it is the first record of a pid within its run line whose ppid is BATTERY_PID and whose argv
+equals the words of the current run line. A nonce file that is missing, unreadable or not of
+the nonce shape fails check as itself.
+
+The children's append and the mark append open the ledger with O_NOFOLLOW, so a ledger
+replaced by a symlink takes no record: the child exits 97 and mark exits 1.
+
+Host dependences, each failing closed as an unlisted record: <tmp> and <reltmp> read the
+temporary directory as check sees it, unresolved, so a child that reaches it through a
+symlink (a resolved path) or falls back to /tmp under a cleared environment while TMPDIR
+names another folder keeps its path as is; a record whose temporary folder name holds a
+character outside letters, digits, the underscore, the dot and the hyphen keeps that name.
+A host whose PIDs wrap inside one run line, so that the run line's own python3 reuses the
+pid of an earlier child of the same run line, fails that run line's top-level record.
 
 Allowlist rows, tab-separated: RUN-LINE, ARGV-PATTERN (a regular expression that must match
 the whole shlex-joined normalized argv, in which check also reads the ledger DIR as <ledger>,
-the repository root as <repo> and each folder name directly under the temporary directory,
-when a slash follows it, as <tmp>, and a folder named as a whole path as <tmp> only when its
-name has the mkdtemp shape (a known prefix and 8 random characters), so a row does not depend
-on the checkout path or a random folder name while distinct files under the temporary
-directory stay distinct; an element that starts with the temporary directory spelled relative
-to the repository root, then a slash, reads that prefix as <reltmp>, so a row for a relative
-path does not depend on the checkout depth), ANCHOR
+the repository root as <repo> and the temporary directory with one folder name directly under
+it, when a slash follows the name, as <tmp> (the name alone, never code after it), and with a
+folder named as a whole path as <tmp> only when its name has the mkdtemp shape (a known prefix
+and 8 random characters), so a row does not depend on the checkout path or a random folder
+name while distinct files under the temporary directory stay distinct; an element that
+starts with the temporary directory spelled relative to the repository root and one such
+folder name reads that prefix and name as <reltmp>, so a row for a relative path depends on
+neither the checkout depth nor the random name), ANCHOR
 (repo-relative path:line of the launch), CLASS and REASON. Lines that start with # are comments.
 """
 
@@ -101,11 +115,14 @@ PTH = "00-cl-site-ledger.pth"
 # replayed script). A line that drifted to a blank line, a fi, a function head or most
 # comments names none of these, so load_allowlist reads it as a stale anchor. The check is
 # textual: a comment that names python still passes it, which the row review must catch.
-# One folder name directly under the temporary directory, read only when a slash follows it:
-# a space or a single quote may sit inside the name (mkdtemp prefixes may hold both) but only
-# before a character that is neither a slash nor white space, so the name never runs into
-# the next path of a -c program and a file directly under the temporary directory is kept.
-TMP_FOLDER = r"/(?:[^/\s'\"\]]|[ '](?=[^/\s]))+(?=/)"
+# One folder name directly under the temporary directory, read only when a slash follows it.
+# The name holds only letters, digits, the underscore, the dot and the hyphen, the characters
+# of every mkdtemp prefix in this tree and of the random part that mkdtemp and mktemp add, and
+# it is never . or ..; so a match never crosses a quote, white space, a bracket, an operator
+# or a statement end, and in a -c program it reads the folder name alone and keeps the code
+# after the path, so two programs that differ after a temporary path keep distinct digests.
+# A folder whose name holds any other character is kept as is, which fails closed.
+TMP_FOLDER = r"/(?!\.\.?/)[\w.-]+(?=/)"
 # A folder that tempfile.mkdtemp or TemporaryDirectory made directly under the temporary
 # directory, named as a whole path (no slash follows it, as when a test passes the folder
 # itself), also reads <tmp>, but only in the exact shape tempfile gives: one of these known
@@ -126,6 +143,14 @@ MKDTEMP_FOLDER = (
     + r"[a-z0-9_]{8}(?![^/\s'\"\]])"
 )
 ANCHOR_LAUNCH = re.compile(r"python|executable|\bPY\b|subprocess|\bexec\w*\(|\brun\w*\(")
+# The canary nonce, as secrets.token_hex(16) gives it.
+NONCE_SHAPE = re.compile(r"[0-9a-f]{32}")
+# The interpreter options that take an argument, as CPython's getopt reads them: a short
+# option letter takes the rest of its element when anything follows the letter, else the
+# next element; -c and -m end the options, -W and -X do not; the one long option that takes
+# an argument takes the next element.
+ARG_LETTERS = frozenset("cmWX")
+LONG_ARG_OPTIONS = frozenset(("--check-hash-based-pycs",))
 
 # The .pth guard, parsed by exec inside the .pth line and spliced into it by one repr. site
 # wraps the exec of a .pth line in except Exception and carries on, so the guard catches
@@ -171,7 +196,7 @@ try:
         + ',"executable":"' + _esc(sys.executable)
         + '","argv":[' + ",".join('"' + _esc(_e) + '"' for _e in _argv) + "]}}\n"
     ).encode("ascii")
-    _fd = os.open(_LEDGER, os.O_WRONLY | os.O_APPEND)
+    _fd = os.open(_LEDGER, os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW)
     try:
         _written = os.write(_fd, _data)
     finally:
@@ -215,6 +240,17 @@ def expected_canary(nonce: str) -> list[str]:
     return ["<venv>/python3", "-I", "-c", f"<c:{digest('pass')}>", nonce]
 
 
+def is_canary(argv: list[str], nonce: str | None) -> bool:
+    """Whether a normalized argv is the canary of NONCE, or of any nonce when NONCE is None."""
+    if nonce is not None:
+        return argv == expected_canary(nonce)
+    return (
+        len(argv) == 5
+        and argv[:4] == expected_canary("")[:4]
+        and NONCE_SHAPE.fullmatch(argv[4]) is not None
+    )
+
+
 def digest(element: str) -> str:
     data = element.encode("utf-8", "surrogateescape")
     return hashlib.sha256(data).hexdigest()[:12]
@@ -224,6 +260,12 @@ def normalize(argv: list[str], bin_path: str, local=None) -> list[str]:
     """Normalize a recorded argv for matching: the venv interpreter, -c programs, long elements.
 
     LOCAL, when given, maps each element but argv[0] before any digest (see localize).
+
+    The options are read as CPython reads them (see ARG_LETTERS): -X and -W take their
+    argument attached (-Xdev) or as the next element, and the options go on after them; -c
+    and -m end the options, with the program or module attached or in the next element; --
+    ends them before a script; a program reads <c:SHA12>, in its own element or after the
+    letters it is attached to (-c<c:SHA12>, -Ic<c:SHA12>).
     """
     out = []
     options = True
@@ -245,63 +287,99 @@ def normalize(argv: list[str], bin_path: str, local=None) -> list[str]:
         elif skip_next:
             skip_next = False
         elif options:
-            if element in ("-W", "-X", "--check-hash-based-pycs"):
+            if element == "--":
+                options = False
+            elif element in LONG_ARG_OPTIONS:
                 skip_next = True
-            elif element == "-c" or (
-                element.startswith("-")
-                and not element.startswith("--")
-                and element[1:].isalpha()
-                and element.endswith("c")
-            ):
-                program_next = True
+            elif element.startswith("--"):
+                pass
+            elif element == "-" or not element.startswith("-"):
                 options = False
-            elif element == "-" or not element.startswith("-") or element == "-m":
-                options = False
+            else:
+                element, options, program_next, skip_next = short_options(element)
         if len(element) > 256:
             element = "<long:" + digest(element) + ">"
         out.append(element)
     return out
 
 
-def localize(element: str, directory: Path, repo: Path, tmp: str) -> str:
-    """Replace host paths in one argv element with fixed tokens, longest first.
+def short_options(element: str) -> tuple[str, bool, bool, bool]:
+    """Read one element of short options as CPython's getopt does.
 
-    The ledger DIR reads <ledger>, the repository root reads <repo>, and each folder name
-    directly under the temporary directory (mktemp and mkdtemp names are random) reads
-    <tmp>, so a row matches a run from any checkout path on any host. Only a folder, a name
-    followed by a slash, reads <tmp>; the rest of the path is kept, so two distinct scripts
-    or files under the temporary directory (/tmp/a.py and /tmp/b.py, or <tmp>/a.py and
+    Return the element as recorded (an attached -c program read as <c:SHA12>), whether the
+    options go on after it, whether the next element is a -c program, and whether the next
+    element is the argument of -W or -X.
+    """
+    for position in range(1, len(element)):
+        letter = element[position]
+        if letter not in ARG_LETTERS:
+            continue
+        attached = element[position + 1:]
+        if letter == "c":
+            if attached:
+                return element[: position + 1] + "<c:" + digest(attached) + ">", False, False, False
+            return element, False, True, False
+        if letter == "m":
+            return element, False, False, False
+        return element, True, False, not attached
+    return element, True, False, False
+
+
+def localize(element: str, directory: Path, repo: Path, tmp: str) -> str:
+    """Replace host paths in one argv element with fixed tokens, longest path first.
+
+    The ledger DIR reads <ledger>, the repository root reads <repo>, and the temporary
+    directory with one folder name directly under it (mktemp and mkdtemp names are random)
+    reads <tmp>, so a row matches a run from any checkout path on any host. Only a folder, a
+    name followed by a slash, reads <tmp>, and only the name itself (TMP_FOLDER); the rest
+    of the path, and any code after it in a -c program, is kept, so two distinct scripts or
+    files under the temporary directory (/tmp/a.py and /tmp/b.py, or <tmp>/a.py and
     <tmp>/b.py in two random folders) stay distinct, in an argv element and in a -c program
-    alike, and only the random folder name is read as fixed. A folder named as a whole path,
-    with no slash after it, reads <tmp> only when its name has the mkdtemp shape of
-    MKDTEMP_FOLDER (a known prefix and 8 random characters).
+    alike. A folder named as a whole path, with no slash after it, reads <tmp> only when its
+    name has the mkdtemp shape of MKDTEMP_FOLDER (a known prefix and 8 random characters).
+
+    The three paths are read longest first, so whichever lies inside another is read as
+    itself: with the checkout inside the temporary directory a script reads <repo>/..., and
+    with the temporary directory inside the checkout (TMPDIR=<checkout>/.tmp) a random
+    folder still reads <tmp>, not <repo>/.tmp/NAME.
 
     An element that starts with the temporary directory spelled relative to the repository
-    root (os.path.relpath(tmp, repo), then a slash) has that prefix read as <reltmp>, the
-    way a test that passes a path relative to the battery's working folder spells it. So
-    ../orch-enum-ab12cd34/TODO.md from a checkout one level below the temporary directory
-    and ../../orch-enum-ab12cd34/TODO.md from one two levels below both read
-    <reltmp>/orch-enum-ab12cd34/TODO.md. Only that exact prefix, at the start of the element,
-    is read; any other relative path is kept, and the rest of the element is kept as is.
+    root (os.path.relpath(tmp, repo)) and one random folder name directly under it, read as
+    for <tmp>, has that prefix and name read as <reltmp>, the way a test that passes a path
+    relative to the battery's working folder spells it. So ../orch-enum-ab12cd34/TODO.md
+    from a checkout one level below the temporary directory and
+    ../../orch-enum-ab12cd34/TODO.md from one two levels below both read <reltmp>/TODO.md.
+    Only that exact prefix, at the start of the element, is read: a relative path inside a
+    -c program or after other text cannot be told from any other relative path, so reading
+    it there would merge unrelated paths; such a path, and a file directly under the
+    temporary directory spelled relatively, is kept, which fails closed.
     """
-    for path, token in ((str(directory), "<ledger>"), (str(repo), "<repo>")):
-        if path not in ("", "/"):
-            element = re.sub(re.escape(path) + r"(?![^/\s'\"\]])", token, element)
     if tmp not in ("", "/"):
         # Read the relative prefix first: from a checkout outside the temporary directory
-        # the relative spelling ends in the absolute one (../../tmp/...), which the two
+        # the relative spelling ends in the absolute one (../../tmp/...), which the
         # substitutions below would otherwise rewrite into ../..<tmp>/...
         relative = os.path.relpath(tmp, str(repo))
-        if relative != "." and element.startswith(relative + "/"):
-            element = "<reltmp>" + element[len(relative):]
-        element = re.sub(re.escape(tmp) + TMP_FOLDER, "<tmp>", element)
-        element = re.sub(re.escape(tmp) + MKDTEMP_FOLDER, "<tmp>", element)
+        if relative != ".":
+            element = re.sub(
+                r"\A" + re.escape(relative) + "(?:" + TMP_FOLDER + "|" + MKDTEMP_FOLDER + ")",
+                "<reltmp>",
+                element,
+            )
+    paths = ((str(directory), "<ledger>"), (str(repo), "<repo>"), (tmp, "<tmp>"))
+    for path, token in sorted(paths, key=lambda pair: len(pair[0]), reverse=True):
+        if path in ("", "/"):
+            continue
+        if token == "<tmp>":
+            element = re.sub(re.escape(path) + TMP_FOLDER, token, element)
+            element = re.sub(re.escape(path) + MKDTEMP_FOLDER, token, element)
+        else:
+            element = re.sub(re.escape(path) + r"(?![^/\s'\"\]])", token, element)
     return element
 
 
 def append_line(path: Path, obj: dict) -> None:
     data = (json.dumps(obj, ensure_ascii=True, separators=(",", ":")) + "\n").encode("ascii")
-    fd = os.open(str(path), os.O_WRONLY | os.O_APPEND)
+    fd = os.open(str(path), os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW)
     try:
         written = os.write(fd, data)
     finally:
@@ -398,8 +476,10 @@ def row_problem(number: int, line: str, seen: set) -> tuple[str | None, tuple | 
     anchor_path = REPO / file_part
     try:
         anchor_text = anchor_path.read_bytes().decode("utf-8", "replace")
-    except OSError:
+    except FileNotFoundError:
         return f"allowlist row {number}: ANCHOR file missing: {file_part}", None
+    except OSError as exc:
+        return f"allowlist row {number}: ANCHOR file unreadable: {file_part}: {exc}", None
     anchor_lines = anchor_text.split("\n")[:-1]
     if int(line_part) > len(anchor_lines):
         return f"allowlist row {number}: ANCHOR line missing: {anchor}", None
@@ -521,16 +601,23 @@ def check_entries(
         else entry
         for entry in entries
     ]
+    # A nonce file that cannot be read fails the check as itself. The first line is then
+    # still taken as the arming canary when it has the canary's shape with any nonce, so the
+    # run is not also reported as a lost canary and a record outside any run line.
+    nonce_path = directory / NONCE_FILE
+    nonce = None
     try:
-        nonce = (directory / NONCE_FILE).read_text(encoding="ascii").strip()
-    except OSError:
-        nonce = ""
-    if not entries or entries[0].get("kind") != "record" or not nonce or (
-        entries[0]["argv"] != expected_canary(nonce)
-    ):
-        causes.append("arming canary lost: the first ledger line is not its record")
+        nonce = nonce_path.read_text(encoding="ascii").strip()
+    except (OSError, UnicodeDecodeError) as exc:
+        causes.append(f"nonce file unreadable: {nonce_path}: {exc}")
     else:
+        if not NONCE_SHAPE.fullmatch(nonce):
+            causes.append(f"nonce file malformed: {nonce_path}")
+            nonce = None
+    if entries and entries[0].get("kind") == "record" and is_canary(entries[0]["argv"], nonce):
         entries = entries[1:]
+    else:
+        causes.append("arming canary lost: the first ledger line is not its record")
     if not entries or entries[-1].get("kind") != "record" or (
         entries[-1]["argv"] != expected_canary(closing)
     ):
@@ -551,6 +638,10 @@ def check_entries(
                 if current is not None:
                     causes.append(f"unbalanced marks: begin of {entry['text']!r} inside {current!r}")
                 current = entry["text"]
+                # The first-record rule counts records per run line: a self re-exec stays
+                # inside its run line, and a pid that the host reuses in a later run line is
+                # a new process there, so it is not read as a re-exec.
+                seen_pids = set()
             else:
                 if current != entry["text"]:
                     causes.append(f"unbalanced marks: end of {entry['text']!r} without its begin")
