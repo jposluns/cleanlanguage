@@ -36,10 +36,12 @@ read_bind_report accepts only a well-formed report: 1 JSON line on stdout and no
 nothing on stderr, the exact fields and field types of its step, and the exit status that the step
 requires. The cases require that lstat finds a socket before they run the guard. They skip only
 where the OS refuses to create or bind a Unix socket, with an errno in REFUSAL_ERRNOS, as a
-well-formed report says: every other fault, one of the child's folder work, of a close, of its
-spawn or of its report, any output on stderr, and a reported success that left no socket, is a
-RuntimeError, so it errors the case, and the deep case fails on any skip whose cause is no such
-refusal. The plain run names no skipped case, so a verbose run is what shows which case skipped.
+well-formed report says. Every other fault errors the case: a well-formed create or bind failure
+report whose errno is not in REFUSAL_ERRNOS, or is null, is an OSError that bind_or_skip raises,
+and a fault of the child's folder work, of a close, of its spawn or of its report, any output on
+stderr, and a reported success that left no socket, is a RuntimeError. The deep case fails on any
+skip whose cause is no such refusal. The plain run names no skipped case, so a verbose run is
+what shows which case skipped.
 The helper and its skip policy, bind_or_skip, have cases of their own in BindSocketAt, which run no
 guard; among them, test_bind_child_faults_raise_runtime_error runs the helper with child programs
 that write malformed or faulty reports, including a boolean errno, a missing message, garbage
@@ -224,10 +226,12 @@ def read_bind_report(path: Path, status: int, stdout: bytes, stderr: bytes) -> N
     int that is not a bool, or null where the error carried none; message a string; and the exit
     status that REPORT_STATUS gives the step, so a child that ended on a signal never matches.
     Any violation is raised as RuntimeError naming the fault, never as OSError, so no refusal
-    policy can skip it. A well-formed report of a failed create or bind is raised as OSError,
-    with the reported errno where there is one, and is the only OSError raised here; a
-    well-formed report of a failed folder step or close is raised as RuntimeError, and done
-    returns None."""
+    policy can skip it; that includes a line that json.loads meets with RecursionError, nested
+    too deeply to parse, which is raised as RuntimeError itself, not as that subclass. A
+    well-formed report of a failed create or bind is raised as OSError, with the reported errno
+    where there is one, whether or not that errno is a refusal, and is the only OSError raised
+    here; a well-formed report of a failed folder step or close is raised as RuntimeError, and
+    done returns None."""
     def fault(what):
         return RuntimeError(f"the bind child for {path} {what}; exit status {status}, "
                             f"stdout {stdout!r}, stderr {stderr!r}")
@@ -252,8 +256,9 @@ def read_bind_report(path: Path, status: int, stdout: bytes, stderr: bytes) -> N
         raise fault("wrote a report line that is not a bare JSON object")
     try:
         report = json.loads(line, object_pairs_hook=unique)
-    except ValueError as error:
-        raise fault(f"wrote a report line that is not valid JSON ({error})") from error
+    except (ValueError, RecursionError) as error:
+        raise fault(f"wrote a report line that is not valid JSON or is nested too deeply to "
+                    f"parse ({error})") from error
     if not isinstance(report, dict):
         raise fault("wrote a report line that is not a JSON object")
     step = report.get("step")
@@ -386,6 +391,15 @@ BIND_FAULTS = (
     ("no report", fake_child(b"", 1), "exactly 1 report line"),
     ("a report led by a space", fake_child(b" " + REFUSAL_LINE, 1), "not a bare JSON object"),
     ("a report that is not JSON", fake_child(b"{step}\n", 1), "not valid JSON"),
+    # An extra field nested 100000 brackets deep, which json.loads cannot parse and meets with
+    # RecursionError. The child builds the line itself, so the program stays short.
+    ("a report nested too deeply to parse",
+     "import sys\n"
+     "depth = 100000\n"
+     "line = b'{\"step\": \"bind\", \"errno\": 1, \"message\": \"m\", \"extra\": '\n"
+     "line += b'[' * depth + b']' * depth + b'}\\n'\n"
+     "sys.stdout.buffer.write(line)\n"
+     "sys.exit(1)\n", "nested too deeply to parse"),
     ("a repeated key",
      fake_child(b'{"step": "bind", "errno": 1, "message": "m", "errno": 1}\n', 1),
      "repeated key"),
@@ -438,7 +452,9 @@ BIND_FAULTS = (
      f"    {CLOSE_FAILS}\n"
      "os.close = close_fails\n" + BIND_CHILD, "could not close"),
 )
-# Each well-formed refusal that make_socket_file must raise as OSError, with its errno.
+# Each well-formed create or bind failure report that make_socket_file must raise as OSError,
+# with the reported errno, or with errno None where the report carries a null errno. The first 2
+# carry a refusal errno; the third, with a null errno, is no refusal, and bind_or_skip raises it.
 BIND_REFUSALS = (
     ("a bind refusal through BIND_CHILD", fake_socket("pass") + BIND_CHILD, errno.EPERM),
     ("a create refusal",
@@ -705,12 +721,13 @@ class AskModeGuard(unittest.TestCase):
         # folder, so the depth of TMPDIR does not matter and this process never changes its
         # working folder. Where the OS refuses Unix sockets, with a refusal errno from creating
         # the socket or from bind in the child, the case cannot set up the state it tests, so it
-        # skips, naming the error; any other error, including the RuntimeError that the helper
-        # raises for every fault but a well-formed refusal report, is raised, so the case errors,
-        # and it runs wherever the bind succeeds. The guard denies any host directory that is not
-        # a directory, so the case also requires that lstat finds a socket before it runs the
-        # guard. Nothing stays open here: the socket file alone carries the fixture, and tearDown
-        # removes it.
+        # skips, naming the error; any other error is raised, so the case errors: the OSError of
+        # a well-formed create or bind failure report whose errno is not a refusal or is null,
+        # and the RuntimeError that the helper raises for every fault but a well-formed create
+        # or bind failure report. It runs wherever the bind succeeds. The guard denies any host
+        # directory that is not a directory, so the case also requires that lstat finds a socket
+        # before it runs the guard. Nothing stays open here: the socket file alone carries the
+        # fixture, and tearDown removes it.
         self.host_dir.rmdir()
         bind_or_skip(self, self.host_dir)
         self.assertTrue(stat.S_ISSOCK(os.lstat(self.host_dir).st_mode),
@@ -1095,28 +1112,32 @@ class BindSocketAt(unittest.TestCase):
         # make_socket_file must raise RuntimeError, which bind_or_skip does not catch, for every
         # report that read_bind_report does not accept and for every fault but a well-formed
         # report that creating or binding the socket failed, so none of them can skip a socket
-        # case. Each entry of BIND_FAULTS runs as the child and must raise RuntimeError whose
-        # message names its fault: among them a boolean errno, which would otherwise read as
-        # EPERM, a missing message, garbage before a valid refusal, stdout that is not valid
-        # UTF-8, output on stderr after a valid refusal, a close error in an exit handler after
-        # a refusal, and the real BIND_CHILD whose socket or folder descriptor fails to close
-        # after an injected bind refusal, which also fails a child that leaves its descriptors
-        # to process exit. A name led by NUL must fail at the spawn as RuntimeError. Each entry
-        # of BIND_REFUSALS is well formed and must still arrive as OSError with its errno, so a
-        # parser that refuses every report fails too. No entry makes a real socket, so the case
-        # needs no socket and runs wherever the test can spawn the child.
+        # case. Each entry of BIND_FAULTS runs as the child and must raise RuntimeError itself,
+        # not a subclass of it, whose message names its fault: among them a boolean errno, which
+        # would otherwise read as EPERM, a missing message, garbage before a valid refusal, a
+        # report nested too deeply to parse, which json.loads meets with RecursionError, stdout
+        # that is not valid UTF-8, output on stderr after a valid refusal, a close error in an
+        # exit handler after a refusal, and the real BIND_CHILD whose socket or folder
+        # descriptor fails to close after an injected bind refusal, which also fails a child
+        # that leaves its descriptors to process exit. A name led by NUL must fail at the spawn
+        # as RuntimeError. Each entry of BIND_REFUSALS is a well-formed create or bind failure
+        # report, 2 with a refusal errno and 1 with a null errno, which is no refusal, and must
+        # still arrive as OSError with the reported errno, or with errno None for the null, so
+        # a parser that rejects every report fails too. No entry makes a real socket, so the
+        # case needs no socket and runs wherever the test can spawn the child.
         target = self._tmp / "socket"
         for label, child, fragment in BIND_FAULTS:
             with self.subTest(fault=label):
                 with self.assertRaises(RuntimeError) as caught:
                     make_socket_file(target, child)
+                self.assertIs(type(caught.exception), RuntimeError)
                 self.assertIn(fragment, str(caught.exception))
         with self.subTest(fault="a name led by NUL"):
             with self.assertRaises(RuntimeError) as caught:
                 make_socket_file(self._tmp / "\0socket")
             self.assertIn("cannot spawn", str(caught.exception))
         for label, child, number in BIND_REFUSALS:
-            with self.subTest(refusal=label):
+            with self.subTest(report=label):
                 with self.assertRaises(OSError) as caught:
                     make_socket_file(target, child)
                 self.assertEqual(caught.exception.errno, number)
@@ -1184,8 +1205,8 @@ class BindSocketAt(unittest.TestCase):
         # and raise every other error: an OSError for every other errno the errno module names
         # (EADDRINUSE at a name that exists among them), one for the number 1 above the highest it
         # names, the errno free OSError that an absolute bind raises for a long path, and a
-        # RuntimeError standing for any fault of the helper but a well-formed refusal report,
-        # which a handler widened to Exception would wrongly skip.
+        # RuntimeError standing for any fault of the helper but a well-formed create or bind
+        # failure report, which a handler widened to Exception would wrongly skip.
         refusals = {errno.EPERM, errno.EACCES, errno.EOPNOTSUPP, errno.ENOSYS}
         target = self._tmp / "socket"
 
