@@ -1,10 +1,10 @@
 Trim 3 always-loaded instruction files (#334)
 
-Trims 3 always-loaded instruction files and updates 1 pointer to them,
-as the maintainer approved on 2026-12-09. The worker-identifiers rule
-goes from 12,166 to 6,495 characters, with the docstring wording of its
-test kept in step; .claude/CLAUDE.md from 5,185 to 4,586; and
-.claude/rules/maintainer-questions.md from 3,404 to 2,818, with its
-superseded-in-part note folded into its opening paragraph and Format
-section. The pointer in .claude/commands/flow.md now names the Format
-section.
+Trims 3 always-loaded instruction files and updates the pointer in
+.claude/commands/flow.md, as the maintainer approved on 2026-12-09. The
+worker-identifiers rule goes from 12,166 to 6,495 characters, with the
+docstring wording of its test kept in step; .claude/CLAUDE.md from 5,185
+to 4,586; and .claude/rules/maintainer-questions.md from 3,404 to 2,818,
+with its superseded-in-part note folded into its opening paragraph and
+Format section. The pointer in .claude/commands/flow.md now names the
+Format section.
