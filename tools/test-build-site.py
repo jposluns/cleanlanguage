@@ -5072,13 +5072,16 @@ GUARD_PASSES = (
 
 
 def vendor_copy(scratch: Path) -> Path:
-    """A copy of tools/build-site.py and tools/vendor under ``scratch``/tools, for changes to the vendored parser.
+    """A copy of tools/build-site.py, tools/release_assets.py and tools/vendor under ``scratch``/tools, for changes to
+    the vendored parser. The generator loads tools/release_assets.py from beside its own file (_load_sibling), so the
+    copy gets it there; without it, the copy stops with exit 3 before it reaches the change a case makes.
     The generator takes the vendored parser from the root it builds or checks, so a case that changes the copy's
     vendor folder runs the copy with ``scratch`` as that root (vendor_copy(guard_root(...)) or --root ``scratch``);
     a vendor folder already there, as guard_root makes it, is kept."""
     tools = scratch / "tools"
     tools.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(GENERATOR, tools / "build-site.py")
+    shutil.copyfile(REPO_ROOT / "tools/release_assets.py", tools / "release_assets.py")
     if not (tools / "vendor").exists():
         shutil.copytree(REPO_ROOT / "tools/vendor", tools / "vendor", symlinks=True)
     return tools

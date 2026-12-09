@@ -16,7 +16,8 @@ root cases pin each refusal of the root and its folders (exit 3), that git is ne
 inside the root (run from the root, as the callers run the lint) nor from a default list when the
 PATH variable is unset, that a file name that is not UTF-8 is printed back byte for byte, and that
 a name holding a line-breaking character is written escaped on one line. Part (c)
-runs the lint on the repository and on 2 reverts. Part (d) pins the wiring of the 5 Python tools,
+runs the lint on the repository, on 2 reverts, and on a sums name added to tools/build-site.py
+outside its exempt value. Part (d) pins the wiring of the 5 Python tools,
 the 2 scripts and release-skill.yml to the module, and the SHA256SUMS order guards of the 3
 Python readers, each branch of their stem proof included. These cases run git, which must be
 installed.
@@ -196,6 +197,8 @@ REPO = TOOLS.parent
 T0 = {
     "tools/copy-baseline.py": 'P = ".baseline/SHA256SUMS"\n',
     "tools/check-baseline-pin.py": 'P = ".baseline/SHA256SUMS"\n',
+    # The exempt value of tools/build-site.py: the name of the vendored parser's manifest.
+    "tools/build-site.py": 'VENDOR_MANIFEST_NAME = "SHA256SUMS"\n',
     "tools/notes.txt": "echo ok\n",
     ".github/workflows/ok.yml": "on: push\n",
 }
@@ -248,18 +251,18 @@ ROWS = {
     "b7": ({"tools/case.py": 'X = "cleanlanguage-plugin"\n'}, hit("tools/case.py:1")),
     "b8": ({"tools/case.py": 'X = "SHA256SUMS"\n'}, hit("tools/case.py:1")),
     "b9": ({"tools/case.py": 'X = "CLEANLANGUAGE.ZIP"\n'}, hit("tools/case.py:1")),
-    "b10": ({"tools/case.py": 'def f():\n    """cleanlanguage.zip"""\n'}, ok(5)),
+    "b10": ({"tools/case.py": 'def f():\n    """cleanlanguage.zip"""\n'}, ok(6)),
     "b11": ({"tools/case.sh": "rm -f dist/cleanlanguage.zip\n"}, hit("tools/case.sh:1")),
     "b12": ({".github/workflows/case.yml": "        run: rm -f dist/SHA256SUMS\n"}, hit(".github/workflows/case.yml:1")),
     "b13": ({".github/workflows/case.yaml": "        run: rm -f dist/SHA256SUMS\n"}, hit(".github/workflows/case.yaml:1")),
-    "b14": ({"tools/case.sh": "  # rm -f dist/cleanlanguage.zip\n"}, ok(5)),
-    "b15": ({".github/workflows/case.yml": "  # rm -f dist/SHA256SUMS\n"}, ok(5)),
-    "b16": ({"tools/case.sh": 'echo "cleanlanguage ships a zip"\n'}, ok(5)),
+    "b14": ({"tools/case.sh": "  # rm -f dist/cleanlanguage.zip\n"}, ok(6)),
+    "b15": ({".github/workflows/case.yml": "  # rm -f dist/SHA256SUMS\n"}, ok(6)),
+    "b16": ({"tools/case.sh": 'echo "cleanlanguage ships a zip"\n'}, ok(6)),
     "b17": ({"tools/case.py": 'def f():\n    pass\n    "cleanlanguage.zip"\n'}, hit("tools/case.py:3")),
-    "x1": ({"tools/test-case.py": 'X = "cleanlanguage.zip"\n'}, ok(4)),
+    "x1": ({"tools/test-case.py": 'X = "cleanlanguage.zip"\n'}, ok(5)),
     # The fixture holds the real module, which the lint loads, so the literal is appended to it.
-    "x2": ({"tools/release_assets.py": MODULE_PATH.read_text(encoding="utf-8") + 'X = "cleanlanguage.zip"\n'}, ok(4)),
-    "x3": ({"tools/sub/case.sh": "rm -f dist/cleanlanguage.zip\n"}, ok(4)),
+    "x2": ({"tools/release_assets.py": MODULE_PATH.read_text(encoding="utf-8") + 'X = "cleanlanguage.zip"\n'}, ok(5)),
+    "x3": ({"tools/sub/case.sh": "rm -f dist/cleanlanguage.zip\n"}, ok(5)),
     # Rows beyond the plan section 5 table. x4 and x5 pin the exact test- prefix and the exact
     # module name of the exclusions; b9p and b9s the case-insensitive flag of the plugin and sums branches; b10a the
     # docstring skip of an async function.
@@ -267,7 +270,7 @@ ROWS = {
     "x5": ({"tools/release_assets2.py": 'X = "cleanlanguage.zip"\n'}, hit("tools/release_assets2.py:1")),
     "b9p": ({"tools/case.py": 'X = "CLEANLANGUAGE-PLUGIN"\n'}, hit("tools/case.py:1")),
     "b9s": ({"tools/case.py": 'X = "sha256sums"\n'}, hit("tools/case.py:1")),
-    "b10a": ({"tools/case.py": 'async def f():\n    """cleanlanguage.zip"""\n'}, ok(5)),
+    "b10a": ({"tools/case.py": 'async def f():\n    """cleanlanguage.zip"""\n'}, ok(6)),
     # g1 to g5 pin the scope handling: a folder with a scoped name is no file of the set, so the empty-scope test
     # sees no regular file (g1); a symlinked scope folder is refused (g2); an unreadable file is refused, not a
     # traceback (g3, skipped as root); a coding declaration is honoured as the interpreter honours it, so a name the
@@ -299,14 +302,14 @@ ROWS = {
     "s9": ({"tools/case.sh": 'echo cleanlanguage-"x".zip\n'}, hit("tools/case.sh:1")),
     "s10": ({"tools/case.sh": "echo cleanlanguage-'x'.zip\n"}, hit("tools/case.sh:1")),
     "s11": ({"tools/case.sh": "echo cleanlanguage-`x.zip\n"}, hit("tools/case.sh:1")),
-    "e1": ({}, ok(4)),
+    "e1": ({}, ok(5)),
     # n1 and n2: nested PEP 701 and PEP 750 string forms are joined as the literal they spell
     # (n2 skipped where the interpreter has no t-strings). n3: a field with a format spec stays one U+0000.
     # l1: the lint is in its own scope, so a name added to a string of the lint is a hit. g6: a scope folder that
     # cannot be listed is refused as unreadable, never taken as empty (skipped as root).
     "n1": ({"tools/case.py": "X = f\"{'cleanlanguage'}-{v}.zip\"\n"}, hit("tools/case.py:1")),
     "n2": ({"tools/case.py": "X = t\"cleanlanguage-{f'{v}.zip'}\"\n"}, hit("tools/case.py:1")),
-    "n3": ({"tools/case.py": "X = f\"{'cleanlanguage':>5}-{v}.zip\"\n"}, ok(5)),
+    "n3": ({"tools/case.py": "X = f\"{'cleanlanguage':>5}-{v}.zip\"\n"}, ok(6)),
     "l1": ({"tools/" + LINT_PATH.name: LINT_PATH.read_text(encoding="utf-8") + 'X = "cleanlanguage.zip"\n'},
            hit(f"tools/{LINT_PATH.name}:{len(LINT_PATH.read_text(encoding='utf-8').split(chr(10)))}")),
     "g6": ({".github/workflows": UNREADABLE_FOLDER}, refuse("refuse: unreadable: .github/workflows/")),
@@ -330,8 +333,9 @@ ROWS = {
            refuse_root("refuse: not-a-directory: .github/workflows/")),
     # t1: with the lint absent from the tools/ it reads, the empty-scope refusal of tools/ fires.
     "t1": ({"tools/check-release-asset-names.py": ABSENT, "tools/copy-baseline.py": None,
-            "tools/check-baseline-pin.py": None},
-           refuse("refuse: empty-scope: tools/", "refuse: stale-exemption: tools/check-baseline-pin.py",
+            "tools/check-baseline-pin.py": None, "tools/build-site.py": None},
+           refuse("refuse: empty-scope: tools/", "refuse: stale-exemption: tools/build-site.py",
+                  "refuse: stale-exemption: tools/check-baseline-pin.py",
                   "refuse: stale-exemption: tools/copy-baseline.py")),
     # c1 to c3: a carriage return, or U+2028, inside an LF line ends a piece that is read on its own, under the
     # number of its LF line (c3 is line 2, which a splitlines reader would number 3).
@@ -347,10 +351,10 @@ ROWS = {
     "h2": ({"tools/case.sh": "rm cleanlanguage.zip\nrm SHA256SUMS\n", "tools/a.sh": "rm 'SHA256SUMS'\n"},
            hit("tools/a.sh:1", "tools/case.sh:1", "tools/case.sh:2")),
     # w1: a subfolder of .github/workflows/ is not read; w2: nor is a file there with another suffix.
-    "w1": ({".github/workflows/sub/case.yml": "run: rm -f dist/SHA256SUMS\n"}, ok(4)),
-    "w2": ({".github/workflows/notes.txt": "run: rm -f dist/SHA256SUMS\n"}, ok(4)),
+    "w1": ({".github/workflows/sub/case.yml": "run: rm -f dist/SHA256SUMS\n"}, ok(5)),
+    "w2": ({".github/workflows/notes.txt": "run: rm -f dist/SHA256SUMS\n"}, ok(5)),
     # n4: a field with a conversion stays one U+0000, even when its value is a str constant.
-    "n4": ({"tools/case.py": "X = f\"{'cleanlanguage'!s}-{v}.zip\"\n"}, ok(5)),
+    "n4": ({"tools/case.py": "X = f\"{'cleanlanguage'!s}-{v}.zip\"\n"}, ok(6)),
     # c4 and c5: U+0085 and U+2029 end a piece as a carriage return and U+2028 do.
     "c4": ({".github/workflows/case.yml": "# note\x85run: rm -f dist/SHA256SUMS\n"},
            hit(".github/workflows/case.yml:1")),
@@ -362,6 +366,29 @@ ROWS = {
     # unparsable, never a traceback. UnparsableTest pins RecursionError, which depends on the stack size.
     "f7": ({"tools/case.py": "X = " + "+" * 6000 + "1\n"}, refuse("refuse: unparsable: tools/case.py")),
     "f8": ({"tools/case.py": "X = " + "-" * 200000 + "1\n"}, refuse("refuse: unparsable: tools/case.py")),
+    # v1 to v9: the exempt value of tools/build-site.py (T0 holds it alone, so every ok row pins that it is spared).
+    # Only the one constant is spared: the sums name elsewhere in the file (v1) or on the same line (v2) is a hit.
+    # Nothing is spared, and the exemption is stale, when the statement is doubled (v3), its value differs in letter
+    # case (v4) or is bytes (v8), the file is missing (v5), or the assignment is nested (v6), annotated (v7) or has
+    # more targets (v9).
+    "v1": ({"tools/build-site.py": 'VENDOR_MANIFEST_NAME = "SHA256SUMS"\ndef f():\n    return "SHA256SUMS"\n'},
+           hit("tools/build-site.py:3")),
+    "v2": ({"tools/build-site.py": 'VENDOR_MANIFEST_NAME = "SHA256SUMS"; X = "SHA256SUMS"\n'},
+           hit("tools/build-site.py:1")),
+    "v3": ({"tools/build-site.py": 'VENDOR_MANIFEST_NAME = "SHA256SUMS"\nVENDOR_MANIFEST_NAME = "SHA256SUMS"\n'},
+           hit_and_refuse(("tools/build-site.py:1", "tools/build-site.py:2"),
+                          ("refuse: stale-exemption: tools/build-site.py",))),
+    "v4": ({"tools/build-site.py": 'VENDOR_MANIFEST_NAME = "sha256sums"\n'},
+           hit_and_refuse(("tools/build-site.py:1",), ("refuse: stale-exemption: tools/build-site.py",))),
+    "v5": ({"tools/build-site.py": None}, refuse("refuse: stale-exemption: tools/build-site.py")),
+    "v6": ({"tools/build-site.py": 'def f():\n    VENDOR_MANIFEST_NAME = "SHA256SUMS"\n'},
+           hit_and_refuse(("tools/build-site.py:2",), ("refuse: stale-exemption: tools/build-site.py",))),
+    "v7": ({"tools/build-site.py": 'VENDOR_MANIFEST_NAME: str = "SHA256SUMS"\n'},
+           hit_and_refuse(("tools/build-site.py:1",), ("refuse: stale-exemption: tools/build-site.py",))),
+    "v8": ({"tools/build-site.py": 'VENDOR_MANIFEST_NAME = b"SHA256SUMS"\n'},
+           hit_and_refuse(("tools/build-site.py:1",), ("refuse: stale-exemption: tools/build-site.py",))),
+    "v9": ({"tools/build-site.py": 'VENDOR_MANIFEST_NAME = X = "SHA256SUMS"\n'},
+           hit_and_refuse(("tools/build-site.py:1",), ("refuse: stale-exemption: tools/build-site.py",))),
 }
 
 
@@ -530,6 +557,20 @@ class RepositoryLintTest(unittest.TestCase):
             result = run_lint(root)
         self.assertEqual((result.returncode, result.stdout, result.stderr),
                          (1, f"tools/release-dry-run.sh:{number}\n".encode(), b""))
+
+    def test_build_site_sums_name_elsewhere_is_a_hit(self):
+        # The real tools/build-site.py is spared the name of its vendored manifest alone: a sums name added anywhere
+        # else in it is a hit, and the line of the spared value is not.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            copy_scope(root)
+            script = root / "tools/build-site.py"
+            text = script.read_text(encoding="utf-8")
+            self.assertTrue(text.endswith("\n"))
+            script.write_text(text + 'RELEASE_SUMS = "SHA256SUMS"\n', encoding="utf-8")
+            result = run_lint(root)
+        self.assertEqual((result.returncode, result.stdout, result.stderr),
+                         (1, f"tools/build-site.py:{text.count(chr(10)) + 1}\n".encode(), b""))
 
 
 # Part (d): the consumers stay wired to the module.
@@ -776,7 +817,7 @@ class RootTest(unittest.TestCase):
             build_fixture(dirty, {"tools/case.sh": "rm -f dist/cleanlanguage.zip\n"})
             from_dirty = run_lint(clean, lint=dirty / "tools" / LINT_PATH.name, cwd=dirty / "tools")
             from_clean = run_lint(dirty, lint=clean / "tools" / LINT_PATH.name, cwd=clean)
-        self.assertEqual((from_dirty.returncode, from_dirty.stdout, from_dirty.stderr), (0, b"ok: 4 files\n", b""))
+        self.assertEqual((from_dirty.returncode, from_dirty.stdout, from_dirty.stderr), (0, b"ok: 5 files\n", b""))
         self.assertEqual((from_clean.returncode, from_clean.stdout, from_clean.stderr), (1, b"tools/case.sh:1\n", b""))
 
     def test_root_itself(self):
@@ -806,7 +847,7 @@ class RootTest(unittest.TestCase):
             # A trailing slash on a real root is accepted, and a bare . names the working directory.
             self.assertEqual(run_lint(f"{real}/").returncode, 0)
             dot = run_lint(".", cwd=real)
-            self.assertEqual((dot.returncode, dot.stdout, dot.stderr), (0, b"ok: 4 files\n", b""))
+            self.assertEqual((dot.returncode, dot.stdout, dot.stderr), (0, b"ok: 5 files\n", b""))
             # A .. before every named component is accepted, after the empty component of a leading slash or a
             # leading . too.
             sub = Path(temp) / "sub"
@@ -814,7 +855,7 @@ class RootTest(unittest.TestCase):
             for argument in ("../real", "./../real", f"/..{real}"):
                 with self.subTest(argument=argument):
                     result = run_lint(argument, cwd=sub)
-                    self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"ok: 4 files\n", b""))
+                    self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"ok: 5 files\n", b""))
 
     def test_root_must_be_the_top_level(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -902,7 +943,7 @@ class RootTest(unittest.TestCase):
             wrapper.write_bytes(f'#!/bin/sh\nexec {shlex.quote(os.path.realpath(git))} "$@"\n'.encode())
             wrapper.chmod(0o755)
             result = run_lint(root, env={**GIT_ENV, "PATH": str(bin_dir)})
-        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"ok: 4 files\n", b""))
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"ok: 5 files\n", b""))
 
     def test_unset_path_variable_is_refused(self):
         # With PATH unset, os.get_exec_path falls back to a default list; the lint refuses instead of searching it.
@@ -915,7 +956,7 @@ class RootTest(unittest.TestCase):
             self.assert_root(run_lint(".", cwd=repo, env=env), root_line("git-unavailable", "."))
             # The same tree with PATH set is accepted, so the refusal above is the unset variable's alone.
             result = run_lint(repo, env=GIT_ENV)
-            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"ok: 4 files\n", b""))
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"ok: 5 files\n", b""))
 
     def test_folders_are_real_directories_and_every_refusal_is_printed(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -1036,7 +1077,7 @@ class RootTest(unittest.TestCase):
             module = root / "tools" / "release_assets.py"
             module.write_text(module.read_text(encoding="utf-8") + READ_ONCE_MODULE, encoding="utf-8")
             result = run_lint(root)
-        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"ok: 4 files\n", b""))
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"ok: 5 files\n", b""))
         # A module that replaces its own sys.modules entry with an object holding none of the 4 names: the lint reads
         # the module object it made, as the Python consumers do, so it runs to its normal result.
         with tempfile.TemporaryDirectory() as temp:
@@ -1046,7 +1087,7 @@ class RootTest(unittest.TestCase):
             module.write_text(module.read_text(encoding="utf-8") + "sys.modules[__name__] = object()\n",
                               encoding="utf-8")
             result = run_lint(root)
-        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"ok: 4 files\n", b""))
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"ok: 5 files\n", b""))
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "repo"
             build_fixture(root, {})

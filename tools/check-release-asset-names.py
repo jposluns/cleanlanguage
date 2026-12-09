@@ -89,11 +89,12 @@ entry whose type cannot be read, and a scoped file that cannot be read
 does not parse, including one so deeply nested that the parser raises
 MemoryError or RecursionError (unparsable; a real shortage of memory while
 it is parsed is refused the same way); and an exempt file that is missing or
-holds no sums-name match (stale-exemption), unless that file is already
-refused on another ground or lies in a scope folder refused as unreadable, so
-one cause gives one refusal line. The empty-scope refusal of tools/ fires
-only when the tools/ read holds no regular file of its set, so never while
-this lint lies there.
+holds no sums-name match, or the file of an exempt value that is missing or
+whose value is not spared as stated below (stale-exemption), unless that file
+is already refused on another ground or lies in a scope folder refused as
+unreadable, so one cause gives one refusal line. The empty-scope refusal of
+tools/ fires only when the tools/ read holds no regular file of its set, so
+never while this lint lies there.
 
 What it catches. A release asset name (the skill stem running to the zip
 suffix with no whitespace, quote or backtick between, the plugin stem, or the
@@ -112,12 +113,23 @@ reader may break a line there: each piece whose first non-blank character is
 not # is read the same way, under the number of its LF line, so a bare
 carriage return cannot hide a name behind a #-led start. Inside
 tools/copy-baseline.py and tools/check-baseline-pin.py the sums name is exempt
-(their .baseline protocol).
+(their .baseline protocol). In tools/build-site.py one value alone is exempt
+from the sums branch, as the table EXEMPT_VALUES keys it by file and name: the
+str constant assigned by the one module-level statement that assigns to
+VENDOR_MANIFEST_NAME alone (one target, a plain name). That value names the
+manifest of the vendored HTML5 parser under tools/vendor, a file distinct from
+the release sums asset that happens to share its name. It is spared only when
+it equals the sums name exactly, letter case included, and then only that
+constant is spared, so another value on the same line or anywhere else in the
+file is a hit. When no such statement exists, more than one does (an annotated
+or nested assignment, or one with more targets, is not such a statement), or
+it assigns anything else, nothing is spared, a sums-name match there is a hit,
+and the exemption is stale.
 
 What it does not catch (residuals, each stated here):
 1. A sums-name misuse inside the 2 exempt baseline files, which hold the sums
    name on many lines while the lint stays green.
-2. Deliberate evasion: edits to this lint or its exemption table; removing
+2. Deliberate evasion: edits to this lint or its exemption tables; removing
    both the run_all_checks.sh line and the workflow step together
    (tools/test-run-all-checks.py catches a one-sided removal only); a caller
    that passes --root another tree that is a real top level, which the lint
@@ -207,6 +219,11 @@ What it does not catch (residuals, each stated here):
     path of PATH. A decoy git there is run, and git's PATH keeps such an
     entry; a decoy that answers with PATH makes the lint read a tree that is
     not a repository.
+12. A misuse through the exempt value of tools/build-site.py: code that reads
+    VENDOR_MANIFEST_NAME, or any name bound to its value, where the release
+    sums asset is meant is not caught, since a name reached through a variable
+    is outside the claim; only the spelled constant of that one statement is
+    spared, and a spelled sums name anywhere else in that file is a hit.
 Files never read: every file outside the scope above, notably the install
 page site-src/pages/install.html, INSTALL.md (which spells asset names and is
 pinned by no cross-check), README.md, release notes, site/, plugin/,
@@ -494,6 +511,9 @@ def build_branches(release_assets) -> dict[str, re.Pattern]:
 
 # Files that may match the sums branch only (their .baseline protocol).
 EXEMPT = ("tools/copy-baseline.py", "tools/check-baseline-pin.py")
+# Values that may match the sums branch only, each a file and a name: the str constant of the one module-level
+# statement that assigns to that name alone, when it is the sums name exactly (the manifest of the vendored parser).
+EXEMPT_VALUES = (("tools/build-site.py", "VENDOR_MANIFEST_NAME"),)
 
 SCOPES = (
     ("tools/", "tools", (".py", ".sh")),
@@ -549,8 +569,23 @@ def _flat(node: ast.AST) -> str:
     return "".join(parts)
 
 
+def exempt_value(tree: ast.AST, name: str, sums: str) -> ast.AST | None:
+    """The str constant node that the one module-level statement assigning to name alone (one target, a plain name)
+    assigns, when that constant is sums exactly; None when no such statement, or more than one, exists, or when it
+    assigns anything else."""
+    assigned = [statement.value for statement in tree.body
+                if isinstance(statement, ast.Assign) and len(statement.targets) == 1
+                and isinstance(statement.targets[0], ast.Name) and statement.targets[0].id == name]
+    if len(assigned) != 1:
+        return None
+    value = assigned[0]
+    if isinstance(value, ast.Constant) and type(value.value) is str and value.value == sums:
+        return value
+    return None
+
+
 def python_values(tree: ast.AST):
-    """Yield (lineno, value) for each string value the walk reads."""
+    """Yield (lineno, value, node) for each string value the walk reads."""
     docstrings = set()
     for node in ast.walk(tree):
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
@@ -563,11 +598,11 @@ def python_values(tree: ast.AST):
             if id(node) in docstrings:
                 continue
             if isinstance(node.value, str):
-                yield node.lineno, node.value
+                yield node.lineno, node.value, node
             elif isinstance(node.value, bytes):
-                yield node.lineno, node.value.decode("latin-1")
+                yield node.lineno, node.value.decode("latin-1"), node
         elif isinstance(node, JOINED):
-            yield node.lineno, _flat(node)
+            yield node.lineno, _flat(node), node
 
 
 def text_values(text: str):
@@ -593,7 +628,9 @@ def main(argv: list[str] | None = None) -> int:
             emit(line, sys.stderr)
         return 3
     root = Path(root_text)
-    branches = build_branches(load_release_assets(root / "tools"))
+    release_assets = load_release_assets(root / "tools")
+    branches = build_branches(release_assets)
+    valued = dict(EXEMPT_VALUES)
     hits: set[tuple[str, int]] = set()
     refusals: set[str] = set()
     read = 0
@@ -644,20 +681,24 @@ def main(argv: list[str] | None = None) -> int:
             except UnicodeDecodeError:
                 refusals.add(f"refuse: not-utf8: {shown(rel)}")
                 continue
+            spared = None
             if rel.endswith(".py"):
                 try:
                     # The bytes, so a coding declaration is honoured as the interpreter honours it.
-                    values = list(python_values(ast.parse(raw, filename=rel)))
+                    tree = ast.parse(raw, filename=rel)
+                    values = list(python_values(tree))
                 except (SyntaxError, ValueError, LookupError, UnicodeError, MemoryError, RecursionError):
                     # A source nested past the parser's stack gives MemoryError or RecursionError, not SyntaxError.
                     refusals.add(f"refuse: unparsable: {shown(rel)}")
                     continue
+                if rel in valued:
+                    spared = exempt_value(tree, valued[rel], release_assets.SUMS_NAME)
             else:
-                values = text_values(text)
+                values = ((number, value, None) for number, value in text_values(text))
             read += 1
-            for number, value in values:
+            for number, value, node in values:
                 found = branches_in(branches, value)
-                if rel in EXEMPT:
+                if rel in EXEMPT or (spared is not None and node is spared):
                     if "sums" in found:
                         sums_seen.add(rel)
                     found = found - {"sums"}
@@ -665,8 +706,8 @@ def main(argv: list[str] | None = None) -> int:
                     hits.add((shown(rel), number))
     # An exempt file refused on another ground, or lying in a scope folder refused as unreadable, was never read, so
     # its stale-exemption would be a second line for one cause. An exempt name holds no character shown escapes, so
-    # its refusal lines spell it as it is.
-    for rel in EXEMPT:
+    # its refusal lines spell it as it is. The file of an exempt value is stale when its value was not spared.
+    for rel in (*EXEMPT, *valued):
         unlisted = f"refuse: unreadable: {rel.rsplit('/', 1)[0]}/"
         if (rel not in sums_seen and unlisted not in refusals
                 and not any(line.endswith(f": {rel}") for line in refusals)):
