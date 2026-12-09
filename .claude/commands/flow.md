@@ -399,8 +399,8 @@ exhaustion (each item shown terminally blocked) close on green via /handoff, nev
   operator message opens a TRANSIENT operator boundary; it never changes the session's mode, and
   the guard does not read it.
 - DECISIONS: blocking + attended-autonomous -> surface immediately, up to 4 per round, in the four-role shape.
-  The repo `.claude/rules/maintainer-questions.md` sets that shape in its "Superseded in part" note:
-  the 4 roles replace its Option A to D lettering. See that note for the roles, their order, and
+  The repo `.claude/rules/maintainer-questions.md` sets that shape in its Format section:
+  the 4 roles replace its Option A to D lettering. See that section for the roles, their order, and
   which role carries the recommendation; this file does not restate them.
   Blocking + unattended -> the unattended vote rule in the machine-local
   `/opt/cleanlanguage/.claude/CLAUDE.md` "Put decisions to the maintainer in the four-role shape"

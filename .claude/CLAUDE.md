@@ -40,14 +40,7 @@ https://aiqt.ai.
 
 The authoritative full statement is the vendored apex rule
 [`rules/aiqt/00-project-integrity.md`](rules/aiqt/00-project-integrity.md). This
-repository adopts the AIQT Guardrails rule corpus (see Adopted governance below);
-provenance and the adopted version are in [`.aiqt/pin.toml`](../.aiqt/pin.toml).
-
-## Writing standard
-
-All repository and website prose follows the Clean Language standard defined in
-this repository's own skill. See
-[`rules/clean-language-authoring.md`](rules/clean-language-authoring.md).
+repository adopts the AIQT Guardrails rule corpus (see Adopted governance below).
 
 ## Adopted governance
 
@@ -69,10 +62,8 @@ originals; the 3 concrete clauses they drop are restored in
 
 The adopter-owned rule
 [`rules/external/no-worker-identifiers.md`](rules/external/no-worker-identifiers.md) bars
-any worker email address, account identifier, seat label, or other third-party identifier
-from every public or potentially public surface; `tools/test-no-worker-identifiers.py`
-enforces its email class on every tracked file and on the whole name of every tracked path,
-its folder names included.
+worker and other third-party identifiers from every public or potentially public surface;
+`tools/test-no-worker-identifiers.py` enforces only its email class.
 
 The AIQT Guardrails **hooks** (mechanical, action-time enforcement, for example
 blocking a `reset --hard` on a dirty tree or an AI commit-author trailer) are enabled
@@ -88,6 +79,4 @@ escape that releases it, is described in [`../.aiqt/config.md`](../.aiqt/config.
 ## Asking the maintainer questions
 
 When a decision needs the maintainer, follow
-[`rules/maintainer-questions.md`](rules/maintainer-questions.md): up to 4 questions
-per round, in priority order, using the AskUserQuestion dialog in the four-role shape
-described in the "Superseded in part" note at the top of that file.
+[`rules/maintainer-questions.md`](rules/maintainer-questions.md).
