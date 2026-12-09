@@ -61,18 +61,21 @@ EPERM, EACCES, EOPNOTSUPP or ENOSYS from the call that makes it, the smoke
 case or subtest skips with a message that names the kind of node, its path
 and the error; the seam still tests the gate's refusal of that kind. Any
 other error from that call, such as a path that already exists, is raised,
-so the case errors. A Unix socket is bound through its final name from
-inside its parent folder (bind_socket_at), so the depth of TMPDIR does not
-matter; an OSError of that helper's folder work or of a close arrives as
+so the case errors. A Unix socket file is made by make_socket_file, which
+binds the final name from inside the socket's parent folder in a
+short-lived child process, so the depth of TMPDIR does not matter and the
+test process never changes its own working folder; there is no restore
+step whose failure could strand the run or end the process, and the
+child's folder change and descriptors end with the child. A fault of the
+child's folder work, of its spawn or of its report arrives as
 RuntimeError, which make_node does not catch, so only creating the socket
-and bind itself can skip a socket case. Where the helper can return to
-the working folder neither by descriptor nor by the saved path, it ends
-the process with os._exit(71), so no later case runs from a wrong folder.
+and bind in the child can skip a socket case.
 test_bind_socket_holds_at_any_depth tests the bind helper directly: it
 makes its folders and symlinks itself, runs no gate, skips only where
-creating or binding a Unix socket is refused with a refusal errno, and
-errors loudly where the OS refuses one of its own folders or symlinks, so
-it is not one of the smoke cases above.
+creating or binding a Unix socket is refused with a refusal errno, fails
+where the helper changes this process's working folder, and errors loudly
+where the OS refuses one of its own folders or symlinks, so it is not one
+of the smoke cases above.
 test_make_node_skips_only_on_refusal tests this policy. It names the 4
 refusal errors itself, not through REFUSAL_ERRNOS, and requires a skip on
 each of them, for a test node at cleanlanguage/node and for a FIFO at
@@ -249,105 +252,96 @@ def single_edits(data: bytes, every_kind_at=None):
             yield "delete", offset, data[:offset] + data[offset + 1:]
 
 
-def bind_socket_at(path: Path) -> socket.socket:
-    """Bind a Unix socket at ``path`` through its final name only, from
-    inside its parent folder, so the address fits a socket address at any
-    folder depth the file system itself accepts. Return the bound socket,
-    which the caller closes; the socket file stays at ``path``.
+# The child program behind make_socket_file. It opens the parent folder of the socket with
+# O_NOFOLLOW, enters it with fchdir, and binds the final name, so only the child's own working
+# folder ever changes and the address it binds is the final name alone. It prints exactly 1 JSON
+# report line: the step that failed (folder, create or bind) with the message and the errno, null
+# where the error carries none, or done; its descriptors and its folder change end with the child.
+BIND_CHILD = (
+    "import json, os, socket, sys\n"
+    "def report(step, error=None):\n"
+    "    payload = {'step': step}\n"
+    "    if error is not None:\n"
+    "        payload['errno'] = error.errno\n"
+    "        payload['message'] = error.strerror or str(error)\n"
+    "    print(json.dumps(payload))\n"
+    "    sys.exit(0 if error is None else 1)\n"
+    "try:\n"
+    "    os.fchdir(os.open(sys.argv[1], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC))\n"
+    "except OSError as error:\n"
+    "    report('folder', error)\n"
+    "try:\n"
+    "    listener = socket.socket(socket.AF_UNIX)\n"
+    "except OSError as error:\n"
+    "    report('create', error)\n"
+    "try:\n"
+    "    listener.bind(os.fsencode(sys.argv[2]))\n"
+    "except OSError as error:\n"
+    "    report('bind', error)\n"
+    "report('done')\n")
 
-    Only creating the socket and bind may raise OSError, so the caller's
-    skip policy reads exactly the OS's answer to the socket: every OSError
-    of the folder work (saving the working folder, opening or entering the
-    parent, returning to the working folder) and of a close is raised as
-    RuntimeError, with the error it was handling, if any, chained as its
-    context, except the twice failed return below, which ends the process.
-    Each cleanup step sits in its own enclosing finally, and the socket is
-    closed through an except BaseException, so every step is attempted
-    whatever the steps before it did, for any exception. Both folder
-    descriptors are opened with O_CLOEXEC, and the socket is created
-    before either, so a refused creation opens nothing.
 
-    The working folder changes for the bind alone, so nothing may rely on
-    it meanwhile. Where the return by descriptor fails, the helper returns
-    by the path it saved before the change and raises the RuntimeError;
-    where that return fails too, a raised error would count as 1 test's
-    error and let the next test run from the wrong folder, so the helper
-    writes both errors to the standard error stream and ends the process
-    with os._exit(71). O_NOFOLLOW refuses a symlink at the parent itself,
-    not one higher up. bind can be refused by the parent's own mode, such
-    as EACCES in a folder without write permission, which then reads as a
-    refusal; the fixtures are fresh 0700 and 0755 folders the tests
-    themselves make. ``path.name`` is not checked: an empty or NUL-led
-    name would bind in the Linux abstract namespace, with no file at
-    ``path``; the names in use are fixed literals. The returned socket's
-    own address is the final name alone."""
-    listener = socket.socket(socket.AF_UNIX)
+def make_socket_file(path: Path) -> None:
+    """Make a Unix socket file at ``path`` by binding its final name from inside its parent
+    folder in a short-lived child process, so the address fits a socket address at any folder
+    depth the file system itself accepts and the test process never changes its own working
+    folder. There is no working folder to restore and no descriptor to close here: the child's
+    folder change and descriptors end with it, and the socket file stays at ``path`` for the
+    caller's teardown to remove.
+
+    Only the child's creating of the socket and its bind may raise OSError here, rebuilt from
+    the child's report with the errno it carried, so the caller's skip policy reads exactly the
+    OS's answer to the socket. Every other fault is raised as RuntimeError, which no refusal
+    policy catches: the child's folder work (opening or entering the parent), a spawn that
+    fails or runs out of time, a child that ended on a signal or without a readable report, and
+    a reported success that left no socket at ``path``, which this function requires with
+    os.lstat before it returns. The child opens the parent with O_NOFOLLOW, so a symlink at the
+    parent itself is refused there, not one higher up. bind can be refused by the parent's own
+    mode, such as EACCES in a folder without write permission, which then reads as a refusal;
+    the fixtures are fresh 0700 and 0755 folders the tests themselves make. ``path.name`` is
+    not checked: an empty or NUL-led name would bind in the Linux abstract namespace, with no
+    file at ``path``; the names in use are fixed literals."""
+    command = [sys.executable, "-I", "-c", BIND_CHILD, str(path.parent), path.name]
     try:
-        try:
-            saved_path = os.getcwd()
-            saved = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
-        except OSError as error:
-            raise RuntimeError(f"cannot save the working folder: {error}") from error
-        try:
-            try:
-                parent = os.open(path.parent,
-                                 os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
-            except OSError as error:
-                raise RuntimeError(f"cannot open {path.parent}: {error}") from error
-            try:
-                try:
-                    os.fchdir(parent)
-                except OSError as error:
-                    raise RuntimeError(f"cannot enter {path.parent}: {error}") from error
-                try:
-                    listener.bind(os.fsencode(path.name))
-                finally:
-                    try:
-                        os.fchdir(saved)
-                    except OSError as error:
-                        try:
-                            os.chdir(saved_path)
-                        except OSError as second:
-                            note = ("bind_socket_at cannot return to the working folder by "
-                                    f"descriptor ({error}) or by path ({second}); the next "
-                                    f"test would run from {path.parent}, so the process ends "
-                                    "with exit code 71\n")
-                            try:
-                                os.write(2, note.encode("utf-8", "backslashreplace"))
-                            finally:
-                                os._exit(71)
-                        raise RuntimeError(f"cannot return to the working folder: {error}") from error
-            finally:
-                try:
-                    os.close(parent)
-                except OSError as error:
-                    raise RuntimeError(f"cannot close the descriptor of {path.parent}: {error}") from error
-        finally:
-            try:
-                os.close(saved)
-            except OSError as error:
-                raise RuntimeError(f"cannot close the descriptor of the working folder: {error}") from error
-    except BaseException:
-        try:
-            listener.close()
-        except OSError as error:
-            raise RuntimeError(f"cannot close the socket: {error}") from error
-        raise
-    return listener
+        child = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True,
+                               text=True, timeout=30)
+    except OSError as error:
+        raise RuntimeError(f"cannot spawn the bind child for {path}: {error}") from error
+    except subprocess.SubprocessError as error:
+        raise RuntimeError(f"the bind child for {path} did not finish: {error}") from error
+    lines = child.stdout.splitlines()
+    try:
+        report = json.loads(lines[-1])
+        step = report["step"]
+        number = report.get("errno")
+        message = report.get("message", "")
+    except (IndexError, KeyError, TypeError, ValueError) as error:
+        raise RuntimeError(f"the bind child for {path} ended with status {child.returncode} and "
+                           f"no readable report; stdout {child.stdout!r}, "
+                           f"stderr {child.stderr!r}") from error
+    if step in ("create", "bind") and child.returncode == 1:
+        if isinstance(number, int):
+            raise OSError(number, message, str(path))
+        raise OSError(f"the bind child could not {step} a Unix socket at {path}: {message}")
+    if step != "done" or child.returncode != 0:
+        raise RuntimeError(f"the bind child for {path} reported {report} with exit status "
+                           f"{child.returncode}; stderr {child.stderr!r}")
+    try:
+        found = stat.S_ISSOCK(os.lstat(path).st_mode)
+    except OSError as error:
+        raise RuntimeError(f"the bind child reported success, but {path} cannot be "
+                           f"examined: {error}") from error
+    if not found:
+        raise RuntimeError(f"the bind child reported success, but no socket is at {path}")
 
 
 def bind_socket(path: Path) -> None:
-    """Bind a Unix socket at ``path`` through its final name only, from
-    inside its parent folder, and close it, which leaves the socket file
-    in place at any folder depth the file system accepts. A failed close
-    is raised as RuntimeError, so only creating the socket and bind may
-    raise OSError and make_node's skip policy reads exactly the OS's
-    answer to the socket."""
-    listener = bind_socket_at(path)
-    try:
-        listener.close()
-    except OSError as error:
-        raise RuntimeError(f"cannot close the socket bound at {path}: {error}") from error
+    """Make the Unix socket file at ``path`` through make_socket_file, so
+    the depth of TMPDIR does not matter, this process never changes its
+    working folder, and only creating the socket and bind in the child may
+    raise OSError, which makes make_node's skip policy read exactly the
+    OS's answer to the socket."""
+    make_socket_file(path)
 
 
 class FifoWitness:
@@ -584,7 +578,8 @@ class AgentPluginManifestTest(unittest.TestCase):
         error.
         Any other error, such as a path that already exists, is raised, so
         the case errors; the bind helper raises RuntimeError for a fault of
-        its folder work or of a close, which this handler does not catch."""
+        its child's folder work, spawn or report, which this handler does
+        not catch."""
         try:
             create(*args)
         except OSError as error:
@@ -981,22 +976,26 @@ class AgentPluginManifestTest(unittest.TestCase):
                 self.expect_exit(1, f"cleanlanguage/{name} is not a regular file")
 
     def test_bind_socket_holds_at_any_depth(self):
-        # bind_socket_at binds through the final name from inside the parent
-        # folder, so a socket path longer than a socket address holds still
-        # binds: the deep subtest, bound through make_node as the smoke case
-        # binds, errors against an absolute bind with the errno free OSError
-        # on every runner that can create a socket, whatever the host's
-        # TMPDIR. The case tests the bind helper directly, makes its folders
-        # and symlinks itself and runs no gate, so it is not a smoke case. An
-        # OSError of the helper's folder work must arrive as RuntimeError,
-        # never as the OSError itself, since EACCES, a refusal errno, would
-        # otherwise make make_node skip the case: the symlink and missing
-        # parent subtests pin that for the parent open, on every runner,
-        # before any bind; the other folder-work wrappers have no subtest
-        # that goes red when one is removed. The symlink subtest also fails
-        # without O_NOFOLLOW: where bind is permitted, at its assertRaises,
-        # since the bind then lands inside the real folder, and where bind
-        # is refused, through the raw OSError of the bind, which errors it.
+        # make_socket_file binds through the final name from inside the
+        # parent folder of the socket, in a short-lived child process, so a
+        # socket path longer than a socket address holds still binds and the
+        # test process never changes its own working folder: the deep
+        # subtest, bound through make_node as the smoke case binds, errors
+        # against an absolute in-process bind with the errno free OSError on
+        # every runner that can create a socket, whatever the host's TMPDIR,
+        # and its patch of os.chdir and os.fchdir fails any helper that
+        # changes this process's folder, on every runner, with the identity
+        # check as the second witness where the bind runs. The case tests
+        # the bind helper directly, makes its folders and symlinks itself
+        # and runs no gate, so it is not a smoke case. An OSError of the
+        # child's folder work must arrive as RuntimeError, never as the
+        # OSError itself, since EACCES, a refusal errno, would otherwise
+        # make make_node skip the case: the symlink and missing parent
+        # subtests pin that, on every runner. The symlink subtest also fails
+        # without O_NOFOLLOW in the child: where bind is permitted, at its
+        # assertRaises, since the bind then lands inside the real folder,
+        # and where bind is refused, through the raw OSError of the bind,
+        # which errors it.
         try:
             probe = socket.socket(socket.AF_UNIX)
         except OSError as error:
@@ -1012,11 +1011,11 @@ class AgentPluginManifestTest(unittest.TestCase):
             link = base / "link"
             link.symlink_to(real)
             with self.assertRaises(RuntimeError):
-                bind_socket_at(link / "socket")
+                make_socket_file(link / "socket")
             self.assertEqual(os.listdir(real), [])
         with self.subTest(parent="missing"):
             with self.assertRaises(RuntimeError):
-                bind_socket_at(base / "missing" / "socket")
+                make_socket_file(base / "missing" / "socket")
         with self.subTest(depth="at least 200 bytes"):
             deep = base / ("d" * 60) / ("e" * 60) / ("f" * 60)
             deep.mkdir(parents=True)
@@ -1024,11 +1023,21 @@ class AgentPluginManifestTest(unittest.TestCase):
             self.assertGreaterEqual(len(os.fsencode(target)), 200)
             info = os.stat(".")
             before = (info.st_dev, info.st_ino)
+            changes = []
+
+            def forbid(*args, **kwargs):
+                changes.append(args)
+                raise AssertionError("the test process changed its working folder")
+
+            saved_chdir, saved_fchdir = os.chdir, os.fchdir
+            os.chdir, os.fchdir = forbid, forbid
             try:
                 self.make_node("a Unix socket", target, bind_socket, target)
             finally:
+                os.chdir, os.fchdir = saved_chdir, saved_fchdir
                 info = os.stat(".")
                 self.assertEqual((info.st_dev, info.st_ino), before)
+            self.assertEqual(changes, [])
             self.assertTrue(stat.S_ISSOCK(REAL_LSTAT(target).st_mode),
                             f"no socket at {target}")
 
