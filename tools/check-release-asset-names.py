@@ -182,7 +182,9 @@ What it does not catch (residuals, each stated here):
    case); latin-1 as the bytes codec; lineno rather than end_lineno for a
    multi-line constant; the order of the 4 sanitizing steps as such; the
    module and class docstring skips (only function docstrings are pinned);
-   the str-only restriction of the docstring skip; the quote and backtick
+   the str-only restriction of the docstring skip; the str type check of
+   the exempt value (no source the parser reads gives a constant that
+   equals the sums name and is not a str); the quote and backtick
    exclusions of the zip branch's class (only the whitespace exclusion is
    pinned); one U+0000 per expression field as the join marker; U+0000 as
    the sanitizer's replacement (the empty string only over-matches); the

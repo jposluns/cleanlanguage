@@ -1,6 +1,6 @@
 Define release asset names in one place and lint for copies (#332)
 
-tools/release_assets.py is now the one definition of the release asset
+tools/release_assets.py is now the 1 definition of the release asset
 names (TODO 398). It holds the stems, suffixes, sums name and strict
 version pattern, builders that raise ValueError on any other version,
 and a command line that prints the 7 published names, 1 name, or the
@@ -26,21 +26,21 @@ backtick between, the plugin stem, or the sums name, in any letter
 case. It reads Python string values through the syntax tree, skipping
 docstrings, and each shell or workflow line not led by #, both as
 written and with quotes, backtick pairs and ${ }, $( ) and ${{ }} spans
-masked. The 2 baseline tools may hold the sums name, and so may one
+masked. The 2 baseline tools may hold the sums name, and so may 1
 value in tools/build-site.py, as stated below. A hit, a symlinked,
 unreadable, non-UTF-8 or unparsable file, an empty or unreadable scope
 folder, or a stale exemption gives exit 1.
 
-In tools/build-site.py the lint spares one value. Its table
+In tools/build-site.py the lint spares 1 value. Its table
 EXEMPT_VALUES pairs that file with the name VENDOR_MANIFEST_NAME and
-is read as a mapping from file to name, so a file has at most one
-exempt name. The value spared is the str constant of the one
-module-level plain assignment to VENDOR_MANIFEST_NAME, with one target,
+is read as a mapping from file to name, so a file has at most 1
+exempt name. The value spared is the str constant of the 1
+module-level plain assignment to VENDOR_MANIFEST_NAME, with 1 target,
 a plain name. That constant names the manifest of the vendored HTML5
 parser under tools/vendor, not the release sums asset. It is spared
 only when it equals the sums name exactly, letter case included, and a
 sums name in any other value the lint reads in that file, on the same
-line included, is a hit. When no such assignment exists, more than one
+line included, is a hit. When no such assignment exists, more than 1
 does, or it assigns anything else, nothing is spared and the exemption
 is stale. Only plain assignments count: an annotated or nested
 assignment, or one with more targets, is no such assignment, and
@@ -64,18 +64,30 @@ refused too.
 tools/run_all_checks.sh and the Release dry run workflow run the lint
 with --root . from the repository root, beside its tests in
 tools/test-release-asset-names.py. Cases v1 to v13 there pin each
-branch of the VENDOR_MANIFEST_NAME exemption. Case v2 checks 2 trees,
-since the lint prints a line once however many matches it holds, so it
-fails both when the exemption is removed and when it is widened to the
-line or the file. A repository case adds a sums name to the real
-tools/build-site.py and expects a hit.
+check of the VENDOR_MANIFEST_NAME exemption except 2. The check that
+the assignment's 1 target is a plain name is pinned only by 4
+repository cases, which end in a traceback when it is removed. The
+check that the spared constant is of type str is pinned by no case,
+since no source the parser reads gives a constant that equals the sums
+name and is not a str; the lint's docstring lists it among the pieces
+with no self-test. Case v2 checks 2 trees, since the lint prints a
+line once however many matches it holds, so it fails both when the
+exemption is removed and when it is widened to the line or the file.
+A repository case adds a sums name to the real tools/build-site.py
+and expects a hit.
 
-tools/test-build-site.py now copies tools/release_assets.py beside the
-generator in vendor_copy() and in the copies of 3 other checks, since
-the generator loads the module from its own folder and a copy without
-it stops with exit 3 before the change a case makes. Its 2 new checks
-pin the loose-version render of release_tokens() and
-verify_download_block() and the full match of load_release().
+tools/test-build-site.py now copies tools/release_assets.py into each
+folder where it puts a copy of the generator: in vendor_copy(); in
+make_root(), whose INPUTS list now holds it, so it lies in every root
+that make_root() makes, the roots where 4 checks put a generator copy
+(check_generator_header, check_generator_about,
+check_unreadable_reader and check_licence_page_and_signature)
+included; and in the copies of 3 other checks (check_helper_reader,
+check_verify_page_pin and check_committed_render). The generator loads
+the module from its own folder, and a copy without it stops with
+exit 3 before the change a case makes. Its 2 new checks pin the
+loose-version render of release_tokens() and verify_download_block()
+and the full match of load_release().
 
 The lint is a best-effort guard. It reads no file outside its scope and
 no comment, docstring or #-led line, and a name split by a quote,

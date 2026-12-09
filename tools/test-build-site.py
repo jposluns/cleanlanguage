@@ -5079,9 +5079,10 @@ def vendor_copy(scratch: Path) -> Path:
     ``scratch`` as the root it builds or checks (vendor_copy(guard_root(...)) and --root ``scratch``), since the
     generator then takes the vendored parser from that root, as check_vendor and the stand-in cases of
     check_parser_child do. Or it imports the copy, in this process (load_module) or in a child program
-    (vendor_script), and calls its functions, passing the copied tools/vendor where a function takes a vendor folder,
-    as the other cases of check_parser_child and check_draft_parser_rows do. A vendor folder already there, as
-    guard_root makes it, is kept."""
+    (vendor_script), and calls its functions, as the other cases of check_parser_child and the last 2 cases of
+    check_draft_parser_rows do. Where such a function takes a vendor folder, each passes the copied tools/vendor,
+    except the case of check_draft_parser_rows that passes None for no vendor folder. A vendor folder already there,
+    as guard_root makes it, is kept."""
     tools = scratch / "tools"
     tools.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(GENERATOR, tools / "build-site.py")
