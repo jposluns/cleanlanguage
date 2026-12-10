@@ -997,6 +997,72 @@ def exclude_draft_home(root: Path) -> None:
     path.write_text(json.dumps(data), encoding="utf-8")
 
 
+# The 2 build modes a case's copy is put in, whatever base and preview the committed site.json sets, as
+# tools/test-build-site.py puts them: "production", the / build into site/ with no preview member and no draft-home
+# sitemap exclusion; and "preview", the /draft/ build into site/draft/ with "preview": true and that exclusion.
+MODES = ("production", "preview")
+
+
+def set_mode(root: Path, mode: str) -> None:
+    """Write the copy's site-src/site.json base and preview members and its tools/sitemap-config.json draft-home
+    exclusion for ``mode``, by a text edit that keeps every other byte of site.json, so the fixtures that edit its
+    text (the staged-draft cases' '"base": "/",' edit among them) still find it."""
+    if mode not in MODES:
+        raise ValueError(f"unknown build mode {mode!r}")
+    path = root / "site-src/site.json"
+    text = path.read_text(encoding="utf-8")
+    text = re.sub(r'\n  "(?:preview|provisional)": [^\n]*,(?=\n)', "", text)
+    base = "/" if mode == "production" else "/draft/"
+    text, count = re.subn(r'\n  "base": "[^"\n]*",\n', f'\n  "base": "{base}",\n', text, count=1)
+    if count != 1:
+        raise AssertionError("site-src/site.json holds no top-level base line")
+    if mode == "preview":
+        text = text.replace(f'\n  "base": "{base}",\n', f'\n  "base": "{base}",\n  "preview": true,\n', 1)
+    path.write_text(text, encoding="utf-8")
+    sitemap = root / "tools/sitemap-config.json"
+    data = json.loads(sitemap.read_text(encoding="utf-8"))
+    data["exclude"] = [entry for entry in data["exclude"] if entry != "draft/index.html"] + (
+        ["draft/index.html"] if mode == "preview" else [])
+    sitemap.write_text(json.dumps(data), encoding="utf-8")
+
+
+def copy_inputs(source_root: Path, root: Path, skip_draft: bool = False) -> None:
+    """Copy WriterTest.INPUTS from ``source_root`` to ``root``; with ``skip_draft``, without site/draft/."""
+    for relative in WriterTest.INPUTS:
+        source, target = source_root / relative, root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if source.is_dir():
+            ignore = (lambda folder, names: ["draft"] if skip_draft and Path(folder) == source and "draft" in names
+                      else [])
+            shutil.copytree(source, target, ignore=ignore if relative == "site" else None)
+        else:
+            shutil.copyfile(source, target)
+
+
+_PRODUCTION: list = []
+
+
+def production_tree() -> Path:
+    """A copy of this tree's generator inputs in production mode (set_mode), with no site/draft/, whose site/ is
+    tools/build-site.py's build of these sources at base /, made once: the writer cases copy it, never the committed
+    site/ alone, which on the draft branch holds the earlier live build rather than a build of these sources."""
+    if not _PRODUCTION:
+        scratch = tempfile.TemporaryDirectory()
+        root = Path(scratch.name) / "repo"
+        copy_inputs(WriterTest.REPO, root, skip_draft=True)
+        set_mode(root, "production")
+        spec = importlib.util.spec_from_file_location("build_site_for_production_tree", gate.GENERATOR)
+        generator = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(generator)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = generator.main(["--root", str(root)])
+        if code != 0:
+            raise AssertionError(f"the production build of this tree exits {code}:\n{out.getvalue()}")
+        _PRODUCTION.extend([scratch, root])
+    return _PRODUCTION[1]
+
+
 HOSTED_ENTRY = re.compile(r"cleanlanguage-plugin.*|SHA256SUMS")
 HOSTED_RULE = re.compile(r"/downloads/(cleanlanguage-plugin-[^/\s]*\.zip|SHA256SUMS)")
 HOSTED_STATIC_LINE = re.compile(r',\n    "downloads/(cleanlanguage-plugin-[^"]*\.zip|SHA256SUMS)"')
@@ -1068,15 +1134,11 @@ class WriterTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self._saved = (writer.REPO_ROOT, writer.SITE)
         root = Path(self._tmp.name)
-        for relative in self.INPUTS:
-            source, target = self.REPO / relative, root / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            if source.is_dir():
-                shutil.copytree(source, target)
-            else:
-                shutil.copyfile(source, target)
-        # The committed site/ is copied whole, so the writer can tell which pages a release changes, and then put
-        # into the unhosted state, so no case inherits a plugin zip the committed tree hosts.
+        copy_inputs(production_tree(), root)
+        # The production build's site/ is copied whole, so the writer can tell which pages a release changes, and then
+        # put into the unhosted state, so no case inherits a plugin zip the committed tree hosts. The copy is in
+        # production mode (production_tree), whatever mode the committed site.json is in, so the live-page cases test
+        # a production configuration; a staged-draft case stages its draft itself.
         unhost(root)
         skill = root / "cleanlanguage/skills/cleanlanguage/SKILL.md"
         text = skill.read_text(encoding="utf-8")
@@ -2728,14 +2790,9 @@ class WholePageTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         root = Path(self._tmp.name)
-        for relative in WriterTest.INPUTS:
-            source, target = WriterTest.REPO / relative, root / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            if source.is_dir():
-                shutil.copytree(source, target)
-            else:
-                shutil.copyfile(source, target)
-        # The unhosted state, whatever state the committed tree is in (unhost).
+        copy_inputs(production_tree(), root)
+        # The unhosted state, whatever state the committed tree is in (unhost), of the production build, whatever mode
+        # the committed site.json is in (production_tree); a staged-draft case stages its draft itself.
         unhost(root)
         self.root = root
         self.page = root / "site/verify/index.html"
@@ -2777,8 +2834,21 @@ class WholePageTest(unittest.TestCase):
         return self.page.read_text(encoding="utf-8")
 
     def test_the_committed_verify_page_is_the_render(self):
-        self.assertEqual((WriterTest.REPO / "site/verify/index.html").read_bytes(),
-                         self.generator.verify_page(WriterTest.REPO))
+        # The committed build is in the committed site.json's mode. In production mode (main) the committed live
+        # verify page is the base / render. In preview mode (the draft branch) site/verify/ is the earlier live build,
+        # which only promotion replaces (test_a_staged_draft_names_promotion_as_the_remedy), so the committed draft
+        # verify page must be the generator's build of the committed sources at their base, /draft/.
+        committed = json.loads((WriterTest.REPO / "site-src/site.json").read_text(encoding="utf-8"))
+        if committed.get("preview") is not True:
+            self.assertEqual((WriterTest.REPO / "site/verify/index.html").read_bytes(),
+                             self.generator.verify_page(WriterTest.REPO))
+            return
+        self.assertEqual(committed.get("base"), "/draft/")
+        with tempfile.TemporaryDirectory() as out:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(self.generator.main(["--root", str(WriterTest.REPO), "--out", out]), 0)
+            self.assertEqual((WriterTest.REPO / "site/draft/verify/index.html").read_bytes(),
+                             (Path(out) / "verify/index.html").read_bytes())
 
     def test_every_listed_page_form_fails(self):
         version = json.loads((self.root / "site-src/release.json").read_text(encoding="utf-8"))["version"]
@@ -4269,8 +4339,9 @@ class WriterGuardTest(unittest.TestCase):
         # colon, so the writer's stamp finds no date to set for it: the run is refused rather than leaving the page
         # unstamped.
         def prepare() -> str:
-            self.replace_once("site-src/site.json", '"source": "install.html", "scripts": ["copy.js"], "modified": "',
-                              '"source": "install.html", "scripts": ["copy.js"], "modified":"')
+            self.replace_once("site-src/site.json",
+                              '"source": "install.html", "parent": "home", "scripts": ["copy.js"], "modified": "',
+                              '"source": "install.html", "parent": "home", "scripts": ["copy.js"], "modified":"')
             return "expected 1 modified date for page 'install' in site-src/site.json, found 0"
 
         self.assert_refused_unchanged([("install modified date without a space", prepare)])
