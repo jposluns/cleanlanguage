@@ -393,10 +393,22 @@ alone and expects the gate's refusal of it as not a button, so that the suite
 fails if the gate accepts that link. 1 more check asserts that the gate's
 docstring names exactly the scripts in ``ALLOWED_SCRIPTS``, and 1 that this
 file's own source carries no ``?v=`` token starting with a digit apart from
-those KEPT_TOKENS names, since a case writes the current baseline version as
-BASELINE, read from ``.baseline/pin.toml``, and 1 is
+those KEPT_TOKENS names, since a case writes the baseline version of the pages
+it tests as PAGE_BASELINE, and 1 is
 version_binding_problems(), whose docstring states what it reports and what it
-passes. A further check, hidden_link_problems(), runs the gate's parse() in
+passes. BASELINE, read from ``.baseline/pin.toml``, is the pinned version.
+The gate reads the build under site/ outside site/draft/, so the cases test
+those pages, in their copy, at the baseline they carry (page_baseline()): with
+base / and no preview in site-src/site.json, as on main, that build is the
+build of the committed sources, PAGE_BASELINE is BASELINE, and this test exits
+1 before any case runs unless the live stylesheet and every token on the 6
+pages carry it; while site-src/site.json sets base /draft/ or ``"preview":
+true``, as on the draft branch, that build is the earlier live build, which
+only promotion replaces, PAGE_BASELINE is the version that its
+site/assets/baseline/baseline.css names, every token on the 6 pages must carry
+it, and the preview build's site/draft/assets/baseline/baseline.css must name
+BASELINE. So no case writes the pinned version into a page built at another
+baseline. A further check, hidden_link_problems(), runs the gate's parse() in
 this process on the 8 fragments of HIDDEN_LINKS and fails if parse() reads no
 link of a fragment as hidden, if a link it reads as hidden has visible text on
 a fragment that parse() does not hide as a whole, if a fragment that parse()
@@ -578,6 +590,7 @@ import difflib
 import hashlib
 import importlib.util
 import io
+import json
 import os
 import py_compile
 import re
@@ -630,8 +643,9 @@ def pinned_baseline() -> str:
     return reader.load_pin(REPO_ROOT)[0]
 
 
-# The version that the pages' ?v= tokens carry. A case that writes the current version writes this one, so a move of
-# the baseline needs no edit here; a pin that cannot be read fails this test with exit 1, rather than with a traceback.
+# The pinned baseline version. On main the pages' ?v= tokens carry it, and PAGE_BASELINE below, which every case
+# writes, is this one, so a move of the baseline needs no edit here; a pin that cannot be read fails this test with
+# exit 1, rather than with a traceback.
 try:
     BASELINE = pinned_baseline()
 except (Exception, SystemExit) as error:
@@ -661,6 +675,60 @@ REDIRECTS = "site/_redirects"
 FILES = [PAGE, CLAUDE, CHATGPT, GEMINI, COPILOT, OTHER, HEADERS, REDIRECTS, "tools/check-headers.py",
          "tools/check-inline-code.py", "tools/check-baseline-pin.py", ".baseline/pin.toml",
          "site/assets/baseline/fonts.css", "site/assets/baseline/palettes.css", "site/assets/baseline/baseline.css"]
+# The first line of a baseline stylesheet, which names the baseline version of the copy it heads.
+SHEET_VERSION = re.compile(r"/\* baseline\.css ([0-9]+\.[0-9]+\.[0-9]+): [^\n]*")
+# Each ?v= token on a page, as the pages write it.
+PAGE_TOKEN = re.compile(r"\?v=([^\"'\s<>]*)")
+
+
+def sheet_version(relative: str) -> str:
+    """The baseline version that the first line of the baseline.css at relative names; ValueError if that line does
+    not name one."""
+    first = (REPO_ROOT / relative).read_text(encoding="utf-8").split("\n", 1)[0]
+    match = SHEET_VERSION.fullmatch(first)
+    if not match:
+        raise ValueError(f"the first line of {relative} names no baseline version: {first!r}")
+    return match.group(1)
+
+
+def page_baseline(pinned: str) -> str:
+    """The baseline version of the pages that the gate reads and every case tests: the build under site/ outside
+    site/draft/, as the version that its site/assets/baseline/baseline.css names.
+
+    With base / and no "preview": true in site-src/site.json (production, as on main after promotion), that build is
+    the build of the committed sources, so its version must be pinned, the version of .baseline/pin.toml. While
+    site.json sets another base or "preview": true (as on the draft branch), that build is the earlier live build,
+    which only promotion replaces and which may carry an earlier baseline; the build of the committed sources is then
+    the preview build under site/draft/, whose site/draft/assets/baseline/baseline.css must name pinned. In both modes
+    every ?v= token on the 6 pages must be the version returned, so no case writes a version into a page built at
+    another. Any other state raises ValueError, naming it, so this test fails with exit 1 before any case runs."""
+    config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
+    production = config.get("base") == "/" and config.get("preview") is not True
+    live = sheet_version("site/assets/baseline/baseline.css")
+    if production and live != pinned:
+        raise ValueError(f"site-src/site.json builds at base / with no preview, but site/assets/baseline/baseline.css "
+                         f"names baseline {live}, not {pinned}, the version of .baseline/pin.toml")
+    if not production:
+        staged = sheet_version("site/draft/assets/baseline/baseline.css")
+        if staged != pinned:
+            raise ValueError(f"site-src/site.json builds a preview, but site/draft/assets/baseline/baseline.css names "
+                             f"baseline {staged}, not {pinned}, the version of .baseline/pin.toml")
+    for relative in (PAGE, CLAUDE, CHATGPT, GEMINI, COPILOT, OTHER):
+        tokens = sorted(set(PAGE_TOKEN.findall((REPO_ROOT / relative).read_text(encoding="utf-8"))))
+        if tokens != [live]:
+            raise ValueError(f"{relative} carries the ?v= tokens {tokens!r}, not only {live}, the baseline of the "
+                             f"build that holds it ({'production' if production else 'the earlier live build'})")
+    return live
+
+
+# The baseline version of the pages that every case tests, which each case writes (page_baseline()): BASELINE on main,
+# and the earlier live build's own version on the draft branch. A state in which the pages the gate reads do not
+# carry one version, or the build of the committed sources does not carry the pinned one, fails this test with exit 1.
+try:
+    PAGE_BASELINE = page_baseline(BASELINE)
+except (Exception, SystemExit) as error:
+    print(f"test-install-page: failures:\n  - the baseline of the pages under test could not be settled: {error}")
+    raise SystemExit(1)
 # The meta and link elements, by the gate's head_key(), whose attribute here the gate's HEAD_PIN leaves free (None):
 # the page's own text, address and dates, which the gate treats as metadata only and which change with each page and
 # release, and the address of a stylesheet, which check 6 holds to its exact form. Any other value is pinned.
@@ -688,7 +756,7 @@ SITE_CSP = f"  Content-Security-Policy: {SHARED_CSP}" + NEXT_RULE
 DRAFT_RULE = f"\n/draft/*\n  ! Content-Security-Policy\n  Content-Security-Policy: {SHARED_CSP}\n  X-Robots-Tag: noindex\n"
 OTHER_LINK = '<a class="btn inline" id="other-ai" href="/install/other-ai/">Other AI systems</a>'
 CLAUDE_LINK = '<a class="btn inline" id="claude" href="/install/claude/">Claude</a>'
-SELECT = f"/assets/baseline/select.js?v={BASELINE}"
+SELECT = f"/assets/baseline/select.js?v={PAGE_BASELINE}"
 ROW = '<p><a class="btn inline" id="claude"'
 ROW_END = OTHER_LINK + "</p>"
 # The hero's heading, the "pick" label and the whole button row that follows it, each a line of the committed
@@ -799,11 +867,12 @@ MODIFIED = '<meta property="article:modified_time" content="'
 REFRESH = '<meta http-equiv="refresh" content="0; url=/">'
 DOCTYPE = "<!doctype html>\n"
 HTML = '<html lang="en" class="site-cleanlanguage">\n'
-# The scheme.js tag of template specification 7.33, with the pinned baseline version, as the committed pages carry it.
-SCHEME = f'<script data-cfasync="false" src="/assets/baseline/scheme.js?v={BASELINE}"></script>'
-COPY = f'<script src="/assets/baseline/copy.js?v={BASELINE}" defer></script>'
-FONTS = f'<link rel="stylesheet" href="/assets/baseline/fonts.css?v={BASELINE}">'
-LATER = f'<link rel="stylesheet" href="/assets/baseline/baseline.css?v={BASELINE}">'
+# The scheme.js tag of template specification 7.33, with the version of the pages under test (PAGE_BASELINE), as the
+# committed pages carry it.
+SCHEME = f'<script data-cfasync="false" src="/assets/baseline/scheme.js?v={PAGE_BASELINE}"></script>'
+COPY = f'<script src="/assets/baseline/copy.js?v={PAGE_BASELINE}" defer></script>'
+FONTS = f'<link rel="stylesheet" href="/assets/baseline/fonts.css?v={PAGE_BASELINE}">'
+LATER = f'<link rel="stylesheet" href="/assets/baseline/baseline.css?v={PAGE_BASELINE}">'
 STYLESHEETS = ["site/assets/baseline/fonts.css", "site/assets/baseline/palettes.css", "site/assets/baseline/baseline.css"]
 # The rule pin: each rule of STYLESHEETS that rule_pins() keeps, as a digest of its text and its name (pin_lines()),
 # 1 per line, in the order the stylesheets give them. Update it only as the docstring says.
@@ -1830,42 +1899,42 @@ CASES = [
         both(edit(PAGE, COPY + "\n", ""), edit(PAGE, "<body>\n", "<body>\n<noscript>" + COPY + "</noscript>\n")), 1),
     ("copy.js loaded only inside a noscript on a family page",
         both(edit(OTHER, COPY + "\n", ""), edit(OTHER, "</main>", "</main><noscript>" + COPY + "</noscript>")), 1),
-    ("select.js loaded", edit(PAGE, "</head>", f'<script src="/assets/baseline/select.js?v={BASELINE}" defer></script>\n</head>'), 1),
-    ("select.js loaded on a family page", edit(CLAUDE, "</head>", f'<script src="/assets/baseline/select.js?v={BASELINE}" defer></script>\n</head>'), 1),
+    ("select.js loaded", edit(PAGE, "</head>", f'<script src="/assets/baseline/select.js?v={PAGE_BASELINE}" defer></script>\n</head>'), 1),
+    ("select.js loaded on a family page", edit(CLAUDE, "</head>", f'<script src="/assets/baseline/select.js?v={PAGE_BASELINE}" defer></script>\n</head>'), 1),
     ("a baseline script without its version token", edit(PAGE, "</head>", '<script src="/assets/baseline/rail.js" defer></script>\n</head>'), 1),
-    ("a baseline script without defer", edit(PAGE, "</head>", f'<script src="/assets/baseline/rail.js?v={BASELINE}"></script>\n</head>'), 1),
-    ("a script from outside the baseline", edit(PAGE, "</head>", f'<script src="/assets/other.js?v={BASELINE}" defer></script>\n</head>'), 1),
+    ("a baseline script without defer", edit(PAGE, "</head>", f'<script src="/assets/baseline/rail.js?v={PAGE_BASELINE}"></script>\n</head>'), 1),
+    ("a script from outside the baseline", edit(PAGE, "</head>", f'<script src="/assets/other.js?v={PAGE_BASELINE}" defer></script>\n</head>'), 1),
     ("the retired install script", edit(PAGE, "</head>", '<script src="/js/install.js?v=20260101-1" defer></script>\n</head>'), 1),
-    ("a baseline script under the old draft path", edit(PAGE, "</head>", f'<script src="/draft/assets/baseline/rail.js?v={BASELINE}" defer></script>\n</head>'), 1),
+    ("a baseline script under the old draft path", edit(PAGE, "</head>", f'<script src="/draft/assets/baseline/rail.js?v={PAGE_BASELINE}" defer></script>\n</head>'), 1),
     ("select.js in an upper-case tag", edit(PAGE, "</head>", f'<SCRIPT SRC="{SELECT}" defer></SCRIPT>\n</head>'), 1),
     ("select.js with a space before the =", edit(PAGE, "</head>", f'<script src ="{SELECT}" defer></script>\n</head>'), 1),
     ("select.js after a > in a quoted value", edit(PAGE, "</head>", f'<script title=">" src="{SELECT}" defer></script>\n</head>'), 1),
-    ("rail.js without defer in an upper-case tag", edit(PAGE, "</head>", f'<SCRIPT SRC="/assets/baseline/rail.js?v={BASELINE}"></SCRIPT>\n</head>'), 1),
-    ("rail.js with its token and defer", edit(PAGE, "</head>", f'<script src="/assets/baseline/rail.js?v={BASELINE}" defer></script>\n</head>'), 0),
+    ("rail.js without defer in an upper-case tag", edit(PAGE, "</head>", f'<SCRIPT SRC="/assets/baseline/rail.js?v={PAGE_BASELINE}"></SCRIPT>\n</head>'), 1),
+    ("rail.js with its token and defer", edit(PAGE, "</head>", f'<script src="/assets/baseline/rail.js?v={PAGE_BASELINE}" defer></script>\n</head>'), 0),
     ("the scheme.js tag missing", edit(PAGE, SCHEME + "\n", ""), 1),
     ("the scheme.js tag with defer", edit(PAGE, SCHEME, SCHEME.replace('"></script>', '" defer></script>')), 1),
     ("the scheme.js tag with async", edit(PAGE, SCHEME, SCHEME.replace('"></script>', '" async></script>')), 1),
     ("the scheme.js tag with src before data-cfasync", edit(PAGE, SCHEME,
-        f'<script src="/assets/baseline/scheme.js?v={BASELINE}" data-cfasync="false"></script>'), 1),
+        f'<script src="/assets/baseline/scheme.js?v={PAGE_BASELINE}" data-cfasync="false"></script>'), 1),
     ("the scheme.js tag after the first stylesheet", both(edit(PAGE, SCHEME + "\n", ""),
         edit(PAGE, "</head>", SCHEME + "\n</head>")), 1),
     ("the scheme.js tag twice", edit(PAGE, SCHEME, SCHEME + SCHEME), 1),
     ("a second scheme.js with defer", edit(PAGE, "</head>",
-        f'<script src="/assets/baseline/scheme.js?v={BASELINE}" defer></script>\n</head>'), 1),
+        f'<script src="/assets/baseline/scheme.js?v={PAGE_BASELINE}" defer></script>\n</head>'), 1),
     ("a second scheme.js in upper case with a character reference", edit(PAGE, "</head>",
-        f'<SCRIPT SRC="/assets/baseline/sch&#101;me.js?v={BASELINE}" defer></SCRIPT>\n</head>'), 1),
+        f'<SCRIPT SRC="/assets/baseline/sch&#101;me.js?v={PAGE_BASELINE}" defer></SCRIPT>\n</head>'), 1),
     ("a second scheme.js with spaces around =", edit(PAGE, "</head>",
-        f'<script src = "/assets/baseline/scheme.js?v={BASELINE}" defer></script>\n</head>'), 1),
+        f'<script src = "/assets/baseline/scheme.js?v={PAGE_BASELINE}" defer></script>\n</head>'), 1),
     ("an upper-case stylesheet before the scheme.js tag", edit(PAGE, SCHEME,
-        f'<LINK REL="stylesheet" HREF="/assets/baseline/fonts.css?v={BASELINE}">\n' + SCHEME), 1),
+        f'<LINK REL="stylesheet" HREF="/assets/baseline/fonts.css?v={PAGE_BASELINE}">\n' + SCHEME), 1),
     ("a stylesheet before the scheme.js tag as the first of 2 rel attributes", edit(PAGE, SCHEME,
-        f'<LINK REL="stylesheet" REL="icon" HREF="/assets/baseline/fonts.css?v={BASELINE}">\n' + SCHEME), 1),
+        f'<LINK REL="stylesheet" REL="icon" HREF="/assets/baseline/fonts.css?v={PAGE_BASELINE}">\n' + SCHEME), 1),
     ("the scheme.js tag and the stylesheets moved into the body, in order", into_body(SCHEME), 1),
     ("the stylesheets moved into the body, after the scheme.js tag", into_body(FONTS), 1),
     ("the scheme.js tag and the stylesheets in a second head inside the body", into_body(SCHEME, "<head>\n", "</head>\n"), 1),
     ("a later stylesheet moved into the body, after the first", into_body(LATER), 1),
     ("a later stylesheet in upper case at the end of the body", edit(PAGE, "</body>",
-        f'<LINK REL="stylesheet" HREF="/assets/baseline/baseline.css?v={BASELINE}">\n</body>'), 1),
+        f'<LINK REL="stylesheet" HREF="/assets/baseline/baseline.css?v={PAGE_BASELINE}">\n</body>'), 1),
     ("a later stylesheet in a second head after the body", both(edit(PAGE, LATER + "\n", ""),
         edit(PAGE, "</body>\n", "</body>\n<head>\n" + LATER + "\n</head>\n")), 1),
     # HTML5 ends the head at text other than whitespace, a start tag a head may not hold, or </br>, and keeps a
@@ -1885,7 +1954,7 @@ CASES = [
         '<h1 class="visually-hidden" class="x">'), 1),
     ("fonts.css loaded only inside a comment", edit(PAGE, FONTS, "<!--" + FONTS + "-->"), 1),
     ("rail.js with another attribute", edit(PAGE, "</head>",
-        f'<script src="/assets/baseline/rail.js?v={BASELINE}" type="module" defer></script>\n</head>'), 1),
+        f'<script src="/assets/baseline/rail.js?v={PAGE_BASELINE}" type="module" defer></script>\n</head>'), 1),
     # The load and switch checks hold on the family pages too.
     ("the scheme.js tag missing on a family page", edit(GEMINI, SCHEME + "\n", ""), 1),
     ("the scheme.js tag after the first stylesheet on a family page", both(edit(COPILOT, SCHEME + "\n", ""),
@@ -1899,7 +1968,7 @@ CASES = [
     ("site.css with its content token", edit(PAGE, "</head>", '<link rel="stylesheet" href="/assets/site.css?v=0123456789ab">\n</head>'),
         (1, OTHER_SHEET)),
     ("another baseline stylesheet on a family page", edit(GEMINI, "</head>",
-        f'<link rel="stylesheet" href="/assets/baseline/print.css?v={BASELINE}">\n</head>'), (1, OTHER_SHEET)),
+        f'<link rel="stylesheet" href="/assets/baseline/print.css?v={PAGE_BASELINE}">\n</head>'), (1, OTHER_SHEET)),
     ("a baseline stylesheet with a media attribute", edit(PAGE, LATER, LATER.replace('">', '" media="all">')),
         (1, OTHER_SHEET)),
     # As for scripts, the text match also finds a tag that the parser reads as a comment or as text.
@@ -2949,7 +3018,7 @@ def name_reading_problems(loader=load_gate) -> list[str]:
                      if gate.has_visible_text(text)]
         # load_path() reads a load target as a path from the site's root, refusing a . or .. segment even where the
         # path it names is pinned, so its refusal does not rest on the pin alone.
-        paths = ((f"/assets/baseline/copy.js?v={BASELINE}", "assets/baseline/copy.js"), ("/assets/./baseline/copy.js", None),
+        paths = ((f"/assets/baseline/copy.js?v={PAGE_BASELINE}", "assets/baseline/copy.js"), ("/assets/./baseline/copy.js", None),
                  ("/assets/baseline/../baseline/copy.js", None), ("assets/baseline/copy.js", None),
                  ("//host/assets/baseline/copy.js", None), ("/assets/%2e%2e/images/a.png", None))
         problems += [f"load_path() reads {target!r} as {gate.load_path(target)!r}, not {path!r}."
@@ -6357,10 +6426,10 @@ def statement_problems() -> list[str]:
 
 def version_literal_problems() -> list[str]:
     """Each ?v= token in this file's own source that starts with a digit and that KEPT_TOKENS does not name: a case
-    writes the current baseline version as BASELINE, read from the pin."""
+    writes the baseline version of the pages it tests as PAGE_BASELINE (page_baseline())."""
     text = Path(__file__).read_text(encoding="utf-8")
-    return [f"line {text.count(chr(10), 0, match.start()) + 1} carries {match.group(0)!r}; write BASELINE, or name "
-            "the token in KEPT_TOKENS with the reason it is kept"
+    return [f"line {text.count(chr(10), 0, match.start()) + 1} carries {match.group(0)!r}; write PAGE_BASELINE, or "
+            "name the token in KEPT_TOKENS with the reason it is kept"
             for match in VERSION_LITERAL.finditer(text) if match.group(0) not in KEPT_TOKENS]
 
 
