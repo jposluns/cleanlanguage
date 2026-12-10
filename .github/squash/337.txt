@@ -1,0 +1,15 @@
+Release 1.0.18 with the wrapped skill zip and the site logo icon (#337)
+
+The skill zip now holds every file under one top-level cleanlanguage/
+folder; the maintainer tested it on 10 December 2026, and it loaded in
+Copilot Studio, Claude, Codex and ChatGPT. The plugin zip keeps its own
+layout. The skill and plugin icon is now the logo of the website home
+page: CL_icon.svg is a byte copy of it, and CL_icon.png is a 512 x 512
+rendering whose recipe is in the docstring of
+tools/test-manifest-icon.py. brand_color is the site palette brand
+green, hex 59a847.
+
+NOTICE.md and cleanlanguage/NOTICE.md carry the logo notice of the site
+template in a new Skill icon section; the Site template section, which
+tools/check-baseline-pin.py pins, is unchanged. The release test builds
+its reference with the earlier packager, adapted to the wrapped layout.
