@@ -302,7 +302,7 @@ class ManifestIconTest(unittest.TestCase):
 
     def test_repository_icon_passes(self):
         self.set_icon("CL_icon.png", REAL_ICON.read_bytes())
-        self.assertIn("512 x 512 pixels, 18590 bytes", self.expect_pass())
+        self.assertIn("512 x 512 pixels, 41795 bytes", self.expect_pass())
 
     def test_png_512_passes(self):
         out = self.expect_pass()

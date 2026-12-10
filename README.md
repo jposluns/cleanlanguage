@@ -54,7 +54,7 @@ Latest release: [![Latest release](https://img.shields.io/github/v/release/jposl
 
 Tagged releases provide:
 
-- `cleanlanguage.zip`, containing the upload-ready Skill under a stable name;
+- `cleanlanguage.zip`, containing the upload-ready Skill under a stable name, with every file inside 1 `cleanlanguage/` folder;
 - `cleanlanguage-<version>.zip`, the same bytes under a version-named copy, which the site's download buttons serve;
 - a `.sha256` checksum for each.
 

@@ -50,13 +50,15 @@
 #      quotes, single quotes, or none.
 #   5. Lays out the package from git archive in src/ of its work folder,
 #      removes both plugin manifests, which ship through the marketplace
-#      rather than the zip, restores SKILL.md and references/ from
-#      skills/cleanlanguage/ to the archive root, and zips the files at the
-#      archive ROOT (SKILL.md, agents/, assets/, references/, LICENSE,
-#      NOTICE.md), with no cleanlanguage/ prefix, so the zip holds exactly
-#      what git records under cleanlanguage/, licence files included, minus
-#      both manifests and the skills/cleanlanguage/ nesting, whatever state
-#      the checkout is in.
+#      rather than the zip, moves SKILL.md and references/ from
+#      skills/cleanlanguage/ up to cleanlanguage/, and zips the files under
+#      1 top-level cleanlanguage/ folder (cleanlanguage/SKILL.md,
+#      cleanlanguage/agents/, cleanlanguage/assets/,
+#      cleanlanguage/references/, cleanlanguage/LICENSE,
+#      cleanlanguage/NOTICE.md), the skill folder named as the skill, so the
+#      zip holds exactly what git records under cleanlanguage/, licence files
+#      included, minus both manifests and the skills/cleanlanguage/ nesting,
+#      whatever state the checkout is in.
 #   6. Verifies the archive against an expected entry list derived from the
 #      same git tree, excluding the plugin manifest, and verifies every
 #      archived file's bytes against its git blob under cleanlanguage/, so a
@@ -668,8 +670,9 @@ rm "${work}/src/cleanlanguage/plugin.json"
 rm "${work}/src/cleanlanguage/.claude-plugin/plugin.json"
 rmdir "${work}/src/cleanlanguage/.claude-plugin"
 # The source keeps SKILL.md and references/ under skills/cleanlanguage/ for
-# Agent Plugins discovery; Claude, ChatGPT, and Copilot Studio load the zip
-# only with SKILL.md at the archive root, so restore the root layout here.
+# Agent Plugins discovery; Claude support article 12512198 asks for the
+# skill folder, named as the skill, at the zip root, so SKILL.md and
+# references/ move up to cleanlanguage/ here.
 # rmdir, not rm -rf, so an unexpected extra entry under skills/ fails loudly.
 mv "${work}/src/cleanlanguage/skills/cleanlanguage/SKILL.md" "${work}/src/cleanlanguage/SKILL.md"
 mv "${work}/src/cleanlanguage/skills/cleanlanguage/references" "${work}/src/cleanlanguage/references"
@@ -705,12 +708,13 @@ commit_epoch="$(git show -s --format=%ct HEAD)"
 # change the archive bytes; -D omits directory records (whose modes and order
 # would otherwise vary); -X drops uid/gid and the extra timestamp fields; the
 # sorted list and TZ=UTC fix entry order and the DOS times. Same commit, same
-# bytes at any clock time and umask, given the same zip binary. zip reads
-# the files in src/cleanlanguage/ and writes the archive beside src/ in the
+# bytes at any clock time and umask, given the same zip binary. zip runs in
+# src/, so every entry name starts with the 1 top-level cleanlanguage/
+# folder, and writes the archive beside src/ in the
 # work folder, where the build also makes the version-named copy and both
 # .sha256 files; the checks below read that staged zip.
 (
-  cd -- "${work}/src/cleanlanguage"
+  cd -- "${work}/src"
   find . -type f -printf '%P\n' | LC_ALL=C sort \
     | env -u ZIP -u ZIPOPT TZ=UTC zip -q -X -D -@ "${work}/cleanlanguage.zip"
 )
@@ -726,8 +730,7 @@ expected="$(
     printf '%s\n' "${files}" \
       | grep -Fvx 'cleanlanguage/.claude-plugin/plugin.json' \
       | grep -Fvx 'cleanlanguage/plugin.json' \
-      | sed 's#^cleanlanguage/skills/cleanlanguage/#cleanlanguage/#' \
-      | sed 's#^cleanlanguage/##'
+      | sed 's#^cleanlanguage/skills/cleanlanguage/#cleanlanguage/#'
   } | LC_ALL=C sort
 )"
 actual="$(unzip -Z1 "${work}/cleanlanguage.zip" | grep -v '/$' | LC_ALL=C sort)"
@@ -737,23 +740,23 @@ if [ "${expected}" != "${actual}" ]; then
   exit 1
 fi
 
-# Lock in the root-level layout. Claude, ChatGPT, and Copilot Studio all load
-# the skill only when SKILL.md sits at the archive root, so fail if the build
-# ever regresses to a wrapping cleanlanguage/ directory. The entry-list check
-# above proves the zip matches its own expected list; this proves that list is
-# rooted, which a coordinated revert of the zip and expected-list lines would
-# otherwise slip past.
-if grep -q '^cleanlanguage/' <<< "${actual}"; then
-  echo "release-package: the archive must place files at the root, but found cleanlanguage/-prefixed entries" >&2
-  exit 1
+# Lock in the wrapped layout. Claude support article 12512198 asks for the
+# skill folder, named as the skill, at the zip root, so fail if the build
+# ever regresses to files at the archive root or to any other top-level
+# folder. The entry-list check above proves the zip matches its own expected
+# list; this proves that list sits under 1 cleanlanguage/ folder, which a
+# coordinated revert of the zip and expected-list lines would otherwise slip
+# past.
+if grep -qv '^cleanlanguage/' <<< "${actual}"; then
+  fail "every skill zip entry must sit under 1 top-level cleanlanguage/ folder"
 fi
-grep -qx 'SKILL.md' <<< "${actual}" \
-  || fail "SKILL.md is not at the archive root"
+grep -qx 'cleanlanguage/SKILL.md' <<< "${actual}" \
+  || fail "SKILL.md is not directly in the cleanlanguage/ folder of the skill zip"
 
 # The source nests the skill under skills/cleanlanguage/; the layout step in
-# the work folder above re-roots it, so a surviving skills/ entry means
-# that re-root was dropped.
-if grep -q '^skills/' <<< "${actual}"; then
+# the work folder above moves it up, so a surviving skills/ entry means
+# that move was dropped.
+if grep -q '^cleanlanguage/skills/' <<< "${actual}"; then
   echo "release-package: the archive must not carry a skills/ subtree" >&2
   exit 1
 fi
@@ -761,14 +764,14 @@ fi
 # The entry-list check above already excludes the plugin manifest, but a
 # coordinated revert of the rm in the work folder and the expected-list
 # filter would put the manifest in both lists and slip past it, the same
-# shape the root-layout check above guards for its own pair of lines. This
+# shape the wrapped-layout check above guards for its own pair of lines. This
 # proves the shipped zip itself carries no plugin metadata.
-if grep -q '^\.claude-plugin/' <<< "${actual}"; then
+if grep -q '^cleanlanguage/\.claude-plugin/' <<< "${actual}"; then
   echo "release-package: the plugin manifest must not ship in the skill zip" >&2
   exit 1
 fi
 
-if grep -qx 'plugin.json' <<< "${actual}"; then
+if grep -qx 'cleanlanguage/plugin.json' <<< "${actual}"; then
   echo "release-package: the Agent Plugins manifest (plugin.json) must not ship in the skill zip" >&2
   exit 1
 fi
@@ -778,11 +781,9 @@ fi
 while IFS= read -r entry; do
   [ -n "${entry}" ] || continue
   case "${entry}" in
-    LICENSE) blob="HEAD:cleanlanguage/LICENSE" ;;
-    NOTICE.md) blob="HEAD:cleanlanguage/NOTICE.md" ;;
-    SKILL.md) blob="HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md" ;;
-    references/*) blob="HEAD:cleanlanguage/skills/cleanlanguage/${entry}" ;;
-    *) blob="HEAD:cleanlanguage/${entry}" ;;
+    cleanlanguage/SKILL.md) blob="HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md" ;;
+    cleanlanguage/references/*) blob="HEAD:cleanlanguage/skills/cleanlanguage/${entry#cleanlanguage/}" ;;
+    *) blob="HEAD:${entry}" ;;
   esac
   if ! cmp -s <(unzip -p "${work}/cleanlanguage.zip" "${entry}") <(git cat-file blob "${blob}"); then
     echo "release-package: archived ${entry} differs from its git blob (${blob})" >&2
@@ -797,7 +798,7 @@ EOF_ENTRIES
 # path component at any depth, and at most 200 file entries. The allowlist
 # and the entry-list check above already keep these out of a zip built from
 # an allowed tree; these checks hold the archive itself to the limits, the
-# same defence against a coordinated revert that the root-layout and
+# same defence against a coordinated revert that the wrapped-layout and
 # manifest checks above give.
 skill_md_count="$(grep -Ec '(^|/)SKILL\.md$' <<< "${actual}" || true)"
 [ "${skill_md_count}" = "1" ] \
@@ -811,7 +812,7 @@ skill_entry_count="$(grep -c '' <<< "${actual}")"
 
 # The plugin zip: a 2nd, untouched git archive extraction in plugin/ of the
 # work folder, since the layout in src/ above has removed both manifests and
-# re-rooted the skill. It is stamped and moded as src/ is, and zipped by the
+# moved the skill up out of skills/cleanlanguage/. It is stamped and moded as src/ is, and zipped by the
 # same recipe from plugin/, so every entry carries the 1 top-level
 # cleanlanguage/ folder and the same commit gives the same bytes, given the
 # same zip binary. Its .sha256 is written in the form of the skill zip's.
@@ -896,13 +897,13 @@ done <<EOF_PLUGIN_ENTRIES
 ${plugin_actual}
 EOF_PLUGIN_ENTRIES
 # Every skill zip entry must equal, byte for byte, the plugin zip entry that
-# the layout step's re-rooting maps it from, so the 2 archives cannot ship
+# the layout step's move out of skills/cleanlanguage/ maps it from, so the 2 archives cannot ship
 # different skill files.
 while IFS= read -r entry; do
   [ -n "${entry}" ] || continue
   case "${entry}" in
-    SKILL.md | references/*) plugin_entry="cleanlanguage/skills/cleanlanguage/${entry}" ;;
-    *) plugin_entry="cleanlanguage/${entry}" ;;
+    cleanlanguage/SKILL.md | cleanlanguage/references/*) plugin_entry="cleanlanguage/skills/cleanlanguage/${entry#cleanlanguage/}" ;;
+    *) plugin_entry="${entry}" ;;
   esac
   if ! cmp -s <(unzip -p "${work}/cleanlanguage.zip" "${entry}") <(unzip -p "${plugin_zip}" "${plugin_entry}"); then
     echo "release-package: ${entry} in the skill zip differs from ${plugin_entry} in the plugin zip" >&2

@@ -290,7 +290,7 @@ reference digest. The cases, all in that clone:
     output and no work folder.
 22. In a good build with nothing planted, a stand-in zip records 2 calls:
     the first writes cleanlanguage.zip in a folder of dist/ with a
-    work-folder name and runs in src/cleanlanguage/ of that folder, and the
+    work-folder name and runs in src/ of that folder, and the
     second writes the plugin zip in the same folder and runs in plugin/ of
     it.
 23. A good build started as `bash tools/release-package.sh` in the root of
@@ -525,11 +525,11 @@ reference digest. The cases, all in that clone:
 35. to 38. In a 2nd clone each, the packager's lines that shadow 1 older
     refusal of the skill zip are reverted (assert_refusal_after_revert), and
     the build is refused with that refusal's own message and leaves no
-    output in dist/: 35, the zip recipe run from src/ and the expected
-    list's prefix strip dropped, refused by the root-layout check; 36, the
-    move of references/ dropped and the expected list re-rooting SKILL.md
-    alone, refused by the skills/ check; 37, the removal of .claude-plugin/
-    and its expected-list filter dropped, refused by the root
+    output in dist/: 35, the zip recipe run from src/cleanlanguage/ and the
+    expected list's prefix strip put back, refused by the wrapped-layout
+    check; 36, the move of references/ dropped and the expected list moving
+    SKILL.md alone, refused by the skills/ check; 37, the removal of
+    .claude-plugin/ and its expected-list filter dropped, refused by the
     .claude-plugin/ check; 38, the removal of the root plugin.json and its
     expected-list filter dropped, refused by the Agent Plugins manifest
     check.
@@ -546,6 +546,12 @@ reference digest. The cases, all in that clone:
     the Agent Plugins manifest at a version other than the SKILL.md version
     is refused with a message that names that manifest and leaves no output
     in dist/.
+42. After a good build, cleanlanguage.zip and cleanlanguage-<version>.zip
+    each hold every entry under 1 top-level cleanlanguage/ folder: no name
+    has an empty, . or .. part or a backslash, the only SKILL.md entry is
+    cleanlanguage/SKILL.md, and the file entries are the git tree under
+    cleanlanguage/ less both manifests, with skills/cleanlanguage/
+    flattened.
 
 Each case starts with no dist/ in the clone.
 
@@ -1477,9 +1483,9 @@ class DistTests(unittest.TestCase):
     @staticmethod
     def plugin_entry(entry: str) -> str:
         """The plugin zip entry that the skill zip entry entry comes from."""
-        if entry == "SKILL.md" or entry.startswith("references/"):
-            return "cleanlanguage/skills/cleanlanguage/" + entry
-        return "cleanlanguage/" + entry
+        if entry == "cleanlanguage/SKILL.md" or entry.startswith("cleanlanguage/references/"):
+            return "cleanlanguage/skills/cleanlanguage/" + entry[len("cleanlanguage/"):]
+        return entry
 
     def test_plugin_zip_and_sums(self):
         """A good build writes cleanlanguage-plugin-<version>.zip whose file
@@ -1758,15 +1764,44 @@ class DistTests(unittest.TestCase):
         self.assertEqual(outputs(clone / "dist"), [], "a refused build left output in dist/")
 
     def test_root_layout_refusal_after_revert(self):
-        """With the zip recipe run from src/ and the expected list's prefix
-        strip dropped, the coordinated revert its comment names, the
-        cleanlanguage/-prefixed skill zip is refused by the root-layout
-        check."""
+        """With the zip recipe run from src/cleanlanguage/ and the expected
+        list's prefix strip put back, the coordinated revert its comment
+        names, a skill zip with its files at the archive root is refused by
+        the wrapped-layout check."""
         self.assert_refusal_after_revert("root-layout-clone", (
-            ('  cd -- "${work}/src/cleanlanguage"\n', '  cd -- "${work}/src"\n'),
-            (" \\\n      | sed 's#^cleanlanguage/##'\n", "\n"),
-        ), "release-package: the archive must place files at the root, but found cleanlanguage/-prefixed "
-           "entries")
+            ('  cd -- "${work}/src"\n  find . -type f -printf',
+             '  cd -- "${work}/src/cleanlanguage"\n  find . -type f -printf'),
+            ("      | sed 's#^cleanlanguage/skills/cleanlanguage/#cleanlanguage/#'\n",
+             "      | sed 's#^cleanlanguage/skills/cleanlanguage/#cleanlanguage/#' \\\n"
+             "      | sed 's#^cleanlanguage/##'\n"),
+        ), "release-package: every skill zip entry must sit under 1 top-level cleanlanguage/ folder")
+
+    def test_skill_zip_has_one_root_folder(self):
+        """After a good build, both skill zips hold every entry under 1
+        top-level cleanlanguage/ folder, as Claude support article 12512198
+        describes: the only first path part is cleanlanguage, no name has an
+        empty, . or .. part or a backslash, the only SKILL.md entry is
+        cleanlanguage/SKILL.md, and the file entries are the git tree under
+        cleanlanguage/ less both manifests, with skills/cleanlanguage/
+        flattened."""
+        self.good_build()
+        expected = sorted(
+            "cleanlanguage/" + name[len("cleanlanguage/skills/cleanlanguage/"):]
+            if name.startswith("cleanlanguage/skills/cleanlanguage/") else name
+            for name in self.tree_files
+            if name not in ("cleanlanguage/.claude-plugin/plugin.json", "cleanlanguage/plugin.json"))
+        for zip_name in ("cleanlanguage.zip", "cleanlanguage-%s.zip" % self.version):
+            with self.subTest(zip_name), zipfile.ZipFile(self.dist / zip_name) as archive:
+                names = archive.namelist()
+                self.assertEqual({name.split("/", 1)[0] for name in names}, {"cleanlanguage"}, names)
+                for name in names:
+                    self.assertTrue(name.startswith("cleanlanguage/"), name)
+                    self.assertNotIn("\\", name)
+                    parts = name.rstrip("/").split("/")
+                    self.assertFalse(any(part in ("", ".", "..") for part in parts), name)
+                self.assertEqual([n for n in names if n.rsplit("/", 1)[-1] == "SKILL.md"],
+                                 ["cleanlanguage/SKILL.md"])
+                self.assertEqual(sorted(n for n in names if not n.endswith("/")), expected)
 
     def test_skills_subtree_refusal_after_revert(self):
         """With the move of references/ out of skills/cleanlanguage/ dropped
@@ -1878,7 +1913,8 @@ class DistTests(unittest.TestCase):
             (self.PLUGIN_EXTRACT, self.PLUGIN_EXTRACT + "printf x >> \"${work}/plugin/cleanlanguage/LICENSE\"\n"),
             (self.PLUGIN_BLOB_CMP, 'cmp -s <(unzip -p "${plugin_zip}" "${entry}") <(unzip -p "${plugin_zip}" '
                                    '"${entry}")'),
-        ), "release-package: LICENSE in the skill zip differs from cleanlanguage/LICENSE in the plugin zip")
+        ), "release-package: cleanlanguage/LICENSE in the skill zip differs from cleanlanguage/LICENSE in the "
+           "plugin zip")
 
     def test_stale_manifest_version_refusal(self):
         """In a 2nd clone of its own, a commit that leaves 1 plugin manifest,
@@ -2005,8 +2041,8 @@ class DistTests(unittest.TestCase):
     def test_zip_runs_in_layout_folder(self):
         """In a good build with nothing planted, a stand-in zip records 2
         calls: the first writes cleanlanguage.zip in a folder of dist/ with a
-        work-folder name and runs in src/cleanlanguage/ of that folder; the
-        second writes cleanlanguage-plugin-<version>.zip in the same folder
+        work-folder name and runs in src/ of that folder, so every entry
+        carries the 1 top-level cleanlanguage/ folder; the second writes cleanlanguage-plugin-<version>.zip in the same folder
         and runs in plugin/ of it, the 2nd git archive extraction. A build
         that runs zip in another folder fails this case after 1 build."""
         bin_dir, log = self.stand_in("zip")
@@ -2015,7 +2051,7 @@ class DistTests(unittest.TestCase):
         self.assertEqual(len(calls), 2, "the build called zip %d times: %r" % (len(calls), calls))
         folders = []
         for (_, cwd, args), (expected_name, layout) in zip(
-                calls, (("cleanlanguage.zip", ("src", "cleanlanguage")), (self.plugin_name, ("plugin",)))):
+                calls, (("cleanlanguage.zip", ("src",)), (self.plugin_name, ("plugin",)))):
             folder, name = os.path.split(args[-1])
             folders.append(folder)
             self.assertEqual(name, expected_name, "zip wrote %r" % args[-1])
@@ -4692,7 +4728,7 @@ class TraceReaderTests(unittest.TestCase):
                       "test_cross_archive_comparisons", "test_skill_file_limit", "assert_limit_after_revert",
                       "test_skill_md_limit_after_revert", "test_nested_claude_plugin_after_revert",
                       "assert_refusal_after_revert", "test_root_layout_refusal_after_revert",
-                      "test_skills_subtree_refusal_after_revert", "test_claude_plugin_refusal_after_revert",
+                      "test_skill_zip_has_one_root_folder", "test_skills_subtree_refusal_after_revert", "test_claude_plugin_refusal_after_revert",
                       "test_agent_plugins_manifest_refusal_after_revert", "PLUGIN_EXTRACT", "PLUGIN_EXPECTED",
                       "test_plugin_entry_list_refusal", "test_plugin_top_level_refusal_after_revert",
                       "test_plugin_required_entry_refusal_after_revert", "test_sums_grammar_refusal",
