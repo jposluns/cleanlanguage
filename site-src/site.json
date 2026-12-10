@@ -50,7 +50,7 @@
      "description": "Before-and-after examples showing how Clean Language rewrites generic prose while preserving every fact. These are the examples the skill uses."},
     {"id": "patterns", "path": "patterns/", "title": "Patterns", "nav_label": "Patterns", "source": "patterns.html", "parent": "details", "slot": "details", "rail": "list", "scripts": ["copy.js"], "modified": "2026-12-09", "published": "2026-07-27",
      "description": "Spot and remove the AI writing patterns that sound generic: dash overuse, contrast framing, filler, fake enthusiasm, and corporate jargon."},
-    {"id": "install", "path": "install/", "title": "Install", "nav_label": "Install", "source": "install.html", "parent": "home", "scripts": ["copy.js"], "modified": "2026-12-09", "published": "2026-07-27",
+    {"id": "install", "path": "install/", "title": "Install", "nav_label": "Install", "source": "install.html", "parent": "home", "scripts": ["copy.js"], "modified": "2026-12-10", "published": "2026-07-27",
      "description": "Download Clean Language, then follow the steps on this page for Claude, ChatGPT, Gemini, Copilot, or other AI systems. No command line, coding, or GitHub experience needed."},
     {"id": "verify", "path": "verify/", "title": "Verify", "nav_label": "Verify", "source": "verify.html", "parent": "install", "slot": "install", "scripts": ["copy.js"], "modified": "2026-12-07", "published": "2026-07-27",
      "description": "Optional steps to confirm that the Clean Language download matches its published SHA-256 checksum. If you trust the source, you can skip this."},
