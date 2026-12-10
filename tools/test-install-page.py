@@ -6721,11 +6721,23 @@ def version_binding_problems(source: str | None = None) -> list[str]:
     alias, or a del), an import alias, a def, an async def, a class, an except name, a parameter, a type parameter, a
     match capture, or a global or nonlocal statement. Each star import is reported by its line.
 
-    On this file's own source, 5 negative controls run too. 1 is the source with the literal rebinding
-    PAGE_BASELINE = "0.0.0" added at its end. For each name of VERSION_NAMES, BASELINE and PAGE_BASELINE, 2 are the
-    source with the pinned assignment of the name made a literal, such as BASELINE = "0.0.0", and the source with it
-    made another call to the same function, such as BASELINE = pinned_baseline("0.0.0"). Each must give a problem
-    that this file's own source does not give; a control that gives none is reported, by the name it targets.
+    On this file's own source, 15 negative controls run too. 1 is the source with the literal rebinding
+    PAGE_BASELINE = "0.0.0" added at its end. Each other is the source with the pinned assignment of 1 name of
+    VERSION_NAMES changed in exactly 1 part, derived from the syntax tree of the call that VERSION_NAMES gives the
+    name, with a literal that the call does not hold, '0.0.0' here: the value made the literal, such as
+    BASELINE = '0.0.0'; the value made the function not called, such as BASELINE = pinned_baseline; another function
+    called with the same arguments, such as PAGE_BASELINE = str(BASELINE); each argument in turn made the literal,
+    such as PAGE_BASELINE = page_baseline('0.0.0'), or left out, such as PAGE_BASELINE = page_baseline(); the literal
+    added as an extra argument, such as BASELINE = pinned_baseline('0.0.0'); the literal added as an extra keyword
+    argument, such as BASELINE = pinned_baseline(extra='0.0.0'); each keyword argument in turn made the literal or
+    left out; and a 2nd target added, such as BASELINE = _BASELINE_PAGE_BASELINE = pinned_baseline(). With the calls
+    pinned_baseline() and page_baseline(BASELINE), these are 6 controls for BASELINE and 8 for PAGE_BASELINE. Each
+    must give a problem that this file's own source does not give; a control that gives none is reported, by the name
+    it targets, the part it varies and the assignment it puts in place. So a matcher that ignores 1 part of the call,
+    for every name or for 1 name only, such as one that compares the arguments and not the function, or that allows a
+    2nd target, gives a problem here. A matcher that accepts only some other values for a part, such as the function
+    name in another letter case, is not caught. The controls of a name with no pinned assignment are not built; that
+    name is reported already.
 
     Nothing else is reported. The check reads the syntax tree and does not run the file, so a binding of the name that
     none of these forms makes passes with no report, such as globals()["NAME"] = value,
@@ -6777,9 +6789,11 @@ def version_binding_problems(source: str | None = None) -> list[str]:
     if source is not None:
         return problems
     # The negative controls: a literal rebinding of PAGE_BASELINE at the end of this file, and for each name of
-    # VERSION_NAMES, a literal and another call to the same function in place of its pinned assignment. Each must give
-    # a problem that this file does not.
-    controls = [("a literal rebinding of PAGE_BASELINE at the end of this file", f'{text}\nPAGE_BASELINE = "0.0.0"\n')]
+    # VERSION_NAMES, its pinned assignment changed in exactly 1 part, each derived from the syntax tree of the call
+    # that VERSION_NAMES gives the name: the value, the function, each argument and keyword argument, an extra
+    # argument, an extra keyword argument, or a 2nd target. Each must give a problem that this file does not.
+    controls = [("with a literal rebinding of PAGE_BASELINE at the end of this file",
+                 f'{text}\nPAGE_BASELINE = "0.0.0"\n')]
     lines = text.split("\n")
     for name, call in VERSION_NAMES.items():
         for target in pinned[name][:1]:
@@ -6787,12 +6801,39 @@ def version_binding_problems(source: str | None = None) -> list[str]:
                              if isinstance(node, ast.Assign) and node.targets[0] is target)
             head = lines[statement.lineno - 1].encode()[:statement.col_offset].decode()
             tail = lines[statement.end_lineno - 1].encode()[statement.end_col_offset:].decode()
-            for what, replacement in (("a literal", f'{name} = "0.0.0"'),
-                                      ("another call", f'{name} = {call.partition("(")[0]}("0.0.0")')):
-                controls.append((f"{what} in place of the pinned assignment of {name}",
+            expected = ast.parse(call, mode="eval").body
+            args, keywords = expected.args, expected.keywords
+            literal = ast.Constant(next(f"0.0.{count}" for count in range(len(call) + 1)
+                                        if repr(f"0.0.{count}") not in call))
+            function = ast.unparse(expected.func)
+            extra = "_".join(["extra"] + [keyword.arg for keyword in keywords if keyword.arg])
+            varied = [("the value, made a literal", ast.unparse(literal)),
+                      ("the value, made the function not called", function),
+                      ("the function, another with the same arguments",
+                       ast.unparse(ast.Call(ast.Name("repr" if function == "str" else "str"), args, keywords))),
+                      ("the arguments, with an extra argument",
+                       ast.unparse(ast.Call(expected.func, args + [literal], keywords))),
+                      ("the keyword arguments, with an extra keyword argument",
+                       ast.unparse(ast.Call(expected.func, args, keywords + [ast.keyword(extra, literal)])))]
+            for index in range(len(args)):
+                varied += [(f"argument {index + 1}, made a literal",
+                            ast.unparse(ast.Call(expected.func, args[:index] + [literal] + args[index + 1:],
+                                                 keywords))),
+                           (f"argument {index + 1}, left out",
+                            ast.unparse(ast.Call(expected.func, args[:index] + args[index + 1:], keywords)))]
+            for index, keyword in enumerate(keywords):
+                varied += [(f"keyword argument {keyword.arg or '**'}, made a literal",
+                            ast.unparse(ast.Call(expected.func, args, keywords[:index]
+                                                 + [ast.keyword(keyword.arg, literal)] + keywords[index + 1:]))),
+                           (f"keyword argument {keyword.arg or '**'}, left out",
+                            ast.unparse(ast.Call(expected.func, args, keywords[:index] + keywords[index + 1:])))]
+            replacements = [(part, f"{name} = {value}") for part, value in varied]
+            replacements.append(("the targets, with a 2nd target", f"{name} = _{'_'.join(VERSION_NAMES)} = {call}"))
+            for part, replacement in replacements:
+                controls.append((f"of {name} that varies {part}, {replacement}",
                                  "\n".join(lines[:statement.lineno - 1] + [head + replacement + tail]
                                            + lines[statement.end_lineno:])))
-    return problems + [f"the negative control with {what} gives no problem that this file does not give"
+    return problems + [f"the negative control {what} gives no problem that this file does not give"
                        for what, control in controls if not set(version_binding_problems(control)) - set(problems)]
 
 
