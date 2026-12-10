@@ -1,12 +1,12 @@
 {
   "name": "aiqt-guardrails",
   "owner": { "name": "Jeff Posluns", "url": "https://aiqt.ai" },
-  "description": "Local marketplace that registers the vendored AIQT Guardrails hooks plugin for dev-time use in this repository. Vendored from the AIQT Guardrails pack; see .aiqt/pin.toml.",
+  "description": "Local marketplace that registers the AIQT Guardrails hooks plugin, vendored with 1 local deviation, for dev-time use in this repository; see .aiqt/pin.toml.",
   "plugins": [
     {
       "name": "aiqt-guardrails-hooks",
       "source": "./aiqt-guardrails-hooks",
-      "description": "AIQT Guardrails action-time hooks (git-discard, commit-identity, branch/protected-line guards, and more). Vendored verbatim; do not edit."
+      "description": "AIQT Guardrails action-time hooks (commit-identity, gate-weakening, branch/protected-line guards, and more). Vendored, except that the git-discard registration is removed locally from hooks.json by maintainer decision Entry 442; see .aiqt/pin.toml."
     }
   ]
 }

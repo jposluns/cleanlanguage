@@ -1,0 +1,21 @@
+Remove the git_discard hook registration from the plugin (#336)
+
+By maintainer decision Entry 442 (2026-12-10T00:20Z), which records the
+owner decision of 2026-12-09 that confirms a fleet ruling of 2026-12-06
+made after the hook misfired, the git_discard (prsunc) entry is removed
+from plugin/aiqt-guardrails-hooks/hooks/hooks.json until a fixed pack
+ships. Every other hook stays registered; aiqt_hooks.py and the rule
+corpus are unchanged.
+
+The hook counts in .aiqt/config.md and .claude/CLAUDE.md move to 32
+hooks, 12 orchestrator hooks and 20 others, and the Bash handler count
+in .aiqt/config.md moves to 18. A new test fails while git_discard is
+registered or when any other hook moves. By maintainer decision Entry
+445, a dated note in .aiqt/pin.toml records the local edit and every
+step to re-wire the hook, and .aiqt/manifest.toml keeps the upstream
+hashes. NOTICE.md and cleanlanguage/NOTICE.md state that hooks.json is
+modified locally.
+
+No registered hook now judges a git command for whether it discards
+uncommitted work, and none denies a reset to a commit that is not an
+ancestor of HEAD; .aiqt/config.md states that residual.

@@ -18,8 +18,10 @@ adopted = "2026-09-05"
 # The source pack versions these three independently. The maintainer's intent
 # (2026-09-05) is that the pack and skill versions be unified; that reconciliation
 # is upstream in the pack. The tree-sha256 below is the pack's digest over its full v1.0.0 source tree, so it
-# identifies the source RELEASE; the per-file hashes in .aiqt/manifest.toml are what pin
-# the adopted subset. Both are recorded regardless of the version label.
+# identifies the source RELEASE; the per-file hashes in .aiqt/manifest.toml record the
+# upstream bytes of the adopted subset. They pin what is installed for every file but
+# plugin/aiqt-guardrails-hooks/hooks/hooks.json, which is edited locally (see the 2026-12-10
+# note in [hooks-update]). Both are recorded regardless of the version label.
 pack = "1.0.0"          # VERSION, changelog.toml, manifest.toml release-version
 skill = "1.0.4"         # .aiqt/core/skill/skill-source.md meta.version
 hooks-plugin = "0.5.0"  # plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json, from pack commit 9d249b47 (see [hooks-update])
@@ -61,7 +63,8 @@ basis = "codex applicability assessment + fable value ranking, 2026-09-05 (see d
 # everything else remain at v1.0.0. The [integrity] tree-sha256 above (9dbbe17c) therefore
 # describes the v1.0.0 baseline and NO LONGER matches the working tree; the per-file hashes
 # in .aiqt/manifest.toml (updated for the 2 plugin hook files) are authoritative for what
-# is installed.
+# is installed, except plugin/aiqt-guardrails-hooks/hooks/hooks.json, which the 2026-12-10
+# note below describes.
 # 2026-09-13: reconciled aiqt_hooks.py to guardrails main (PR #233, 2eb6812) - the
 # protected_line no-remote commit exemption (unblocks a local no-remote store's handoff
 # commit) and the cnsdif git-show no-patch (-s/--no-patch/--stat) exemption. Verified
@@ -86,8 +89,9 @@ basis = "codex applicability assessment + fable value ranking, 2026-09-05 (see d
 # base64-decoded script, still get no decision, on a branch and on a detached HEAD, where the
 # script's path is absolute and git can probe the directory that it names, inside the work tree
 # or not, and where either script is written to a relative path with >> or tee
-# (git_discard denies the core.hooksPath script when the command text also holds a word it reads
-# as a git verb that can lose work, such as branch, clean or reset in a directory name;
+# (git_discard, while it was registered, denied the core.hooksPath script when the command
+# text also held a word it read as a git verb that can lose work, such as branch, clean or
+# reset in a directory name;
 # review_workdir_hold denies it where git cannot probe that directory; bash_absolute_paths
 # denies either script written with > to a relative path; protected_line denies such a
 # core.hooksPath script written under an unquoted delimiter).
@@ -107,13 +111,36 @@ source-release-version = "1.0.5"  # release-version in the manifest of that comm
 source-manifest-root = "sha256:c648d00477fd6b88e3af34a5101b43a8b3fa89fcbac423c3c4b59403fd24f951"
 files = [
   "plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json",   # 288 B, sha256 6a019cab82e0df55d88b44b1199d10bf95d37c5bd959fffd57b7aa36df84c591
-  "plugin/aiqt-guardrails-hooks/hooks/hooks.json",             # 11798 B, sha256 9097238d890a3a42897b598a1fa1a904cef5f4666b1a9b1a279d9f6748e8b9ca
+  "plugin/aiqt-guardrails-hooks/hooks/hooks.json",             # 11798 B, sha256 9097238d890a3a42897b598a1fa1a904cef5f4666b1a9b1a279d9f6748e8b9ca (upstream bytes; see the 2026-12-10 note)
   "plugin/aiqt-guardrails-hooks/hooks/scripts/aiqt_hooks.py",  # 2525997 B, sha256 c03c88544f5b1675467e422c7ac201e81d04367a85f72f5d50075dff75c170f7
 ]
 verified = "each file byte-equal to its [[sources]] entry in the manifest of commit 9d249b47, and that manifest's sha256 equal to the commit's .aiqt/release/root.txt"
 # Prior source-commit: 2eb6812c (guardrails main PR #233; file == upstream HEAD 0510edd).
 # History: this change first pinned guardrails main 730c039b (2026-11-14), superseded by the
 # re-pin above before merge.
+# 2026-12-10: LOCAL EDIT of 1 vendored file. By maintainer decision Entry 442
+# (2026-12-10T00:20Z), which records the owner decision of 2026-12-09 that confirms a fleet
+# ruling of 2026-12-06 made after the git_discard (prsunc) hook misfired, its registration was
+# removed from plugin/aiqt-guardrails-hooks/hooks/hooks.json (now 11458 B, sha256
+# 4be75cbf5107ca15d1b41e504c7da135187dbcd78e4f639a13234ff593da118e). The registration stays
+# removed until a guardrails pack with a fixed git_discard ships. Every other registration,
+# hooks.json:2, aiqt_hooks.py, plugin.json and the rule corpus are unchanged. By maintainer
+# decision Entry 445, .aiqt/manifest.toml stays upstream-only: its hooks.json entry, like the
+# files entry above, holds the upstream bytes, so the verified value above holds for the
+# 2026-11-15 advance and not for the installed hooks.json, and for that 1 file this note, not
+# .aiqt/manifest.toml, says what is installed. tools/test-orchestration-registry.py fails while
+# git_discard is registered, so a re-vendor that restores the entry goes red. To re-wire it, in
+# 1 reviewed change once the fixed pack ships: re-vendor hooks.json from that pack; in
+# tools/test-orchestration-registry.py, remove git_discard from UNWIRED and from the comment
+# above it, add its row to WIRED and remove the test
+# test_git_discard_is_unregistered_and_every_other_hook_stays; restore the hook counts and
+# drop the not-registered wording in .aiqt/config.md, .claude/CLAUDE.md and
+# tools/test-gate-weakening-probes.py; restore the 2 descriptions in
+# plugin/.claude-plugin/marketplace.json; restore the 4 places in this file that cite this
+# note, in [version], [hooks-update] and [rules-update], to their wording before it; update
+# the hooks.json line numbers cited in comments in tools/check-orchestration-registry.py and
+# tools/test-orchestration-registry.py; and remove this note, the paragraph after NOTICE.md:80
+# and its copy in cleanlanguage/NOTICE.md.
 
 [rules-update]
 # 2026-09-13: added guardrails PR #205's rule "explicit-binding-over-ambient-context"
@@ -124,7 +151,8 @@ verified = "each file byte-equal to its [[sources]] entry in the manifest of com
 # v1.0.0, the [integrity] tree-sha256 above (9dbbe17c) still describes the v1.0.0 baseline and
 # does NOT match the working tree, and the per-file hashes in .aiqt/manifest.toml (updated with
 # the 2 new rule files below, matching upstream's manifest entries) are authoritative for
-# what is installed. [active-rules] active rises from 106 to 107; the full vendored corpus
+# what is installed, except plugin/aiqt-guardrails-hooks/hooks/hooks.json (see the 2026-12-10
+# note in [hooks-update]). [active-rules] active rises from 106 to 107; the full vendored corpus
 # rises from 125 to 126. Vendored byte-identical to upstream main at HEAD 7c6478c.
 advanced = "2026-09-13"
 source-commit = "6b32434" # guardrails PR #205 (GD-157/158/159); file == upstream HEAD 7c6478c

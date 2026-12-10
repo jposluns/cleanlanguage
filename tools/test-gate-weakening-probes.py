@@ -46,12 +46,12 @@ these 5 forms only. It does not show that every write-then-run commit that skips
 a script written under a quoted delimiter that sets core.hooksPath, or a script decoded from
 base64, gets no decision from the refreshed hook, on a branch and on a detached HEAD, where the
 script's path is absolute and git can probe the directory that it names, inside the work tree or
-not, and where either script is written to a relative path with >> or tee. git_discard denies the
-core.hooksPath script when the command text also holds a word it reads as a git verb that can lose
-work, such as branch, clean or reset in a directory name; review_workdir_hold denies it where git
-cannot probe that directory; bash_absolute_paths denies either script written with > to a relative
-path; and protected_line denies such a core.hooksPath script written under an unquoted delimiter
-(see .aiqt/config.md).
+not, and where either script is written to a relative path with >> or tee. git_discard, which is no
+longer registered, denied the core.hooksPath script when the command text also held a word it read
+as a git verb that can lose work, such as branch, clean or reset in a directory name;
+review_workdir_hold denies it where git cannot probe that directory; bash_absolute_paths denies
+either script written with > to a relative path; and protected_line denies such a core.hooksPath
+script written under an unquoted delimiter (see .aiqt/config.md).
 
 Usage: python3 -I tools/test-gate-weakening-probes.py [--hook PATH]
 """

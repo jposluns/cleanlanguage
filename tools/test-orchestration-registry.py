@@ -542,7 +542,7 @@ class Rejects(unittest.TestCase):
 
     def test_dispatch_tools_outside_matcher(self):
         # Workflow is not in the orch_dispatch_ledger PostToolUse matcher ("Bash|TaskOutput",
-        # hooks.json:278), so the hook never sees that tool and the entry would be a silent no-op.
+        # hooks.json:353), so the hook never sees that tool and the entry would be a silent no-op.
         self._reject({"version": 1, "dispatch_tools": ["Workflow"]})
 
     def test_dispatch_tools_bash_rejected(self):
@@ -1982,7 +1982,10 @@ class HookCountDisclosure(unittest.TestCase):
     sentence that states a count is anchored, its integers are read from the text, and each must equal
     the derived count, so a re-vendor that adds or removes a hook, or a document whose count moves, turns
     this red until the 2 documents and the hooks agree. The Bash handler count is the number of
-    PreToolUse registrations whose matcher names Bash.
+    PreToolUse registrations whose matcher names Bash. The handlers that this project
+    deliberately leaves out of hooks.json are named in UNWIRED; every other handler must stay
+    registered, and WIRED pins each registration that stays, so a change to either tuple is a
+    change to this gate and needs review.
 
     A sentence that states a count of hooks it lists by name is checked against its own list: each count
     must equal the number of names listed, no name may be listed twice, each name must be a registered
@@ -2009,6 +2012,48 @@ class HookCountDisclosure(unittest.TestCase):
              r"\(([^)]*)\) and (\d+) others \(([^)]*)\)\.")
     REGISTRY_ALONE = r"(\d+) of the \d+ orchestrator hooks deny on the presence of the registry alone: ([^.]*)\."
     CLOCK = r"The (\d+) clock hooks refuse nothing: by the hook source, ([^;]*);"
+
+    # Handlers that the vendored aiqt_hooks.py defines and this project deliberately leaves out of
+    # hooks.json: git_discard (prsunc), by maintainer decision Entry 442 (2026-12-10T00:20Z), which
+    # records the owner decision of 2026-12-09 that confirms a fleet ruling of 2026-12-06. Every
+    # other handler must stay registered, with its event and matcher unchanged.
+    UNWIRED = ("git_discard",)
+    # (event, matcher, handler) of every registration that must stay, in hooks.json file order; a
+    # registration with no matcher has None.
+    WIRED = (
+        ('PreToolUse', 'Read|Write|Edit|MultiEdit|NotebookEdit|Glob|Grep', 'absolute_paths'),
+        ('PreToolUse', 'Bash', 'bash_absolute_paths'),
+        ('PreToolUse', 'Bash', 'branch_root'),
+        ('PreToolUse', 'Bash', 'commit_identity'),
+        ('PreToolUse', 'Bash', 'commit_msg_subst'),
+        ('PreToolUse', 'Bash', 'diff_source_pretool'),
+        ('PreToolUse', 'Bash', 'gate_weakening'),
+        ('PreToolUse', 'Write|Edit|MultiEdit|Bash', 'gensrc_guard'),
+        ('PreToolUse', 'Bash', 'git_explicit_binding'),
+        ('PreToolUse', 'Bash', 'git_stash_ref'),
+        ('PreToolUse', 'Bash', 'inline_errexit'),
+        ('PreToolUse', 'AskUserQuestion', 'orch_ask_guard'),
+        ('PreToolUse', 'Write|Edit|MultiEdit|NotebookEdit|Bash', 'orch_resume_barrier'),
+        ('PreToolUse', 'Bash', 'orch_truncation_guard'),
+        ('PreToolUse', 'Bash', 'orch_untracked_wait_loop'),
+        ('PreToolUse', 'ScheduleWakeup|CronCreate', 'orch_yield_tool'),
+        ('PreToolUse', 'Bash', 'pgrep_self_match'),
+        ('PreToolUse', 'Bash', 'protected_line'),
+        ('PreToolUse', 'Bash', 'review_dispatch_pin'),
+        ('PreToolUse', 'Bash', 'review_workdir_hold'),
+        ('PreToolUse', 'Write|Edit|MultiEdit|Bash', 'secrets_shift_left'),
+        ('PreToolUse', 'Write|Edit|MultiEdit', 'write_scope_guard'),
+        ('PostToolUse', '.*', 'clock_inject_post'),
+        ('PostToolUse', 'Bash|TaskOutput', 'orch_dispatch_ledger'),
+        ('PostToolUse', '.*', 'orch_lease_heartbeat_post'),
+        ('PostToolUseFailure', '.*', 'clock_inject_failure'),
+        ('UserPromptSubmit', None, 'orch_prompt_stamp'),
+        ('Stop', None, 'diff_wall_stop'),
+        ('Stop', None, 'orch_lease_heartbeat_stop'),
+        ('Stop', None, 'orch_stop_guard'),
+        ('SessionStart', None, 'orch_resume_audit'),
+        ('TeammateIdle', None, 'orch_teammate_idle'),
+    )
 
     def _registered(self):
         """The handler name of every registration in the vendored hooks.json, in file order."""
@@ -2194,7 +2239,8 @@ class HookCountDisclosure(unittest.TestCase):
         handlers = self._handlers()
         self.assertEqual(sorted(set(names)), sorted(names), "a handler is registered more than once")
         self.assertEqual(sorted(set(names) - set(handlers)), [], "a registration names no handler")
-        self.assertEqual(sorted(set(handlers) - set(names)), [], "a handler has no registration")
+        self.assertEqual(sorted(set(handlers) - set(names)), sorted(self.UNWIRED),
+                         "the unregistered handlers differ from UNWIRED")
         self.assertEqual(sum(1 for h in handlers if h.startswith("orch_")), self._counts()["orch"])
 
     def test_documents_state_the_registered_hook_counts(self):
@@ -2207,6 +2253,18 @@ class HookCountDisclosure(unittest.TestCase):
                 stated = found[0] if isinstance(found[0], tuple) else (found[0],)
                 self.assertEqual({k: int(v) for k, v in zip(keys, stated)},
                                  {k: counts[k] for k in keys})
+
+    def test_git_discard_is_unregistered_and_every_other_hook_stays(self):
+        # Fails on the tree before this change (git_discard is registered, 33 rows), and fails
+        # again if a re-vendor restores the git_discard entry or drops, moves or re-matches any
+        # other hook.
+        data = json.loads(REAL_HOOKS_JSON.read_text(encoding="utf-8"))
+        rows = tuple((event, group.get("matcher"), hook["args"][-1])
+                     for event, groups in data["hooks"].items() for group in groups
+                     for hook in group["hooks"])
+        self.assertNotIn("git_discard", [row[2] for row in rows])
+        self.assertIn("git_discard", self._handlers(), "the handler itself stays vendored")
+        self.assertEqual(rows, self.WIRED)
 
 
 if __name__ == "__main__":
