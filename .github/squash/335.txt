@@ -1,0 +1,10 @@
+Rebuild the share card in the centred layout (#335)
+
+The served share card was made in the side layout, so LinkedIn and
+Teams cut the left of the wordmark. It is rebuilt with
+.baseline/build_card.js and .baseline/site-card.toml (baseline 1.17.0,
+centred layout); the builder reports RESULT: pass and nothing cut at
+the Teams crop. Only the card image and its recorded provenance in
+scripts/card/TAGS.md change: the digest, the full rebuild command with
+its output folder and copy step, and the Chromium build. The file name
+and size stay, so no page tag changes.
