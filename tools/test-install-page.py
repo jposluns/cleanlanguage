@@ -568,6 +568,22 @@ because a string is read as CSS reads it (``h1[title="].fresh"]``,
 ``h1[title="\\"].fresh"]``, ``[title="\\\\"] .fresh, h1`` and a used custom
 property set after ``content: "\\\\";``) each fail, naming the rule.
 
+It also fails unless the promotion rehearsal, promotion_problems(), finds the
+gate's output on a production build of this tree equal to PROMOTION_GAPS, a
+reviewed list of its exit status and its lines on stdout and stderr. The
+rehearsal copies the build's inputs and the gate to a scratch tree, puts the
+copy in production mode by the text edits of set_mode() in
+tools/test-build-site.py, which mode_copy_problems() holds alike, puts the
+staged baseline copy of site/draft/assets/baseline/ in place of
+site/assets/baseline/, runs tools/build-site.py and then its --check,
+removes each file that --check names as neither generated nor listed in
+static_files, as git rm would at promotion, requires a second --check to
+pass and runs the gate on the copy as a separate process. Its negative
+controls require a problem when the gate prints a line that the list does
+not record, when the list records a line that the gate does not print, when
+the exit status differs, when a family page is put back on the copy, and when
+the base of preview mode differs between the 2 copies of set_mode().
+
 It also fails unless the gate's SUPPORTED_PYTHONS is exactly 3.14 and each of
 its versions is in SUPPORTED_PYTHONS of tools/check-inline-code.py, and runs the
 gate under 2 faked Python versions outside that set, 3.13 and 3.15, expecting
@@ -6282,7 +6298,7 @@ def workflow_path_problems(text: str | None = None) -> list[str]:
     if len(lists) != 2:
         return problems + [f"{WORKFLOW} has {len(lists)} path lists with entries, not 2 (pull_request and push)."]
     read = [f"tools/{GATE.name}", f"tools/{Path(__file__).name}", *FILES, *STYLESHEETS, PIN_FILE, *WORKFLOW_ALSO,
-            *site_read_paths()]
+            *site_read_paths(), *promotion_read_paths()]
     for number, held in enumerate(lists, 1):
         problems += [f"path list {number} of {WORKFLOW} holds the negative pattern {pattern}; this test does not read "
                      "the order of the patterns, so it refuses every negative 1." for pattern in held if pattern[:1] == "!"]
@@ -6363,6 +6379,253 @@ def workflow_case_problems() -> list[str]:
             problems.append(f"site/** written {item} in both: workflow_path_problems() found {found}, though GitHub "
                             "reads it as the committed item.")
     return problems
+
+
+# The build tool of the site, and the test whose set_mode() and MODES this file repeats for the promotion rehearsal
+# (mode_copy_problems() holds the 2 alike).
+BUILDER = "tools/build-site.py"
+BUILD_TEST = "tools/test-build-site.py"
+# The files and folders of this tree that promotion_root() copies into its scratch tree, beside the gate's own bytes:
+# the inputs that a build of the site reads, the build tool and the gate's sibling tools.
+PROMOTION_INPUTS = ("site", "site-src", "cleanlanguage/skills/cleanlanguage/SKILL.md",
+                    "cleanlanguage/skills/cleanlanguage/references", ".baseline/pin.toml", "tools/sitemap-config.json",
+                    BUILDER, "tools/vendor", "tools/check-headers.py", "tools/check-inline-code.py",
+                    "tools/check-baseline-pin.py")
+# The staged baseline copy of the preview build, and the live copy whose place it takes at promotion.
+STAGED_BASELINE = "site/draft/assets/baseline"
+LIVE_BASELINE = "site/assets/baseline"
+# The line by which build-site.py --check names a file under site/ that the build does not generate and static_files
+# does not list: a file that promotion removes with git rm.
+STALE_LINE = re.compile(r"  - site/(.+) is not generated or listed in static_files; remove it or add it to the sources")
+# The longest that 1 build, 1 --check or 1 run of the gate in the rehearsal may take, in seconds.
+PROMOTION_TIMEOUT = 600
+# The reviewed output of the gate on the rehearsal's production build (promotion_problems()): its exit status, its
+# lines on stdout and its lines on stderr, recorded from a real run of this test on the draft branch. Each unit of the
+# gate's port removes the gaps that it closes and adds none; the list is empty, with exit 0, only once the production
+# build passes the gate. Record a new value only after reading the gate's output that the failure line shows. Today
+# the gate stops at its first check of the 5 family pages, which a production build no longer holds.
+PROMOTION_GAPS = (3, (), ("check-install-page: site/install/claude/index.html does not exist",))
+# A line that the gate prints in no run, which the negative controls of promotion_problems() add.
+UNLISTED_GAP = "check-install-page: a problem that PROMOTION_GAPS does not record"
+# The build modes of set_mode(), as BUILD_TEST defines them.
+MODES = ("production", "preview")
+
+
+def set_mode(root: Path, mode: str) -> None:
+    """The set_mode() of BUILD_TEST, repeated here so that the promotion rehearsal puts its copy in production mode by
+    the same text edits as the cases of that test; mode_copy_problems() fails unless the 2 bodies are alike. It writes
+    the copy's site-src/site.json base and preview members and its tools/sitemap-config.json draft-home exclusion for
+    ``mode`` and raises AssertionError when these edits cannot put the copy in ``mode``."""
+    if mode not in MODES:
+        raise ValueError(f"unknown build mode {mode!r}")
+    path = root / "site-src/site.json"
+    text = path.read_text(encoding="utf-8")
+    # A member followed by another loses its line; the last member loses its line and the comma before it.
+    text = re.sub(r'\n  "(?:preview|provisional)": [^\n]*,(?=\n)', "", text)
+    text = re.sub(r',\n  "(?:preview|provisional)": [^\n]*(?=\n\}\s*$)', "", text)
+    base = "/" if mode == "production" else "/draft/"
+    found = list(re.finditer(r'\n  "base": "[^"\n]*"(,?)\n', text))
+    if len(found) != 1:
+        raise AssertionError("site-src/site.json holds no single top-level base line")
+    line = f'\n  "base": "{base}"' + (',\n  "preview": true' if mode == "preview" else "") + found[0].group(1) + "\n"
+    text = text[:found[0].start()] + line + text[found[0].end():]
+    config = json.loads(text)
+    if config.get("base") != base or ("preview" in config) != (mode == "preview") or (
+            mode == "preview" and config["preview"] is not True) or "provisional" in config:
+        raise AssertionError(f"site-src/site.json cannot be put in {mode} mode by set_mode's text edits")
+    path.write_text(text, encoding="utf-8")
+    sitemap = root / "tools/sitemap-config.json"
+    text = sitemap.read_text(encoding="utf-8")
+    data = json.loads(text)
+    exclude = [entry for entry in data["exclude"] if entry != "draft/index.html"] + (
+        ["draft/index.html"] if mode == "preview" else [])
+    # Only the exclude list's text is rewritten, with json.dumps's ", " separator, the committed file's own; every
+    # other byte of the file is kept.
+    found = list(re.finditer(r'("exclude": )\[[^\]]*\]', text))
+    if len(found) != 1:
+        raise AssertionError("tools/sitemap-config.json holds no single one-line exclude list")
+    text = text[:found[0].start()] + found[0].group(1) + json.dumps(exclude) + text[found[0].end():]
+    if json.loads(text) != {**data, "exclude": exclude}:
+        raise AssertionError(f"tools/sitemap-config.json cannot be put in {mode} mode by set_mode's text edit")
+    sitemap.write_text(text, encoding="utf-8")
+
+
+def mode_definitions(source: str) -> dict[str, list[str]]:
+    """The top-level set_mode() and MODES of source, each as ast.dump() writes it: set_mode() by its arguments and its
+    body with any docstring left out, MODES by the value assigned to it."""
+    found: dict[str, list[str]] = {"set_mode": [], "MODES": []}
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.FunctionDef) and node.name == "set_mode":
+            body = node.body[1:] if ast.get_docstring(node) is not None else node.body
+            found["set_mode"].append(ast.dump(node.args) + ast.dump(ast.Module(body=body, type_ignores=[])))
+        elif isinstance(node, ast.Assign) and [ast.unparse(target) for target in node.targets] == ["MODES"]:
+            found["MODES"].append(ast.dump(node.value))
+    return found
+
+
+def mode_copy_problems(source: str | None = None) -> list[str]:
+    """A problem unless this file and source, BUILD_TEST by default, each define set_mode() and MODES exactly once at
+    the top level, and unless the 2 definitions of each are alike by mode_definitions(). A problem, too, when BUILD_TEST
+    cannot be read or parsed."""
+    try:
+        theirs = mode_definitions((REPO_ROOT / BUILD_TEST).read_text(encoding="utf-8") if source is None else source)
+        ours = mode_definitions(Path(__file__).read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, ValueError) as error:
+        return [f"{BUILD_TEST} could not be read for its set_mode() and MODES: {error!r}"]
+    problems = [f"{where} defines {name} {len(held[name])} times at its top level, not 1"
+                for where, held in ((BUILD_TEST, theirs), (f"tools/{Path(__file__).name}", ours)) for name in held
+                if len(held[name]) != 1]
+    return problems or [f"{name} differs from that of {BUILD_TEST}; the rehearsal must put its copy in production mode "
+                        "by the same text edits" for name in ours if ours[name] != theirs[name]]
+
+
+def promotion_read_paths() -> list[str]:
+    """The paths that the promotion rehearsal reads and that the workflow must cover: BUILD_TEST, whose set_mode() it
+    compares, each file of PROMOTION_INPUTS and every file under each folder of it, with a new file 2 folders deep
+    under each such folder."""
+    paths = [BUILD_TEST]
+    for relative in PROMOTION_INPUTS:
+        source = REPO_ROOT / relative
+        if source.is_dir():
+            paths += [str(path.relative_to(REPO_ROOT)) for path in sorted(source.rglob("*")) if path.is_file()]
+            paths.append(f"{relative}/a/b/new.txt")
+        else:
+            paths.append(relative)
+    return paths
+
+
+def promotion_run(root: Path, tool: str, *arguments: str) -> subprocess.CompletedProcess:
+    """A run of the tool at root / tool as a separate process, with -I, in root, bounded by PROMOTION_TIMEOUT."""
+    return subprocess.run([sys.executable, "-I", str(root / tool), *arguments], capture_output=True, text=True,
+                          cwd=root, timeout=PROMOTION_TIMEOUT)
+
+
+def promotion_root(scratch: Path) -> tuple[Path, list[str]]:
+    """The scratch production build of the promotion rehearsal under scratch, with the problems that stopped it.
+
+    It copies PROMOTION_INPUTS and the gate's own bytes, GATE_BYTES, to scratch / "repo", the live baseline copy
+    under site/assets/baseline/ left out, and copies the staged baseline copy, STAGED_BASELINE, to its place, whole:
+    tools/copy-baseline.py writes the same bytes at base /, since its pin's paths are relative to the output root, and
+    it clears that folder before it writes. It puts the copy in production mode with set_mode() and runs BUILDER on it,
+    then BUILDER --check. It removes each file that --check names as neither generated nor listed in static_files,
+    and each folder that the removal leaves empty, as git rm would, and runs --check again. A build that fails, a
+    --check line of any other kind, or a second --check that fails stops it with a problem that names the tool, its
+    exit and its output."""
+    root = scratch.resolve() / "repo"
+    (root / "tools").mkdir(parents=True)
+    (root / "tools" / GATE.name).write_bytes(GATE_BYTES)
+    live = REPO_ROOT / LIVE_BASELINE
+    for relative in PROMOTION_INPUTS:
+        source, copied = REPO_ROOT / relative, root / relative
+        copied.parent.mkdir(parents=True, exist_ok=True)
+        if source.is_dir():
+            shutil.copytree(source, copied, symlinks=True,
+                            ignore=lambda folder, names: [name for name in names if Path(folder) / name == live])
+        else:
+            shutil.copyfile(source, copied)
+    shutil.copytree(REPO_ROOT / STAGED_BASELINE, root / LIVE_BASELINE, symlinks=True)
+    set_mode(root, "production")
+
+    def stopped(what: str, result: subprocess.CompletedProcess) -> list[str]:
+        return [f"{BUILDER}{what} exits {result.returncode} on the rehearsal's production copy: "
+                f"{(result.stdout + result.stderr).strip()[:2000]}"]
+
+    built = promotion_run(root, BUILDER)
+    if built.returncode != 0:
+        return root, stopped("", built)
+    checked = promotion_run(root, BUILDER, "--check")
+    lines = checked.stdout.splitlines()
+    if checked.returncode != 0:
+        named = [STALE_LINE.fullmatch(line) for line in lines[1:]]
+        if checked.returncode != 1 or lines[:1] != ["Generated site problems found:"] or not all(named) or checked.stderr:
+            return root, stopped(" --check", checked)
+        for match in named:
+            # A named path that leaves site/ or passes through a link is refused rather than removed.
+            stale = root / "site" / match.group(1)
+            if ".." in Path(match.group(1)).parts or stale.resolve() != stale or not stale.is_file():
+                return root, [f"{BUILDER} --check names site/{match.group(1)}, which the rehearsal does not remove: "
+                              "it is not a regular file under site/ of its copy"]
+            stale.unlink()
+            folder = stale.parent
+            while folder != root / "site" and not any(folder.iterdir()):
+                folder.rmdir()
+                folder = folder.parent
+    again = promotion_run(root, BUILDER, "--check")
+    return root, [] if again.returncode == 0 else stopped(" --check, after the removals,", again)
+
+
+def promotion_gate(root: Path) -> tuple[int, tuple[str, ...], tuple[str, ...]]:
+    """The gate's exit status, its lines on stdout and its lines on stderr, run on root as a separate process."""
+    result = promotion_run(root, f"tools/{GATE.name}")
+    return result.returncode, tuple(result.stdout.splitlines()), tuple(result.stderr.splitlines())
+
+
+def promotion_gap_problems(found: tuple[int, tuple[str, ...], tuple[str, ...]],
+                           gaps: tuple[int, tuple[str, ...], tuple[str, ...]] = PROMOTION_GAPS) -> list[str]:
+    """A problem unless found, the gate's exit status and lines on stdout and on stderr, equals gaps: 1 for an exit
+    status that differs, 1 for each line that gaps records and found lacks, 1 for each line that found holds and gaps
+    does not record, and 1 for each stream whose lines are the same but in another order; each line counted as many
+    times as it occurs. Where any is found, a last problem gives found whole, for review before it is recorded."""
+    problems = [] if found[0] == gaps[0] else [
+        f"the gate exits {found[0]} on the rehearsal's production build, not {gaps[0]}, as PROMOTION_GAPS records"]
+    for stream, printed, recorded in (("stdout", found[1], gaps[1]), ("stderr", found[2], gaps[2])):
+        lacking = collections.Counter(recorded) - collections.Counter(printed)
+        added = collections.Counter(printed) - collections.Counter(recorded)
+        for line, count in lacking.items():
+            problems += [f"PROMOTION_GAPS records {line!r} on {stream}, which the gate does not print"] * count
+        for line, count in added.items():
+            problems += [f"the gate prints {line!r} on {stream}, which PROMOTION_GAPS does not record"] * count
+        if not lacking and not added and printed != recorded:
+            problems.append(f"the gate prints the lines that PROMOTION_GAPS records on {stream} in another order")
+    return problems + ([f"the gate's whole output on the rehearsal's production build is {found!r}"]
+                       if problems else [])
+
+
+def promotion_problems() -> list[str]:
+    """The promotion rehearsal: the problems with a production build of this tree, as promotion would leave it,
+    beside the gaps that PROMOTION_GAPS records as reviewed.
+
+    It fails unless mode_copy_problems() finds none, unless promotion_root() builds the scratch production copy with
+    no problem, and unless promotion_gap_problems() finds none in the gate's output on it. Its negative controls must
+    each give a problem that the committed state does not give: mode_copy_problems() given BUILD_TEST with the base of
+    preview mode changed; promotion_gap_problems() given the gate's output with UNLISTED_GAP added to stdout, a gate
+    problem that the list does not record; given PROMOTION_GAPS with UNLISTED_GAP added to its stdout, a gap that the
+    gate does not give; and given the gate's output with another exit status; and the gate run again on the copy with
+    the committed site/install/claude/index.html put back, a family page that promotion did not remove, which changes
+    its output. It reads the build only through BUILDER and the gate only as a separate process, and it does not run
+    tools/copy-baseline.py, which needs a verified version folder that this tree does not hold."""
+    problems = list(mode_copy_problems())
+    try:
+        source = (REPO_ROOT / BUILD_TEST).read_text(encoding="utf-8")
+    except OSError as error:
+        return problems + [f"{BUILD_TEST} could not be read for the control of mode_copy_problems(): {error!r}"]
+    changed = source.replace('else "/draft/"', 'else "/drafts/"', 1)
+    if changed == source or not set(mode_copy_problems(changed)) - set(problems):
+        problems.append("mode_copy_problems() finds no problem with the base of preview mode changed in "
+                        f"{BUILD_TEST}'s set_mode()")
+    with tempfile.TemporaryDirectory() as scratch:
+        try:
+            root, stopped = promotion_root(Path(scratch))
+            if stopped:
+                return problems + stopped
+            found = promotion_gate(root)
+            gaps = promotion_gap_problems(found)
+            controls = [("the gate's output with an unlisted problem added",
+                         promotion_gap_problems((found[0], found[1] + (UNLISTED_GAP,), found[2]))),
+                        ("PROMOTION_GAPS with a gap that the gate does not give",
+                         promotion_gap_problems(found, (PROMOTION_GAPS[0], PROMOTION_GAPS[1] + (UNLISTED_GAP,),
+                                                        PROMOTION_GAPS[2]))),
+                        ("the gate's output with another exit status",
+                         promotion_gap_problems((found[0] + 1, found[1], found[2])))]
+            (root / CLAUDE).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(REPO_ROOT / CLAUDE, root / CLAUDE)
+            restored = promotion_gate(root)
+            controls.append((f"{CLAUDE} put back", promotion_gap_problems(restored) if restored != found else []))
+        except (AssertionError, KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
+            return problems + [f"the rehearsal's production copy could not be made, built or checked: {error!r}"]
+    problems += gaps
+    return problems + [f"the negative control with {what} gives no problem that the committed state does not give"
+                       for what, control in controls if not set(control) - set(gaps)]
 
 
 def version_problems() -> list[str]:
@@ -7206,6 +7469,7 @@ MAIN_CHECKS = (("all {cases_run} cases", ("failures += looped",)),
                ("main()'s call of case_run_problems()", ("main_call_problems()",)),
                ("its {len(MAIN_CALLS)} calls of checks", ("check_call_problems()",)),
                ("the workflow's path lists", ("workflow_path_problems()", "workflow_case_problems()")),
+               ("the promotion rehearsal", ("promotion_problems()",)),
                ("the Python version checks", ("version_problems()",)),
                ("the {len(SHEET_CASES)} cases of the stylesheet reader", ("sheet_case_problems()",)),
                ("the {len(PIN_CASES)} cases of the rule pin's comparison", ("pin_case_problems()",)),
@@ -7227,7 +7491,8 @@ MAIN_CALL_PIN = frozenset((
     "binding_form_problems()", "capture_problems()", "scope_sentence_problems()", "control_problems()",
     "each_name_control_problems()", "letter_case_problems()", "case_loop_problems()", "second_look_problems()",
     "main_call_problems()", "check_call_problems()", "workflow_path_problems()", "workflow_case_problems()",
-    "version_problems()", "sheet_case_problems()", "pin_case_problems()", "stylesheet_problems()"))
+    "promotion_problems()", "version_problems()", "sheet_case_problems()", "pin_case_problems()",
+    "stylesheet_problems()"))
 
 
 def check_call_problems(source: str | None = None) -> list[str]:
@@ -7351,6 +7616,7 @@ def main() -> int:
     failures += [f"the controls of each name: {problem}" for problem in each_name_control_problems()]
     failures += [f"the checked load: {problem}" for problem in checked_load_problems()]
     failures += [f"the workflow paths: {problem}" for problem in workflow_path_problems() + workflow_case_problems()]
+    failures += [f"the promotion rehearsal: {problem}" for problem in promotion_problems()]
     failures += [f"the stylesheets: {problem}"
                  for problem in sheet_case_problems() + pin_case_problems() + stylesheet_problems()]
     if not copied:
@@ -7399,7 +7665,7 @@ def main() -> int:
           f"the letter-case guard, "
           f"the case loop, the 2nd look, main()'s call of case_run_problems() and its {len(MAIN_CALLS)} calls of "
           f"checks, the "
-          f"workflow's path lists, the Python version checks, the "
+          f"workflow's path lists, the promotion rehearsal, the Python version checks, the "
           f"{len(SHEET_CASES)} cases of the "
           f"stylesheet reader, the {len(PIN_CASES)} cases of the rule pin's comparison and the rule pin of the "
           "stylesheets passed.")

@@ -3,7 +3,8 @@ name: Install page
 # Checks that the install page links each AI family's setup page with visible
 # buttons, and that each family page keeps its setup steps static, visible, and
 # complete, with no script involved. See tools/check-install-page.py for what it
-# proves and does not prove.
+# proves and does not prove. The test also rehearses promotion on a scratch
+# production build, so the path lists cover the inputs of that build too.
 
 on:
   pull_request:
@@ -40,6 +41,13 @@ on:
       - "tools/check-baseline-pin.py"
       - "tools/test-install-page.py"
       - "tools/install-page-rules.txt"
+      - "site-src/**"
+      - "cleanlanguage/skills/cleanlanguage/SKILL.md"
+      - "cleanlanguage/skills/cleanlanguage/references/**"
+      - "tools/sitemap-config.json"
+      - "tools/build-site.py"
+      - "tools/vendor/**"
+      - "tools/test-build-site.py"
       - "tools/check-python-version.py"
       - ".python-version"
       - ".github/workflows/install-page.yml"
@@ -79,6 +87,13 @@ on:
       - "tools/check-baseline-pin.py"
       - "tools/test-install-page.py"
       - "tools/install-page-rules.txt"
+      - "site-src/**"
+      - "cleanlanguage/skills/cleanlanguage/SKILL.md"
+      - "cleanlanguage/skills/cleanlanguage/references/**"
+      - "tools/sitemap-config.json"
+      - "tools/build-site.py"
+      - "tools/vendor/**"
+      - "tools/test-build-site.py"
       - "tools/check-python-version.py"
       - ".python-version"
       - ".github/workflows/install-page.yml"
