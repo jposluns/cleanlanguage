@@ -1009,7 +1009,7 @@ def set_mode(root: Path, mode: str) -> None:
     text (the staged-draft cases' '"base": "/",' edit among them) still find it. A preview or provisional member is
     removed wherever it stands among the top-level members, the last one included, and the result is read back: a
     site.json or sitemap config these edits cannot put in ``mode`` raises AssertionError rather than leaving the copy
-    in another mode. tools/test-build-site.py carries the same function; keep the 2 copies alike."""
+    in another mode. tools/test-build-site.py and tools/test-install-page.py carry it too; keep the 3 copies alike."""
     if mode not in MODES:
         raise ValueError(f"unknown build mode {mode!r}")
     path = root / "site-src/site.json"

@@ -128,8 +128,8 @@ def set_mode(root: Path, mode: str) -> None:
     exclusion for ``mode``, by text edits that keep every other byte of both files, so the fixtures that edit their
     text still find it. A preview or provisional member is removed wherever it stands among the top-level members,
     the last one included, and the result is read back: a site.json or sitemap config these edits cannot put in
-    ``mode`` raises AssertionError rather than leaving the copy in another mode. tools/test-release-links.py carries
-    the same function; keep the 2 copies alike."""
+    ``mode`` raises AssertionError rather than leaving the copy in another mode. tools/test-release-links.py and
+    tools/test-install-page.py carry the same function and MODES; keep the 3 copies alike, as the latter checks."""
     if mode not in MODES:
         raise ValueError(f"unknown build mode {mode!r}")
     path = root / "site-src/site.json"
