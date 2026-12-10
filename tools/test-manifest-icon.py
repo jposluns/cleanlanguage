@@ -7,6 +7,16 @@ offline with the standard library. Every image fixture is built at run time; no
 binary fixture file is tracked. OSError paths are driven by unittest.mock, not by
 chmod; a mock of a descriptor call is scoped to the descriptors opened for either
 the icon or the manifests, so it cannot fire on the wrong file.
+
+CL_icon.png is a 512 x 512 RGBA rendering of CL_icon.svg, a byte copy of
+site/assets/baseline/logos/cleanlanguage.svg (sha256
+285c37c1d77bc24206e31c3eb99837a79ba79f6c16b4ccbd7470f1fbfc58f985). It is made by
+the renderer icon-renderer-rp3.py (sha256
+c9cb38b438919174b7f11321e0e36723f9ad49250818e9c258f7366ada3f1a1e) with
+`python3 -I icon-renderer-rp3.py CL_icon.png`, on Python 3.14.4, Pillow 12.1.1
+and zlib 1.3.1, and gives sha256
+91dfdb39223050035fd6ffe5fd2ffd66d48c3eab5b0f850c001ae369cb82a03e. Another Pillow
+or zlib version can give other bytes.
 """
 from __future__ import annotations
 
