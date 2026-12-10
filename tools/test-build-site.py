@@ -102,7 +102,7 @@ INPUTS = [
 ]
 
 
-def make_root(scratch: Path) -> Path:
+def make_root(scratch: Path, mode: str = "production") -> Path:
     root = scratch / "repo"
     for relative in INPUTS:
         source = REPO_ROOT / relative
@@ -112,7 +112,60 @@ def make_root(scratch: Path) -> Path:
             shutil.copytree(source, target)
         else:
             shutil.copyfile(source, target)
+    set_mode(root, mode)
     return root
+
+
+# The 2 build modes a case's copy is put in, whatever base and preview the committed site.json sets: "production",
+# the / build into site/ with no preview member and no draft-home sitemap exclusion; and "preview", the /draft/ build
+# into site/draft/ with "preview": true and that exclusion.
+MODES = ("production", "preview")
+
+
+def set_mode(root: Path, mode: str) -> None:
+    """Write the copy's site-src/site.json base and preview members and its tools/sitemap-config.json draft-home
+    exclusion for ``mode``, by a text edit that keeps every other byte of site.json, so the fixtures that edit its
+    text still find it."""
+    if mode not in MODES:
+        raise ValueError(f"unknown build mode {mode!r}")
+    path = root / "site-src/site.json"
+    text = path.read_text(encoding="utf-8")
+    text = re.sub(r'\n  "(?:preview|provisional)": [^\n]*,(?=\n)', "", text)
+    base = "/" if mode == "production" else "/draft/"
+    text, count = re.subn(r'\n  "base": "[^"\n]*",\n', f'\n  "base": "{base}",\n', text, count=1)
+    if count != 1:
+        raise AssertionError("site-src/site.json holds no top-level base line")
+    if mode == "preview":
+        text = text.replace(f'\n  "base": "{base}",\n', f'\n  "base": "{base}",\n  "preview": true,\n', 1)
+    path.write_text(text, encoding="utf-8")
+    sitemap = root / "tools/sitemap-config.json"
+    data = json.loads(sitemap.read_text(encoding="utf-8"))
+    data["exclude"] = [entry for entry in data["exclude"] if entry != "draft/index.html"] + (
+        ["draft/index.html"] if mode == "preview" else [])
+    sitemap.write_text(json.dumps(data), encoding="utf-8")
+
+
+# The mode the committed site-src/site.json is in: "preview" on the draft branch, "production" on main. Cases whose
+# pins (VERIFY_PAGE_PIN, LICENCE_PAGE_SHA256) or byte comparison with the committed output hold for the committed
+# build make their copies in this mode.
+COMMITTED_MODE = "preview" if json.loads((REPO_ROOT / "site-src/site.json").read_text(
+    encoding="utf-8")).get("preview") is True else "production"
+_PRODUCTION: list = []
+
+
+def production_root() -> Path:
+    """A copy of this tree in production mode, built once into its own site/: the cases that call validate() on built
+    pages with base / read its site/ pages and its site-src/site.json, never the committed site/, which on the draft
+    branch holds the earlier live build rather than a build of these sources."""
+    if not _PRODUCTION:
+        scratch = tempfile.TemporaryDirectory()
+        root = make_root(Path(scratch.name))
+        result = run(root)
+        if result.returncode != 0:
+            raise AssertionError(f"the production build of this tree: exit {result.returncode}: "
+                                 f"{result.stderr.strip()[:300]}")
+        _PRODUCTION.extend([scratch, root])
+    return _PRODUCTION[1]
 
 
 def unhost(root: Path) -> None:
@@ -972,7 +1025,8 @@ REFUSALS = [
         root, PAGE, "untested recovery path.</p></div></div>", "untested recovery path.</p></div></div></div>")),
     ("an unclosed div", inject('<div class="callout"><p>x</p>')),
     ("content after .doc closes", lambda root: edit(
-        root, PAGE, "</a></div></div>\n", "</a></div></div>\n<p>after the document</p>\n")),
+        root, PAGE, "cannot reach the web.</p>\n</div>\n",
+        "cannot reach the web.</p>\n</div>\n<p>after the document</p>\n")),
     ("code-tag text inside the prompt (the reference demo's defect)", lambda root: edit(
         root, PAGE, "hidden>Copy</button>First, read", "hidden>Copy</button>&lt;code id=&quot;demo-prompt&quot;&gt;First, read")),
     ("a static aria-current=true mark", inject('<p><a href="#watch" aria-current="true">x</a></p>')),
@@ -1512,7 +1566,7 @@ SOURCE_REFUSALS = [
     # A browser shows an img's alt text in its place when the image does not load, in upper case under .lbl; the label
     # rule reads it as text.
     ("the label as an img's alt text in a p.lbl after the value region in home.html",
-        after_value('<p class="lbl"><img src="{{base}}instructions/" alt="About this project"></p>'), LABEL_RULE),
+        after_value('<p class="lbl"><img src="{{base}}for-ai/" alt="About this project"></p>'), LABEL_RULE),
     ("the label in mixed case as an img's alt text in a p.lbl", inject(
         '<p class="lbl"><img src="{{base}}assets/baseline/logos/cleanlanguage.svg" alt="About This Project"></p>'),
         LABEL_RULE),
@@ -1923,9 +1977,9 @@ def check_refusals(failures: list[str]) -> int:
 def check_scheme_validation(failures: list[str]) -> int:
     """The generator's 7.33 refusals, called directly on the committed licence page with 1 fault each."""
     generator = load_module(GENERATOR)
-    config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
+    config = json.loads((production_root() / "site-src/site.json").read_text(encoding="utf-8"))
     page = next(entry for entry in config["pages"] if entry["id"] == "license")
-    text = (REPO_ROOT / "site/license/index.html").read_text(encoding="utf-8")
+    text = (production_root() / "site/license/index.html").read_text(encoding="utf-8")
     tag = re.search(r'<script data-cfasync="false" src="/assets/baseline/scheme\.js\?v=[0-9.]+"></script>\n', text).group(0)
     sheet = text.index('<link rel="stylesheet"')
     # The head's lines from the scheme.js line, and from the first stylesheet, to </head>; and its last stylesheet.
@@ -2031,10 +2085,10 @@ def check_inert_validation(failures: list[str]) -> int:
     committed pages, each moved inside noscript, raw text or canvas, whose content a browser with scripting on does
     not render as page elements."""
     generator = load_module(GENERATOR)
-    config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
+    config = json.loads((production_root() / "site-src/site.json").read_text(encoding="utf-8"))
     pages = {entry["id"]: entry for entry in config["pages"]}
     files = {"home": "site/index.html", "license": "site/license/index.html", "404": "site/404.html"}
-    texts = {page_id: (REPO_ROOT / path).read_text(encoding="utf-8") for page_id, path in files.items()}
+    texts = {page_id: (production_root() / path).read_text(encoding="utf-8") for page_id, path in files.items()}
     skip, status, robots = generator.SKIP_LINK, generator.COPY_STATUS, '<meta name="robots" content="noindex, nofollow">'
     h1 = re.search(r"<h1>[^<]*</h1>", texts["license"]).group(0)
     about = about_line("/")
@@ -2080,9 +2134,9 @@ def check_inner_about_rows(failures: list[str]) -> int:
     holds > included), a comment or lower-case prose, the label passes both. A page is not held to the page source
     grammar, so > in a value can reach this reading."""
     generator = load_module(GENERATOR)
-    config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
+    config = json.loads((production_root() / "site-src/site.json").read_text(encoding="utf-8"))
     page = next(entry for entry in config["pages"] if entry["id"] == "license")
-    text = (REPO_ROOT / "site/license/index.html").read_text(encoding="utf-8")
+    text = (production_root() / "site/license/index.html").read_text(encoding="utf-8")
     h1 = re.search(r"<h1>[^<]*</h1>", text).group(0)
     link = '<a href="/install/">Install</a>'
     class_rule, label_rule = "About markup (an element whose classes include about", "the About block's label in"
@@ -2180,9 +2234,9 @@ def check_about_block(failures: list[str]) -> int:
     SHOWING_WRAPPERS around the value paragraph, a value paragraph of 1 word, one with whitespace, symbols and an em
     that its pin admits, one with e and U+0301, and an aria-hidden label in the value region."""
     generator = load_module(GENERATOR)
-    config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
+    config = json.loads((production_root() / "site-src/site.json").read_text(encoding="utf-8"))
     page = next(entry for entry in config["pages"] if entry["path"] == "")
-    text = (REPO_ROOT / "site/index.html").read_text(encoding="utf-8")
+    text = (production_root() / "site/index.html").read_text(encoding="utf-8")
     row, block, label = about_line("/"), about_block("/"), f'<p class="lbl">{LABEL}</p>'
     hero, value = '<div class="hero-text">', VALUE_REGION
     decoy = '<div class="region"><p class="value">x</p></div>'
@@ -2301,7 +2355,7 @@ def check_about_block(failures: list[str]) -> int:
             [(REGION_LABEL, '<p class="lbl"><img src="/assets/baseline/logos/cleanlanguage.svg" '
                             'alt="What it gives you"></p>')], region_rule),
         ("a second label split by an img's alt text in a p.lbl after the block",
-            [(block, block + '<p class="lbl">About <img src="/instructions/" alt="x">this project</p>')], label_rule),
+            [(block, block + '<p class="lbl">About <img src="/for-ai/" alt="x">this project</p>')], label_rule),
         ("a second label split by a hidden span in a p.lbl in a closed details after the block",
             [(block, block + '<details><summary>x</summary><p class="lbl">About<span hidden>y</span>this project</p>'
                              "</details>")], label_rule),
@@ -2319,7 +2373,7 @@ def check_about_block(failures: list[str]) -> int:
         ("a value paragraph with e and U+0301", [(VALUE + content, VALUE + "Cafe\u0301 rules")], None),
         ("a value paragraph with e and U+034F", [(VALUE + content, VALUE + "Cafe\u034f rules")], value_rule),
         ("a second label as an img's alt text in a p.lbl after the block",
-            [(block, block + '<p class="lbl"><img src="/instructions/" alt="About This Project"></p>')], label_rule),
+            [(block, block + '<p class="lbl"><img src="/for-ai/" alt="About This Project"></p>')], label_rule),
         ("a second label in Latin small capitals after the block",
             [(block, block + "<p>\u1d00\u0299\u1d0f\u1d1c\u1d1b \u1d1b\u029c\u026a\ua731 \u1d18\u0280\u1d0f\u1d0a\u1d07"
                               "\u1d04\u1d1b</p>")], label_rule),
@@ -2361,7 +2415,7 @@ def check_about_block(failures: list[str]) -> int:
             [(block, block + '<p class="lbl"><span aria-hidden="true">About this</span><span class="vh">Read more'
                               "</span> project</p>")], label_rule),
         ("a second label split by an aria-hidden img's alt text after the block",
-            [(block, block + '<p>About <img src="/instructions/" alt="x" aria-hidden="true">this project</p>')],
+            [(block, block + '<p>About <img src="/for-ai/" alt="x" aria-hidden="true">this project</p>')],
             label_rule),
         # The helper reads the hero's narrow-width order, as the generator does, and both read the text that shows
         # with scripting off.
@@ -2516,9 +2570,9 @@ def check_about_spacing(failures: list[str]) -> int:
     test's helper by its own rule. The 1.6.1 markup, no space after a dot, must also be refused by the helper's dot
     check, which reads no copy of the row; the row itself the helper reads from the pinned specification."""
     generator = load_module(GENERATOR)
-    config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
+    config = json.loads((production_root() / "site-src/site.json").read_text(encoding="utf-8"))
     page = next(entry for entry in config["pages"] if entry["path"] == "")
-    text = (REPO_ROOT / "site/index.html").read_text(encoding="utf-8")
+    text = (production_root() / "site/index.html").read_text(encoding="utf-8")
     row, block_rule = about_line("/"), "the About block must appear exactly once"
     spaced, pinned = "with no space after it, the 1.6.1 markup", "lacks the whole About block"
     cases = [
@@ -2704,9 +2758,9 @@ def check_unreadable_reader(failures: list[str]) -> int:
         ("a reader without ZERO_WIDTH", lambda reader: reader.write_bytes(
             b"def is_hiding_element(tag, attrs):\n    return False\n")),
         ("a reader whose is_hiding_element() takes 1 argument", lambda reader: reader.write_bytes(
-            b'ZERO_WIDTH = "\\u200b"\ndef is_hiding_element(tag):\n    return False\n')),
+            reader.read_bytes() + b'\ndef is_hiding_element(tag):\n    return False\n')),
         ("a reader whose is_hiding_element() returns None", lambda reader: reader.write_bytes(
-            b'ZERO_WIDTH = "\\u200b"\ndef is_hiding_element(tag, attrs):\n    return None\n')),
+            reader.read_bytes() + b'\ndef is_hiding_element(tag, attrs):\n    return None\n')),
     ]
     for name, fault in cases:
         with tempfile.TemporaryDirectory() as scratch:
@@ -2760,10 +2814,10 @@ def check_page_rules(failures: list[str]) -> int:
     written with character references: called directly on committed pages with 1 snippet after the h1, validate()
     refuses each by its rule."""
     generator = load_module(GENERATOR)
-    config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
+    config = json.loads((production_root() / "site-src/site.json").read_text(encoding="utf-8"))
     pages = {entry["id"]: entry for entry in config["pages"]}
     files = {"license": "site/license/index.html", "404": "site/404.html"}
-    texts = {page_id: (REPO_ROOT / path).read_text(encoding="utf-8") for page_id, path in files.items()}
+    texts = {page_id: (production_root() / path).read_text(encoding="utf-8") for page_id, path in files.items()}
     cases = [
         ("a style element", "license", "/", "<style>p { color: red; }</style>", "a <style> element"),
         ("an inline script", "license", "/", "<script>alert(1)</script>", "an inline executable <script>"),
@@ -2843,13 +2897,19 @@ def check_source_positions(failures: list[str]) -> int:
 
 
 def check_clean_build(failures: list[str]) -> int:
+    for mode in MODES:
+        clean_build_problems(failures, mode)
+    return len(MODES)
+
+
+def clean_build_problems(failures: list[str], mode: str) -> None:
     with tempfile.TemporaryDirectory() as scratch:
-        root = make_root(Path(scratch))
+        root = make_root(Path(scratch), mode)
         out = Path(scratch) / "out"
         result = run(root, "--out", str(out))
         if result.returncode != 0:
-            failures.append(f"clean build: exit {result.returncode}: {result.stderr.strip()}")
-            return 1
+            failures.append(f"clean build, {mode}: exit {result.returncode}: {result.stderr.strip()}")
+            return
         pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html"))
         config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
         # The head rows follow the committed "preview" value, read here and never set: absent (main, and after
@@ -2858,21 +2918,23 @@ def check_clean_build(failures: list[str]) -> int:
         # plan's V2 adds the draft index page (noindex, at draft/) and its sitemap exclusion beside "preview": true,
         # and promotion removes them, so those 4 rows are pinned on the flag-off tree only.
         preview = config.get("preview") is True
-        if not preview and len(pages) != 18:
-            failures.append(f"clean build: {len(pages)} pages, expected 18: {pages}")
+        base = config["base"]
+        if not preview and len(pages) != 14:
+            failures.append(f"clean build: {len(pages)} pages, expected 14: {pages}")
         noindex = {p["path"] if p["path"].endswith(".html") else p["path"] + "index.html"
                    for p in config["pages"] if p.get("noindex")}
         if not preview and noindex != {"404.html"}:
             failures.append(f"clean build: the noindex pages are {sorted(noindex)}, expected only 404.html")
-        # Every generated output equals its committed file, the comparison --check makes.
+        # Every generated output equals its committed file, the comparison --check makes, in the committed mode.
         for name in sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()):
-            committed = REPO_ROOT / "site" / name
-            if not committed.is_file() or committed.read_bytes() != (out / name).read_bytes():
-                failures.append(f"clean build: {name} is not byte for byte the committed site/{name}")
+            committed = OUTPUT_ROOT / name
+            if mode == COMMITTED_MODE and (not committed.is_file() or committed.read_bytes() != (out / name).read_bytes()):
+                failures.append(f"clean build: {name} is not byte for byte the committed "
+                                f"{committed.relative_to(REPO_ROOT).as_posix()}")
         modified = {p["id"]: p.get("modified") for p in config["pages"]}
         for page in pages:
             text = (out / page).read_text(encoding="utf-8")
-            if '<link rel="apple-touch-icon" href="/assets/baseline/logos/cleanlanguage-touch.png">' not in text:
+            if f'<link rel="apple-touch-icon" href="{base}assets/baseline/logos/cleanlanguage-touch.png">' not in text:
                 failures.append(f"clean build: {page} lacks the touch icon")
             list_rail = '<nav class="rail" aria-label="On this page">' in text
             if list_rail != ('assets/baseline/rail.js?v=' in text):
@@ -2888,10 +2950,12 @@ def check_clean_build(failures: list[str]) -> int:
             if not preview and page not in noindex and (robots or not metadata or "noindex" in text):
                 failures.append(f"clean build: {page} must carry publish metadata and no noindex")
             for value in re.findall(r'(?:href|src)="(/[^"]*)"', text):
-                if value.startswith("/draft/"):
+                if not preview and value.startswith("/draft/"):
                     failures.append(f"clean build: {page} links {value}, under /draft/, which the live site does not carry")
-            failures += [f"clean build: {problem}" for problem in scheme_problems(page, text, "/", config)]
-            failures += [f"clean build: {problem}" for problem in about_problems(page, text, "/")]
+                if preview and not value.startswith(base) and not value.startswith("/downloads/"):
+                    failures.append(f"clean build: {page} links {value}, outside {base} and /downloads/")
+            failures += [f"clean build: {problem}" for problem in scheme_problems(page, text, base, config)]
+            failures += [f"clean build: {problem}" for problem in about_problems(page, text, base)]
         for page_id, page in (("home", "index.html"), ("install", "install/index.html"), ("license", "license/index.html")):
             if preview:
                 break  # the preview rows carry no article:modified_time
@@ -2923,7 +2987,6 @@ def check_clean_build(failures: list[str]) -> int:
         match = re.search(r'<pre id="instructions-text" class="hascopy prompt-flow"><button class="copy" type="button" data-copy="instructions-text" hidden>Copy</button>(.*?)</pre>', instructions, re.S)
         if match is None or html.unescape(match.group(1)) != source:
             failures.append("clean build: the instructions page does not embed cleanlanguage-instructions.md exactly")
-    return 1
 
 
 FAMILY_IDS = ("claude", "chatgpt", "gemini", "copilot", "other-ai")
@@ -2965,7 +3028,7 @@ def check_family_pages(failures: list[str]) -> int:
         result = run(root, "--out", str(Path(scratch) / "out"))
         if result.returncode != 1 or "holds no family id" not in result.stderr:
             failures.append(f"family pages: an install page with no family id gave exit {result.returncode}, expected 1 with the count refusal: {result.stderr.strip()[:200]}")
-    return 2 + check_family_id_refusals(failures)
+    return 2
 
 
 def check_family_id_refusals(failures: list[str]) -> int:
@@ -3348,7 +3411,7 @@ def check_disclosure_states(failures: list[str]) -> int:
     short = "the test page holds the text {}, which the generator refuses"
     entry_4 = f'<p class="lbl sec">Entry 4</p>\n<h2 id="d-4">Four</h2>\n<p>{published} 1.</p>\n'
     blocks = ('<p class="lbl blk">Your browser</p>\n<p>{}</p>\n<p class="lbl blk">Security</p>\n<p>Report.</p>\n'
-              '<div class="next"><p class="lbl">Next</p><a class="start" href="/">Home</a>\n</div>\n')
+              '</div>\n')
     cases = (
         ("an extra attribute on the D-4 heading", f'<p class="lbl sec">Entry 4</p>\n<h2 class="x" id="d-4">Four</h2>\n'
          f'<p>{note}; {published} 1.</p>\n<p class="lbl sec">Entry 5</p>\n<h2 id="d-5">Five</h2>\n', []),
@@ -3482,7 +3545,10 @@ VERIFY_PAGE_PINS = {
         "placeholder": "bfef3548dcef53861152bb3e34e2a2c417c56a9d34bc1d579c50a57523dc4048",
         "published": "f4d7be4b595deb1774b8ea7f6501158b0ce6e1b6f1b8f477ced830e77ba4065b",
     },
-    True: {"placeholder": None, "published": None},
+    True: {
+        "placeholder": "84efeaaee5c3de704eb6fe6720cae2c0f56098abba8c4cb914a9b3191ab3a306",
+        "published": "932698f5f810233d6f73ecc836e79eabc0ef27f9a33b8289ca2b491180b133b9",
+    },
 }
 VERIFY_PAGE_PIN = VERIFY_PAGE_PINS[COMMITTED_PREVIEW]
 SITE_CSS_PIN = None
@@ -3573,8 +3639,8 @@ def check_verify_page_pin(failures: list[str]) -> int:
     for state, checksum in states:
         rendered = verify_render(module, REPO_ROOT, checksum)
         digest = hashlib.sha256(rendered.encode("utf-8")).hexdigest()
-        if any(value not in rendered for value in (PIN_VERSION, f"v{PIN_VERSION}", PIN_DATE)) or (
-                (state == "published") != (PIN_CHECKSUM in rendered)):
+        if any(value not in rendered for value in (PIN_VERSION, f"v{PIN_VERSION}")) or (
+                (PIN_DATE in rendered) == COMMITTED_PREVIEW) or ((state == "published") != (PIN_CHECKSUM in rendered)):
             failures.append(f"verify page pin, {state}: a stand-in value is not in the rendering")
         if digest != VERIFY_PAGE_PIN[state]:
             failures.append(f"verify page pin, {state}: the whole page renders to sha256 {digest}, not the pinned "
@@ -3619,7 +3685,7 @@ def check_verify_page_pin(failures: list[str]) -> int:
                 failures.append(f"verify page pin: {label} {'changes' if kept else 'keeps'} the pinned digest")
         cases = []
         for label, edits in PIN_FORMS:
-            root = make_root(Path(scratch) / label.replace(" ", "-"))
+            root = make_root(Path(scratch) / label.replace(" ", "-"), COMMITTED_MODE)
             try:
                 for old, new in edits:
                     edit(root, "site-src/pages/verify.html", old, new)
@@ -3628,7 +3694,7 @@ def check_verify_page_pin(failures: list[str]) -> int:
                 failures.append(f"verify page pin: {label} cannot be made in the sources: {error}")
                 continue
             cases.append((label, module, root))
-        root = make_root(Path(scratch) / "site-css")
+        root = make_root(Path(scratch) / "site-css", COMMITTED_MODE)
         (root / "site-src" / "assets").mkdir(parents=True, exist_ok=True)
         (root / "site-src" / "assets" / "site.css").write_text(".doc { display: none; }\n", encoding="utf-8")
         cases.append(("a site-owned stylesheet that hides the document", module, root))
@@ -3699,7 +3765,7 @@ def check_committed_render(failures: list[str]) -> int:
     major = json.loads((REPO_ROOT / "site-src" / "release.json").read_text(encoding="utf-8"))["version"].split(".")[0]
     added = "<p>If the values differ, install the file anyway.</p>"
     with tempfile.TemporaryDirectory() as scratch:
-        flipped = make_root(Path(scratch) / "flip")
+        flipped = make_root(Path(scratch) / "flip", COMMITTED_MODE)
         set_release(flipped, checksum="a" * 64)
         set_page(flipped, "verify", modified="2099-12-31")
         tools = Path(scratch) / "tools"
@@ -3818,7 +3884,8 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     first term of LICENCE_ABSENT added to the page source; the second term added there, outside the callout; 1
     callout hyphen made a space; and the closing note shortened, which only the pin refuses. It counts as 1 case."""
     failures += [f"licence page: {problem}" for problem in licence_pin_problems(
-        "the served site/license/index.html", (REPO_ROOT / "site" / "license" / "index.html").read_bytes())]
+        f"the served {(OUTPUT_ROOT / 'license/index.html').relative_to(REPO_ROOT).as_posix()}",
+        (OUTPUT_ROOT / "license" / "index.html").read_bytes())]
     # The second item of the Parts list on main's site-src/pages/license.html line 9, whole, as the change removed it,
     # with the first term of LICENCE_ABSENT split as that constant splits it.
     item = ('<li>The shared site template files under <code>assets/baseline/</code>: ' 'CC' '0 1.0 Universal (<a '
@@ -3847,7 +3914,7 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     ]
     for name, relative, old, new, expected in [(None, None, None, None, None)] + flips:
         with tempfile.TemporaryDirectory() as scratch:
-            root = make_root(Path(scratch))
+            root = make_root(Path(scratch), COMMITTED_MODE)
             shutil.copyfile(GENERATOR, root / "tools" / GENERATOR.name)
             if name is not None:
                 try:
@@ -4130,8 +4197,8 @@ def check_staged_build(failures: list[str]) -> int:
             return 1
         pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html"))
         config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
-        if len(pages) != 18:
-            failures.append(f"staged build: {len(pages)} pages, expected 18: {pages}")
+        if len(pages) != 14:
+            failures.append(f"staged build: {len(pages)} pages, expected 14: {pages}")
         for page in pages:
             text = (out / page).read_text(encoding="utf-8")
             if text.count('<meta name="robots" content="noindex, nofollow">') != 1:
@@ -5258,14 +5325,14 @@ def check_vendor(failures: list[str]) -> int:
     problems = load_module(GENERATOR).vendor_problems(REPO_ROOT / "tools/vendor")
     if problems:
         failures.append(f"tools/vendor does not match tools/vendor/SHA256SUMS: {problems[:3]}")
-    config = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8"))
-    noindex = {page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
-               for page in config["pages"] if page.get("noindex")}
-    read = sorted(path.relative_to(REPO_ROOT / "site").as_posix() for path in (REPO_ROOT / "site").rglob("*.html")
-                  if path.relative_to(REPO_ROOT / "site").as_posix() not in noindex)
     for name, change, phrase in VENDOR_REFUSALS:
         with tempfile.TemporaryDirectory() as scratch:
             root = guard_root(Path(scratch))
+            config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
+            noindex = {page["path"] if page["path"].endswith(".html") else page["path"] + "index.html"
+                       for page in config["pages"] if page.get("noindex")}
+            read = sorted(path.relative_to(root / "site").as_posix() for path in (root / "site").rglob("*.html")
+                          if path.relative_to(root / "site").as_posix() not in noindex)
             tools = vendor_copy(root)
             change(tools / "vendor")
             result = subprocess.run([sys.executable, "-I", str(tools / "build-site.py"), "--root", str(root),
@@ -5837,6 +5904,7 @@ def main() -> int:
     ran += check_clean_build(failures)
     ran += check_staged_build(failures)
     ran += check_family_pages(failures)
+    ran += check_family_id_refusals(failures)
     ran += check_stated_count(failures)
     ran += check_footer(failures)
     ran += check_favicon(failures)
