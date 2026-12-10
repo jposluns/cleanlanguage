@@ -13,12 +13,13 @@ functions, loaded as a module (such as ``validate()``, ``with_about()``,
 ``install_gate()`` and ``load_release()``), on pages of the production build,
 snippets or release values, or check this file's own readers (such as the
 stylesheet coverage check and the About helper) against stylesheet texts, the
-pinned specification and pages of the production build. Among them, the pin of the whole verify
-page (VERIFY_PAGE_PIN, SITE_CSS_PIN, check_verify_page_pin) and its tie to
-the committed release (check_committed_render) load the generator, or a
-changed copy of it, and take that page from verify_page(), which runs the
-whole build() and writes nothing, so a fault that makes the generator refuse
-any page fails these cases too; the pin's comment names how to update it.
+pinned specification and pages of the production build. Among them, the
+pin of the whole verify page (VERIFY_PAGE_PIN, SITE_CSS_PIN,
+check_verify_page_pin) and its tie to the committed release
+(check_committed_render) load the generator, or a changed copy of it,
+and take that page from verify_page(), which runs the whole build() and
+writes nothing, so a fault that makes the generator refuse any page
+fails these cases too; the pin's comment names how to update it.
 The first case runs ``--check`` on this repository. One checks that
 ``site/favicon.ico``, listed in ``static_files``, is byte for byte the
 card builder's favicon that the baseline version publishes for this site:
@@ -1951,8 +1952,8 @@ def check_rail_reader(failures: list[str]) -> int:
             rail = re.search(r'<nav class="rail".*?</nav>', built.read_text(encoding="utf-8")) if built.is_file() else None
             rails.append(rail.group(0) if rail else None)
             if result.returncode != 0 or rail is None or (old and rails[-1] != rails[0]):
-                failures.append(f"rail reader '{name}': exit {result.returncode}, expected 0 with the built use page's rail "
-                                f"({result.stderr.strip()[:200] or (rails[-1] or 'no rail')[-200:]})")
+                failures.append(f"rail reader '{name}': exit {result.returncode}, expected 0 with the built use page's "
+                                f"rail ({result.stderr.strip()[:200] or (rails[-1] or 'no rail')[-200:]})")
     return len(cases)
 
 

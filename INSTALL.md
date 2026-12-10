@@ -43,7 +43,7 @@ Use this when Skills are unavailable.
 Use the Clean Language instructions in project knowledge for every response unless I explicitly tell you not to.
 ```
 
-## Install the plugin in your AI development tool
+## Install the plugin in your AI development assistant
 
 In a Claude Code session, install the plugin from the Clean Language repository with 1 command:
 
@@ -71,7 +71,7 @@ On a version earlier than the commands above need, add the Clean Language reposi
 
 In a session, run these 2 commands in turn. If the install command does not install the plugin, update Claude Code and use the commands above.
 
-All the commands above, the fallback commands included, install the plugin as it is currently published in the repository. They are not pinned to a release tag, so the plugin they install can be newer than the plugin of a given release.
+The install commands above, the fallback install command included, install the plugin as it is currently published in the repository. They are not pinned to a release tag, so the plugin they install can be newer than the plugin of a given release.
 
 Releases from the one that added the plugin zip on also publish it with a checksum list; the releases page shows which releases carry it. The zip is the copy of a release that you can verify:
 

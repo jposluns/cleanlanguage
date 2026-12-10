@@ -6517,10 +6517,13 @@ def version_binding_problems(source: str | None = None) -> list[str]:
     controls = [("a literal rebinding of PAGE_BASELINE at the end of this file", f"{text}\n{literal}\n")]
     lines = text.split("\n")
     for target in pinned["PAGE_BASELINE"][:1]:
-        line = lines[target.lineno - 1]
+        statement = next(node for node in unscoped_statements(tree)
+                         if isinstance(node, ast.Assign) and node.targets[0] is target)
+        head = lines[statement.lineno - 1].encode()[:statement.col_offset].decode()
+        tail = lines[statement.end_lineno - 1].encode()[statement.end_col_offset:].decode()
         controls.append(("a literal in place of the pinned assignment of PAGE_BASELINE",
-                         "\n".join(lines[:target.lineno - 1] + [line[:target.col_offset] + literal]
-                                   + lines[target.lineno:])))
+                         "\n".join(lines[:statement.lineno - 1] + [head + literal + tail]
+                                   + lines[statement.end_lineno:])))
     return problems + [f"the negative control with {what} gives no problem that this file does not give"
                        for what, control in controls if not set(version_binding_problems(control)) - set(problems)]
 
