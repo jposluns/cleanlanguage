@@ -2,15 +2,15 @@
 # Written by tools/copy-baseline.py and checked by tools/check-baseline-pin.py; the paths under
 # assets/baseline/ are relative to the site's output root (site/draft/ while staged, site/ after
 # promotion), and each build tool's key under .baseline/ is relative to the repository root, outside site/.
-# Source: unreleased draft copy of baseline 1.17.3 with gold headings, banner titles and dark-band headings (posluns, commit 47ea5b1), for /draft/ only, archive sha256 2a6022d288f5e0900f9e260eb0dd4fdaff305d59dc16f0d4f8196437069e12ff;
-# SHA256SUMS sha256 7c31526a6e6c1ef5c4e8108aa853f280f65eaee62bbc8178d875a7054b654076, copied to .baseline/SHA256SUMS.
+# Source: unreleased fourth draft copy of baseline 1.17.3 with fixed gold heading inks, dark-band heading independence and override rejection (posluns, commit 40e71c1), for /draft/ only, archive sha256 85210864f46bf3de34a107a1b9afcb5831538e06e86ce18921f279e56bb7e110;
+# SHA256SUMS sha256 b20b8df7c918eb9597e3150ff840175e8d4dfa6d0f405caf122d513a8374a11a, copied to .baseline/SHA256SUMS.
 # Never edit a copied file; a new version arrives as a new copy and a new pin.
 version = "1.17.3"
 
 [files]
 "assets/baseline/LICENSE" = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
 "assets/baseline/NOTICE.md" = "161ad1da47a6083558c90e407b0ddd37765827c7ec304b2584497faa2992b5eb"
-"assets/baseline/baseline.css" = "bede06e30cb99f11d762c906c3d374a8351c6a746b2a1c8de99be9c168c967a8"
+"assets/baseline/baseline.css" = "2ee248fb93e904cccbb65904bd621bc2d27daec2c584f58ee478944d30efcfbb"
 "assets/baseline/copy.js" = "a5078520b537bf9d7c9c5f04ddc0d6007d05b55e2a205b5ff3101e756de74647"
 "assets/baseline/fonts.css" = "b9573d444f52dc81cae6e2620aedfe819976858bd7224bfa721ec00b8880dfad"
 "assets/baseline/fonts/dancing-script-LICENSE.txt" = "c02c0002d3bbd41a16933c162888c400469c7029f1362ca9d60d5ed20ea7d157"
@@ -38,12 +38,12 @@ version = "1.17.3"
 "assets/baseline/marks/github-invertocat-white.svg" = "ccd84c89b1056345608fc3489357f8acc7397e49a3cdc2d418b6c8016911d47b"
 "assets/baseline/marks/linkedin-in-bug.png" = "3c0149f26168b5fe0f43e68664abe40341a6443b3cd435d18a73e12f64f8b600"
 "assets/baseline/marks/orcid-id.svg" = "195be086656233fc1a0089086d9190d28dc6abce39c2290612d1893233e1f166"
-"assets/baseline/palettes.css" = "c924c9c9dd1826e4fcbafc4efcf62a23af4d528d2c8e35f67b0e3bbeed2b3e6b"
+"assets/baseline/palettes.css" = "437e709fb66b33a9109cb0a47ab8865f3d403d6fc7011354d182e56d9313f40e"
 "assets/baseline/rail.js" = "83a27465fe49c60282e31306a64d3c19c98bd13dc8125fa75fb2a3c9c74d3bc2"
 "assets/baseline/scheme.js" = "39d035d986f53c987cbe92516b9a5fd499af5c7fcdda701ea896c63c45ef1634"
 "assets/baseline/search.js" = "ff39a504d988c51510be466b2ad7e5eb2edf8299eead35b4070a20ac768359bb"
 "assets/baseline/select.js" = "2c4e1f1a2cc00c49dc013fd421b16c14cdc89eb873fc57f7768be90604d4bf90"
-".baseline/check_palette.py" = "6e6e1f4c1423e69f131001e8486bb55a24e50a717bbd10f8a4ab611d1cd68c3e"
+".baseline/check_palette.py" = "6525cb171ae05f330315a313bf185cd0d52badd938b0c2c8b1af598570fb2e9a"
 ".baseline/build_card.js" = "3ab9bcc1963ef9ed11fd5b19928a16e9662360defe77c4fdad7b83f07e70aaa6"
 ".baseline/card-fonts/Inter-Bold.otf" = "00fd6f4691ee8884a33b46bf45851b341927c37c30064f558e1befb242971c49"
 ".baseline/card-fonts/Inter-ExtraBold.otf" = "2012ceaf1470372c415f95c00495a1ad1ebdcd1cd6a6225808f011d459a9b12a"

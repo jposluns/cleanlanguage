@@ -6,16 +6,20 @@
    contrast-report.txt. No en or em dashes appear in this file.
    From 1.17.3 each scheme sets --heading-fg, the heading ink of
    every page title and section heading: gold for every scheme
-   (owner ruling 2026-12-09), measured at 4.5:1 or better on
-   --bg, --surface-sunken, --surface-raised and --callout-bg and
-   visibly distinct from --text in both schemes, and
+   (owner ruling 2026-12-09 (17:35), panels Q-GOLD2 and Q-GOLD3
+   (18:08, 18:57), confirmed by the owner 19:14), measured at
+   4.5:1 or better on --bg, --surface-sunken, --surface-raised
+   and --callout-bg and visibly distinct from --text in both
+   schemes. Dark-band headings in dark mode are the dark gold
+   #d1b55d, the band's own ink in baseline.css, independent of
+   --heading-fg, 4.5:1 or better on --surface-sunken.
    --banner-ink, the banner title's ink in every banner variant
-   and the light-mode dark-band heading ink: one pale gold for
-   every scheme (owner ruling 2026-12-09; panel Q-GOLD2),
-   measured at 4.5:1 or better on the --banner-scrim backing
-   and on the dark band, and distinct from --banner-tagline
-   and --text. Dark-band headings in dark mode read the dark
-   --heading-fg gold, 4.5:1 or better on --surface-sunken. */
+   and the light-mode dark-band heading ink, is one pale gold
+   for every scheme (owner ruling 2026-12-09 (17:35), panels
+   Q-GOLD2 and Q-GOLD3 (18:08, 18:57), confirmed by the owner
+   19:14), measured at 4.5:1 or better on the --banner-scrim
+   backing and on the dark band,
+   distinct from --banner-tagline and --text. */
 
 /* secureconfig: red, OKLCH hue 27 */
 .site-secureconfig {
