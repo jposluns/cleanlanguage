@@ -1865,10 +1865,10 @@ class DistTests(unittest.TestCase):
                 self.assertEqual(sorted(n for n in names if not n.endswith("/")), expected)
 
     def test_skills_subtree_refusal_after_revert(self):
-        """With the move of references/ out of skills/cleanlanguage/ dropped
-        and the expected list re-rooting SKILL.md alone, a skill zip that
-        keeps a skills/ subtree beside a root SKILL.md is refused by the
-        skills/ check."""
+        """With the move of references/ up from skills/cleanlanguage/ dropped
+        and the expected list moving only SKILL.md up to the cleanlanguage/
+        folder, a skill zip that keeps a cleanlanguage/skills/ subtree beside
+        cleanlanguage/SKILL.md is refused by the skills/ subtree check."""
         self.assert_refusal_after_revert("skills-subtree-clone", (
             ('mv "${work}/src/cleanlanguage/skills/cleanlanguage/references" "${work}/src/cleanlanguage/references"\n'
              'rmdir "${work}/src/cleanlanguage/skills/cleanlanguage"\n'
@@ -1879,8 +1879,9 @@ class DistTests(unittest.TestCase):
 
     def test_claude_plugin_refusal_after_revert(self):
         """With the removal of .claude-plugin/ and the expected list's filter
-        of its manifest dropped, the skill zip is refused by the root
-        .claude-plugin/ check, before the D-129 check that also refuses it."""
+        of its manifest dropped, the skill zip is refused by the
+        cleanlanguage/.claude-plugin/ check, before the D-129 check that also
+        refuses it."""
         self.assert_refusal_after_revert("claude-plugin-revert-clone", (
             ('rm "${work}/src/cleanlanguage/.claude-plugin/plugin.json"\n'
              'rmdir "${work}/src/cleanlanguage/.claude-plugin"\n', ""),

@@ -4,7 +4,7 @@
 
 Except where otherwise noted, all material in this repository, including the Clean Language skill, the cleanlanguage.ai website content, markup, and styles, and the code, is licensed under the Apache License, Version 2.0 (SPDX: `Apache-2.0`). The licence text is in [LICENSE](LICENSE). Adopted material is noted below, and any third-party material retains its original licence.
 
-This notice also ships in the skill zip and in the plugin, which hold only part of the repository. "This repository" means the source repository, https://github.com/jposluns/cleanlanguage. Apart from the baseline's own `tools/card-fonts/`, each path in this notice is a path in that repository.
+This notice also ships in the skill zip and in the plugin, which hold only part of the repository. "This repository" means the source repository, https://github.com/jposluns/cleanlanguage. Apart from the baseline's own `tools/card-fonts/` and the `logos/` quoted from the baseline's NOTICE.md, which are paths in the baseline package, each path in this notice is a path in that repository.
 
 ## Clean Language
 
@@ -31,7 +31,7 @@ Site template: the shared site template (baseline 1.17.0, https://posluns.ca/bas
 
 ## Skill icon
 
-The skill and plugin icon `cleanlanguage/assets/CL_icon.svg` is a byte copy of the template logo `site/assets/baseline/logos/cleanlanguage.svg`, and `cleanlanguage/assets/CL_icon.png` is a rendering of it. The template's own NOTICE.md, `site/assets/baseline/NOTICE.md`, does not travel with the skill zip or the plugin, so this section carries its logo notice. That file gives the copyright line and the logo grant as follows:
+The skill and plugin icon `cleanlanguage/assets/CL_icon.svg` is a byte copy of the template logo `site/assets/baseline/logos/cleanlanguage.svg`, and `cleanlanguage/assets/CL_icon.png` is a rendering of it. The template's own NOTICE.md, `site/assets/baseline/NOTICE.md`, travels with the copied site files, as the Site template section says, but not with the icon copy in the skill zip and the plugin. That icon copy is carried with this quoted notice instead. The template's NOTICE.md gives the copyright line and the logo grant as follows, where `logos/` is a path in the baseline package (`site/assets/baseline/logos/` in this repository):
 
 > Copyright 2026 Jeff Posluns
 
