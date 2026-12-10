@@ -811,7 +811,7 @@ class PackagerLicenceCopyTest(unittest.TestCase):
 
                 code, stderr = run_packager(None, HEAD_VERSION, tree_edit=tree_edit)
                 self.assertEqual(code, 1, stderr)
-                self.assertIn(f"release-package: archived {name} differs from its git blob "
+                self.assertIn(f"release-package: archived cleanlanguage/{name} differs from its git blob "
                               f"(HEAD:cleanlanguage/{name})", stderr)
 
 
