@@ -10,10 +10,10 @@ staged and promotion builds, also check what the output contains. A further
 case runs a copy of this file, without the install gate, as a separate
 process. The others run in this process: they call the generator's
 functions, loaded as a module (such as ``validate()``, ``with_about()``,
-``install_gate()`` and ``load_release()``), on committed pages, snippets or
-release values, or check this file's own readers (such as the stylesheet
-coverage check and the About helper) against stylesheet texts, the pinned
-specification and committed pages. Among them, the pin of the whole verify
+``install_gate()`` and ``load_release()``), on pages of the production build,
+snippets or release values, or check this file's own readers (such as the
+stylesheet coverage check and the About helper) against stylesheet texts, the
+pinned specification and pages of the production build. Among them, the pin of the whole verify
 page (VERIFY_PAGE_PIN, SITE_CSS_PIN, check_verify_page_pin) and its tie to
 the committed release (check_committed_render) load the generator, or a
 changed copy of it, and take that page from verify_page(), which runs the
@@ -1941,7 +1941,7 @@ def check_rail_reader(failures: list[str]) -> int:
         ("an h2's id attribute in upper case after a class", '<h2 id="default">', '<h2 class="sec" ID="default">'),
     ]
     rails = []
-    for name, old, new in [("the committed use page", "", "")] + cases:
+    for name, old, new in [("the built use page", "", "")] + cases:
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))
             if old:
@@ -1951,7 +1951,7 @@ def check_rail_reader(failures: list[str]) -> int:
             rail = re.search(r'<nav class="rail".*?</nav>', built.read_text(encoding="utf-8")) if built.is_file() else None
             rails.append(rail.group(0) if rail else None)
             if result.returncode != 0 or rail is None or (old and rails[-1] != rails[0]):
-                failures.append(f"rail reader '{name}': exit {result.returncode}, expected 0 with the committed rail "
+                failures.append(f"rail reader '{name}': exit {result.returncode}, expected 0 with the built use page's rail "
                                 f"({result.stderr.strip()[:200] or (rails[-1] or 'no rail')[-200:]})")
     return len(cases)
 
@@ -2134,7 +2134,7 @@ def check_inert_validation(failures: list[str]) -> int:
         ("the About row only inside canvas", "home", about, f"<canvas>{about}</canvas>", False),
         ("the h1 only inside canvas", "license", h1, f"<canvas>{h1}</canvas>", False),
         ("the built licence page", "license", None, None, True),
-        ("the committed 404 page", "404", None, None, True),
+        ("the built 404 page", "404", None, None, True),
         ("the skip link only inside noscript", "license", skip, f"<noscript>{skip}</noscript>", False),
         ("the skip link only inside a title", "license", skip, f"<title>{skip}</title>", False),
         ("#copy-status only inside noscript", "license", status, f"<noscript>{status}</noscript>", False),
@@ -2290,7 +2290,7 @@ def check_about_block(failures: list[str]) -> int:
     def end_in(close: str) -> str:
         return end.replace("</p>", close + "</p>", 1)
     cases = [
-        ("the committed landing page", [], None),
+        ("the built landing page", [], None),
         ("the row without its region and label", [(block, row)], block_rule),
         ("the block without its label", [(label, "")], block_rule),
         ("the row moved into the hero", [(block, block.replace(row, "", 1)), (hero, hero + row)], block_rule),
@@ -2608,9 +2608,9 @@ def check_uppercase_selectors(failures: list[str]) -> int:
 
 def check_about_spacing(failures: list[str]) -> int:
     """The About row's spacing of specification 7.24 (1 ordinary space after each dot span and none before it) on the
-    committed landing page, 1 fault each: validate(), called directly, refuses by the block's rule, and the build
-    test's helper by its own rule. The 1.6.1 markup, no space after a dot, must also be refused by the helper's dot
-    check, which reads no copy of the row; the row itself the helper reads from the pinned specification."""
+    landing page of the production build, 1 fault each: validate(), called directly, refuses by the block's rule, and
+    the build test's helper by its own rule. The 1.6.1 markup, no space after a dot, must also be refused by the
+    helper's dot check, which reads no copy of the row; the row itself the helper reads from the pinned specification."""
     generator = load_module(GENERATOR)
     built = production_root(failures)
     if built is None:

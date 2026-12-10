@@ -57,7 +57,7 @@ Or, in your shell, without starting a session, run this command:
 claude plugin install cleanlanguage --marketplace jposluns/cleanlanguage
 ```
 
-These install commands need Claude Code v2.1.275 or later in a session, or v2.1.292 or later from your shell. In a session before v2.1.339, you confirm a marketplace you haven't added yet, then choose an install scope in the plugin's details.
+These install commands need Claude Code v2.1.275 or later in a session, or v2.1.292 or later from your shell. In a session before v2.1.339, you confirm a marketplace you haven't added yet, then choose an install scope in the plugin's details. On v2.1.339 or later, the session command above installs the plugin at user scope without a confirmation step.
 
 On a version earlier than the commands above need, add the Clean Language repository as a plugin marketplace in a Claude Code session, then install the plugin from it:
 
@@ -71,7 +71,7 @@ On a version earlier than the commands above need, add the Clean Language reposi
 
 In a session, run these 2 commands in turn. If the install command does not install the plugin, update Claude Code and use the commands above.
 
-These commands install the plugin as it is currently published in the repository. They are not pinned to a release tag, so the plugin they install can be newer than the plugin of a given release.
+All the commands above, the fallback commands included, install the plugin as it is currently published in the repository. They are not pinned to a release tag, so the plugin they install can be newer than the plugin of a given release.
 
 Releases from the one that added the plugin zip on also publish it with a checksum list; the releases page shows which releases carry it. The zip is the copy of a release that you can verify:
 

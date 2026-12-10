@@ -1067,8 +1067,9 @@ def production_tree() -> Path:
     site/ alone, which on the draft branch holds the earlier live build rather than a build of these sources. The
     build never removes a stale file from site/, so after it every file under site/ that the build neither generates
     nor lists in static_files (the pages of the earlier live build that these sources no longer have) is removed,
-    and build-site.py --root <copy> --check must then pass: the copy is what main holds after promotion. If the copy
-    cannot be made, every case that asks for it fails with the same reason, and the copy is not tried again."""
+    and build-site.py --root <copy> --check must then pass. The copy keeps the live baseline files under
+    site/assets/baseline/, not the pinned draft copy under site/draft/assets/baseline/. If the copy cannot be made,
+    every case that asks for it fails with the same reason, and the copy is not tried again."""
     if _PRODUCTION_FAILURE:
         raise AssertionError(_PRODUCTION_FAILURE[0])
     if not _PRODUCTION:

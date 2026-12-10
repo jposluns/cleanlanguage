@@ -651,9 +651,11 @@ try:
 except (Exception, SystemExit) as error:
     print(f"test-install-page: failures:\n  - the baseline version could not be read from .baseline/pin.toml: {error!r}")
     raise SystemExit(1)
-# The names that hold the version read from the pin. version_binding_problems() reads this file's syntax tree for
-# them; its docstring states what it reports and what it passes.
-VERSION_NAMES = ("BASELINE",)
+# The names that hold a baseline version, each with the call of its pinned assignment, as ast.unparse() writes it:
+# BASELINE, the version read from the pin, and PAGE_BASELINE, the version of the pages under test, which page_baseline()
+# settles from BASELINE. version_binding_problems() reads this file's syntax tree for them; its docstring states what
+# it reports and what it passes.
+VERSION_NAMES = {"BASELINE": "pinned_baseline()", "PAGE_BASELINE": "page_baseline(BASELINE)"}
 # The ?v= tokens that start with a digit and that this file keeps as literals on purpose, each with its reason;
 # version_literal_problems() refuses any other, so that no case carries a baseline version that goes stale at a move.
 KEPT_TOKENS = {
@@ -6442,39 +6444,45 @@ def unscoped_statements(node: ast.AST):
             yield from unscoped_statements(child)
 
 
-def version_binding_problems() -> list[str]:
-    """The problems with the names of VERSION_NAMES in this file's own source, read from its syntax tree.
+def version_binding_problems(source: str | None = None) -> list[str]:
+    """The problems with the names of VERSION_NAMES in source, this file's own source by default, read from its syntax
+    tree.
 
     The pinned assignment of a name is a statement that no def or class holds, whose only target is the name and
-    whose value is a call of the name pinned_baseline with no arguments: NAME = pinned_baseline(). Each name must
-    have exactly 1; a name with none is reported, and when a name has more than 1, each of them is reported by its
-    line. Apart from each pinned assignment, each of these forms that binds, annotates, deletes or declares the name
-    is reported by its own line, wherever it is in this file: a Name node in a store or delete context (a target of
-    a plain, augmented, annotated, starred or := assignment, an annotation with no value, a for, comprehension or
-    with target, a type alias, or a del), an import alias, a def, an async def, a class, an except name, a
-    parameter, a type parameter, a match capture, or a global or nonlocal statement. Each star import is reported
-    by its line.
+    whose value is the call that VERSION_NAMES gives the name, as ast.unparse() writes it: BASELINE =
+    pinned_baseline() and PAGE_BASELINE = page_baseline(BASELINE). Each name must have exactly 1; a name with none is
+    reported, and when a name has more than 1, each of them is reported by its line. Apart from each pinned
+    assignment, each of these forms that binds, annotates, deletes or declares the name is reported by its own line,
+    wherever it is in the source: a Name node in a store or delete context (a target of a plain, augmented,
+    annotated, starred or := assignment, an annotation with no value, a for, comprehension or with target, a type
+    alias, or a del), an import alias, a def, an async def, a class, an except name, a parameter, a type parameter, a
+    match capture, or a global or nonlocal statement. Each star import is reported by its line.
+
+    On this file's own source, 2 negative controls run too: the source with the pinned assignment of PAGE_BASELINE
+    made a literal, PAGE_BASELINE = "0.0.0", and the source with that literal rebinding added at its end. Each must
+    give a problem that this file's own source does not give; a control that gives none is reported.
 
     Nothing else is reported. The check reads the syntax tree and does not run the file, so a binding of the name that
     none of these forms makes passes with no report, such as globals()["NAME"] = value,
     setattr(sys.modules[__name__], "NAME", value), exec("NAME = value") or sys.modules[__name__].NAME = value. It
-    also reads only the name of the function that the pinned assignment calls, not what that name holds when the
-    assignment runs or what the function's body does, so each of these passes with no report and makes the name
-    hold what it returns: a second def pinned_baseline() placed before the pinned assignment, a rebinding such as
-    pinned_baseline = lambda: "x" placed there, and a body of pinned_baseline() that returns a literal."""
-    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    also reads only the call that the pinned assignment makes, not what the called name holds when the assignment
+    runs or what the function's body does, so each of these passes with no report and makes the name hold what it
+    returns: a second def pinned_baseline() or page_baseline() placed before the pinned assignment, a rebinding such
+    as pinned_baseline = lambda: "x" placed there, and a body of pinned_baseline() or page_baseline() that returns a
+    literal."""
+    text = Path(__file__).read_text(encoding="utf-8") if source is None else source
+    tree = ast.parse(text)
     pinned: dict[str, list[ast.Name]] = {name: [] for name in VERSION_NAMES}
     for statement in unscoped_statements(tree):
         if (isinstance(statement, ast.Assign) and len(statement.targets) == 1
                 and isinstance(statement.targets[0], ast.Name) and statement.targets[0].id in pinned
-                and isinstance(statement.value, ast.Call) and isinstance(statement.value.func, ast.Name)
-                and statement.value.func.id == "pinned_baseline"
-                and not statement.value.args and not statement.value.keywords):
+                and isinstance(statement.value, ast.Call)
+                and ast.unparse(statement.value) == VERSION_NAMES[statement.targets[0].id]):
             pinned[statement.targets[0].id].append(statement.targets[0])
     exempt = {id(target) for targets in pinned.values() for target in targets}
-    problems = [f"{name} has no pinned assignment {name} = pinned_baseline() outside every def and class"
+    problems = [f"{name} has no pinned assignment {name} = {VERSION_NAMES[name]} outside every def and class"
                 for name, targets in pinned.items() if not targets]
-    problems += [f"line {target.lineno} is 1 of {len(targets)} pinned assignments {name} = pinned_baseline(); "
+    problems += [f"line {target.lineno} is 1 of {len(targets)} pinned assignments {name} = {VERSION_NAMES[name]}; "
                  "keep exactly 1" for name, targets in pinned.items() if len(targets) > 1 for target in targets]
     found: list[tuple[int, str]] = []
     for node in ast.walk(tree):
@@ -6498,9 +6506,23 @@ def version_binding_problems() -> list[str]:
             continue
         if id(node) not in exempt:
             found += [(node.lineno, f"line {node.lineno} binds, annotates, deletes or declares {name}, which only its "
-                       f"pinned assignment {name} = pinned_baseline() may bind; remove it or use another name")
+                       f"pinned assignment {name} = {VERSION_NAMES[name]} may bind; remove it or use another name")
                       for name in names if name in pinned]
-    return problems + [problem for _, problem in sorted(found)]
+    problems += [problem for _, problem in sorted(found)]
+    if source is not None:
+        return problems
+    # The negative controls: a literal in place of the pinned assignment of PAGE_BASELINE, and a literal rebinding of
+    # it at the end of this file. Each must give a problem that this file does not.
+    literal = 'PAGE_BASELINE = "0.0.0"'
+    controls = [("a literal rebinding of PAGE_BASELINE at the end of this file", f"{text}\n{literal}\n")]
+    lines = text.split("\n")
+    for target in pinned["PAGE_BASELINE"][:1]:
+        line = lines[target.lineno - 1]
+        controls.append(("a literal in place of the pinned assignment of PAGE_BASELINE",
+                         "\n".join(lines[:target.lineno - 1] + [line[:target.col_offset] + literal]
+                                   + lines[target.lineno:])))
+    return problems + [f"the negative control with {what} gives no problem that this file does not give"
+                       for what, control in controls if not set(version_binding_problems(control)) - set(problems)]
 
 
 def load_faults(defined: str, renamed: str, attribute: str) -> list[tuple[str, object, str]]:
