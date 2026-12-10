@@ -204,19 +204,6 @@ DROPPED_LOGOS = {
     "secureconfig-touch.png": "secureconfig.svg",
 }
 
-# Each page path the site moved, without its trailing slash, and the page it moved to; redirects_body writes a 301
-# for the path with and without the slash.
-MOVED_PAGES = {
-    "/standard": "/details/",
-    "/demo": "/use/",
-    "/instructions": "/for-ai/",
-    "/install/claude": "/install/",
-    "/install/chatgpt": "/install/",
-    "/install/gemini": "/install/",
-    "/install/copilot": "/install/",
-    "/install/other-ai": "/install/",
-}
-
 
 def die(message: str) -> None:
     print(f"set-release-links: {message}", file=sys.stderr)
@@ -254,10 +241,6 @@ def redirects_body(zip_url: str, sum_url: str, hosted: str | None = None) -> str
     dropped = "".join(f"/assets/baseline/logos/{name} /assets/baseline/logos/{target} 301\n"
                       for name, target in DROPPED_LOGOS.items())
     plugin = f"{PLUGIN_LATEST} /downloads/cleanlanguage-plugin-{hosted}.zip 302\n" if hosted is not None else ""
-    # Every moved page path 301s to its new page, with a slash-less twin as /privacy has; no rule points at a moved
-    # path, so no chain forms. /patterns/, /channels/, /examples/ and /checklist/ do not move and take no rule.
-    moved = "".join(f"{source}{slash} {target} 301\n"
-                    for source, target in MOVED_PAGES.items() for slash in ("", "/"))
     return (
         f"/claude/download {zip_url} 302\n"
         f"/download {zip_url} 302\n"
@@ -272,7 +255,6 @@ def redirects_body(zip_url: str, sum_url: str, hosted: str | None = None) -> str
         f"{plugin}"
         f"/privacy https://posluns.ca/privacy/ 301\n"
         f"/privacy/ https://posluns.ca/privacy/ 301\n"
-        f"{moved}"
         f"/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301\n"
         f"/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301\n"
     ) + dropped
