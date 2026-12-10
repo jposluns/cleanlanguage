@@ -1,10 +1,18 @@
 Rebuild the share card in the centred layout (#335)
 
-The served share card was made in the side layout, so LinkedIn and
-Teams cut the left of the wordmark. It is rebuilt with
-.baseline/build_card.js and .baseline/site-card.toml (baseline 1.17.0,
-centred layout); the builder reports RESULT: pass and nothing cut at
-the Teams crop. Only the card image and its recorded provenance in
-scripts/card/TAGS.md change: the digest, the full rebuild command with
-its output folder and copy step, and the Chromium build. The file name
-and size stay, so no page tag changes.
+The served share card was made in a side-by-side layout, so the Teams
+crop cut the left of the wordmark and the right edge of the card. It
+is rebuilt in this repository with .baseline/build_card.js and
+.baseline/site-card.toml (baseline 1.17.0, centred layout); the
+builder reports RESULT: pass and nothing cut at the Teams crop.
+
+Only the card image and scripts/card/TAGS.md change. In TAGS.md, a
+Source line replaces the external review download link and records
+the full rebuild command with its output folder, the Chromium build
+and the size; the digest line names cleanlanguage-card.png and gives
+the new digest and byte count. The instructions no longer ask for a
+download from the branch preview: they give the card's path in this
+repository, a byte-count check after deployment, and the rebuild
+command with its copy step, and they drop the pointer to the old
+sources and the note about the earlier card. The file name and the
+1200 x 630 px dimensions stay, so no page tag changes.
