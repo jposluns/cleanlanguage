@@ -45,19 +45,21 @@ Use the Clean Language instructions in project knowledge for every response unle
 
 ## Install the plugin in your AI development tool
 
-In a Claude Code session, install the plugin from the Clean Language repository with 1 command. It needs Claude Code v2.1.275 or later:
+In a Claude Code session, install the plugin from the Clean Language repository with 1 command:
 
 ```text
 /plugin install cleanlanguage --marketplace jposluns/cleanlanguage
 ```
 
-Or, in your shell, without starting a session, run this command. It needs Claude Code v2.1.292 or later:
+Or, in your shell, without starting a session, run this command:
 
 ```bash
 claude plugin install cleanlanguage --marketplace jposluns/cleanlanguage
 ```
 
-If your Claude Code is earlier than the version a command needs, use the fallback instead. In a Claude Code session, add the Clean Language repository as a plugin marketplace, then install the plugin from it. Run each command on its own:
+These install commands need Claude Code v2.1.275 or later in a session, or v2.1.292 or later from your shell. In a session before v2.1.339, you confirm a marketplace you haven't added yet, then choose an install scope in the plugin's details.
+
+On a version earlier than the commands above need, add the Clean Language repository as a plugin marketplace in a Claude Code session, then install the plugin from it:
 
 ```text
 /plugin marketplace add jposluns/cleanlanguage
@@ -66,6 +68,8 @@ If your Claude Code is earlier than the version a command needs, use the fallbac
 ```text
 /plugin install cleanlanguage@cleanlanguage
 ```
+
+In a session, run these 2 commands in turn. If the install command does not install the plugin, update Claude Code and use the commands above.
 
 These commands install the plugin as it is currently published in the repository. They are not pinned to a release tag, so the plugin they install can be newer than the plugin of a given release.
 
