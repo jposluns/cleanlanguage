@@ -6458,9 +6458,10 @@ def version_binding_problems(source: str | None = None) -> list[str]:
     alias, or a del), an import alias, a def, an async def, a class, an except name, a parameter, a type parameter, a
     match capture, or a global or nonlocal statement. Each star import is reported by its line.
 
-    On this file's own source, 2 negative controls run too: the source with the pinned assignment of PAGE_BASELINE
-    made a literal, PAGE_BASELINE = "0.0.0", and the source with that literal rebinding added at its end. Each must
-    give a problem that this file's own source does not give; a control that gives none is reported.
+    On this file's own source, 3 negative controls run too: the source with the pinned assignment of PAGE_BASELINE
+    made a literal, PAGE_BASELINE = "0.0.0", the source with that literal rebinding added at its end, and the source
+    with the pinned assignment made another call, PAGE_BASELINE = page_baseline("0.0.0"). Each must give a problem
+    that this file's own source does not give; a control that gives none is reported.
 
     Nothing else is reported. The check reads the syntax tree and does not run the file, so a binding of the name that
     none of these forms makes passes with no report, such as globals()["NAME"] = value,
@@ -6511,9 +6512,11 @@ def version_binding_problems(source: str | None = None) -> list[str]:
     problems += [problem for _, problem in sorted(found)]
     if source is not None:
         return problems
-    # The negative controls: a literal in place of the pinned assignment of PAGE_BASELINE, and a literal rebinding of
-    # it at the end of this file. Each must give a problem that this file does not.
+    # The negative controls: a literal in place of the pinned assignment of PAGE_BASELINE, a literal rebinding of it
+    # at the end of this file, and another call in place of the pinned assignment. Each must give a problem that this
+    # file does not.
     literal = 'PAGE_BASELINE = "0.0.0"'
+    call = 'PAGE_BASELINE = page_baseline("0.0.0")'
     controls = [("a literal rebinding of PAGE_BASELINE at the end of this file", f"{text}\n{literal}\n")]
     lines = text.split("\n")
     for target in pinned["PAGE_BASELINE"][:1]:
@@ -6521,9 +6524,10 @@ def version_binding_problems(source: str | None = None) -> list[str]:
                          if isinstance(node, ast.Assign) and node.targets[0] is target)
         head = lines[statement.lineno - 1].encode()[:statement.col_offset].decode()
         tail = lines[statement.end_lineno - 1].encode()[statement.end_col_offset:].decode()
-        controls.append(("a literal in place of the pinned assignment of PAGE_BASELINE",
-                         "\n".join(lines[:statement.lineno - 1] + [head + literal + tail]
-                                   + lines[statement.end_lineno:])))
+        for what, replacement in (("a literal", literal), ("another call", call)):
+            controls.append((f"{what} in place of the pinned assignment of PAGE_BASELINE",
+                             "\n".join(lines[:statement.lineno - 1] + [head + replacement + tail]
+                                       + lines[statement.end_lineno:])))
     return problems + [f"the negative control with {what} gives no problem that this file does not give"
                        for what, control in controls if not set(version_binding_problems(control)) - set(problems)]
 
