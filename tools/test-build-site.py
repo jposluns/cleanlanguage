@@ -124,25 +124,43 @@ MODES = ("production", "preview")
 
 def set_mode(root: Path, mode: str) -> None:
     """Write the copy's site-src/site.json base and preview members and its tools/sitemap-config.json draft-home
-    exclusion for ``mode``, by a text edit that keeps every other byte of site.json, so the fixtures that edit its
-    text still find it."""
+    exclusion for ``mode``, by text edits that keep every other byte of both files, so the fixtures that edit their
+    text still find it. A preview or provisional member is removed wherever it stands among the top-level members,
+    the last one included, and the result is read back: a site.json or sitemap config these edits cannot put in
+    ``mode`` raises AssertionError rather than leaving the copy in another mode. tools/test-release-links.py carries
+    the same function; keep the 2 copies alike."""
     if mode not in MODES:
         raise ValueError(f"unknown build mode {mode!r}")
     path = root / "site-src/site.json"
     text = path.read_text(encoding="utf-8")
+    # A member followed by another loses its line; the last member loses its line and the comma before it.
     text = re.sub(r'\n  "(?:preview|provisional)": [^\n]*,(?=\n)', "", text)
+    text = re.sub(r',\n  "(?:preview|provisional)": [^\n]*(?=\n\}\s*$)', "", text)
     base = "/" if mode == "production" else "/draft/"
-    text, count = re.subn(r'\n  "base": "[^"\n]*",\n', f'\n  "base": "{base}",\n', text, count=1)
-    if count != 1:
-        raise AssertionError("site-src/site.json holds no top-level base line")
-    if mode == "preview":
-        text = text.replace(f'\n  "base": "{base}",\n', f'\n  "base": "{base}",\n  "preview": true,\n', 1)
+    found = list(re.finditer(r'\n  "base": "[^"\n]*"(,?)\n', text))
+    if len(found) != 1:
+        raise AssertionError("site-src/site.json holds no single top-level base line")
+    line = f'\n  "base": "{base}"' + (',\n  "preview": true' if mode == "preview" else "") + found[0].group(1) + "\n"
+    text = text[:found[0].start()] + line + text[found[0].end():]
+    config = json.loads(text)
+    if config.get("base") != base or ("preview" in config) != (mode == "preview") or (
+            mode == "preview" and config["preview"] is not True) or "provisional" in config:
+        raise AssertionError(f"site-src/site.json cannot be put in {mode} mode by set_mode's text edits")
     path.write_text(text, encoding="utf-8")
     sitemap = root / "tools/sitemap-config.json"
-    data = json.loads(sitemap.read_text(encoding="utf-8"))
-    data["exclude"] = [entry for entry in data["exclude"] if entry != "draft/index.html"] + (
+    text = sitemap.read_text(encoding="utf-8")
+    data = json.loads(text)
+    exclude = [entry for entry in data["exclude"] if entry != "draft/index.html"] + (
         ["draft/index.html"] if mode == "preview" else [])
-    sitemap.write_text(json.dumps(data), encoding="utf-8")
+    # Only the exclude list's text is rewritten, with json.dumps's ", " separator, the committed file's own; every
+    # other byte of the file is kept.
+    found = list(re.finditer(r'("exclude": )\[[^\]]*\]', text))
+    if len(found) != 1:
+        raise AssertionError("tools/sitemap-config.json holds no single one-line exclude list")
+    text = text[:found[0].start()] + found[0].group(1) + json.dumps(exclude) + text[found[0].end():]
+    if json.loads(text) != {**data, "exclude": exclude}:
+        raise AssertionError(f"tools/sitemap-config.json cannot be put in {mode} mode by set_mode's text edit")
+    sitemap.write_text(text, encoding="utf-8")
 
 
 # The mode the committed site-src/site.json is in: "preview" on the draft branch, "production" on main. Cases whose
@@ -151,21 +169,32 @@ def set_mode(root: Path, mode: str) -> None:
 COMMITTED_MODE = "preview" if json.loads((REPO_ROOT / "site-src/site.json").read_text(
     encoding="utf-8")).get("preview") is True else "production"
 _PRODUCTION: list = []
+_PRODUCTION_FAILURE: list[str] = []
 
 
-def production_root() -> Path:
+def production_root(failures: list[str]) -> Path | None:
     """A copy of this tree in production mode, built once into its own site/: the cases that call validate() on built
     pages with base / read its site/ pages and its site-src/site.json, never the committed site/, which on the draft
-    branch holds the earlier live build rather than a build of these sources."""
-    if not _PRODUCTION:
+    branch holds the earlier live build rather than a build of these sources. If that copy cannot be made or built,
+    the reason is added to ``failures`` (once per run, however many groups ask) and None is returned, so the caller
+    runs none of its cases and the run fails with a failure line rather than a traceback."""
+    if not _PRODUCTION and not _PRODUCTION_FAILURE:
         scratch = tempfile.TemporaryDirectory()
-        root = make_root(Path(scratch.name))
-        result = run(root)
-        if result.returncode != 0:
-            raise AssertionError(f"the production build of this tree: exit {result.returncode}: "
-                                 f"{result.stderr.strip()[:300]}")
-        _PRODUCTION.extend([scratch, root])
-    return _PRODUCTION[1]
+        try:
+            root = make_root(Path(scratch.name))
+            result = run(root)
+        except (AssertionError, ValueError, OSError) as error:
+            problem = f"the production copy of this tree cannot be made: {error}"
+        else:
+            problem = None if result.returncode == 0 else (
+                f"the production build of this tree: exit {result.returncode}: {result.stderr.strip()[:300]}")
+        if problem is None:
+            _PRODUCTION.extend([scratch, root])
+        else:
+            scratch.cleanup()
+            _PRODUCTION_FAILURE.append(problem)
+            failures.append(problem)
+    return _PRODUCTION[1] if _PRODUCTION else None
 
 
 def unhost(root: Path) -> None:
@@ -1975,18 +2004,22 @@ def check_refusals(failures: list[str]) -> int:
 
 
 def check_scheme_validation(failures: list[str]) -> int:
-    """The generator's 7.33 refusals, called directly on the committed licence page with 1 fault each."""
+    """The generator's 7.33 refusals, called directly with 1 fault each on the licence page of the production build
+    of these sources (production_root)."""
     generator = load_module(GENERATOR)
-    config = json.loads((production_root() / "site-src/site.json").read_text(encoding="utf-8"))
+    built = production_root(failures)
+    if built is None:
+        return 0
+    config = json.loads((built / "site-src/site.json").read_text(encoding="utf-8"))
     page = next(entry for entry in config["pages"] if entry["id"] == "license")
-    text = (production_root() / "site/license/index.html").read_text(encoding="utf-8")
+    text = (built / "site/license/index.html").read_text(encoding="utf-8")
     tag = re.search(r'<script data-cfasync="false" src="/assets/baseline/scheme\.js\?v=[0-9.]+"></script>\n', text).group(0)
     sheet = text.index('<link rel="stylesheet"')
     # The head's lines from the scheme.js line, and from the first stylesheet, to </head>; and its last stylesheet.
     loads, sheets = text[text.index(tag):text.index("</head>")], text[sheet:text.index("</head>")]
     later = re.findall(r'<link rel="stylesheet"[^>]*>\n', text)[-1]
     cases = [
-        ("the committed licence page", text, True),
+        ("the built licence page", text, True),
         ("no switch", text.replace(SWITCH, "", 1), False),
         ("the switch after header.mast", text.replace(SWITCH + "</header>", "</header>" + SWITCH, 1), False),
         ("the switch in a header without the mast class", text.replace('<header class="mast">', '<header class="other">', 1), False),
@@ -2082,22 +2115,25 @@ def check_scheme_validation(failures: list[str]) -> int:
 
 def check_inert_validation(failures: list[str]) -> int:
     """The blocks, the h1, the robots meta and the landing page's About row validate() requires, called directly on
-    committed pages, each moved inside noscript, raw text or canvas, whose content a browser with scripting on does
-    not render as page elements."""
+    the pages of the production build (production_root), each moved inside noscript, raw text or canvas, whose
+    content a browser with scripting on does not render as page elements."""
     generator = load_module(GENERATOR)
-    config = json.loads((production_root() / "site-src/site.json").read_text(encoding="utf-8"))
+    built = production_root(failures)
+    if built is None:
+        return 0
+    config = json.loads((built / "site-src/site.json").read_text(encoding="utf-8"))
     pages = {entry["id"]: entry for entry in config["pages"]}
     files = {"home": "site/index.html", "license": "site/license/index.html", "404": "site/404.html"}
-    texts = {page_id: (production_root() / path).read_text(encoding="utf-8") for page_id, path in files.items()}
+    texts = {page_id: (built / path).read_text(encoding="utf-8") for page_id, path in files.items()}
     skip, status, robots = generator.SKIP_LINK, generator.COPY_STATUS, '<meta name="robots" content="noindex, nofollow">'
     h1 = re.search(r"<h1>[^<]*</h1>", texts["license"]).group(0)
     about = about_line("/")
     cases = [
-        ("the committed home page", "home", None, None, True),
+        ("the built home page", "home", None, None, True),
         ("the About row only inside noscript", "home", about, f"<noscript>{about}</noscript>", False),
         ("the About row only inside canvas", "home", about, f"<canvas>{about}</canvas>", False),
         ("the h1 only inside canvas", "license", h1, f"<canvas>{h1}</canvas>", False),
-        ("the committed licence page", "license", None, None, True),
+        ("the built licence page", "license", None, None, True),
         ("the committed 404 page", "404", None, None, True),
         ("the skip link only inside noscript", "license", skip, f"<noscript>{skip}</noscript>", False),
         ("the skip link only inside a title", "license", skip, f"<title>{skip}</title>", False),
@@ -2123,8 +2159,8 @@ def check_inert_validation(failures: list[str]) -> int:
 
 def check_inner_about_rows(failures: list[str]) -> int:
     """About markup on an inner page, read as the parsed class names of every element (split on ASCII whitespace
-    only), with an INERT ancestor or not: validate(), called directly on the committed licence page, refuses it by
-    its rule, and so does the build test's helper; a class name that only starts with about passes both. Both also
+    only), with an INERT ancestor or not: validate(), called directly on the production build's licence page,
+    refuses it by its rule, and so does the build test's helper; a class name that only starts with about passes both. Both also
     refuse the About block's label in the page's text, split across elements (one with an attribute value that holds
     >, which a reader that strips tags misreads, included), written with a character reference or in upper case,
     interrupted by a soft hyphen, a zero-width joiner or a character of LABEL_IGNORED (format characters and
@@ -2134,9 +2170,12 @@ def check_inner_about_rows(failures: list[str]) -> int:
     holds > included), a comment or lower-case prose, the label passes both. A page is not held to the page source
     grammar, so > in a value can reach this reading."""
     generator = load_module(GENERATOR)
-    config = json.loads((production_root() / "site-src/site.json").read_text(encoding="utf-8"))
+    built = production_root(failures)
+    if built is None:
+        return 0
+    config = json.loads((built / "site-src/site.json").read_text(encoding="utf-8"))
     page = next(entry for entry in config["pages"] if entry["id"] == "license")
-    text = (production_root() / "site/license/index.html").read_text(encoding="utf-8")
+    text = (built / "site/license/index.html").read_text(encoding="utf-8")
     h1 = re.search(r"<h1>[^<]*</h1>", text).group(0)
     link = '<a href="/install/">Install</a>'
     class_rule, label_rule = "About markup (an element whose classes include about", "the About block's label in"
@@ -2217,8 +2256,8 @@ def check_value_signs(failures: list[str]) -> int:
 
 
 def check_about_block(failures: list[str]) -> int:
-    """The whole About block of specification 7.24 on the landing page: validate(), called directly on the committed
-    landing page with 1 fault each, refuses by the block's rule (exactly 1 p.value, with no INERT ancestor, not
+    """The whole About block of specification 7.24 on the landing page: validate(), called directly on the
+    production build's landing page with 1 fault each, refuses by the block's rule (exactly 1 p.value, with no INERT ancestor, not
     hidden by itself or by an ancestor as tools/check-install-page.py reads hiding; the block once, byte for byte,
     directly after the end tag of that paragraph's region; the region and the block each with exactly the ancestors
     html, body, main and div.wrap; no other element whose classes include about), by the
@@ -2234,9 +2273,12 @@ def check_about_block(failures: list[str]) -> int:
     SHOWING_WRAPPERS around the value paragraph, a value paragraph of 1 word, one with whitespace, symbols and an em
     that its pin admits, one with e and U+0301, and an aria-hidden label in the value region."""
     generator = load_module(GENERATOR)
-    config = json.loads((production_root() / "site-src/site.json").read_text(encoding="utf-8"))
+    built = production_root(failures)
+    if built is None:
+        return 0
+    config = json.loads((built / "site-src/site.json").read_text(encoding="utf-8"))
     page = next(entry for entry in config["pages"] if entry["path"] == "")
-    text = (production_root() / "site/index.html").read_text(encoding="utf-8")
+    text = (built / "site/index.html").read_text(encoding="utf-8")
     row, block, label = about_line("/"), about_block("/"), f'<p class="lbl">{LABEL}</p>'
     hero, value = '<div class="hero-text">', VALUE_REGION
     decoy = '<div class="region"><p class="value">x</p></div>'
@@ -2570,9 +2612,12 @@ def check_about_spacing(failures: list[str]) -> int:
     test's helper by its own rule. The 1.6.1 markup, no space after a dot, must also be refused by the helper's dot
     check, which reads no copy of the row; the row itself the helper reads from the pinned specification."""
     generator = load_module(GENERATOR)
-    config = json.loads((production_root() / "site-src/site.json").read_text(encoding="utf-8"))
+    built = production_root(failures)
+    if built is None:
+        return 0
+    config = json.loads((built / "site-src/site.json").read_text(encoding="utf-8"))
     page = next(entry for entry in config["pages"] if entry["path"] == "")
-    text = (production_root() / "site/index.html").read_text(encoding="utf-8")
+    text = (built / "site/index.html").read_text(encoding="utf-8")
     row, block_rule = about_line("/"), "the About block must appear exactly once"
     spaced, pinned = "with no space after it, the 1.6.1 markup", "lacks the whole About block"
     cases = [
@@ -2811,13 +2856,16 @@ def check_page_rules(failures: list[str]) -> int:
     """The rules validate() holds for markup that the page source grammar keeps out of every page source, so that
     only the generator's own markup could carry it, for a bidi formatting character, which with_about() refuses
     in a page source and validate() in any text the generator writes, and for an en or em dash and "what this is"
-    written with character references: called directly on committed pages with 1 snippet after the h1, validate()
-    refuses each by its rule."""
+    written with character references: called directly on the production build's pages with 1 snippet after the h1,
+    validate() refuses each by its rule."""
     generator = load_module(GENERATOR)
-    config = json.loads((production_root() / "site-src/site.json").read_text(encoding="utf-8"))
+    built = production_root(failures)
+    if built is None:
+        return 0
+    config = json.loads((built / "site-src/site.json").read_text(encoding="utf-8"))
     pages = {entry["id"]: entry for entry in config["pages"]}
     files = {"license": "site/license/index.html", "404": "site/404.html"}
-    texts = {page_id: (production_root() / path).read_text(encoding="utf-8") for page_id, path in files.items()}
+    texts = {page_id: (built / path).read_text(encoding="utf-8") for page_id, path in files.items()}
     cases = [
         ("a style element", "license", "/", "<style>p { color: red; }</style>", "a <style> element"),
         ("an inline script", "license", "/", "<script>alert(1)</script>", "an inline executable <script>"),
@@ -2912,11 +2960,12 @@ def clean_build_problems(failures: list[str], mode: str) -> None:
             return
         pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html"))
         config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
-        # The head rows follow the committed "preview" value, read here and never set: absent (main, and after
-        # promotion), today's rows; true (the draft branch), the preview rows on every page. The page set, the
-        # noindex list, the draft output and the sitemap exclusion are today's only while preview is not set: the
-        # plan's V2 adds the draft index page (noindex, at draft/) and its sitemap exclusion beside "preview": true,
-        # and promotion removes them, so those 4 rows are pinned on the flag-off tree only.
+        # The head rows follow the copy's "preview" value, which make_root set for ``mode`` (set_mode): absent
+        # (production mode, as on main and after promotion), today's rows; true (preview mode, as on the draft
+        # branch), the preview rows on every page. The page set, the noindex list, the draft output and the sitemap
+        # exclusion are today's only while preview is not set: the plan's V2 adds the draft index page (noindex, at
+        # draft/) and its sitemap exclusion beside "preview": true, and promotion removes them, so those 4 rows are
+        # pinned on the flag-off tree only.
         preview = config.get("preview") is True
         base = config["base"]
         if not preview and len(pages) != 14:
@@ -2965,9 +3014,17 @@ def clean_build_problems(failures: list[str], mode: str) -> None:
         # Template 1.11.0: a draft is reviewed on the draft branch's own deployment, so the live build has no /draft/.
         if not preview and (out / "draft").exists():
             failures.append("clean build: the / build wrote draft/, which the live site no longer carries")
-        sitemap_config = json.loads((root / "tools/sitemap-config.json").read_text(encoding="utf-8"))
+        # The sitemap exclusion row reads the committed tools/sitemap-config.json in the committed mode, since set_mode
+        # writes the copy's exclusion for ``mode`` and a read of the copy could never find a stale one; in the other
+        # mode it reads the copy, which holds set_mode's exclusion for that mode.
+        sitemap_source = REPO_ROOT if mode == COMMITTED_MODE else root
+        sitemap_config = json.loads((sitemap_source / "tools/sitemap-config.json").read_text(encoding="utf-8"))
         if not preview and "draft/index.html" in sitemap_config["exclude"]:
-            failures.append("clean build: the sitemap config still excludes the removed draft holding page")
+            failures.append(f"clean build, {mode}: {'the committed ' if sitemap_source == REPO_ROOT else ''}"
+                            "tools/sitemap-config.json still excludes the removed draft holding page")
+        if preview and "draft/index.html" not in sitemap_config["exclude"]:
+            failures.append(f"clean build, {mode}: {'the committed ' if sitemap_source == REPO_ROOT else ''}"
+                            "tools/sitemap-config.json does not exclude the draft home page beside \"preview\": true")
         checklist = (out / "checklist/index.html").read_text(encoding="utf-8")
         rail_labels = re.findall(r'<li><a href="#[^"]+">([^<]*)</a></li>', checklist.split('<nav class="rail"', 1)[1].split("</nav>", 1)[0])
         if rail_labels[:2] != ["Accuracy", "Directness"] or any(label[:1].isdigit() for label in rail_labels):

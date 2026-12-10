@@ -1005,25 +1005,43 @@ MODES = ("production", "preview")
 
 def set_mode(root: Path, mode: str) -> None:
     """Write the copy's site-src/site.json base and preview members and its tools/sitemap-config.json draft-home
-    exclusion for ``mode``, by a text edit that keeps every other byte of site.json, so the fixtures that edit its
-    text (the staged-draft cases' '"base": "/",' edit among them) still find it."""
+    exclusion for ``mode``, by text edits that keep every other byte of both files, so the fixtures that edit their
+    text (the staged-draft cases' '"base": "/",' edit among them) still find it. A preview or provisional member is
+    removed wherever it stands among the top-level members, the last one included, and the result is read back: a
+    site.json or sitemap config these edits cannot put in ``mode`` raises AssertionError rather than leaving the copy
+    in another mode. tools/test-build-site.py carries the same function; keep the 2 copies alike."""
     if mode not in MODES:
         raise ValueError(f"unknown build mode {mode!r}")
     path = root / "site-src/site.json"
     text = path.read_text(encoding="utf-8")
+    # A member followed by another loses its line; the last member loses its line and the comma before it.
     text = re.sub(r'\n  "(?:preview|provisional)": [^\n]*,(?=\n)', "", text)
+    text = re.sub(r',\n  "(?:preview|provisional)": [^\n]*(?=\n\}\s*$)', "", text)
     base = "/" if mode == "production" else "/draft/"
-    text, count = re.subn(r'\n  "base": "[^"\n]*",\n', f'\n  "base": "{base}",\n', text, count=1)
-    if count != 1:
-        raise AssertionError("site-src/site.json holds no top-level base line")
-    if mode == "preview":
-        text = text.replace(f'\n  "base": "{base}",\n', f'\n  "base": "{base}",\n  "preview": true,\n', 1)
+    found = list(re.finditer(r'\n  "base": "[^"\n]*"(,?)\n', text))
+    if len(found) != 1:
+        raise AssertionError("site-src/site.json holds no single top-level base line")
+    line = f'\n  "base": "{base}"' + (',\n  "preview": true' if mode == "preview" else "") + found[0].group(1) + "\n"
+    text = text[:found[0].start()] + line + text[found[0].end():]
+    config = json.loads(text)
+    if config.get("base") != base or ("preview" in config) != (mode == "preview") or (
+            mode == "preview" and config["preview"] is not True) or "provisional" in config:
+        raise AssertionError(f"site-src/site.json cannot be put in {mode} mode by set_mode's text edits")
     path.write_text(text, encoding="utf-8")
     sitemap = root / "tools/sitemap-config.json"
-    data = json.loads(sitemap.read_text(encoding="utf-8"))
-    data["exclude"] = [entry for entry in data["exclude"] if entry != "draft/index.html"] + (
+    text = sitemap.read_text(encoding="utf-8")
+    data = json.loads(text)
+    exclude = [entry for entry in data["exclude"] if entry != "draft/index.html"] + (
         ["draft/index.html"] if mode == "preview" else [])
-    sitemap.write_text(json.dumps(data), encoding="utf-8")
+    # Only the exclude list's text is rewritten, with json.dumps's ", " separator, the committed file's own; every
+    # other byte of the file is kept.
+    found = list(re.finditer(r'("exclude": )\[[^\]]*\]', text))
+    if len(found) != 1:
+        raise AssertionError("tools/sitemap-config.json holds no single one-line exclude list")
+    text = text[:found[0].start()] + found[0].group(1) + json.dumps(exclude) + text[found[0].end():]
+    if json.loads(text) != {**data, "exclude": exclude}:
+        raise AssertionError(f"tools/sitemap-config.json cannot be put in {mode} mode by set_mode's text edit")
+    sitemap.write_text(text, encoding="utf-8")
 
 
 def copy_inputs(source_root: Path, root: Path, skip_draft: bool = False) -> None:
@@ -1040,25 +1058,54 @@ def copy_inputs(source_root: Path, root: Path, skip_draft: bool = False) -> None
 
 
 _PRODUCTION: list = []
+_PRODUCTION_FAILURE: list[str] = []
 
 
 def production_tree() -> Path:
     """A copy of this tree's generator inputs in production mode (set_mode), with no site/draft/, whose site/ is
     tools/build-site.py's build of these sources at base /, made once: the writer cases copy it, never the committed
-    site/ alone, which on the draft branch holds the earlier live build rather than a build of these sources."""
+    site/ alone, which on the draft branch holds the earlier live build rather than a build of these sources. The
+    build never removes a stale file from site/, so after it every file under site/ that the build neither generates
+    nor lists in static_files (the pages of the earlier live build that these sources no longer have) is removed,
+    and build-site.py --root <copy> --check must then pass: the copy is what main holds after promotion. If the copy
+    cannot be made, every case that asks for it fails with the same reason, and the copy is not tried again."""
+    if _PRODUCTION_FAILURE:
+        raise AssertionError(_PRODUCTION_FAILURE[0])
     if not _PRODUCTION:
         scratch = tempfile.TemporaryDirectory()
         root = Path(scratch.name) / "repo"
-        copy_inputs(WriterTest.REPO, root, skip_draft=True)
-        set_mode(root, "production")
-        spec = importlib.util.spec_from_file_location("build_site_for_production_tree", gate.GENERATOR)
-        generator = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(generator)
         out = io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            code = generator.main(["--root", str(root)])
-        if code != 0:
-            raise AssertionError(f"the production build of this tree exits {code}:\n{out.getvalue()}")
+        try:
+            copy_inputs(WriterTest.REPO, root, skip_draft=True)
+            set_mode(root, "production")
+            spec = importlib.util.spec_from_file_location("build_site_for_production_tree", gate.GENERATOR)
+            generator = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(generator)
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                code = generator.main(["--root", str(root)])
+            if code != 0:
+                raise AssertionError(f"the production build of this tree exits {code}:\n{out.getvalue()}")
+            site, outputs, config = generator.build(root, None, None)
+            if site != Path("site"):
+                raise AssertionError(f"the production build of this tree writes {site}/, not site/")
+            kept = set(outputs) | set(config["static_files_in_out"])
+            for name in generator.existing_files(root / "site", "site"):
+                if name not in kept:
+                    stale = root / "site" / name
+                    stale.unlink()
+                    for folder in stale.parents:
+                        if folder == root / "site" or any(folder.iterdir()):
+                            break
+                        folder.rmdir()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                code = generator.main(["--root", str(root), "--check"])
+            if code != 0:
+                raise AssertionError(f"build-site.py --check on the production copy of this tree exits {code}:\n"
+                                     f"{out.getvalue()}")
+        except Exception as error:
+            scratch.cleanup()
+            _PRODUCTION_FAILURE.append(f"the production copy of this tree cannot be made: {error}")
+            raise AssertionError(_PRODUCTION_FAILURE[0]) from error
         _PRODUCTION.extend([scratch, root])
     return _PRODUCTION[1]
 
@@ -2837,13 +2884,17 @@ class WholePageTest(unittest.TestCase):
         # The committed build is in the committed site.json's mode. In production mode (main) the committed live
         # verify page is the base / render. In preview mode (the draft branch) site/verify/ is the earlier live build,
         # which only promotion replaces (test_a_staged_draft_names_promotion_as_the_remedy), so the committed draft
-        # verify page must be the generator's build of the committed sources at their base, /draft/.
+        # verify page must be the generator's build of the committed sources at their base, /draft/; and verify_page(),
+        # which the release-links gate relies on, must still be the base / render the build writes, here on the
+        # production build of the committed sources (production_tree), the tree that promotion commits.
         committed = json.loads((WriterTest.REPO / "site-src/site.json").read_text(encoding="utf-8"))
         if committed.get("preview") is not True:
             self.assertEqual((WriterTest.REPO / "site/verify/index.html").read_bytes(),
                              self.generator.verify_page(WriterTest.REPO))
             return
         self.assertEqual(committed.get("base"), "/draft/")
+        production = production_tree()
+        self.assertEqual((production / "site/verify/index.html").read_bytes(), self.generator.verify_page(production))
         with tempfile.TemporaryDirectory() as out:
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(self.generator.main(["--root", str(WriterTest.REPO), "--out", out]), 0)
