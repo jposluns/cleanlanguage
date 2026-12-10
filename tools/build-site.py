@@ -946,9 +946,6 @@ CHECKSUM_PUBLISHED_PHRASE = "The published checksum for version"
 # The verify page's download block in its source: steps 1 to 3, from the step 1 label to the end of the step 3 token
 # (verify_download_block()).
 VERIFY_SOURCE = SRC / "pages" / "verify.html"
-# The deep-link ids of the AI families on /install/, as tools/check-install-page.py's FAMILIES names them; the home
-# page's count of assistants is the number of them that the install page's source holds exactly once.
-INSTALL_FAMILY_IDS = ("claude", "chatgpt", "gemini", "copilot", "other-ai")
 DOWNLOAD_START = '<p class="lbl blk">Step 1</p>\n'
 DOWNLOAD_END = "{{release.sum_compare}}"
 # The verify page among the outputs of the / build (verify_page()).
@@ -1633,6 +1630,18 @@ def install_gate():
     if not isinstance(getattr(module, "ZERO_WIDTH", None), str):
         raise Unreadable(f"{where} defines no ZERO_WIDTH string")
     return module
+
+
+def install_family_ids() -> tuple[str, ...]:
+    """The deep-link ids of the AI families on /install/, taken from tools/check-install-page.py's FAMILIES as
+    install_gate() loads it, so the gate and the home page's count of assistants read 1 list. A FAMILIES that is not
+    a nonempty list of distinct nonempty strings is an input that cannot be read or is malformed (exit 3)."""
+    families = getattr(install_gate(), "FAMILIES", None)
+    if (not isinstance(families, list) or not families or len(set(families)) != len(families)
+            or not all(isinstance(family, str) and family for family in families)):
+        raise Unreadable("tools/check-install-page.py, whose FAMILIES the home page's count of assistants reads, "
+                         "defines no list of distinct family ids")
+    return tuple(families)
 
 
 def is_hiding(tag: str, attrs: dict[str, str]) -> bool:
@@ -2939,6 +2948,37 @@ def file_kb(root: Path, name: str) -> str:
     return f"{round(size / 1000)} KB"
 
 
+def file_sha256(root: Path, name: str) -> str:
+    """The SHA-256 of a download's bytes as this site serves it, computed at build time from the shipped file."""
+    path = root / DOWNLOADS / name
+    require_input_folders(root, DOWNLOADS / name)
+    try:
+        info = os.lstat(path)
+    except OSError as error:
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from error
+    if not stat.S_ISREG(info.st_mode):
+        raise Unreadable(f"{DOWNLOADS / name} is not a regular file")
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError as error:
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from error
+
+
+def install_sum_tokens(root: Path, version: str, checksum: str) -> dict:
+    """The install page's SHA-256 lines, 1 directly under each chat download line: the skill zip's from
+    site-src/release.json (or, while that is the zero placeholder, the note that it appears once published), and
+    each instructions file's computed from the file the site serves. No value is typed into a page source."""
+    if checksum == PLACEHOLDER_CHECKSUM:
+        zip_sum = f"<p>The checksum for version {version} {CHECKSUM_PENDING_NOTE}.</p>"
+    else:
+        zip_sum = f'<p>SHA-256:</p><code class="sum">{checksum}</code>'
+    tokens = {"install.sum_zip": zip_sum}
+    for key, name in (("full", "cleanlanguage-instructions.md"), ("11k", "cleanlanguage-instructions-11k.md"),
+                      ("8k", "cleanlanguage-instructions-8k.md")):
+        tokens[f"install.sum_{key}"] = f'<code class="sum">{file_sha256(root, name)}</code>'
+    return tokens
+
+
 def file_chars(root: Path, name: str) -> str:
     """The character count of a download as saved: its bytes decoded as UTF-8
     with no newline translation, every line end and the final newline
@@ -3030,16 +3070,30 @@ def build(
         raise BuildError("site-src/site.json lists no single install page at install/ with a source; the home page "
                          "would read no count of assistants")
     install_source = read_text(root, SRC / "pages" / install_pages[0]["source"])
-    families = sum(1 for family in INSTALL_FAMILY_IDS
-                   if len(re.findall(rf'\bid="{re.escape(family)}"', install_source)) == 1)
-    if families == 0:
-        raise BuildError(f"site-src/pages/{install_pages[0]['source']} holds no family id of {', '.join(INSTALL_FAMILY_IDS)} "
-                         "exactly once; the home page would read 0 assistants")
+    # The ids are read as the page parser reads element id attributes outside INERT_TAGS, so a comment, a data-id
+    # attribute or text that reads id="..." is no family id; every family id must be there exactly once.
+    family_ids = install_family_ids()
+    install_scan = PageScan()
+    install_scan.feed(install_source)
+    install_scan.close()
+    found = {family: install_scan.ids.count(family) for family in family_ids}
+    where_install = f"site-src/pages/{install_pages[0]['source']}"
+    if not any(found.values()):
+        raise BuildError(f"{where_install} holds no family id of {', '.join(family_ids)} exactly once; the home page "
+                         "would read 0 assistants")
+    wrong = [f"{family} ({count} times)" for family, count in found.items()
+             if count != 1 or family not in install_scan.live_ids]
+    if wrong:
+        raise BuildError(f"{where_install} must hold each family id of {', '.join(family_ids)} exactly once as an "
+                         f"element id outside an inert element; it holds {', '.join(wrong)}, so the home page's count "
+                         "of assistants would be wrong")
+    families = len(family_ids)
     values = {
         "base": base,
         **release,
         "size.full": file_kb(root, "cleanlanguage-instructions.md"),
         "chars.full": file_chars(root, "cleanlanguage-instructions.md"),
+        **install_sum_tokens(root, release["release.version"], release["release.checksum"]),
         "count.examples": str(example_count),
         "count.channels": str(len(channel_sections)),
         "count.modes": str(operating_mode_count(root)),

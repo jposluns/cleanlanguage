@@ -2965,7 +2965,33 @@ def check_family_pages(failures: list[str]) -> int:
         result = run(root, "--out", str(Path(scratch) / "out"))
         if result.returncode != 1 or "holds no family id" not in result.stderr:
             failures.append(f"family pages: an install page with no family id gave exit {result.returncode}, expected 1 with the count refusal: {result.stderr.strip()[:200]}")
-    return 2
+    return 2 + check_family_id_refusals(failures)
+
+
+def check_family_id_refusals(failures: list[str]) -> int:
+    """The home page's count of assistants refuses an install page that holds 1 family id other than exactly once as
+    an element id: removed, moved into a comment or a data-id attribute, or duplicated."""
+    cases = {
+        "removed": lambda text: text.replace('<h3 id="gemini">', "<h3>", 1),
+        "in a comment": lambda text: text.replace('<h3 id="gemini">', '<!-- id="gemini" --><h3>', 1),
+        "as data-id": lambda text: text.replace('<h3 id="gemini">', '<h3 data-id="gemini">', 1),
+        "duplicated": lambda text: text.replace('<h3 id="claude">', '<h3 id="claude"><span id="claude"></span>', 1),
+    }
+    for name, change in cases.items():
+        with tempfile.TemporaryDirectory() as scratch:
+            root = make_root(Path(scratch))
+            path = root / "site-src" / "pages" / "install.html"
+            text = path.read_text(encoding="utf-8")
+            changed = change(text)
+            if changed == text:
+                failures.append(f"family id refusals: the {name} case found no family id to change")
+                continue
+            path.write_text(changed, encoding="utf-8")
+            result = run(root, "--out", str(Path(scratch) / "out"))
+            if result.returncode != 1 or "exactly once as an element id" not in result.stderr:
+                failures.append(f"family id refusals: an install page with 1 family id {name} gave exit "
+                                f"{result.returncode}, expected 1 with the count refusal: {result.stderr.strip()[:200]}")
+    return len(cases)
 
 
 STATED_COUNT = re.compile(r"the same content the full download saves \((\d+) characters\)")
@@ -3740,7 +3766,7 @@ LICENCE_CALLOUT = (
 # note that the licence text governs, with no summary of what the licence permits, replace the digest in the same
 # commit as the change, and name the update in the pull request description.
 LICENCE_PAGE_SHA256S = {False: "8c64791dc381fc437bca811ef67d4e6a6b44c277896bef0449ec952a344b96d2",
-                        True: "778351e1a9d8f6f71535ef87a34d5f53c792681d0c2313b692826e3b5c1555b3"}
+                        True: "cce276dca3e108c2926d747669566e0fc7e7157d86b04c0bf3f17558674f4552"}
 LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
 LICENCE_BUILD = "the build of the copied generator"
