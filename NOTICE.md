@@ -31,7 +31,7 @@ Site template: the shared site template (baseline 1.17.0, https://posluns.ca/bas
 
 ## Skill icon
 
-The skill and plugin icon `cleanlanguage/assets/CL_icon.svg` is a byte copy of the template logo `site/assets/baseline/logos/cleanlanguage.svg`, and `cleanlanguage/assets/CL_icon.png` is a rendering of it. The template's own NOTICE.md, `site/assets/baseline/NOTICE.md`, travels with the copied site files, as the Site template section says, but not with the icon copy in the skill zip and the plugin. That icon copy is carried with this quoted notice instead. The template's NOTICE.md gives the copyright line and the logo grant as follows, where `logos/` is a path in the baseline package (`site/assets/baseline/logos/` in this repository):
+The skill and plugin icon `cleanlanguage/assets/CL_icon.svg` is a byte copy of the template logo `site/assets/baseline/logos/cleanlanguage.svg`, and `cleanlanguage/assets/CL_icon.png` is a rendering of it. The template's own NOTICE.md, `site/assets/baseline/NOTICE.md`, travels with the copied site files, as the Site template section says, but not with the icon copy in the skill zip and the plugin. That icon copy is carried with this quoted notice instead. The template's NOTICE.md gives the copyright line and the logo grant as follows, where `logos/` is a path in the baseline package, copied in part to `site/assets/baseline/logos/` in this repository (7 of the 8 logos, all but NodeKeeper's, with the site's own favicon and touch icon):
 
 > Copyright 2026 Jeff Posluns
 
