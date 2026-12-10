@@ -127,8 +127,9 @@ fails.
 
 In its set-up, before any case, the test builds the clone with the packager
 of REFERENCE_COMMIT, adapted by REFERENCE_EDITS to the licence copies
-cleanlanguage/LICENSE and cleanlanguage/NOTICE.md, which gives the
-reference digest. The cases, all in that clone:
+cleanlanguage/LICENSE and cleanlanguage/NOTICE.md and to the wrapped
+layout of the skill zip, which gives the reference digest. The cases, all
+in that clone:
 
 1. A good build with the checkout's packager exits 0, writes the 7 outputs,
    and gives the reference digest for both skill zips with matching .sha256
@@ -556,21 +557,39 @@ reference digest. The cases, all in that clone:
 Each case starts with no dist/ in the clone.
 
 REFERENCE_COMMIT names the commit of the last packager that wrote dist/
-before its checks, and the reference comparison in case 1 holds only while
-the packager gives the same bytes as that commit's packager. An intended
-change to the packager's output therefore makes case 1 fail by design.
-REFERENCE_COMMIT then moves to the commit that makes the change, in the
-same pull request.
+before its checks, a commit on main, and the reference comparison in case
+1 holds only while the packager gives the same bytes as that commit's
+packager with the edits of REFERENCE_EDITS made. An intended change to
+the packager's output therefore makes case 1 fail by design. This
+repository merges pull requests by squash only, so no commit of a branch
+reaches main, and a REFERENCE_COMMIT that named one would be missing from
+the history of main once the pull request merged. The pull request that
+makes the change therefore keeps REFERENCE_COMMIT and adds to
+REFERENCE_EDITS the edits that make the reference packager write the
+intended output by its own recipe, each of which must match exactly once,
+so that case 1 passes on its branch and on main after the merge. An edit
+adapts the reference to the intended output; it never copies a recipe
+from the packager under test, so case 1 still compares 2 independent
+builds. A later pull request may move REFERENCE_COMMIT to a commit on
+main that already gives the intended output, such as the squash commit of
+that pull request, and drop the edits that the new reference no longer
+needs, in the same change.
 
 The packager of REFERENCE_COMMIT predates the licence copies
 cleanlanguage/LICENSE and cleanlanguage/NOTICE.md, which pull request #279
 adds to the git tree. Its allowlist
 refuses the 2 paths, and its expected entry list adds LICENSE and NOTICE.md
 by name to the entries of the git tree, so with the copies in the tree it
-would list each twice. REFERENCE_EDITS makes 2 edits to its text, each of
-which must match exactly once, or the set-up ends with an error: the
-allowlist admits the 2 paths, and the expected entry list drops them from
-the entries of the git tree. The reference still writes the root LICENSE
+would list each twice. It also zips the files at the archive root, where
+release 1.0.18 puts every entry under 1 top-level cleanlanguage/ folder.
+REFERENCE_EDITS makes 9 edits to its text, in turn, each of which must
+match exactly once in the text that the edits before it leave, or the
+set-up ends with an error. 2 serve the licence copies: the allowlist
+admits the 2 paths, and the expected entry list drops them from the
+entries of the git tree. 7 serve the wrapped layout: zip runs in the
+folder that holds cleanlanguage/, and the expected entry list, the layout
+checks and the map from each entry to its git blob name each entry with
+its cleanlanguage/ folder. The reference still writes the root LICENSE
 and NOTICE.md into its layout, over the copies that git archive laid out
 there, and the packager under test refuses a copy whose git blob differs
 from its root file's. Case 1 checks that both builds zip the same bytes
@@ -605,18 +624,60 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 TOOLS = ("release-package.sh", "skill-release-date.py", "skill-release-date-client.py")
 REFERENCE_COMMIT = "8d6de113182691d313c7cb6bdfb01df7423d280c"
-# The 2 edits that adapt the packager of REFERENCE_COMMIT to the licence
-# copies, each as (text, replacement); each text must occur exactly once in
-# that packager. The first admits cleanlanguage/LICENSE and
+# The 9 edits that adapt the packager of REFERENCE_COMMIT to the licence
+# copies and to the wrapped layout, each as (text, replacement), made in
+# turn; each text must occur exactly once in the text that the edits before
+# it leave. The first admits cleanlanguage/LICENSE and
 # cleanlanguage/NOTICE.md to its allowlist; the second drops them from the
 # entries of the git tree in its expected entry list, to which it adds
-# LICENSE and NOTICE.md by name.
+# LICENSE and NOTICE.md by name. The other 7 give the wrapped layout: the
+# third runs zip in the folder that holds cleanlanguage/, so that every
+# entry name starts with cleanlanguage/; the fourth keeps that folder in
+# the names of its expected entry list, LICENSE and NOTICE.md included; the
+# fifth turns its root-layout check into a check that every entry sits
+# under cleanlanguage/ and that SKILL.md sits directly in it; the sixth,
+# seventh and eighth look for skills/, .claude-plugin/ and plugin.json in
+# cleanlanguage/; and the ninth maps each entry under cleanlanguage/ to its
+# git blob, the root LICENSE and NOTICE.md for the licence entries, as
+# before.
 REFERENCE_EDITS = (
     (b"'^cleanlanguage/(plugin\\.json|", b"'^cleanlanguage/(LICENSE|NOTICE\\.md|plugin\\.json|"),
     (b"      | grep -Fvx 'cleanlanguage/plugin.json' \\\n",
      b"      | grep -Fvx 'cleanlanguage/plugin.json' \\\n"
      b"      | grep -Fvx 'cleanlanguage/LICENSE' \\\n"
      b"      | grep -Fvx 'cleanlanguage/NOTICE.md' \\\n"),
+    (b"(cd \"${staging}/cleanlanguage\" && find ", b"(cd \"${staging}\" && find "),
+    (b"      | sed 's#^cleanlanguage/skills/cleanlanguage/#cleanlanguage/#' \\\n"
+     b"      | sed 's#^cleanlanguage/##'\n"
+     b"    printf 'LICENSE\\nNOTICE.md\\n'\n",
+     b"      | sed 's#^cleanlanguage/skills/cleanlanguage/#cleanlanguage/#'\n"
+     b"    printf 'cleanlanguage/LICENSE\\ncleanlanguage/NOTICE.md\\n'\n"),
+    (b"if grep -q '^cleanlanguage/' <<< \"${actual}\"; then\n"
+     b"  echo \"release-package: the archive must place files at the root, but found cleanlanguage/-prefixed"
+     b" entries\" >&2\n"
+     b"  exit 1\n"
+     b"fi\n"
+     b"grep -qx 'SKILL.md' <<< \"${actual}\" \\\n"
+     b"  || fail \"SKILL.md is not at the archive root\"\n",
+     b"if grep -qv '^cleanlanguage/' <<< \"${actual}\"; then\n"
+     b"  echo \"release-package: every archive entry must sit under 1 top-level cleanlanguage/ folder\" >&2\n"
+     b"  exit 1\n"
+     b"fi\n"
+     b"grep -qx 'cleanlanguage/SKILL.md' <<< \"${actual}\" \\\n"
+     b"  || fail \"SKILL.md is not directly in the cleanlanguage/ folder of the archive\"\n"),
+    (b"grep -q '^skills/' <<< ", b"grep -q '^cleanlanguage/skills/' <<< "),
+    (b"grep -q '^\\.claude-plugin/' <<< ", b"grep -q '^cleanlanguage/\\.claude-plugin/' <<< "),
+    (b"grep -qx 'plugin.json' <<< ", b"grep -qx 'cleanlanguage/plugin.json' <<< "),
+    (b"    LICENSE) blob=\"HEAD:LICENSE\" ;;\n"
+     b"    NOTICE.md) blob=\"HEAD:NOTICE.md\" ;;\n"
+     b"    SKILL.md) blob=\"HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md\" ;;\n"
+     b"    references/*) blob=\"HEAD:cleanlanguage/skills/cleanlanguage/${entry}\" ;;\n"
+     b"    *) blob=\"HEAD:cleanlanguage/${entry}\" ;;\n",
+     b"    cleanlanguage/LICENSE) blob=\"HEAD:LICENSE\" ;;\n"
+     b"    cleanlanguage/NOTICE.md) blob=\"HEAD:NOTICE.md\" ;;\n"
+     b"    cleanlanguage/SKILL.md) blob=\"HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md\" ;;\n"
+     b"    cleanlanguage/references/*) blob=\"HEAD:cleanlanguage/skills/cleanlanguage/${entry#cleanlanguage/}\" ;;\n"
+     b"    *) blob=\"HEAD:${entry}\" ;;\n"),
 )
 KEEP = "keep.txt"
 KEEP_TEXT = b"a file the packager does not write\n"
@@ -4265,7 +4326,7 @@ class TraceReaderTests(unittest.TestCase):
         "REPO": "the root of the checkout, which the set-up clones",
         "TOOLS": "the tools that the set-up copies into the clone",
         "REFERENCE_COMMIT": "the commit whose packager the set-up reads for the reference build",
-        "REFERENCE_EDITS": "the edits that adapt the reference packager to the licence copies",
+        "REFERENCE_EDITS": "the edits that adapt the reference packager to the licence copies and the wrapped layout",
         "KEEP": "the name of a planted file that a build must keep",
         "KEEP_TEXT": "the text of that planted file",
         "ALPHABET": "the characters that the near misses insert or put in place of another",
