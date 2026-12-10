@@ -276,8 +276,42 @@ change. The residuals, stated once:
    each_name_control_problems() raises: no finite set of gates holds every such
    trait or error. An edit that changes a pinned literal, such as
    MAIN_CALL_PIN, BINDING_PIN_TEXTS or BINDING_PIN_INVENTORY, together with the
-   code that it pins passes; that is a visible change, held by review. The test
-   cannot hold itself against its own edits.
+   code that it pins passes; that is a visible change, held by review. So
+   does an edit of version_binding_problems(), unscoped_statements(),
+   version_capture_problems(), VERSION_NAMES or the capture block,
+   VERSION_CAPTURE, made together with its new digest in VERSION_PIN_SHA256,
+   and an edit that weakens version_pin_problems(), the version pin, itself:
+   the pin fails on any other edit of their code, so a weakened matcher,
+   scope walk, control or capture shows in the diff, but its digests live in
+   this file. The checking code calls only the objects that VERSION_CAPTURE
+   took before any other code of this file ran, and
+   version_capture_problems() reports a later rebinding of each of them, a
+   builtin, a function or class of the ast module, Path or __file__; a
+   forged VERSION_CAPTURE, an in-place change of an object that the capture
+   does not record, code that runs before the capture block, and code that
+   Python calls while the check runs rest on review, as the docstring of
+   version_capture_problems() states. The test cannot hold itself against
+   its own edits, so the capture and the version pin inside this file do not
+   hold the version guarantee against an edit of this file. The separate
+   check tools/check-install-page-test.py holds it for the bytes of this file
+   alone: the workflow runs it as a step before the step that runs this test,
+   and it reads the bytes of this file without running them, fails unless
+   their sha256 is its TEST_SHA256, and runs the binding rule of
+   version_binding_problems() with its own ast. So every edit of this file, a
+   comment or a docstring included, fails there until TEST_SHA256 is renewed,
+   which shows in the diff. A renewed digest makes the edit visible; it does
+   not refuse it. Once it is renewed, a binding that the scan does not read,
+   such as globals()["BASELINE"] = value, passes that check too. The check
+   reads no other file, so it does not hold code that this test loads into
+   its own process, such as tools/check-inline-code.py in version_problems()
+   and tools/check-baseline-pin.py in pinned_baseline(), either of which can
+   set BASELINE or PAGE_BASELINE of this module while it runs and pass that
+   check (item 3). Nor does it hold itself, the workflow or
+   tools/run_all_checks.sh. Its suite, tools/test-check-install-page-test.py,
+   which the workflow runs as a step before both, tests it and reads the
+   workflow's step order as text; an edit of that suite passes too. This
+   file must never pin the sha256 of that check, since that check pins the
+   sha256 of this file.
 5. The residuals of the gate's own guarantee, which its module docstring
    accepts, are unchanged, including how Pages really matches `:name` and a
    splat across `/`, which has not been observed (an inference, made with
@@ -396,7 +430,10 @@ file's own source carries no ``?v=`` token starting with a digit apart from
 those KEPT_TOKENS names, since a case writes the baseline version of the pages
 it tests as PAGE_BASELINE, and 1 is
 version_binding_problems(), whose docstring states what it reports and what it
-passes. BASELINE, read from ``.baseline/pin.toml``, is the pinned version.
+passes, with the version pin, version_pin_problems(), which holds its code by
+sha256, and version_capture_problems(), which holds the objects that it calls
+(VERSION_CAPTURE). BASELINE, read from ``.baseline/pin.toml``, is the pinned
+version.
 The gate reads the build under site/ outside site/draft/, so the cases test
 those pages, in their copy, at the baseline they carry (page_baseline()): with
 base / and no preview in site-src/site.json, as on main, that build is the
@@ -635,6 +672,48 @@ import tokenize
 import types
 import urllib.parse
 from pathlib import Path
+
+# The version capture, taken here, after the imports and before any other code of this file runs: each object that
+# unscoped_statements(), version_binding_problems() and version_capture_problems() call or match, by the namespace
+# that owns it and its name there, with what it must still be when they run. They read no builtin, no function or
+# class of the ast module, no Path and no __file__ by name as they run; each takes the objects it calls from this tuple.
+# So a later rebinding of 1 of them, through an assignment, globals(), setattr or exec, does not change what they run,
+# and version_capture_problems() reports it. Its members, in order: the text of a 1st call of ast.unparse(), made
+# here so that the module _ast_unparse, which that call imports and binds as ast._Unparser, is loaded before the
+# record is taken; the owners, each a label and its namespace; the held objects, each an owner's label, a name and the
+# object; the names and values of the builtins module, of the ast module and of _ast_unparse; each class of the ast
+# module or of _ast_unparse with its method resolution order and the names and values of its namespace; and each
+# function of those 2 modules or of 1 of their classes with its code and defaults. The version pin holds this
+# statement; the docstring of version_capture_problems() states what still rests on review.
+VERSION_CAPTURE = (
+    ast.unparse(ast.Constant(0)),
+    (("builtins", vars(builtins)), ("ast", vars(ast)), ("_ast_unparse", vars(sys.modules["_ast_unparse"])),
+     ("pathlib", vars(sys.modules[Path.__module__])), ("types", vars(types)), ("this module", globals())),
+    tuple(("builtins", name, vars(builtins)[name])
+          for name in ("compile", "enumerate", "id", "isinstance", "len", "next", "open", "range", "repr", "set",
+                       "sorted", "type", "vars"))
+    + tuple(("ast", name, vars(ast)[name])
+            for name in ("AST", "Assign", "AsyncFunctionDef", "Attribute", "Call", "ClassDef", "Constant", "Del",
+                         "Dict", "ExceptHandler", "FunctionDef", "Global", "Load", "MatchAs", "MatchMapping",
+                         "MatchStar", "Name", "Nonlocal", "ParamSpec", "PyCF_ONLY_AST", "Starred", "Store", "Tuple",
+                         "TypeVar", "TypeVarTuple", "alias", "arg", "iter_child_nodes", "keyword", "stmt", "unparse",
+                         "walk"))
+    + (("pathlib", "Path", Path), ("types", "SimpleNamespace", types.SimpleNamespace), ("this module", "ast", ast),
+       ("this module", "Path", Path), ("this module", "__file__", __file__)),
+    (("builtins", tuple(vars(builtins).items())), ("ast", tuple(vars(ast).items())),
+     ("_ast_unparse", tuple(vars(sys.modules["_ast_unparse"]).items()))),
+    tuple((kind, kind.__mro__, tuple(vars(kind).items()))
+          for kind in {kind: None for space in (vars(ast), vars(sys.modules["_ast_unparse"]))
+                       for kind in space.values()
+                       if isinstance(kind, type) and kind.__module__ in ("ast", "_ast_unparse")}),
+    tuple((function, function.__code__, function.__defaults__, function.__kwdefaults__)
+          for function in {function: None
+                           for space in (vars(ast), vars(sys.modules["_ast_unparse"]),
+                                         *(vars(kind) for space in (vars(ast), vars(sys.modules["_ast_unparse"]))
+                                           for kind in space.values() if isinstance(kind, type)
+                                           and kind.__module__ in ("ast", "_ast_unparse")))
+                           for function in space.values() if type(function) is types.FunctionType
+                           and function.__module__ in ("ast", "_ast_unparse")}))
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GATE = REPO_ROOT / "tools" / "check-install-page.py"
@@ -915,7 +994,8 @@ RULE_PIN = REPO_ROOT / PIN_FILE
 # The workflow that runs this test and the gate, and the files it reads besides those of the gate and this test; each of
 # its 2 path lists must cover all of them (workflow_path_problems).
 WORKFLOW = ".github/workflows/install-page.yml"
-WORKFLOW_ALSO = ("tools/check-python-version.py", ".python-version", WORKFLOW)
+WORKFLOW_ALSO = ("tools/check-python-version.py", "tools/check-install-page-test.py",
+                 "tools/test-check-install-page-test.py", ".python-version", WORKFLOW)
 # A url() of a stylesheet, quoted or not, for the files that STYLESHEETS load (loaded_segment_problems).
 CSS_URL = re.compile(r"""url\(\s*["']?([^"')\s]+)""", re.I)
 PRINT_PIN = "--print-rule-pin"
@@ -6887,12 +6967,23 @@ def version_literal_problems() -> list[str]:
 
 
 def unscoped_statements(node: ast.AST):
-    """Each statement under node that no def or class under node holds."""
-    for child in ast.iter_child_nodes(node):
-        if isinstance(child, ast.stmt):
+    """Each statement under node that no def or class under node holds, in the order of a depth-first walk. It calls
+    and matches only objects of VERSION_CAPTURE, so a rebinding of a builtin or of the ast module made after the
+    capture does not change it (version_capture_problems())."""
+    held = {(owner, name): value for owner, name, value in VERSION_CAPTURE[2]}
+    isinstance, next = held["builtins", "isinstance"], held["builtins", "next"]
+    iter_child_nodes, statement = held["ast", "iter_child_nodes"], held["ast", "stmt"]
+    scopes = (held["ast", "FunctionDef"], held["ast", "AsyncFunctionDef"], held["ast", "ClassDef"])
+    pending = [iter_child_nodes(node)]
+    while pending:
+        child = next(pending[-1], None)
+        if child is None:
+            pending.pop()
+            continue
+        if isinstance(child, statement):
             yield child
-        if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            yield from unscoped_statements(child)
+        if not isinstance(child, scopes):
+            pending.append(iter_child_nodes(child))
 
 
 def version_binding_problems(source: str | None = None) -> list[str]:
@@ -6909,23 +7000,53 @@ def version_binding_problems(source: str | None = None) -> list[str]:
     alias, or a del), an import alias, a def, an async def, a class, an except name, a parameter, a type parameter, a
     match capture, or a global or nonlocal statement. Each star import is reported by its line.
 
-    On this file's own source, 15 negative controls run too. 1 is the source with the literal rebinding
-    PAGE_BASELINE = "0.0.0" added at its end. Each other is the source with the pinned assignment of 1 name of
-    VERSION_NAMES changed in exactly 1 part, derived from the syntax tree of the call that VERSION_NAMES gives the
-    name, with a literal that the call does not hold, '0.0.0' here: the value made the literal, such as
+    On this file's own source, negative controls run too. They are the 2nd layer that holds this check; the version
+    pin, version_pin_problems(), is the 1st. For each name of VERSION_NAMES, 1 control is the source with the literal
+    rebinding NAME = "0.0.0" added at its end. Each other is the source with the pinned assignment of 1 name changed
+    in exactly 1 part, derived from the syntax tree of the call that VERSION_NAMES gives the name, with a literal that
+    the call does not hold, '0.0.0' here, and the name _BASELINE_PAGE_BASELINE: the value made the literal, such as
     BASELINE = '0.0.0'; the value made the function not called, such as BASELINE = pinned_baseline; another function
-    called with the same arguments, such as PAGE_BASELINE = str(BASELINE); each argument in turn made the literal,
-    such as PAGE_BASELINE = page_baseline('0.0.0'), or left out, such as PAGE_BASELINE = page_baseline(); the literal
-    added as an extra argument, such as BASELINE = pinned_baseline('0.0.0'); the literal added as an extra keyword
-    argument, such as BASELINE = pinned_baseline(extra='0.0.0'); each keyword argument in turn made the literal or
-    left out; and a 2nd target added, such as BASELINE = _BASELINE_PAGE_BASELINE = pinned_baseline(). With the calls
-    pinned_baseline() and page_baseline(BASELINE), these are 6 controls for BASELINE and 8 for PAGE_BASELINE. Each
-    must give a problem that this file's own source does not give; a control that gives none is reported, by the name
-    it targets, the part it varies and the assignment it puts in place. So a matcher that ignores 1 part of the call,
-    for every name or for 1 name only, such as one that compares the arguments and not the function, or that allows a
-    2nd target, gives a problem here. A matcher that accepts only some other values for a part, such as the function
-    name in another letter case, is not caught. The controls of a name with no pinned assignment are not built; that
-    name is reported already.
+    called with the same arguments, such as PAGE_BASELINE = str(BASELINE); the function name extended at the start or
+    at the end, or made an attribute of another name, such as BASELINE = _pinned_baseline(),
+    BASELINE = pinned_baseline_() and BASELINE = _.pinned_baseline(); the call wrapped in another call, such as
+    BASELINE = str(pinned_baseline()), or with a method called on its result, such as
+    BASELINE = pinned_baseline().strip(); the value made the call of the pinned assignment of each other name, such as
+    PAGE_BASELINE = pinned_baseline(); each argument in turn made the literal, made the name, such as
+    PAGE_BASELINE = page_baseline(_BASELINE_PAGE_BASELINE), or left out, such as PAGE_BASELINE = page_baseline();
+    each keyword argument in turn made the literal, made the name or left out; the literal added as an extra
+    argument, such as BASELINE = pinned_baseline('0.0.0'), or as an extra keyword argument, such as
+    BASELINE = pinned_baseline(extra='0.0.0'); a starred or a double-starred argument added, such as
+    BASELINE = pinned_baseline(*()) and BASELINE = pinned_baseline(**{}); a 2nd target added after the name or before
+    it, such as BASELINE = _BASELINE_PAGE_BASELINE = pinned_baseline() and
+    _BASELINE_PAGE_BASELINE = BASELINE = pinned_baseline(); the statement made an annotated assignment, such as
+    BASELINE: object = pinned_baseline(), or made 2 pinned assignments on 1 line; and the statement put inside a def,
+    an async def or a class, such as def _(): BASELINE = pinned_baseline(). For each name, 5 more controls add at the
+    end of the source a binding form other than a plain rebinding: del NAME, a global NAME statement inside a def, a
+    nonlocal NAME statement inside a def nested in a def, an import alias, import os as NAME, and a parameter,
+    def _(NAME). With the calls pinned_baseline() and page_baseline(BASELINE), these are 26 controls for BASELINE and
+    29 for PAGE_BASELINE, 55 in all. Each must give a problem that this file's own source does not give; a control
+    that gives none is reported, by the name it targets, the part it varies and the assignment it puts in place, or by
+    the rebinding or the binding form that it adds. The controls of a name with no pinned assignment, but those that
+    add a rebinding or a binding form at the end, are not built; that name is reported already.
+
+    What holds this check, and what remains. It calls and matches only objects of VERSION_CAPTURE, taken when this
+    file is imported, before any other code of it runs: it reads this file with the open() and the __file__ held
+    there and parses it with the compile() held there. So a later rebinding of a builtin, of a function or a class of
+    the ast module, of Path or of __file__, through an assignment, globals(), setattr or exec, does not change the
+    objects that it calls or matches. unparse(), walk() and iter_child_nodes() of the ast module, which it calls, are
+    Python code that reads builtins and the globals of the ast module as it runs, so a rebinding of those can still
+    change what they return; version_capture_problems(), which this check runs before it reads its source and again
+    after its controls, reports each such rebinding, so the suite fails on it. The version pin fails on any edit of
+    the code of this function, of unscoped_statements(), of version_capture_problems(), of VERSION_NAMES or of the
+    statement of VERSION_CAPTURE, until a new digest is recorded in VERSION_PIN_SHA256, which shows in the diff. The
+    pin does not hold a comment or a docstring, this one included, or layout. Neither layer can refuse an edit made
+    together with its new digest, the capture block's included, an edit that weakens version_pin_problems() itself or
+    its call in main(), or a route that the docstring of version_capture_problems() lists, such as a forged
+    VERSION_CAPTURE or code that Python calls while the check runs; those rest on review (the docstrings of
+    version_capture_problems() and version_pin_problems(), and residual 4 of the module docstring). The controls catch
+    each weakening that 1 of them varies, and need no new digest to do so; no finite set of controls catches every
+    weakening, such as a matcher that accepts the function name in another letter case or 1 other chosen value, or a
+    scan that skips a binding form in a place that no control puts it, so those rest on the pin and on review.
 
     Nothing else is reported. The check reads the syntax tree and does not run the file, so a binding of the name that
     none of these forms makes passes with no report, such as globals()["NAME"] = value,
@@ -6935,14 +7056,26 @@ def version_binding_problems(source: str | None = None) -> list[str]:
     returns: a second def pinned_baseline() or page_baseline() placed before the pinned assignment, a rebinding such
     as pinned_baseline = lambda: "x" placed there, and a body of pinned_baseline() or page_baseline() that returns a
     literal."""
-    text = Path(__file__).read_text(encoding="utf-8") if source is None else source
-    tree = ast.parse(text)
-    pinned: dict[str, list[ast.Name]] = {name: [] for name in VERSION_NAMES}
+    held = {(owner, name): value for owner, name, value in VERSION_CAPTURE[2]}
+    compile, enumerate, id, isinstance, len, next, open, range, repr, set, sorted = (
+        held["builtins", name] for name in ("compile", "enumerate", "id", "isinstance", "len", "next", "open", "range",
+                                            "repr", "set", "sorted"))
+    syntax = held["types", "SimpleNamespace"](
+        **{name: value for (owner, name), value in held.items() if owner == "ast"})
+    file = held["this module", "__file__"]
+    capture = [] if source is not None else version_capture_problems()
+    if source is None:
+        with open(file, "rb") as handle:
+            text = handle.read().decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    else:
+        text = source
+    tree = compile(text, file, "exec", syntax.PyCF_ONLY_AST, dont_inherit=True)
+    pinned: dict[str, list[syntax.Name]] = {name: [] for name in VERSION_NAMES}
     for statement in unscoped_statements(tree):
-        if (isinstance(statement, ast.Assign) and len(statement.targets) == 1
-                and isinstance(statement.targets[0], ast.Name) and statement.targets[0].id in pinned
-                and isinstance(statement.value, ast.Call)
-                and ast.unparse(statement.value) == VERSION_NAMES[statement.targets[0].id]):
+        if (isinstance(statement, syntax.Assign) and len(statement.targets) == 1
+                and isinstance(statement.targets[0], syntax.Name) and statement.targets[0].id in pinned
+                and isinstance(statement.value, syntax.Call)
+                and syntax.unparse(statement.value) == VERSION_NAMES[statement.targets[0].id]):
             pinned[statement.targets[0].id].append(statement.targets[0])
     exempt = {id(target) for targets in pinned.values() for target in targets}
     problems = [f"{name} has no pinned assignment {name} = {VERSION_NAMES[name]} outside every def and class"
@@ -6950,22 +7083,23 @@ def version_binding_problems(source: str | None = None) -> list[str]:
     problems += [f"line {target.lineno} is 1 of {len(targets)} pinned assignments {name} = {VERSION_NAMES[name]}; "
                  "keep exactly 1" for name, targets in pinned.items() if len(targets) > 1 for target in targets]
     found: list[tuple[int, str]] = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+    for node in syntax.walk(tree):
+        if isinstance(node, syntax.Name) and isinstance(node.ctx, (syntax.Store, syntax.Del)):
             names = [node.id]
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.ExceptHandler,
-                               ast.MatchAs, ast.MatchStar, ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)):
+        elif isinstance(node, (syntax.FunctionDef, syntax.AsyncFunctionDef, syntax.ClassDef, syntax.ExceptHandler,
+                               syntax.MatchAs, syntax.MatchStar, syntax.TypeVar, syntax.ParamSpec,
+                               syntax.TypeVarTuple)):
             names = [node.name]
-        elif isinstance(node, ast.MatchMapping):
+        elif isinstance(node, syntax.MatchMapping):
             names = [node.rest]
-        elif isinstance(node, ast.alias) and node.name == "*":
+        elif isinstance(node, syntax.alias) and node.name == "*":
             found.append((node.lineno, f"line {node.lineno} imports *; import each name it needs by name"))
             continue
-        elif isinstance(node, ast.alias):
+        elif isinstance(node, syntax.alias):
             names = [node.asname or node.name.partition(".")[0]]
-        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+        elif isinstance(node, (syntax.Global, syntax.Nonlocal)):
             names = node.names
-        elif isinstance(node, ast.arg):
+        elif isinstance(node, syntax.arg):
             names = [node.arg]
         else:
             continue
@@ -6976,53 +7110,369 @@ def version_binding_problems(source: str | None = None) -> list[str]:
     problems += [problem for _, problem in sorted(found)]
     if source is not None:
         return problems
-    # The negative controls: a literal rebinding of PAGE_BASELINE at the end of this file, and for each name of
-    # VERSION_NAMES, its pinned assignment changed in exactly 1 part, each derived from the syntax tree of the call
-    # that VERSION_NAMES gives the name: the value, the function, each argument and keyword argument, an extra
-    # argument, an extra keyword argument, or a 2nd target. Each must give a problem that this file does not.
-    controls = [("with a literal rebinding of PAGE_BASELINE at the end of this file",
-                 f'{text}\nPAGE_BASELINE = "0.0.0"\n')]
+    # The negative controls: for each name of VERSION_NAMES, a literal rebinding of it at the end of this file, and its
+    # pinned assignment changed in exactly 1 part, each derived from the syntax tree of the call that VERSION_NAMES
+    # gives the name: the value, the function, each argument and keyword argument, an extra argument, an extra keyword
+    # argument, a starred argument, the targets, the form of the statement, or the scope that holds it. Each must give
+    # a problem that this file does not. They are the 2nd layer; the version pin (version_pin_problems()) is the 1st.
+    controls = [(f"with a literal rebinding of {name} at the end of this file", f'{text}\n{name} = "0.0.0"\n')
+                for name in VERSION_NAMES]
+    controls += [(f"with {form} at the end of this file", f"{text}\n{added}\n")
+                 for name in VERSION_NAMES
+                 for form, added in ((f"del {name}", f"del {name}"),
+                                     (f"global {name} inside a def", f"def _():\n    global {name}"),
+                                     (f"nonlocal {name} inside a nested def",
+                                      f"def _():\n    def __():\n        nonlocal {name}"),
+                                     (f"an import alias, import os as {name}", f"import os as {name}"),
+                                     (f"a parameter, def _({name})", f"def _({name}):\n    pass"))]
     lines = text.split("\n")
+    other = syntax.Name("_" + "_".join(VERSION_NAMES))
     for name, call in VERSION_NAMES.items():
         for target in pinned[name][:1]:
             statement = next(node for node in unscoped_statements(tree)
-                             if isinstance(node, ast.Assign) and node.targets[0] is target)
+                             if isinstance(node, syntax.Assign) and node.targets[0] is target)
             head = lines[statement.lineno - 1].encode()[:statement.col_offset].decode()
             tail = lines[statement.end_lineno - 1].encode()[statement.end_col_offset:].decode()
-            expected = ast.parse(call, mode="eval").body
+            expected = compile(call, file, "eval", syntax.PyCF_ONLY_AST, dont_inherit=True).body
             args, keywords = expected.args, expected.keywords
-            literal = ast.Constant(next(f"0.0.{count}" for count in range(len(call) + 1)
-                                        if repr(f"0.0.{count}") not in call))
-            function = ast.unparse(expected.func)
+            literal = syntax.Constant(next(f"0.0.{count}" for count in range(len(call) + 1)
+                                           if repr(f"0.0.{count}") not in call))
+            function = syntax.unparse(expected.func)
             extra = "_".join(["extra"] + [keyword.arg for keyword in keywords if keyword.arg])
-            varied = [("the value, made a literal", ast.unparse(literal)),
+            varied = [("the value, made a literal", syntax.unparse(literal)),
                       ("the value, made the function not called", function),
                       ("the function, another with the same arguments",
-                       ast.unparse(ast.Call(ast.Name("repr" if function == "str" else "str"), args, keywords))),
+                       syntax.unparse(syntax.Call(syntax.Name("repr" if function == "str" else "str"), args,
+                                                  keywords))),
                       ("the arguments, with an extra argument",
-                       ast.unparse(ast.Call(expected.func, args + [literal], keywords))),
+                       syntax.unparse(syntax.Call(expected.func, args + [literal], keywords))),
                       ("the keyword arguments, with an extra keyword argument",
-                       ast.unparse(ast.Call(expected.func, args, keywords + [ast.keyword(extra, literal)])))]
+                       syntax.unparse(syntax.Call(expected.func, args,
+                                                  keywords + [syntax.keyword(extra, literal)]))),
+                      ("the arguments, with a starred argument",
+                       syntax.unparse(syntax.Call(expected.func,
+                                                  args + [syntax.Starred(syntax.Tuple([], syntax.Load()),
+                                                                         syntax.Load())],
+                                                  keywords))),
+                      ("the keyword arguments, with a double-starred argument",
+                       syntax.unparse(syntax.Call(expected.func, args,
+                                                  keywords + [syntax.keyword(None, syntax.Dict([], []))]))),
+                      ("the value, the call wrapped in another call",
+                       syntax.unparse(syntax.Call(syntax.Name("repr" if function == "str" else "str"), [expected],
+                                                  []))),
+                      ("the value, a method called on the result of the call",
+                       syntax.unparse(syntax.Call(syntax.Attribute(expected, "strip"), [], [])))]
+            varied += [(f"the function, its name {how}",
+                        syntax.unparse(syntax.Call(compile(form, file, "eval", syntax.PyCF_ONLY_AST,
+                                                           dont_inherit=True).body, args, keywords)))
+                       for how, form in (("extended at the start", f"_{function}"),
+                                         ("extended at the end", f"{function}_"),
+                                         ("made an attribute of another name", f"_.{function}"))]
+            varied += [(f"the value, made the call of the pinned assignment of {each}", value)
+                       for each, value in VERSION_NAMES.items() if value != call]
             for index in range(len(args)):
                 varied += [(f"argument {index + 1}, made a literal",
-                            ast.unparse(ast.Call(expected.func, args[:index] + [literal] + args[index + 1:],
-                                                 keywords))),
+                            syntax.unparse(syntax.Call(expected.func, args[:index] + [literal] + args[index + 1:],
+                                                       keywords))),
+                           (f"argument {index + 1}, made another name",
+                            syntax.unparse(syntax.Call(expected.func, args[:index] + [other] + args[index + 1:],
+                                                       keywords))),
                            (f"argument {index + 1}, left out",
-                            ast.unparse(ast.Call(expected.func, args[:index] + args[index + 1:], keywords)))]
+                            syntax.unparse(syntax.Call(expected.func, args[:index] + args[index + 1:], keywords)))]
             for index, keyword in enumerate(keywords):
                 varied += [(f"keyword argument {keyword.arg or '**'}, made a literal",
-                            ast.unparse(ast.Call(expected.func, args, keywords[:index]
-                                                 + [ast.keyword(keyword.arg, literal)] + keywords[index + 1:]))),
+                            syntax.unparse(syntax.Call(expected.func, args, keywords[:index]
+                                                       + [syntax.keyword(keyword.arg, literal)]
+                                                       + keywords[index + 1:]))),
+                           (f"keyword argument {keyword.arg or '**'}, made another name",
+                            syntax.unparse(syntax.Call(expected.func, args, keywords[:index]
+                                                       + [syntax.keyword(keyword.arg, other)]
+                                                       + keywords[index + 1:]))),
                            (f"keyword argument {keyword.arg or '**'}, left out",
-                            ast.unparse(ast.Call(expected.func, args, keywords[:index] + keywords[index + 1:])))]
+                            syntax.unparse(syntax.Call(expected.func, args,
+                                                       keywords[:index] + keywords[index + 1:])))]
             replacements = [(part, f"{name} = {value}") for part, value in varied]
-            replacements.append(("the targets, with a 2nd target", f"{name} = _{'_'.join(VERSION_NAMES)} = {call}"))
+            replacements += [("the targets, with a 2nd target after the name", f"{name} = {other.id} = {call}"),
+                             ("the targets, with a 2nd target before the name", f"{other.id} = {name} = {call}"),
+                             ("the statement, made an annotated assignment", f"{name}: object = {call}"),
+                             ("the statement, made 2 pinned assignments", f"{name} = {call}; {name} = {call}")]
+            replacements += [(f"the scope, inside {scope}", f"{scope}: {name} = {call}")
+                             for scope in ("def _()", "async def _()", "class _")]
             for part, replacement in replacements:
                 controls.append((f"of {name} that varies {part}, {replacement}",
                                  "\n".join(lines[:statement.lineno - 1] + [head + replacement + tail]
                                            + lines[statement.end_lineno:])))
-    return problems + [f"the negative control {what} gives no problem that this file does not give"
-                       for what, control in controls if not set(version_binding_problems(control)) - set(problems)]
+    problems += [f"the negative control {what} gives no problem that this file does not give"
+                 for what, control in controls if not set(version_binding_problems(control)) - set(problems)]
+    return capture + problems + [problem for problem in version_capture_problems() if problem not in capture]
+
+
+def version_capture_problems() -> list[str]:
+    """A problem for each object of VERSION_CAPTURE that is no longer what it must be, each naming the object.
+
+    Each builtin it holds must be the C function, or the immutable class, of the builtins module that has its name,
+    and SimpleNamespace that of the types module: its exact type is read with type itself, taken from the syntax of a
+    literal, (), not from a name, and compared by identity with the type of a C function, [].append, or with type. Each
+    node class it holds must be the class of that name that Python's parser makes for a fixed source, read with the
+    compile() it holds, so that no other class poses as it. Each function of the ast module it holds must be a Python
+    function of that name whose globals are the namespace of the ast module. Each held object must still be the object
+    that its owner binds to its name: a builtin in the builtins module, a function, class or constant in the ast module,
+    Path in pathlib, SimpleNamespace in types, and ast, Path and __file__ in this module; and __file__ must be the
+    file name of the code of this function. The builtins module must bind each name that it bound to the same object.
+    The ast module and _ast_unparse, which holds the code of ast.unparse(), must each bind exactly the names that it
+    bound, each to the same object; each class of either must keep its method resolution order and the names and
+    values of its namespace, apart from the 2 caches of annotations that Python adds when they are first read; and
+    each function of either, or of 1 of their classes, must keep its code and its defaults.
+    version_binding_problems() runs this check before it reads its source and again after its controls, and reports
+    each problem; the version pin holds the code of this check and the statement of VERSION_CAPTURE.
+
+    What still rests on review, stated plainly. An edit of this file made together with its new digests in
+    VERSION_PIN_SHA256 passes, and so does an edit of the capture block itself recorded in the same way: the version
+    pin holds that statement, so any other edit of it fails. Code that runs before the capture block is not held: the
+    imports above it, a module they load, and code outside this file, such as a site hook (residual 3 of the module
+    docstring). A rebinding of VERSION_CAPTURE itself, through globals(), setattr or exec, to a forged tuple that
+    agrees with each change that it hides is held only in part: the version pin holds the statement of VERSION_CAPTURE,
+    not its value, and this check reads the forged tuple. It still refuses a forged builtin, a forged node class and a
+    forged __file__, which it reads against anchors that no name holds, but not a forged function of the ast module or
+    a forged record of the builtins module, of the ast module, of _ast_unparse, of their classes or of their
+    functions. The functions of the ast module that the checking code calls, unparse(), walk() and iter_child_nodes(),
+    are Python code that reads builtins, the globals of the ast module and of _ast_unparse and the objects they reach
+    as it runs; this check reports a rebinding of any builtin and of any name of those 2 modules or of their classes,
+    but not an in-place change of a mutable object that those functions reach and that the capture does not record,
+    such as a closure cell, the function inside a staticmethod or a classmethod, or the namespace of another module,
+    such as contextlib or enum, or of a class of another module. A change made by code that Python calls while the
+    check runs, such as an audit hook, a trace or profile function, a finalizer or a callback of the garbage
+    collector, and undone before this check runs again, is not seen, nor is a change made through ctypes or another
+    route below Python. A C function is read by its name and type, not by its module, so a C function of another
+    module that has the same name passes this check."""
+    kind_of_class, c_function, python_function = ().__class__.__class__, [].append.__class__, (lambda: 0).__class__
+    plain_list, plain_dict, plain_int = [].__class__, {}.__class__, (0).__class__
+    _, owners, held, records, classes, functions = VERSION_CAPTURE
+    problems: list[str] = []
+    for owner, name, value in held:
+        if owner not in ("builtins", "types"):
+            continue
+        if kind_of_class(value) is kind_of_class:
+            genuine = value.__flags__ & 256 != 0 and f"{value.__module__}.{value.__qualname__}" == f"{owner}.{name}"
+        else:
+            genuine = owner == "builtins" and kind_of_class(value) is c_function and value.__name__ == name
+        if not genuine:
+            problems.append(f"the version capture holds {owner}.{name} as {value!r}, not the C function or the "
+                            "immutable class of that name")
+    spaces = {label: space for label, space in owners}
+    problems += [f"the version capture holds the namespace of {label} as an object of "
+                 f"{kind_of_class(space).__qualname__}, not a dict" for label, space in owners
+                 if kind_of_class(space) is not plain_dict]
+    if problems:
+        return problems
+    found = {(owner, name): value for owner, name, value in held}
+    compile, len, range, vars = (found["builtins", name] for name in ("compile", "len", "range", "vars"))
+    missing: list[str] = []
+    for owner, name, value in held:
+        now = spaces[owner].get(name, missing)
+        if now is not value:
+            shown = "binds nothing" if now is missing else f"binds {now!r}"
+            problems.append(f"{owner}.{name} {shown}, not the object that the version capture took, {value!r}")
+    if (lambda: 0).__code__.co_filename != found["this module", "__file__"]:
+        problems.append(f"the version capture holds __file__ as {found['this module', '__file__']!r}, not the file "
+                        f"name of this file's code, {(lambda: 0).__code__.co_filename!r}")
+    kinds: dict[str, list[type]] = {}
+    try:
+        tree = compile("def f[T, *Ts, **P](a):\n    global g\n    nonlocal n\n    del d\n"
+                       "    x = c(*e, k=1, **{})\n    y = (o.b, 'v')\nasync def h():\n    pass\nclass C:\n    pass\n"
+                       "try:\n    pass\nexcept E as z:\n    pass\nmatch m:\n    case {**r}:\n        pass\n"
+                       "    case [*s]:\n        pass\n    case q:\n        pass\nimport i as j\n",
+                       "<version capture>", "exec", found["ast", "PyCF_ONLY_AST"], dont_inherit=True)
+        root = kind_of_class(tree).__mro__[-2]
+        pending = [tree]
+        while pending:
+            node = pending.pop()
+            for kind in kind_of_class(node).__mro__:
+                same = kinds.setdefault(kind.__name__, [])
+                if not [each for each in same if each is kind]:
+                    same.append(kind)
+            for value in vars(node).values():
+                pending += [item for item in (value if kind_of_class(value) is plain_list else [value])
+                            if root in kind_of_class(item).__mro__]
+    except Exception as error:
+        problems.append(f"the version capture could not parse its fixed source with the compile() that it holds: "
+                        f"{error!r}")
+    for owner, name, value in held:
+        if owner != "ast":
+            continue
+        if kind_of_class(value) is kind_of_class:
+            same = kinds.get(name, [])
+            if not (same and same[0] is value and len(same) == 1):
+                problems.append(f"the version capture holds ast.{name} as {value!r}, not the 1 class of that name "
+                                "that Python's parser makes")
+        elif name == "PyCF_ONLY_AST":
+            if kind_of_class(value) is not plain_int:
+                problems.append(f"the version capture holds ast.PyCF_ONLY_AST as {value!r}, not an int")
+        elif not (kind_of_class(value) is python_function and value.__name__ == name
+                  and value.__globals__ is spaces["ast"]):
+            problems.append(f"the version capture holds ast.{name} as {value!r}, not a function of that name of the "
+                            "ast module")
+    for label, items in records:
+        space = spaces[label]
+        problems += [f"{label}.{name} binds {space.get(name, missing)!r}, not {value!r} as when the version capture "
+                     "took it" for name, value in items if space.get(name, missing) is not value]
+        if label != "builtins":
+            names = {name for name, _ in items}
+            problems += [f"{label}.{name} is bound, which was not when the version capture took the module"
+                         for name in space if name not in names]
+    caches = ("__annotate_func__", "__annotations_cache__")
+    for kind, order, items in classes:
+        now = kind.__mro__
+        if len(now) != len(order) or [index for index in range(len(now)) if now[index] is not order[index]]:
+            problems.append(f"the class {kind!r} has the method resolution order {now!r}, not {order!r} as when the "
+                            "version capture took it")
+        space = vars(kind)
+        names = {name for name, _ in items}
+        problems += [f"the class {kind!r} binds {name} to {space.get(name, missing)!r}, not {value!r} as when the "
+                     "version capture took it" for name, value in items
+                     if name not in caches and space.get(name, missing) is not value]
+        problems += [f"the class {kind!r} binds {name}, which it did not when the version capture took it"
+                     for name in space if name not in names and name not in caches]
+    problems += [f"the function {function!r} has other code or defaults than when the version "
+                 "capture took it" for function, code, defaults, keywords in functions
+                 if function.__code__ is not code or function.__defaults__ is not defaults
+                 or function.__kwdefaults__ is not keywords]
+    return problems
+
+
+# The version pin: the names from which version_pin_names() derives the names of this file that version_pin_problems()
+# pins: the table of the names that hold a baseline version, the scope walk, and version_binding_problems(), which
+# holds the matcher and the negative controls. From them it derives VERSION_CAPTURE and version_capture_problems(),
+# which those functions read, and ast, which an annotation of unscoped_statements() names.
+VERSION_PIN_ROOTS = ("VERSION_NAMES", "unscoped_statements", "version_binding_problems")
+# The version pin: the sha256 of reader_pin_text() for each name that version_pin_names() derives, in UTF-8, recorded
+# after a reviewer read the code and the value of each. It lives in this file, beside the code that it pins; the
+# docstring of version_pin_problems() states why and what that leaves. A reviewer records a new digest only after
+# reading the change.
+VERSION_PIN_SHA256 = {
+    "VERSION_CAPTURE": "080b616a7819d47333c931754414905156b30d2bf7a5c426dc46e4741db6fc07",
+    "VERSION_NAMES": "f75f4d80890c7265e7c208a9bbe28b2cd423b5656ec41140b9d06344209c2be8",
+    "ast": "48861c4e7627ab0abc08ec24be6c33de0116ee2479fb2e6b2915201c2267c44d",
+    "unscoped_statements": "ac7b6cd3eff9f8b3f0ea463fd4a401ff99fed1aca3761f30dc8774fc6467b22c",
+    "version_binding_problems": "cb6518a34308034420626cc6f304debd8c8c5a7e6c2b2ad2ba3f45cc91dc623e",
+    "version_capture_problems": "6e95f4cc520722d1a665469633beb134cd85d9e21f655b50345ce3f0c2dd9be4",
+}
+
+
+def version_pin_names(source: str) -> list[str]:
+    """The names of source that the version pin holds, sorted, as reader_names() derives the names of the gate: each
+    name of VERSION_PIN_ROOTS, and each name that a function defined at the top level of source and so derived reads
+    as a global, in its body by the symbol table that Python's compiler builds and in its decorators, parameters and
+    return annotation by the syntax tree, and that source binds at its top level or declares global; a function so
+    read is read in turn. A name that source binds nowhere, such as a builtin or __file__, is not read."""
+    tree = ast.parse(source)
+    table = symtable.symtable(source, __file__, "exec")
+    defs = {node.name: node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    tables = {(child.get_name(), child.get_lineno()): child for child in table.get_children()}
+    module = {name for name in table.get_identifiers()
+              if table.lookup(name).is_assigned() or table.lookup(name).is_imported()}
+    module |= {name for node in ast.walk(tree) if isinstance(node, ast.Global) for name in node.names}
+    found: list[str] = []
+    todo = list(VERSION_PIN_ROOTS)
+    while todo:
+        name = todo.pop()
+        if name in found:
+            continue
+        found.append(name)
+        node = defs.get(name)
+        if node is None:
+            continue
+        reads = scope_reads(tables[(name, node.lineno)])
+        reads |= {child.id for part in (*node.decorator_list, node.args, node.returns)
+                  if part is not None for child in ast.walk(part) if isinstance(child, ast.Name)}
+        todo += sorted(reads & module)
+    return sorted(found)
+
+
+def version_pin_problems(source: str | None = None) -> list[str]:
+    """The version pin: the 1st layer that holds version_binding_problems(), which its negative controls back as the
+    2nd. Its source, this file's own source by default, is read once. A problem unless the names that
+    version_pin_names() derives from it are exactly those of VERSION_PIN_SHA256, naming each that it lacks or holds
+    more; for a star import; for each such name that the source binds other than exactly once, by a statement at its
+    top level (binding_sites(), top_statements()); for each function that this module, as it runs, binds to anything
+    but the function that the def of the source makes: a function with an equal code object, this module's globals
+    and no closure; for each name whose value pin_value() refuses; and for each name whose reader_pin_text(), the
+    syntax tree of its statement with any docstring left out and its value as this module holds it, does not hash to
+    its digest in VERSION_PIN_SHA256. Of VERSION_CAPTURE, whose value pin_value() cannot write, it hashes the syntax
+    tree of its statement with a fixed text in place of the value; version_capture_problems() holds the value. In
+    place of all of these, 1 problem that names the error if the source does not parse or compile or the names cannot
+    be derived.
+
+    So any edit of the code of version_binding_problems(), unscoped_statements() or version_capture_problems(), its
+    matcher, its scope walk, its negative controls or its check of the capture, any edit of VERSION_NAMES or of the
+    statement of VERSION_CAPTURE, and any rebinding of 1 of the pinned names, at the top level, inside a def or a class
+    or by a global statement, fails until a reviewer records the new digest, which shows in the diff. A change of a
+    comment, of a docstring or of layout alone keeps the syntax tree and the digest, so it needs no new digest and is
+    held by review alone.
+
+    What this pin does not hold. It reads the syntax tree and writes a module or a class by its name, so it does not
+    see a rebinding made through globals(), setattr or exec that leaves each pinned statement and the text of each
+    pinned value as they were: a rebinding of VERSION_CAPTURE, of an attribute of a module or a class, such as
+    ast.unparse or pathlib.Path, of a module or a class by another of the same name, of a builtin or of __file__. The
+    checking code does not call those objects by name; it calls those that VERSION_CAPTURE took, and
+    version_capture_problems() reports a later rebinding of each of them. A rebinding of VERSION_CAPTURE itself, held
+    by that check only in part, and the other routes that its docstring lists rest on review. This check itself,
+    version_pin_names() and the helpers they share with the reader pin, such as binding_sites(), top_statements(),
+    reader_pin_text() and pin_value(), call builtins, modules and functions by name, so a rebinding of 1 of those can
+    weaken this pin itself; that rests on review too.
+
+    The digests live in this file, beside the code that they pin. The reader pin's digests live in this file too, but
+    the code that they pin lives in the gate, so an edit of the gate alone cannot renew them. Here the code, its
+    digests and this check all live in 1 file, so 1 edit of this file can change the matcher and its digest together,
+    or weaken this check, version_pin_names() or a helper they share with the reader pin, which the pin does not hold,
+    or the call of this check in main(), which check_call_problems() holds only against MAIN_CALL_PIN, a literal of
+    this file too. No other place in this repository makes that harder: a digest kept in a file of its own is renewed
+    by the same diff, with no rule in this repository that another reviewer approve it, and adds a file that may be
+    missing. So the pin makes such an edit visible in review; it cannot refuse it (residual 4 of the module
+    docstring)."""
+    try:
+        text = Path(__file__).read_text(encoding="utf-8") if source is None else source
+        tree, code = ast.parse(text), compile(text, __file__, "exec", dont_inherit=True)
+        names = version_pin_names(text)
+    except (Exception, SystemExit) as error:
+        return [f"the version pin could not read this file: {error!r}"]
+    problems: list[str] = []
+    if set(names) != set(VERSION_PIN_SHA256):
+        problems.append(f"VERSION_PIN_SHA256 does not hold exactly the names that version_pin_names() derives, "
+                        f"{names}: it lacks {sorted(set(names) - set(VERSION_PIN_SHA256))} and holds "
+                        f"{sorted(set(VERSION_PIN_SHA256) - set(names))} more")
+    if any(alias.name == "*" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) for alias in node.names):
+        problems.append("this file holds a star import, which can bind any name that the version pin holds")
+    sites = binding_sites(tree)
+    for name in names:
+        statements = top_statements(tree, name)
+        if len(statements) != 1 or sites.get(name, []) != [statements[0].lineno]:
+            problems.append(f"this file binds {name} at lines {sites.get(name, [])}, not exactly once, by a statement "
+                            "at its top level, so the version pin cannot hold the binding that runs")
+            continue
+        statement, value = statements[0], globals().get(name)
+        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            first = statement.decorator_list[0].lineno if statement.decorator_list else statement.lineno
+            made = [constant for constant in code.co_consts if isinstance(constant, types.CodeType)
+                    and constant.co_name == name and constant.co_firstlineno == first]
+            function = value
+            while hasattr(function, "__wrapped__"):
+                function = function.__wrapped__
+            if not (len(made) == 1 and isinstance(function, types.FunctionType) and function.__code__ == made[0]
+                    and function.__globals__ is globals() and function.__closure__ is None):
+                problems.append(f"this module binds {name} to {value!r}, not to the function that its def at line "
+                                f"{statement.lineno} makes")
+        try:
+            pinned = (ast.dump(statement) + "\nits value, held by version_capture_problems()\n"
+                      if name == "VERSION_CAPTURE" else reader_pin_text(statement, value))
+        except UnpinnableValue as error:
+            problems.append(f"{name} of this file cannot be pinned: {error}")
+            continue
+        digest = hashlib.sha256(pinned.encode("utf-8")).hexdigest()
+        if digest != VERSION_PIN_SHA256.get(name):
+            problems.append(f"{name} of this file differs from its version pin: its sha256 is {digest}, not "
+                            f"{VERSION_PIN_SHA256.get(name)}; record the new digest only after reading the change")
+    return problems
 
 
 def load_faults(defined: str, renamed: str, attribute: str) -> list[tuple[str, object, str]]:
@@ -7664,7 +8114,8 @@ MAIN_CHECKS = (("all {cases_run} cases", ("failures += looped",)),
                ("the {len(RESIDUALS)} named residuals", ("failures += looped",)),
                ("the docstring check of ALLOWED_SCRIPTS", ("statement_problems()",)),
                ("the scan of this file for literal versions", ("version_literal_problems()",)),
-               ("version_binding_problems()", ("version_binding_problems()",)),
+               ("version_binding_problems() and its version pin",
+                ("version_binding_problems()", "version_pin_problems()")),
                ("the scratch copy", ("copy_problems()",)),
                ("the checks of CLASS_PIN, ATTRIBUTE_PIN, HEAD_PIN, RULE_ATTRIBUTES, INSTALL_HEADERS, TAG_PIN, "
                 "PAGE_ATTRIBUTES, PAGE_TAGS",
@@ -7710,7 +8161,8 @@ MAIN_CALLS = tuple(dict.fromkeys(entry for _, entries in MAIN_CHECKS for entry i
 # together with that call in main(), fails (check_call_problems()). A change to this literal made together with the
 # same change to main() and MAIN_CHECKS passes; it is a visible change, held by review.
 MAIN_CALL_PIN = frozenset((
-    "statement_problems()", "version_literal_problems()", "version_binding_problems()", "copy_problems()",
+    "statement_problems()", "version_literal_problems()", "version_binding_problems()", "version_pin_problems()",
+    "copy_problems()",
     "class_pin_problems()", "class_pin_problems('ATTRIBUTE_PIN', 'attrs')", "head_pin_problems()",
     "attribute_pin_problems()", "header_pin_problems()", "tag_pin_problems()", "page_attribute_pin_problems()",
     "page_tag_pin_problems()", "inventory_case_problems()", "name_reading_problems()", "hidden_link_problems()",
@@ -7813,6 +8265,7 @@ def main() -> int:
     failures: list[str] = statement_problems()
     failures += [f"the version literals: {problem}" for problem in version_literal_problems()]
     failures += [f"the version binding: {problem}" for problem in version_binding_problems()]
+    failures += [f"the version pin: {problem}" for problem in version_pin_problems()]
     copied = copy_problems()
     failures += [f"the scratch copy: {problem}" for problem in copied]
     failures += [f"the class pin: {problem}" for problem in class_pin_problems()]
@@ -7876,7 +8329,8 @@ def main() -> int:
     # The cases that main() ran: every name that it ran but the residuals, each of which it ran once.
     cases_run = len(tried) - len(RESIDUALS)
     print(f"test-install-page: all {cases_run} cases, the {len(RESIDUALS)} named residuals, the docstring check of "
-          f"ALLOWED_SCRIPTS, the scan of this file for literal versions, version_binding_problems(), "
+          f"ALLOWED_SCRIPTS, the scan of this file for literal versions, version_binding_problems() and its version "
+          f"pin, "
           f"the scratch copy, the checks of CLASS_PIN, ATTRIBUTE_PIN, "
           f"HEAD_PIN, RULE_ATTRIBUTES, INSTALL_HEADERS, TAG_PIN, "
           f"PAGE_ATTRIBUTES, PAGE_TAGS, the inventories with a further link back in a step, the name reading, "

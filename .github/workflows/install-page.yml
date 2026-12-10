@@ -40,6 +40,8 @@ on:
       - "tools/check-inline-code.py"
       - "tools/check-baseline-pin.py"
       - "tools/test-install-page.py"
+      - "tools/check-install-page-test.py"
+      - "tools/test-check-install-page-test.py"
       - "tools/install-page-rules.txt"
       - "site-src/**"
       - "cleanlanguage/skills/cleanlanguage/SKILL.md"
@@ -87,6 +89,8 @@ on:
       - "tools/check-inline-code.py"
       - "tools/check-baseline-pin.py"
       - "tools/test-install-page.py"
+      - "tools/check-install-page-test.py"
+      - "tools/test-check-install-page-test.py"
       - "tools/install-page-rules.txt"
       - "site-src/**"
       - "cleanlanguage/skills/cleanlanguage/SKILL.md"
@@ -113,6 +117,27 @@ jobs:
       - name: Check that python3 is the release that .python-version names
         shell: bash
         run: python3 -I tools/check-python-version.py
+
+      # This step must stay before every step that runs code of tools/test-install-page.py: it tests the check of the
+      # next step on the cases it names, and it reads this workflow by the rules of its case 7, so a check weakened in
+      # a way that those cases reach, or a workflow that breaks one of those rules, such as a run line naming that file
+      # before the check's, fails here, though a step placed before this one has already run by then. A weakening or
+      # a route that they do not read passes here, such as an edit of the check alone that none of its cases reaches,
+      # a step between the check and the test, a line in a block scalar that reads as the check's run line, or an
+      # earlier step that, by its run text or by an action that it uses, writes the files that GITHUB_ENV or
+      # GITHUB_PATH name; the check's docstring lists those routes. It reads that file's bytes and runs none of its
+      # code. Nothing holds the code of this step or of any earlier step, which runs before the check.
+      - name: Test the check of the install page test's digest and version bindings, and this workflow's step order
+        shell: bash
+        run: python3 -I tools/test-check-install-page-test.py
+
+      # This step must stay before every step that runs code of tools/test-install-page.py: it checks the digest of
+      # that file and the bindings of its version names in its syntax tree, and code of that file run first could
+      # change this check on disk. Nothing holds a step placed between this step and the test step, which could
+      # change the test after this check has read it; the check's docstring lists that route with the others.
+      - name: Check the install page test's digest and version bindings without running it
+        shell: bash
+        run: python3 -I tools/check-install-page-test.py
 
       - name: Run the install page gate tests
         shell: bash

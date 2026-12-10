@@ -101,6 +101,8 @@ run bash tools/test-ci-status.sh
 run python3 -I tools/build-site.py --main-guard
 # install-page.yml
 run python3 -I tools/check-python-version.py
+run python3 -I tools/test-check-install-page-test.py
+run python3 -I tools/check-install-page-test.py
 run python3 -I tools/test-install-page.py
 run python3 -I tools/check-install-page.py
 # link-check.yml
