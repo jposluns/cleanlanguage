@@ -4,8 +4,8 @@
 - og:description: Free writing rules, installed as a skill in any AI assistant or development environment.
 - og:image:alt: CleanLanguage.ai: Precise, direct, natural AI writing. A skill you install once, anywhere.
 - Image URL: https://cleanlanguage.ai/images/cleanlanguage-card.png
-- Download for review: https://card-review.auditthis.pages.dev/card-review/cleanlanguage/card.png
-- card.png SHA-256: 55688d5ad701ddc6dc148dca28a824610722e4fe28810a24c7516e8c7e92c875 (114234 bytes)
+- Source: site/images/cleanlanguage-card.png, built in this repository with node .baseline/build_card.js --data .baseline/site-card.toml (baseline 1.17.0, centred layout), 1200 x 630 px
+- card.png SHA-256: 1bd029da1c742e1731edf2e33add49f203aaa186ae782e7c3747d30885deef29 (170109 bytes)
 
 ## Tag block for the page head
 
@@ -30,4 +30,4 @@
 
 ## Instructions
 
-Instructions for the CleanLanguage.ai agent: download card.png from the branch preview at https://card-review.auditthis.pages.dev/card-review/cleanlanguage/card.png and verify that its SHA-256 equals the card.png SHA-256 recorded above (55688d5ad701ddc6dc148dca28a824610722e4fe28810a24c7516e8c7e92c875). Commit it to the CleanLanguage.ai site as images/cleanlanguage-card.png, so that it is served at https://cleanlanguage.ai/images/cleanlanguage-card.png. Add the tag block above to the head of every page, with canonical and og:url set to that page's own URL. After deployment, verify that https://cleanlanguage.ai/images/cleanlanguage-card.png returns HTTP 200 with Content-Type image/png and the same SHA-256. The sources for regeneration are card.html and illustration.svg in this folder, rendered by scripts/card/build-sibling-cards.js on the card-review branch of the auditthis.ai repository. Clean Language already has a card at https://cleanlanguage.ai/cleanlanguage-card.png (HTTP 200, image/png, observed 2026-10-31), which this one is meant to replace.
+Instructions for the CleanLanguage.ai agent: the card is site/images/cleanlanguage-card.png in this repository, and it is served at https://cleanlanguage.ai/images/cleanlanguage-card.png. Add the tag block above to the head of every page, with canonical and og:url set to that page's own URL. After deployment, verify that https://cleanlanguage.ai/images/cleanlanguage-card.png returns HTTP 200 with Content-Type image/png, and that its SHA-256 equals the card.png SHA-256 recorded above (1bd029da1c742e1731edf2e33add49f203aaa186ae782e7c3747d30885deef29) and its size is 170109 bytes. To rebuild the card, run node .baseline/build_card.js --data .baseline/site-card.toml in this repository (baseline 1.17.0, centred layout) and check that the builder prints RESULT: pass and Teams crop: cut at the edges: nothing. If the rebuilt card has a different SHA-256 or byte count, record the new values above.
