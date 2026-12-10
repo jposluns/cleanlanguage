@@ -68,8 +68,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_REGISTRY = os.path.join(ROOT, ".aiqt", "orchestration.json")
 # The vendored hook definitions. The orch_yield_tool PreToolUse matcher there bounds what a `yield_tools`
-# roster may name, and the orch_dispatch_ledger PostToolUse matcher (hooks.json:276-290, matcher
-# "Bash|TaskOutput" at hooks.json:278) bounds what `dispatch_tools` may name: a name outside the matcher
+# roster may name, and the orch_dispatch_ledger PostToolUse matcher (hooks.json:352-366, matcher
+# "Bash|TaskOutput" at hooks.json:353) bounds what `dispatch_tools` may name: a name outside the matcher
 # never reaches the hook, so it would be a silent no-op entry.
 HOOKS_JSON = os.path.join(ROOT, "plugin", "aiqt-guardrails-hooks", "hooks", "hooks.json")
 # Basenames of the machine-state files the hooks WRITE or READ inside state_dir. An `escape.path` naming
@@ -348,7 +348,7 @@ def _read_regular_text(path, label):
 def _hook_matcher_tools(event, hook_name, key):
     # The tool names the hooks.json entry under `event` that runs `hook_name` routes to the hook (its
     # matcher split on "|"): orch_yield_tool under PreToolUse for `yield_tools`, and orch_dispatch_ledger
-    # under PostToolUse for `dispatch_tools` (hooks.json:276-290). A name outside this set never reaches the
+    # under PostToolUse for `dispatch_tools` (hooks.json:352-366). A name outside this set never reaches the
     # hook, so the hook never judges it. This is a guard input, so it is read from the checkout at gate time
     # and fails closed: an unreadable, non-UTF-8, or non-JSON file, or one with no such entry carrying a
     # usable matcher, is a gate failure (cannot evaluate), never a skip or an empty set.
@@ -555,7 +555,7 @@ def validate(path):
         # the interpreter puts the script directory first on sys.path and honours the PYTHON* environment
         # variables, so a file beside the enumerator script could shadow a standard library import and steer
         # the backlog verdict the stop and yield guards act on. Every hook launch in hooks.json carries the
-        # same "-I" (for example hooks.json:282-287). The rule is an allowlist, so no launcher outside it
+        # same "-I" (for example hooks.json:358-363). The rule is an allowlist, so no launcher outside it
         # (env, nice, timeout, a shell, a renamed script, or any other executable) is admitted:
         #   - argv[0] is resolved with os.path.realpath(strict=True); one that cannot be resolved (absent, a
         #     dangling link, a link loop, or unreadable) is a cannot-evaluate and fails closed;
@@ -921,7 +921,7 @@ def validate(path):
         # safe by this gate plus its tests, and human review via change-carries-check is the backstop for
         # future edits.
     # `dispatch_tools`, if present: a list of unique non-empty control-free names, each one the
-    # orch_dispatch_ledger PostToolUse matcher in hooks.json ("Bash|TaskOutput", hooks.json:276-290) actually
+    # orch_dispatch_ledger PostToolUse matcher in hooks.json ("Bash|TaskOutput", hooks.json:352-366) actually
     # routes to the hook, AND none of them a name in DISPATCH_TOOLS_FORBIDDEN. The hook compares the tool name
     # against this list only after that matcher fired (aiqt_hooks.py:27059-27063), so a name outside the
     # matcher would be a silent no-op entry. Inside the matcher, "TaskOutput" is inert (the hook routes it to

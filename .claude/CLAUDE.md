@@ -66,10 +66,11 @@ worker and other third-party identifiers from every public or potentially public
 `tools/test-no-worker-identifiers.py` enforces only its email class.
 
 The AIQT Guardrails **hooks** (mechanical, action-time enforcement, for example
-blocking a `reset --hard` on a dirty tree or an AI commit-author trailer) are enabled
+blocking an AI commit-author trailer or a `git commit --no-verify`) are enabled
 for dev-time sessions through [`settings.json`](settings.json) and the local
-marketplace at `plugin/`. The plugin registers 33 hooks, 12 orchestrator hooks and 21
-others (`gensrc_guard` was armed in PR #156).
+marketplace at `plugin/`. The plugin registers 32 hooks, 12 orchestrator hooks and 20
+others (`gensrc_guard` was armed in PR #156; `git_discard` is not registered, by maintainer
+decision Entry 442, as [`../.aiqt/config.md`](../.aiqt/config.md) describes).
 `write_scope_guard` keeps its structural cross-repository write denial, now exempting 1
 declared companion store (`/opt/cleanlanguage/private`, the record store), while its slice
 confinement stays un-armed. A minimal orchestration registry is declared; what each of the

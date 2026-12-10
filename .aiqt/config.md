@@ -38,8 +38,8 @@ Basis: an expensive codex applicability assessment and a fable value ranking, bo
 ## Hooks
 
 The AIQT Guardrails hooks plugin is enabled for dev-time sessions through
-`.claude/settings.json` and the local marketplace at `plugin/`. The plugin registers 33
-hooks: 12 orchestrator hooks and 21 others. The refresh to pack commit 9d249b47 added 9 of
+`.claude/settings.json` and the local marketplace at `plugin/`. The plugin registers 32
+hooks: 12 orchestrator hooks and 20 others. The refresh to pack commit 9d249b47 added 9 of
 them: 2 orchestrator hooks (`orch_lease_heartbeat_post` and `orch_lease_heartbeat_stop`) and
 7 others (`clock_inject_failure`, `clock_inject_post`, `git_stash_ref`, `inline_errexit`,
 `pgrep_self_match`, `review_dispatch_pin` and `review_workdir_hold`). The 2 clock hooks refuse
@@ -56,6 +56,30 @@ write denial stays active. That denial now exempts 1 declared companion store: t
 orchestration registry below names `/opt/cleanlanguage/private`, the durable record store,
 so a guarded-tool write into that store is permitted and audited rather than denied, while a
 guarded-tool write to any other outside repository is still denied.
+
+`git_discard` (prsunc) is not registered. By maintainer decision Entry 442 (2026-12-10T00:20Z),
+which records the owner decision of 2026-12-09 that confirms a fleet ruling of 2026-12-06 made
+after the hook misfired, its entry was removed from
+`plugin/aiqt-guardrails-hooks/hooks/hooks.json` until a guardrails pack with a fixed hook ships;
+every other hook stays registered, and `.aiqt/pin.toml` records how to re-wire it. Its handler
+stays in the vendored `aiqt_hooks.py` and its rule stays in the rule corpus, so the rule
+preserve-uncommitted-work is advisory only here. No registered hook now judges a git command for
+whether it discards uncommitted work, or takes a recovery snapshot under `refs/aiqt-recovery/`
+before one, such as `git reset --hard`, `git checkout -- <path>`, `git restore <path>`, `git rm`,
+`git clean` or `git stash drop`. The same handler was also the only one that denied a
+`git reset --soft`, `--mixed` or no-mode reset to a commit that is not an ancestor of HEAD
+(rule brnrot), so a reset of a branch onto a newer main now goes ahead, and the next commit can
+revert every change that main made in between. It also judged a stash drop, clear or export, a
+`checkout -B` or `switch -C` that overwrites a branch ref, a forced branch delete, rename, copy
+or reset, and a delete of remote-tracking branches; and it denied a `git clean` that would remove
+ignored files or a nested repository, a lossy verb or reset under a redirected or ambient
+repository binding (rule expbnd), which `git_explicit_binding` only notes, an unparseable command
+that names git and a lossy verb, `-p` or `--patch` on checkout, restore, reset or stash (patch
+mode runs the configured `interactive.diffFilter` program), and an unvetted option such as
+`git grep -O` or `git log --output=<path>` inside a command that names a lossy verb. No
+registered hook judges these now, though `branch_root`, `gate_weakening` and `protected_line`
+still deny a git alias defined on the command line. Where this file reports a denial by
+`git_discard` below, it records a run made while the hook was registered.
 
 `commit_identity` (cmtidn) denies a git command whose tokens attribute a commit to a
 recognized AI identity, Claude, Anthropic, OpenAI, Codex, Copilot, or Gemini among them, as
@@ -166,6 +190,8 @@ python3. Other handlers deny some of them as well. In a recorded run of the prob
 process could read every path that they name, the refreshed hook denied probe 1 through
 `gate_weakening` and `git_discard`, probes 2, 3 and 5 through `gate_weakening` alone, and
 probe 4 through `gate_weakening` and `protected_line`; probes 4 and 5 ran on a branch only.
+That run was made while `git_discard` was registered; `gate_weakening` by itself still denies
+each of the 5, as `tools/test-gate-weakening-probes.py` shows.
 `review_workdir_hold` can also deny a probe when it cannot probe the git identity of a
 directory that the probe names (below). In the decision-table run, `gate_weakening` also denied 4 further
 write-then-run commit forms that the hook before the refresh did not decide: a script written
@@ -175,14 +201,16 @@ run with bash, a script written by `echo` and run with bash, a here-document scr
 does not deny every write-then-run commit that skips hooks. In hook runs on a branch and on a
 detached HEAD, a script written under a quoted delimiter that runs
 `git -c core.hooksPath=/dev/null commit` (or `/var/empty`), and a script decoded from base64
-and then run with bash, got no decision from any of the 19 Bash handlers when the script's
+and then run with bash, got no decision from any of the 18 Bash handlers that stay registered,
+nor from `git_discard`, when the script's
 path was absolute and git could probe the git identity of the directory that it names, inside
 the work tree or outside any repository alike. `git_discard` (prsunc) denied the
 core.hooksPath script, on either HEAD and wherever its path pointed, when the command text also
 held a word that it reads as a git verb that can lose work, such as `branch`, `clean` or
 `reset` in a directory name of the path, since a heredoc and a redirection to a script are
 outside its closed allowlist grammar; it did not decide the base64 script, whose command text
-holds no git word. When git could not probe the directory, for a
+holds no git word. The core.hooksPath denial by `git_discard` was observed while it was
+registered and no longer happens. When git could not probe the directory, for a
 directory that git cannot enter, `review_workdir_hold` (rvwpin) failed closed and denied the
 core.hooksPath script, the only handler that did, and none decided the base64 script. With a
 relative script path, `bash_absolute_paths` (abspth)
@@ -215,11 +243,13 @@ the refresh did not decide and the refreshed hook denies. 4 are the detached-HEA
   `git commit --amend --no-edit`, `git commit -am probe` and `true && git commit -m probe`;
 - `protected_line` denies ANSI-C or locale quoting in a command with no git word:
   `printf '%s\n' $'hello'`, `printf $'a\nb'`, `echo $'hello'` and `echo $"hello"`;
-- `branch_root`, `gate_weakening`, `git_discard` and `protected_line` each deny a git alias
+- `branch_root`, `gate_weakening` and `protected_line` each deny (and `git_discard`, while it
+  was registered, denied) a git alias
   defined on the command line (`git -c alias.c='commit --no-verify' c` and
   `git -c alias.s=status s`) and `git -C $D log`; `gate_weakening` denies `git -C "$D" log`;
 - `gate_weakening` denies the 5 probes and the 4 further write-then-run forms above;
-  `git_discard` also denies probe 1, and `protected_line` also denies probe 4 (probes 4 and
+  `git_discard`, while it was registered, also denied probe 1, and `protected_line` also denies
+  probe 4 (probes 4 and
   5 ran on a branch only);
   `review_workdir_hold` fails closed when it cannot probe the git identity of a directory
   that an absolute path in the command names, so it can also deny a probe: in the extended
@@ -231,8 +261,8 @@ In the extended run, the 72 forms that the third review ran add 15 such rows: `p
 `git -c core.hooksPath=/dev/null commit -m x`, a commit message holding an apostrophe on a
 detached HEAD, and a script written under an unquoted delimiter that runs
 `git -c core.hooksPath=/var/empty commit` with `sh`; `gate_weakening` denies 4 more
-write-then-run commits with `--no-verify` or `-n`; and `git_discard` denies
-`git reset --hard && git clean -fd`.
+write-then-run commits with `--no-verify` or `-n`; and `git_discard`, while it was registered,
+denied `git reset --hard && git clean -fd`, and the record names no other handler for it.
 
 In 10 further forms of the first 256 both hooks deny and the denying handlers differ, most
 often because `protected_line` joins them; the forms of the third review add 3 such rows, where

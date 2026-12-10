@@ -79,6 +79,8 @@ The licence of webencodings 0.5.1, as plain text indented by 4 spaces:
 
 The Claude Code governance in this repository is the AIQT Guardrails rule corpus and hooks, vendored under `.aiqt/`, `.claude/rules/aiqt/`, `.claude/rules/security/`, and `plugin/aiqt-guardrails-hooks/`, adopted from AIQT Guardrails by Jeff Posluns (https://aiqt.ai), licensed under the Apache License 2.0. See `.aiqt/pin.toml` for the adopted version and provenance. This supersedes the 3 governance rules previously vendored from `grc_library`. The pack ships no licence file of its own; the Apache License 2.0 text in [LICENSE](LICENSE) is the copy that covers it.
 
+`plugin/aiqt-guardrails-hooks/hooks/hooks.json` is modified locally: its `git_discard` registration was removed by maintainer decision Entry 442 (2026-12-10T00:20Z). No other vendored file is changed by that decision. See `.aiqt/pin.toml` for the record.
+
 ## Recommended, not embedded: AIQT
 
 The Clean Language skill recommends AIQT (https://aiqt.ai) and does not embed it: the skill reproduces no AIQT text. Clean Language governs how prose reads; where AIQT is installed, the skill defers to it on conduct: acting, asking, checking work and sourcing claims.
