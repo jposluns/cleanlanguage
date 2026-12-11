@@ -209,17 +209,30 @@ class RegenerateTest(unittest.TestCase):
             command = entry["regenerate"]
             for placeholder, value in values.items():
                 command = command.replace(placeholder, value)
-            argv = shlex.split(command)
-            if argv[:1] == ["python3"]:
-                argv = [sys.executable, "-I", *argv[1:]]
             with self.subTest(index=index, target=entry["target"], command=command):
-                with tempfile.TemporaryDirectory() as name:
-                    root = Path(name) / "repo"
-                    shutil.copytree(REPO, root, symlinks=True, ignore=ignore)
-                    run = subprocess.run(argv, cwd=root, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                                         timeout=600)
-                self.assertEqual(run.returncode, 0, f"{argv!r} exited {run.returncode}\n--- stdout ---\n"
-                                                    f"{run.stdout}\n--- stderr ---\n{run.stderr}")
+                self.assert_runs(command)
+
+    def test_control_refused_command_fails(self):
+        # Negative control: a command that names a mode its tool refuses fails the same runner, and the failure
+        # message holds the exit status and the tool's standard error.
+        with self.assertRaises(self.failureException) as caught:
+            self.assert_runs("python3 tools/build-portable-text.py --embed")
+        self.assertIn(" exited 1\n", str(caught.exception))
+        self.assertIn("unknown arguments --embed", str(caught.exception))
+
+    def assert_runs(self, command: str):
+        """Runs command in a fresh copy of the repository, a first word python3 as this interpreter with -I, and
+        fails unless it exits 0."""
+        argv = shlex.split(command)
+        if argv[:1] == ["python3"]:
+            argv = [sys.executable, "-I", *argv[1:]]
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name) / "repo"
+            shutil.copytree(REPO, root, symlinks=True, ignore=ignore)
+            run = subprocess.run(argv, cwd=root, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                 timeout=600)
+        self.assertEqual(run.returncode, 0, f"{argv!r} exited {run.returncode}\n--- stdout ---\n"
+                                            f"{run.stdout}\n--- stderr ---\n{run.stderr}")
 
 
 class WorkflowPathsTest(unittest.TestCase):
@@ -240,6 +253,17 @@ class WorkflowPathsTest(unittest.TestCase):
         # Negative control: without its .gitignore filters, the workflow fails the pin in both triggers.
         text = (REPO / WORKFLOW).read_text(encoding="utf-8").replace('      - ".gitignore"\n', "")
         self.assertEqual(missing_paths(text, entries()), [("pull_request", ".gitignore"), ("push", ".gitignore")])
+
+    def test_control_registry_test_and_workflow_are_required(self):
+        # Negative control: without its filters for the registry, this file and the workflow, the workflow fails
+        # the pin for each of them in both triggers.
+        pinned = (".aiqt/gensrc.json", "tools/test-gensrc-regenerate.py", ".github/workflows/gensrc-regenerate.yml")
+        text = (REPO / WORKFLOW).read_text(encoding="utf-8")
+        for path in pinned:
+            line = f'      - "{path}"\n'
+            self.assertEqual(text.count(line), 2, path)
+            text = text.replace(line, "")
+        self.assertEqual(missing_paths(text, entries()), [(trigger, path) for trigger in TRIGGERS for path in pinned])
 
     def test_control_each_entry_pins_the_files_its_command_runs(self):
         # Negative control: each entry must name a repository file that it runs, wherever it lies, and an
