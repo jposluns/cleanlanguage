@@ -1,0 +1,190 @@
+Add a changelog and keep private references out (#344)
+
+Add CHANGELOG.md, which gathers the notes in release-notes/ in 1 file,
+newest version first, from version 1.0.16.
+
+tools/build-changelog.py generates CHANGELOG.md. Its --check mode runs
+in the portable text sync workflow and in tools/run_all_checks.sh, so
+a pull request that changes the notes without regenerating the file
+fails that check. The check compares every byte and writes nothing.
+The tool checks the type of the release notes checker it loads, and
+replaces CHANGELOG.md with a new file instead of writing into it.
+
+tools/release-notes-text.py, which the release workflow runs before it
+publishes the notes on the releases page, now also refuses a bullet
+line that holds a private id in 1 form of a closed list, which its
+docstring records as the refused set: the word todo or done written in
+capitals, whatever follows it; todo or todos in any case, then 0 or
+more spaces or hyphens and a number; a decision id, a capital D and a
+number with or without a hyphen; and row, item, entry or decision,
+singular or plural, in any case, then 0 or more spaces or hyphens and
+a number, wherever it stands on the line. The list holds the names of
+the private lists, the ids of the decision log, and the forms in which
+this project's own files named backlog rows and items and maintainer
+decisions by number, or a maintainer decision by the word decision and
+its date, with the variants such a reference takes in prose. The
+changelog tool applies the same rule through that checker, so the
+releases page and CHANGELOG.md meet 1 rule. The docstring states the
+residual: a private id in a form outside the list passes, among them a
+decision named with "of" or a comma before its date, a ruling named by
+its date, with or without a time, and a capital D joined to its number
+by any character other than a hyphen or by 2 or more hyphens. The rule
+also refuses plain English such as a numbered row of a table, which the
+author then rewords.
+
+A new test, tools/test-no-private-references.py, loads that pattern
+from the checker and applies it to the stored content of every tracked
+file, as git ls-files and git cat-file give it, at every stage of the
+index, never the working copy, and to every tracked path name. It reads
+each line, and each pair of adjacent lines joined at the line break,
+with a comment marker at the start of the second line dropped, so a
+form split across a line break fails too. Each failure names the path,
+the line number or the 2 line numbers, and the number of the form,
+and never the text it matched, since its report is public; a path
+whose name holds a form is named only by a digest of that name, as the
+worker identifier scan names such a path, and so is an exemption
+entry whose name holds a form in a failure for that entry. It fails
+closed when git fails, when the listing holds no entry that it reads,
+and on an exemption that covers no tracked path, names a folder or
+covers a file that holds no form. It runs in tools/run_all_checks.sh
+and in the orchestration registry workflow, beside the worker
+identifier scan, and its own cases plant each form in a temporary
+repository and check the report, the digest of a path name and of an
+exemption name, a form split across a line break, the exemptions, an
+untracked file, an edit that is not staged, a merge that is not
+resolved and a git that cannot be started.
+
+This change removes every form of the refused set from every tracked
+file that the test reads, so no follow-up change is needed. A citation
+of a backlog row or item, of a decision log entry or of a maintainer
+decision by its id now states the fact without an id or points to a
+public place: NOTICE.md, cleanlanguage/NOTICE.md,
+plugin/.claude-plugin/marketplace.json, .aiqt/config.md and
+tools/test-orchestration-registry.py point to the 2026-12-10 note in
+.aiqt/pin.toml for the local edit of hooks.json, .claude/CLAUDE.md
+points to .aiqt/config.md, which points to that note, and
+.aiqt/pin.toml names no maintainer decision by its date or id. No id is
+replaced by the date of a decision. Cross references inside numbered
+lists of docstrings, such as that of tools/check-skill-consistency.py,
+now say check or rule instead of item. Names
+that matched the set without naming a private record are renamed: the
+check tags of tools/check-plugin-distribution.py now start with PD,
+the labels of the disclosure page are now Section 1 to Section 5, and
+its opening line says that each section covers 1 thing, the licence
+name gate and the worker identifier scan say row number and entry
+number in their messages, and the test fixtures of the backlog tools
+use backlog.md as their file name. The modified date of the disclosure
+page, and so its date in site/sitemap.xml, is now 2026-12-11. In the
+read table of tools/orch_doctor.py, a line number after a function
+name that ends in rows now has "at" before it, so no record word meets
+a number across a line break. The /flow command and
+.claude/rules/external/verifier-panel.md name no decision log entry,
+and the pinned sha256 values of their paragraphs and of the panel file
+are updated with them. The marker of the allowlist row of
+.baseline/SPECIFICATION.md in tools/licence-names-allowlist.tsv now ends
+before a decision id of the site template package that its line holds,
+and the comment of that file says so and says that a change after that
+marker leaves the line claimed, while tools/check-baseline-pin.py fails
+on any change to that file. Where a test must hold a refused form as
+data, it stores the form with a mask character that a bullet line
+cannot hold and removes it at run time, and the first alternative of
+the pattern spells the last letter of each word as a character class,
+so the checker, the test of the rule and the new test hold no form
+either.
+
+Residuals for the maintainer to accept; none is accepted by this
+change.
+
+The test reports no form that an exempt path holds; it reads the
+stored content of each exempt file only to fail on an exemption that is
+no longer needed. Its EXEMPT table lists 43 files, each by its exact
+path and with its reason, and each holds a form today. An exemption is
+limited to 3 classes: a copy kept byte-identical to the file it comes
+from, whose hash a check, a published checksum or the pin record
+.aiqt/pin.toml holds; a committed squash message; and a binary image
+whose compressed data holds a run of bytes that spells a form. The 43
+are the vendored hook script aiqt_hooks.py, whose size and sha256
+.aiqt/pin.toml records but which no check in this repository compares;
+1 file of the vendored html5lib, held to tools/vendor/SHA256SUMS by
+tools/build-site.py; 16 copied files of the site template package
+under .baseline/ and site/assets/baseline/, held by
+tools/check-baseline-pin.py to .baseline/pin.toml or to the package's
+SHA256SUMS; the published plugin zip of 1.0.18; 17 committed squash
+messages; and 7 binary images. An exempt file keeps its forms, and a
+new squash message is read. The binary images are in neither class of
+byte-identical copy or squash history, so they need the maintainer's
+decision. A vendored file that is not exempt is read, so a re-vendor
+that brings a form into such a file fails the test until the
+maintainer exempts that file with its reason.
+
+Both published zips of 1.0.18, which site/downloads/SHA256SUMS pins,
+the plugin zip cleanlanguage-plugin-1.0.18.zip and the skill zip
+cleanlanguage-1.0.18.zip, hold in their member cleanlanguage/NOTICE.md
+the decision log id that this change removes from the tree. In the
+plugin zip that member holds 2 lines of form 4, and 1 of them is that
+id; the member of the skill zip is byte-identical to it. The plugin zip
+is tracked and exempt; the skill zip is not tracked, so the test never
+sees it. The test cannot read a compressed member either. Neither zip
+can change without changing a published release, so the id stays
+public in both. This change also edits those 2 lines of
+cleanlanguage/NOTICE.md while the plugin version stays 1.0.18, so after
+the merge 2 texts of that file stand at version 1.0.18 in 3 copies: the
+new text in the tree, and the old text in the member of each published
+zip. The edit follows from the edit of NOTICE.md, since
+tools/check-agent-plugin-manifest.py requires the 2 files to be equal,
+and no rule text of this repository requires a new version for it. The
+marketplace in .claude-plugin/marketplace.json serves the plugin from
+the tree, so it serves the new text at the same version.
+
+The test does not read a record word and its number parted by a
+character other than a space or a hyphen, such as a no-break space, a
+non-breaking hyphen, an underscore, a colon or a number sign; a capital
+D joined to its number by any character other than a hyphen, such as a
+space, an underscore, a colon, a number sign, a full stop, a
+non-breaking hyphen or an en dash, or by 2 or more hyphens; a number in
+digits other than ASCII digits; the word done in any case other than
+all capitals, such as Done, with a number after it; a form split across
+more than 1 line break or after a comment marker it does not drop; or a
+form inside compressed data.
+
+Phrases that were already there and that name a decision or a ruling
+by its date are outside the refused set and stay. A search over the
+stored content of the 578 files that the test reads, with each line
+break and 1 comment marker after it read as 1 space, finds: 17 phrases
+that name a decision by its date with "of" before the date, in 12
+files, among them CLAUDE.md, site/README.md, tools/pages-build.sh,
+.claude/hooks/ask_mode_guard.py, .github/squash/327.txt and
+.github/workflows/pages-build.yml, where the phrase is split across 2
+lines; 2 maintainer decisions named with a comma before the date, 1 in
+.claude/commands/flow.md and 1 in
+.claude/rules/external/verifier-panel.md; and 7 rulings named by their
+date, in 3 files: 5 coordinator rulings under the maintainer's
+delegation named with a comma before the date, 3 in
+.claude/commands/flow.md and 2 in
+.claude/rules/external/verifier-panel.md, each split across 2 lines,
+and 2 rulings named by their date and time, 1 in
+.claude/commands/flow.md and 1 in .github/squash/329.txt.
+
+tools/test-build-changelog.py tests the tool and the rule. Each form
+of the refused set has refused test lines, covering each case and
+plural the list names, and each is run against the checker in the test
+process, through the tool and through the checker as the release
+workflow runs it; lines of ordinary prose must pass all 3 ways.
+Negative controls remove each alternative of the pattern in turn,
+narrow parts of the forms and widen them, and remove safeguards of the
+tool. A notes folder that holds a file not named <version>.md is a
+failure of the repository case that names it, not a crash.
+
+The CHANGELOG.md header says that the section of a version is
+normally added on the pull request that sets that version, before
+its release is published, and that a section can be added after its
+release is published. README.md and HANDOFF.md say the same. README.md
+lists every asset that a release of the current version publishes and
+says how earlier releases differ. The label scan covers 4 files that
+this change adds, CHANGELOG.md, tools/build-changelog.py,
+tools/test-build-changelog.py and tools/test-no-private-references.py;
+its test pins them, and the comment of the orchestration registry
+workflow lists them. The change also adds this squash message,
+.github/squash/344.txt, which the label scan does not list;
+tools/check-pr-text.py applies the label patterns to it, and
+tools/test-no-private-references.py reads it.
