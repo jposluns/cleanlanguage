@@ -43,9 +43,11 @@ that it runs without python3, and each folder that it saw listed must be an obse
 by such a path, so an observed listing of a folder accounts for no read of a file in it; any other read
 or listing fails the run, and so does a listing of the repository root by any process. So a launch that
 resolves python3 outside the shim fails the run when a file or folder of the copy that it reads, its
-script included, is one that nothing else accounts for. When the hook sees it in a process that it
-observes, short of the forms that the residuals below name, a read relative to an inherited folder
-descriptor, or to one opened through it, among them, each of these fails the run: a read through a
+script included, is one that nothing else accounts for. The residuals below are the forms of escape known
+when this was written; a tool written to evade these checks can escape them in forms that the residuals
+do not name. When the hook sees it in a process that it observes, short of the forms that the residuals
+below name, a read relative to a folder descriptor that the launch did not open itself, or to one opened
+through it, among them, and of forms that they do not name, each of these fails the run: a read through a
 symbolic link of the copy, one whose path leaves the copy through 1 or more .. parts after a link of the
 copy included; a change of the working folder, by os.chdir or as the working folder of a process that
 subprocess starts, through such a link, or through a link outside the copy that resolves into it; a
@@ -72,10 +74,11 @@ word, and with the text of each quoted string that holds a space or a tab left o
 command substitution, $( ) or ` `, in it, so a message does not name a path; a word with a slash names a
 file or a folder, except one directly after a braced variable expansion, one of the special parameters
 $@, $*, $#, $?, $$ or $!, or a command substitution, such as ${root}/a.txt or $(pwd)/a.txt, which names
-nothing; one directly after an unbraced expansion of a name or a digit, such as $root/a.txt or $1/a.txt,
-is read as the path root/a.txt or 1/a.txt, the name or digit after the $ taken as a folder, which can
-give a false refusal or a coincidental match; and a word with no slash names only a file at the root, or
-raises when it names a symbolic link, so the bare name of a folder, as in prose, names nothing.
+nothing; one directly after an unbraced expansion of a name, a digit or the special parameter $-, such as
+$root/a.txt, $1/a.txt or $-/a.txt, is read as the path root/a.txt, 1/a.txt or -/a.txt, the word after the
+$, up to the slash, taken as a folder, which, compared only when that path exists, can give a false
+refusal or a coincidental match; and a word with no slash names only a file at the root, or raises when
+it names a symbolic link, so the bare name of a folder, as in prose, names nothing.
 Each named path must be the script itself, a script it launches as python3 -I that an observed run of it
 reads, a path of PINNED_READS, or a path of SHELL_NAMED_UNREAD, the named paths that the regenerate mode
 does not read; each script it launches as python3 -I must be read by an observed run of it or be in
@@ -179,14 +182,14 @@ defence against a tool written to evade them. Residuals, each a path that passes
   an open of a folder of the copy, of one made in the run or of one that holds the copy, but it does not
   see such an open that reaches the file through a hard link or a new name made in the run, that a file
   action of os.posix_spawn or os.posix_spawnp makes, as the residual on those says, or relative to a
-  folder descriptor that the launch did not open itself, such as one it inherits, that it opened on a
-  folder that, by its path and by its resolution, lies outside the copy and does not hold it, or that it
-  opened through such a descriptor. A read through os.open with dir_fd relative to such a descriptor,
-  such as one that an observed launch inherits or one that it opens through an inherited one, raises an
-  open audit event that carries no dir_fd, so the hook records it by its path joined to the working
-  folder and checks it as that path: such a read through a symbolic link of the copy, one whose .. parts
-  leave the copy, or one of the checkout, and an open of a folder of the copy through such a descriptor,
-  are not refused; the kernel still sees what it reads in the copy, within the limits above.
+  folder descriptor that the launch did not open itself, such as one it inherits, or that it opened on a
+  folder that, by its path and by its resolution, lies outside the copy and does not hold it, or through
+  such a descriptor. A read through os.open with dir_fd relative to such a descriptor, such as one that
+  an observed launch inherits or one that it opens through an inherited one, raises an open audit event
+  that carries no dir_fd, so the hook records it by its path joined to the working folder and checks it
+  as that path: such a read through a symbolic link of the copy, one whose .. parts leave the copy, or
+  one of the checkout, and an open of a folder of the copy through such a descriptor, are not refused;
+  the kernel still sees what it reads in the copy, within the limits above.
 - An open that os.posix_spawn or os.posix_spawnp makes for the child through POSIX_SPAWN_OPEN in its
   file_actions raises no open audit event, and the hook reads only the program of such a call, so it does
   not see that open: a read through the descriptor that it gives the child, of a path through a symbolic
@@ -247,10 +250,12 @@ defence against a tool written to evade them. Residuals, each a path that passes
   hook does not observe, such as the shell or a program it runs, is not seen, and no path filter is
   required for the link itself, so a change of its target is not caught.
 - A working folder that a process the hook does not observe enters through a symbolic link of the copy,
-  such as by the shell's cd, that an observed launch enters through a descriptor that it inherits or
-  opens through one it inherits, or that an observed launch gives a process that it starts by calling
-  _posixsubprocess.fork_exec itself, whose working folder the hook does not read, is seen only as its
-  resolution, so a later read relative to it is recorded by its resolved path and is not refused.
+  such as by the shell's cd, that an observed launch enters through a descriptor that it did not open
+  itself, such as one it inherits, or that it opened on a folder that, by its path and by its resolution,
+  lies outside the copy and does not hold it, or through such a descriptor, or that an observed launch
+  gives a process that it starts by calling _posixsubprocess.fork_exec itself, whose working folder the
+  hook does not read, is seen only as its resolution, so a later read relative to it is recorded by its
+  resolved path and is not refused.
 - The shell and the programs it runs that are not python3 (dirname, find, sort, sha256sum, cut, tr, git,
   head, cmp, wc) are not observed by the hook; the kernel check holds their reads in the run to the reads
   that it accounts for, as the residual on the kernel above says. A path that such a script reads only on
@@ -258,10 +263,10 @@ defence against a tool written to evade them. Residuals, each a path that passes
   quoted string that holds a space or a tab, outside a command substitution, names directly after a
   braced variable expansion, one of the special parameters $@, $*, $#, $?, $$ or $!, or a command
   substitution, such as ${root}/a.txt or $(pwd)/a.txt, or names as a folder with no slash is not
-  compared; one that it names directly after an unbraced expansion of a name or a digit, such as
-  $root/a.txt or $1/a.txt, is compared as another path, the name or digit after the $ taken as a folder;
-  a path named in a here-document, in a quoted string that spans lines or in unquoted prose counts as
-  named.
+  compared; one that it names directly after an unbraced expansion of a name, a digit or the special
+  parameter $-, such as $root/a.txt, $1/a.txt or $-/a.txt, is compared as another path only when that
+  path exists, the word after the $, up to the slash, taken as a folder; a path named in a here-document,
+  in a quoted string that spans lines or in unquoted prose counts as named.
 - A source that an entry declares and that its command does not read in the run can be dropped from
   the entry without failing. UNDECLARED_READS, WHOLE_FOLDERS, HAND_EDITED and PINNED_READS are kept by
   hand, so a pull request that moves a source from an entry to UNDECLARED_READS passes, and so does a
