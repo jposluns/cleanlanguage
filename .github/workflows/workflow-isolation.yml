@@ -45,7 +45,11 @@ name: Workflow launch isolation
 # itself among them. gensrc-regenerate.yml runs the whole test, but a pull
 # request that edits that workflow alone, so that its paths leave out its own
 # change, never starts that run, so GateTest runs here as well; GateTest also
-# fails unless this step stays, with no condition, in this workflow.
+# fails unless this step stays in this workflow with nothing but its name,
+# shell and run, in a job that holds only runs-on: ubuntu-latest and steps,
+# and unless this workflow keeps only its name, triggers, permissions and
+# jobs. It does not check the steps before this one, which can change what
+# GateTest reads; see the test's residuals.
 #
 # The third step runs tools/test-portable-text-sync-workflow.py, which fails
 # if the triggers of portable-text-sync.yml or of this workflow are anything

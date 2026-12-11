@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 """Tests that each regenerate command of .aiqt/gensrc.json runs, and that CI runs these tests.
 
-RegenerateTest runs each entry's regenerate command, as written, in a fresh copy of the repository
-under $TMPDIR, 1 copy for each entry, and requires it to exit 0, so a command that names a mode its
-tool refuses fails, and the failure message holds the command's exit status, standard output and
-standard error. <version> and <sha256> take the values of site-src/release.json, and <date> the
-Released line of the skill, the line directly after its first Version: line, which only a command that
-takes <date> requires. A command whose first word is python3 runs as this interpreter with -I,
-as the workflows launch Python, so no PYTHON* environment variable and no file beside the tool
-steers it; any other command, such as tools/check-portable-text-sync.sh --update, runs as written,
-with no shell. The copy leaves out .git and the patterns of .gitignore (IGNORED, which must equal the
-patterns that gitignore_patterns reads from that file, each in a form that ignored_form reads as git
-does; gitignore_patterns refuses any line whose reading by git it does not follow, such as one that
-starts or ends with a space), so local folders such as dist/ and .orch are not copied.
+RegenerateTest runs each entry's regenerate command, with its placeholders filled, in a fresh copy of
+the repository under $TMPDIR, 1 copy for each entry, and requires it to exit 0, so a command that
+names a mode its tool refuses fails, and the failure message holds the command's exit status, standard
+output and standard error. <version> and <sha256> take the values of site-src/release.json, and <date>
+the date that extract of tools/skill-release-date.py, which this file loads by its path, reads from the
+skill: the Released line directly after its first Version: line, under every rule of that extractor.
+Only a command that takes <date> requires it. A command whose first word is python3 runs as this
+interpreter with -I, whether or not the registry writes -I, as the workflows launch Python, so no
+PYTHON* environment variable and no file beside the tool steers it; any other command, such as
+tools/check-portable-text-sync.sh --update, runs as written, with no shell. A run must observe an input
+only when its command's first word is python3, so a script run without python3 that launches no
+python3 and reads only paths of PINNED_READS passes. The copy leaves out .git and the patterns of
+.gitignore (IGNORED, which must equal the patterns that gitignore_patterns reads from that file, each in
+a form that ignored_form reads as git does; gitignore_patterns refuses any line whose reading by git it
+does not follow, such as one that starts or ends with a space), so local folders such as dist/ and
+.orch are not copied.
 
 Each run is observed in 2 ways. First, a python3 on the front of PATH, the shim, execs this interpreter
 with -I (and -S when the launch asks for it) on OBSERVER, a stdlib script that adds a sys.addaudithook
@@ -48,15 +52,16 @@ read of a path of the checkout that the copy was made from, other than one in th
 copy or in the installation of this interpreter; an open of a folder of the copy, one made in the run
 included, or of a folder that holds the copy, by its path or by its resolution; a program other than
 the shim that Python starts through subprocess, an exec, a spawn or a fork_exec call; a call of
-os.system; a ctypes operation that raises an audit event; an import of _ctypes or of _interpreters,
-through which a new interpreter would run without the hook; a fresh import of _posixsubprocess; and a
-listing through a descriptor that /proc/self/fd does not name. A lost kernel event and a launch of the
-shim without -I or with an option other than -I and -S fail the run too. The command runs with the
-environment of the test, except that the shim leads PATH, no variable whose name starts with GIT_ is
-kept, and GIT_CEILING_DIRECTORIES names the folder that holds the copy. Where the inotify interface is
-missing, as on a system other than Linux, where inotify_init1 fails, or where a file or folder of the
-copy cannot be watched, every run raises, and a run raises when the thread that reads the kernel events
-stops on an error, so it is never judged on part of them. A command whose first word is not python3
+os.system; a ctypes operation that raises an audit event; an import of _ctypes; an import of
+_interpreters, _testcapi or _testinternalcapi, each of which can start a new interpreter that runs
+without the hook; a fresh import of _posixsubprocess; and a listing through a descriptor that
+/proc/self/fd does not name. A lost kernel event and a launch of the shim without -I or with an option
+other than -I and -S fail the run too. The command runs with the environment of the test, except that
+the shim leads PATH, no variable whose name starts with GIT_ is kept, and GIT_CEILING_DIRECTORIES names
+the folder that holds the copy. Where the inotify interface is missing, as on a system other than
+Linux, where inotify_init1 fails, or where a file or folder of the copy cannot be watched, every run
+raises, and a run raises when the thread that reads the kernel events stops on an error, so it is
+never judged on part of them. A command whose first word is not python3
 runs a program that the hook cannot see into; PINNED_READS lists by hand the files that such a script
 reads itself, and the kernel check requires it to cover each file and folder that the kernel sees the
 run read and that no observed input or command file accounts for. The test also compares PINNED_READS
@@ -102,19 +107,21 @@ least 1 of those paths, and that no filter is repeated or covered by another fil
 no input explains, or a broad filter that would make a narrower one irrelevant, fails. A python3 -m
 command is refused: this test runs python3 with -I, as the workflows launch Python, and -I keeps the
 working folder off the module path, so such a command could not import a module of the repository. An
-entry fails when its kind is not file, its target is not a regular file of the repository, its
-sources are not a nonempty list of such paths, or its command runs no such file or names a script or
-an option the test cannot resolve; so does a path that holds a .. part, a backslash or a character
-that a path filter reads as a pattern (* ? + [ ] !), or that is or passes through a symbolic link,
-since a filter on a link does not cover the file it leads to. Each path of FURTHER_INPUTS must be a
-plain file of the repository or a plain folder of it followed by /**, with no symbolic link on the
-way, and none may match a path that the registry gives: it may not be that path, a folder followed by
-/** that holds it, or a path inside a folder followed by /** that the registry gives, so the registry,
-not this file, keeps the inputs it lists. The test reads the list items under paths: of each trigger
-as whole lines, so a commented filter does not count, and requires them to equal the lists that
-PyYAML reads there; a negated filter (one that starts with !) under either trigger fails, since it can
-cancel a filter that the test requires, and so does a filter in a form other than a plain path or a
-plain folder followed by /**.
+entry fails when its kind is not file, block or tree, the kinds that the registry's reader in
+plugin/aiqt-guardrails-hooks/hooks/scripts/aiqt_hooks.py accepts, when its target is not a regular file
+of the repository for a file or block entry, or a folder of it written with a trailing slash for a
+tree entry, when its sources are not a nonempty list of plain repository paths, or when its command
+runs no repository file or names a script or an option the test cannot resolve; so does a path that
+holds a .. part, a backslash or a character that a path filter reads as a pattern (* ? + [ ] !), or
+that is or passes through a symbolic link, since a filter on a link does not cover the file it leads
+to. Each path of FURTHER_INPUTS must be a plain file of the repository or a plain folder of it
+followed by /**, with no symbolic link on the way, and none may match a path that the registry gives:
+it may not be that path, a folder followed by /** that holds it, or a path inside a folder followed by
+/** that the registry gives, so the registry, not this file, keeps the inputs it lists. The test reads
+the list items under paths: of each trigger as whole lines, so a commented filter does not count, and
+requires them to equal the lists that PyYAML reads there; a negated filter (one that starts with !)
+under either trigger fails, since it can cancel a filter that the test requires, and so does a filter
+in a form other than a plain path or a plain folder followed by /**.
 
 GateTest parses the workflow with the UniqueKeyLoader of tools/test-workflow-launch-isolation.py, as
 tools/test-portable-text-sync-workflow.py does, and requires, besides a name, exactly: the plain
@@ -126,17 +133,26 @@ steps, which are exactly 3 mappings: a checkout of actions/checkout pinned to a 
 commit SHA with persist-credentials: false, then python3 -I tools/check-python-version.py, then python3
 -I tools/test-gensrc-regenerate.py, each with nothing besides its name, uses and with or shell: bash
 and run. It also requires every uses value at any depth of the workflow to be pinned to a full
-40-character commit SHA. So an if: or continue-on-error on the job or on a step, a time limit, an
-environment, a working folder, another job or step, a checkout that keeps its credentials or takes
-another input, a uses value pinned to a tag, a branch or a short SHA, or a removed or altered run of
-this file fails, and the job runs this file, whose unittest.main() runs every test here. GateTest
-also requires the paths of both triggers to cover the paths that required_paths gives with no
-observed input (the registry, this file, the workflow, SKILL, FURTHER_INPUTS, the paths that the
-registry gives and PINNED_READS), which it checks with no command run, and requires UNFILTERED, a
-workflow with no paths filter, to run GateTest (GATE_RUN) in exactly 1 step of a job with no if: or
-continue-on-error, under exactly a bare pull_request and a push on main; tools/run_all_checks.sh runs
-GATE_RUN too. So a pull request that edits the workflow alone, whose paths may then leave that edit
-out, still meets GateTest there.
+40-character commit SHA. In the workflow and in UNFILTERED, it refuses each form that yaml11_forms
+finds, on which PyYAML, a YAML 1.1 reader, and a YAML 1.2 reader differ as far as this file checks: a
+mapping key that PyYAML does not read as a string, other than the plain top-level on, and a plain
+value that PyYAML reads as a boolean but YAML 1.2 does not, such as yes, no, on or off. So an if: or
+continue-on-error on the job or on a step, a time limit, an environment, a working folder, another
+job or step, a checkout that keeps its credentials, takes another input or gives persist-credentials
+as no or as a string, a uses value pinned to a tag, a branch or a short SHA, or a removed or altered
+run of this file fails, and the job runs this file, whose unittest.main() runs every test here.
+GateTest also requires the paths of both triggers to cover the paths that required_paths gives with
+no observed input (the registry, this file, the workflow, SKILL, FURTHER_INPUTS, the paths that the
+registry gives and PINNED_READS), which it checks with no command run. It requires UNFILTERED, a
+workflow with no paths filter, to hold exactly the plain top-level keys name, on, permissions and
+jobs, in that order, under exactly a bare pull_request and a push on main, and to run GateTest
+(GATE_RUN) in exactly 1 step that holds nothing besides its name, shell: bash and run, in a job that
+holds only runs-on: ubuntu-latest and steps. So a needs:, a strategy or matrix, an if:, a
+continue-on-error, a time limit, an environment, defaults or concurrency on that job, an env,
+defaults or concurrency on UNFILTERED, any key besides its name, shell and run on that step, and a
+YAML 1.1 boolean key such as yes: in place of on: each fail. tools/run_all_checks.sh runs GATE_RUN
+too. So a pull request that edits the workflow alone, whose paths may then leave that edit out, still
+meets GateTest there, within the residuals below on UNFILTERED.
 
 The purpose of these checks is to catch an accidental omission: a regenerate tool that starts reading a
 file that the workflow does not cover, or a declared source dropped from the registry. They are not a
@@ -168,6 +184,16 @@ defence against a tool written to evade them. Residuals, each a path that passes
   the shim and reads nothing else of the copy is therefore not detected. A program started through a
   copy of _posixsubprocess made without the import system is not seen by the hook; the kernel still
   sees what it reads in the copy, within the limits above.
+- A new interpreter runs without the hook when a module that the hook does not refuse starts it, such
+  as a third-party extension module, or when an observed launch obtains _interpreters, _testcapi or
+  _testinternalcapi without an import that raises the import audit event; the hook refuses each such
+  import that it sees, by its name, so a subinterpreter started through _testcapi.run_in_subinterp or
+  _testinternalcapi.run_in_subinterp_with_config fails only when that import is seen. The reads that
+  such an interpreter makes outside the copy and the programs that it starts are not seen; the kernel
+  still sees what it reads in the copy, within the limits above.
+- A command whose first word is python3 runs here with -I whether or not the registry writes -I, so a
+  command written without -I that fails when a maintainer runs it as written, because a file beside its
+  tool shadows an import or a PYTHON* variable steers it, can pass here.
 - Each observed process writes its records through a descriptor to its own log file, which the test
   reads after the run: a process that closes or replaces that descriptor, or removes or rewrites a
   log, hides the records it keeps out, such as a start or a refusal; the kernel still sees what it
@@ -201,9 +227,16 @@ defence against a tool written to evade them. Residuals, each a path that passes
   hand, so a pull request that moves a source from an entry to UNDECLARED_READS passes, and so does a
   new read of a file in a folder of WHOLE_FOLDERS other than a file of HAND_EDITED, such as a
   hand-maintained file added to site/downloads and not added to HAND_EDITED, which only review catches.
-- GateTest and the paths check read the workflow as PyYAML reads it; that GitHub Actions reads it the
-  same way is an inference, not checked. A pull request can edit the workflow, UNFILTERED and this file
-  together, which only review catches.
+- GateTest and the paths check read the workflow and UNFILTERED as PyYAML, a YAML 1.1 reader, reads
+  them, and refuse the key and boolean forms that yaml11_forms finds; that GitHub Actions reads them as
+  YAML 1.2 does, and as PyYAML does in every other respect, such as a plain number that YAML 1.1 reads
+  in base 60, is an inference, not checked. A pull request can edit the workflow, UNFILTERED and this
+  file together, which only review catches.
+- Of UNFILTERED, GateTest reads only its top-level keys, its triggers, the job that holds the GATE_RUN
+  step and that step. An earlier step of that job runs first and can change the checkout, such as by
+  restoring an older workflow or this file, or set the environment of the GATE_RUN step through
+  GITHUB_ENV or GITHUB_PATH, such as a BASH_ENV or a PATH that leads to another python3, so that GateTest
+  checks other files or does not run; only review catches such a step.
 - The workflow is path-filtered, so it reports nothing on a pull request outside its paths, and the
   checks here that run the registry's commands run in CI only there. GateTest, which runs no command,
   runs from UNFILTERED as well and requires the paths to cover the workflow itself, so a pull request
@@ -215,12 +248,14 @@ defence against a tool written to evade them. Residuals, each a path that passes
   compared with at most the first 300 changed files of its diff, so a pull request that changes more
   files can change a covered input without running the workflow; a skip directive such as [skip ci] in
   the head commit message skips the runs of the workflow and of UNFILTERED on pull_request and on push;
-  the job is named check, as the jobs of other workflows are, so a required status check named check may
-  not single this gate out; a uses value pinned to a commit SHA can name a commit that exists only in a
-  fork of the action's repository, and that the checkout's SHA is the release its comment names is not
-  checked; a path filter that ends in /** is taken to match a path in its folder whose name starts with
-  a dot; and persist-credentials: false is taken to keep the token out of the checkout's git
-  configuration.
+  a job or step that a condition, a needs: on a job that does not run or an empty matrix skips reports
+  as skipped, which a required status check may count as passing, so GateTest refuses those forms on
+  the job and the step that run GateTest in UNFILTERED; the job is named check, as the jobs of other
+  workflows are, so a required status check named check may not single this gate out; a uses value
+  pinned to a commit SHA can name a commit that exists only in a fork of the action's repository, and
+  that the checkout's SHA is the release its comment names is not checked; a path filter that ends in
+  /** is taken to match a path in its folder whose name starts with a dot; and persist-credentials:
+  false is taken to keep the token out of the checkout's git configuration.
 """
 
 from __future__ import annotations
@@ -252,6 +287,11 @@ spec = importlib.util.spec_from_file_location("workflow_launch_isolation", REPO 
 isolation = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(isolation)
 yaml, UniqueKeyLoader = isolation.yaml, isolation.UniqueKeyLoader
+# The extractor of the Released line, loaded by its explicit path, whose extract gives <date>.
+RELEASE_DATE = "tools/skill-release-date.py"
+spec = importlib.util.spec_from_file_location("skill_release_date", REPO / RELEASE_DATE)
+release_date = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(release_date)
 # The patterns of .gitignore, as gitignore_patterns reads them. ignored_form reads each as git does: a
 # pattern with no slash before its end matches a name at any depth, one with a slash at its start or in its
 # middle matches the path from the repository root, and a trailing slash matches folders only. A line in any
@@ -261,13 +301,13 @@ IGNORED = (".claude/settings.local.json", ".orch", "__pycache__/", "dist/")
 # The files that each must have a path filter in both triggers of WORKFLOW besides the registry, this file,
 # the workflow, the paths that the registry gives (its sources and the files its commands run), the observed
 # inputs of each run and PINNED_READS: the files that the steps of WORKFLOW run before this file and the input
-# they read; the scan that this file loads its loader from; .gitignore, which this file reads to copy the
-# repository; site-src/release.json, which this file reads to fill the placeholders; and UNFILTERED, which
-# GateTest reads to check that it runs GateTest. Each is a plain file of the repository or a plain folder of it
-# followed by /**, with no symbolic link on the way, and none may be, hold or lie inside a path that the
-# registry gives, as repeated_inputs reads them. This file also reads SKILL, for <date>; required_paths
-# requires it in both triggers whether or not the registry gives it, so it is not here, where a path that the
-# registry gives would fail.
+# they read; the scan that this file loads its loader from; the extractor that this file loads for <date>;
+# .gitignore, which this file reads to copy the repository; site-src/release.json, which this file reads to
+# fill the placeholders; and UNFILTERED, which GateTest reads to check that it runs GateTest. Each is a plain
+# file of the repository or a plain folder of it followed by /**, with no symbolic link on the way, and none
+# may be, hold or lie inside a path that the registry gives, as repeated_inputs reads them. This file also
+# reads SKILL, for <date>; required_paths requires it in both triggers whether or not the registry gives it, so
+# it is not here, where a path that the registry gives would fail.
 SKILL = "cleanlanguage/skills/cleanlanguage/SKILL.md"
 # The workflow with no paths filter that runs GateTest on every pull request and push to main, so that a pull
 # request that edits WORKFLOW alone, whose paths filter may then leave that edit out, is still checked; and the
@@ -278,6 +318,7 @@ FURTHER_INPUTS = (
     "tools/check-python-version.py",
     ".python-version",
     ISOLATION_SCAN,
+    RELEASE_DATE,
     ".gitignore",
     "site-src/release.json",
     UNFILTERED,
@@ -424,6 +465,9 @@ TRIGGERS = ("pull_request", "push")
 # The keys of each trigger, and the branches of push.
 TRIGGER_KEYS = {"pull_request": {"paths"}, "push": {"branches", "paths"}}
 TOP_KEYS = ["name", "on", "permissions", "jobs"]
+# The tags that PyYAML gives a string and a boolean, and the spellings that YAML 1.2 also reads as a boolean.
+STRING_TAG, BOOLEAN_TAG = "tag:yaml.org,2002:str", "tag:yaml.org,2002:bool"
+YAML12_BOOLEANS = frozenset(("true", "True", "TRUE", "false", "False", "FALSE"))
 # A uses value pinned to a full 40-character commit SHA, and the checkout that the first step must hold.
 PINNED_USES = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_./-]+)?@[0-9a-f]{40}")
 CHECKOUT = re.compile(r"actions/checkout@[0-9a-f]{40}")
@@ -462,8 +506,9 @@ INOTIFY_EVENT = struct.Struct("iIII")
 # slash looked up on the PATH that they search (a name that is also a path in the working folder is kept as
 # that path, so a posix_spawn of it is not taken for the shim), and, of the paths that fork_exec may try, the
 # first that is an executable file; and ["unfollowed", reason] for a launch or a call that it cannot follow: a
-# ctypes call, an import of _ctypes or _interpreters (a new interpreter runs without the hook) or a fresh
-# import of _posixsubprocess, os.system, and a listing through a descriptor that /proc/self/fd does not name.
+# ctypes call, an import of _ctypes, an import of _interpreters, _testcapi or _testinternalcapi (each can start
+# a new interpreter, which runs without the hook) or a fresh import of _posixsubprocess, os.system, and a
+# listing through a descriptor that /proc/self/fd does not name.
 OBSERVER = r'''
 import _posixsubprocess, json, os, runpy, sys
 args = sys.argv[1:]
@@ -550,7 +595,8 @@ def hook(event, details):
         note("list", *located("." if details[0] is None else details[0]))
     elif event.startswith("ctypes."):
         unfollowed("a call that raises the audit event " + event)
-    elif event == "import" and details[0] in ("_ctypes", "_posixsubprocess", "_interpreters"):
+    elif event == "import" and details[0] in ("_ctypes", "_posixsubprocess", "_interpreters", "_testcapi",
+                                              "_testinternalcapi"):
         unfollowed("an import of " + details[0])
     elif event == "os.chdir" and not isinstance(details[0], int):
         note("chdir", *located(details[0]))
@@ -588,23 +634,25 @@ def entries() -> list:
 
 def released_date(skill: str) -> str | None:
     """The date of the Released line of the skill text, the line directly after its first Version: line, as
-    tools/skill-release-date.py reads it, or None when that line is not a Released line."""
-    lines = skill.splitlines()
-    index = next((number for number, line in enumerate(lines) if line.startswith("Version:")), None)
-    if index is None or index + 1 >= len(lines):
-        return None
-    released = re.fullmatch(r"Released:[ \t]*([0-9]{4}-[0-9]{2}-[0-9]{2})[ \t]*", lines[index + 1])
-    return released.group(1) if released else None
+    extract of tools/skill-release-date.py reads it, or None when no line looks like a Released key. Raises
+    ValueError, as that extractor does, for a text that breaks its rules, such as a date that is not a real
+    calendar date, a second Released line or a Version: line that is not a bare X.Y.Z."""
+    return release_date.extract(skill)
 
 
 def filled_commands(found: list | None = None, skill: str | None = None) -> list:
     """The regenerate command of each entry of found, by default a fresh read of the registry, in order, with
-    <version> and <sha256> taken from site-src/release.json and <date> from the Released line of the skill text,
-    by default SKILL, as released_date reads it. Raises ValueError when a command takes <date> and the skill has
-    no such line, which tools/check-portable-text-sync.sh allows at or below its undated baseline."""
+    <version> and <sha256> taken from site-src/release.json and <date> from the skill text, by default SKILL
+    read with universal newlines, as released_date reads it. Raises ValueError when a command takes <date> and
+    the skill has no such line, which tools/check-portable-text-sync.sh allows at or below its undated
+    baseline, or a Released line that released_date refuses."""
     release = json.loads((REPO / "site-src/release.json").read_text(encoding="utf-8"))
-    released = released_date((REPO / SKILL).read_text(encoding="utf-8") if skill is None else skill)
     values = {"<version>": release["version"], "<sha256>": release["checksum"]}
+    try:
+        released = released_date((REPO / SKILL).read_text(encoding="utf-8") if skill is None else skill)
+        reason = "the skill has no Released line"
+    except ValueError as error:
+        released, reason = None, f"the skill's Released line is refused: {error}"
     if released is not None:
         values["<date>"] = released
     commands = []
@@ -613,8 +661,7 @@ def filled_commands(found: list | None = None, skill: str | None = None) -> list
         for placeholder, value in values.items():
             command = command.replace(placeholder, value)
         if "<date>" in command:
-            raise ValueError(f"{entry['regenerate']!r} takes <date>, but the skill has no Released line directly "
-                             "after its first Version: line")
+            raise ValueError(f"{entry['regenerate']!r} takes <date>, but {reason}")
         commands.append(command)
     return commands
 
@@ -677,20 +724,27 @@ def source_filters(entry: dict, root: Path = REPO) -> list:
 
 
 def entry_target(entry: dict, root: Path = REPO) -> str:
-    """The target of entry, which must be of kind file and name a regular file of the repository as
-    repository_path requires. Raises ValueError otherwise."""
-    if entry.get("kind") != "file":
-        raise ValueError(f"the kind {entry.get('kind')!r} is not file")
-    target = entry.get("target")
+    """The target of entry, as repository_path requires it: for an entry of kind file or block, a regular file
+    of the repository, and for one of kind tree, a folder of it written with a trailing slash, returned with
+    that slash. These are the kinds and target forms that the registry's reader accepts. Raises ValueError
+    otherwise."""
+    kind, target = entry.get("kind"), entry.get("target")
+    if kind not in ("file", "block", "tree"):
+        raise ValueError(f"the kind {kind!r} is not file, block or tree")
     if not isinstance(target, str):
         raise ValueError(f"the target {target!r} is not a path")
+    if (kind == "tree") != target.endswith("/"):
+        raise ValueError(f"the target {target!r} of a {kind} entry {'lacks' if kind == 'tree' else 'has'} a "
+                         "trailing slash")
+    if kind == "tree":
+        return repository_path(target[:-1], root, folder=True) + "/"
     return repository_path(target, root)
 
 
 def registry_paths(found: list, root: Path = REPO) -> list:
     """The path filters that the registry entries found give: the sources of each and the files its command
-    runs. Raises ValueError, naming the entry, when an entry is not a mapping, its kind or target is not a
-    regular file of the repository, another entry has the same target, or a path does not resolve."""
+    runs. Raises ValueError, naming the entry, when an entry is not a mapping, its kind or target is not one
+    that entry_target accepts, another entry has the same target, or a path does not resolve."""
     paths, targets = [], []
     for index, entry in enumerate(found):
         try:
@@ -899,9 +953,10 @@ def source_problems(found: list, runs: tuple, root: Path = REPO, undeclared: dic
     a source of the entry or, as undeclared_covers reads it with hand_edited, by a path of undeclared for its
     target; each key of undeclared must be the target of an entry, each of its paths must cover such a read of
     that entry's run, each folder of whole must be a path of undeclared, and each path of hand_edited must be a
-    regular file of root in a folder of whole; and no path of undeclared for a target may be covered by a source
-    of its entry, or, for a folder of whole, overlap one. Raises ValueError when found and runs differ in length
-    or an entry does not resolve as registry_paths requires."""
+    regular file of root in a folder of whole, with no symbolic link on the way, as plain_file reads it; and no
+    path of undeclared for a target may be covered by a source of its entry, or, for a folder of whole, overlap
+    one. Raises ValueError when found and runs differ in length or an entry does not resolve as registry_paths
+    requires."""
     if len(found) != len(runs):
         raise ValueError(f"{len(found)} entries but {len(runs)} observed runs")
     problems, targets = [], []
@@ -927,14 +982,49 @@ def source_problems(found: list, runs: tuple, root: Path = REPO, undeclared: dic
                  if not any(path in paths for paths in undeclared.values())]
     problems += [f"HAND_EDITED lists {path}, which is not a regular file in a folder of WHOLE_FOLDERS"
                  for path in hand_edited if not (any(covers(folder, path) for folder in whole)
-                                                 and (root / path).is_file() and not (root / path).is_symlink())]
+                                                 and plain_file(path, root))]
     return problems
+
+
+def plain_file(path: str, root: Path = REPO) -> bool:
+    """Whether path is a regular file of root as repository_path requires, with no symbolic link on the way to
+    it, a folder on the way included."""
+    try:
+        repository_path(path, root)
+    except ValueError:
+        return False
+    return True
+
+
+def yaml11_forms(node, top: bool = True, seen: set | None = None) -> list:
+    """Each form in the composed YAML node on which PyYAML, which reads YAML 1.1, and a YAML 1.2 reader may
+    differ, of those this file checks: a mapping key that PyYAML does not read as a string, such as yes, a
+    number or a merge key, other than the plain top-level key on, and a plain value that PyYAML reads as a
+    boolean but that is not spelled as a YAML 1.2 boolean (true or false, in lower, title or upper case), such
+    as yes, no, on or off."""
+    seen = set() if seen is None else seen
+    if id(node) in seen:
+        return []
+    seen.add(id(node))
+    found = []
+    if isinstance(node, yaml.MappingNode):
+        for key, value in node.value:
+            plain_on = top and isinstance(key, yaml.ScalarNode) and key.value == "on" and key.style is None
+            if not (isinstance(key, yaml.ScalarNode) and key.tag == STRING_TAG or plain_on):
+                found.append(f"the key {getattr(key, 'value', key)!r}, which PyYAML reads as {key.tag}, not a string")
+            found.extend(yaml11_forms(value, False, seen))
+    elif isinstance(node, yaml.SequenceNode):
+        for item in node.value:
+            found.extend(yaml11_forms(item, False, seen))
+    elif node.tag == BOOLEAN_TAG and node.style is None and node.value not in YAML12_BOOLEANS:
+        found.append(f"the value {node.value!r}, which PyYAML reads as a boolean and YAML 1.2 as a string")
+    return found
 
 
 def parse(text: str) -> dict:
     """The workflow, parsed with UniqueKeyLoader. Raises ValueError for a character other than a line feed
-    outside printable ASCII, text that is not 1 YAML document that the loader accepts, or top-level keys
-    other than the plain keys of TOP_KEYS in that order."""
+    outside printable ASCII, text that is not 1 YAML document that the loader accepts, top-level keys other
+    than the plain keys of TOP_KEYS in that order, or a form that yaml11_forms finds."""
     bad = re.search(r"[^\x20-\x7e\n]", text)
     if bad:
         raise ValueError(f"the workflow holds {bad.group()!r}, outside printable ASCII")
@@ -946,6 +1036,9 @@ def parse(text: str) -> dict:
     keys = [(key.value, key.style) for key, _ in node.value] if isinstance(node, yaml.MappingNode) else None
     if keys != [(key, None) for key in TOP_KEYS]:
         raise ValueError(f"the top-level keys are {keys}, not the plain keys {TOP_KEYS}")
+    forms = yaml11_forms(node)
+    if forms:
+        raise ValueError(f"the workflow holds {forms}, on which YAML 1.1 and YAML 1.2 differ")
     return doc
 
 
@@ -1101,26 +1194,40 @@ def gate_problems(doc: dict) -> list:
 
 def unfiltered_problems(text: str) -> list:
     """What keeps the workflow text of UNFILTERED from running GateTest on every pull request and push to main:
-    its triggers must be exactly a bare pull_request and a push on branch main, with no paths or other filter,
-    and exactly 1 step of a job with no if: or continue-on-error must hold, besides its name, only shell: bash
-    and run: GATE_RUN. Raises ValueError when the text is not 1 YAML document that UniqueKeyLoader accepts."""
+    it must hold exactly the plain top-level keys of TOP_KEYS, in that order, so no env, defaults or
+    concurrency; its triggers must be exactly a bare pull_request and a push on branch main, with no paths or
+    other filter; exactly 1 step must hold, besides its name, only shell: bash and run: GATE_RUN, so it holds
+    no if:, continue-on-error, env or working folder; the job that holds that step must hold only runs-on:
+    ubuntu-latest and steps, so no needs:, strategy or matrix, if:, continue-on-error, time limit, env,
+    defaults or concurrency, any of which can skip, cancel or alter it; and it must hold no form that
+    yaml11_forms finds, such as a yes: that PyYAML reads as on:. Raises ValueError when the text is not 1 YAML
+    document that UniqueKeyLoader accepts."""
     try:
         doc = yaml.load(text, Loader=UniqueKeyLoader)
+        node = yaml.compose(text, Loader=UniqueKeyLoader)
     except yaml.YAMLError as error:
         raise ValueError(f"{UNFILTERED} cannot be parsed: {error}") from None
-    if not isinstance(doc, dict):
+    if not isinstance(doc, dict) or not isinstance(node, yaml.MappingNode):
         return [f"{UNFILTERED} is not a mapping"]
-    problems = []
+    problems = [f"{UNFILTERED} holds {form}" for form in yaml11_forms(node)]
+    keys = [(getattr(key, "value", None), getattr(key, "style", None)) for key, _ in node.value]
+    if keys != [(key, None) for key in TOP_KEYS]:
+        problems.append(f"the top-level keys of {UNFILTERED} are {keys}, not the plain keys {TOP_KEYS}")
     if doc.get(True) != {"pull_request": None, "push": {"branches": ["main"]}}:
         problems.append(f"the triggers of {UNFILTERED} are {doc.get(True)!r}, not exactly a bare pull_request and "
                         "a push on main")
     jobs = doc.get("jobs") if isinstance(doc.get("jobs"), dict) else {}
-    steps = [step for job in jobs.values() if isinstance(job, dict) and not {"if", "continue-on-error"} & set(job)
-             and isinstance(job.get("steps"), list) for step in job["steps"] if isinstance(step, dict)
-             and {key: value for key, value in step.items() if key != "name"} == {"shell": "bash", "run": GATE_RUN}]
-    if len(steps) != 1:
-        problems.append(f"{UNFILTERED} holds {len(steps)} steps that run {GATE_RUN!r} with only a name, shell: bash "
-                        "and run in a job with no if: or continue-on-error, not exactly 1")
+    holding = [(name, job) for name, job in jobs.items() if isinstance(job, dict) and isinstance(job.get("steps"), list)
+               for step in job["steps"] if isinstance(step, dict)
+               and {key: value for key, value in step.items() if key != "name"} == {"shell": "bash", "run": GATE_RUN}]
+    if len(holding) != 1:
+        problems.append(f"{UNFILTERED} holds {len(holding)} steps that run {GATE_RUN!r} with only a name, shell: "
+                        "bash and run, not exactly 1")
+    for name, job in holding:
+        if set(job) != {"runs-on", "steps"} or job["runs-on"] != "ubuntu-latest":
+            problems.append(f"the job {name!r} of {UNFILTERED}, which runs {GATE_RUN!r}, holds "
+                            f"{ {key: value for key, value in job.items() if key != 'steps'}!r}, not only runs-on: "
+                            "ubuntu-latest and steps")
     return problems
 
 
@@ -1421,6 +1528,17 @@ def without(text: str, path: str) -> str:
     return text.replace(line, "")
 
 
+def run_problems(run: dict) -> list:
+    """What fails an observed run of a regenerate command: a nonzero exit status, each problem that the
+    observation finds, and, for a command whose first word is python3, no observed input, since the shim then
+    read nothing, not even the script; a script run without python3 may launch no python3 and observe none."""
+    problems = [f"exit status {run['returncode']}"] if run["returncode"] != 0 else []
+    problems += run["problems"]
+    if shlex.split(run["command"])[:1] == ["python3"] and not run["reads"]:
+        problems.append(f"{run['command']!r} runs python3, but no input of it is observed")
+    return problems
+
+
 def failure(run: dict) -> str:
     return (f"{run['argv']!r} exited {run['returncode']}\n--- stdout ---\n{run['stdout']}\n--- stderr ---\n"
             f"{run['stderr']}")
@@ -1474,9 +1592,7 @@ class RegenerateTest(unittest.TestCase):
         self.assertTrue(runs)
         for index, run in enumerate(runs):
             with self.subTest(index=index, command=run["command"]):
-                self.assertEqual(run["returncode"], 0, failure(run))
-                self.assertEqual(run["problems"], [])
-                self.assertTrue(run["reads"])
+                self.assertEqual(run_problems(run), [], failure(run))
         # The runs are those of the command of each entry of a fresh read of the registry, its placeholders
         # filled, in registry order: a skipped entry or another command fails here.
         expected = filled_commands()
@@ -1484,20 +1600,33 @@ class RegenerateTest(unittest.TestCase):
         self.assertEqual([run["command"] for run in runs], expected)
 
     def test_control_the_date_is_the_released_line_after_the_version_line(self):
-        # Negative control: <date> is the Released line directly after the first Version: line, not an earlier or a
-        # later one; a skill with no such line fails only a command that takes <date>.
-        skill = "# Skill\nReleased: 2001-01-01\nVersion: 1.0.0  \nReleased: 2002-02-02\nReleased: 2003-03-03\n"
+        # Negative control: <date> is the Released line directly after the first Version: line, read as
+        # tools/skill-release-date.py reads it: a Released line elsewhere, a second one, a key spelled otherwise, a
+        # date that is not a real calendar date and a Version: line that is not a bare X.Y.Z each raise, and a line
+        # break that only str.splitlines reads, such as a vertical tab, ends no line, so the text has no Released
+        # line. A skill with no such line, or with one that is refused, fails only a command that takes <date>.
+        skill = "# Skill\nVersion: 1.0.0  \nReleased: 2002-02-02\n"
         self.assertEqual(released_date(skill), "2002-02-02")
-        for text in ("Version: 1.0.0\n", "Released: 2001-01-01\nVersion: 1.0.0\n", "Version: 1.0.0\n\nReleased: "
-                     "2002-02-02\n", "No version\nReleased: 2002-02-02\n"):
+        for text in ("Version: 1.0.0\n", "Version: 1.0.0\x0bReleased: 2002-02-02\n",
+                     "Version: 1.0.0\x1cReleased: 2002-02-02\n"):
             with self.subTest(text=text):
                 self.assertIsNone(released_date(text))
+        refused = ("Released: 2001-01-01\nVersion: 1.0.0\n", "Version: 1.0.0\n\nReleased: 2002-02-02\n",
+                   "No version\nReleased: 2002-02-02\n", "Version: 1.0.0\nReleased: 2026-02-30\n",
+                   "Version: 1.0\nReleased: 2002-02-02\n",
+                   "Version: 1.0.0\nReleased: 2002-02-02\nReleased: 2003-03-03\n",
+                   "Version: 1.0.0\nreleased: 2002-02-02\n")
+        for text in refused:
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                released_date(text)
         dated = {"regenerate": "python3 tools/set-release-links.py --date <date>"}
         plain = {"regenerate": "python3 tools/build-portable-text.py"}
         self.assertEqual(filled_commands([dated], skill), ["python3 tools/set-release-links.py --date 2002-02-02"])
-        self.assertEqual(filled_commands([plain], "Version: 1.0.0\n"), [plain["regenerate"]])
-        with self.assertRaises(ValueError):
-            filled_commands([plain, dated], "Version: 1.0.0\n")
+        for text in ("Version: 1.0.0\n", *refused):
+            with self.subTest(text=text):
+                self.assertEqual(filled_commands([plain], text), [plain["regenerate"]])
+                with self.assertRaises(ValueError):
+                    filled_commands([plain, dated], text)
 
     def test_each_entry_declares_the_sources_that_its_command_reads(self):
         self.assertEqual(source_problems(entries(), observations()), [])
@@ -1584,6 +1713,23 @@ class RegenerateTest(unittest.TestCase):
         problems = source_problems(declared, runs)
         self.assertTrue(any(f"lists {release} for site/_redirects, whose entry" in problem for problem in problems),
                         problems)
+
+    def test_control_a_hand_edited_file_behind_a_folder_link_fails(self):
+        # Negative control: a path of HAND_EDITED that reaches a regular file through a symbolic link to a folder
+        # fails, though Path.is_file() accepts it and the path itself is not a link, while the same file reached
+        # with no link on the way passes.
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name).resolve()
+            (root / "site/downloads/real").mkdir(parents=True)
+            (root / "site/downloads/real/a.md").write_text("", encoding="utf-8")
+            (root / "site/downloads/linked").symlink_to("real", target_is_directory=True)
+            whole = ("site/downloads/**",)
+            for path, fails in (("site/downloads/real/a.md", False), ("site/downloads/linked/a.md", True)):
+                with self.subTest(path=path):
+                    self.assertTrue((root / path).is_file() and not (root / path).is_symlink())
+                    problems = source_problems([], (), root, {"site/out.txt": whole}, {}, whole, (path,))
+                    needle = f"HAND_EDITED lists {path}, which is not a regular file"
+                    self.assertEqual(any(needle in problem for problem in problems), fails, problems)
 
     def test_each_interpreter_option_that_a_command_may_give_is_followed(self):
         # Each option that command_files accepts before the script is one that the observer follows.
@@ -1886,6 +2032,45 @@ class RegenerateTest(unittest.TestCase):
             with mock.patch("ctypes.CDLL", return_value=object()), self.assertRaises(OSError):
                 observed_run("python3 tools/a.py", root, {})
 
+    def test_control_an_import_of_a_test_capi_module_fails(self):
+        # Negative control: an import of _testcapi or of _testinternalcapi, whose run_in_subinterp and
+        # run_in_subinterp_with_config start a new interpreter that runs without the hook, fails the run, whether
+        # or not the module is installed.
+        with tempfile.TemporaryDirectory() as name:
+            base = Path(name).resolve()
+            (base / "tools").mkdir()
+            for module in ("_testcapi", "_testinternalcapi"):
+                with self.subTest(module=module):
+                    (base / "tools/a.py").write_text(f"try:\n    import {module}\nexcept ImportError:\n    pass\n",
+                                                     encoding="utf-8")
+                    run = observed_run("python3 tools/a.py", base, {})
+                    self.assertEqual(run["returncode"], 0, failure(run))
+                    self.assertIn(f"{'python3 tools/a.py'!r} made an import of {module}, which the observer does not "
+                                  "follow", run["problems"])
+
+    def test_control_a_script_run_without_python3_needs_no_observed_input(self):
+        # Negative control: a script that a registry command runs without python3, that launches no python3 and
+        # reads only a path of its pinned reads, exits 0 with no problem and no observed input, which run_problems
+        # accepts, though it refuses such a run of a python3 command, and its pinned reads account for its text
+        # both ways; a read that they do not cover still fails the run.
+        with tempfile.TemporaryDirectory() as name:
+            base = Path(name).resolve()
+            script = "tools/regen.sh"
+            for path, text in (("data/a.txt", "x\n"), ("data/b.txt", "y\n"),
+                               (script, "#!/usr/bin/env bash\ncat data/a.txt >/dev/null\n")):
+                (base / path).parent.mkdir(parents=True, exist_ok=True)
+                (base / path).write_text(text, encoding="utf-8")
+            (base / script).chmod(0o755)
+            pinned = {script: ("data/a.txt",)}
+            run = observed_run(script, base, pinned)
+            self.assertEqual((run_problems(run), run["reads"]), ([], []), failure(run))
+            self.assertNotEqual(run_problems(dict(run, command="python3 tools/regen.py")), [])
+            text = (base / script).read_text(encoding="utf-8")
+            self.assertEqual(shell_problems(script, text, base, pinned[script], (), ()), [])
+            (base / script).write_text(text + "cat data/b.txt >/dev/null\n", encoding="utf-8")
+            run = observed_run(script, base, pinned)
+            self.assertTrue(any("reads data/b.txt, " in problem for problem in run["problems"]), run["problems"])
+
     def assert_runs(self, command: str) -> dict:
         """Runs command as observed_run does, and fails unless it exits 0 and is observed fully."""
         run = observed_run(command)
@@ -1949,7 +2134,7 @@ class WorkflowPathsTest(unittest.TestCase):
         # triggers.
         text = (REPO / WORKFLOW).read_text(encoding="utf-8")
         for path in ("tools/web_metadata.py", "tools/build-site.py", "tools/check-install-page.py",
-                     "tools/check-headers.py", "tools/vendor/**", "tools/skill-version.py", "tools/skill-release-date.py",
+                     "tools/check-headers.py", "tools/vendor/**", "tools/skill-version.py",
                      "tools/skill-release-date-client.py", ".baseline/pin.toml"):
             with self.subTest(path=path):
                 self.assertFalse(any(overlaps(path, other) for other in [*FURTHER_INPUTS, *registry_paths(entries()),
@@ -1987,7 +2172,8 @@ class WorkflowPathsTest(unittest.TestCase):
             with self.subTest(script=script):
                 text = (REPO / script).read_text(encoding="utf-8")
                 observed = script_reads(script)
-                self.assertTrue(observed)
+                # A run of the script is observed, though it may launch no python3 and so observe no input.
+                self.assertTrue(any(command_files(run["command"]) == [script] for run in observations()))
                 self.assertEqual(shell_problems(script, text, REPO, pinned, SHELL_NAMED_UNREAD[script], observed), [])
 
     def test_control_pinned_reads_are_compared_both_ways(self):
@@ -2159,9 +2345,10 @@ class WorkflowPathsTest(unittest.TestCase):
                     missing_paths(text, [listed, entry], root)
 
     def test_control_each_entry_has_a_regular_file_as_its_target(self):
-        # Negative control: an entry whose kind is not file, or whose target is missing, not a string, absent
-        # from the repository, a folder, outside it, behind a symbolic link or the target of an earlier entry,
-        # fails closed.
+        # Negative control: an entry whose kind is not file, block or tree, whose target is missing, not a string,
+        # absent from the repository, outside it, behind a symbolic link or the target of an earlier entry, a
+        # folder for a file or block entry, or not a folder written with a trailing slash for a tree entry, fails
+        # closed; a block entry and a tree entry in the forms that the registry's reader accepts pass.
         with tempfile.TemporaryDirectory() as name:
             root = Path(name) / "repo"
             for path in ("tools/build-portable-text.py", "site/out.txt"):
@@ -2172,9 +2359,16 @@ class WorkflowPathsTest(unittest.TestCase):
             listed = {"kind": "file", "target": "site/out.txt", "regenerate": "python3 tools/build-portable-text.py",
                       "sources": ["tools/build-portable-text.py"]}
             self.assertEqual(registry_paths([listed], root), ["tools/build-portable-text.py"])
+            for changed in ({"kind": "block"}, {"kind": "tree", "target": "site/"}):
+                with self.subTest(changed=changed):
+                    self.assertEqual(registry_paths([dict(listed, **changed)], root), ["tools/build-portable-text.py"])
+            self.assertEqual(entry_target(dict(listed, kind="tree", target="site/"), root), "site/")
             for changed in ({"kind": "folder"}, {"kind": None}, {"target": None}, {"target": ["site/out.txt"]},
                             {"target": "site/absent.txt"}, {"target": "site"}, {"target": "site/"},
-                            {"target": "../outside.txt"}, {"target": "site/link.txt"}):
+                            {"target": "../outside.txt"}, {"target": "site/link.txt"}, {"kind": "tree"},
+                            {"kind": "tree", "target": "site"}, {"kind": "tree", "target": "site/out.txt/"},
+                            {"kind": "tree", "target": "site/absent/"}, {"kind": "tree", "target": "/"},
+                            {"kind": "block", "target": "site/"}):
                 with self.subTest(changed=changed), self.assertRaises(ValueError):
                     registry_paths([dict(listed, **changed)], root)
             without_target = {key: value for key, value in listed.items() if key != "target"}
@@ -2286,19 +2480,42 @@ class GateTest(unittest.TestCase):
         self.assertEqual(unfiltered_problems((REPO / UNFILTERED).read_text(encoding="utf-8")), [])
 
     def test_control_an_unfiltered_run_removed_or_narrowed_fails(self):
-        # Negative control: the step that runs this class removed, repeated, changed or given a condition or
-        # continue-on-error, a condition on its job, and a paths filter or another branch on a trigger each fail.
+        # Negative control: the step that runs this class removed, repeated, changed or given a condition, a
+        # continue-on-error, an env or a working folder; on its job, a needs: on a job that never runs, a strategy
+        # with a matrix that is empty or with no matrix, a condition, a continue-on-error, a time limit, an env,
+        # defaults, concurrency or another runner; on the workflow, an env, defaults or concurrency; a paths filter
+        # or another branch on a trigger; on: spelled yes:, which PyYAML reads as on:, and a key that PyYAML reads
+        # as a boolean anywhere, each fail.
         text = (REPO / UNFILTERED).read_text(encoding="utf-8")
         steps = re.findall(rf"      - name: [^\n]*\n        shell: bash\n        run: {re.escape(GATE_RUN)}\n", text)
         self.assertEqual(len(steps), 1)
-        step = steps[0]
+        step, run, job = steps[0], f"        run: {GATE_RUN}\n", "    runs-on: ubuntu-latest\n"
+        never = "\n  never:\n    if: false\n    runs-on: ubuntu-latest\n    steps:\n      - run: exit 0\n"
+        self.assertTrue(text.endswith(step))
+        self.assertEqual(unfiltered_problems(text + never), [])
+        self.assertNotEqual(unfiltered_problems(edited(text, job, "    needs: never\n" + job) + never), [])
         for old, new in ((step, ""), (step, step + "\n" + step),
-                         (f"        run: {GATE_RUN}\n", f"        run: python3 -I {THIS_FILE} WorkflowPathsTest\n"),
-                         (f"        run: {GATE_RUN}\n", f"        run: {GATE_RUN}\n        if: false\n"),
-                         (f"        run: {GATE_RUN}\n", f"        run: {GATE_RUN}\n        continue-on-error: true\n"),
-                         ("    runs-on: ubuntu-latest\n", "    if: false\n    runs-on: ubuntu-latest\n"),
+                         (run, f"        run: python3 -I {THIS_FILE} WorkflowPathsTest\n"),
+                         (run, run + "        if: false\n"),
+                         (run, run + "        continue-on-error: true\n"),
+                         (run, run + "        env:\n          PATH: /nowhere\n"),
+                         (run, run + "        working-directory: tools\n"),
+                         (job, "    strategy:\n      matrix:\n        x: []\n" + job),
+                         (job, "    strategy:\n      fail-fast: false\n" + job),
+                         (job, "    if: false\n" + job),
+                         (job, "    continue-on-error: true\n" + job),
+                         (job, "    timeout-minutes: 0\n" + job),
+                         (job, "    env:\n      BASH_ENV: /dev/null\n" + job),
+                         (job, "    defaults:\n      run:\n        working-directory: /tmp\n" + job),
+                         (job, "    concurrency: gate\n" + job),
+                         (job, "    runs-on: self-hosted\n"),
+                         ("\njobs:\n", "\nenv:\n  BASH_ENV: /dev/null\n\njobs:\n"),
+                         ("\njobs:\n", "\ndefaults:\n  run:\n    working-directory: /tmp\n\njobs:\n"),
+                         ("\njobs:\n", "\nconcurrency: gate\n\njobs:\n"),
                          ("  pull_request:\n", "  pull_request:\n    paths:\n      - \"tools/**\"\n"),
-                         ("      - main\n", "      - dev\n")):
+                         ("      - main\n", "      - dev\n"),
+                         ("\non:\n", "\nyes:\n"),
+                         ("  contents: read\n", "  contents: read\n  yes: read\n")):
             with self.subTest(new=new):
                 self.assertNotEqual(unfiltered_problems(edited(text, old, new)), [])
 
@@ -2369,6 +2586,24 @@ class GateTest(unittest.TestCase):
         swapped = edited(text, self.VERSION + "\n", "")
         swapped = edited(swapped, self.RUN, self.RUN + "\n" + self.VERSION)
         self.assertNotEqual(gate_problems(parse(swapped)), [])
+
+    def test_control_a_yaml11_form_fails(self):
+        # Negative control: persist-credentials given as no, No or off, which PyYAML reads as false and YAML 1.2 as a
+        # string, fails, and so does a mapping key that PyYAML reads as a boolean, a number or a merge key, at any
+        # depth below the top level; a YAML 1.2 boolean in any of its spellings, a quoted yes: key and the plain
+        # top-level on: pass.
+        text = self.text()
+        for value in ("no", "No", "off"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                parse(edited(text, self.CREDENTIALS, f"          persist-credentials: {value}\n"))
+        for document in ("a:\n  yes: 1\n", "a:\n  on: 1\n", "a:\n  1: x\n", "a:\n  <<: {b: 1}\n", "a: [{b: off}]\n",
+                         "a: &x [*x, yes]\n"):
+            with self.subTest(document=document):
+                self.assertNotEqual(yaml11_forms(yaml.compose(document, Loader=UniqueKeyLoader)), [])
+        for document in ("on: 1\n", '"yes": 1\n', "a:\n  'on': 1\n", "a: [x, 'no']\n",
+                         *(f"a: {value}\n" for value in sorted(YAML12_BOOLEANS))):
+            with self.subTest(document=document):
+                self.assertEqual(yaml11_forms(yaml.compose(document, Loader=UniqueKeyLoader)), [])
 
     def test_control_a_uses_value_not_pinned_to_a_full_commit_sha_fails(self):
         # Negative control: the checkout pinned to a tag, a branch, an empty ref, a short, uppercase or 41-character

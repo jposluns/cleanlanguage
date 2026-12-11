@@ -40,7 +40,10 @@
 # with bash in this machine's environment, so what a workflow sets around a step
 # through a key that tools/test-run-all-checks.py does not read is not
 # reproduced; that test's docstring says which keys it reads. Some commands
-# write temporary files or temporary git worktrees, as in CI.
+# write temporary files or temporary git worktrees, as in CI. The full run of
+# tools/test-gensrc-regenerate.py needs the Linux inotify interface, so on a
+# system without it that command fails and so does the script; its GateTest
+# run starts no command and so no inotify watch.
 set -uo pipefail
 
 unset CDPATH
