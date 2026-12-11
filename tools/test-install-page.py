@@ -301,9 +301,10 @@ change. The residuals, stated once:
    not hold a change of this file made after it has read it and before this
    test runs, or a run of this test on its own, such as
    python3 -I tools/test-install-page.py with no run of the check before it, in
-   which a rebinding in this test's process that weakens the binding rule goes
-   unreported; and tools/run_all_checks.sh runs this test even after the check
-   has failed and only exits 1 at its end. The check reads no other file, so it
+   which no reading of the binding rule outside this test's process runs, so a
+   binding that such a rebinding lets pass goes unreported; and
+   tools/run_all_checks.sh runs this test even after the check has failed and
+   only exits 1 at its end. The check reads no other file, so it
    does not hold code that this test loads into its own process, such as
    tools/check-inline-code.py in version_problems() and
    tools/check-baseline-pin.py in pinned_baseline(), either of which can set
@@ -6989,11 +6990,12 @@ def version_binding_problems(source: str | None = None) -> list[str]:
     tools/check-install-page-test.py holds the same rule against that route: the workflow and tools/run_all_checks.sh
     run it before they run this test, in a process of its own, with its own ast module, on the bytes of this file, which
     it reads without running them and holds to its TEST_SHA256. This check is a 2nd reading of that rule from inside the
-    test, and it keeps the negative controls that it runs on its own source, which that check's suite does not hold.
-    What neither holds: a change of this file made after that check has read it and before this test runs, such as by a
-    step between the 2 or by a process left running; a run of this test on its own, such as
-    python3 -I tools/test-install-page.py with no run of that check before it, in which such a rebinding goes
-    unreported; a run of this test after that check has failed, which tools/run_all_checks.sh allows, since it records a
+    test, and it keeps the negative controls that it runs on its own source, most of which that check's suite does not
+    hold. What neither holds: a change of this file made after that check has read it and before this test runs, such as
+    by a step between the 2 or by a process left running; a run of this test on its own, such as
+    python3 -I tools/test-install-page.py with no run of that check before it, in which no reading of the binding rule
+    outside this test's process runs, so a binding that such a rebinding lets pass goes unreported; a run of this test
+    after that check has failed, which tools/run_all_checks.sh allows, since it records a
     failure and goes on; code that runs in that check's own process before it reads this file, such as a site-packages
     hook that -I does not ignore; and a drift between the rule here and the rule there, which nothing compares. The
     version pin fails on any edit of the code of this function, of unscoped_statements() or of VERSION_NAMES, until a
