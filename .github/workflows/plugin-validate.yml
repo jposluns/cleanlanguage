@@ -37,22 +37,37 @@ name: Plugin manifests
 # with npm pack and stops when a file is missing or when the sha512 of a file it
 # fetched is not its pinned value. It then installs the 2 checked files with
 # --ignore-scripts, so npm runs no install script of its own choosing, and with
-# --omit=optional, so npm fetches no platform package of the wrapper from the
-# registry. Installed that way, claude --version exits 1, because nothing has yet
-# linked the platform binary into the wrapper. So the step then runs node on
-# install.cjs of the installed wrapper, which it finds under npm root -g and stops
-# unless that path is a regular file, and it stops unless claude --version then
-# reports the pinned version. That script runs because it is part of the checked
-# wrapper tarball: it is the wrapper's own install script, and it links or copies
-# the installed platform binary over the wrapper's bin/claude.exe. This runs code
-# that the pin covers, and only that script, named here; the pins guard the bytes,
-# not their behaviour, and nothing in this step reads what install.cjs does.
-# A version bump changes the 3 lines in 1 commit: read each new value with
+# --offline and a new empty --cache folder, so npm can fetch nothing from the
+# registry. --omit=optional alone does not stop that: on a global install npm
+# still installs the optional platform packages that the wrapper declares,
+# under the wrapper's own node_modules, from the registry and unchecked. Offline,
+# with nothing cached, each of those fails to resolve and npm, as it does for an
+# optional package, leaves it out. The step then stops unless the @anthropic-ai
+# folder of npm root -g holds exactly claude-code and claude-code-linux-x64 and
+# the wrapper holds no node_modules folder. Installed that way, claude --version
+# exits 1, because nothing has yet linked the platform binary into the wrapper.
+# So the step then runs node on install.cjs of the installed wrapper, and stops
+# unless that path is a regular file. That script runs because it is part of the
+# checked wrapper tarball: it is the wrapper's own install script, and it links
+# or copies the installed platform binary over the wrapper's bin/claude.exe. The
+# step then stops unless bin/claude.exe is byte-equal (cmp) to the checked
+# claude-code-linux-x64/claude, unless the claude in the bin folder of npm prefix
+# -g resolves into the wrapper, and unless that claude, run by its path and not
+# found on PATH, reports the pinned version. This runs code that the pin covers,
+# and only that script, named here; the pins guard the bytes, not their
+# behaviour. A version bump changes the 3 lines in 1 commit: read each new value
+# with
 #   npm view <package>@<version> dist.integrity
 # and confirm it against the sha512 of the tarball that npm pack fetches.
-# Residual: the step does not read what install.cjs does or what the wrapper runs
-# when claude starts, and plugin-drift.yml installs the current release with no
-# pinned integrity, by design.
+# Residual: the step does not read what install.cjs does, or what the wrapper
+# runs when claude starts, beyond the byte equality of bin/claude.exe. It checks
+# only the @anthropic-ai folder and the wrapper for packages that were not
+# checked, not the rest of the global tree. The later steps run claude by PATH
+# lookup, which this step does not tie to the claude it checked.
+# tools/test-run-all-checks.py holds each check of this step a second time, so a
+# line dropped from the step or added to it fails there, unless that second copy
+# changes in the same commit. plugin-drift.yml installs the current release with
+# no pinned integrity, by design.
 #
 # No paths filter, deliberately. A path-filtered required check never reports on a
 # pull request outside its paths and blocks the merge as forever-pending, so keeping
@@ -93,7 +108,9 @@ jobs:
       # node runs install.cjs because --ignore-scripts leaves the platform binary
       # unlinked and claude --version would exit 1. The script is part of the
       # checked wrapper tarball, so this runs code that the pin covers; the pins
-      # guard its bytes, not its behaviour.
+      # guard its bytes, not its behaviour. --offline with a new empty cache keeps
+      # npm from installing the wrapper's optional platform packages from the
+      # registry, which --omit=optional alone does not do on a global install.
       - name: Install the pinned Claude Code CLI from its checked tarballs
         shell: bash
         run: |
@@ -124,20 +141,43 @@ jobs:
           }
           fetch_checked @anthropic-ai/claude-code anthropic-ai-claude-code "${CLAUDE_CODE_INTEGRITY}"
           fetch_checked @anthropic-ai/claude-code-linux-x64 anthropic-ai-claude-code-linux-x64 "${CLAUDE_CODE_LINUX_X64_INTEGRITY}"
-          npm install -g --ignore-scripts --omit=optional --no-audit --no-fund \
+          cache="$(mktemp -d)"
+          npm install -g --offline --cache "${cache}" --ignore-scripts --omit=optional --no-audit --no-fund \
             "${packed}/anthropic-ai-claude-code-${CLAUDE_CODE_VERSION}.tgz" \
             "${packed}/anthropic-ai-claude-code-linux-x64-${CLAUDE_CODE_VERSION}.tgz"
-          wrapper="$(npm root -g)/@anthropic-ai/claude-code"
+          scope="$(npm root -g)/@anthropic-ai"
+          wrapper="${scope}/claude-code"
+          platform="${scope}/claude-code-linux-x64"
+          held="$(LC_ALL=C ls -A "${scope}" | tr '\n' ' ')"
+          if [ "${held}" != "claude-code claude-code-linux-x64 " ]; then
+            echo "${scope} holds ${held}and not only claude-code and claude-code-linux-x64, so a package that was not checked is installed" >&2
+            exit 1
+          fi
+          if [ -e "${wrapper}/node_modules" ] || [ -L "${wrapper}/node_modules" ]; then
+            echo "${wrapper} holds a node_modules folder, so a package that was not checked is installed under it" >&2
+            exit 1
+          fi
           if [ -L "${wrapper}/install.cjs" ] || [ ! -f "${wrapper}/install.cjs" ]; then
             echo "${wrapper}/install.cjs is missing or not a regular file, so the platform binary is not linked" >&2
             exit 1
           fi
           (cd "${wrapper}" && node install.cjs)
-          installed="$(claude --version)"
+          if ! cmp -s "${wrapper}/bin/claude.exe" "${platform}/claude"; then
+            echo "${wrapper}/bin/claude.exe is not byte-equal to the checked ${platform}/claude" >&2
+            exit 1
+          fi
+          claude="$(npm prefix -g)/bin/claude"
+          resolved="$(readlink -f "${claude}")"
+          wrapper_real="$(readlink -f "${wrapper}")"
+          if [ "${resolved#"${wrapper_real}"/}" = "${resolved}" ]; then
+            echo "${claude} resolves to ${resolved}, which is not in ${wrapper_real}" >&2
+            exit 1
+          fi
+          installed="$("${claude}" --version)"
           case "${installed}" in
             "${CLAUDE_CODE_VERSION}" | "${CLAUDE_CODE_VERSION} "*) ;;
             *)
-              echo "claude --version reports ${installed:-nothing}, not the pinned ${CLAUDE_CODE_VERSION}" >&2
+              echo "${claude} --version reports ${installed:-nothing}, not the pinned ${CLAUDE_CODE_VERSION}" >&2
               exit 1
               ;;
           esac

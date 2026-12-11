@@ -1942,15 +1942,19 @@ CASE_NEEDLE="required check(s) Plugin manifests, Skill discovery, Agent Plugins 
 # does not insist on Draft guard, though a Draft guard run that does appear still
 # counts. The
 # permissions block is exactly
-# contents: read. A top-level env, if present, holds exactly 3 keys:
-# CLAUDE_CODE_VERSION, set to a dotted version number such as 2.1.310, and
-# CLAUDE_CODE_INTEGRITY and CLAUDE_CODE_LINUX_X64_INTEGRITY, each set to an npm
-# sha512 integrity value (sha512- and the 88-character base64 text of a 64-byte
-# digest), so a version pinned without the integrity of its wrapper tarball or
-# of its linux-x64 platform tarball is env-missing-KEY, and a placeholder or
-# another hash form is env-value-KEY. None of the 3 values can change whether or
-# how a step runs, so the check admits no BASH_ENV, ENV, SHELLOPTS or BASHOPTS
-# that could turn every step into a no-op. The job with the declared display name
+# contents: read. A top-level env, if present, holds only CLAUDE_CODE_VERSION,
+# set to a dotted version number such as 2.1.310, except for the job Plugin
+# manifests, whose top-level env, if present, holds exactly 3 keys:
+# CLAUDE_CODE_VERSION in that form, and CLAUDE_CODE_INTEGRITY and
+# CLAUDE_CODE_LINUX_X64_INTEGRITY, each set to an npm sha512 integrity value
+# (sha512- and the 88-character base64 text of a 64-byte digest), so there a
+# version pinned without the integrity of its wrapper tarball or of its
+# linux-x64 platform tarball is env-missing-KEY, a placeholder or another hash
+# form is env-value-KEY, and elsewhere an integrity key is env-key-KEY. These
+# values choose what the install step fetches, and a wrong one makes that step
+# fail, but none can make a step pass without running its commands, so the
+# check admits no BASH_ENV, ENV, SHELLOPTS or BASHOPTS, any of which could turn
+# every step into a no-op. The job with the declared display name
 # holds only name, runs-on set to ubuntu-latest, and steps, so no env:, if:,
 # needs:, defaults: or container: key. Each step holds an optional name and
 # either uses: naming an owner/repo action pinned to a full 40-character commit
@@ -2176,14 +2180,17 @@ if "env" in tree:
     if not isinstance(env, dict) or not env:
         found.append("top-shape-env")
     else:
+        # The 2 integrity keys belong to the install step of Plugin manifests alone.
+        forms = ENV_FORMS if job == "Plugin manifests" else {"CLAUDE_CODE_VERSION": VERSION}
         for key, value in env.items():
-            if key not in ENV_FORMS:
+            if key not in forms:
                 found.append("env-key-" + key)
-            elif not isinstance(value, str) or not ENV_FORMS[key].fullmatch(value):
+            elif not isinstance(value, str) or not forms[key].fullmatch(value):
                 found.append("env-value-" + key)
-        for key in ENV_FORMS:
-            if key not in env:
-                found.append("env-missing-" + key)
+        if forms is ENV_FORMS:
+            for key in ENV_FORMS:
+                if key not in env:
+                    found.append("env-missing-" + key)
 on = tree.get("on")
 # Draft guard alone may filter its pull_request trigger, and only to exactly the
 # default activity types and edited (a retarget onto main) on pull requests into main.
@@ -3499,61 +3506,73 @@ run_shape_problems_case "a job that the gate does not declare is declared" " dec
 # PIN_VERSION, PIN_WRAPPER and PIN_PLATFORM: the 3 env lines in the accepted
 # forms. Each integrity is a well-formed stand-in of 86 base64 characters and ==,
 # not a registry value. PIN_LAST_B ends its base64 text in B, which no 64-byte
-# digest gives.
+# digest gives. PM_SHAPE: SD_SHAPE with the job Plugin manifests, the only job
+# whose top-level env may hold the 2 integrity keys, and whose env, if present,
+# must hold all 3 keys.
 PIN_VERSION='  CLAUDE_CODE_VERSION: "2.1.310"'
 PIN_WRAPPER='  CLAUDE_CODE_INTEGRITY: "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="'
 PIN_PLATFORM='  CLAUDE_CODE_LINUX_X64_INTEGRITY: "sha512-QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ=="'
 PIN_LAST_B='  CLAUDE_CODE_LINUX_X64_INTEGRITY: "sha512-QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQB=="'
+PM_SHAPE="${SD_SHAPE//Skill discovery/Plugin manifests}"
 run_shape_problems_case "an env that pins the version and both tarball integrities has no shape problem" "" \
-  "Skill discovery" "${SD_SHAPE/jobs:/env:
+  "Plugin manifests" "${PM_SHAPE/jobs:/env:
 $PIN_VERSION
 $PIN_WRAPPER
 $PIN_PLATFORM
 jobs:}"
 run_shape_problems_case "an env that pins the version alone is env-missing for both integrities" \
-  " env-missing-CLAUDE_CODE_INTEGRITY env-missing-CLAUDE_CODE_LINUX_X64_INTEGRITY" "Skill discovery" \
-  "${SD_SHAPE/jobs:/env:
+  " env-missing-CLAUDE_CODE_INTEGRITY env-missing-CLAUDE_CODE_LINUX_X64_INTEGRITY" "Plugin manifests" \
+  "${PM_SHAPE/jobs:/env:
 $PIN_VERSION
 jobs:}"
 run_shape_problems_case "an env without the wrapper integrity is env-missing-CLAUDE_CODE_INTEGRITY" \
-  " env-missing-CLAUDE_CODE_INTEGRITY" "Skill discovery" "${SD_SHAPE/jobs:/env:
+  " env-missing-CLAUDE_CODE_INTEGRITY" "Plugin manifests" "${PM_SHAPE/jobs:/env:
 $PIN_VERSION
 $PIN_PLATFORM
 jobs:}"
 run_shape_problems_case "an env without the platform integrity is env-missing-CLAUDE_CODE_LINUX_X64_INTEGRITY" \
-  " env-missing-CLAUDE_CODE_LINUX_X64_INTEGRITY" "Skill discovery" "${SD_SHAPE/jobs:/env:
+  " env-missing-CLAUDE_CODE_LINUX_X64_INTEGRITY" "Plugin manifests" "${PM_SHAPE/jobs:/env:
 $PIN_VERSION
 $PIN_WRAPPER
 jobs:}"
 run_shape_problems_case "an env without the version is env-missing-CLAUDE_CODE_VERSION" \
-  " env-missing-CLAUDE_CODE_VERSION" "Skill discovery" "${SD_SHAPE/jobs:/env:
+  " env-missing-CLAUDE_CODE_VERSION" "Plugin manifests" "${PM_SHAPE/jobs:/env:
 $PIN_WRAPPER
 $PIN_PLATFORM
 jobs:}"
 run_shape_problems_case "a placeholder wrapper integrity is env-value-CLAUDE_CODE_INTEGRITY" \
-  " env-value-CLAUDE_CODE_INTEGRITY" "Skill discovery" "${SD_SHAPE/jobs:/env:
+  " env-value-CLAUDE_CODE_INTEGRITY" "Plugin manifests" "${PM_SHAPE/jobs:/env:
 $PIN_VERSION
   CLAUDE_CODE_INTEGRITY: \"PLACEHOLDER-read-dist.integrity-from-the-npm-registry\"
 $PIN_PLATFORM
 jobs:}"
 run_shape_problems_case "a sha256 platform integrity is env-value-CLAUDE_CODE_LINUX_X64_INTEGRITY" \
-  " env-value-CLAUDE_CODE_LINUX_X64_INTEGRITY" "Skill discovery" "${SD_SHAPE/jobs:/env:
+  " env-value-CLAUDE_CODE_LINUX_X64_INTEGRITY" "Plugin manifests" "${PM_SHAPE/jobs:/env:
 $PIN_VERSION
 $PIN_WRAPPER
   CLAUDE_CODE_LINUX_X64_INTEGRITY: \"sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\"
 jobs:}"
 run_shape_problems_case "a sha512 integrity whose base64 text no 64-byte digest gives is env-value" \
-  " env-value-CLAUDE_CODE_LINUX_X64_INTEGRITY" "Skill discovery" "${SD_SHAPE/jobs:/env:
+  " env-value-CLAUDE_CODE_LINUX_X64_INTEGRITY" "Plugin manifests" "${PM_SHAPE/jobs:/env:
 $PIN_VERSION
 $PIN_WRAPPER
 $PIN_LAST_B
 jobs:}"
 run_shape_problems_case "a fourth env key beside the 3 pins is still env-key" \
-  " env-key-BASH_ENV" "Skill discovery" "${SD_SHAPE/jobs:/env:
+  " env-key-BASH_ENV" "Plugin manifests" "${PM_SHAPE/jobs:/env:
 $PIN_VERSION
 $PIN_WRAPPER
 $PIN_PLATFORM
   BASH_ENV: /dev/null
+jobs:}"
+run_shape_problems_case "a version-only env in another workflow has no shape problem" "" \
+  "Skill discovery" "${SD_SHAPE/jobs:/env:
+$PIN_VERSION
+jobs:}"
+run_shape_problems_case "an integrity key in the env of another workflow is env-key" \
+  " env-key-CLAUDE_CODE_INTEGRITY" "Skill discovery" "${SD_SHAPE/jobs:/env:
+$PIN_VERSION
+$PIN_WRAPPER
 jobs:}"
 # DG_SHAPE: .github/workflows/draft-guard.yml as it reads once its push trigger
 # filtered to main is added: the pull_request trigger keeps the types and the
