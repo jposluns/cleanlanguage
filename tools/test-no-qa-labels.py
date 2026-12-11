@@ -247,7 +247,10 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # The files scanned with every pattern, repository-relative: the files the orchestration work owns,
 # every workflow, the 2 launch scans, and tools/check-release-checksum-live.py,
-# tools/test-release-checksum-live.py and tools/test-skill-release-date.py.
+# tools/test-release-checksum-live.py and tools/test-skill-release-date.py, and the public
+# summary CHANGELOG.md with tools/build-changelog.py and its test, and
+# tools/test-no-private-references.py. CHANGELOG.md holds every bullet line of release-notes/, so the
+# scan reads the release notes through it.
 SCANNED = (
     ".aiqt/config.md",
     ".claude/hooks/ask_mode_guard.py",
@@ -275,6 +278,8 @@ SCANNED = (
     ".github/workflows/sitemap.yml",
     ".github/workflows/skill-discovery.yml",
     ".github/workflows/workflow-isolation.yml",
+    "CHANGELOG.md",
+    "tools/build-changelog.py",
     "tools/check-flow-mode.py",
     "tools/check-orchestration-registry.py",
     "tools/check-release-checksum-live.py",
@@ -282,8 +287,10 @@ SCANNED = (
     "tools/orch-enumerate-backlog.py",
     "tools/orch_doctor.py",
     "tools/test-ask-mode-guard.py",
+    "tools/test-build-changelog.py",
     "tools/test-check-flow-mode.py",
     "tools/test-helper-conventions-guard.py",
+    "tools/test-no-private-references.py",
     "tools/test-orch-enumerate-backlog.py",
     "tools/test-orch-migrate-todo.py",
     "tools/test-orch-stage1-hooks.py",
@@ -498,7 +505,7 @@ FIXTURE_NAMES = {
 UNREAD_MODES = ("120000", "160000")
 
 # Reviewed lines whose match is not a review label: the T1 to T15 identifiers of the armed-behaviour
-# proofs in the item 28.2 stage-2 plan (section 3), which the stage-2 suite names its cases after,
+# proofs in the stage-2 plan (section 3), which the stage-2 suite names its cases after,
 # and the plan open points P5 and P6; and, in the release-date tests, an ISO 8601 instant whose T00
 # reads as a bare id. Each entry is the exact text of the line.
 ALLOWLIST = {
@@ -506,7 +513,7 @@ ALLOWLIST = {
         "            \"2026-01-01T00:00:Z\", \"2026-01-01T:00:00Z\", \"2026-01-01T00::00Z\", \"2026-01-T00:00:00Z\",",
     ),
     "tools/test-orch-stage2-hooks.py": (
-        "Every armed-behaviour proof (T1 to T15 of the item 28.2 stage-2 plan, section 3, PR1-g) runs against the",
+        "Every armed-behaviour proof (T1 to T15 of the stage-2 plan, section 3, PR1-g) runs against the",
         "Optional keys: T6 (`attestations`, open point P5) and T12 (`mistakes_register`, open point P6) cover keys",
         "arm whichever way P5 and P6 are decided.",
         "uid and cannot run here; T11 proves the declared path is the one consulted (spoof-recorded) and that a",
@@ -738,7 +745,7 @@ def python_blocks(text):
     for tok in tokens:
         if tok.type == tokenize.COMMENT:
             row = tok.start[0]
-            if run and run[-1][0] != row - 1:
+            if run and run[-1][0] + 1 != row:
                 blocks.append(run)
                 run = []
             run.append((row, tok.string.lstrip("#").strip(), " "))
@@ -913,7 +920,9 @@ class NoReviewLabels(unittest.TestCase):
         self.assertGreater(len(workflows), 0, "no workflow was found")
         for rel in workflows + ["tools/test-shell-launch-isolation.py", "tools/test-workflow-launch-isolation.py",
                                 "tools/check-release-checksum-live.py", "tools/test-release-checksum-live.py",
-                                "tools/test-skill-release-date.py"]:
+                                "tools/test-skill-release-date.py", "CHANGELOG.md",
+                                "tools/build-changelog.py", "tools/test-build-changelog.py",
+                                "tools/test-no-private-references.py"]:
             with self.subTest(file=rel):
                 self.assertIn(rel, SCANNED)
 
@@ -1117,8 +1126,8 @@ class NoReviewHistoryInScope(unittest.TestCase):
     # history pass fixtures: end
 
     # The 2 backlog probes, verbatim, as git grep -iE reads them.
-    ROW_172_PROBE = r"\b(discovery|verify)( round)? [0-9]|\bfinding [0-9]|\bround [0-9]"
-    ROW_183_PROBE = r"(fix|review|qa|discovery|verify) round [0-9]|round [0-9]+ (miss|reproduction|finding)"
+    PASS_PROBE = r"\b(discovery|verify)( round)? [0-9]|\bfinding [0-9]|\bround [0-9]"
+    ROUND_PROBE = r"(fix|review|qa|discovery|verify) round [0-9]|round [0-9]+ (miss|reproduction|finding)"
 
     def test_no_line_in_scope_outside_a_fixture_line_matches_a_history_pattern(self):
         found, read = history_report()
@@ -1338,7 +1347,7 @@ class NoReviewHistoryInScope(unittest.TestCase):
             (root / "tools/gone.txt").unlink()
             (root / "tools/untracked.txt").write_text(self.PLANTS[2] + "\n", encoding="utf-8")
             found, read = history_report(root)
-            grep = git("grep", "-n", "-z", "-iE", "-e", self.ROW_172_PROBE, "-e", self.ROW_183_PROBE, "--",
+            grep = git("grep", "-n", "-z", "-iE", "-e", self.PASS_PROBE, "-e", self.ROUND_PROBE, "--",
                        *HISTORY_SCOPE, env=dict(os.environ, LC_ALL="C"))
         self.assertEqual(grep.returncode, 0, grep.stderr)
         printed = sorted((entry.split(b"\0")[0].decode("utf-8"), int(entry.split(b"\0")[1]))
@@ -1612,11 +1621,11 @@ class PatternSelfCheck(unittest.TestCase):
                "VERIFY 1.1 finding 1", "DISCOVERY round 4, finding 1", "finding 17",
                "findings 2 and 3", "VERIFY-2", "finding #3", "VERIFY round 9.1")
     PROSE = ("U+3164", "aiqt_hooks.py:8414", "\\x1f", "class T01StopActionable", "sha256",
-             "item 28.2 stage 2, PR1-d", "open point P5", "round-trip through json.dumps",
+             "stage 2 of the plan, PR1-d", "open point P5", "round-trip through json.dumps",
              "Point the command at the QA cycle", "commit d191071", "UTF-8", "line 8:", "the g1 prefix",
              "The PR1-f doctor tests", "HTTP 400", "SHA256", "a codex worker", "the gemini CLI",
              "maintained with Claude", "Claude, Anthropic, OpenAI, Codex, Copilot, or Gemini",
-             "U+FFA0", "U+D800..U+DFFF", "round: 7 decimal places", "round: 7.5",
+             "U+FFA0", "U+E000..U+F8FF", "round: 7 decimal places", "round: 7.5",
              "Time per round: 7\u00b5s", "Time per round: 7 \u03bcs",
              "round: 7\u00b5", "round: 7 \u03bc", "round: 7\u5e74",
              "round 7th", "round 7a", "round 7.5", "round 7\u0434",

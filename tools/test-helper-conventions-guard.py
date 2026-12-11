@@ -111,7 +111,7 @@ COMMAND_CASES = [
     (2, "diff -u unfixed.py tree.py", V4),
     (3, "python3 -I -c \"from pathlib import Path; Path('dist/edit-scripts/bundles/v325-d3hc-repro.py').write_text(Path('dist/edit-scripts/bundles/v325-d3hb-repro.py').read_text().replace('d3hb', 'd3hc'))\"", V3),
     (4, "grep -n HASH /opt/cleanlanguage/tmp/dispatch-x.out", V1),
-    (5, "grep -o 'item 9' /opt/cleanlanguage/tmp/dispatch-combine-343d2.out", V1),
+    (5, "grep -o 'case 9' /opt/cleanlanguage/tmp/dispatch-combine-343d2.out", V1),
     (6, "bash -ec 'head /opt/cleanlanguage/tmp/dispatch-abc.out'", V1),
     (7, "bash -c -x 'head /opt/cleanlanguage/tmp/dispatch-abc.out'", V1),
     (8, "bash -ce 'grep -n HASH /opt/cleanlanguage/tmp/dispatch-x.out'", V1),

@@ -23,7 +23,7 @@
 #      with --tag, fails unless the tag is v<version>. Also requires the
 #      skill name line and at least 1 Markdown reference, the 2 structural
 #      checks the previous inline validation enforced. Reads the Released line
-#      (item 26) through tools/skill-release-date.py, run in its --json mode by
+#      through tools/skill-release-date.py, run in its --json mode by
 #      tools/skill-release-date-client.py, and fails on a malformed
 #      one, and on a missing one when the version sorts above the undated
 #      baseline, whether or not --release-date is given; --release-date adds
@@ -63,7 +63,7 @@
 #      same git tree, excluding the plugin manifest, and verifies every
 #      archived file's bytes against its git blob under cleanlanguage/, so a
 #      git attribute such as export-subst cannot change the shipped bytes
-#      unnoticed. Then holds the skill zip to the skill-only limits (D-129):
+#      unnoticed. Then holds the skill zip to the skill-only limits:
 #      exactly 1 entry named SKILL.md, no .claude-plugin/ path component at
 #      any depth, and at most 200 file entries.
 #   7. Lays out the plugin zip from a 2nd, untouched git archive extraction in
@@ -391,9 +391,9 @@ for path in dist/cleanlanguage.zip "dist/cleanlanguage-${version}.zip" \
     fail "${path} exists and is not a regular file that the packager wrote; move it out of dist/ and build again"
   fi
 done
-# The Released line (item 26), read from HEAD through the 1 shared strict
+# The Released line, read from HEAD through the 1 shared strict
 # extractor, tools/skill-release-date.py, run in its --json mode by
-# tools/skill-release-date-client.py (row 89). The client gives a content
+# tools/skill-release-date-client.py. The client gives a content
 # verdict only from a reply that meets the contract: exit 0 prints the date,
 # 13 means no line, 11 is a malformed line, 14 means the client could not read
 # its input (reported as unreadable input), and any other exit (16 when the
@@ -793,7 +793,7 @@ done <<EOF_ENTRIES
 ${actual}
 EOF_ENTRIES
 
-# The skill-only limits (D-129) on the built skill zip, read from its own
+# The skill-only limits on the built skill zip, read from its own
 # entry list: exactly 1 entry whose basename is SKILL.md, no .claude-plugin/
 # path component at any depth, and at most 200 file entries. The allowlist
 # and the entry-list check above already keep these out of a zip built from

@@ -363,7 +363,7 @@ def read_allowlist(root: int, entries: dict, problems: list) -> list:
         elif path not in entries:
             problems.append(f"{where}: {shown(path)} is not a tracked path")
         elif earlier is not None:
-            problems.append(f"{where}: it repeats the path and marker of row {earlier}")
+            problems.append(f"{where}: it repeats the path and marker of row number {earlier}")
         else:
             rows.append((number, path, count, owner, marker))
     return rows
@@ -381,7 +381,7 @@ def compare(found: dict, unreadable: set, rows: list, problems: list) -> None:
             if not holders:
                 problems.append(f"{shown(path)}:{number}: names a licence term and no allowlist row claims it")
             elif len(holders) > 1:
-                problems.append(f"{shown(path)}:{number}: holds the markers of allowlist rows "
+                problems.append(f"{shown(path)}:{number}: holds the markers of the allowlist rows numbered "
                                 f"{', '.join(str(row[0]) for row in holders)}, so it is ambiguous and no row "
                                 "claims it")
             else:
@@ -390,7 +390,7 @@ def compare(found: dict, unreadable: set, rows: list, problems: list) -> None:
         if path in unreadable:
             continue
         if str(claimed[number]) != count:
-            problems.append(f"{shown(path)}: allowlist row {number} ({shown(owner)}, marker '{shown(marker)}') is "
+            problems.append(f"{shown(path)}: allowlist row number {number} ({shown(owner)}, marker '{shown(marker)}') is "
                             f"stale: it claims {claimed[number]} line(s), the allowlist says {shown(count)}")
 
 

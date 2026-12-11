@@ -87,7 +87,7 @@ STAGE1 = {
 STAGE2 = {
     **STAGE1,
     "enumerator": {
-        "argv": [PY, "-I", "tools/orch-enumerate-backlog.py", "/opt/x/private/TODO.md"],
+        "argv": [PY, "-I", "tools/orch-enumerate-backlog.py", "/opt/x/private/backlog.md"],
         "timeout": 5,
     },
     "yield_tools": ["ScheduleWakeup", "CronCreate"],
@@ -743,7 +743,7 @@ class Rejects(unittest.TestCase):
             self.assertEqual(_run(reg), 1)
 
     # --- lone surrogate code points (unencodable to UTF-8) ------------------------------------------
-    # A lone surrogate (U+D800..U+DFFF) passes an ord()<0x20-or-0x7f control-char test but CANNOT be
+    # A lone surrogate (0xD800 to 0xDFFF) passes an ord()<0x20-or-0x7f control-char test but CANNOT be
     # UTF-8 encoded, so when the hook resolves such a declared path (os.path.realpath in
     # orch_resume_barrier, aiqt_hooks.py:33588-33590, a PreToolUse event) the encode raises
     # UnicodeEncodeError and the PreToolUse dispatcher fails closed exit 2 (aiqt_hooks.py:38262-38334) --
@@ -844,7 +844,7 @@ class Rejects(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             py312 = _make_exe(d, "python3.12", os.path.realpath(PY))
             pybare = _make_exe(d, "python", os.path.realpath(PY))
-            for argv in ([PY, "tools/x.py", "/opt/x/private/TODO.md"],
+            for argv in ([PY, "tools/x.py", "/opt/x/private/backlog.md"],
                          [py312, "-E", "tools/x.py"],
                          [pybare, "-P", "-I", "tools/x.py"],
                          [PY]):
@@ -858,9 +858,9 @@ class Rejects(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             alias = _make_exe(d, "enumerate-runner", os.path.realpath(PY))
             self.assertFalse(os.path.basename(alias).startswith("python"))
-            self._assert_enum_rejected_by([alias, "tools/x.py", "/opt/x/private/TODO.md"],
+            self._assert_enum_rejected_by([alias, "tools/x.py", "/opt/x/private/backlog.md"],
                                           "is a Python interpreter")
-            r = self._run_stage2_enum([alias, "-I", "tools/x.py", "/opt/x/private/TODO.md"])
+            r = self._run_stage2_enum([alias, "-I", "tools/x.py", "/opt/x/private/backlog.md"])
             self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_enumerator_launchers_rejected(self):
@@ -890,7 +890,7 @@ class Rejects(unittest.TestCase):
             for name in ("sh", "bash", "dash", "zsh", "ksh"):
                 shell = _make_exe(d, name)
                 with self.subTest(shell=name):
-                    self._assert_enum_rejected_by([shell, "tools/enumerate.sh", "/opt/x/private/TODO.md"],
+                    self._assert_enum_rejected_by([shell, "tools/enumerate.sh", "/opt/x/private/backlog.md"],
                                                   "is not a Python interpreter")
 
     def test_enumerator_renamed_shell_script_rejected(self):
@@ -903,8 +903,8 @@ class Rejects(unittest.TestCase):
             shebang_py = _make_exe(d, "enumerate.py")
             for argv in ([str(script)],
                          [str(script), "-I", "tools/x.py"],
-                         [str(script), "/opt/x/private/TODO.md"],
-                         [shebang_py, "/opt/x/private/TODO.md"]):
+                         [str(script), "/opt/x/private/backlog.md"],
+                         [shebang_py, "/opt/x/private/backlog.md"]):
                 with self.subTest(argv=argv):
                     self._assert_enum_rejected_by(argv, "is not a Python interpreter")
 
@@ -922,7 +922,7 @@ class Rejects(unittest.TestCase):
         for argv in cases:
             with self.subTest(argv=argv):
                 self._assert_enum_rejected_by(argv, "must be a script path ending in")
-        r = self._run_stage2_enum([PY, "-I", "tools/x.py", "/opt/x/private/TODO.md"])
+        r = self._run_stage2_enum([PY, "-I", "tools/x.py", "/opt/x/private/backlog.md"])
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_enumerator_interpreter_name_allowlist(self):
@@ -933,7 +933,7 @@ class Rejects(unittest.TestCase):
             for name in ("python", "python3", "python3.12", "python3.13t"):
                 exe = _make_exe(d, name)
                 with self.subTest(accepted=name):
-                    r = self._run_stage2_enum([exe, "-I", "tools/x.py", "/opt/x/private/TODO.md"])
+                    r = self._run_stage2_enum([exe, "-I", "tools/x.py", "/opt/x/private/backlog.md"])
                     self.assertEqual(r.returncode, 0, r.stderr)
             for name in ("pypy3", "python2.7", "python3-config", "ipython3", "python3.12.sh", "pythonw"):
                 exe = _make_exe(d, name)
@@ -953,12 +953,12 @@ class Rejects(unittest.TestCase):
     def test_enumerator_windows_shaped_operands(self):
         # The hook runs argv verbatim on POSIX with cwd at the repository root
         # (`subprocess.run` at aiqt_hooks.py:22833), so a Windows-shaped operand is a relative POSIX name,
-        # not the path it spells. A drive-relative "C:TODO.md" and a backslash relative path are not
+        # not the path it spells. A drive-relative "C:backlog.md" and a backslash relative path are not
         # absolute, so only the Windows-shape rule can reject them. (A drive-absolute operand such as
-        # "C:/backlog/TODO.md" was already rejected: it joins the state_dir collision list, where mixing it
+        # "C:/backlog/backlog.md" was already rejected: it joins the state_dir collision list, where mixing it
         # with the POSIX state_dir makes commonpath raise, which the gate treats as a collision.)
-        for argv in (["/usr/bin/python3", "-I", "tools/x.py", "C:TODO.md"],
-                     ["/usr/bin/python3", "-I", "tools/x.py", "backlog\\TODO.md"],
+        for argv in (["/usr/bin/python3", "-I", "tools/x.py", "C:backlog.md"],
+                     ["/usr/bin/python3", "-I", "tools/x.py", "backlog\\backlog.md"],
                      ["/usr/bin/python3", "-I", "tools\\x.py"],
                      ["C:\\Python\\python.exe", "-I", "tools/x.py"]):
             with self.subTest(argv=argv):
@@ -985,7 +985,7 @@ class Rejects(unittest.TestCase):
     def test_enumerator_backlog_operand_inside_state_dir(self):
         # An absolute operand (the backlog file) joins the state_dir collision list.
         self._reject_stage2({"enumerator": self._enum(argv=[
-            "/usr/bin/python3", "-I", "tools/x.py", "/opt/x/private/orch-state/TODO.md"])})
+            "/usr/bin/python3", "-I", "tools/x.py", "/opt/x/private/orch-state/backlog.md"])})
 
     def test_enumerator_without_state_dir(self):
         # Opts out of the injected isolation state_dir: the target here IS the state_dir requirement. The
@@ -1425,8 +1425,8 @@ class EnumeratorOperandShape(unittest.TestCase):
     def test_relative_backlog_operand_rejected(self):
         # Each operand after the script must be absolute. An earlier gate joined these onto a root and
         # accepted them when the joined path missed state_dir; an option-shaped operand is rejected too.
-        for operand in ("TODO.md", "private/TODO.md", "../orch-state/resume-barrier.json",
-                        "--out=/opt/x/private/TODO.md"):
+        for operand in ("backlog.md", "private/backlog.md", "../orch-state/resume-barrier.json",
+                        "--out=/opt/x/private/backlog.md"):
             with self.subTest(operand=operand):
                 self._assert_rejected_by(
                     self._enum_payload("/opt/x/orch-state", ["tools/x.py", operand]),
@@ -1448,7 +1448,7 @@ class EnumeratorOperandShape(unittest.TestCase):
         # In the checkout running the gate, a present script must be a regular file reached through no
         # symlinked component; an absent one is accepted. Each case runs a gate copy whose ROOT is a fresh
         # temporary tree, so only the tree content differs between cases.
-        payload = self._enum_payload("/opt/x/orch-state", ["tools/enum/x.py", "/opt/x/private/TODO.md"])
+        payload = self._enum_payload("/opt/x/orch-state", ["tools/enum/x.py", "/opt/x/private/backlog.md"])
 
         def regular(tree):
             (tree / "tools" / "enum").mkdir(parents=True)
@@ -1499,7 +1499,7 @@ class EnumeratorOperandShape(unittest.TestCase):
                 "relative-operand": (self._enum_payload(state_dir, [
                     "tools/orch-enumerate-backlog.py", "../orch-state/resume-barrier.json"]), 1),
                 "absolute-operand": ({**self._enum_payload(state_dir, [
-                    "tools/orch-enumerate-backlog.py", str(base / "private" / "TODO.md")]),
+                    "tools/orch-enumerate-backlog.py", str(base / "private" / "backlog.md")]),
                     "yield_tools": ["ScheduleWakeup", "CronCreate"],
                     "staleness": {"task_hours": 24, "external_hours": 72}}, 0),
             }
@@ -1530,7 +1530,7 @@ class EnumeratorOperandShape(unittest.TestCase):
             payload = json.loads(REAL_REGISTRY.read_text(encoding="utf-8"))
             payload.update({
                 "enumerator": {"argv": [interp, "-I", "tools/orch-enumerate-backlog.py",
-                                        "/opt/cleanlanguage/private/TODO.md"], "timeout": 5},
+                                        "/opt/cleanlanguage/private/backlog.md"], "timeout": 5},
                 "yield_tools": ["ScheduleWakeup", "CronCreate"],
                 "mode": {"path": "/opt/cleanlanguage/private/operating-mode.md"},
                 "staleness": {"task_hours": 24, "external_hours": 72},
@@ -2014,9 +2014,9 @@ class HookCountDisclosure(unittest.TestCase):
     CLOCK = r"The (\d+) clock hooks refuse nothing: by the hook source, ([^;]*);"
 
     # Handlers that the vendored aiqt_hooks.py defines and this project deliberately leaves out of
-    # hooks.json: git_discard (prsunc), by maintainer decision Entry 442 (2026-12-10T00:20Z), which
-    # records the owner decision of 2026-12-09 that confirms a fleet ruling of 2026-12-06. Every
-    # other handler must stay registered, with its event and matcher unchanged.
+    # hooks.json: git_discard (prsunc), by a maintainer decision that the 2026-12-10 note in
+    # .aiqt/pin.toml records with the steps that restore it. Every other handler must stay
+    # registered, with its event and matcher unchanged.
     UNWIRED = ("git_discard",)
     # (event, matcher, handler) of every registration that must stay, in hooks.json file order; a
     # registration with no matcher has None.

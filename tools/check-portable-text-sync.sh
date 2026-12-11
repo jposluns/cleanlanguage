@@ -89,7 +89,7 @@ version_of() {
 # line, and return 0; otherwise report why the line cannot be accepted and
 # return 1. The one shared strict extractor, tools/skill-release-date.py, does
 # the reading, run in its --json mode by tools/skill-release-date-client.py
-# (row 89), which gives a content verdict only from a reply that meets the
+# as its client, which gives a content verdict only from a reply that meets the
 # contract: exit 0 prints the date, 13 means no line, 11 is malformed content,
 # 14 is an unreadable file, and anything else (16 when the client found the
 # extractor unavailable, 1 or 2 from a broken or missing client, 127, an
@@ -151,7 +151,7 @@ check_common() {
       echo "Version disagreement: SKILL.md=${sv}, ${f}=$(version_of "${f}")." >&2; return 1
     fi
   done
-  # The Released line (item 26), read everywhere through released_of. G1: the
+  # The Released line, read everywhere through released_of. G1: the
   # skill must carry the line when its version sorts above the baseline the
   # extractor declares (the last undated release), and may omit it at or below
   # that baseline; the extractor decides that comparison (its

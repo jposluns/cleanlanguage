@@ -13,7 +13,7 @@ from it. The deployed copy replaces the former reference, `/opt/inbox/FLOW.md`, 
 exists, and is a cross-check, not an unreviewed override of this file. lab_infra stated on 2026-11-07
 that the deployed copy is stale and will be redeployed, so the cross-check of this file's mode
 section against it waits for the redeployed copy. When lab_infra renders a shared `/flow` command
-(their TODO 208, the on-ramp to the future Orch plugin), adopt it THROUGH this repository's normal
+(an item of their backlog, the on-ramp to the future Orch plugin), adopt it THROUGH this repository's normal
 review, then delete this file; do not switch to it sight-unseen. `/flow` is a REMINDER; the mode is
 always on.
 
@@ -32,7 +32,8 @@ pending, so the loop never idles on QA. The buffer check is a NUDGE, never a sto
 
 All backlog and session state lives in the machine-local durable store at `/opt/cleanlanguage/private/`
 (orchestrators-group-readable; pool workers CANNOT read it, see below):
-- `TODO.md`: the backlog, whose ORDER is the selection order. `DONE.md`: the closed-work ledger.
+- The backlog file, named for the to-do list in capitals: the backlog, whose ORDER is the selection
+  order. The ledger file, named for the done list in capitals: the closed-work ledger.
 - `open-findings.md`: findings (a non-terminal row blocks new work). `pending-decisions.md`: open
   decisions with pre-drafted option blocks, each decision that the session could not ask because an
   AskUserQuestion guard denied it, and a record of each decision-timeout switch (see the MODE bullet
@@ -40,14 +41,14 @@ All backlog and session state lives in the machine-local durable store at `/opt/
 - `session-handoff.md`: the resume handoff. `session-state.md`: the concurrency LEASE
   (Active-session / Status / Last-heartbeat-UTC), acquired at entry, refreshed at merges and on cadence,
   released by /handoff.
-Records-first: a decision not written here did not happen. Store git-commits may be externally blocked
-(TODO 32); when so, records land on disk and the blocker is tracked, never skipped. Existing-file store
+Records-first: a decision not written here did not happen. Store git-commits may be externally blocked;
+when so, records land on disk and the blocker is tracked, never skipped. Existing-file store
 writes go through an in-session subagent, so the writes stay off the console, and are verified against
 only the affected file(s).
 
 ## Each cycle
 
-1. REFRESH: read the board from `/opt/cleanlanguage/private/TODO.md` (order = selection) and check `/opt/cleanlanguage/private/open-findings.md` (a non-terminal row blocks new work). If a gate is
+1. REFRESH: read the board from the backlog file in `/opt/cleanlanguage/private/` (order = selection) and check `/opt/cleanlanguage/private/open-findings.md` (a non-terminal row blocks new work). If a gate is
    red with a confirmed defect, finish the unit in hand then FIX the source first (anything-wrong-first).
 2. FEED THE PIPELINE: top the buffer up to at least 3 execution-ready; dispatch seed/combine fan-out
    non-blocking; move on.
@@ -64,7 +65,7 @@ only the affected file(s).
    item), never self-grant, never self-author a block.
 6. RUN the tier per that machine-local "Working method" section (see "Tiers and the QA cycle" below).
 7. CLOSE: evidence-grounded completion (enumerate files, re-read, quote support, search contradictions);
-   AIQT self-check before the completion claim; records rotation (TODO delete + DONE add) in the same
+   AIQT self-check before the completion claim; records rotation (backlog delete + ledger add) in the same
    change; clear focus.
 8. PAUSE (after a merge, after a plan is verified pre-implementation, or when the queue composition
    changed): refresh; if the mode is attended-autonomous or an operator boundary (an inbound operator
@@ -146,7 +147,7 @@ GEMINI ROLE LIMIT: gemini may SEED and QA but NEVER plan-combines or drafts the 
 FAILED LEG (every family, every tier): this is the 1 definition of a failed leg, and every other
 place in this file that names a failed leg, except the failed seed leg of step (b), refers to it.
 A review leg of any family, whatever its vendor, is a failed leg, NOT an unreachable family, whatever `orch-verify` advises about the
-family, when it ends in any of these 3 ways (maintainer decision, Entry 125, 2026-11-15):
+family, when it ends in any of these 3 ways (a maintainer decision):
 (1) it delivers no verdict, which the fleet family rule (rule 18) sets in these words: "A leg
 counts only when it delivers the agreed verdict line and completion marker, its header shows
 the observed model, and it passes the project's delivery checks (control block, claims check).
@@ -164,9 +165,9 @@ to that rule here, marked interim and pending the owner under OP-6 below: a stop
 is none of these ways, whatever its exit status or its delivery, and the OP-6 reading below
 governs it;
 (2) a quote in it is absent from its source;
-(3) a quote in it breaches the whole-line rule that Entry 125 states, the rule of the maintainer
-decisions of Entries 61, 63, 64 and 69 (2026-11-14 and 2026-11-15; the coordinator's correction
-recorded with Entry 127, 2026-11-15, gives the rule's entries as these 4): a single-line quote
+(3) a quote in it breaches the whole-line rule that the same maintainer decision states, the rule
+of 4 earlier maintainer decisions (a coordinator's correction gives the rule's decisions as
+these 4): a single-line quote
 must be a whole line, from the line's first character to its last, and a range quote must be whole
 lines; a quote counts as found when its exact text is the whole of its cited line or of a line
 within 1 line of it, a range quote when its joined text is the whole of the cited lines or of the
@@ -226,9 +227,9 @@ route gets a brief that states the real scope). Where 1 brief would serve severa
 OpenAI-family leg gets its own neutral brief, and the other families may keep the review framing.
 A CRITICAL change is a change to a security-relevant gate, a guard or hook change, or a change to release-integrity code; a security-control review (a review
 of a change that touches, in whole or in part, a guard, hook, sandbox, filter, or permission
-check) is a review of a critical change (maintainer decision, Entry 124, 2026-11-15, which
-narrows the decision of Entry 95, 2026-11-15, and coordinator ruling under the maintainer's
-delegation, 2026-11-15, which keeps sandbox, filter and permission checks in it); and a change whose classification is
+check) is a review of a critical change (a maintainer decision, which narrows an earlier
+decision, and a coordinator ruling under the maintainer's delegation, which keeps sandbox,
+filter and permission checks in it); and a change whose classification is
 doubtful counts as critical, the heavier tier when in doubt (coordinator ruling under the
 maintainer's delegation, 2026-11-15). A critical change is never graded light:
 it is of at least the substantive tier, and of the tier within that floor that the machine-local
@@ -240,7 +241,7 @@ critical or not by reading its diff, and counts a doubtful classification as cri
 reason recorded; it
 classifies each review at brief time, checks each OpenAI-family brief's wording against this limit, and
 records the classifications and the check in the item QA record (the QA notes on the item's
-entry in `/opt/cleanlanguage/private/TODO.md`, carried into `DONE.md` at CLOSE).
+entry in the backlog file, carried into the ledger file at CLOSE).
 
 PROHIBITED: dispatch seeds in the background then END THE TURN before collecting them. STATE, DO NOT
 PROMISE: collect through the tracked background mechanism that survives to completion.
@@ -334,7 +335,7 @@ author/co-author/session trailer.
 
 ## Blocked-verification (before any "blocked"/"nothing to do")
 
-Enumerate the backlog from `/opt/cleanlanguage/private/TODO.md` and, per remaining item, show the
+Enumerate the backlog from the backlog file in `/opt/cleanlanguage/private/` and, per remaining item, show the
 observed, terminal blocker from a closed set (maintainer-decision-unreachable,
 irreversible-needs-confirmation, failing-check, source-unavailable, maintainer-directed-hold). A blocker
 counts only when it is EXTERNALLY GRANTED, proven by provenance: recorded in an artefact the maintainer

@@ -24,7 +24,7 @@ elsewhere the fixture page stands in for that render, and WholePageTest runs
 the real generator on a copy of its inputs, on each page form that its cases
 list and on a page source that carries the earlier note in an attribute or,
 with a soft hyphen or split between 2 paragraphs, in its text. Once
-the release SKILL.md names is published, its Released line (item 26) must name
+the release SKILL.md names is published, its Released line must name
 the UTC day of the release published_at record, checked for the release
 SKILL.md names whatever version the site names, and that release must be
 immutable; an unpublished release SKILL.md names counts as not yet published
@@ -230,7 +230,7 @@ def render_with(generator: Path, root: Path, version: str, checksum: str) -> byt
     return module.verify_page(root, {"version": version, "tag": f"v{version}", "checksum": checksum})
 
 
-# Row 80: the gate runs the extractor as a separate python3 -I child, so a
+# The gate runs the extractor as a separate python3 -I child, so a
 # fake extractor is a source file the child runs. The real extractor is also
 # imported here, only as the reference the child replies are compared with.
 EXTRACTOR_PATH = MODULE_PATH.parent / "skill-release-date.py"
@@ -257,7 +257,7 @@ TIMEOUT_WRAPPER = (
     "sys.exit(gate.main())\n"
 )
 
-# Row 80: TIMEOUT_WRAPPER, except that the first wait of the gate for each
+# TIMEOUT_WRAPPER, except that the first wait of the gate for each
 # child, the one CHILD_TIMEOUT_SECONDS bounds, starts only once the child has
 # ended or a file named "ready" exists beside the gate copy, polled for at most
 # READY_SECONDS. The fake extractor writes that file only after it has written
@@ -385,7 +385,7 @@ class ConditionalPassTest(unittest.TestCase):
             gate.release_status, gate.tag_status, gate.gh,
             gate.release_published_at, gate.release_immutable, gate.REDIRECTS,
         )
-        # Row 80: a test may point the gate at a fake extractor, shorten
+        # A test may point the gate at a fake extractor, shorten
         # the child timeout or the reap grace, or change the output bounds;
         # each is restored after it.
         self._saved_child = (
@@ -544,7 +544,7 @@ class ConditionalPassTest(unittest.TestCase):
             code = gate.main()
         return code, buffer.getvalue()
 
-    # --- The Released line (item 26) against the release record --------------
+    # --- The Released line against the release record ------------------------
 
     def test_released_date_matching_published_day_passes(self):
         self.fixtures(AHEAD, ZIP_SUM, AHEAD, "Released: 2026-11-15  ")
@@ -574,7 +574,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertIn("first-publication readback", out)
         self.assertNotIn("Correct the line to match the release record", out)
         # The release is immutable, so the remedy is a corrective new version;
-        # no republish or asset replacement is offered. Row 74: the wording
+        # no republish or asset replacement is offered. The wording
         # matches the release workflow, which says corrective new version.
         self.assertIn("the remedy is a corrective new version", out)
         self.assertNotIn("corrective version", out)
@@ -1042,7 +1042,7 @@ class ConditionalPassTest(unittest.TestCase):
     def test_extractor_load_failure_does_not_hide_checksum_drift(self):
         # The extractor is probed inside main, so a failure to run it
         # contributes exit 3 while the checksum comparison still runs and
-        # reports the drift. Row 80: each reason is the child outcome, with the
+        # reports the drift. Each reason is the child outcome, with the
         # child stderr relayed.
         for label, body, reasons in (
             ("missing extractor", None, ("exited 2 in baseline", "can't open file")),
@@ -1138,7 +1138,7 @@ class ConditionalPassTest(unittest.TestCase):
 
     def test_extractor_crash_inside_a_call_exits_3(self):
         # An unexpected failure of the extractor is unavailable (exit 3), never
-        # a drift verdict (exit 1). Row 80: the child exits 6 and its stderr is
+        # a drift verdict (exit 1). The child exits 6 and its stderr is
         # relayed.
         self.fake_extractor(extractor_with(
             "def release_day_from_published_at(value):\n    raise RuntimeError(\"boom\")\n"
@@ -1156,10 +1156,10 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertIn("matches the published", out)
 
     def test_extractor_raising_system_exit_exits_3(self):
-        # Row 58: an extractor that raises SystemExit, whatever its code, is
+        # An extractor that raises SystemExit, whatever its code, is
         # unavailable (exit 3), never a pass (0) or a drift (1). That holds for
         # 2 and 3 too, the codes release_date_code and main absorb as could not
-        # verify. Row 80: the child ends with that code and an empty stdout, so
+        # verify. The child ends with that code and an empty stdout, so
         # 0 and None print no result and the others exit nonzero.
         for stop_code, reason in (
             (0, "did not print a JSON result"), (1, "exited 1"), (2, "exited 2"), (3, "exited 3"),
@@ -1181,7 +1181,7 @@ class ConditionalPassTest(unittest.TestCase):
 
     def test_requires_release_date_is_not_called_when_the_line_is_present(self):
         # With a Released line present, the baseline rule is not asked, so no
-        # extractor code runs for it. Row 80: a call would run the failing
+        # extractor code runs for it. A call would run the failing
         # function in a child and exit 3.
         self.fake_extractor(extractor_with(
             "def requires_release_date(version):\n"
@@ -1234,7 +1234,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertNotIn("Release checksum drift found", out)
 
     def test_unexpected_status_of_the_site_release_does_not_hide_the_date_check(self):
-        # Row 62: a status other than 200 or 404 for the release the site
+        # A status other than 200 or 404 for the release the site
         # names stops only the checksum comparison (exit 2); the release-date
         # check still runs and reports, and the more severe code wins. A
         # malformed line is read before any probe of the newer release.
@@ -1260,7 +1260,7 @@ class ConditionalPassTest(unittest.TestCase):
                 self.assertEqual(self.probed, probed)
 
     def test_undecodable_manifest_is_unverifiable(self):
-        # Row 63: a published manifest that is not UTF-8 cannot be verified
+        # A published manifest that is not UTF-8 cannot be verified
         # (exit 2), never an uncaught UnicodeDecodeError read as drift; the
         # release-date check still runs and reports.
         def undecodable_manifest(*args, check=True):
@@ -1285,7 +1285,7 @@ class ConditionalPassTest(unittest.TestCase):
 
     def test_extractor_attribute_gone_at_call_time_exits_3(self):
         # A function missing at call time is unavailable (exit 3), never an
-        # uncaught error (exit 1, drift). Row 80: the child fails with a
+        # uncaught error (exit 1, drift). The child fails with a
         # NameError (exit 6). A missing Malformed fails only where a verdict is
         # raised, so its row reads an unusable published_at.
         released = "Released: 2026-11-15  "
@@ -1677,7 +1677,7 @@ class ConditionalPassTest(unittest.TestCase):
     def test_pre_tag_window_after_a_failed_first_load_never_says_nothing_to_reconcile(self):
         # A probe that fails in main, beside later calls that succeed, still
         # ends the gate with 3, so the window does not say there is nothing to
-        # reconcile. Row 80: the probe is the first child, and its failure is
+        # reconcile. The probe is the first child, and its failure is
         # reported once.
         self.fixtures(AHEAD, OTHER_SUM, AHEAD, "Released: 2026-11-15  ")
         gate.VERIFY_PAGE.write_text(PENDING.format(version=AHEAD), encoding="utf-8")
@@ -1975,7 +1975,7 @@ class ConditionalPassTest(unittest.TestCase):
         # Released line is still checked offline, with no further probe. A
         # malformed line is read before any probe of a newer release SKILL.md
         # names, so it exits 3 with no further probe either; the probe of a
-        # newer release is pinned in the next test (row 62).
+        # newer release is pinned in the next test.
         def unreadable(tag):
             self.probed.append(tag)
             gate.cannot_verify(f"could not read the release status for {tag} (gh exit 1)")
@@ -2012,7 +2012,7 @@ class ConditionalPassTest(unittest.TestCase):
                 self.assertEqual(self.probed, [f"v{site}"])
 
     def test_unreadable_site_release_status_probes_a_newer_skill_release(self):
-        # Row 62: when the release status of the version the site names cannot
+        # When the release status of the version the site names cannot
         # be read and SKILL.md names a newer version, that newer release was
         # never probed, so its state is not unknown: the release-date check
         # probes it on its own terms, as the unexpected-status path does, and a
@@ -2092,7 +2092,7 @@ class ConditionalPassTest(unittest.TestCase):
                 ) + [self.site_matches()], out)
 
     def test_unexpected_status_of_the_same_release_reports_once_and_keeps_the_date_check(self):
-        # Row 62, same-version case: the site and SKILL.md name the same
+        # The same-version case: the site and SKILL.md name the same
         # release and it returns 503. A malformed Released line still exits 3,
         # and the status is reported in 1 could-not-verify line, not 2.
         status = f"check-release-checksum-live: could not verify: unexpected HTTP 503 reading release v{AHEAD}"
@@ -2333,7 +2333,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertNotIn("is missing", err)
         self.assertIn("matches the publication day", out)
 
-    # --- Row 80: the child contract, run in-process ---------------------------
+    # --- The child contract, run in-process -----------------------------------
 
     def call_reports(self, op, arg=None):
         """Run release_date_call for ``op`` (with ``arg``) and return its
@@ -2376,7 +2376,7 @@ class ConditionalPassTest(unittest.TestCase):
                 self.assertEqual(self.call_reports(op, arg), (expected, ""))
 
     def test_a_reply_that_breaks_the_contract_exits_3(self):
-        # Row 80 (2.4): each rule of the contract is checked, by exact type and
+        # Each rule of the contract is checked, by exact type and
         # exact key set, and a breach exits 3 naming the rule. The key sets
         # iterate in reverse sorted order here, so the sorted key list of each
         # report is pinned under every hash seed.
@@ -2467,10 +2467,10 @@ class ConditionalPassTest(unittest.TestCase):
                 )], err)
 
     def test_a_reply_larger_than_the_limit_exits_3(self):
-        # Row 80: for a call with no argument, at most RESULT_LIMIT bytes of
+        # For a call with no argument, at most RESULT_LIMIT bytes of
         # stdout are accepted (1 byte more is read, to detect it); a reply
         # of exactly that size is accepted and 1 byte more is refused.
-        # Row 100: a reply that reaches the output cap, 65538 bytes here,
+        # A reply that reaches the output cap, 65538 bytes here,
         # stops there and is refused naming the cap; what the child then
         # prints about its refused write is relayed after it.
         valid = b'{"op": "baseline", "outcome": "value", "value": "1.0.14"}'
@@ -2495,7 +2495,7 @@ class ConditionalPassTest(unittest.TestCase):
                     self.assertEqual((result, err), (expected, ""))
 
     def test_a_valid_reply_with_a_nonzero_exit_exits_3(self):
-        # Row 80: a reply counts only when the child exits 0.
+        # A reply counts only when the child exits 0.
         valid = b'{"op": "baseline", "outcome": "value", "value": "1.0.14"}\n'
         # The codes on each side of the internal-error code are plain exits.
         for exit_code, reason in (
@@ -2868,7 +2868,7 @@ class ConditionalPassTest(unittest.TestCase):
                 self.assertEqual(err, self.unavailable(reason, "baseline") + "; it printed: warned\n")
 
     def test_extractor_code_cannot_rewrite_the_gate_state(self):
-        # Row 80: extractor code runs in the child, so a search of the live
+        # Extractor code runs in the child, so a search of the live
         # objects for the globals of the gate finds nothing to rewrite there;
         # the verdict is the real one and the gate REPO is unchanged.
         self.fake_extractor(extractor_with(
@@ -2888,7 +2888,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertIn(f"matches the publication day of release v{AHEAD}", out)
 
     def test_the_child_runs_isolated_under_this_interpreter(self):
-        # Row 80: the child is this interpreter with -I, the extractor, and
+        # The child is this interpreter with -I, the extractor, and
         # --json, in an empty environment, in the tool directory, in a session
         # of its own.
         calls = []
@@ -2913,30 +2913,30 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertIs(kwargs["start_new_session"], True)
 
     def test_the_child_ignores_a_shadowing_module_and_the_gate_environment(self):
-        # Row 80: the behavioural twins of the isolation. A json.py beside the
+        # The behavioural twins of the isolation. A json.py beside the
         # extractor is not imported (-I implies -P), and a variable in the
         # environment of the gate does not reach the child (env={}).
         tool = self.fake_extractor(extractor_with(
             "def extract(text):\n"
             "    import os\n"
-            "    raise Malformed(\"probe=\" + os.environ.get(\"ROW80_PROBE\", \"unset\"))\n"
+            "    raise Malformed(\"probe=\" + os.environ.get(\"ISOLATION_PROBE\", \"unset\"))\n"
         ))
         marker = tool.parent / "shadowed"
         (tool.parent / "json.py").write_text(f"open({str(marker)!r}, \"w\").close()\n", encoding="utf-8")
-        saved = os.environ.get("ROW80_PROBE")
-        os.environ["ROW80_PROBE"] = "leaked"
+        saved = os.environ.get("ISOLATION_PROBE")
+        os.environ["ISOLATION_PROBE"] = "leaked"
         try:
             result, err = self.call_reports("extract", "x")
         finally:
             if saved is None:
-                os.environ.pop("ROW80_PROBE", None)
+                os.environ.pop("ISOLATION_PROBE", None)
             else:
-                os.environ["ROW80_PROBE"] = saved
+                os.environ["ISOLATION_PROBE"] = saved
         self.assertEqual((result, err), (("malformed", "probe=unset"), ""))
         self.assertFalse(marker.exists())
 
     def test_extract_through_the_child_matches_the_function(self):
-        # Row 80: the request carries any text exactly, so the child answer
+        # The request carries any text exactly, so the child answer
         # equals the function called directly, message text included.
         valid = f"Version: {AHEAD}\nReleased: 2026-11-15\n"
         big = valid + ("x" * 79 + "\n") * 26215
@@ -2962,7 +2962,7 @@ class ConditionalPassTest(unittest.TestCase):
                 self.assertEqual(self.call_reports("extract", text), (expected, ""))
 
     def test_the_gate_reads_skill_md_and_the_child_gets_the_decoded_text(self):
-        # Row 80: the gate keeps its own universal-newline read of SKILL.md,
+        # The gate keeps its own universal-newline read of SKILL.md,
         # so CRLF and lone CR endings agree, and a SKILL.md that is not UTF-8
         # is the read error of the gate, never a child failure.
         for label, data in (
@@ -2983,7 +2983,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertNotIn("unavailable", err.getvalue())
 
     def test_a_child_that_cannot_be_started_exits_3(self):
-        # Row 80: a spawn failure, or an interpreter path that is empty,
+        # A spawn failure, or an interpreter path that is empty,
         # None, or relative, exits 3 as unavailable without running anything.
         gate.RELEASE_DATE_TOOL = Path(self._tmp.name) / "no-such-directory" / "skill-release-date.py"
         result, err = self.call_reports("baseline")
@@ -3007,7 +3007,7 @@ class ConditionalPassTest(unittest.TestCase):
                 )])
 
     def test_a_hung_child_is_killed_with_its_group_before_it_is_reaped(self):
-        # Row 80: here, where the group can be killed, a child that has not
+        # Here, where the group can be killed, a child that has not
         # ended within CHILD_TIMEOUT_SECONDS is killed through its process
         # group while it is still unreaped, so the group id cannot have been
         # reused.
@@ -3033,7 +3033,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertIsNotNone(state, "the child was reaped before its group was killed")
 
     def test_an_interrupt_while_waiting_kills_the_group_and_propagates(self):
-        # Row 80: a KeyboardInterrupt while the gate waits, where the group can
+        # A KeyboardInterrupt while the gate waits, where the group can
         # be killed, kills the child group, reaps the child, and propagates
         # unchanged. It is raised here from a stubbed os.waitid, not by a real
         # signal, which can arrive at any point of the wait; an Exception while
@@ -3080,8 +3080,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertEqual(procs[0].returncode, -signal.SIGKILL)
 
     def test_a_malformed_subclass_from_the_published_day_is_a_content_verdict(self):
-        # Row 80, verdict change 3, accepted by the maintainer on 2026-11-01:
-        # the child classifies with the same except Malformed the CLI uses, so
+        # The child classifies with the same except Malformed the CLI uses, so
         # a subclass of Malformed raised by a modified
         # release_day_from_published_at is a content verdict (2).
         self.fake_extractor(extractor_with(
@@ -3099,7 +3098,7 @@ class ConditionalPassTest(unittest.TestCase):
         ], out)
 
 
-    # --- Row 80: the child machinery, its group, its bound -------------------
+    # --- The child machinery, its group, its bound ---------------------------
 
     MACHINERY = "could not be run, waited for, or read"
 
@@ -4087,7 +4086,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertEqual(result, ("exit", 3), err)
         self.assertEqual(err.splitlines(), [self.unavailable("exited 1", "extract") + "; it printed: \ufffd" + "e" * 32])
 
-    # --- Row 100: the output cap of the child ---------------------------------
+    # --- The output cap of the child ------------------------------------------
 
     @contextlib.contextmanager
     def recorded_sizes(self):
@@ -4144,7 +4143,7 @@ class ConditionalPassTest(unittest.TestCase):
         )
 
     def test_each_file_the_child_writes_ends_at_the_cap_under_ordinary_writes(self):
-        # Row 100: while the child runs, an ordinary write cannot grow a file
+        # While the child runs, an ordinary write cannot grow a file
         # it writes past the cap, 1 byte past the larger read bound, so
         # each file this child writes 1 MiB to ends at the cap. A stdout or
         # stderr whose final size reached the cap exits 3 naming the cap,
@@ -4177,7 +4176,7 @@ class ConditionalPassTest(unittest.TestCase):
                 self.assertLessEqual(max(sizes.values()), cap, sizes)
 
     def test_the_child_runs_under_the_file_size_limit(self):
-        # Row 100: the child gets the cap as both its soft and its hard file
+        # The child gets the cap as both its soft and its hard file
         # size limit, set by a preexec_fn the gate passes to Popen.
         gate.RESULT_LIMIT, gate.ECHO_BYTES_PER_CHARACTER, gate.STDERR_LIMIT = 300, 7, 33
         cap = 300 + 7 * len("xy") + 2
@@ -4211,7 +4210,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertTrue(callable(calls[0].get("preexec_fn")), calls[0])
 
     def test_the_child_cannot_raise_its_soft_file_size_limit_past_the_cap(self):
-        # Row 100: the cap is the hard limit as well as the soft one, and
+        # The cap is the hard limit as well as the soft one, and
         # setrlimit refuses a soft limit above the hard limit for every
         # process, so a child that tries to raise its soft limit back to no
         # limit is refused and its writes still stop at the cap. With the
@@ -4246,7 +4245,7 @@ class ConditionalPassTest(unittest.TestCase):
             f"wrote stdout up to the output cap of {cap} bytes", "extract") + "\n"))
 
     def test_a_capped_child_that_hangs_reports_the_cap_not_the_timeout(self):
-        # Row 100: the cap check comes before the timeout check, as the
+        # The cap check comes before the timeout check, as the
         # run_release_date_child docstring states, so a child that fills
         # stdout to the cap and then hangs past the timeout exits 3 naming
         # the cap, not the timeout. The 1 second timeout starts only once
@@ -4274,7 +4273,7 @@ class ConditionalPassTest(unittest.TestCase):
             f"wrote stdout up to the output cap of {cap} bytes", "extract") + "\n"))
 
     def test_only_the_final_size_of_stdout_is_checked_against_the_cap(self):
-        # Row 100: the fstat check reads the final size of stdout, as the
+        # The fstat check reads the final size of stdout, as the
         # docstrings state. A child that fills stdout to the cap (its write
         # past the cap fails with EFBIG), truncates it, and writes a valid
         # reply is accepted: the documented residual, pinned so that a change
@@ -4307,7 +4306,7 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertEqual(result, (("value", None), ""))
 
     def test_the_cap_is_one_byte_past_the_larger_read_bound_or_a_lower_inherited_limit(self):
-        # Row 100: the cap is 1 byte past the larger of limit + 1 and
+        # The cap is 1 byte past the larger of limit + 1 and
         # STDERR_LIMIT, so a reply 1 byte over the bound is still refused
         # as too long (see test_the_output_bounds_follow_the_limits_of_the_gate),
         # and a finite inherited file size limit below it, soft or hard, is
@@ -5168,7 +5167,7 @@ class ConditionalPassTest(unittest.TestCase):
 
 class ModuleLoadTest(unittest.TestCase):
     """The gate exits 3 (unavailable), not 1 (drift), when the extractor cannot
-    be run or its child fails, for each reason tested here. Row 80: each test
+    be run or its child fails, for each reason tested here. Each test
     runs a copy of the gate as a script, so an outcome that would end or hang
     the gate itself is observed by the test rather than suffered by it.
     Extractor code that signals the gate itself is the accepted residual, not
@@ -5252,7 +5251,7 @@ class ModuleLoadTest(unittest.TestCase):
         self.assertIn("RuntimeError", err)
 
     def test_extractor_keyboard_interrupt_exits_3_and_the_comparison_runs(self):
-        # Row 80, verdict change 1: a KeyboardInterrupt the extractor raises,
+        # A KeyboardInterrupt the extractor raises,
         # at load or in a call, ends only the child, which Python then ends
         # with SIGINT. The gate exits 3 with its report and the checksum
         # comparison still runs. An interrupt the extractor sends to the gate
@@ -5273,7 +5272,7 @@ class ModuleLoadTest(unittest.TestCase):
 
     def test_extractor_keyboard_interrupt_subclass_exits_3(self):
         # A subclass of KeyboardInterrupt the extractor raises, at load or in a
-        # call, exits 3 with its report. Row 80: Python ends the child with
+        # call, exits 3 with its report. Python ends the child with
         # SIGINT for it as for KeyboardInterrupt itself.
         subclass = "class K(KeyboardInterrupt):\n    pass\n"
         for label, body, op in (
@@ -5291,7 +5290,7 @@ class ModuleLoadTest(unittest.TestCase):
     def test_extractor_interrupt_that_is_also_another_class_exits_3(self):
         # A KeyboardInterrupt that is also a SystemExit, at load or in a call,
         # exits 3 with its report, never the code the SystemExit carries or an
-        # interrupt. Row 80: Python 3.14 ends the child for it with SIGINT, as
+        # interrupt. Python 3.14 ends the child for it with SIGINT, as
         # for a KeyboardInterrupt (observed), so the report names the signal
         # whatever code it carries.
         hybrid = "class H(KeyboardInterrupt, SystemExit):\n    pass\n"
@@ -5311,9 +5310,9 @@ class ModuleLoadTest(unittest.TestCase):
                 self.assertIn("the gh CLI is not available", err)
 
     def test_system_exit_while_loading_exits_3(self):
-        # Row 58: an extractor that raises SystemExit while it loads is
+        # An extractor that raises SystemExit while it loads is
         # unavailable (exit 3), whatever code it raises, never a pass (0) or
-        # a drift (1). Row 80: the child ends with that code and prints no
+        # a drift (1). The child ends with that code and prints no
         # result.
         for label, body, reason in (
             ("SystemExit(0) at load", "raise SystemExit(0)\n", "did not print a JSON result"),
@@ -5331,7 +5330,7 @@ class ModuleLoadTest(unittest.TestCase):
     def test_extractor_code_run_while_reporting_a_load_failure_exits_3(self):
         # An error whose repr, str, or class name exits or raises, a SystemExit
         # whose code does, or an error outside Exception and SystemExit, still
-        # exits 3 with the report, never 0 or 1. Row 80: that code runs only in
+        # exits 3 with the report, never 0 or 1. That code runs only in
         # the child, while Python reports it.
         hostile_text = "    def __repr__(self):\n        raise SystemExit(0)\n    __str__ = __repr__\n"
         exiting_str = (
@@ -5363,7 +5362,7 @@ class ModuleLoadTest(unittest.TestCase):
 
     def test_incomplete_extractor_api_exits_3_naming_the_attribute(self):
         # An incomplete or incompatible extractor exits 3 naming what it lacks.
-        # Row 80: a function that is missing or not callable fails the child
+        # A function that is missing or not callable fails the child
         # that runs it (exit 6, its NameError or TypeError relayed), and a
         # baseline that is not a bare version breaks the contract. A missing
         # release_day_from_published_at is reached only on a published release
@@ -5392,7 +5391,7 @@ class ModuleLoadTest(unittest.TestCase):
                     self.assertIn(detail, err)
                 self.assertNotIn("does not exist", err)
 
-    # --- Row 80: what extractor code does to its own process ends only the child
+    # --- What extractor code does to its own process ends only the child
 
     def test_extractor_that_signals_its_own_process_exits_3(self):
         # Without the child the gate itself would end by that signal.
@@ -5575,7 +5574,7 @@ class ModuleLoadTest(unittest.TestCase):
         self.assertTrue(lines[0].endswith("), so the end of a child could be lost"), err)
         self.assertFalse(started, "a child was started")
 
-    # --- Row 80: the accepted same-uid residual, observed ---------------------
+    # --- The accepted same-uid residual, observed -----------------------------
 
     def test_extractor_that_interrupts_the_gate_ends_the_gate_by_sigint(self):
         # The child runs with the uid of the gate, so extractor code can signal
@@ -5691,7 +5690,7 @@ class ModuleLoadTest(unittest.TestCase):
         self.assertNotIn("Traceback", err)
 
     def test_an_inherited_file_size_limit_below_the_cap_is_the_cap(self):
-        # Row 100: a caller that leaves a file size limit below the cap, a
+        # A caller that leaves a file size limit below the cap, a
         # hard one (ulimit -H -f in a CI job, say) or a soft one with no hard
         # limit, gives the child that limit as its cap, as both its soft and
         # its hard limit, so a soft limit is kept rather than raised. The
@@ -5755,7 +5754,7 @@ class ControlConstantTest(unittest.TestCase):
 
 
 class ContractRoutingTest(unittest.TestCase):
-    """Row 80: every op the gate names is in the contract, every op of the
+    """Every op the gate names is in the contract, every op of the
     contract is used, and the only calls inside a function of the gate that
     start a process through an attribute of subprocess or os are in gh and in
     run_release_date_child. A start at module level, or through another name,

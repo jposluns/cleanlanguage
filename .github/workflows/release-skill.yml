@@ -49,7 +49,7 @@ jobs:
       # What both steps print when the tag of a published release is no
       # longer on origin, with <tag> replaced by the release tag.
       TAG_GONE_ADVICE: "The tag <tag> is no longer on origin, so no dispatch can select it as the run ref to verify the published release; cut a corrective new version."
-      # Row 88: what every corrective-version remedy that a run can reach
+      # What every corrective-version remedy that a run can reach
       # for an older release prints after it, from 1 source. Both steps
       # print this value after each such remedy, and the force input
       # description ends with it verbatim. It is conditional in its own
@@ -117,7 +117,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Item 26: the SKILL.md Released line must name the UTC day the
+          # The SKILL.md Released line must name the UTC day the
           # release is first published. Before anything is published, it is
           # checked against the UTC day on the runner's clock; the day GitHub
           # records is read back only after the release is created, so a
@@ -135,15 +135,15 @@ jobs:
           # and reads the publication day back afterwards.
           #
           # An undated release (no Released line, at or below the undated
-          # baseline) checks no date at all, exactly as before item 26:
+          # baseline) checks no date at all, exactly as before releases were dated:
           # RELEASE_DATED=0 skips this probe, the packager date check, the
           # publication-window check, and the publication-day half of the
-          # readback. Item 57: the publish step still requires the release to
+          # readback. The publish step still requires the release to
           # read back as immutable on every path that ends the run green,
           # dated or not.
           #
           # Every call to the extractor goes through
-          # the release-date client (row 89), which runs it in its
+          # the release-date client, which runs it in its
           # --json mode and gives a content verdict only from a reply that meets
           # the contract: exit 11 malformed, 13 absent, 14 unreadable, 15
           # refused (each the extractor's own code plus 10). Every other exit
@@ -284,7 +284,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Item 26 helpers. The publication-window check is used only for a
+          # Release date helpers. The publication-window check is used only for a
           # dated release (RELEASE_DATED=1): check_publish_window refuses to
           # start publishing unless the UTC clock, read at the call, is still
           # on the day RELEASE_DATE with at least 10 minutes left before UTC
@@ -323,8 +323,8 @@ jobs:
           # Released day, decided only by the confirm_published op of
           # the release-date extractor, through the release-date client.
           # An undated release (RELEASE_DATED=0) has no
-          # Released day, so its readback ends after the immutable check
-          # (item 57). The log line it prints after the first creation of a
+          # Released day, so its readback ends after the immutable check.
+          # The log line it prints after the first creation of a
           # dated release is the first-publication
           # observation that the live release checksum check defers to.
           # This readback is the only immutability check. The repository
@@ -376,7 +376,7 @@ jobs:
               *) release_date_tool_failed "${rc}" "confirming the publication day of ${RELEASE_TAG}" ;;
             esac
           }
-          # Item 26: for a dated release, probe the extractor first, as every
+          # For a dated release, probe the extractor first, as every
           # other caller does, so a missing or broken extractor is reported as
           # that, never read as a verdict on the clock or the release record.
           if [ "${RELEASE_DATED}" = "1" ]; then
@@ -426,11 +426,12 @@ jobs:
           # assets with their own checksums, not with a build, so a tag
           # restored at a guessed commit could verify green.
           # A dispatch at the tag runs the workflow stored at the tag, and a
-          # workflow older than item 57 (no step named Create or verify GitHub
-          # Release) can republish, so the verifying dispatch is named only
-          # for a tag that carries that step. The readback refusals in
-          # confirm_published_release run at the tag commit, which carries
-          # this workflow, so they name the dispatch unconditionally.
+          # workflow from before this one stopped republishing (no step named
+          # Create or verify GitHub Release) can republish, so the verifying
+          # dispatch is named only for a tag that carries that step. The
+          # readback refusals in confirm_published_release run at the tag
+          # commit, which carries this workflow, so they name the dispatch
+          # unconditionally.
           published_release_remedy() {
             if [ -z "${remote_tag_sha}" ]; then
               echo "${TAG_GONE_ADVICE//<tag>/${RELEASE_TAG}}" >&2
@@ -522,7 +523,7 @@ jobs:
               cmp -s "${verify_dir}/cleanlanguage.zip" "${verify_dir}/cleanlanguage-${VERSION}.zip" \
                 || { echo "The published stable and version-named zips of ${RELEASE_TAG} differ. This workflow never republishes a published release; cut a corrective new version." >&2; echo "${SUPERSEDED_RELEASE_ADVICE}" >&2; exit 1; }
               rm -rf "${verify_dir}"; trap - EXIT
-              # Item 26, item 57: a re-run ends green only on the same
+              # A re-run ends green only on the same
               # readback as the first publication, dated or not.
               confirm_published_release "Re-run readback"
               echo "Release ${RELEASE_TAG} is already published at ${built_commit}, complete and self-consistent; kept its assets. The orchestrator flips the site checksum post-release."
@@ -547,7 +548,11 @@ jobs:
           # behind a symbolic link, or does not follow the release notes
           # format: a first line that names its version, then bullet lines
           # of plain text from a closed set of characters, none of which
-          # names another version number. On a dispatch it refuses before
+          # names another version number or holds a reference to the
+          # private records of the work in the forms that the checker's
+          # PRIVATE_REFERENCE reads, so the notes this step publishes on
+          # the releases page meet the same private reference rule as
+          # CHANGELOG.md. On a dispatch it refuses before
           # this run pushes or moves the tag; on a tag push, that push has
           # already put the tag on origin when this run starts. The portable
           # text check runs the same checker on every pull request and push
@@ -594,7 +599,7 @@ jobs:
             exit 1
           fi
           if [ "${release_exists}" -eq 0 ] && [ "${RELEASE_DATED}" = "1" ]; then
-            # Item 26: an early window check, before any tag operation, so a
+            # An early window check, before any tag operation, so a
             # run that is already too late does not push a tag it cannot use.
             # The binding window check is the one immediately before the
             # create call.
@@ -627,7 +632,7 @@ jobs:
           # release, because this workflow never republishes a published
           # release.
           if [ "${RELEASE_DATED}" = "1" ]; then
-            # Item 26: the binding publication-window check, after every tag
+            # The binding publication-window check, after every tag
             # operation and immediately before the create call, so the tag
             # push cannot carry the run past UTC midnight unchecked. The
             # 10-minute margin covers the create call and its asset uploads;
@@ -682,7 +687,7 @@ jobs:
           }
           rm -rf "${first_dir}"; trap - EXIT
           echo "First-publication asset readback: the 7 published assets of ${RELEASE_TAG} are byte-equal to the staged dist/ files."
-          # Item 26, item 57: the first-publication readback, dated or not.
+          # The first-publication readback, dated or not.
           confirm_published_release "First-publication readback"
 
       # No site step follows. Publishing the release is this workflow's last act.

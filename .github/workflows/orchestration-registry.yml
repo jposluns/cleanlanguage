@@ -9,16 +9,18 @@ name: Orchestration registry
 # scheduling even with no lease or mode). This gate rejects a structurally invalid committed
 # registry before it lands, so a corrupt registry cannot reach a session.
 #
-# The stage-2 steps test the project backlog enumerator and the one-shot TODO.md migration
+# The stage-2 steps test the project backlog enumerator and the one-shot backlog table migration
 # script, then drive the real hook with each stage-2 arming key against a contrast without
 # that key, together with the project orch_doctor tool, and feed the vendored gate_weakening hook
 # write-then-run commit probes held as JSON payload data (tools/test-gate-weakening-probes.py),
 # which it must deny. Each is its own named step, so a run
 # that omits one is visible in the step list, not only in the overall colour. A lint step
 # fails when a comment or docstring in these sources, the workflows, the 2 launch scans,
-# tools/check-release-checksum-live.py, tools/test-release-checksum-live.py or
-# tools/test-skill-release-date.py names a review round or a finding id instead of stating
-# its reason, and when a line of a tracked file under tools/, site-src/ or .github/ matches
+# tools/check-release-checksum-live.py, tools/test-release-checksum-live.py,
+# tools/test-skill-release-date.py, tools/build-changelog.py, tools/test-build-changelog.py or
+# tools/test-no-private-references.py, or any line of CHANGELOG.md, names a
+# review round or a finding id instead of stating its reason, and when a line of a tracked file
+# under tools/, site-src/ or .github/ matches
 # one of the history patterns that the lint lists, such as the word round or rounds, in any
 # case, then any run of hyphens or white space, or none, an optional number sign and a
 # number, exempt where a letter or a decimal continuation follows as the lint states, the
@@ -78,6 +80,18 @@ name: Orchestration registry
 # failure holds the text of a match, and a path whose name holds a match is named only by a
 # digest of the path name.
 #
+# A further step (tools/test-no-private-references.py) reads the stored blob of each tracked
+# entry, as the index names it and git cat-file gives it, never the working copy, and fails on
+# each line that holds a form of the refused set that PRIVATE_REFERENCE of
+# tools/release-notes-text.py reads, a reference to the private records of the work, and on each
+# such form split across a line break. It names the path, the line and the number of the form,
+# never the text it matched, and a path whose name holds a form is named only by a digest of the
+# path name. Its own exemption list names each exempt file, 1 exact path that holds a form
+# today, and its reason; it reads the stored blob of each exempt file only to fail on an
+# exemption that is no longer needed, and reports no form that such a file holds. A failure
+# for an exemption names it as it names any other path, so an entry whose name holds a form
+# is named only by a digest of that name.
+#
 # Every Python launch runs isolated (-I), as every hook launch in hooks.json does, so a file
 # beside a script cannot shadow a standard library import and no PYTHON* environment variable
 # steers the run. tools/test-orchestration-registry.py checks this file for the flag.
@@ -119,6 +133,10 @@ jobs:
         shell: bash
         run: python3 -I tools/test-no-worker-identifiers.py
 
+      - name: Check every tracked file for a reference to the private records of the work
+        shell: bash
+        run: python3 -I tools/test-no-private-references.py
+
       - name: Run the stage-1 hook behaviour tests
         shell: bash
         run: python3 -I tools/test-orch-stage1-hooks.py
@@ -127,7 +145,7 @@ jobs:
         shell: bash
         run: python3 -I tools/test-orch-enumerate-backlog.py
 
-      - name: Run the TODO.md migration tests
+      - name: Run the backlog table migration tests
         shell: bash
         run: python3 -I tools/test-orch-migrate-todo.py
 

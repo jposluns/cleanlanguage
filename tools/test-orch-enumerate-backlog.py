@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for tools/orch-enumerate-backlog.py (item 28.2 stage 2, PR1-d).
+"""Tests for tools/orch-enumerate-backlog.py (stage 2 of the orchestration adoption, PR1-d).
 
 The enumerator is the registry `enumerator` the orchestration hooks run on every Stop and in-roster
 scheduling call (`_orch_enumerate` at aiqt_hooks.py:22815-22848). These tests drive the script as a
@@ -283,7 +283,7 @@ class EnumeratorHarness(unittest.TestCase):
                     pass
         shutil.rmtree(self._tmp, ignore_errors=True)
 
-    def write(self, text, name="TODO.md"):
+    def write(self, text, name="backlog.md"):
         path = self._tmp / name
         if isinstance(text, bytes):
             path.write_bytes(text)
@@ -703,7 +703,7 @@ class HiddenTablePrefix(EnumeratorHarness):
 
     def test_gfm_row_without_a_leading_pipe_mid_table_fails_closed(self):
         # GFM accepts a row with no leading pipe, so a renderer shows it as a row of the table;
-        # before the fix the enumerator read it as prose and dropped item 2 silently.
+        # before the fix the enumerator read it as prose and dropped the row of id 2 silently.
         self.assert_fails(table(row("1"), row("2")[1:].lstrip(), row("3")), line=8,
                           needle="does not begin with")
         self.assert_fails(table(row("1"), "2 | 2026-10-01 | open | yes | - | - | Item | Done |",
@@ -778,11 +778,11 @@ class PipeFreeRow(EnumeratorHarness):
         ("id and date only", "2 2026-10-01"),
     ]
     PROSE = [
-        "Item 27 was opened on 2026-10-01.",
+        "Task 27 was opened on 2026-10-01.",
         "2026-10-01: a dated note.",
         "# 2026 plans",
         "Version 2 ships soon.",
-        "See item 27 and item 28.2 for the detail.",
+        "See task 27 and task 28.2 for the detail.",
         "27 items remain.",
         "<!-- reviewed 2026-10-01 -->",
         "<!-- 27 2026-10-01 parked -->",
@@ -955,19 +955,19 @@ class InputFileType(EnumeratorHarness):
                     os.path.abspath(str(path)), kind), r.stderr)
 
     def test_fifo_with_no_writer_fails_closed_promptly(self):
-        fifo = self._tmp / "TODO.fifo"
+        fifo = self._tmp / "backlog.fifo"
         os.mkfifo(fifo)
         self.assert_type_refused(fifo, "FIFO")
 
     def test_symlink_to_a_fifo_fails_closed_promptly(self):
-        fifo = self._tmp / "TODO.fifo"
+        fifo = self._tmp / "backlog.fifo"
         os.mkfifo(fifo)
-        link = self._tmp / "TODO.md"
+        link = self._tmp / "backlog.md"
         os.symlink(fifo, link)
         self.assert_type_refused(link, "FIFO")
 
     def test_directory_fails_closed(self):
-        directory = self._tmp / "TODO.d"
+        directory = self._tmp / "backlog.d"
         directory.mkdir()
         self.assert_type_refused(directory, "directory")
 
@@ -1253,11 +1253,11 @@ class ErrorPosition(EnumeratorHarness):
                 self.assert_path_position(path, BEFORE_INPUT)
 
     def test_fifo_symlink_to_a_fifo_directory_and_device(self):
-        fifo = self._tmp / "TODO.fifo"
+        fifo = self._tmp / "backlog.fifo"
         os.mkfifo(fifo)
         link = self._tmp / "link.md"
         os.symlink(fifo, link)
-        directory = self._tmp / "TODO.d"
+        directory = self._tmp / "backlog.d"
         directory.mkdir()
         if not os.path.exists(os.devnull):
             self.fail("{} is absent, so the device case cannot run".format(os.devnull))
@@ -1906,7 +1906,7 @@ class RuntimeGuard(EnumeratorHarness):
                                     "unexpected BrokenPipeError")
 
     def test_a_deleted_working_directory_with_a_relative_path(self):
-        for args in (("TODO.md",), ("--dump-cells", "TODO.md")):
+        for args in (("backlog.md",), ("--dump-cells", "backlog.md")):
             with self.subTest(args=list(args)):
                 r = self.run_in_a_gone_directory(SCRIPT, *args)
                 self.assertEqual(r.stdout, "", "a failing enumerator prints no enumeration")

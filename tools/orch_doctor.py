@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Project-owned operator tool for the AIQT orchestration hooks (item 28.2 stage 2, PR1-f).
+"""Project-owned operator tool for the AIQT orchestration hooks (stage 2 of the orchestration adoption, PR1-f).
 
 The vendored hook names this file in its resume banners (aiqt_hooks.py:33337 and :33343, "python3
 tools/orch_doctor.py --resume-audit"). The pack ships its own orch_doctor.py, but that copy imports
@@ -598,7 +598,7 @@ def _ctx_read_paths(hook, reg, root):
       attestations-validated.json  _orch_attestation_refs, opened at 22933-22935 (via 23437), when
                                    attestations is declared (22929-22931)
       attestations                 _orch_register_authority 32921 (via 22947) and _orch_chained_rows
-                                   32876 (via 22954), only when os.stat succeeds on the snapshot
+                                   at 32876 (via 22954), only when os.stat succeeds on the snapshot
                                    (a failed snapshot open takes `return "unreadable"` at 22936-22937)
       attestations.anchor          _orch_register_authority 32968, and guard-events.jsonl
       guard-events.jsonl           (_orch_pointer_resolves 33020, opened at 22173, via 22957 and 33070),
@@ -663,12 +663,12 @@ def _audit_read_paths(hook, reg, root):
       record.handoff                  opened at 32760-32768, when declared
       record.findings                 opened at 32790, and at 32837-32842 (via 32819), when declared
       record.pending_decisions        opened at 32790, when declared
-      attestations                    _orch_chained_rows 32876 (via 33096) and _orch_register_authority
+      attestations                    _orch_chained_rows at 32876 (via 33096) and _orch_register_authority
                                       32921 (via 33097), when declared (at_path at 33092-33094)
       attestations.anchor             _orch_register_authority 32968, only when os.stat succeeds
                                       on the register (a failed register open takes
                                       `return ("hold"` at 32923-32924)
-      mistakes_register               _orch_chained_rows 32875-32877 (via 33132-33134), when declared
+      mistakes_register               _orch_chained_rows at 32875-32877 (via 33132-33134), when declared
       guard-events.jsonl              read by _orch_pointer_resolves at 33020 (via 33111 and 33144),
                                       opened by _orch_read_jsonl at 22173; appended by _orch_guard_event
                                       at 22162 (via 33334); both depend on file content, so always

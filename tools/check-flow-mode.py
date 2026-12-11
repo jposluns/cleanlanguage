@@ -33,8 +33,8 @@ fails when any of them is missing:
   in any letter case and matched across line breaks;
 - each of the 7 paragraphs of flow.md into which this change writes rule text, outside the mode
   section, must be in the file once and unchanged: the header, the cycle steps (cycle step 4,
-  GRADE, among them), the seeding paragraph, FAILED LEG (the entry list of its whole-line rule,
-  Entries 61, 63, 64 and 69, among its text), the CODEX ROLE LIMIT, the tiers paragraph and
+  GRADE, among them), the seeding paragraph, FAILED LEG (the count of the decisions of its whole-line
+  rule among its text), the CODEX ROLE LIMIT, the tiers paragraph and
   VERIFIER DIVERSITY. A line ends at a line feed, a carriage return, or a carriage return and a
   line feed, as Python's universal newlines read a file, and the check splits standard input by
   the same rule; no other character ends a line. White space is what Python's str.isspace()
@@ -139,8 +139,8 @@ its sha256 unchanged when the white space after its last word changes, and when 
 between 2 of its words, inside its opening text too, changes in amount or kind and holds at least
 1 character and at most 1 line end; the mode tests read its lines as they read any other line. A
 mention of an opening text inside another paragraph, not at its start, passes. A paragraph
-elsewhere that contradicts one of the 7, such as one that adds Entry 62 to the entries of the
-whole-line rule, passes. An edit that leaves the paragraph found once clears the report that it
+elsewhere that contradicts one of the 7, such as one that adds a fifth decision to the decisions of
+the whole-line rule, passes. An edit that leaves the paragraph found once clears the report that it
 has changed when it is committed with the paragraph's new sha256 in PARAGRAPHS, and an edit of its
 opening text clears its report when it is committed with the row's opening text and sha256 both
 rewritten; either edit passes only when every other test passes too, and the changed row in the
@@ -185,15 +185,15 @@ WHITE_SPACE = re.compile(r"\s+")
 # an edit that leaves a paragraph found once is the 1-line update that the report gives.
 PARAGRAPHS = [
     ("the header", "INTERIM. This command's own inlined text",
-     "eff52ed68ba81c266e056737cf7fbdeaf8973371d07d8bb43dcc6ff30c95e7ae"),
+     "09a563f1a572c0eaef3c14d079a8771e1952443bd8afe5800a6dfe45c6dbccde"),
     ("the cycle steps", "1. REFRESH: ",
-     "989b6c8929d8818cd2b63341f622dfaed510c89efed1ef9bf6e12dc050131a94"),
+     "6a6743d924740d7dc233dd7390b5373c9bfbad9e296ff25a93f56db2a68f1774"),
     ("the seeding paragraph", "Per item (the machine-local",
      "be316717969242cc9af1bc90cc2b54797bc458b00a1243bb2f3780d84fc2227d"),
     ("FAILED LEG", "FAILED LEG (every family, every tier):",
-     "5753462600f3aa383f43dffa4429d56a76b3beb48ba45b3404e51d7b5af8b728"),
+     "40a18cb816612e34c8861ba86bdda1dfbdc76de95ef39289fd81a0e023d41b83"),
     ("the CODEX ROLE LIMIT", "CODEX ROLE LIMIT: ",
-     "afce178994de8361708e1d92cf93db98f3e160ff285181a21a3e50b4fc95e970"),
+     "d53fa0dfdc5b3510fae76a65f84933d1788a24386f1c267abfc7fa1b84b2c067"),
     ("the tiers paragraph", "The tiers (light, substantive, and sensitive)",
      "633b96dd2ad43844d07d8c72f8d89f8c8b7832acdd105db1b69b62bd0bfb51ca"),
     ("VERIFIER DIVERSITY", "VERIFIER DIVERSITY (QA, every tier):",

@@ -1,7 +1,7 @@
 name: Plugin distribution
 
 # Run the offline consistency check of the plugin distribution and its unit
-# tests (TODO 234): the marketplace, plugin and site names agree, every
+# tests: the marketplace, plugin and site names agree, every
 # relative marketplace source resolves to a plugin folder, the versions of the
 # manifests and the skill agree, and every dependency names a plugin of the same
 # marketplace. Stdlib only, no network.

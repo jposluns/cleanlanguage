@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests for tools/skill-release-date.py, the strict Released-line extractor.
 
-Item 26 adds a ``Released: YYYY-MM-DD`` meta line directly after the
+A ``Released: YYYY-MM-DD`` meta line stands directly after the
 ``Version:`` line of the skill and its portable renderings. Every gate reads
 it through one extractor, so these tests pin that extractor grammar: the
 first line carrying the key is authoritative, the value is a real calendar
@@ -11,10 +11,10 @@ absence (exit 3) is distinct from malformed (exit 1), and an internal error
 of the extractor has its own exit (6), distinct from an unreadable input (4).
 They also pin the one function that interprets a release ``published_at``
 value, that the portable-text builder carries the line into the generated
-rendering, and (row 80) the ``--json`` mode the live checksum gate runs as a
+rendering, and the ``--json`` mode the live checksum gate runs as a
 separate child: its exact replies, its bad requests (exit 2), its internal
 error (exit 6), and its agreement with the functions and the other modes,
-including (row 89) the ops parse_date, publish_window and confirm_published
+including the ops parse_date, publish_window and confirm_published
 and the refused outcome that the shell callers reach through
 tools/skill-release-date-client.py.
 
@@ -123,7 +123,7 @@ CRASH_RUNNER = (
     "runpy.run_path(sys.argv[0], run_name=\"__main__\")\n"
 )
 
-# Row 80: runs the real extractor in --json mode with the function named by
+# Runs the real extractor in --json mode with the function named by
 # its first argument (a target of the form below) made to raise the built-in
 # exception named by its second argument, and the request on stdin, to
 # observe the exit code and the empty stdout of an internal error. Arguments
@@ -170,7 +170,7 @@ NO_LIMIT_RUNNER = (
     "runpy.run_path(sys.argv[0], run_name=\"__main__\")\n"
 )
 
-# Row 80: the exact usage line of the extractor, --json included.
+# The exact usage line of the extractor, --json included.
 USAGE_LINE = (
     "skill-release-date: usage: skill-release-date [FILE|-] | --baseline | --requires-date VERSION"
     " | --check-date YYYY-MM-DD | --published-day PUBLISHED_AT"
@@ -480,7 +480,7 @@ class ExtractorCliTest(unittest.TestCase):
         self.assertEqual(run(None, "--publish-window", "2026-11-15")[0], 2)
 
     def test_publish_window_on_the_last_representable_day(self):
-        # Row 99: the margin is counted without building the next date, so
+        # The margin is counted without building the next date, so
         # 9999-12-31, the last day a date can name, answers like any other
         # day instead of failing as an internal error.
         self.assertEqual(srd.PUBLISH_MARGIN_SECONDS, 600)
@@ -508,7 +508,7 @@ class ExtractorCliTest(unittest.TestCase):
                 )
 
     def test_a_version_part_past_the_integer_digit_limit_is_malformed(self):
-        # Row 101: a part with more digits than int() converts is malformed
+        # A part with more digits than int() converts is malformed
         # (exit 1, a malformed reply), never an internal error, and a part at
         # the limit still compares. The child runs under the default limit,
         # 4300 digits.
@@ -534,7 +534,7 @@ class ExtractorCliTest(unittest.TestCase):
                 )
 
     def test_a_child_started_with_a_lower_digit_limit_reports_a_longer_part_as_malformed(self):
-        # Row 101: a child started with a lower limit, here 640, reports a
+        # A child started with a lower limit, here 640, reports a
         # part longer than that limit as malformed, under --requires-date and
         # under --json, and a part of that length still compares.
         def run_lowered(*args: str, data: bytes = b""):
@@ -652,7 +652,7 @@ class FunctionTest(unittest.TestCase):
                     srd.requires_release_date(value)
 
     def test_version_key_reads_the_digit_limit_at_run_time(self):
-        # Row 101: the limit in force when a version is compared decides, and
+        # The limit in force when a version is compared decides, and
         # 0 means no limit, so a part of any length then compares.
         self.addCleanup(sys.set_int_max_str_digits, sys.get_int_max_str_digits())
         sys.set_int_max_str_digits(640)
@@ -665,7 +665,7 @@ class FunctionTest(unittest.TestCase):
         self.assertTrue(srd.requires_release_date("1.0." + "9" * 5000))
 
     def test_the_margin_agrees_with_the_next_midnight_on_ordinary_days(self):
-        # Row 99: counting the margin from the time of day gives the verdict
+        # Counting the margin from the time of day gives the verdict
         # that counting to the next UTC midnight gives, and in each refusal
         # the same count, on sampled instants of days that have a next day.
         # The seed is fixed, so every run checks the same instants.
@@ -702,7 +702,7 @@ class FunctionTest(unittest.TestCase):
         self.assertIsNone(srd.extract(HEAD + VERSION + TAIL))
         with self.assertRaises(srd.Malformed):
             srd.extract(VALID + "Released: 2026-11-16\n")
-        # Row 80: the --json mode agrees with the function and with the other
+        # The --json mode agrees with the function and with the other
         # modes, message text included.
         duplicate = VALID + "Released: 2026-11-16\n"
         for label, text, outcome in (
@@ -747,7 +747,7 @@ class FunctionTest(unittest.TestCase):
 
 
 class JsonModeTest(unittest.TestCase):
-    """Row 80: the --json mode, through the real CLI."""
+    """The --json mode, through the real CLI."""
 
     def malformed_text(self, function, *args):
         with self.assertRaises(srd.Malformed) as caught:
@@ -867,7 +867,7 @@ class JsonModeTest(unittest.TestCase):
             ("arg null", b'{"op": "release_day_from_published_at", "arg": null}',
              "the arg of a request for release_day_from_published_at is not a string"),
             ("arg given for baseline", b'{"op": "baseline", "arg": "x"}', "a request for baseline has exactly the keys op"),
-            # Row 89: the ops with named keys take exactly those keys, each a
+            # The ops with named keys take exactly those keys, each a
             # string, checked in the order JSON_REQUEST_KEYS names them.
             ("arg given for publish_window", request("publish_window", "x"),
              "a request for publish_window has exactly the keys expected, now, op"),
@@ -933,7 +933,7 @@ class JsonModeTest(unittest.TestCase):
                 self.assertIn(b"injected internal error", proc.stderr)
 
     def test_an_internal_error_in_requires_date_matches_json_mode(self):
-        # Row 101: sys.get_int_max_str_digits, which the extractor calls only
+        # sys.get_int_max_str_digits, which the extractor calls only
         # in version_key, is made to raise a ValueError and then a
         # RuntimeError. --requires-date exits 6 with nothing on stdout and
         # the internal-error line, which names version_key; the
@@ -993,7 +993,7 @@ class JsonModeTest(unittest.TestCase):
         return str(caught.exception)
 
     def test_the_ops_of_the_shell_callers_reply_exactly_and_agree_with_the_cli(self):
-        # Row 89: parse_date, publish_window and confirm_published answer as
+        # parse_date, publish_window and confirm_published answer as
         # --check-date, --publish-window and --confirm-published do: a value
         # is what the CLI prints with exit 0, a malformed reply carries the
         # message the CLI prints with exit 1, and a refused reply carries the
@@ -1070,7 +1070,7 @@ class JsonModeTest(unittest.TestCase):
         )
 
     def test_refused_is_a_reply_of_the_two_day_checks_only(self):
-        # Row 89: no other op ever replies refused; each, given input it
+        # No other op ever replies refused; each, given input it
         # cannot accept, replies malformed.
         for op, arg in (
             ("extract", HEAD + VERSION + "Released: soon\n" + TAIL),

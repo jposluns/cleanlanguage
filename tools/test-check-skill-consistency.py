@@ -21,7 +21,7 @@ also asserts that the output says the bullet differs and names no item beyond
 the case's list; an exit 3 case lists the structure the message must name, or,
 for a line the gate refuses, the file and the line, counted in the file as the
 case edits it, that the message must name. The case named "main's checklist
-line" restores the exact line the checklist carried before row 98 and expects
+line" restores the exact line the checklist carried before it was fixed to match the skill and expects
 the gate to name the 5 items it lacks and the 2 it adds. One further case
 passes the gate an argument and asserts exit 2.
 
@@ -50,7 +50,7 @@ POINTER = "the carve-outs in Preserve legitimate language."
 HEADING = "## Preserve legitimate language\n"
 KEEP = "Keep a dash only in "
 EXTRA = "Code samples may also keep a dash."
-# The checklist's dash line on main before row 98.
+# The checklist's dash line on main before it was fixed to match the skill.
 OLD_LINE = ("- Remove every em and en dash, converting each to the punctuation the sentence needs; write numeric "
             "and date ranges with a hyphen or `to`. Keep a dash only inside quoted or verbatim material.\n")
 # What the gate says when the bullet differs, and how each item line it then prints begins.
@@ -92,8 +92,8 @@ ONE_SPACE_LINE = "\n Read this first.\n"
 CHECKLIST_HEADING = "## Mechanics\n"
 # The heading after the carve-out section, which ends the section.
 NEXT_HEADING = "## Match the context\n"
-# A line that only item 5 refuses, for its "&", so it pins where each span starts and ends: refused on the first
-# line of the checklist span, on the first line under the SKILL.md section's own heading line, which item 5 accepts
+# A line that only rule 5 refuses, for its "&", so it pins where each span starts and ends: refused on the first
+# line of the checklist span, on the first line under the SKILL.md section's own heading line, which rule 5 accepts
 # without reading its characters, and on the last line of each span, and read as text just outside each span.
 EDGE = "x & y\n"
 # How the gate names the checklist span, by the 2 edges it read between.
@@ -356,19 +356,19 @@ CASES = [
         [f"{NO_DASH}, a bullet; found 1 (heading)"]),
     ("a * bullet above the dash bullet", change_dash_line(lambda line: "* Count words.\n" + line), 3,
         [at(CHECKLIST, KEEP) + character("*")]),
-    ("an ordered item 2. under the skill bullet, with the same words on the dash bullet line",
+    ("an ordered list marker 2. under the skill bullet, with the same words on the dash bullet line",
         together(edit(SKILL, SKILL_LINE, SKILL_LINE + "\n2. or code samples;"),
                  change_dash_line(lambda line: line.rstrip("\n.") + "; 2. or code samples.\n")),
         3, [at(SKILL, SKILL_LINE, 1) + UNREAD_LINE]),
-    ("an ordered item 2. under the dash bullet, with the same words on the skill bullet line",
+    ("an ordered list marker 2. under the dash bullet, with the same words on the skill bullet line",
         together(edit(SKILL, SKILL_LINE, SKILL_LINE + " 2. or code samples;"),
                  change_dash_line(lambda line: line.rstrip("\n.") + ";\n2. or code samples.\n")),
         3, [at(CHECKLIST, KEEP, 1) + UNREAD_LINE]),
-    ("an ordered item 10) under the skill bullet, with the same words on the dash bullet line",
+    ("an ordered list marker 10) under the skill bullet, with the same words on the dash bullet line",
         together(edit(SKILL, SKILL_LINE, SKILL_LINE + "\n10) or code samples;"),
                  change_dash_line(lambda line: line.rstrip("\n.") + "; 10) or code samples.\n")),
         3, [at(SKILL, SKILL_LINE, 1) + UNREAD_LINE]),
-    ("an ordered item 10) under the dash bullet, with the same words on the skill bullet line",
+    ("an ordered list marker 10) under the dash bullet, with the same words on the skill bullet line",
         together(edit(SKILL, SKILL_LINE, SKILL_LINE + " 10) or code samples;"),
                  change_dash_line(lambda line: line.rstrip("\n.") + ";\n10) or code samples.\n")),
         3, [at(CHECKLIST, KEEP, 1) + UNREAD_LINE]),
@@ -485,8 +485,8 @@ CASES = [
         [at(SKILL, SKILL_LINE) + SPACED]),
     ("an indented paragraph in the dash bullet", change_dash_line(lambda line: line + "\n  " + EXTRA + "\n"), 3,
         [at(CHECKLIST, KEEP, 2) + UNREAD_LINE]),
-    # A line that is not blank and starts with exactly 1 space, after a blank line under a bullet. In the spans, item 5
-    # also refuses such a line, so these cases assert the refusal's own words, which item 5's message lacks.
+    # A line that is not blank and starts with exactly 1 space, after a blank line under a bullet. In the spans, rule 5
+    # also refuses such a line, so these cases assert the refusal's own words, which rule 5's message lacks.
     ("both bullets continued after a blank line by a line indented by 1 space, with the same words",
         together(edit(SKILL, SKILL_LINE, SKILL_LINE[:-1] + ",\n\n or code samples;"),
                  change_dash_line(lambda line: line.rstrip("\n.") + ",\n\n or code samples.\n")),
@@ -500,7 +500,7 @@ CASES = [
         edit(CHECKLIST, CHECKLIST_BULLET, CHECKLIST_BULLET + "\n or only implied?\n"), 3,
         [at(CHECKLIST, CHECKLIST_BULLET, 2) + ONE_SPACE]),
     # The refusal covers only a line under a bullet: after a blank line under a heading or a paragraph, the gate reads
-    # such a line as the start of a new paragraph, so it passes outside the spans and item 5 refuses it inside them.
+    # such a line as the start of a new paragraph, so it passes outside the spans and rule 5 refuses it inside them.
     ("a line indented by 1 space after a blank line under a SKILL.md paragraph",
         edit(SKILL, SKILL_PARAGRAPH, SKILL_PARAGRAPH + ONE_SPACE_LINE), 0, []),
     ("a line indented by 1 space after a blank line under a SKILL.md heading",

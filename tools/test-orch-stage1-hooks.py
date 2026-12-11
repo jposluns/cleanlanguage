@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Behavioural change-carries-check for the item 28.2 stage-1 arming of the recorder/audit hooks.
+"""Behavioural change-carries-check for the stage-1 arming, in the orchestration adoption, of the recorder/audit hooks.
 
 This suite proves that the stage-1 `.aiqt/orchestration.json` arming keys `record`, `lease`, and
 `state_dir` actually change the installed hook's behaviour, and that the change adds no unbounded or

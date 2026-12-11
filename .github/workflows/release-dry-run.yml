@@ -20,7 +20,7 @@ name: Release dry run
 #
 # This workflow carries no paths filter on purpose: the dry run and its gates
 # read files across the repository, the whole site included, and a path list
-# cannot be kept complete against those reads (row 127). So it runs on every
+# cannot be kept complete against those reads. So it runs on every
 # pull request and every push to main. tools/test-portable-text-sync-workflow.py
 # fails unless the triggers are exactly a bare pull_request, a push on main and
 # a bare workflow_dispatch, so a filter or any other narrowing under
@@ -45,7 +45,7 @@ jobs:
   dry-run:
     runs-on: ubuntu-latest
     # A hung step ends the job here instead of holding the runner until the
-    # platform's default job limit (row 117). No recorded run time of this
+    # platform's default job limit. No recorded run time of this
     # workflow was looked at, so 30 minutes is an estimate, not a measured run
     # time: revise it against the recorded run times.
     timeout-minutes: 30

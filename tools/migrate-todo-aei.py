@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-shot conversion of the 4-column backlog table to the 8-column AEI table (item 28.2 stage 2).
+"""One-shot conversion of the 4-column backlog table to the 8-column AEI table (stage 2 of the orchestration adoption).
 
 Old shape:  | # | Opened | Item | Closure evidence required |
 New shape:  | # | Opened | State | Granted | Blocker | Evidence | Item | Closure evidence required |

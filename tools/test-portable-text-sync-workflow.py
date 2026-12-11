@@ -3,7 +3,7 @@
 
 The steps of .github/workflows/portable-text-sync.yml read files across the
 repository, and a path list cannot be kept complete against those reads, so
-the workflow runs on every pull request and every push to main (row 119).
+the workflow runs on every pull request and every push to main.
 This test fails if a paths or paths-ignore filter comes back under either
 trigger.
 
@@ -14,13 +14,13 @@ outside still runs it.
 The release dry run workflow, .github/workflows/release-dry-run.yml, carries
 no paths filter for the same reason: its dry run and gates read files across
 the repository, the whole site included, and a path list cannot be kept
-complete against those reads (row 127). DryRunTests fails unless the value of
+complete against those reads. DryRunTests fails unless the value of
 its on: is exactly a bare pull_request trigger, a push trigger on main and a
 bare workflow_dispatch, so a key added under either trigger, such as paths,
 branches or types, fails, and so does any branches value under push other than
 [main]; the note on merge keys below applies here too. It also fails unless
 that workflow has exactly 1 job, dry-run, whose timeout-minutes is the integer
-DRY_RUN_TIMEOUT (row 117), so a removed, changed, quoted or moved time limit
+DRY_RUN_TIMEOUT, so a removed, changed, quoted or moved time limit
 fails, and a change to the limit is made in this test and the workflow
 together. It also fails unless that job carries no if: or continue-on-error
 and its steps are a list of mappings, none of which carries an if:,

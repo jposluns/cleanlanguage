@@ -90,7 +90,7 @@ What it checks:
       message even where an earlier length check is missing, never by an uncaught
       struct.error or IndexError.
 
-Repository-policy checks (taken from the row 64 brief and plan, not from a verified
+Repository-policy checks (taken from the brief and plan of this check, not from a verified
 Claude Code specification, so labelled as such):
   P2  the printable ASCII allowlist (0x21 to 0x7E, other than the backslash);
   P3  the "./" prefix and the canonical-path form;
@@ -103,7 +103,7 @@ Claude Code specification, so labelled as such):
       an arithmetic-coded, lossless, or differential (hierarchical) frame can
       decode in a reference decoder and still fail to render in a client, so it
       is refused by name rather than passed. This is an orchestrator policy
-      decision of row 64, not a verified Claude Code specification, and the JPEG
+      decision for this check, not a verified Claude Code specification, and the JPEG
       support of particular clients was not verified in this change;
   F5  the 2 MB limit is read as 2,000,000 bytes, strictly below; a 2 MiB
       (2,097,152-byte) reading would accept files the decimal reading refuses, so
@@ -182,7 +182,7 @@ Residuals this gate does not cover:
           scan header passes.
   2. Renderability is not checked beyond the accepted JPEG processes: 12-bit
      JPEGs (SOF1 or SOF2 at precision 12), a hierarchical JPEG whose first frame
-     header is SOF0, SOF1, or SOF2 (item 1f), CMYK or Adobe APP14-transformed
+     header is SOF0, SOF1, or SOF2, CMYK or Adobe APP14-transformed
      JPEGs, 16-bit and palette PNGs, and APNG pass the header checks, though some
      renderers cannot show them. A multi-picture (MPO) file reports its first
      frame. EXIF orientation is ignored; a rotation preserves squareness and side
@@ -203,7 +203,7 @@ Residuals this gate does not cover:
      locally while the Linux CI runner refuses it; CI is authoritative.
   6. The floor (PNG or JPEG, square, 512 to 2048, under 2 MB read as 2,000,000
      bytes, the "./" prefix, extension consistency, the accepted JPEG processes)
-     is repository policy from the row 64 brief, plan, and orchestrator
+     is repository policy from the brief, the plan and the orchestrator
      decisions, not a verified CLI specification; the pinned CLI
      validator remains the authority on what Claude Code accepts. The PNG and JPEG
      structural rules above are applied from the format specifications as known to

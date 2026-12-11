@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Behavioural change-carries-check for the item 28.2 stage-2 arming of the orchestrator backlog guards.
+"""Behavioural change-carries-check for the stage-2 arming of the orchestrator backlog guards.
 
 This suite proves that each stage-2 `.aiqt/orchestration.json` key (`enumerator`, `yield_tools`, `mode`,
 `staleness`, `escape`, and the optional `attestations` and `mistakes_register`) actually changes the
@@ -17,9 +17,9 @@ The backlog is produced by a minimal FIXTURE enumerator, a -c program that the r
 it reads a JSON list of AEI items and prints the AEI v1 envelope (version 1, generated_at_utc from the
 clock, a source locator, the items). It deliberately does not depend on the project enumerator
 tools/orch-enumerate-backlog.py, which has its own suite; this file tests what the HOOK does with an
-enumeration, not how TODO.md is parsed.
+enumeration, not how the backlog file is parsed.
 
-Every armed-behaviour proof (T1 to T15 of the item 28.2 stage-2 plan, section 3, PR1-g) runs against the
+Every armed-behaviour proof (T1 to T15 of the stage-2 plan, section 3, PR1-g) runs against the
 stage-2 fixture (behaviour PRESENT) and against a contrast without the key (behaviour ABSENT): the
 stage-1 fixture (the committed registry shape at d191071), or the stage-2 fixture with only the key under test
 removed where the stage-1 fixture would fail for an unrelated reason (NO_ENUMERATOR). Each contrast test
@@ -1070,14 +1070,14 @@ class T05Checkpoint(Stage2Harness):
     def test_vanished_id_is_held_until_closed(self):
         self.write_registry(self.stage2())
         self.arm_lease()
-        # Window 1: item 9 open and actionable; the checkpoint and its init marker are written
+        # Window 1: id 9 open and actionable; the checkpoint and its init marker are written
         # (aiqt_hooks.py:23376-23392).
         self.set_items([item("9")])
         r = self.stop()
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertEqual(self.state_json("backlog-checkpoint.json")["ids"], {"9": "eligible"})
         self.assertIsNotNone(self.read_json("checkpoint-init.marker"))
-        # Window 2: item 9 deleted with no closed receipt is held as vanished
+        # Window 2: id 9 deleted with no closed receipt is held as vanished
         # (`vanished from the enumeration` at aiqt_hooks.py:23352-23354).
         self.human_prompt()
         self.set_items([])
@@ -1086,7 +1086,7 @@ class T05Checkpoint(Stage2Harness):
         self.assertIn("cannot-evaluate", r.stderr)
         self.assertEqual(self.state_json("backlog-checkpoint.json")["ids"], {"9": "eligible"},
                          "the union keeps a vanished id (aiqt_hooks.py:23360-23361)")
-        # Window 3: item 9 present as closed is the receipt; the Stop allows and the id leaves.
+        # Window 3: id 9 present as closed is the receipt; the Stop allows and the id leaves.
         self.human_prompt()
         self.set_items([item("9", state="closed")])
         r = self.stop()
@@ -2027,7 +2027,7 @@ class T15EnumeratorTimeout(Stage2Harness):
         # hook still exits within 120 s; the 15 s bound on the whole call that this test had at
         # d649a24 caught such a stall only when the whole call then passed 15 s, which a 5 s stall
         # after the 1 s timeout need not bring about, and it also failed the correct hook when a
-        # loaded host took the whole call past 15 s. PR 284 widened that bound to 90 s (TODO 254),
+        # loaded host took the whole call past 15 s. PR 284 widened that bound to 90 s,
         # measured from before the hook starts and below the enumerator's sleep; the 120 s hook bound
         # is wider still, also covers the hook's start-up, and, as with the 90 s bound, a hook that
         # waits the sleep out fails, here by the call check if it still exits within 120 s and by
@@ -3057,7 +3057,7 @@ class Doctor(Stage2Harness):
         self.arm_lease()
         self.set_items([item("9")])
         self.assertEqual(self.stop().returncode, 2)  # a real window: checkpoint, marker, turn-state
-        self.set_items([])  # item 9 now vanishes without a receipt
+        self.set_items([])  # id 9 now vanishes without a receipt
         before = tree_state(self._tmp)
         for kind in ("stop", "idle"):
             with self.subTest(kind=kind):
@@ -3365,7 +3365,7 @@ class Doctor(Stage2Harness):
 
     def test_preflight_runs_past_paths_only_the_audit_opens(self):
         # The preview never opens the handoff or findings records, the mistakes register, or the audit
-        # state files, so a FIFO at any of them leaves the preview to judge (here a DENY on item 42).
+        # state files, so a FIFO at any of them leaves the preview to judge (here a DENY on id 42).
         cases = [("record.handoff", lambda: Path(self._p("session-handoff.md"))),
                  ("record.findings", lambda: Path(self._p("open-findings.md"))),
                  ("mistakes_register", lambda: Path(self._p("mistakes.jsonl")))]
@@ -3954,7 +3954,7 @@ PRECHECK_SITES = {
         "preflight", True,
         "as the snapshot, and os.stat succeeds on the snapshot (its content is not modelled)",
         "_orch_attestation_refs 22934-22937 return on a failed snapshot open; "
-        "_orch_register_authority 32921 via 22947, _orch_chained_rows 32876 via 22954"),
+        "_orch_register_authority 32921 via 22947, _orch_chained_rows at 32876 via 22954"),
     "ctx.attestations_anchor": (
         "preflight", True,
         "as the register, and os.stat succeeds on the register (git tracking is not modelled)",
@@ -3978,7 +3978,7 @@ PRECHECK_SITES = {
         "--resume-audit", False, "record.pending_decisions is declared", "32788-32790"),
     "audit.attestations": (
         "--resume-audit", False, "attestations is declared",
-        "_orch_validate_attestations 33094, _orch_chained_rows 32876 via 33096, "
+        "_orch_validate_attestations 33094, _orch_chained_rows at 32876 via 33096, "
         "_orch_register_authority 32921 via 33097"),
     "audit.attestations_anchor": (
         "--resume-audit", True,

@@ -18,7 +18,7 @@ is inert by design), a present-but-unreadable one fails (matching the hook's `ls
 read, which classify a permission fault or a dangling symlink as `bad`), and each
 `companion_stores` entry must be a non-empty POSIX absolute path with no backslash, no
 drive-letter prefix, no control character (below 0x20 or 0x7f), and no lone surrogate code
-point (U+D800..U+DFFF). Whether an entry resolves to
+point (0xD800 to 0xDFFF). Whether an entry resolves to
 a live git top level is a runtime property the hook checks fail-safe; the path need not
 exist on the machine running this gate.
 
@@ -234,7 +234,7 @@ def _is_windows_shaped(text):
 
 
 def _has_unsafe_char(text):
-    # A control character (below 0x20 or 0x7f DEL) OR a lone surrogate code point (U+D800..U+DFFF) in a
+    # A control character (below 0x20 or 0x7f DEL) OR a lone surrogate code point (0xD800 to 0xDFFF) in a
     # declared path is load-bearing to reject, not cosmetic. Both crash the same PreToolUse path.
     # Control character: a NUL in a record path reaches os.path.realpath inside orch_resume_barrier
     # (aiqt_hooks.py:33588), which raises ValueError. Surrogate: a lone surrogate CANNOT be UTF-8 encoded

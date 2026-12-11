@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for tools/migrate-todo-aei.py (item 28.2 stage 2, PR1-e).
+"""Tests for tools/migrate-todo-aei.py (stage 2 of the orchestration adoption, PR1-e).
 
 The migration converts the 4-column backlog table to the 8-column AEI table that
 tools/orch-enumerate-backlog.py parses. These tests run both scripts as python3 -I subprocesses on
@@ -275,8 +275,8 @@ class MigrateHarness(unittest.TestCase):
             if not script.exists():
                 self.fail("script not found: {}".format(script))
         self._tmp = Path(tempfile.mkdtemp(prefix="orch-migrate-"))
-        self.src = self._tmp / "TODO.md"
-        self.dst = self._tmp / "TODO.aei.md"
+        self.src = self._tmp / "backlog.md"
+        self.dst = self._tmp / "backlog.aei.md"
 
     def tearDown(self):
         shutil.rmtree(self._tmp, ignore_errors=True)
@@ -412,13 +412,13 @@ class WriteSafety(MigrateHarness):
         data = self.write_src(old_fixture())
         sub = self._tmp / "sub"
         sub.mkdir()
-        alias = str(sub) + "/../TODO.md"
+        alias = str(sub) + "/../backlog.md"
         self.assert_refused(self.py(MIGRATE, self.src, alias), "input path")
         self.assertEqual(self.src.read_bytes(), data)
 
     def test_refuses_a_relative_spelling_of_its_input(self):
         data = self.write_src(old_fixture())
-        self.assert_refused(self.py(MIGRATE, self.src, "TODO.md", cwd=self._tmp), "input path")
+        self.assert_refused(self.py(MIGRATE, self.src, "backlog.md", cwd=self._tmp), "input path")
         self.assertEqual(self.src.read_bytes(), data)
 
     def test_refuses_a_symlink_to_its_input(self):
@@ -555,7 +555,7 @@ class HiddenTablePrefix(MigrateHarness):
     line 5 and the rows start at line 7.
     """
 
-    # Each line keeps old row 12 (or a "|") off column 0: the prefixed rows, a GFM row with no
+    # Each line keeps the old row of id 12 (or a "|") off column 0: the prefixed rows, a GFM row with no
     # leading pipe, and prose with a mid-line pipe.
     MISPLACED = ([(name, prefix + OLD_ROWS[1]) for name, prefix in HIDDEN_PREFIXES]
                  + [("GFM row with no leading pipe", OLD_ROWS[1][1:].lstrip()),
@@ -608,7 +608,7 @@ class HiddenTablePrefix(MigrateHarness):
 
     def test_gfm_row_without_a_leading_pipe_mid_table_is_refused(self):
         # GFM accepts a row with no leading pipe, so a renderer shows it as a row of the table;
-        # before the fix the migration copied it through as prose and both dumps dropped item 12.
+        # before the fix the migration copied it through as prose and both dumps dropped the row of id 12.
         self.write_src(old_fixture(rows=[OLD_ROWS[0], OLD_ROWS[1][1:].lstrip()] + OLD_ROWS[2:]))
         self.assert_refused(self.py(MIGRATE, self.src, self.dst), "line 8: " + MIGRATE_BAR_ERROR)
         self.assertFalse(os.path.lexists(self.dst))
@@ -851,18 +851,18 @@ class InputFileType(MigrateHarness):
                 self.assertFalse(os.path.lexists(self.dst), "a refused migration writes nothing")
 
     def test_fifo_with_no_writer_is_refused_promptly(self):
-        fifo = self._tmp / "TODO.fifo"
+        fifo = self._tmp / "backlog.fifo"
         os.mkfifo(fifo)
         self.assert_type_refused(fifo, "FIFO")
 
     def test_symlink_to_a_fifo_is_refused_promptly(self):
-        fifo = self._tmp / "TODO.fifo"
+        fifo = self._tmp / "backlog.fifo"
         os.mkfifo(fifo)
         os.symlink(fifo, self.src)
         self.assert_type_refused(self.src, "FIFO")
 
     def test_directory_is_refused(self):
-        directory = self._tmp / "TODO.d"
+        directory = self._tmp / "backlog.d"
         directory.mkdir()
         self.assert_type_refused(directory, "directory")
 
@@ -985,11 +985,11 @@ class ErrorPosition(MigrateHarness):
                 self.assert_input_position(path, BEFORE_INPUT)
 
     def test_fifo_symlink_to_a_fifo_directory_and_device(self):
-        fifo = self._tmp / "TODO.fifo"
+        fifo = self._tmp / "backlog.fifo"
         os.mkfifo(fifo)
         link = self._tmp / "link.md"
         os.symlink(fifo, link)
-        directory = self._tmp / "TODO.d"
+        directory = self._tmp / "backlog.d"
         directory.mkdir()
         if not os.path.exists(os.devnull):
             self.fail("{} is absent, so the device case cannot run".format(os.devnull))
@@ -1747,7 +1747,7 @@ class RuntimeGuard(MigrateHarness):
         self.assertTrue(self.dst.exists(), "the output written in full is left in place")
 
     def test_a_deleted_working_directory_with_a_relative_path(self):
-        for args in (("TODO.md", "TODO.aei.md"), ("--dump-old-cells", "TODO.md")):
+        for args in (("backlog.md", "backlog.aei.md"), ("--dump-old-cells", "backlog.md")):
             with self.subTest(args=list(args)):
                 r = self.run_in_a_gone_directory(MIGRATE, *args)
                 self.assertEqual(r.stdout, "")

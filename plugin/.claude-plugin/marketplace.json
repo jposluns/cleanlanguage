@@ -6,7 +6,7 @@
     {
       "name": "aiqt-guardrails-hooks",
       "source": "./aiqt-guardrails-hooks",
-      "description": "AIQT Guardrails action-time hooks (commit-identity, gate-weakening, branch/protected-line guards, and more). Vendored, except that the git-discard registration is removed locally from hooks.json by maintainer decision Entry 442; see .aiqt/pin.toml."
+      "description": "AIQT Guardrails action-time hooks (commit-identity, gate-weakening, branch/protected-line guards, and more). Vendored, except that the git-discard registration is removed locally from hooks.json by a maintainer decision; see the 2026-12-10 note in .aiqt/pin.toml."
     }
   ]
 }

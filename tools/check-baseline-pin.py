@@ -31,7 +31,7 @@ What it verifies
    ``.baseline/site-card.toml``, is malformed: the card's data file and
    illustration are the site's own, not the version's.
    A malformed pin is a failure, never a pass: exit 3, or exit 1 when a
-   folder that item 4 checks is refused first.
+   folder that check 4 reads is refused first.
 2. Each pinned file appears in the version's ``SHA256SUMS`` (kept as
    ``.baseline/SHA256SUMS``) under its name within the package, with the same
    digest, so the pin cannot name a file or a digest the published version
@@ -152,7 +152,7 @@ Exit codes:
      regular file or not UTF-8; a folder could not be listed; the pin, a
      SHA256SUMS line, or site-src/site.json or its base path is malformed;
      the copy folder under the output root is missing; the README
-     lacks its version heading or a step 7 NOTICE entry in the form item 7
+     lacks its version heading or a step 7 NOTICE entry in the form check 7
      gives, or holds a carriage return; Python is older than 3.11; or any
      other error stops the run, such as a RecursionError from a deeply nested
      pin or site-src/site.json
@@ -199,7 +199,7 @@ SECTION_END = re.compile(r"^ {0,3}#{1,2}(?:[ \t]|$)")
 COMMENT = "<!--"
 FENCE = re.compile(r"^ {0,3}(?:`{3}|~{3})")
 PREFIX = "assets/baseline/"
-# The pinned build tools, which item 4 keeps out of site/ by name: each key in the pin, from the repository root, and
+# The pinned build tools, which check 4 keeps out of site/ by name: each key in the pin, from the repository root, and
 # its name in SHA256SUMS. tools/copy-baseline.py copies and pins exactly these. The card builder reads its fonts from
 # card-fonts/ beside itself.
 TOOLS = {
@@ -211,7 +211,7 @@ TOOLS = {
     ".baseline/card-fonts/inter-LICENSE.txt": "tools/card-fonts/inter-LICENSE.txt",
 }
 # The logos the site's pages load, by their names under logos/ in the version and under assets/baseline/logos/ in the
-# copy (item 8): the 6 full-colour family logos and vendorreplies.png of the footer, and the site's own favicon and
+# copy (check 8): the 6 full-colour family logos and vendorreplies.png of the footer, and the site's own favicon and
 # touch icon of the head; the card builder's favicon key also reads the favicon. tools/copy-baseline.py copies exactly
 # these from logos/, and tools/test-build-site.py fails unless they are exactly the logos the built pages load.
 LOGOS = (
@@ -226,9 +226,9 @@ LOGOS = (
     "vendorreplies.png",
 )
 LOGO_PREFIX = PREFIX + "logos/"
-# The suffix of a file that the copy never holds, in any letter case and any folder (item 8).
+# The suffix of a file that the copy never holds, in any letter case and any folder (check 8).
 ICO = ".ico"
-# The card builder's font folder, which must hold no unpinned file (item 4).
+# The card builder's font folder, which must hold no unpinned file (check 4).
 CARD_FONTS = Path(".baseline/card-fonts")
 # Folders the gate reads from or lists, each checked before anything is read through it: a linked folder would let the
 # files reached through it pass as if they were in place. site-src/, which holds the site.json that it reads, is not
@@ -377,7 +377,7 @@ def notice_entry(readme: str) -> str | None:
 
 
 def document_problems(root: Path, version: str, published: dict[str, str]) -> list[str]:
-    """Items 6 and 7: the copied documents match SHA256SUMS, the README names the pin's version, and NOTICE.md's
+    """Checks 6 and 7: the copied documents match SHA256SUMS, the README names the pin's version, and NOTICE.md's
     Site template section is the README's step 7 entry for that version."""
     problems: list[str] = []
     texts: dict[str, str] = {}
@@ -494,7 +494,7 @@ def check(root: Path) -> list[str]:
         if PREFIX + name not in files:
             problems.append(f"{shown}/{PREFIX}{name} is not in the pin.")
     # An .ico file under the copy folder, pinned or copied, in any folder and any letter case: the site builds its own
-    # favicon.ico and serves it at its root, outside the copy (item 8). Each name is reported once.
+    # favicon.ico and serves it at its root, outside the copy (check 8). Each name is reported once.
     icons = {path[len(PREFIX):] for path in files if path.startswith(PREFIX)} | set(copied_files)
     for name in sorted(icons):
         if name.casefold().endswith(ICO):

@@ -31,7 +31,7 @@ Site template: the shared site template (baseline 1.17.0, https://posluns.ca/bas
 
 ## Skill icon
 
-The skill and plugin icon `cleanlanguage/assets/CL_icon.svg` is a byte copy of the template logo `site/assets/baseline/logos/cleanlanguage.svg`, and `cleanlanguage/assets/CL_icon.png` is a rendering of it. The template's own NOTICE.md, `site/assets/baseline/NOTICE.md`, travels with the copied site files, as the Site template section says, but not with the icon copy in the skill zip and the plugin. That icon copy is carried with this quoted notice instead. The template's NOTICE.md gives the copyright line and the logo grant as follows, where `logos/` is a path in the baseline package, copied in part to `site/assets/baseline/logos/` in this repository (7 of the 8 logos, all but NodeKeeper's, with the site's own favicon `site/assets/baseline/logos/cleanlanguage-favicon.svg` and touch icon `site/assets/baseline/logos/cleanlanguage-touch.png`, which item 3 of the template's NOTICE.md does not name, so they fall under the template's Apache License 2.0 alone, not under the logo grant quoted below):
+The skill and plugin icon `cleanlanguage/assets/CL_icon.svg` is a byte copy of the template logo `site/assets/baseline/logos/cleanlanguage.svg`, and `cleanlanguage/assets/CL_icon.png` is a rendering of it. The template's own NOTICE.md, `site/assets/baseline/NOTICE.md`, travels with the copied site files, as the Site template section says, but not with the icon copy in the skill zip and the plugin. That icon copy is carried with this quoted notice instead. The template's NOTICE.md gives the copyright line and the logo grant as follows, where `logos/` is a path in the baseline package, copied in part to `site/assets/baseline/logos/` in this repository (7 of the 8 logos, all but NodeKeeper's, with the site's own favicon `site/assets/baseline/logos/cleanlanguage-favicon.svg` and touch icon `site/assets/baseline/logos/cleanlanguage-touch.png`, which the logo grant of the template's NOTICE.md does not name, so they fall under the template's Apache License 2.0 alone, not under the logo grant quoted below):
 
 > Copyright 2026 Jeff Posluns
 
@@ -87,7 +87,7 @@ The licence of webencodings 0.5.1, as plain text indented by 4 spaces:
 
 The Claude Code governance in this repository is the AIQT Guardrails rule corpus and hooks, vendored under `.aiqt/`, `.claude/rules/aiqt/`, `.claude/rules/security/`, and `plugin/aiqt-guardrails-hooks/`, adopted from AIQT Guardrails by Jeff Posluns (https://aiqt.ai), licensed under the Apache License 2.0. See `.aiqt/pin.toml` for the adopted version and provenance. This supersedes the 3 governance rules previously vendored from `grc_library`. The pack ships no licence file of its own; the Apache License 2.0 text in [LICENSE](LICENSE) is the copy that covers it.
 
-`plugin/aiqt-guardrails-hooks/hooks/hooks.json` is modified locally: its `git_discard` registration was removed by maintainer decision Entry 442 (2026-12-10T00:20Z). No other vendored file is changed by that decision. See `.aiqt/pin.toml` for the record.
+`plugin/aiqt-guardrails-hooks/hooks/hooks.json` is modified locally: its `git_discard` registration was removed by a maintainer decision. No other vendored file is changed by that decision. See the 2026-12-10 note in the [hooks-update] section of `.aiqt/pin.toml`, which records the local edit, the installed size and sha256 of hooks.json and how to restore the registration.
 
 ## Recommended, not embedded: AIQT
 

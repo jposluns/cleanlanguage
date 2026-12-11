@@ -983,7 +983,7 @@ LABEL_IGNORED = ("\u2061", "\u2063", "\u180e", "\U000e0020", "\u034f", "\ufe0f")
 VALUE = '<p class="value">'
 VALUE_REGION = '<div class="region" id="what-it-fixes">'
 VALUE_END = "outside its aim.</p></div></div>"
-# The value paragraph holds markup or text outside its pin (row 145): it may hold no element but an a
+# The value paragraph holds markup or text outside its pin: it may hold no element but an a
 # with no attribute but href or an em with no attribute, and no character but those of VALUE_SPACES (the ordinary
 # space, U+0009, U+000A, U+000D and U+00A0) and VALUE_CATEGORIES (letters, decimal digits, punctuation, and currency
 # and math symbols, apart from the generator's own lists), with at least 1 letter.
@@ -2014,7 +2014,7 @@ def check_inner_about_rows(failures: list[str]) -> int:
     interrupted by a soft hyphen, a zero-width joiner or a character of LABEL_IGNORED (format characters and
     default-ignorable code points), or split by a hidden element inside a noscript, where only the readings with
     scripting off show it (the generator's scripting_off() and the helper's labels()), the generator by its own rule
-    (row 144; without those readings, the noscript paragraph case here would pass); in an attribute value (one that
+    (without those readings, the noscript paragraph case here would pass); in an attribute value (one that
     holds > included), a comment or lower-case prose, the label passes both. A page is not held to the page source
     grammar, so > in a value can reach this reading."""
     generator = load_module(GENERATOR)
@@ -2499,7 +2499,7 @@ def check_generator_about(failures: list[str]) -> int:
             failures.append(f"generator About: the mutant gave exit {result.returncode}, expected 0 "
                             f"({result.stderr.strip()[:200]})")
         elif not about_problems("index.html", (out / "index.html").read_text(encoding="utf-8"), "/"):
-            failures.append("generator About: the helper passes an About row 1 byte off specification 7.24")
+            failures.append("generator About: the helper passes an About row that is 1 byte off specification 7.24")
     return 1
 
 
@@ -3137,11 +3137,10 @@ def check_release_version_mismatch(failures: list[str]) -> int:
 
 
 # The pattern of the text <!--> or <!--->, the same as RAW_SHORT_COMMENT, which check 9 of tools/check-inline-code.py
-# uses. TODO 255 records that the earlier <!--> case of check_disclosure_states() pins Python 3.14.4's HTMLParser
-# reading of <!--> and fails under Python 3.14.7. That earlier case had the test page of the <!--> case below and
-# expected no failure. TODO 255 records nothing about <!--->. Before parsing, disclosure_d4_section() searches the whole
-# text with this pattern and raises ShortCommentRefused on a match, rather than read <!--> or <!---> with the running
-# interpreter's HTMLParser.
+# uses. The earlier <!--> case of check_disclosure_states() pinned Python 3.14.4's HTMLParser reading of <!--> and
+# failed under Python 3.14.7. That earlier case had the test page of the <!--> case below and expected no failure.
+# Before parsing, disclosure_d4_section() searches the whole text with this pattern and raises ShortCommentRefused on a
+# match, rather than read <!--> or <!---> with the running interpreter's HTMLParser.
 SHORT_COMMENT = re.compile(r"<!---?>")
 
 
@@ -3150,27 +3149,27 @@ class ShortCommentRefused(Exception):
 
 
 def disclosure_d4_section(text: str) -> str | None:
-    """D-4's own text in the source of a Disclosure page, or None if the page has no h2 element whose id attribute is
-    d-4. The section starts at the first such heading, whatever its other attributes, their order or their quoting, and
-    ends at whichever comes first: the next h2 element, the next element whose class attribute lists lbl as a class name
-    (such as an entry or block label; class_names() splits the attribute on ASCII whitespace only), or the end of the
-    page. It is the page source between those points, so an h3 heading inside D-4 does not end it, and an HTML comment
-    or an attribute value inside it counts as D-4's text. It finds tags and comments as Python's HTMLParser tokenizes
-    the page, and reads a tag's attributes as HTMLParser gives them, each name in lower case and each value with its
-    character references decoded; it reads a value left out as empty and, of 2 attributes with the same name, only the
-    first. The generator builds a page only if HTMLParser and HTML tokenize alike its source with its template tokens
-    and rail written in, apart from a noscript element's content, which HTML reads as text when scripting is on
-    (tools/build-site.py, "Page source grammar"). This reading takes the source as written, so on a page the generator
-    builds, it finds the D-4 heading and the end that HTML with scripting off finds, unless a template token such as
-    {{release.sum_block}}, or the rail at <!--rail-->, writes an h2 element or a label into D-4: that element ends the
-    section on the built page but not here. With scripting on, a label or an h2 element inside a noscript in D-4 ends
-    the section here but not in HTML. On markup that the generator refuses, by its page source grammar or its page
-    source tree rules (tools/build-site.py, "Page source grammar" and "Page source tree"), this reading and HTML can
-    differ further. Before parsing, this reading searches the whole text with SHORT_COMMENT, the pattern of the text
-    <!--> or <!--->, and raises ShortCommentRefused on a match, so on a text with a match the result of this reading
-    does not come from the interpreter's HTMLParser; TODO 255 records a case that pins Python 3.14.4's HTMLParser
-    reading of <!--> and fails under Python 3.14.7 (SHORT_COMMENT). This reading parses every other text with the
-    running interpreter's HTMLParser."""
+    """Section 4's own text in the source of a Disclosure page, or None if the page has no h2 element whose id attribute
+    is d-4. The section starts at the first such heading, whatever its other attributes, their order or their quoting,
+    and ends at whichever comes first: the next h2 element, the next element whose class attribute lists lbl as a class
+    name (such as an entry or block label; class_names() splits the attribute on ASCII whitespace only), or the end of
+    the page. It is the page source between those points, so an h3 heading inside Section 4 does not end it, and an HTML
+    comment or an attribute value inside it counts as Section 4's text. It finds tags and comments as Python's
+    HTMLParser tokenizes the page, and reads a tag's attributes as HTMLParser gives them, each name in lower case and
+    each value with its character references decoded; it reads a value left out as empty and, of 2 attributes with the
+    same name, only the first. The generator builds a page only if HTMLParser and HTML tokenize alike its source with
+    its template tokens and rail written in, apart from a noscript element's content, which HTML reads as text when
+    scripting is on (tools/build-site.py, "Page source grammar"). This reading takes the source as written, so on a page
+    the generator builds, it finds the Section 4 heading and the end that HTML with scripting off finds, unless a
+    template token such as {{release.sum_block}}, or the rail at <!--rail-->, writes an h2 element or a label into
+    Section 4: that element ends the section on the built page but not here. With scripting on, a label or an h2 element
+    inside a noscript in Section 4 ends the section here but not in HTML. On markup that the generator refuses, by its
+    page source grammar or its page source tree rules (tools/build-site.py, "Page source grammar" and "Page source
+    tree"), this reading and HTML can differ further. Before parsing, this reading searches the whole text with
+    SHORT_COMMENT, the pattern of the text <!--> or <!--->, and raises ShortCommentRefused on a match, so on a text with
+    a match the result of this reading does not come from the interpreter's HTMLParser; an earlier case pinned Python
+    3.14.4's HTMLParser reading of <!--> and failed under Python 3.14.7 (SHORT_COMMENT). This reading parses every other
+    text with the running interpreter's HTMLParser."""
     short = SHORT_COMMENT.search(text)
     if short is not None:
         raise ShortCommentRefused(f"the text {short.group(0)}, which the generator refuses")
@@ -3197,23 +3196,23 @@ def disclosure_d4_section(text: str) -> str | None:
 
 def check_disclosure_states(failures: list[str]) -> int:
     """Each of the generator's CHECKSUM_PENDING_NOTE and CHECKSUM_PUBLISHED_PHRASE appears in its own state's rendering
-    of sum_tokens() and in D-4's own text in site-src/pages/disclosure.html, as disclosure_d4_section() reads it. Both
-    tests are containment of the text, so each passes wherever the phrase is written in 1 run, whatever the sentence
-    around it says; in D-4, a phrase that the page source does not write character for character in 1 run fails, even
-    where the rendered sentence reads the same: for example, with a line break, a tab or 2 spaces in place of a space,
-    with a tag or a comment inside it, or with a character written as a character reference. The test needs each phrase
-    in D-4 only once, so it binds no sentence that restates a phrase in other words, and no quotation of a phrase while
-    D-4 holds that phrase elsewhere, such as the limitation's quotation of the note while the claim quotes it. The test
-    pages check the section reading: D-4's heading with an extra attribute, D-4 as the last entry before the blocks that
-    follow the entries, and a page with no D-4 heading, among others. d4_failures() has 1 except clause around the call
-    of its reader, for ShortCommentRefused, which d4_failures() turns into a failure line; check_disclosure_states() has
-    no except clause around its calls of d4_failures() with disclosure_d4_section(). A stand-in reader case checks the
-    catch in d4_failures() for 2 exception classes only: the stand-in's ShortCommentRefused must become the failure
-    line, and the stand-in's ValueError must pass out of d4_failures() unchanged. So the case fails when the catch is
-    widened to except Exception or to except (ShortCommentRefused, ValueError), and passes when the catch is widened to
-    except (ShortCommentRefused, LookupError, TypeError, AttributeError, AssertionError). The case catches the
-    stand-in's ValueError itself, inside check_disclosure_states(), so the case does not check that
-    check_disclosure_states() lets such an exception pass."""
+    of sum_tokens() and in Section 4's own text in site-src/pages/disclosure.html, as disclosure_d4_section() reads it.
+    Both tests are containment of the text, so each passes wherever the phrase is written in 1 run, whatever the
+    sentence around it says; in Section 4, a phrase that the page source does not write character for character in 1 run
+    fails, even where the rendered sentence reads the same: for example, with a line break, a tab or 2 spaces in place
+    of a space, with a tag or a comment inside it, or with a character written as a character reference. The test needs
+    each phrase in Section 4 only once, so it binds no sentence that restates a phrase in other words, and no quotation
+    of a phrase while Section 4 holds that phrase elsewhere, such as the limitation's quotation of the note while the
+    claim quotes it. The test pages check the section reading: Section 4's heading with an extra attribute, Section 4 as
+    the last entry before the blocks that follow the entries, and a page with no Section 4 heading, among others.
+    d4_failures() has 1 except clause around the call of its reader, for ShortCommentRefused, which d4_failures() turns
+    into a failure line; check_disclosure_states() has no except clause around its calls of d4_failures() with
+    disclosure_d4_section(). A stand-in reader case checks the catch in d4_failures() for 2 exception classes only: the
+    stand-in's ShortCommentRefused must become the failure line, and the stand-in's ValueError must pass out of
+    d4_failures() unchanged. So the case fails when the catch is widened to except Exception or to except
+    (ShortCommentRefused, ValueError), and passes when the catch is widened to except (ShortCommentRefused, LookupError,
+    TypeError, AttributeError, AssertionError). The case catches the stand-in's ValueError itself, inside
+    check_disclosure_states(), so the case does not check that check_disclosure_states() lets such an exception pass."""
     generator = load_module(GENERATOR)
     phrases = {name: getattr(generator, name) for name in ("CHECKSUM_PENDING_NOTE", "CHECKSUM_PUBLISHED_PHRASE")}
     note, published = phrases.values()
@@ -3224,61 +3223,61 @@ def check_disclosure_states(failures: list[str]) -> int:
         except ShortCommentRefused as error:
             return [f"{where} holds {error}"]
         if section is None:
-            return [f"{where} has no D-4 heading, an h2 element whose id attribute is d-4"]
-        return [f"D-4 of {where} lacks {name}, {phrase!r}" for name, phrase in phrases.items() if phrase not in section]
+            return [f"{where} has no Section 4 heading, an h2 element whose id attribute is d-4"]
+        return [f"Section 4 of {where} lacks {name}, {phrase!r}" for name, phrase in phrases.items() if phrase not in section]
 
-    lacks_note = [f"D-4 of the test page lacks CHECKSUM_PENDING_NOTE, {note!r}"]
+    lacks_note = [f"Section 4 of the test page lacks CHECKSUM_PENDING_NOTE, {note!r}"]
     short = "the test page holds the text {}, which the generator refuses"
-    entry_4 = f'<p class="lbl sec">Entry 4</p>\n<h2 id="d-4">Four</h2>\n<p>{published} 1.</p>\n'
+    entry_4 = f'<p class="lbl sec">Section 4</p>\n<h2 id="d-4">Four</h2>\n<p>{published} 1.</p>\n'
     blocks = ('<p class="lbl blk">Your browser</p>\n<p>{}</p>\n<p class="lbl blk">Security</p>\n<p>Report.</p>\n'
               '<div class="next"><p class="lbl">Next</p><a class="start" href="/">Home</a>\n</div>\n')
     cases = (
-        ("an extra attribute on the D-4 heading", f'<p class="lbl sec">Entry 4</p>\n<h2 class="x" id="d-4">Four</h2>\n'
-         f'<p>{note}; {published} 1.</p>\n<p class="lbl sec">Entry 5</p>\n<h2 id="d-5">Five</h2>\n', []),
-        ("the note only before the D-4 heading on its line",
-         f'<p class="lbl sec">Entry 4</p><p>{note}.</p><h2 id="d-4">Four</h2>\n<p>{published} 1.</p>\n'
-         f'<p class="lbl sec">Entry 5</p>\n', lacks_note),
-        ("D-4 as the last entry, its note on the line of the label that ends it",
+        ("an extra attribute on the Section 4 heading", f'<p class="lbl sec">Section 4</p>\n<h2 class="x" id="d-4">Four</h2>\n'
+         f'<p>{note}; {published} 1.</p>\n<p class="lbl sec">Section 5</p>\n<h2 id="d-5">Five</h2>\n', []),
+        ("the note only before the Section 4 heading on its line",
+         f'<p class="lbl sec">Section 4</p><p>{note}.</p><h2 id="d-4">Four</h2>\n<p>{published} 1.</p>\n'
+         f'<p class="lbl sec">Section 5</p>\n', lacks_note),
+        ("Section 4 as the last entry, its note on the line of the label that ends it",
          entry_4 + f"<p>{note}.</p>" + blocks.format("Local storage."), []),
-        ("a class attribute whose only class name is nolbl, before the note in D-4",
+        ("a class attribute whose only class name is nolbl, before the note in Section 4",
          entry_4 + f'<p class="nolbl">Aside.</p>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', []),
-        ("a class attribute whose only class name joins lbl and x with a no-break space, before the note in D-4",
+        ("a class attribute whose only class name joins lbl and x with a no-break space, before the note in Section 4",
          entry_4 + f'<p class="lbl\u00a0x">Aside.</p>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', []),
         ("the note only after an element with 2 class attributes, the first lbl sec and the second x",
-         entry_4 + f'<p class="lbl sec" class="x">Entry 5</p>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', lacks_note),
-        ("an element with 2 class attributes, the first x and the second lbl, before the note in D-4",
+         entry_4 + f'<p class="lbl sec" class="x">Section 5</p>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', lacks_note),
+        ("an element with 2 class attributes, the first x and the second lbl, before the note in Section 4",
          entry_4 + f'<p class="x" class="lbl">Aside.</p>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', []),
-        ("D-4 at the end of the page", entry_4 + f"<p>{note}.</p>\n", []),
+        ("Section 4 at the end of the page", entry_4 + f"<p>{note}.</p>\n", []),
         ("the note only on the next entry's label line",
-         entry_4 + f'<p class="lbl sec">Entry 5, {note}</p>\n<h2 id="d-5">Five</h2>\n', lacks_note),
-        ("the note only in a block after D-4 as the last entry", entry_4 + blocks.format(note), lacks_note),
+         entry_4 + f'<p class="lbl sec">Section 5, {note}</p>\n<h2 id="d-5">Five</h2>\n', lacks_note),
+        ("the note only in a block after Section 4 as the last entry", entry_4 + blocks.format(note), lacks_note),
         ("the note only after the next h2 heading", entry_4 + f'<h2 id="d-5">Five</h2>\n<p>{note}</p>\n', lacks_note),
-        ("no D-4 heading", f'<p class="lbl sec">Entry 3</p>\n<h2 id="d-3">Three</h2>\n<p id="d-4">{note}; {published}'
-         " 1.</p>\n", ["the test page has no D-4 heading, an h2 element whose id attribute is d-4"]),
-        ("a D-4 heading with 2 id attributes, the first d-4 and the second x",
-         f'<p class="lbl sec">Entry 4</p>\n<h2 id="d-4" id="x">Four</h2>\n<p>{note}; {published} 1.</p>\n'
-         '<p class="lbl sec">Entry 5</p>\n', []),
-        ("no D-4 heading but an h2 element with 2 id attributes, the first x and the second d-4",
-         f'<p class="lbl sec">Entry 3</p>\n<h2 id="x" id="d-4">Three</h2>\n<p>{note}; {published} 1.</p>\n',
-         ["the test page has no D-4 heading, an h2 element whose id attribute is d-4"]),
-        # The <!--> and <!---> cases expect the refusal (SHORT_COMMENT). The <!----> case puts an Entry 5 label after
+        ("no Section 4 heading", f'<p class="lbl sec">Section 3</p>\n<h2 id="d-3">Three</h2>\n<p id="d-4">{note}; {published}'
+         " 1.</p>\n", ["the test page has no Section 4 heading, an h2 element whose id attribute is d-4"]),
+        ("a Section 4 heading with 2 id attributes, the first d-4 and the second x",
+         f'<p class="lbl sec">Section 4</p>\n<h2 id="d-4" id="x">Four</h2>\n<p>{note}; {published} 1.</p>\n'
+         '<p class="lbl sec">Section 5</p>\n', []),
+        ("no Section 4 heading but an h2 element with 2 id attributes, the first x and the second d-4",
+         f'<p class="lbl sec">Section 3</p>\n<h2 id="x" id="d-4">Three</h2>\n<p>{note}; {published} 1.</p>\n',
+         ["the test page has no Section 4 heading, an h2 element whose id attribute is d-4"]),
+        # The <!--> and <!---> cases expect the refusal (SHORT_COMMENT). The <!----> case puts a Section 5 label after
         # the empty comment and the note after the label, and expects no refusal and the lacks-note failure. With a
-        # reading in which <!----> never closes and the rest of the input becomes comment text, the note is in D-4 and
+        # reading in which <!----> never closes and the rest of the input becomes comment text, the note is in Section 4 and
         # the case fails. The case does not show that disclosure_d4_section() parses <!----> as a comment:
         # disclosure_d4_section() records only where start tags stand, so a reading that passes <!----> on as text and
         # goes on after <!----> gives the same result.
-        ("the note after <!--> and an Entry 5 label (the generator refuses <!-->)",
-         entry_4 + f'<!--><p class="lbl sec">Entry 5</p><!---->\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n',
+        ("the note after <!--> and a Section 5 label (the generator refuses <!-->)",
+         entry_4 + f'<!--><p class="lbl sec">Section 5</p><!---->\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n',
          [short.format("<!-->")]),
-        ("the note after <!---> and an Entry 5 label (the generator refuses <!--->)",
-         entry_4 + f'<!---><p class="lbl sec">Entry 5</p><!---->\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n',
+        ("the note after <!---> and a Section 5 label (the generator refuses <!--->)",
+         entry_4 + f'<!---><p class="lbl sec">Section 5</p><!---->\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n',
          [short.format("<!--->")]),
-        ("the note only after an empty comment <!----> and an Entry 5 label",
-         entry_4 + f'<!----><p class="lbl sec">Entry 5</p>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', lacks_note),
-        ("the note only after an Entry 5 label on a div element",
-         entry_4 + f'<div class="lbl sec">Entry 5</div>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', lacks_note),
+        ("the note only after an empty comment <!----> and a Section 5 label",
+         entry_4 + f'<!----><p class="lbl sec">Section 5</p>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', lacks_note),
+        ("the note only after a Section 5 label on a div element",
+         entry_4 + f'<div class="lbl sec">Section 5</div>\n<p>{note}.</p>\n<h2 id="d-5">Five</h2>\n', lacks_note),
         ("the note directly before the next h2 heading on its line", entry_4 + f'{note}<h2 id="d-5">Five</h2>\n', []),
-        ("the D-4 heading first on the page and the note last, with no line break after it",
+        ("the Section 4 heading first on the page and the note last, with no line break after it",
          f'<h2 id="d-4">Four</h2>{published} 1;\n{note}', []),
     )
     for case, text, expected in cases:
@@ -4828,7 +4827,7 @@ GUARD_REFUSALS = (
     ("a baiduspider meta", lambda root: guard_home(root, '<meta name="baiduspider" content="noindex">'),
      "carries a robots meta"),
     ("a slurp meta", lambda root: guard_home(root, '<meta name="slurp" content="noindex">'), "carries a robots meta"),
-    # The crawler names of the second review of the parser check (D-519), and unknown names ending in bot or crawler.
+    # The crawler names of the second review of the parser check, and unknown names ending in bot or crawler.
     *((f"a {name} meta", lambda root, name=name: guard_home(root, f'<meta name="{name}" content="noindex">'),
        f"scripting off: {name}; scripting on: {name}")
       for name in ("oai-searchbot", "claude-searchbot", "google-cloudvertexbot", "googleother", "mediapartners-google",
@@ -4931,7 +4930,7 @@ GUARD_REFUSALS = (
      lambda root: guard_home(root, '<!---><meta name="robots" content="noindex">-->'), "carries a robots meta"),
     ("a comment holding --", lambda root: guard_home(root, '<!-- a -- b -->'), "HTML5 parse errors"),
     ("a CDATA section", lambda root: guard_home(root, '<![CDATA[x]]>'), "HTML5 parse errors"),
-    # The bypasses of the fourth review of the html.parser scan (D-519): a select, a quoted end tag attribute, a
+    # The bypasses of the fourth review of the html.parser scan: a select, a quoted end tag attribute, a
     # doubled = in an attribute, and comment ends that html.parser and an HTML parser read at different places.
     # Each prints the robots meta of both readings, which the html.parser scan did not.
     ("a robots meta after a style inside a select",

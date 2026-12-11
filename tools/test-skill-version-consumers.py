@@ -9,7 +9,7 @@ identically, so a malformed first line fails in all 3, and a clean version
 still passes. It runs offline: the packager is exercised in a throwaway git
 worktree, and the gates are exercised through their own compiled regexes.
 The packager and the dry run read the Released line through
-tools/skill-release-date-client.py (row 89), and each tells input the client
+tools/skill-release-date-client.py, and each tells input the client
 could not read (client exit 14) apart from an extractor that failed inside or
 broke its contract (client exit 16), which is never read as malformed content;
 the dry run read is exercised from the block extracted from its real script.
@@ -44,7 +44,7 @@ DRY_RUN = REPO / "tools" / "release-dry-run.sh"
 RELEASE_DATE_TOOL = REPO / "tools" / "skill-release-date.py"
 CLIENT = REPO / "tools" / "skill-release-date-client.py"
 
-# Row 89: the extractor file name. Each caller reaches the extractor only
+# The extractor file name. Each caller reaches the extractor only
 # through tools/skill-release-date-client.py, whose name does not contain
 # it, so in a caller the lines that name it are only the messages and
 # comments listed with the caller; any other line that names it, a launch
@@ -69,7 +69,7 @@ LAUNCH_PROBES = (
     '"python3" tools/skill-release-date.py --baseline',
 )
 
-# Row 89: the client file name, checked the same way. In a caller, the
+# The client file name, checked the same way. In a caller, the
 # lines that name it are only the comments and the launches listed with
 # the caller, each launch exactly "python3 -I tools/skill-release-date-
 # client.py" and its arguments, so any other line that names it fails:
@@ -100,7 +100,7 @@ CLIENT_LAUNCH_PROBES = (
 # client: its comments and its launches.
 PACKAGER_CLIENT_MENTIONS = (
     '#      tools/skill-release-date-client.py, and fails on a malformed',
-    '# tools/skill-release-date-client.py (row 89). The client gives a content',
+    '# tools/skill-release-date-client.py. The client gives a content',
     'baseline="$(python3 -I tools/skill-release-date-client.py baseline 2>&1)" || probe_rc=$?',
     '  checked="$(python3 -I tools/skill-release-date-client.py check-date "${release_date}" 2>&1)" || check_rc=$?',
     '  git show HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md | python3 -I tools/skill-release-date-client.py extract-stdin 2>&1',
@@ -116,7 +116,7 @@ DRY_RUN_CLIENT_MENTIONS = (
 # The lines of release-package.sh and release-dry-run.sh that name the
 # extractor: failure messages and comments, none of them a launch.
 PACKAGER_MENTIONS = (
-    '#      (item 26) through tools/skill-release-date.py, run in its --json mode by',
+    '#      through tools/skill-release-date.py, run in its --json mode by',
     '# extractor, tools/skill-release-date.py, run in its --json mode by',
     '  fail "tools/skill-release-date.py is unavailable or broken (probe exit ${probe_rc}), so the Released line could not be checked"',
     '        || fail "tools/skill-release-date.py gave an unexpected answer (${checked:-nothing}) checking --release-date ${release_date}"',
@@ -154,7 +154,7 @@ CRASH_HOOK = (
     "_crash_mod.category = _crash\n"
 )
 
-# Row 89: a stand-in client that answers the probe and the date check as the
+# A stand-in client that answers the probe and the date check as the
 # real one does, and then, for the read of the Released line, reads its input
 # and ends with the exit code or the stdout given.
 STAND_IN_CLIENT = (
@@ -171,7 +171,7 @@ STAND_IN_CLIENT = (
     "raise SystemExit({code})\n"
 )
 
-# Row 89: a git that fails its third read of HEAD:cleanlanguage/skills/
+# A git that fails its third read of HEAD:cleanlanguage/skills/
 # cleanlanguage/SKILL.md, which is the Released read of the packager (after
 # the skill check and the version read), and runs the real git otherwise.
 FAILING_BLOB_GIT = (
@@ -185,7 +185,7 @@ FAILING_BLOB_GIT = (
     "exec {git} \"$@\"\n"
 )
 
-# Row 89: a stand-in client that answers the probe and the date check as the
+# A stand-in client that answers the probe and the date check as the
 # real one does, and for the read of the Released line ends at once with the
 # exit code given and a line on stderr, without reading its input.
 EARLY_END_CLIENT = (
@@ -201,7 +201,7 @@ EARLY_END_CLIENT = (
     "raise SystemExit({code})\n"
 )
 
-# Row 110: a stand-in client that answers the probe and the date check as the
+# A stand-in client that answers the probe and the date check as the
 # real one does, and for the read of the Released line prints a valid date
 # and exits 0 at once, without reading its input, so its verdict can rest on
 # none of the blob.
@@ -224,7 +224,7 @@ EARLY_DATE_CLIENT = (
 FAILED_BLOB_READ = ("release-package: could not read cleanlanguage/skills/cleanlanguage/SKILL.md at HEAD for its "
                     "Released line")
 
-# Row 89: a git that, at its third read of HEAD:cleanlanguage/skills/
+# A git that, at its third read of HEAD:cleanlanguage/skills/
 # cleanlanguage/SKILL.md (the Released read of the packager), writes the
 # blob and then writes on until its reader has gone, so that when the client
 # ends without reading, git show ends by SIGPIPE (status 141) whatever the
@@ -246,7 +246,7 @@ LONG_BLOB_GIT = (
     "exec {git} \"$@\"\n"
 )
 
-# Row 117: a hook for the client that starts a background process in the
+# A hook for the client that starts a background process in the
 # process group of the run and appends its id to the file named. Its streams
 # are redirected, so it holds no pipe of the run open and the run can end
 # while it is still alive; it names the file in its arguments, so that the
@@ -263,7 +263,7 @@ LINGERING_CHILD_HOOK = (
     "    _pids.write(f'{{_lingering.pid}}\\n')\n"
 )
 
-# Row 89: a copy of the extractor whose --json mode breaks for the op named
+# A copy of the extractor whose --json mode breaks for the op named
 # first, in the way the MODE names, while every other op still answers, and
 # whose CLI content modes exit 1 (so the probe passes and an unchanged caller
 # reads the content as malformed).
@@ -390,7 +390,7 @@ def gate_verdict(gate, skill_text: str):
     return (True, match.group(1)) if match else (False, None)
 
 
-# Row 117: seconds a run of a script under test may take. A packager that
+# Seconds a run of a script under test may take. A packager that
 # reads the whole blob before the client (for example blob="$(git show ...)")
 # never ends under LONG_BLOB_GIT, whose writer stops only when its reader has
 # gone, so without a bound such a change would hang the run until the job
@@ -399,7 +399,7 @@ def gate_verdict(gate, skill_text: str):
 # fails that run with a reason that names the timeout.
 SCRIPT_TIMEOUT = 60
 
-# Row 117: seconds that the wait which collects the output of a run may take
+# Seconds that the wait which collects the output of a run may take
 # after its process group has been killed on a timeout. That wait reads both
 # pipes to end of file and then waits for the script to end, so it can pass
 # this bound while a process holds a pipe open (one that the kill did not
@@ -408,7 +408,7 @@ SCRIPT_TIMEOUT = 60
 # is then reported as not collected within this bound.
 DRAIN_TIMEOUT = 5
 
-# Row 117: seconds to wait for the script itself after the last kill of its
+# Seconds to wait for the script itself after the last kill of its
 # group. A script that has ended is reaped at once; one that a SIGKILL has not
 # ended within this bound (for example one in an uninterruptible sleep) is left
 # unreaped rather than waited for without a bound.
@@ -839,7 +839,7 @@ class PackagerReleaseDateTest(unittest.TestCase):
         self.assertIn("has no Released: line", stderr)
 
     def test_absent_line_at_baseline_with_release_date_fails(self):
-        # Row 60: a given --release-date needs a line to check, so its
+        # A given --release-date needs a line to check, so its
         # absence fails at or below the undated baseline too, never a build
         # that silently ignores the flag.
         code, stderr = run_packager("Version: 1.0.14  ", "1.0.14", release_date="2026-11-15")
@@ -858,7 +858,7 @@ class PackagerReleaseDateTest(unittest.TestCase):
 
     def test_baseline_rule_is_numeric(self):
         # The extractor decides the comparison, so the packager agrees with
-        # every other caller, leading zeros included. Row 60: with
+        # every other caller, leading zeros included. With
         # --release-date given, an absent line fails at every version.
         for version, builds in (
             ("1.0.9", True), ("1.0.14", True), ("1.00.14", True),
@@ -911,7 +911,7 @@ class PackagerReleaseDateTest(unittest.TestCase):
                 self.assertNotIn("malformed", stderr)
 
     def test_unreadable_input_at_head_is_named_as_unreadable(self):
-        # Client exit 14 is unreadable input, never a crash. Row 112: the
+        # Client exit 14 is unreadable input, never a crash. The
         # blob read succeeds here (status 0), and the client's own line is
         # still relayed before the message of the packager, as it is beside a
         # SIGPIPE.
@@ -936,7 +936,7 @@ class PackagerReleaseDateTest(unittest.TestCase):
         self.assertNotIn("could not read", stderr)
 
     def test_a_broken_extractor_reply_is_unavailable_at_every_call(self):
-        # Row 89: at each call of the packager, an extractor that passes the
+        # At each call of the packager, an extractor that passes the
         # probe but breaks the contract for that call's op reads as the tool
         # being unavailable, never as a verdict on the content.
         sites = (
@@ -991,7 +991,7 @@ class PackagerReleaseDateTest(unittest.TestCase):
         self.assertIn("tools/skill-release-date.py is unavailable or broken (probe exit 0)", stderr)
 
     def test_a_checked_date_with_a_second_line_is_refused(self):
-        # Row 89: the date check must print exactly the --release-date given.
+        # The date check must print exactly the --release-date given.
         stand_in = STAND_IN_CLIENT.replace("    print(args[1])\n", "    print(args[1])\n    print('X=1')\n", 1)
         self.assertNotEqual(stand_in, STAND_IN_CLIENT)
         code, stderr = run_packager("Version: 1.2.3  ", "1.2.3", release_date="2026-11-15",
@@ -1002,7 +1002,7 @@ class PackagerReleaseDateTest(unittest.TestCase):
                       "2026-11-15", stderr)
 
     def test_a_client_exit_125_is_not_a_failed_blob_read(self):
-        # Row 89: 125 is a client exit like any other, not the failed read of
+        # 125 is a client exit like any other, not the failed read of
         # the blob, which the packager reports only from the status of git.
         code, stderr = run_packager("Version: 1.2.3  ", "1.2.3", release_date="2026-11-15",
                                     released_block="Released: 2026-11-15  ",
@@ -1026,7 +1026,7 @@ class PackagerReleaseDateTest(unittest.TestCase):
         return result
 
     def test_a_client_that_ends_before_the_whole_blob_is_reported_as_itself(self):
-        # Row 89: the client ends at once with exit 16, so git show, still
+        # The client ends at once with exit 16, so git show, still
         # writing, ends by SIGPIPE (141). The client's exit and reason are
         # reported, not a failed blob read.
         code, stderr = self.long_blob_run(16)
@@ -1038,7 +1038,7 @@ class PackagerReleaseDateTest(unittest.TestCase):
         ])
 
     def test_a_client_that_ends_before_the_whole_blob_with_exit_14_reports_its_reason(self):
-        # Row 89: unreadable input beside a SIGPIPE keeps the client's
+        # Unreadable input beside a SIGPIPE keeps the client's
         # reason before the packager's unreadable-input message.
         code, stderr = self.long_blob_run(14)
         self.assertEqual(code, 1, stderr)
@@ -1049,7 +1049,7 @@ class PackagerReleaseDateTest(unittest.TestCase):
         ])
 
     def test_a_content_verdict_beside_a_sigpipe_is_a_failed_blob_read(self):
-        # Row 89: a content verdict beside a non-zero blob status may rest on
+        # A content verdict beside a non-zero blob status may rest on
         # part of the blob, so it is never taken: an absent line (13) or a
         # malformed one (11) beside a SIGPIPE is a failed blob read.
         for verdict in (13, 11):
@@ -1061,7 +1061,7 @@ class PackagerReleaseDateTest(unittest.TestCase):
                 self.assertNotIn("unavailable or crashed", stderr)
 
     def test_a_date_beside_a_sigpipe_is_a_failed_blob_read(self):
-        # Row 110: a valid date (exit 0) from a client that ended before it
+        # A valid date (exit 0) from a client that ended before it
         # read the whole blob may rest on part of the blob, so it is never
         # taken, even when it names the --release-date given: the run fails
         # as a failed blob read.
@@ -1083,7 +1083,7 @@ class PackagerReleaseDateTest(unittest.TestCase):
         return result
 
     def test_a_failed_blob_read_beside_a_client_failure_is_named_as_such(self):
-        # Row 111: only a SIGPIPE (141) lets the client's own exit stand for
+        # Only a SIGPIPE (141) lets the client's own exit stand for
         # the read; any other failed blob read is reported as that, beside
         # every client exit that is not a content verdict. The stand-in
         # prints a line of its own, so that a packager that relayed the
@@ -1096,7 +1096,7 @@ class PackagerReleaseDateTest(unittest.TestCase):
                 self.assertEqual(stderr.splitlines(), ["fatal: injected blob read failure", FAILED_BLOB_READ])
 
     def test_a_content_verdict_beside_a_failed_blob_read_is_a_failed_blob_read(self):
-        # Row 111: a content verdict beside a failed blob read that is not a
+        # A content verdict beside a failed blob read that is not a
         # SIGPIPE rests on none or part of the blob, so it is never taken: a
         # valid date (exit 0, the --release-date given) and a malformed line
         # (exit 11) are each reported as the failed blob read, and the
@@ -1108,7 +1108,7 @@ class PackagerReleaseDateTest(unittest.TestCase):
                 self.assertEqual(stderr.splitlines(), ["fatal: injected blob read failure", FAILED_BLOB_READ])
 
     def test_a_failed_blob_read_is_named_as_such(self):
-        # Row 89: a git show that fails at the Released read is reported as
+        # A git show that fails at the Released read is reported as
         # that, whatever the client did with the input it got.
         git = shutil.which("git")
         self.assertIsNotNone(git)
@@ -1126,7 +1126,7 @@ class PackagerReleaseDateTest(unittest.TestCase):
         self.assertNotIn("unavailable or crashed", stderr)
 
     def test_a_value_that_is_not_a_day_is_not_used(self):
-        # Row 89: an exit 0 whose output is not a bare day (which the client
+        # An exit 0 whose output is not a bare day (which the client
         # never gives) fails as an unexpected answer, never as a Released date.
         code, stderr = run_packager("Version: 1.2.3  ", "1.2.3", released_block="Released: 2026-11-15  ",
                                     client=STAND_IN_CLIENT.format(out="2026-11-15\nnoise\n", code=0))
@@ -1135,7 +1135,7 @@ class PackagerReleaseDateTest(unittest.TestCase):
                       "line of cleanlanguage/skills/cleanlanguage/SKILL.md at HEAD", stderr)
 
     def test_a_broken_client_is_unavailable(self):
-        # Row 89: a client that does not compile (exit 1) or is missing (exit
+        # A client that does not compile (exit 1) or is missing (exit
         # 2) fails the probe, never a content verdict.
         for label, body in (("missing", "missing"), ("broken", "def broken(:\n")):
             with self.subTest(label):
@@ -1225,7 +1225,7 @@ def stop_leftovers(marker: str, seconds: float = 10) -> None:
         time.sleep(0.1)
 
 
-# Row 117: a background process for the launcher cases. Once it is set up
+# A background process for the launcher cases. Once it is set up
 # (and, when told to, has left the process group of the run), it writes its
 # id to a temporary file, closes it, and renames it to the file named in its
 # arguments, so that the file appears whole and only once the process is in
@@ -1265,7 +1265,7 @@ def wait_until_ready(ready: Path, seconds: float = 30) -> int:
 
 @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc to tell whether a process is running")
 class BoundedLaunchTest(unittest.TestCase):
-    """Row 117: 9 cases each pin 1 path of ``run_bounded``. The other 2 run
+    """9 cases each pin 1 path of ``run_bounded``. The other 2 run
     nothing and pin, from the syntax tree of this file, that no call of
     ``run_bounded`` outside this class passes a timeout and that no launch
     outside ``run_bounded`` runs anything but git, unzip or locale. Every
@@ -1608,7 +1608,7 @@ class DryRunReleasedReadTest(unittest.TestCase):
         self.assertNotIn("could not read the stamped", err)
 
     def test_a_broken_extractor_reply_is_unavailable(self):
-        # Row 89: an extractor that breaks the contract for the read is the
+        # An extractor that breaks the contract for the read is the
         # tool failing, never a stamp that did not take.
         for mode in MODES:
             with self.subTest(mode):
@@ -1636,7 +1636,7 @@ class DryRunReleasedReadTest(unittest.TestCase):
 
 
 class CallerLaunchTest(unittest.TestCase):
-    """Row 89: the packager and the dry run reach the extractor only through
+    """The packager and the dry run reach the extractor only through
     the client, each launch isolated."""
 
     def test_every_launch_goes_through_the_client(self):
@@ -1664,12 +1664,12 @@ class CallerLaunchTest(unittest.TestCase):
                     self.assertNotEqual(client_mentions(text + probe + "\n"), list(client))
 
 
-# Row 89: the 2 ways errexit can be inherited by a command substitution.
+# The 2 ways errexit can be inherited by a command substitution.
 INHERITED_ERREXIT = (("inherit_errexit", ("-O", "inherit_errexit")), ("posix", ("-o", "posix")))
 
 
 class InheritedErrexitTest(unittest.TestCase):
-    """Row 89: the packager and the dry run keep every result of the client
+    """The packager and the dry run keep every result of the client
     when errexit is inherited by command substitutions, by shopt -s
     inherit_errexit or in POSIX mode: a non-zero client exit never ends a
     substitution before its statuses are read, so no run ends without its
