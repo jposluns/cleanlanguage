@@ -44,7 +44,8 @@ by such a path, so an observed listing of a folder accounts for no read of a fil
 or listing fails the run, and so does a listing of the repository root by any process. So a launch that
 resolves python3 outside the shim fails the run when a file or folder of the copy that it reads, its
 script included, is one that nothing else accounts for. When the hook sees it in a process that it
-observes, short of the forms that the residuals below name, each of these fails the run: a read through
+observes, short of the forms that the residuals below name, a read relative to an inherited folder
+descriptor among them, each of these fails the run: a read through
 a symbolic link of the copy, one whose path leaves the copy through 1 or more .. parts after a link of
 the copy included; a change of the working folder, by os.chdir or as the working folder of a process that
 subprocess starts, through such a link, or through a link outside the copy that resolves into it; a
@@ -69,9 +70,12 @@ both ways with the repository paths that the script names in its code, at the ro
 code is each line with its comment removed, a comment starting at a # that is outside quotes and starts a
 word, and with the text of each quoted string that holds a space or a tab left out, apart from each
 command substitution, $( ) or ` `, in it, so a message does not name a path; a word with a slash names a
-file or a folder, except one directly after a variable expansion or a command substitution, such as
-${root}/a.txt or $(pwd)/a.txt, which names nothing, and a word with no slash names only a file at the
-root, or raises when it names a symbolic link, so the bare name of a folder, as in prose, names nothing.
+file or a folder, except one directly after a braced variable expansion or a command substitution, such
+as ${root}/a.txt or $(pwd)/a.txt, which names nothing; one directly after an unbraced expansion, such as
+$root/a.txt or $1/a.txt, is read as the path root/a.txt or 1/a.txt, the name after the $ taken as a
+folder, which can give a false refusal or a coincidental match; and a word with no slash names only a
+file at the root, or raises when it names a symbolic link, so the bare name of a folder, as in prose,
+names nothing.
 Each named path must be the script itself, a script it launches as python3 -I that an observed run of it
 reads, a path of PINNED_READS, or a path of SHELL_NAMED_UNREAD, the named paths that the regenerate mode
 does not read; each script it launches as python3 -I must be read by an observed run of it or be in
@@ -176,7 +180,12 @@ defence against a tool written to evade them. Residuals, each a path that passes
   see such an open that reaches the file through a hard link or a new name made in the run, that a file
   action of os.posix_spawn or os.posix_spawnp makes, as the residual on those says, or relative to a
   folder descriptor that the launch did not open itself, such as one it inherits, or that it opened on a
-  folder that, by its path and by its resolution, lies outside the copy and does not hold it.
+  folder that, by its path and by its resolution, lies outside the copy and does not hold it. A read
+  through os.open with dir_fd relative to such a descriptor, such as one that an observed launch
+  inherits, raises an open audit event that carries no dir_fd, so the hook records it by its path joined
+  to the working folder and checks it as that path: such a read through a symbolic link of the copy, or
+  one whose .. parts leave the copy, is not refused; the kernel still sees what it reads in the copy,
+  within the limits above.
 - An open that os.posix_spawn or os.posix_spawnp makes for the child through POSIX_SPAWN_OPEN in its
   file_actions raises no open audit event, and the hook reads only the program of such a call, so it does
   not see that open: a read through the descriptor that it gives the child, of a path through a symbolic

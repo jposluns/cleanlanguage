@@ -38,7 +38,8 @@ process fails the run. So a python3 that resolves elsewhere (a PATH
 reset, command -p, hash -p or an absolute path) fails the run when a
 path of the copy that it reads, its script included, is one that nothing
 else accounts for. When the hook sees it in a process that it observes,
-short of the forms that the residuals name, each of these fails the run:
+short of the forms that the residuals name, a read relative to an
+inherited folder descriptor among them, each of these fails the run:
 a read through a symbolic link of the copy, one whose path leaves the
 copy through 1 or more .. parts after a link included; a change of the
 working folder, by os.chdir or as the working folder of a child that
@@ -70,10 +71,14 @@ requires each script it launches as python3 with -I, and -S or a quoted
 path if it likes, to be read by an observed run or be listed as not read
 in that mode. An inline comment, the text of a quoted string that holds
 a space or a tab, apart from a command substitution, $( ) or ` `, in it,
-a path directly after a variable expansion or a command substitution,
-such as ${root}/a.txt or $(pwd)/a.txt, and the bare name of a folder,
-with no slash, name nothing, so a message or a comment does not name a
-path; the bare name of a symbolic link to a folder fails.
+a path directly after a braced variable expansion or a command
+substitution, such as ${root}/a.txt or $(pwd)/a.txt, and the bare name
+of a folder, with no slash, name nothing, so a message or a comment does
+not name a path; the bare name of a symbolic link to a folder fails. A
+path directly after an unbraced expansion, such as $root/a.txt or
+$1/a.txt, is read as the path root/a.txt or 1/a.txt, the name after the
+$ taken as a folder, which can give a false refusal or a coincidental
+match.
 
 Each registry entry must declare as sources what its own command reads:
 each observed input of its run, the file it runs and the pinned reads of
@@ -243,7 +248,13 @@ Residuals, each a path that passes:
   says, or relative to a folder descriptor that the launch did not open
   itself, such as one it inherits, or that it opened on a folder that,
   by its path and by its resolution, lies outside the copy and does not
-  hold it.
+  hold it. A read through os.open with dir_fd relative to such a
+  descriptor, such as one that an observed launch inherits, raises an
+  open audit event that carries no dir_fd, so the hook records it by its
+  path joined to the working folder and checks it as that path: such a
+  read through a symbolic link of the copy, or one whose .. parts leave
+  the copy, is not refused; the kernel still sees what it reads in the
+  copy, within the limits above.
 - An open that os.posix_spawn or os.posix_spawnp makes for the child
   through POSIX_SPAWN_OPEN in its file_actions raises no open audit
   event, and the hook reads only the program of such a call, so it does
