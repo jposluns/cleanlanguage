@@ -1950,8 +1950,9 @@ CASE_NEEDLE="required check(s) Plugin manifests, Skill discovery, Agent Plugins 
 # (sha512- and the 88-character base64 text of a 64-byte digest), so there a
 # version pinned without the integrity of its wrapper tarball or of its
 # linux-x64 platform tarball is env-missing-KEY, a placeholder or another hash
-# form is env-value-KEY, and elsewhere an integrity key is env-key-KEY. These
-# values choose what the install step fetches, and a wrong one makes that step
+# form is env-value-KEY, and elsewhere an integrity key is env-key-KEY. Only
+# CLAUDE_CODE_VERSION chooses what the install step fetches; the 2 integrity
+# values choose what it accepts. A wrong value makes that step
 # fail, but none can make a step pass without running its commands, so the
 # check admits no BASH_ENV, ENV, SHELLOPTS or BASHOPTS, any of which could turn
 # every step into a no-op. The job with the declared display name

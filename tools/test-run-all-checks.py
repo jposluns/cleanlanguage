@@ -38,7 +38,8 @@ offline install line with its 2 tarball path arguments, the installed folders, t
 @anthropic-ai folder holds the 2 checked packages alone, the check that the wrapper holds no
 node_modules folder, the check that install.cjs is a regular file, the install.cjs call, the cmp of
 bin/claude.exe with the checked platform binary, the check that the claude of the npm global bin
-folder resolves into the wrapper, the version read through it and the version comparison.
+folder resolves into the wrapper, the version read through it, the version comparison and the check
+that the first claude on PATH resolves to that same file, so that the later steps run it.
 INSTALL_RUN must hold the lines of each guard together, exactly once and in that order, and no line
 that no guard holds. The install step cases hold this: INSTALL_RUN must meet it, and each run text
 of install_variants must fail it: INSTALL_RUN without each guard, without each line of a guard of
@@ -134,7 +135,8 @@ STAGED_RUN = "\n".join((
 # --ignore-scripts, checks that the @anthropic-ai folder of npm root -g holds those 2 packages alone
 # and the wrapper no node_modules folder, runs node on install.cjs of the installed wrapper, checks
 # that bin/claude.exe is byte-equal to the checked platform binary, and reads the version through the
-# claude of the npm global bin folder after checking that it resolves into the wrapper. A workflow
+# claude of the npm global bin folder after checking that it resolves into the wrapper, then checks
+# that the first claude on PATH resolves to that same file, so that the later steps run it. A workflow
 # step that differs from this text is a run text that the script does not run, and fails; that this
 # text itself holds each check is what INSTALL_GUARDS holds.
 INSTALL_RUN = "\n".join((
@@ -208,6 +210,12 @@ INSTALL_RUN = "\n".join((
     "    exit 1",
     "    ;;",
     "esac",
+    'on_path="$(command -v claude)"',
+    'if [ "$(readlink -f "${on_path}")" != "${resolved}" ]; then',
+    '  echo "claude on PATH is ${on_path}, which does not resolve to the checked ${resolved}, so the later steps '
+    'would run another claude" >&2',
+    "  exit 1",
+    "fi",
 ))
 # The checks of the install step, each a label and the lines that make it up, written out here a
 # second time and not taken from INSTALL_RUN, so that a line dropped from INSTALL_RUN and the
@@ -311,6 +319,14 @@ INSTALL_GUARDS = (
         "    exit 1",
         "    ;;",
         "esac",
+    )),
+    ("the check that the first claude on PATH resolves to the checked claude", (
+        'on_path="$(command -v claude)"',
+        'if [ "$(readlink -f "${on_path}")" != "${resolved}" ]; then',
+        '  echo "claude on PATH is ${on_path}, which does not resolve to the checked ${resolved}, so the later steps '
+        'would run another claude" >&2',
+        "  exit 1",
+        "fi",
     )),
 )
 
