@@ -32,8 +32,9 @@ names for it, and each process that Python starts, including through _posixsubpr
 program that subprocess or os.posix_spawnp names without a slash as the PATH lookup finds it, so a child
 started as the bare python3 that finds the shim is observed. Second, within the limits that the
 residuals below state (the kernel sees no read of a file opened for writing too and read only through a
-memory map, no read made after the command exits, and no read of a file read only through a memory
-map and closed only after the watch stops), KernelReads watches each folder and each regular
+memory map, no read made after the command exits, and no read of a file opened read-only and read only
+through a memory map while a descriptor or a map of it outlasts the watch), KernelReads watches each
+folder and each regular
 file of the copy through the Linux inotify interface, from just before the command starts until it
 exits, and sees each of those files that a process reads, or opens without writing and closes, and each
 of those folders that a process lists, whatever process it is and whether or not the hook saw it; a
@@ -205,9 +206,12 @@ defence against a tool written to evade them. Residuals, each a path that passes
   recorded nor refused; the kernel still sees what such a descriptor reads in the copy, within the limits
   above.
 - The kernel sees no read made after the command exits, by a process that the command left running. It
-  sees a file opened read-only and read only through a memory map only when the file is closed, so a
-  process that the command leaves running, that maps a file of the copy read-only while the command
-  runs and closes it only after the watch stops, reads it through the map unseen.
+  reports a file opened read-only and read only through a memory map only when the last descriptor and
+  the last map of that open file are both released, not at the close call: the open raises only IN_OPEN,
+  which the watch does not ask for, and a read through the map raises no event. So a process that the
+  command leaves running, that maps a file of the copy read-only while the command runs and holds that
+  map, or a descriptor of the file, until the watch stops, reads the file through the map unseen, while
+  the command runs and after it exits, even when it closes its descriptor while the command runs.
 - The kernel does not say which process made a read, so a read by the shell, by a program it runs or by
   a python3 that resolves outside the shim, of a file that an observed launch of the same run reads
   too, of the file that the command runs or of a path that PINNED_READS covers, is accounted for and
@@ -2089,6 +2093,48 @@ class RegenerateTest(unittest.TestCase):
                 KernelReads(root, {""}, {"absent.txt"})
             with mock.patch("ctypes.CDLL", return_value=object()), self.assertRaises(OSError):
                 observed_run("python3 tools/a.py", root, {})
+
+    def test_control_a_read_only_map_held_past_the_watch_is_unseen(self):
+        # Negative control for a residual that the module docstring names: a process that maps a file read-only,
+        # closes its descriptor and reads through the map while the watch runs is seen when it releases the map
+        # before the watch stops, and is not seen when it holds the map past the stop, after which it reads the
+        # file through the map again. The case fails when KernelReads starts to see that read, so that the
+        # residual is corrected with it, and when the docstring no longer states the residual.
+        stated = " ".join(__doc__.split())
+        for residual in ("It reports a file opened read-only and read only through a memory map only when the last "
+                         "descriptor and the last map of that open file are both released, not at the close call",
+                         "reads the file through the map unseen"):
+            self.assertTrue(residual in stated, f"the module docstring no longer states {residual!r}")
+        reader = ("import mmap, os, sys\n"
+                  "f = os.open('a.txt', os.O_RDONLY)\n"
+                  "m = mmap.mmap(f, 0, prot=mmap.PROT_READ, trackfd=False)\n"
+                  "os.close(f)\n"
+                  "first = m[:]\n"
+                  "if sys.argv[1] == 'release':\n"
+                  "    m.close()\n"
+                  "print('mapped', flush=True)\n"
+                  "sys.stdin.readline()\n"
+                  "sys.stdout.write(m[:].decode() if sys.argv[1] == 'hold' else first.decode())\n")
+        for mode, seen in (("release", {"a.txt"}), ("hold", set())):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as name:
+                root = Path(name).resolve()
+                (root / "a.txt").write_text("content\n", encoding="utf-8")
+                kernel = KernelReads(root, {""}, {"a.txt"})
+                child = subprocess.Popen([sys.executable, "-I", "-c", reader, mode], cwd=root, stdin=subprocess.PIPE,
+                                         stdout=subprocess.PIPE, text=True)
+                try:
+                    try:
+                        ready = child.stdout.readline()
+                    finally:
+                        files, folders, overflow = kernel.stop()
+                    later = child.communicate("\n", timeout=60)[0]
+                finally:
+                    if child.poll() is None:
+                        child.kill()
+                        child.communicate()
+                self.assertEqual(ready, "mapped\n")
+                self.assertEqual((files, folders, overflow), (seen, set(), False))
+                self.assertEqual((child.returncode, later), (0, "content\n"))
 
     def test_control_an_import_of_a_test_capi_module_fails(self):
         # Negative control: an import of _testcapi or of _testinternalcapi, whose run_in_subinterp and

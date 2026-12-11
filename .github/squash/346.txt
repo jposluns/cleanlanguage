@@ -1,22 +1,33 @@
 Name the read-only memory-map read that outlives the kernel watch (#346)
 
-The module docstring of tools/test-gensrc-regenerate.py stated 2 limits
-of the kernel watch: it sees no read of a file opened for writing too
-and read only through a memory map, and no read made after the command
-exits. Neither sentence names a third form: a process that the command
-leaves running opens a file of the copy read-only while the command
-runs, maps it, and closes it only after the watch stops. The open
-raises only IN_OPEN, which the watch mask does not include, a read
-through the map raises no inotify event at all, and the one event this
-pattern yields under the mask, IN_CLOSE_NOWRITE at close, comes only
-after the watch has stopped, so the gate sees nothing while the
-process reads the whole file through the map.
+In the module docstring of tools/test-gensrc-regenerate.py, the
+parenthetical summary of the limits of the kernel watch named 2 forms:
+a file opened for writing too and read only through a memory map, and a
+read made after the command exits. The residual on a process that the
+command leaves running named only the second. Neither named a third
+form: a process that the command leaves running opens a file of the
+copy read-only while the command runs, maps it, and holds the map past
+the end of the watch.
 
-Reproduced against KernelReads itself: a plain read during the watch
-and a read-only map closed during the watch are both seen; the same
-map closed only after the watch stops is not, and the detached process
-then reads the full content unseen.
+The open raises only IN_OPEN, which the watch mask does not include,
+and a read through the map raises no inotify event. The 1 event that
+this pattern yields under the mask, IN_CLOSE_NOWRITE, comes only when
+the last descriptor and the last map of that open file are both
+released, not at the close call. So a process that closes its
+descriptor while the command runs, but holds the map until the watch
+stops, reads the file through the map unseen by the kernel watch, while
+the command runs and after it exits.
 
-The parenthetical summary of the limits and the left-running-process
-residual bullet now name that form. No code changes; the gate already
-behaved exactly as the extended residual states.
+The summary and the residual bullet now name that form and state when
+the event comes.
+
+A new negative control,
+test_control_a_read_only_map_held_past_the_watch_is_unseen, starts a
+separate process that opens a file read-only, maps it, closes its
+descriptor and reads through the map while KernelReads watches. When
+the process releases the map before the watch stops, KernelReads sees
+the file; when it holds the map past the stop, KernelReads does not,
+and the process then reads the full content through the map. The case
+also requires that the module docstring states the residual, so it
+fails when KernelReads starts to see that read or when the residual
+text is dropped. The gate code does not change.
