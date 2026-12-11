@@ -32,7 +32,8 @@ names for it, and each process that Python starts, including through _posixsubpr
 program that subprocess or os.posix_spawnp names without a slash as the PATH lookup finds it, so a child
 started as the bare python3 that finds the shim is observed. Second, within the limits that the
 residuals below state (the kernel sees no read of a file opened for writing too and read only through a
-memory map, and no read made after the command exits), KernelReads watches each folder and each regular
+memory map, no read made after the command exits, and no read of a file read only through a memory
+map and closed only after the watch stops), KernelReads watches each folder and each regular
 file of the copy through the Linux inotify interface, from just before the command starts until it
 exits, and sees each of those files that a process reads, or opens without writing and closes, and each
 of those folders that a process lists, whatever process it is and whether or not the hook saw it; a
@@ -203,7 +204,10 @@ defence against a tool written to evade them. Residuals, each a path that passes
   writing too and read through a memory map, and a folder of the copy opened that way, are neither
   recorded nor refused; the kernel still sees what such a descriptor reads in the copy, within the limits
   above.
-- The kernel sees no read made after the command exits, by a process that the command left running.
+- The kernel sees no read made after the command exits, by a process that the command left running. It
+  sees a file opened read-only and read only through a memory map only when the file is closed, so a
+  process that the command leaves running, that maps a file of the copy read-only while the command
+  runs and closes it only after the watch stops, reads it through the map unseen.
 - The kernel does not say which process made a read, so a read by the shell, by a program it runs or by
   a python3 that resolves outside the shim, of a file that an observed launch of the same run reads
   too, of the file that the command runs or of a path that PINNED_READS covers, is accounted for and
