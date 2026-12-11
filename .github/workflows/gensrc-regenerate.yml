@@ -13,16 +13,18 @@ name: Generated-source regenerate commands
 # folder that the test observes a regenerate run reading or listing, the files
 # that it pins by hand for the shell script that the observer cannot see into,
 # the test, the file that the test loads its workflow loader from, the release
-# check and the file it reads, the .gitignore and site-src/release.json that
-# the test reads, and this workflow, so a change to any of them alone runs the
-# test. The test's WorkflowPathsTest requires the paths of both triggers to
-# cover all of these, with no negated filter, and requires each filter to cover
-# at least 1 of them, with no filter repeated or covered by another. Its
-# GateTest requires this workflow to hold exactly these triggers, with no
-# branch, type or other filter besides the paths and the push branch main,
-# exactly this job and these steps, with no condition and no
-# continue-on-error, and every uses value pinned to a full 40-character commit
-# SHA. See the test for its scope and residuals; as a path-filtered check,
+# check and the file it reads, the .gitignore, site-src/release.json and the
+# skill's SKILL.md that the test reads, and this workflow, so a change to any
+# of them alone runs the test. The test's WorkflowPathsTest requires the paths
+# of both triggers to cover all of these, with no negated filter, and requires
+# each filter to cover at least 1 of them, with no filter repeated or covered
+# by another. Its GateTest requires this workflow to hold exactly these
+# triggers, with no branch, type or other filter besides the paths and the
+# push branch main, exactly this job and these steps, with no condition and no
+# continue-on-error, a checkout that keeps no credentials, and every uses value
+# pinned to a full 40-character commit SHA. See the test for its scope and
+# residuals, among them what GitHub does, which the test does not check; as a
+# path-filtered check,
 # this workflow reports nothing on a pull request outside its paths, nor, as
 # GitHub's documentation states, on one whose first 300 changed files hold no
 # covered path.
@@ -98,6 +100,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The test needs no credentials after checkout, so none are kept.
+          persist-credentials: false
 
       - name: Check that python3 is the release that .python-version names
         shell: bash
