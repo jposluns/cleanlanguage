@@ -24,10 +24,9 @@ name: Generated-source regenerate commands
 # continue-on-error, a checkout that keeps no credentials, and every uses value
 # pinned to a full 40-character commit SHA. See the test for its scope and
 # residuals, among them what GitHub does, which the test does not check; as a
-# path-filtered check,
-# this workflow reports nothing on a pull request outside its paths, nor, as
-# GitHub's documentation states, on one whose first 300 changed files hold no
-# covered path.
+# path-filtered check, this workflow reports nothing on a pull request outside
+# its paths, nor, as GitHub's documentation states, on one whose first 300
+# changed files hold no covered path.
 
 on:
   pull_request:
