@@ -1,0 +1,12 @@
+Move the pinned Claude Code CLI to 2.1.340 (#340)
+
+By maintainer decision Entry 457 (2026-12-11), the Claude Code CLI that
+pull requests are validated with follows the host CLI, now 2.1.340, and
+the 2 move together. CLAUDE_CODE_VERSION in
+.github/workflows/plugin-validate.yml moves from 2.1.318 to 2.1.340.
+That line is the only pin; the older versions in test fixtures and
+comments are examples, not pins.
+
+Version 2.1.340 is on the npm registry, and no GitHub security advisory
+lists it. With 2.1.340, the 3 strict validations of plugin_manifests in
+tools/run_all_checks.sh pass.
