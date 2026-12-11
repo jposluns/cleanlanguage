@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Tests the Released-line checks (item 26, G1 and G2) in
+# Tests the Released-line checks (G1 and G2) in
 # tools/check-portable-text-sync.sh, its 29000-character label on the
 # generated full file (case 10), and its last check, of the release notes of
 # the skill's version (case 11).
@@ -9,7 +9,7 @@
 # after its Version line when its version sorts above the undated baseline
 # (tools/skill-release-date.py --baseline), and may omit it at or below it.
 # G2: every portable rendering carries the same Released value as the skill, or
-# none when the skill has none. Row 89: the gate reads the extractor only
+# none when the skill has none. The gate reads the extractor only
 # through tools/skill-release-date-client.py, so an extractor that passes the
 # probe but breaks its --json contract is reported as unavailable, never as a
 # malformed line or a rejected version.
@@ -265,7 +265,7 @@ expect_fail_line() { # label line: the gate fails and prints line as its whole l
 
 # break_extractor OP MODE: make the copy of the extractor answer the --json op
 # OP in the way MODE names, while every other op still answers and the probe
-# passes, and make its CLI content modes exit 1 (row 89).
+# passes, and make its CLI content modes exit 1.
 break_extractor() {
   python3 -I - "${work}/tools/skill-release-date.py" "$1" "$2" <<"PYBREAK"
 import sys
@@ -357,7 +357,7 @@ open(path, "w", encoding="utf-8").write(text.replace(anchor, anchor + hook))
 PYCRASH
 expect_fail "an extractor internal error is reported as a crash" "tools/skill-release-date.py is unavailable or crashed (exit 16)"
 
-# 2d. Row 89: an extractor that passes the probe but breaks its --json
+# 2d. An extractor that passes the probe but breaks its --json
 #     contract for one op is reported as unavailable at that call, never as a
 #     malformed line or a rejected version.
 for mode in exit1 notjson otherop badvalue refused; do
@@ -373,7 +373,7 @@ for mode in exit1 notjson otherop badvalue refused; do
     "rejected the version"
 done
 
-# 2d2. Row 89: at each call of the gate, the line in which the client names
+# 2d2. At each call of the gate, the line in which the client names
 #      its reason is relayed before the message of the gate, which is the
 #      last line.
 for op in baseline extract requires_release_date; do
@@ -384,7 +384,7 @@ for op in baseline extract requires_release_date; do
     "skill-release-date-client: skill-release-date.py exited 1 in ${op}, so the extractor is unavailable"
 done
 
-# 2d3. Row 89: an exit 0 whose output is not a bare day (which the client
+# 2d3. An exit 0 whose output is not a bare day (which the client
 #      never gives) fails as an unexpected answer, never as a Released date.
 #      The message quotes both lines of that output, so its last line opens
 #      with the second.
@@ -403,7 +403,7 @@ last_pin="noise) for the Released line of ${skill}."
 expect_fail "a value that is not a bare day is not used" \
   "tools/skill-release-date.py gave an unexpected answer (2026-11-15"
 
-# 2g. Row 89: with errexit inherited by command substitutions (shopt -s
+# 2g. With errexit inherited by command substitutions (shopt -s
 #     inherit_errexit, or POSIX mode), the gate gives the same verdicts.
 for mode in "-O inherit_errexit" "-o posix"; do
   read -r -a gate_bash <<< "${mode}"
@@ -424,12 +424,12 @@ for mode in "-O inherit_errexit" "-o posix"; do
 done
 gate_bash=()
 
-# 2e. Row 89: a missing client fails the probe.
+# 2e. A missing client fails the probe.
 undated_fixture 1.0.14
 rm -f "${work}/tools/skill-release-date-client.py"
 expect_fail "a missing client is reported as unavailable" "tools/skill-release-date.py is unavailable or broken (probe exit 2)"
 
-# 2f. Row 89: every launch in the gate goes through the client, whose name
+# 2f. Every launch in the gate goes through the client, whose name
 #     does not contain the extractor file name. The lines of the gate that
 #     name skill-release-date.py are only the messages and the comment listed
 #     here, so any other line that names it, a launch in any form among them

@@ -57,11 +57,10 @@ orchestration registry below names `/opt/cleanlanguage/private`, the durable rec
 so a guarded-tool write into that store is permitted and audited rather than denied, while a
 guarded-tool write to any other outside repository is still denied.
 
-`git_discard` (prsunc) is not registered. By maintainer decision Entry 442 (2026-12-10T00:20Z),
-which records the owner decision of 2026-12-09 that confirms a fleet ruling of 2026-12-06 made
-after the hook misfired, its entry was removed from
+`git_discard` (prsunc) is not registered. By a maintainer decision, made after the hook
+misfired, its entry was removed from
 `plugin/aiqt-guardrails-hooks/hooks/hooks.json` until a guardrails pack with a fixed hook ships;
-every other hook stays registered, and `.aiqt/pin.toml` records how to re-wire it. Its handler
+every other hook stays registered, and the 2026-12-10 note in `.aiqt/pin.toml` records how to re-wire it. Its handler
 stays in the vendored `aiqt_hooks.py` and its rule stays in the rule corpus, so the rule
 preserve-uncommitted-work is advisory only here. No registered hook now judges a git command for
 whether it discards uncommitted work, or takes a recovery snapshot under `refs/aiqt-recovery/`
@@ -100,8 +99,8 @@ These deny an untracked background detach (a bare `&`), a truncated background c
 background dispatch piped into `head` or `tail`), and a backgrounded poll loop.
 `orch_truncation_guard` also denies, in every session, a Bash call whose payload it cannot
 read or whose working directory it cannot walk. How the detach scan reads here-document
-bodies and quotes comes from the decision-table run for pull request 275 that maintainer
-decision Entry 99 asked for, over 256 named forms (table sha256
+bodies and quotes comes from the decision-table run for pull request 275 that a maintainer
+decision asked for, over 256 named forms (table sha256
 f2c518a0d1ee3da56c26f20f4615e9b4103cec8379c1061aba8308c38c07d0a2), and from its extension
 after review with the 72 forms that the third review ran. The extended run passed 328 named
 forms, in 407 rows of a form and a working directory (326 on a branch, 79 on a detached HEAD,
@@ -133,7 +132,7 @@ not tried. Through `orch_truncation_guard` the refreshed hook denies:
 
 The refreshed hook does not deny the following forms, which the hook before the refresh denied
 through `orch_truncation_guard` (80 rows of the extended run, 57 distinct commands: 65 rows of
-the run that Entry 99 asked for and 15 of the forms added after review; the pull request 275
+the run that the maintainer decision asked for and 15 of the forms added after review; the pull request 275
 description lists every form id by class):
 
 - a here-document of data written by `cat` (to a file, appended or to standard output), by
@@ -168,11 +167,11 @@ after it, or a `perl` body with an `&` inside a Perl string. Outside both decisi
 refreshed hook: none of its Bash handlers decides it. It is not a form of either run, and no
 authorization is claimed for it.
 
-Maintainer decision Entry 99 accepted the pack's decisions verbatim and named the list, by
-class, of every form of the run it asked for that the refreshed hook no longer denies, in the
-pull request 275 description, as the recorded authorization for those forms. The 15 forms
-that were added to the run after review, from the third review's run, are covered by Entry 99
-as well (maintainer decision Entry 126). Maintainer decisions Entry 59 and Entry 62 had
+The maintainer decision that asked for the run accepted the pack's decisions verbatim and
+named the list, by class, of every form of the run that the refreshed hook no longer denies, in
+the pull request 275 description, as the recorded authorization for those forms. A further
+maintainer decision extends that authorization to the 15 forms that were added to the run
+after review, from the third review's run. 2 earlier maintainer decisions had
 already authorized 4 of the forms, all `cat > file` writes. Any form the maintainer later
 objects to goes to guardrails as a seed. Against the earlier pin of this change,
 730c039b, the run of the first 256 forms moved 13 rows from deny to no decision, all data here-documents written
@@ -599,7 +598,7 @@ without recording; and `orch_yield_tool` fails closed, denying a scheduling call
 malformed registry blocks scheduling immediately, even with no `lease` or `mode`. To keep a
 corrupt registry from reaching a session, `tools/check-orchestration-registry.py` (run by the
 Orchestration registry workflow) rejects a structurally invalid `.aiqt/orchestration.json`
-before it lands. Stage 2 of item 28.2, which arms the rest of the suite, is deferred and
+before it lands. Stage 2 of the orchestration adoption, which arms the rest of the suite, is deferred and
 relies on that gate. It is planned as 2 pull requests. The first extends the gate to
 validate the stage-2 keys (`enumerator`, `yield_tools`, `mode`, `staleness`, `escape`,
 `attestations`, and `mistakes_register`) and adds the AEI backlog enumerator, the backlog

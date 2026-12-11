@@ -171,7 +171,7 @@ Behaviour:
     does not hash to it stops only this comparison, and the release-date
     check below still runs.
   - Separately, and whatever version the site names, checks the release for
-    the version SKILL.md names on its own terms (item 26): it probes that
+    the version SKILL.md names on its own terms: it probes that
     release; on 200 it requires the SKILL.md ``Released:`` line to name the
     UTC day of the release ``published_at`` record and requires the release
     record to be immutable (``immutable`` exactly true, so its assets and
@@ -484,13 +484,13 @@ SHA256 = re.compile(r"^[0-9a-f]{64}$")
 SKILL_VERSION = re.compile(r"^Version:[ \t]*([0-9]+\.[0-9]+\.[0-9]+)[ \t]*$", re.M)
 VERSION_LINE = re.compile(r"^Version:[^\n]*", re.M)
 
-# The 1 shared strict Released-line extractor (item 26), run as a separate
+# The 1 shared strict Released-line extractor, run as a separate
 # python3 -I child with a JSON request and reply (see run_release_date_child)
 # so this gate applies the same grammar, the same baseline, and the same single
 # published_at interpretation as every other caller.
 RELEASE_DATE_TOOL = Path(__file__).resolve().parent / "skill-release-date.py"
 
-# Row 80: the bounds on 1 extractor child. CHILD_TIMEOUT_SECONDS applies to
+# The bounds on 1 extractor child. CHILD_TIMEOUT_SECONDS applies to
 # each child separately (see the module docstring); on a timeout the gate
 # kills the process group of the child where it can, and exits 3. After a
 # kill, the gate waits at most REAP_GRACE_SECONDS to see the child end before
@@ -504,8 +504,8 @@ RELEASE_DATE_TOOL = Path(__file__).resolve().parent / "skill-release-date.py"
 # repr and then ASCII JSON (a printable character outside the basic plane
 # becomes a surrogate pair of 2 \uXXXX escapes, 12 bytes); the allowance is
 # there so that a malformed message that echoes the argument keeps its verdict
-# (see test_an_echoed_request_of_any_size_keeps_its_verdict). Row 100: while
-# the child runs, an ordinary write cannot grow a file past
+# (see test_an_echoed_request_of_any_size_keeps_its_verdict). While the
+# child runs, an ordinary write cannot grow a file past
 # applied_cap(output_cap(limit)) bytes (RLIMIT_FSIZE, soft and hard), and
 # after the wait a stdout or stderr file whose final size, checked with fstat,
 # reached the cap exits 3 naming the cap (see the module docstring for what
@@ -1122,7 +1122,7 @@ def offline_release_line_code(situation: str) -> int:
 
 
 def check_release_date(site_version: str, site_status: int | None) -> bool:
-    """Item 26: check the release SKILL.md names, on its own terms.
+    """Check the release SKILL.md names, on its own terms.
 
     The release probed is the one for the SKILL.md version, whatever version
     the site names, so a site that still names the previous release cannot
@@ -1871,7 +1871,7 @@ def check_site_checksum(load_code: int = 0) -> int:
         # release is this unreadable status, so the Released line is checked
         # offline. When it names a different version, that release was never
         # probed, so the release-date check probes it on its own terms, as on
-        # the unexpected-status path below (row 62), and a wrong date on a
+        # the unexpected-status path below, and a wrong date on a
         # published newer release is still reported.
         try:
             same_version = skill_version() == version
@@ -1992,7 +1992,7 @@ def check_site_checksum(load_code: int = 0) -> int:
         )
         claimed = None
 
-    # Item 26: the release SKILL.md names is checked on its own terms,
+    # The release SKILL.md names is checked on its own terms,
     # regardless of the version the site names (see check_release_date). A date
     # edited after release goes red here; a release that slipped past UTC
     # midnight is refused or caught by the release workflow itself, and goes

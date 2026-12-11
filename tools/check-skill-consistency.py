@@ -4,8 +4,8 @@
 ``SKILL.md`` makes the dash rule absolute "apart from the carve-outs in
 Preserve legitimate language", and that section lists them in one bullet.
 ``references/qa-checklist.md`` restates the rule in its own dash bullet. The
-checklist once named a narrower list than the skill (row 98), and nothing
-caught it. This check makes that drift fail (row 105).
+checklist once named a narrower list than the skill, and nothing caught
+it. This check makes that drift fail.
 
 The check runs no Markdown renderer. Where this docstring says what a
 renderer might make of a line, it gives the reason for a refusal, not a
@@ -74,19 +74,20 @@ either file left out, split into blocks (headings, bullets and paragraphs):
      some kinds, such as one opened by "<script>" or "<pre>", on past blank
      lines and headings until a closing tag, so a block opened above a span
      could hold the span. A "<" later in a line is refused only in the two
-     spans item 5 covers, and there on every line but the SKILL.md section's
-     own heading line, unless it starts "<!--", which is refused anywhere. Item
-     5 accepts that heading line without reading its characters, because its
-     text is the section name item 2 matches, not part of the compared bullet;
+     spans rule 5 covers, and there on every line but the SKILL.md section's
+     own heading line, unless it starts "<!--", which is refused anywhere.
+     Rule 5 accepts that heading line without reading its characters, because
+     its text is the section name rule 2 matches, not part of the compared
+     bullet;
    - a line that is not blank and starts with exactly 1 space, after a blank
      line under a bullet. The reason for the refusal: a renderer might start a
      new paragraph at such a line, because it is indented less than the
      bullet's text, which starts after the marker and 1 space, while this check
      would read the line as part of the bullet. After a blank line under a
      heading or a paragraph, this check reads such a line as the start of a new
-     paragraph, and item 5 refuses it in its spans. This refusal runs after the
+     paragraph, and rule 5 refuses it in its spans. This refusal runs after the
      others in this list have run over both files, so a line they refuse keeps
-     its message. It runs over each file before any later item reads that file,
+     its message. It runs over each file before any later rule reads that file,
      and exits at the first such line in it.
    The one exception is the front matter at the top of SKILL.md: when line 1
    and a later line are exactly "---", line 1 and the first such later line
@@ -102,7 +103,7 @@ either file left out, split into blocks (headings, bullets and paragraphs):
    "### <section>" is not, and neither is "## <section>##".
 3. That section, which runs from its heading up to the next heading of level
    1 or 2, or to the end of the file where there is none, holds only the
-   lines item 5 accepts, and exactly one bullet that lists "quoted
+   lines rule 5 accepts, and exactly one bullet that lists "quoted
    language" as one of its items, in any place. That phrase is a hand-kept
    anchor: if SKILL.md loses it, this check exits 3 rather than passing. Items
    are found by splitting at each comma, then at each " or " and " and ", with
@@ -110,11 +111,11 @@ either file left out, split into blocks (headings, bullets and paragraphs):
 4. The checklist holds exactly one block that mentions a dash, and that block
    is a bullet. The lines after the heading line above that block, or from
    line 1 where there is none, up to the next heading line, or to the end of
-   the file where there is none, hold only the lines item 5 accepts. A
+   the file where there is none, hold only the lines rule 5 accepts. A
    refusal there names the 2 edges, each a heading line or an end of the file.
-5. In the two spans items 3 and 4 name, the check accepts only these lines:
+5. In the two spans rules 3 and 4 name, the check accepts only these lines:
    - a blank line, empty or holding only spaces;
-   - in SKILL.md, the section's own heading line, as item 2 finds it;
+   - in SKILL.md, the section's own heading line, as rule 2 finds it;
    - plain text: a line that starts with neither a space nor a list marker
      ("-", or 1 to 9 digits with "." or ")", each followed by a space or the
      end of the line), and that holds only ASCII letters, digits, spaces and
@@ -122,9 +123,9 @@ either file left out, split into blocks (headings, bullets and paragraphs):
    - a bullet: "- " at the start of the line, followed by plain text.
    The characters are the ones the committed spans use. It exits 3 at the first
    other line in a span and names its file and line number, and, for a
-   character outside that list, the character. Item 1 runs over each whole file
-   before item 5 reads that file, so a line it refuses keeps its message, and
-   item 4 checks the kind of the dash block before it reads the checklist span.
+   character outside that list, the character. Rule 1 runs over each whole file
+   before rule 5 reads that file, so a line it refuses keeps its message, and
+   rule 4 checks the kind of the dash block before it reads the checklist span.
    Every line the check compares lies in these spans.
 6. That whole bullet, with every line that continues it, reads exactly
    OPENING, then " Keep a dash only in ", then the SKILL.md bullet as
@@ -137,17 +138,17 @@ either file left out, split into blocks (headings, bullets and paragraphs):
 
 A bullet starts with "-", "*" or "+" at the start of a line, followed by a
 space or the end of the line. It runs on over each later line that starts with
-a space, across blank lines too (after a blank line, item 1 refuses a line that
+a space, across blank lines too (after a blank line, rule 1 refuses a line that
 is not blank and starts with exactly 1 space), and over each other line until a
 blank line or a line that starts with one of: "#" to "######" followed by a
 space or the end of the line; "-", "*" or "+" followed by a space; "1." or "1)"
 followed by a space; or ">". So a line such as "2. text" continues the bullet
-when no blank line comes before it; item 5 refuses such a line in the two spans
+when no blank line comes before it; rule 5 refuses such a line in the two spans
 it covers, because a renderer might read it as the start of an ordered list. A
 line that holds only a list marker, such as "2.", "*" or "+", is refused as an
 empty list item when the marker is at the start of the line, as an indented
 list marker after 1 to 3 spaces, and, after 4 or more spaces, only in the two
-spans item 5 covers; a lone "-" under a line that is not blank is refused as a
+spans rule 5 covers; a lone "-" under a line that is not blank is refused as a
 setext underline after any number of spaces, in the spans or outside them. The
 generated copies of the checklist need no check here:
 tools/build-portable-text.py --check and tools/build-site.py --check compare
@@ -182,7 +183,7 @@ Residuals, named here because the check reads text by fixed rules:
   line is indented less than the bullet's text; and a line that starts with
   "<" after 0 to 3 spaces, including inline HTML or an autolink at the start
   of a line, also make it exit 3;
-- item 5 is wider still: in its two spans it refuses every line it does not
+- rule 5 is wider still: in its two spans it refuses every line it does not
   list, such as a line indented by 1 or more spaces that continues a bullet
   or paragraph, a bullet marked
   "*" or "+", a heading of level 3 to 6 in the carve-out section, a bullet
@@ -191,15 +192,15 @@ Residuals, named here because the check reads text by fixed rules:
   list, such as a non-ASCII letter, "*" for emphasis, "&" or "/". A future
   edit that adds such a line there makes the check exit 3 until the edit is
   rewritten or the check is extended;
-- outside the two spans item 5 covers, a link title, the title of a link
+- outside the two spans rule 5 covers, a link title, the title of a link
   reference definition and the markup of raw HTML later in a line, other
   than a comment, are read as text like the rest of the file, so a pointer
   sentence there is found whether or not a rendering shows it. In the spans,
   apart from the SKILL.md section's own heading line, each of them needs a
-  character item 5 refuses: "[" for a link title or the title of a link
+  character rule 5 refuses: "[" for a link title or the title of a link
   reference definition, and "<" for raw HTML. That heading line can hold a
-  link title or raw HTML, because item 5 accepts it without reading its
-  characters: its text is the section name item 2 matches, not part of the
+  link title or raw HTML, because rule 5 accepts it without reading its
+  characters: its text is the section name rule 2 matches, not part of the
   compared bullet;
 - OPENING, the first sentence of the expected bullet, is a second hand-kept
   copy: rewording that sentence in the checklist fails until OPENING follows
@@ -216,7 +217,7 @@ Residuals, named here because the check reads text by fixed rules:
   that starts with "<" after 0 to 3 spaces, and a line that is not blank and
   starts with exactly 1 space after a blank line under a bullet are refused
   rather than read, and "<!--" written inside inline code is refused like a
-  comment. Outside the spans that item 5 covers, the reader reads a list item
+  comment. Outside the spans that rule 5 covers, the reader reads a list item
   indented by 4 or more spaces under an open bullet, and a line such as "2.
   text" directly under a bullet line as part of that bullet, whatever a
   renderer makes of them. No compared text comes from those lines, but the
@@ -238,7 +239,7 @@ Exit codes:
   0  the checklist dash bullet matches the bullet built from the SKILL.md one
   1  the checklist dash bullet differs from it
   2  the command line was wrong
-  3  a file could not be read, a file holds a line item 1 or item 5 refuses, a
+  3  a file could not be read, a file holds a line rule 1 or rule 5 refuses, a
      sentence, heading, bullet or block above is missing or not unique, or the
      SKILL.md bullet holds an empty item
 """
@@ -286,7 +287,7 @@ HTML = re.compile(r" {0,3}<")
 # line of the spans but the SKILL.md section's own heading line, so emphasis, a thematic break of "*" or "_", a
 # heading, a block quote, HTML, a link written with "[" or "<" and an entity are refused on those lines. A bare
 # address such as www.example.com holds only accepted characters, so it is read as text there, whatever a renderer
-# makes of it. Item 5 of the module docstring accepts that heading line without reading its characters, because its
+# makes of it. Rule 5 of the module docstring accepts that heading line without reading its characters, because its
 # text is the section name, not part of the compared bullet.
 OTHER = "'(),-.:;`"
 NOT_ALLOWED = re.compile(r"[^A-Za-z0-9 '(),\-.:;`]")
@@ -319,7 +320,7 @@ def front_matter(path: Path, lines: list[str]) -> set[int]:
 
 
 def plain_text(path: Path) -> str:
-    """The text of path, which must hold none of the lines item 1 of the module docstring refuses."""
+    """The text of path, which must hold none of the lines rule 1 of the module docstring refuses."""
     text = read_text(path)
     lines = text.split("\n")
     delimiters = front_matter(path, lines)
@@ -371,7 +372,7 @@ def blocks(path: Path, text: str) -> list[tuple[str, str, int]]:
     refused every thematic break the text could hold, apart from the front
     matter delimiters, which are read as text. A line that is not blank and
     starts with exactly 1 space, after a blank line under a bullet, is refused,
-    as item 1 of the module docstring says.
+    as rule 1 of the module docstring says.
     """
     found: list[list] = []
     open_kind = ""
@@ -407,7 +408,7 @@ def plain(line: str) -> bool:
 
 
 def read_lines(path: Path, text: str, first: int, last: int, span: str, own_heading: bool) -> None:
-    """Refuse each line from first up to but not including last that item 5 of the module docstring does not accept.
+    """Refuse each line from first up to but not including last that rule 5 of the module docstring does not accept.
 
     The lines are numbered from 1. When own_heading is true, line first is the
     span's own heading and is accepted.

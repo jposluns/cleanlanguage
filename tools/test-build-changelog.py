@@ -1,0 +1,801 @@
+#!/usr/bin/env python3
+"""Test tools/build-changelog.py, which generates CHANGELOG.md from release-notes/,
+and the private reference rule of tools/release-notes-text.py.
+
+The repository case runs the tool with --check on this tree, so the committed
+CHANGELOG.md must be the text generated from the committed notes. It checks
+that the header names release-notes/, whose relative link resolves, and the
+releases page; that the oldest notes file is the version the header names as
+the first; and that neither the header nor the committed CHANGELOG.md holds a
+private reference, as the PRIVATE_REFERENCE pattern of
+tools/release-notes-text.py reads it.
+
+2 cases load the text of tools/release-notes-text.py, the checker that holds
+the release notes format and its private reference rule, in this process and
+call its format_problem on each bullet line below, as a 1-line notes file of
+version 1.0.11: every line of PRIVATE_LINES must be refused with a reason that
+quotes the text the case names, and every line of PLAIN must pass. Every
+other case copies the tool and the checker into a temporary tree, writes the
+notes and CHANGELOG.md that the case sets, runs the tool, or for 1 case the
+checker, there with python3 -I as a separate process, and compares its exit
+status, its standard error and, where the case says so, the bytes of
+CHANGELOG.md or of the whole tree with what the case expects. The cases:
+
+- the generated text of 3 fixture notes is exactly the expected bytes: the
+  versions ordered by their numbers, so 1.0.10 comes before 1.0.9, the empty
+  lines of a notes file left out, and 1 line feed at the end;
+- a write followed by --check passes, and that --check leaves every file of
+  the tree as it was;
+- a write replaces CHANGELOG.md with a new file: a hard link to the old file
+  keeps the old bytes, and no temporary file is left behind;
+- under --check, a CHANGELOG.md that differs from the generated text only by
+  its last byte, by an extra line feed at its end, by a missing line feed at
+  its end, by CRLF line ends or by a UTF-8 byte order mark exits 1 as stale,
+  and so does one that is stale after new notes, and each of those runs
+  leaves every file of the tree as it was;
+- the private reference rule refuses every line of PRIVATE_LINES, in this
+  process and through the tool, which exits 1 and names the text: each
+  variant that the refused set of the checker's docstring names for each of
+  its 4 forms, every case and plural it names included, so todo and done in
+  capitals alone, with an s in either case and joined to a number; todo with
+  a number in lower case, in 2 mixed cases, in the plural, after a space, 2
+  spaces, a hyphen or nothing; a decision id with and without its hyphen and
+  with an s after it; and row, item, entry and decision in the singular and
+  the plural, in lower case, with a capital first letter, in capitals and in
+  a mixed case, after a space, 2 spaces, a hyphen or nothing, at the start of
+  the bullet text, at the start of a sentence after a full stop and after a
+  closing quotation mark, after e.g., in brackets, inside a sentence, with a
+  number that has a decimal part and with a date; and the plain English that
+  the docstring says the set refuses too, such as a numbered row of a table.
+  The lines are stored with a mask character, an underscore, inside each
+  form, so that this file holds no form of the refused set, and the mask is
+  removed when the file is loaded;
+- the checker, run on its own as the publish step of the release workflow
+  runs it before it publishes the notes on the releases page, exits 1 on each
+  of those bullet lines with the same reason, and exits 0 on each line of
+  PLAIN;
+- the ordinary prose of PLAIN passes, in this process and through the tool,
+  which writes it into CHANGELOG.md: the record words, todo, done and
+  backlog with no number after them, todo and done in other cases than
+  capitals, a lower-case d and a number, a capital D, a space and a number,
+  each form with a letter or digit directly before it, such as XTODO,
+  ABANDONED, autotodo 3, 3D-4, HD-4, arrow 5, narrow 2 and subitem-2, and a
+  line that holds the version of its own file;
+- each other refusal exits 1 and names its reason: a missing, symlinked,
+  non-folder or empty release-notes; a stray entry; a symlinked notes file; a
+  notes file that is a folder; a notes file that cannot be read, where the
+  process can be denied a read; a notes file that breaks the format, whose
+  reason is the checker's own; 2 well-formed files with the same numbers; a
+  checker that is missing, does not load, or whose VERSION is not a pattern
+  or whose format_problem is not callable; under --check, a CHANGELOG.md that
+  is missing, symlinked or a folder; and, when writing, a symlinked
+  CHANGELOG.md, whose target stays unchanged, and a CHANGELOG.md that is a
+  folder;
+- an unknown option and 2 options each exit 2 with the usage line.
+
+Negative controls. Each control copies the tool or the checker with 1
+safeguard removed by an exact text replacement, which must match exactly once
+in that file, and runs the case that the safeguard serves against that copy.
+The case must then fail, so a case that passes whatever the tool or the
+checker does is caught. The controls of the tool remove the format check,
+which the case of a note that breaks the format and the case of a private
+reference must each catch, the duplicate version check, the byte comparison
+of --check, the refusal of a missing CHANGELOG.md and the ordering by
+numbers; make the comparison of --check ignore CRLF line ends, a line feed at
+the end or a byte order mark; make --check write CHANGELOG.md before it
+refuses; weaken either half of the type check of the loaded checker, on
+VERSION or on format_problem, to a presence check; and write into
+CHANGELOG.md instead of replacing it. The controls of the checker remove its
+private reference check, which the case of a private reference through the
+tool and the case of the checker run on its own must each catch. The other
+controls of the checker change PRIVATE_REFERENCE, and the case of the rule
+in this process must then fail: the refusing case for a control that
+narrows the rule, the passing case for one that widens it. Every
+alternative of the pattern has a control that removes it, by putting a
+pattern that matches nothing in its place: each of the 4 forms, todo and
+done inside the first form, and row, item, entry, entries and decision
+inside the fourth. Further controls narrow a part of a form: the plural of
+todo, row, item and decision; the any-case flag of the second and the
+fourth form; the space, the hyphen, the repeat and the empty separator of
+the second and the fourth form; and the optional hyphen of a decision id,
+dropped or made required. Controls that widen the rule drop the start edge
+of each form in turn; read the capital todo and done of the first form in
+any case; drop the number that todo and that the record words need; and
+read a decision id with a lower-case d or with a space.
+
+The repository case also checks that release-notes/ holds only notes files
+named <version>.md: any other entry is a failure that names it, and the
+remaining checks still run.
+
+Exit 0 when every case passes; 1 otherwise, naming each failing case.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TOOL = ROOT / "tools" / "build-changelog.py"
+CHECKER = ROOT / "tools" / "release-notes-text.py"
+RELEASES = "https://github.com/jposluns/cleanlanguage/releases"
+
+NOTES = {
+    "1.0.9.md": b"<!-- Release notes of version 1.0.9 -->\n- Nine.\n",
+    "1.0.10.md": b"<!-- Release notes of version 1.0.10 -->\n\n- Ten, first line.\n\n- Ten, second line.\n\n",
+    "1.0.2.md": b"<!-- Release notes of version 1.0.2 -->\n- Two.\n",
+}
+BODY = (b"## 1.0.10\n\n- Ten, first line.\n- Ten, second line.\n\n"
+        b"## 1.0.9\n\n- Nine.\n\n"
+        b"## 1.0.2\n\n- Two.\n")
+USAGE = "usage: build-changelog [--check]"
+STALE = "CHANGELOG.md is not the text generated from release-notes/"
+PRIVATE = "a reference to the private records of the work"
+
+
+def tool_names() -> dict:
+    """The module names of the tool, read from the tool's text as the tool builds them."""
+    namespace = {"__name__": "build_changelog_header", "__file__": str(TOOL)}
+    exec(compile(TOOL.read_bytes(), str(TOOL), "exec"), namespace)
+    return namespace
+
+
+def header() -> bytes:
+    """The fixed header of the tool."""
+    return tool_names()["HEADER"].encode("utf-8")
+
+
+def make_tree(base: Path, texts: dict, notes=None) -> Path:
+    """A temporary tree holding the tool and the checker, with the bytes that texts gives for each
+    of their file names, and the notes, which default to NOTES."""
+    (base / "tools").mkdir()
+    for name in (TOOL.name, CHECKER.name):
+        (base / "tools" / name).write_bytes(texts[name])
+    (base / "release-notes").mkdir()
+    for name, data in (NOTES if notes is None else notes).items():
+        (base / "release-notes" / name).write_bytes(data)
+    return base
+
+
+def run(base: Path, *args: str):
+    """(exit status, standard error) of the tool in the tree base."""
+    done = subprocess.run([sys.executable, "-I", str(base / "tools" / "build-changelog.py"), *args],
+                          cwd=str(base), stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+    return done.returncode, done.stderr.decode("utf-8", "replace")
+
+
+def expect(label: str, got, code: int, reason: str) -> list:
+    status, error = got
+    if status != code or reason not in error:
+        return [f"{label}: the tool exits {status} with {error.strip()!r}, not {code} naming {reason!r}"]
+    return []
+
+
+def generated(base: Path) -> bytes:
+    """Run a write in base and return CHANGELOG.md, or None when the write fails."""
+    status, _ = run(base)
+    path = base / "CHANGELOG.md"
+    return path.read_bytes() if status == 0 and path.is_file() else None
+
+
+def snapshot(base: Path) -> dict:
+    """Each entry under base, outside the bytecode caches, with its kind and its bytes or link target."""
+    found = {}
+    for folder, names, files in os.walk(base):
+        names[:] = [name for name in names if name != "__pycache__"]
+        for name in names + files:
+            path = Path(folder) / name
+            rel = path.relative_to(base).as_posix()
+            if path.is_symlink():
+                found[rel] = ("link", os.readlink(path))
+            elif path.is_dir():
+                found[rel] = ("folder", None)
+            else:
+                found[rel] = ("file", path.read_bytes())
+    return found
+
+
+def unchanged(label: str, before: dict, after: dict) -> list:
+    if before != after:
+        changed = sorted(rel for rel in set(before) | set(after) if before.get(rel) != after.get(rel))
+        return [f"{label}: --check changed the tree: {', '.join(changed)}"]
+    return []
+
+
+# Each case takes the texts of the tool and the checker, by file name, and a fresh temporary folder,
+# and returns its failures.
+
+def case_order(tool: dict, tmp: Path) -> list:
+    base = make_tree(tmp, tool)
+    text = generated(base)
+    want = header() + BODY
+    if text != want:
+        return [f"ordering and empty lines: the generated text is {text!r}, not {want!r}"]
+    if not text.endswith(b"\n") or text.endswith(b"\n\n"):
+        return ["ordering and empty lines: the text does not end with exactly 1 line feed"]
+    return []
+
+
+def case_write_then_check(tool: dict, tmp: Path) -> list:
+    base = make_tree(tmp, tool)
+    failures = expect("a write", run(base), 0, "")
+    if not (base / "CHANGELOG.md").is_file():
+        return failures + ["a write: CHANGELOG.md is missing"]
+    before = snapshot(base)
+    failures += expect("--check after a write", run(base, "--check"), 0, "")
+    return failures + unchanged("--check after a write", before, snapshot(base))
+
+
+def case_write_replaces(tool: dict, tmp: Path) -> list:
+    base = make_tree(tmp, tool)
+    (base / "CHANGELOG.md").write_bytes(b"old\n")
+    os.link(base / "CHANGELOG.md", base / "other.md")
+    failures = expect("a write over a hard-linked CHANGELOG.md", run(base), 0, "")
+    if (base / "CHANGELOG.md").read_bytes() != header() + BODY:
+        failures.append("a write over a hard-linked CHANGELOG.md: CHANGELOG.md is not the generated text")
+    if (base / "other.md").read_bytes() != b"old\n":
+        failures.append("a write over a hard-linked CHANGELOG.md: the write wrote into the old file, "
+                        "so the other link to it changed")
+    left = sorted(path.name for path in base.iterdir() if path.name.startswith(".CHANGELOG."))
+    if left:
+        failures.append(f"a write over a hard-linked CHANGELOG.md: temporary files are left: {left}")
+    return failures
+
+
+def case_format(tool: dict, tmp: Path) -> list:
+    data = b"<!-- Release notes of version 1.0.11 -->\n- See [the page].\n"
+    base = make_tree(tmp, tool, {**NOTES, "1.0.11.md": data})
+    checker = {"__name__": "release_notes_text", "__file__": str(CHECKER)}
+    exec(compile(tool[CHECKER.name], str(CHECKER), "exec"), checker)
+    reason = checker["format_problem"]("release-notes/1.0.11.md", "1.0.11", data)
+    if reason is None:
+        return ["a note that breaks the format: the checker accepts the fixture, so the case proves nothing"]
+    return expect("a note that breaks the format", run(base), 1, reason)
+
+
+def case_bad_bytes(tool: dict, tmp: Path) -> list:
+    failures = []
+    for label, data, reason in (
+            ("a note that is not UTF-8", b"<!-- Release notes of version 1.0.11 -->\n- Caf\xe9.\n",
+             "line 2 is not valid UTF-8"),
+            ("a note with no line feed at its end", b"<!-- Release notes of version 1.0.11 -->\n- End.",
+             "has no line feed at its end"),
+            ("a note naming another version", b"<!-- Release notes of version 1.0.11 -->\n- Since 1.0.9.0.\n",
+             "names version 1.0.9.0"),
+            ("a note with no bullet line", b"<!-- Release notes of version 1.0.11 -->\n\n",
+             "has no bullet line")):
+        sub = tmp / str(len(failures)) / label.replace(" ", "-")
+        sub.mkdir(parents=True)
+        base = make_tree(sub, tool, {**NOTES, "1.0.11.md": data})
+        failures += expect(label, run(base), 1, reason)
+    return failures
+
+
+# The mask character inside each stored form below. A bullet line cannot hold it, and unmask removes
+# it when this file is loaded, so this file holds no form of the refused set and the tests still read
+# every form.
+MASK = "_"
+
+
+def unmask(text: str) -> str:
+    """text with every mask character removed."""
+    return text.replace(MASK, "")
+
+
+# Bullet lines that the private reference rule refuses, each with the text that the reason must
+# quote, grouped by the 4 forms of the refused set in the checker's docstring, stored masked. The
+# fixtures use the number 0, which names no record; the last group is plain English that the set
+# refuses too.
+MASKED_LINES = (
+    # 1. todo or done in capitals, whatever follows it.
+    ("- Closes T_ODO 0.", "'T_ODO'"),
+    ("- Closes T_ODO0.", "'T_ODO'"),
+    ("- Closes T_ODO-0.", "'T_ODO'"),
+    ("- Closes the T_ODOs.", "'T_ODO'"),
+    ("- Closes the T_ODOS.", "'T_ODO'"),
+    ("- Marked D_ONE.", "'D_ONE'"),
+    ("- Marked D_ONEs.", "'D_ONE'"),
+    # 2. todo or todos in any mix of cases, a separator and a number.
+    ("- Closes t_odo 0.", "'t_odo 0'"),
+    ("- Closes T_oDo-0.", "'T_oDo-0'"),
+    ("- Closes T_odos 0 and 00.", "'T_odos 0'"),
+    ("- Closes t_ODO  0.", "'t_ODO  0'"),
+    ("- Closes t_odo0.", "'t_odo0'"),
+    # 3. A decision id.
+    ("- Follows D_-0.", "'D_-0'"),
+    ("- Follows decision D_0.", "'D_0'"),
+    ("- Follows D_-0s.", "'D_-0'"),
+    # 4. A row, item, entry or decision, a separator and a number, wherever it stands.
+    ("- R_ow 0 is done.", "'R_ow 0'"),
+    ("- Fixed r_ow 0.", "'r_ow 0'"),
+    ("- Fixed r_ows-0 and 00.", "'r_ows-0'"),
+    ("- Fixed R_OWS 0.", "'R_OWS 0'"),
+    ("- Fixed r_Ow  0.", "'r_Ow  0'"),
+    ("- See r_ow 0 of the backlog.", "'r_ow 0'"),
+    ("- I_tem 0 dated releases.", "'I_tem 0'"),
+    ("- Closed I_tems 0 and 00.", "'I_tems 0'"),
+    ("- Closed I_TEM-0.", "'I_TEM-0'"),
+    ("- Closed i_tem0.", "'i_tem0'"),
+    ("- Closed i_tem 0.0 of the plan.", "'i_tem 0'"),
+    ("- E_ntry 0 set this pin.", "'E_ntry 0'"),
+    ("- Fixed it, e.g. E_ntry 0 records this.", "'E_ntry 0'"),
+    ("- Fixed the list. E_ntry 0 now reads well.", "'E_ntry 0'"),
+    ('- Fixed the "list." E_ntry 0 now reads well.', "'E_ntry 0'"),
+    ("- Per maintainer decision E_ntry 0.", "'E_ntry 0'"),
+    ("- Fixed it (E_ntries 0 and 00).", "'E_ntries 0'"),
+    ("- Fixed e_ntry-0 of the log.", "'e_ntry-0'"),
+    ("- Fixed E_NTRY 0.", "'E_NTRY 0'"),
+    ("- D_ecision 0 applied.", "'D_ecision 0'"),
+    ("- Follows d_ecision-0 and i_tem-00.", "'d_ecision-0'"),
+    ("- Follows D_ecisions 0 and 00.", "'D_ecisions 0'"),
+    ("- Follows D_ECISIONS 0 and 00.", "'D_ECISIONS 0'"),
+    ("- Adopted per maintainer d_ecision 0000-00-00.", "'d_ecision 0000'"),
+    # Plain English that the refused set also refuses, as the checker's docstring states.
+    ("- Corrected r_ow 2 of the comparison table.", "'r_ow 2'"),
+    ("- Added i_tems 4 and 5 to the checklist.", "'i_tems 4'"),
+    ("- E_ntry 3 of the glossary now reads well.", "'E_ntry 3'"),
+    ("- Tested the D_3 board.", "'D_3'"),
+)
+PRIVATE_LINES = tuple((unmask(line), unmask(match)) for line, match in MASKED_LINES)
+NOTE_HEAD = b"<!-- Release notes of version 1.0.11 -->\n"
+NOTE_NAME = "release-notes/1.0.11.md"
+
+
+def loaded_check(tool: dict):
+    """The format_problem function of the checker text in tool, loaded in this process."""
+    checker = {"__name__": "release_notes_text", "__file__": str(CHECKER)}
+    exec(compile(tool[CHECKER.name], str(CHECKER), "exec"), checker)
+    return checker["format_problem"]
+
+
+def case_rule_refuses(tool: dict, tmp: Path) -> list:
+    """The checker's format_problem, in this process, refuses each line of PRIVATE_LINES."""
+    try:
+        check = loaded_check(tool)
+    except Exception as error:
+        return [f"the private reference rule: the checker does not load: {error!r}"]
+    failures = []
+    for line, match in PRIVATE_LINES:
+        reason = check(NOTE_NAME, "1.0.11", NOTE_HEAD + line.encode("utf-8") + b"\n")
+        want = f"{NOTE_NAME} line 2 holds {match}, {PRIVATE}"
+        if reason is None or want not in reason:
+            failures.append(f"the private reference rule on {line!r}: the reason is {reason!r}, not one naming {match}")
+    return failures
+
+
+def case_rule_passes(tool: dict, tmp: Path) -> list:
+    """The checker's format_problem, in this process, passes each line of PLAIN."""
+    try:
+        check = loaded_check(tool)
+    except Exception as error:
+        return [f"the private reference rule: the checker does not load: {error!r}"]
+    failures = []
+    for plain in PLAIN:
+        reason = check(NOTE_NAME, "1.0.11", NOTE_HEAD + plain)
+        if reason is not None:
+            failures.append(f"the private reference rule on {plain.decode('utf-8').strip()!r}: it refuses it: {reason}")
+    return failures
+
+
+def case_private(tool: dict, tmp: Path) -> list:
+    failures = []
+    for number, (line, match) in enumerate(PRIVATE_LINES):
+        sub = tmp / f"private-{number}"
+        sub.mkdir()
+        data = b"<!-- Release notes of version 1.0.11 -->\n" + line.encode("utf-8") + b"\n"
+        base = make_tree(sub, tool, {**NOTES, "1.0.11.md": data})
+        failures += expect(f"a private reference in {line!r}", run(base), 1,
+                           f"release-notes/1.0.11.md line 2 holds {match}, {PRIVATE}")
+    return failures
+
+
+# Ordinary prose that names no private record, which the private reference rule must pass.
+PLAIN = (
+    b"- The rows, items, entries and decisions of the table are done, and 3 records are kept.\n",
+    b"- Shortened the todo list, and the items that are done are gone.\n",
+    b"- Tested the ToDo app and the Done button.\n",
+    b"- Cleared the backlog of spelling fixes.\n",
+    b"- Documented the d-1 flag and rated the D 4 sample.\n",
+    b"- Fixed the arrow 5 key, the narrow 2 layout and the subitem-2 cell.\n",
+    b"- Fixed the 3D-4 view and the HD-4 screen.\n",
+    b"- Tested the autotodo 3 sample.\n",
+    b"- Fixed the ABANDONED state and the XTODO sample.\n",
+    b"- Fixed the second row of the comparison table on the install page.\n",
+    b"- Added 2 pages and 3 new checks to version 1.0.11.\n",
+)
+
+
+def case_plain(tool: dict, tmp: Path) -> list:
+    failures = []
+    for number, plain in enumerate(PLAIN):
+        sub = tmp / f"plain-{number}"
+        sub.mkdir()
+        base = make_tree(sub, tool, {**NOTES, "1.0.11.md": b"<!-- Release notes of version 1.0.11 -->\n" + plain})
+        text = generated(base)
+        if text is None or plain not in text:
+            failures.append(f"a legitimate note {plain.decode('utf-8').strip()!r}: the write refused it or left it out")
+    return failures
+
+
+def case_publish_check(tool: dict, tmp: Path) -> list:
+    """The checker on its own, run as the publish step of the release workflow runs it on the notes
+    that it passes to the create call, from the root of the tree with a relative path."""
+    failures = []
+    base = make_tree(tmp, tool, {})
+    note = base / "release-notes" / "1.0.11.md"
+    command = [sys.executable, "-I", "tools/release-notes-text.py", "release-notes/1.0.11.md"]
+    for line, match in PRIVATE_LINES:
+        note.write_bytes(b"<!-- Release notes of version 1.0.11 -->\n" + line.encode("utf-8") + b"\n")
+        done = subprocess.run(command, cwd=str(base), stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+        failures += expect(f"the publish step's check of {line!r}",
+                           (done.returncode, done.stderr.decode("utf-8", "replace")), 1,
+                           f"release-notes/1.0.11.md line 2 holds {match}, {PRIVATE}")
+    for plain in PLAIN:
+        note.write_bytes(b"<!-- Release notes of version 1.0.11 -->\n" + plain)
+        done = subprocess.run(command, cwd=str(base), stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+        if done.returncode != 0:
+            failures.append(f"the publish step's check of the legitimate note {plain.decode('utf-8').strip()!r}: "
+                            f"it exits {done.returncode} with {done.stderr.decode('utf-8', 'replace').strip()!r}")
+    return failures
+
+
+def case_duplicate(tool: dict, tmp: Path) -> list:
+    data = b"<!-- Release notes of version 1.0.010 -->\n- The same numbers.\n"
+    base = make_tree(tmp, tool, {**NOTES, "1.0.010.md": data})
+    return expect("2 files with the same numbers", run(base), 1, "name the same version")
+
+
+def case_check_not_exact(tool: dict, tmp: Path) -> list:
+    failures = []
+    for label, change in (
+            ("1 byte off", lambda text: text[:-1] + b"x"),
+            ("an extra line feed at the end", lambda text: text + b"\n"),
+            ("no line feed at the end", lambda text: text[:-1]),
+            ("CRLF line ends", lambda text: text.replace(b"\n", b"\r\n")),
+            ("a UTF-8 byte order mark", lambda text: b"\xef\xbb\xbf" + text)):
+        sub = tmp / label.replace(" ", "-")
+        sub.mkdir()
+        base = make_tree(sub, tool)
+        text = generated(base)
+        if text is None:
+            failures.append(f"CHANGELOG.md with {label}: the write failed")
+            continue
+        (base / "CHANGELOG.md").write_bytes(change(text))
+        before = snapshot(base)
+        failures += expect(f"CHANGELOG.md with {label}", run(base, "--check"), 1, STALE)
+        failures += unchanged(f"CHANGELOG.md with {label}", before, snapshot(base))
+    return failures
+
+
+def case_check_missing(tool: dict, tmp: Path) -> list:
+    base = make_tree(tmp, tool)
+    return expect("a missing CHANGELOG.md under --check", run(base, "--check"), 1, "CHANGELOG.md does not exist")
+
+
+def case_check_stale(tool: dict, tmp: Path) -> list:
+    base = make_tree(tmp, tool)
+    if generated(base) is None:
+        return ["stale notes: the write failed"]
+    (base / "release-notes" / "1.0.11.md").write_bytes(b"<!-- Release notes of version 1.0.11 -->\n- New.\n")
+    before = snapshot(base)
+    failures = expect("new notes without a regenerated CHANGELOG.md", run(base, "--check"), 1, STALE)
+    return failures + unchanged("new notes without a regenerated CHANGELOG.md", before, snapshot(base))
+
+
+def case_checker_types(tool: dict, tmp: Path) -> list:
+    failures = []
+    for label, text in (
+            ("a checker whose VERSION is None",
+             b"VERSION = None\ndef format_problem(name, version, data):\n    return None\n"),
+            ("a checker whose VERSION is a string",
+             b"VERSION = '[0-9]+'\ndef format_problem(name, version, data):\n    return None\n"),
+            ("a checker whose format_problem is not callable",
+             b"import re\nVERSION = re.compile('[0-9]+(?:[.][0-9]+)+')\nformat_problem = None\n")):
+        sub = tmp / label.replace(" ", "-")
+        sub.mkdir()
+        base = make_tree(sub, tool)
+        (base / "tools" / "release-notes-text.py").write_bytes(text)
+        failures += expect(label, run(base), 1, "holds no VERSION pattern or format_problem function")
+    return failures
+
+
+def case_refusals(tool: dict, tmp: Path) -> list:
+    """The refusals that need a tree set up in its own way."""
+    failures = []
+
+    def fresh(label: str, notes=None) -> Path:
+        sub = tmp / label.replace(" ", "-")
+        sub.mkdir()
+        return make_tree(sub, tool, notes)
+
+    base = fresh("missing notes")
+    shutil.rmtree(base / "release-notes")
+    failures += expect("a missing release-notes", run(base), 1, "release-notes does not exist")
+
+    base = fresh("notes file")
+    shutil.rmtree(base / "release-notes")
+    (base / "release-notes").write_bytes(b"x\n")
+    failures += expect("a release-notes that is a file", run(base), 1, "release-notes is not a folder")
+
+    base = fresh("notes link")
+    (base / "release-notes").rename(base / "real-notes")
+    (base / "release-notes").symlink_to("real-notes")
+    failures += expect("a symlinked release-notes", run(base), 1, "release-notes is a symbolic link")
+
+    base = fresh("empty notes", {})
+    failures += expect("an empty release-notes", run(base), 1, "release-notes holds no notes file")
+
+    base = fresh("stray entry", {**NOTES, "README.md": b"Notes.\n"})
+    failures += expect("a stray entry", run(base), 1, "is not named <version>.md")
+
+    base = fresh("linked note")
+    (base / "outside.md").write_bytes(NOTES["1.0.9.md"])
+    (base / "release-notes" / "1.0.9.md").unlink()
+    (base / "release-notes" / "1.0.9.md").symlink_to(base / "outside.md")
+    failures += expect("a symlinked notes file", run(base), 1, "release-notes/1.0.9.md is a symbolic link")
+
+    base = fresh("folder note")
+    (base / "release-notes" / "1.0.11.md").mkdir()
+    failures += expect("a notes file that is a folder", run(base), 1, "release-notes/1.0.11.md is not a regular file")
+
+    base = fresh("unreadable note")
+    note = base / "release-notes" / "1.0.9.md"
+    note.chmod(0)
+    try:
+        readable = os.access(note, os.R_OK)
+        if not readable:
+            failures += expect("a notes file that cannot be read", run(base), 1, "could not open release-notes/1.0.9.md")
+    finally:
+        note.chmod(stat.S_IRUSR | stat.S_IWUSR)
+
+    base = fresh("missing checker")
+    (base / "tools" / "release-notes-text.py").unlink()
+    failures += expect("a missing checker", run(base), 1, "tools/release-notes-text.py does not exist")
+
+    base = fresh("broken checker")
+    (base / "tools" / "release-notes-text.py").write_bytes(b"def format_problem(\n")
+    failures += expect("a checker that does not load", run(base), 1, "could not load tools/release-notes-text.py")
+
+    base = fresh("linked changelog check")
+    if generated(base) is None:
+        failures.append("a symlinked CHANGELOG.md under --check: the write failed")
+    else:
+        (base / "CHANGELOG.md").rename(base / "real.md")
+        (base / "CHANGELOG.md").symlink_to("real.md")
+        failures += expect("a symlinked CHANGELOG.md under --check", run(base, "--check"), 1,
+                           "CHANGELOG.md is a symbolic link")
+
+    base = fresh("folder changelog check")
+    (base / "CHANGELOG.md").mkdir()
+    failures += expect("a CHANGELOG.md folder under --check", run(base, "--check"), 1,
+                       "CHANGELOG.md is not a regular file")
+
+    base = fresh("linked changelog write")
+    (base / "target.md").write_bytes(b"kept\n")
+    (base / "CHANGELOG.md").symlink_to("target.md")
+    failures += expect("a symlinked CHANGELOG.md when writing", run(base), 1, "CHANGELOG.md is a symbolic link")
+    if (base / "target.md").read_bytes() != b"kept\n":
+        failures.append("a symlinked CHANGELOG.md when writing: the write changed the link's target")
+
+    base = fresh("folder changelog write")
+    (base / "CHANGELOG.md").mkdir()
+    failures += expect("a CHANGELOG.md folder when writing", run(base), 1, "CHANGELOG.md is not a regular file")
+
+    base = fresh("usage")
+    failures += expect("an unknown option", run(base, "--fix"), 2, USAGE)
+    failures += expect("2 options", run(base, "--check", "--check"), 2, USAGE)
+    if (base / "CHANGELOG.md").exists():
+        failures.append("a usage error: the tool wrote CHANGELOG.md")
+    return failures
+
+
+CASES = (case_order, case_write_then_check, case_write_replaces, case_format, case_bad_bytes, case_rule_refuses,
+         case_rule_passes, case_private, case_plain, case_publish_check, case_duplicate, case_check_not_exact,
+         case_check_missing, case_check_stale, case_checker_types, case_refusals)
+
+COMPARISON = '            if current != text.encode("utf-8"):\n'
+STALE_REFUSAL = '                raise Refused("CHANGELOG.md is not the text generated from release-notes/;"\n'
+FORMAT_CHECK = "        problem = checker.format_problem(name, version, data)\n"
+CALLABLE_CHECK = '            or not callable(getattr(module, "format_problem", None)):\n'
+PRIVATE_CHECK = "        private = PRIVATE_REFERENCE.search(line)\n"
+# The 4 alternatives of PRIVATE_REFERENCE, 1 per form of the refused set, as the checker spells them.
+CAPITALS = '    rf"{START}(?:TOD[O]|DON[E])"\n'
+LIST_NUMBER = '    rf"|{START}(?i:todos?)[ -]*[0-9]+"\n'
+DECISION_ID = '    rf"|{START}D-?[0-9]+"\n'
+RECORD_NUMBER = '    rf"|{START}(?i:rows?|items?|entry|entries|decisions?)[ -]*[0-9]+")\n'
+
+
+def record_number(words: str = "rows?|items?|entry|entries|decisions?", flag: str = "(?i:",
+                  separator: str = "[ -]*", start: str = "{START}", number: str = "[0-9]+") -> str:
+    """The fourth alternative with 1 part changed."""
+    return f'    rf"|{start}{flag}{words}){separator}{number}")\n'
+
+
+def todo_number(word: str = "todos?", flag: str = "(?i:", separator: str = "[ -]*", start: str = "{START}",
+                number: str = "[0-9]+") -> str:
+    """The second alternative with 1 part changed."""
+    return f'    rf"|{start}{flag}{word}){separator}{number}"\n'
+
+
+# (what the control removes, the file it changes, the exact text it replaces there, its replacement,
+# the case that must then fail).
+CONTROLS = (
+    ("the format check", TOOL.name, FORMAT_CHECK, "        problem = None\n", case_format),
+    ("the format check, which holds the private reference rule", TOOL.name, FORMAT_CHECK,
+     "        problem = None\n", case_private),
+    ("the duplicate version check", TOOL.name, "        if numbers in found:\n", "        if False:\n",
+     case_duplicate),
+    ("the byte comparison of --check", TOOL.name, COMPARISON, "            if False:\n", case_check_not_exact),
+    ("the CRLF line ends in the comparison of --check", TOOL.name, COMPARISON,
+     '            if current.replace(b"\\r\\n", b"\\n") != text.encode("utf-8"):\n', case_check_not_exact),
+    ("the line feeds at the end in the comparison of --check", TOOL.name, COMPARISON,
+     '            if current.rstrip(b"\\n") != text.encode("utf-8").rstrip(b"\\n"):\n', case_check_not_exact),
+    ("the byte order mark in the comparison of --check", TOOL.name, COMPARISON,
+     '            if current.removeprefix(b"\\xef\\xbb\\xbf") != text.encode("utf-8"):\n', case_check_not_exact),
+    ("a --check that writes nothing when it refuses", TOOL.name, STALE_REFUSAL,
+     "                write(text)\n" + STALE_REFUSAL, case_check_not_exact),
+    ("a --check that writes nothing on stale notes", TOOL.name, STALE_REFUSAL,
+     "                write(text)\n" + STALE_REFUSAL, case_check_stale),
+    ("the refusal of a missing CHANGELOG.md", TOOL.name,
+     '            current = read_regular(CHANGELOG, "CHANGELOG.md")\n',
+     '            current = text.encode("utf-8") if not CHANGELOG.exists() else read_regular(CHANGELOG, '
+     '"CHANGELOG.md")\n', case_check_missing),
+    ("the ordering by numbers", TOOL.name, "for numbers in sorted(found, reverse=True)]",
+     "for numbers in sorted(found, key=lambda n: found[n][0], reverse=True)]", case_order),
+    ("the type check of the loaded checker", TOOL.name,
+     '    if not isinstance(getattr(module, "VERSION", None), re.Pattern) \\\n',
+     '    if not hasattr(module, "VERSION") \\\n', case_checker_types),
+    ("the callable check of the loaded checker's format_problem", TOOL.name, CALLABLE_CHECK,
+     '            or not hasattr(module, "format_problem"):\n', case_checker_types),
+    ("the replacement of CHANGELOG.md by a new file", TOOL.name, "        os.replace(temporary, CHANGELOG)\n",
+     '        with open(CHANGELOG, "wb") as old:\n            old.write(Path(temporary).read_bytes())\n'
+     "        os.unlink(temporary)\n", case_write_replaces),
+    ("the private reference check of the checker", CHECKER.name, PRIVATE_CHECK, "        private = None\n",
+     case_private),
+    ("the private reference check of the checker, run as the publish step runs it", CHECKER.name,
+     PRIVATE_CHECK, "        private = None\n", case_publish_check),
+    # Each alternative of PRIVATE_REFERENCE removed: a pattern that matches nothing takes its place.
+    ("form 1, todo or done in capitals", CHECKER.name, CAPITALS, '    rf"(?!)"\n', case_rule_refuses),
+    ("form 2, todo and a number", CHECKER.name, LIST_NUMBER, '    rf"|(?!)"\n', case_rule_refuses),
+    ("form 3, a decision id", CHECKER.name, DECISION_ID, '    rf"|(?!)"\n', case_rule_refuses),
+    ("form 4, a row, item, entry or decision and a number", CHECKER.name, RECORD_NUMBER, '    rf"|(?!)")\n',
+     case_rule_refuses),
+    ("todo in form 1", CHECKER.name, CAPITALS, '    rf"{START}(?:DON[E])"\n', case_rule_refuses),
+    ("done in form 1", CHECKER.name, CAPITALS, '    rf"{START}(?:TOD[O])"\n', case_rule_refuses),
+    ("row in form 4", CHECKER.name, RECORD_NUMBER, record_number(words="items?|entry|entries|decisions?"),
+     case_rule_refuses),
+    ("item in form 4", CHECKER.name, RECORD_NUMBER, record_number(words="rows?|entry|entries|decisions?"),
+     case_rule_refuses),
+    ("entry in form 4", CHECKER.name, RECORD_NUMBER, record_number(words="rows?|items?|entries|decisions?"),
+     case_rule_refuses),
+    ("entries in form 4", CHECKER.name, RECORD_NUMBER, record_number(words="rows?|items?|entry|decisions?"),
+     case_rule_refuses),
+    ("decision in form 4", CHECKER.name, RECORD_NUMBER, record_number(words="rows?|items?|entry|entries"),
+     case_rule_refuses),
+    # A part of a form narrowed.
+    ("the plural of todo", CHECKER.name, LIST_NUMBER, todo_number(word="todo"), case_rule_refuses),
+    ("the any-case flag of form 2", CHECKER.name, LIST_NUMBER, todo_number(flag="(?:"), case_rule_refuses),
+    ("the space in the separator of form 2", CHECKER.name, LIST_NUMBER, todo_number(separator="[-]*"),
+     case_rule_refuses),
+    ("the hyphen in the separator of form 2", CHECKER.name, LIST_NUMBER, todo_number(separator="[ ]*"),
+     case_rule_refuses),
+    ("the repeat of the separator of form 2", CHECKER.name, LIST_NUMBER, todo_number(separator="[ -]?"),
+     case_rule_refuses),
+    ("the empty separator of form 2", CHECKER.name, LIST_NUMBER, todo_number(separator="[ -]+"),
+     case_rule_refuses),
+    ("the optional hyphen of a decision id", CHECKER.name, DECISION_ID, '    rf"|{START}D[0-9]+"\n',
+     case_rule_refuses),
+    ("a decision id with no hyphen", CHECKER.name, DECISION_ID, '    rf"|{START}D-[0-9]+"\n', case_rule_refuses),
+    ("the plural of row", CHECKER.name, RECORD_NUMBER, record_number(words="row|items?|entry|entries|decisions?"),
+     case_rule_refuses),
+    ("the plural of item", CHECKER.name, RECORD_NUMBER, record_number(words="rows?|item|entry|entries|decisions?"),
+     case_rule_refuses),
+    ("the plural of decision", CHECKER.name, RECORD_NUMBER,
+     record_number(words="rows?|items?|entry|entries|decision"), case_rule_refuses),
+    ("the any-case flag of form 4", CHECKER.name, RECORD_NUMBER, record_number(flag="(?:"), case_rule_refuses),
+    ("the space in the separator of form 4", CHECKER.name, RECORD_NUMBER, record_number(separator="[-]*"),
+     case_rule_refuses),
+    ("the hyphen in the separator of form 4", CHECKER.name, RECORD_NUMBER, record_number(separator="[ ]*"),
+     case_rule_refuses),
+    ("the repeat of the separator of form 4", CHECKER.name, RECORD_NUMBER, record_number(separator="[ -]?"),
+     case_rule_refuses),
+    ("the empty separator of form 4", CHECKER.name, RECORD_NUMBER, record_number(separator="[ -]+"),
+     case_rule_refuses),
+    # A form widened, which ordinary prose must catch.
+    ("the start edge of form 1", CHECKER.name, CAPITALS, '    rf"(?:TOD[O]|DON[E])"\n', case_rule_passes),
+    ("the start edge of form 2", CHECKER.name, LIST_NUMBER, todo_number(start=""), case_rule_passes),
+    ("the start edge of form 3", CHECKER.name, DECISION_ID, '    rf"|D-?[0-9]+"\n', case_rule_passes),
+    ("the start edge of form 4", CHECKER.name, RECORD_NUMBER, record_number(start=""), case_rule_passes),
+    ("the capitals that form 1 needs", CHECKER.name, CAPITALS, '    rf"{START}(?i:TOD[O]|DON[E])"\n',
+     case_rule_passes),
+    ("the number that form 2 needs", CHECKER.name, LIST_NUMBER, todo_number(separator="", number=""),
+     case_rule_passes),
+    ("the capital D that form 3 needs", CHECKER.name, DECISION_ID, '    rf"|{START}[Dd]-?[0-9]+"\n',
+     case_rule_passes),
+    ("the space that form 3 refuses", CHECKER.name, DECISION_ID, '    rf"|{START}D[ -]?[0-9]+"\n',
+     case_rule_passes),
+    ("the number that form 4 needs", CHECKER.name, RECORD_NUMBER, record_number(separator="", number=""),
+     case_rule_passes),
+)
+
+
+def repository() -> list:
+    failures = []
+    done = subprocess.run([sys.executable, "-I", str(TOOL), "--check"], cwd=str(ROOT), stdin=subprocess.DEVNULL,
+                          capture_output=True, timeout=60)
+    if done.returncode != 0:
+        failures.append(f"this tree: build-changelog --check exits {done.returncode}: "
+                        f"{done.stderr.decode('utf-8', 'replace').strip()}")
+    names = tool_names()
+    text = names["HEADER"]
+    if "[`release-notes/`](release-notes/)" not in text or f"]({RELEASES})" not in text:
+        failures.append("the header does not link release-notes/ and the releases page")
+    if not (ROOT / "release-notes").is_dir() or (ROOT / "release-notes").is_symlink():
+        failures.append("the header's link to release-notes/ does not resolve to a folder")
+        return failures
+    versions = []
+    for path in sorted((ROOT / "release-notes").iterdir()):
+        stem = path.name[:-len(".md")]
+        if not path.name.endswith(".md") or not all(part.isascii() and part.isdigit() for part in stem.split(".")):
+            failures.append(f"release-notes/{path.name} is not a notes file named <version>.md")
+            continue
+        versions.append(stem)
+    oldest = min(versions, key=lambda version: tuple(int(part) for part in version.split(".")), default=None)
+    first = names.get("FIRST")
+    if oldest != first or f"from version {oldest}," not in text or f"releases before {oldest}," not in text:
+        failures.append(f"the header names {first} as the first version with notes, but the oldest "
+                        f"notes file is {oldest}")
+    checker = {"__name__": "release_notes_text", "__file__": str(CHECKER)}
+    exec(compile(CHECKER.read_bytes(), str(CHECKER), "exec"), checker)
+    pattern = checker.get("PRIVATE_REFERENCE")
+    if pattern is None:
+        failures.append("tools/release-notes-text.py holds no PRIVATE_REFERENCE pattern")
+        return failures
+    match = pattern.search(text)
+    if match is not None:
+        failures.append(f"the header holds the private reference {match.group()!r}")
+    changelog = ROOT / "CHANGELOG.md"
+    if changelog.is_file() and not changelog.is_symlink():
+        match = pattern.search(changelog.read_bytes().decode("utf-8", "replace"))
+        if match is not None:
+            failures.append(f"CHANGELOG.md holds the private reference {match.group()!r}")
+    return failures
+
+
+def main() -> int:
+    failures = repository()
+    texts = {TOOL.name: TOOL.read_bytes(), CHECKER.name: CHECKER.read_bytes()}
+    cases = 1
+    for case in CASES:
+        cases += 1
+        with tempfile.TemporaryDirectory() as name:
+            failures += case(texts, Path(name))
+    controls = 0
+    for what, file, old, new, case in CONTROLS:
+        controls += 1
+        text = texts[file].decode("utf-8")
+        if text.count(old) != 1:
+            failures.append(f"negative control without {what}: its text occurs {text.count(old)} times in "
+                            f"tools/{file}, not once")
+            continue
+        with tempfile.TemporaryDirectory() as name:
+            found = case({**texts, file: text.replace(old, new).encode("utf-8")}, Path(name))
+        if not found:
+            failures.append(f"negative control without {what}: {case.__name__} still passes, so it would not catch "
+                            "that change")
+    for failure in failures:
+        print(f"FAIL: {failure}")
+    if failures:
+        return 1
+    print(f"OK: {cases} cases and {controls} negative controls of tools/build-changelog.py and the private"
+          " reference rule of tools/release-notes-text.py")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

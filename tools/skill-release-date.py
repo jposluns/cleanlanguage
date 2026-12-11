@@ -8,7 +8,7 @@ renderings under ``site/downloads/``. It is the sibling of
 universal-newline text read, so a ``CRLF`` or a lone ``CR`` line ending agrees,
 and a ``NUL`` byte is preserved (and so rejected) rather than stripped.
 
-The field (item 26) is one meta line, directly after the ``Version:`` line:
+The field is one meta line, directly after the ``Version:`` line:
 
     Released: YYYY-MM-DD
 
@@ -122,11 +122,11 @@ from pathlib import Path
 
 PROG = "skill-release-date"
 
-# Item 26: 1.0.14 is the last undated release. The Released line is required
+# 1.0.14 is the last undated release. The Released line is required
 # when the skill version sorts above this and accepted absent at or below it.
 BASELINE_VERSION = "1.0.14"
 
-# Item 26 (G3): the release workflow refuses to start publishing when fewer
+# G3: the release workflow refuses to start publishing when fewer
 # than this many seconds remain in the UTC day, so the creation of the release
 # and its asset uploads cannot slip past midnight onto a later day than the
 # Released line names.
@@ -140,7 +140,7 @@ PUBLISH_MARGIN_SECONDS = 600
 # absent.
 RELEASED_KEY_LIKE = re.compile(r"(?:\s|[>#*_+|\[-]|[0-9]+[.)])*released(?:[ \t]|[*_])*[:\uff1a]", re.IGNORECASE)
 
-# Item 26: the exit code for an internal failure of the extractor itself,
+# The exit code for an internal failure of the extractor itself,
 # distinct from 4 (the input could not be read).
 INTERNAL_ERROR_EXIT = 6
 RELEASED_LINE = re.compile(r"Released:[ \t]*([0-9]{4}-[0-9]{2}-[0-9]{2})[ \t]*")
@@ -244,7 +244,7 @@ def requires_release_date(version: str) -> bool:
 def release_day_from_published_at(value: str) -> str:
     """Return the UTC calendar day (``YYYY-MM-DD``) of a release ``published_at``.
 
-    UNVERIFIED ASSUMPTION (item 26). This function is the one place the release
+    UNVERIFIED ASSUMPTION. This function is the one place the release
     tooling relies on the meaning of the GitHub REST API ``published_at`` field of
     a release record. It assumes that the field:
 
@@ -362,9 +362,10 @@ USAGE = (
     f" | --json"
 )
 
-# Row 80: the ops of the --json mode, named after the functions they run,
-# each with the exact keys of its request beside "op". Row 89 added
-# parse_date, publish_window and confirm_published for the shell callers.
+# The ops of the --json mode, named after the functions they run, each
+# with the exact keys of its request beside "op". parse_date,
+# publish_window and confirm_published serve the shell callers through
+# their client.
 JSON_REQUEST_KEYS = {
     "extract": ("arg",),
     "requires_release_date": ("arg",),

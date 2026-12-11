@@ -50,13 +50,15 @@ See [INSTALL.md](INSTALL.md) for complete setup instructions.
 
 ## Distribution and assurance
 
-Latest release: [![Latest release](https://img.shields.io/github/v/release/jposluns/cleanlanguage?label=release)](https://github.com/jposluns/cleanlanguage/releases/latest). The [releases page](https://github.com/jposluns/cleanlanguage/releases) is the release history. From version 1.0.16, the notes of each release are a short, high-level summary kept in `release-notes/` in this repository.
+Latest release: [![Latest release](https://img.shields.io/github/v/release/jposluns/cleanlanguage?label=release)](https://github.com/jposluns/cleanlanguage/releases/latest). The [releases page](https://github.com/jposluns/cleanlanguage/releases) is the release history. From version 1.0.16, the notes of each release are a short, high-level summary kept in `release-notes/` in this repository. [CHANGELOG.md](CHANGELOG.md) gathers those notes in 1 file. It normally gains the notes of a version on the pull request that sets that version, before the release is published, so its newest section can name a version that the releases page does not list yet. The check that asks for this is not a required check, and the release workflow does not read CHANGELOG.md, so a section can also be added after its release is published.
 
-Tagged releases provide:
+A release of the current version provides the assets below. Earlier releases differ: the plugin zip, its `.sha256` checksum and `SHA256SUMS` start with version 1.0.17, and the `cleanlanguage.zip` of versions 1.0.14 to 1.0.17 holds its files at the archive root, not inside a `cleanlanguage/` folder, as [INSTALL.md](INSTALL.md) states for builds at those versions. The releases page lists the assets of each release.
 
 - `cleanlanguage.zip`, containing the upload-ready Skill under a stable name, with every file inside 1 `cleanlanguage/` folder;
 - `cleanlanguage-<version>.zip`, the same bytes under a version-named copy, which the site's download buttons serve;
-- a `.sha256` checksum for each.
+- `cleanlanguage-plugin-<version>.zip`, the plugin, which holds the same skill files in the plugin layout with its manifests;
+- a `.sha256` checksum for each of those 3 zips;
+- `SHA256SUMS`, which holds the checksums of the 2 version-named zips in 1 file.
 
 Upgrading from a version before 1.0.11? The skill's internal name changed from `clean-language` to `cleanlanguage`, so uploading the new file adds a second skill beside the old one. Remove the old Clean Language skill first, then install the new file.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests for tools/skill-release-date-client.py, the client the shell callers
-of the Released-line extractor run (row 89).
+of the Released-line extractor run.
 
 The client runs tools/skill-release-date.py in its --json mode and gives a
 content verdict only from a reply that meets the contract. These tests pin:
@@ -61,7 +61,7 @@ ABSENT = "# Skill\nVersion: 1.0.14  \nAuthor: x\n"
 
 # A copy of the extractor whose --json mode breaks for the op BROKEN_OP only,
 # in the way MODE names, while every other op still answers through the real
-# json_main, and whose CLI content modes exit 1 (the defect row 89 removes:
+# json_main, and whose CLI content modes exit 1 (the defect the client removes:
 # the old probe passes, and every CLI content call reads as malformed).
 BROKEN_HOOK = '''
 _real_json_main = json_main
@@ -229,7 +229,7 @@ class ParityTest(unittest.TestCase):
                 self.assertParity((word, *values), (flag, *values))
 
     def test_the_last_representable_day_is_a_verdict(self):
-        # Row 99: on 9999-12-31 the publish window gives a value or a
+        # On 9999-12-31 the publish window gives a value or a
         # refusal (exit 15), never the unavailable exit 16.
         day = "9999-12-31"
         self.assertEqual(run_client("publish-window", day, "9999-12-31T12:00:00Z"), (0, day + "\n", ""))
@@ -241,7 +241,7 @@ class ParityTest(unittest.TestCase):
                 self.assertParity(("publish-window", day, now), ("--publish-window", day, now))
 
     def test_a_version_part_past_the_integer_digit_limit_is_malformed(self):
-        # Row 101: a 4301-digit part is malformed (exit 11), never the
+        # A 4301-digit part is malformed (exit 11), never the
         # unavailable exit 16, and a 4300-digit part still compares.
         version = "1.0." + "9" * 4301
         self.assertEqual(
@@ -1699,7 +1699,7 @@ class IsolationTest(unittest.TestCase):
         )
         pair = Pair(body)
         try:
-            env = dict(os.environ, ROW89_CANARY="1", PYTHONPATH="/nowhere")
+            env = dict(os.environ, CLIENT_CANARY="1", PYTHONPATH="/nowhere")
             proc = subprocess.run([sys.executable, "-I", str(pair.client), "requires-date", "x"],
                                   capture_output=True, text=True, env=env, cwd=pair.root)
         finally:

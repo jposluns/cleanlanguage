@@ -4,14 +4,17 @@
 # its letter case; every matching line of a path must hold the marker of exactly 1 row.
 # A line holds a marker when the marker occurs anywhere in it, as tools/check-licence-names.py
 # reads it; the gate gives ^ and $ no special meaning.
-# Every row below, whatever its owner, has the whole text of the line it claims as its marker and
-# claims 1 line, so a change inside a claimed line leaves it unclaimed, while text added before or
-# after it leaves it claimed.
-# Owner: unit-2 or unit-3 changes the line in that unit of TODO 243; keep stays as it is.
+# Every row below, whatever its owner, claims 1 line. Each row but 1 has the whole text of the line
+# it claims as its marker, so a change inside that line leaves it unclaimed, while text added before
+# or after it leaves it claimed. The row of .baseline/SPECIFICATION.md has as its marker its line up
+# to the end of the sentence before a decision id of the site template package, so this file holds
+# no such id; a change to the text after that marker leaves the line claimed, and
+# tools/check-baseline-pin.py fails on any change to the bytes of that file.
+# Owner: unit-2 or unit-3 changes the line in that unit of the licence name work; keep stays as it is.
 # The gate refuses an owner other than unit-2, unit-3 or keep; whether the owner is right is reviewed.
 # path	count	owner	marker
 .aiqt/pin.toml	1	keep	license = "CC-BY-SA-4.0"  # licence of the adopted v1.0.0 source; the pack was later relicensed to Apache-2.0 by the author (jposluns/guardrails LICENSE, verified 2026-09-22), now reflected in NOTICE.md and .claude/CLAUDE.md; this adoption-time field advances on a re-vendor to an Apache-licensed release
-.baseline/SPECIFICATION.md	1	keep	Path `/license/` (`license/index.html`), heading "Licence" in the label and "Licence" as the navigation item; `h1` is the licence's name. Content, in order: the scope sentence with links to the licence file in the repository (where the project has a public repository) and the canonical licence text; "Parts under a different licence" where applicable; "What you may do", a complete plain-language summary of the licence's conditions and limits with the clause numbers read from the licence text and the sentence "The licence text governs; this is a summary, not legal advice."; the owner's note in a callout ("Jeff Posluns prefers to publish openly and releases each project under the licence that best fits it: open source licences for software, and public domain or Creative Commons licences for documentation and content."); the Next block. No file named `license.html` may exist beside the folder (it would shadow the folder on Cloudflare Pages). From 1.15.0 (D-157) the list "Parts under a different licence" also holds the template's parts. Every site lists the template's fonts (SIL OFL 1.1) and the GitHub, LinkedIn and ORCID marks (their owners' terms). A site whose own licence is the Apache License 2.0 does not list the site template, and its scope sentence may cover it. A site whose own licence is not the Apache License 2.0 also lists the site template (Apache License 2.0, Copyright 2026 Jeff Posluns), and its scope sentence does not claim the template. `reference/license.html` shows the page of a site under the Apache License 2.0.
+.baseline/SPECIFICATION.md	1	keep	Path `/license/` (`license/index.html`), heading "Licence" in the label and "Licence" as the navigation item; `h1` is the licence's name. Content, in order: the scope sentence with links to the licence file in the repository (where the project has a public repository) and the canonical licence text; "Parts under a different licence" where applicable; "What you may do", a complete plain-language summary of the licence's conditions and limits with the clause numbers read from the licence text and the sentence "The licence text governs; this is a summary, not legal advice."; the owner's note in a callout ("Jeff Posluns prefers to publish openly and releases each project under the licence that best fits it: open source licences for software, and public domain or Creative Commons licences for documentation and content."); the Next block. No file named `license.html` may exist beside the folder (it would shadow the folder on Cloudflare Pages).
 .github/squash/279.txt	1	keep	Places that still name CC BY-SA 4.0, the earlier licence, as the
 .github/squash/279.txt	1	keep	    git grep -c -i -E 'BY-SA|ShareAlike|Creative Commons'
 .github/squash/279.txt	1	keep	also include lines that name Creative Commons but not as this

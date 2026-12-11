@@ -243,12 +243,12 @@ DIGEST_DIGITS = 16
 # of the line: a URL-userinfo fixture at the project's own domain, which the release-link tests
 # use as a redirect form on this site's origin that the checker must refuse. Its host must stay
 # this site's origin to keep that meaning, so it cannot move to a reserved documentation domain.
-# Then the 5 upstream author address lines of the verbatim vendored files (owner decision Entry 419).
+# Then the 5 upstream author address lines of the verbatim vendored files, which an owner decision allows.
 ALLOWLIST = {
     "tools/test-release-links.py": (
         "        (\"/r https://" + "user" + "@" + "cleanlanguage.ai/downloads/a.md 301\", \"form\"),",
     ),
-    # Upstream authorship in verbatim vendored files, under owner decision Entry 419: the author
+    # Upstream authorship in verbatim vendored files, under an owner decision: the author
     # address line of each wheel's metadata and of six.py, kept as the wheels ship them so the
     # vendored files keep their SHA256 in tools/vendor/SHA256SUMS. Each entry covers its own file.
     "tools/vendor/html5lib-1.1.dist-info/METADATA": (
@@ -567,7 +567,7 @@ def scan(root, allowlist, git=GIT):
         rel_label = path_label(rel)
         for position, line in enumerate(lines, 1):
             if (rel, line.encode("utf-8")) not in used:
-                failures.append("{}: stale allowlist entry {}, no line that holds a hit, sha256 {}".format(
+                failures.append("{}: stale allowlist entry number {}, no line that holds a hit, sha256 {}".format(
                     rel_label, position, digest(line.encode("utf-8"))))
     return failures, read
 
@@ -1084,7 +1084,7 @@ class FixtureRepository(unittest.TestCase):
             expected += [named + ": email-shaped text in the path name, sha256 " + hit,
                          named + ":2: email-shaped text, sha256 " + hit]
         expected.append("path sha256 " + sha256_prefix(first.encode("ascii"))
-                        + ": stale allowlist entry 1, no line that holds a hit, sha256 " + sha256_prefix(b"gone"))
+                        + ": stale allowlist entry number 1, no line that holds a hit, sha256 " + sha256_prefix(b"gone"))
         self.assertEqual(failures, expected)
         for failure in failures:
             self.assertNotIn("worker-label-example", failure)
@@ -1238,7 +1238,7 @@ class FixtureRepository(unittest.TestCase):
         self.assertEqual(failures[0], named + ": email-shaped text in the path name, sha256 "
                          + sha256_prefix(rel.encode("ascii")))
         self.assertEqual(failures[1], named + ": unreadable: missing")
-        self.assertEqual(failures[2], named + ": stale allowlist entry 1, no line that holds a hit, sha256 "
+        self.assertEqual(failures[2], named + ": stale allowlist entry number 1, no line that holds a hit, sha256 "
                          + sha256_prefix(b"gone"))
         for failure in failures:
             self.assertNotIn("placeholder-mail", failure)
@@ -1252,7 +1252,7 @@ class FixtureRepository(unittest.TestCase):
         failures, _ = scan(self.root, {"t.py": (moved,)})
         self.assertEqual(len(failures), 2, failures)
         self.assertTrue(failures[0].startswith("t.py:1: email-shaped text, sha256 "), failures)
-        self.assertEqual(failures[1], "t.py: stale allowlist entry 1, no line that holds a hit, sha256 "
+        self.assertEqual(failures[1], "t.py: stale allowlist entry number 1, no line that holds a hit, sha256 "
                          + sha256_prefix(moved.encode("ascii")))
 
     def test_an_allowlist_entry_covers_only_its_exact_line(self):
@@ -1290,9 +1290,9 @@ class FixtureRepository(unittest.TestCase):
         self.assertEqual(hits_in(exempt_only.encode("ascii")), [])
         self.add("t.py", plain + "\n" + exempt_only + "\n" + held + "\n")
         self.assertEqual(scan(self.root, {"t.py": (plain, exempt_only, held)}), ([
-            "t.py: stale allowlist entry 1, no line that holds a hit, sha256 "
+            "t.py: stale allowlist entry number 1, no line that holds a hit, sha256 "
             + sha256_prefix(plain.encode("ascii")),
-            "t.py: stale allowlist entry 2, no line that holds a hit, sha256 "
+            "t.py: stale allowlist entry number 2, no line that holds a hit, sha256 "
             + sha256_prefix(exempt_only.encode("ascii"))], 1))
 
     def test_a_missing_stored_blob_fails_naming_it(self):

@@ -120,6 +120,7 @@ run python3 -I tools/check-orchestration-registry.py
 run python3 -I tools/test-orchestration-registry.py
 run python3 -I tools/test-no-qa-labels.py
 run python3 -I tools/test-no-worker-identifiers.py
+run python3 -I tools/test-no-private-references.py
 run python3 -I tools/test-orch-stage1-hooks.py
 run python3 -I tools/test-orch-enumerate-backlog.py
 run python3 -I tools/test-orch-migrate-todo.py
@@ -148,6 +149,8 @@ run python3 -I tools/test-skill-release-date.py
 run python3 -I tools/test-skill-release-date-client.py
 run bash tools/test-portable-text-release-date.sh
 run tools/check-portable-text-sync.sh
+run python3 -I tools/test-build-changelog.py
+run python3 -I tools/build-changelog.py --check
 run python3 -I tools/test-check-skill-consistency.py
 run python3 -I tools/check-skill-consistency.py
 run python3 -I tools/test-instructions-page.py

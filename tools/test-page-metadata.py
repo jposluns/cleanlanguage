@@ -2221,7 +2221,7 @@ READINGS = (
     Reading("merge base, line 2", ("merge-base",), b"{main}\n{name}\n", b"{main}", ALL, MERGE_BASE,
             (SHA1, SHA256)),
     # A tree entry of each mode and type pair, at HEAD and at the merge base.
-    *[Reading(f"tree entry {pair.decode('ascii')}, {where}", ("ls-tree", "-z", revision),
+    *[Reading(f"tree entry of {pair.decode('ascii')}, {where}", ("ls-tree", "-z", revision),
               pair + b" {name}\tsite/index.html\0", b"{blob}", ALL, (("last_change_date", "blob_at", place),),
               (SHA1, SHA256))
       for where, revision, place in (("HEAD", "HEAD", 1), ("merge base", "{main}", 2))
@@ -2265,7 +2265,7 @@ FAULTS = (
     Fault("HEAD", "form", lambda valid, digits: b"HEAD",
           ("listing, protected, line 1", "merge base, line 1", "merge base, line 2")),
     Fault("zz", "form", lambda valid, digits: b"zz", ("listing, below, line 1, then protected", HASH_OBJECT)),
-    Fault("1 digit more", "form", lambda valid, digits: valid + b"0", ("tree entry 100644 blob, HEAD",)),
+    Fault("1 digit more", "form", lambda valid, digits: valid + b"0", ("tree entry of 100644 blob, HEAD",)),
     *[Fault(f"every digit {char.decode('ascii')}", "form", lambda valid, digits, char=char: char * digits,
             (HASH_OBJECT,))
       for char in BAD_DIGITS],
@@ -2274,7 +2274,7 @@ FAULTS = (
       for char in BAD_DIGITS],
     Fault("other format's length in 0 to 7", "length",
           lambda valid, digits: (b"01234567" * 8)[:OTHER_LENGTH[digits]],
-          tuple(f"tree entry {pair.decode('ascii')}, {where}" for where in ("HEAD", "merge base")
+          tuple(f"tree entry of {pair.decode('ascii')}, {where}" for where in ("HEAD", "merge base")
                 for pair in TREE_PAIRS[:3])),
 )
 

@@ -2076,7 +2076,7 @@ REDIRECT_REASONS = {
 
 class RedirectHopTest(unittest.TestCase):
     """Every rule of the committed site/_redirects is in a closed form that every reader of it reads alike, and each
-    rule that stays on this site reaches a file under site/ in 1 hop (Entry 133).
+    rule that stays on this site reaches a file under site/ in 1 hop.
 
     The test refuses every line, rule and documented target outside this form:
 

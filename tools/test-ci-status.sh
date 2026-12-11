@@ -100,7 +100,7 @@ head_runs() {
 
 GA_PRESENT="$(runs "$REQ_GA" "$CF")"
 GA_REVERSED="$(runs "$CF" "$DG_OK" "$CST_OK" "$APM_OK" "$SD_OK" "$PM_OK")"
-# The reading every github-actions run satisfied before row 66: one unnamed
+# The reading every github-actions run satisfied in an earlier version: one unnamed
 # github-actions job (display name check, as the sitemap job has) beside the
 # Cloudflare build. None of the 5 required Actions checks is in it.
 GENERIC_GA='{"check_runs":[
@@ -3667,7 +3667,7 @@ run_empty_shape_case "an empty workflow file is named empty-workflow" ""
 run_empty_shape_case "a workflow of one blank line is named empty-workflow" "\n"
 run_empty_shape_case "a workflow of blank lines and comments is named empty-workflow" "\n# a comment\n  \n"
 
-# Commit sha and repository contract (backlog row 86). The tool accepts only a
+# Commit sha and repository contract. The tool accepts only a
 # full 40-character hexadecimal sha and makes no local git call, so no case needs
 # a git repository. Each case copies ci-status.sh and ci-status.py into a
 # throwaway tools directory, runs the copy from /, and serves a green reading

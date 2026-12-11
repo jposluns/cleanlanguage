@@ -991,7 +991,7 @@ class Refusals(GateCase):
             self.repo.set_rows("README.md\t1\tkeep\tcc by-sa 4.0")
             try:
                 self.refused("README.md:3: names a licence term and no allowlist row claims it",
-                             also=("allowlist row 2 (keep, marker 'cc by-sa 4.0') is stale: it claims 0 line(s), "
+                             also=("allowlist row number 2 (keep, marker 'cc by-sa 4.0') is stale: it claims 0 line(s), "
                                    "the allowlist says 1",))
             finally:
                 self.repo.set_rows(ROW)
@@ -999,7 +999,7 @@ class Refusals(GateCase):
         with self.subTest(case="marker in upper case, line in lower case"):
             self.repo.track("README.md", b"# Example\n\nLicence: cc by-sa 4.0\n")
             self.refused("README.md:3: names a licence term and no allowlist row claims it",
-                         also=("allowlist row 2 (keep, marker 'CC BY-SA 4.0') is stale: it claims 0 line(s), "
+                         also=("allowlist row number 2 (keep, marker 'CC BY-SA 4.0') is stale: it claims 0 line(s), "
                                "the allowlist says 1",))
             self.repo.track("README.md", README)
             self.control()
@@ -1010,7 +1010,7 @@ class Refusals(GateCase):
         self.repo.track("dotted.md", b"Licence: CC BY-SA 4x0\n")
         self.repo.add_row("dotted.md\t1\tkeep\tCC BY-SA 4.0")
         self.refused("dotted.md:1: names a licence term and no allowlist row claims it",
-                     also=("dotted.md: allowlist row 3 (keep, marker 'CC BY-SA 4.0') is stale: it claims 0 line(s), "
+                     also=("dotted.md: allowlist row number 3 (keep, marker 'CC BY-SA 4.0') is stale: it claims 0 line(s), "
                            "the allowlist says 1",))
 
     def test_removed_line_leaves_a_stale_row(self):
@@ -1029,7 +1029,7 @@ class Refusals(GateCase):
     def test_new_line_of_a_claimed_kind_leaves_a_stale_row(self):
         self.control()
         self.repo.track("README.md", README + b"Licence: CC BY-SA 4.0\n")
-        self.refused("README.md: allowlist row 2 (keep, marker 'CC BY-SA 4.0') is stale: it claims 2 line(s), "
+        self.refused("README.md: allowlist row number 2 (keep, marker 'CC BY-SA 4.0') is stale: it claims 2 line(s), "
                      "the allowlist says 1", out_text=PREFIX + "checked: 2 lines in 1 files; 1 problem(s)\n")
 
     def test_count_of_any_length_is_read(self):
@@ -1043,17 +1043,17 @@ class Refusals(GateCase):
         self.repo.add_row("README.md\t1\tunit-3\tBY-SA 4.0")
         # A line that holds the markers of 2 rows is claimed by neither, so each row, of count 1, claims 0
         # lines and is stale.
-        self.refused("README.md:3: holds the markers of allowlist rows 2, 3, so it is ambiguous and no row claims it",
-                     also=("allowlist row 2 (keep, marker 'CC BY-SA 4.0') is stale: it claims 0 line(s)",
-                           "allowlist row 3 (unit-3, marker 'BY-SA 4.0') is stale: it claims 0 line(s)"))
+        self.refused("README.md:3: holds the markers of the allowlist rows numbered 2, 3, so it is ambiguous and no row claims it",
+                     also=("allowlist row number 2 (keep, marker 'CC BY-SA 4.0') is stale: it claims 0 line(s)",
+                           "allowlist row number 3 (unit-3, marker 'BY-SA 4.0') is stale: it claims 0 line(s)"))
 
     def test_three_markers_on_one_line(self):
         # A line that holds the markers of 3 rows is claimed by none, as with 2. The problem lines are
         # compared whole, so a line that showed any of the file's text would fail.
         self.control()
         self.repo.set_rows(ROW, "README.md\t1\tunit-3\tBY-SA 4.0", "README.md\t1\tunit-2\tLicence:")
-        stale = "README.md: allowlist row {} ({}, marker '{}') is stale: it claims 0 line(s), the allowlist says 1"
-        lines = (PREFIX + "README.md:3: holds the markers of allowlist rows 2, 3, 4, so it is ambiguous and no row "
+        stale = "README.md: allowlist row number {} ({}, marker '{}') is stale: it claims 0 line(s), the allowlist says 1"
+        lines = (PREFIX + "README.md:3: holds the markers of the allowlist rows numbered 2, 3, 4, so it is ambiguous and no row "
                  "claims it", PREFIX + stale.format(2, "keep", "CC BY-SA 4.0"),
                  PREFIX + stale.format(3, "unit-3", "BY-SA 4.0"), PREFIX + stale.format(4, "unit-2", "Licence:"))
         err = self.refused(lines[0], also=lines[1:], out_text=PREFIX + "checked: 1 lines in 1 files; 4 problem(s)\n")
@@ -1067,7 +1067,7 @@ class Refusals(GateCase):
             ("README.md\t1\tkeep\tLicence:\r", "it holds a carriage return"),
             ("README.md\t1\tunit-9\tLicence:", "the owner 'unit-9' is none of unit-2, unit-3, keep"),
             ("README.md\t1\tkeep\t", "the marker is empty"),
-            (ROW, "it repeats the path and marker of row 2"),
+            (ROW, "it repeats the path and marker of row number 2"),
             ("missing.md\t1\tkeep\tLicence:", "missing.md is not a tracked path"),
         ]
         cases += [(f"{path}\t1\tkeep\tLicence:", f"{path} is a named exception") for path in NAMED_EXCEPTIONS]
@@ -1084,7 +1084,7 @@ class Refusals(GateCase):
         self.control()
         self.repo.set_rows(ROW, "README.md\t0\tkeep\tLicence:", "README.md\t1\tkeep\tLicence:")
         self.refused(f"{ALLOWLIST}:3: malformed row: the count '0' {BAD_COUNT}",
-                     also=(f"{ALLOWLIST}:4: malformed row: it repeats the path and marker of row 3",))
+                     also=(f"{ALLOWLIST}:4: malformed row: it repeats the path and marker of row number 3",))
 
     def test_row_without_4_fields_or_with_a_carriage_return_is_no_earlier_row(self):
         self.control()
@@ -1111,7 +1111,7 @@ class Refusals(GateCase):
             self.control()
         rows = (
             ("README.md\t1\tkeep\tx\x1by",
-             f"{PREFIX}README.md: allowlist row 3 (keep, marker 'x\\x1by') is stale: it claims 0 line(s), "
+             f"{PREFIX}README.md: allowlist row number 3 (keep, marker 'x\\x1by') is stale: it claims 0 line(s), "
              "the allowlist says 1"),
             ("README.md\t1\x1b\tkeep\tLicence:", f"{PREFIX}{ALLOWLIST}:3: malformed row: the count '1\\x1b' {BAD_COUNT}"),
             ("README.md\t1\tke\x1bep\tLicence:",
@@ -1202,11 +1202,11 @@ class Refusals(GateCase):
         with self.subTest(line="a line that holds the markers of 2 rows, and their stale rows"):
             self.repo.track(name, b"CC BY-SA 4.0\n")
             self.repo.set_rows(ROW, f"{name}\t1\tkeep\tCC BY-SA 4.0", f"{name}\t1\tunit-3\tBY-SA 4.0")
-            lines = (f"{PREFIX}{shown}:1: holds the markers of allowlist rows 3, 4, so it is ambiguous and no row "
+            lines = (f"{PREFIX}{shown}:1: holds the markers of the allowlist rows numbered 3, 4, so it is ambiguous and no row "
                      "claims it",
-                     f"{PREFIX}{shown}: allowlist row 3 (keep, marker 'CC BY-SA 4.0') is stale: it claims 0 line(s), "
+                     f"{PREFIX}{shown}: allowlist row number 3 (keep, marker 'CC BY-SA 4.0') is stale: it claims 0 line(s), "
                      "the allowlist says 1",
-                     f"{PREFIX}{shown}: allowlist row 4 (unit-3, marker 'BY-SA 4.0') is stale: it claims 0 line(s), "
+                     f"{PREFIX}{shown}: allowlist row number 4 (unit-3, marker 'BY-SA 4.0') is stale: it claims 0 line(s), "
                      "the allowlist says 1")
             err = self.refused(lines[0], also=lines[1:])
             self.assertEqual(err, "".join(line + "\n" for line in lines))

@@ -43,11 +43,11 @@ for an extractor changed after the test has loaded the gate, at 2 places:
 the tree setUp writes and the repository. No case holds that the other
 copies come from the hashed bytes, or that no line of this test reads
 either file from the repository again: that rests on review of this test,
-as item 4 of the residual says, and a read of either file from the
+as point 4 of the residual says, and a read of either file from the
 repository put back at such a site passes every case. The comparison must
 stay before the load.
 Renew a digest only after reading the diff of its file since its last
-reviewed revision. What the digest shows, and no more, is item 1 of the
+reviewed revision. What the digest shows, and no more, is point 1 of the
 residual below.
 
 The gate's rule for keys is held where the gate decodes, not by watching
@@ -155,7 +155,7 @@ RESERVED_PREFIXES = ("claude-", "anthropic-", "anthropics-", "cc-plugin-")
 # Written out, not read from the gate.
 MAX_JSON_DEPTH = 64
 # The tags of the 4 checks, written out, not read from the gate.
-TAGS = ("D1", "D2", "D3", "D4")
+TAGS = ("PD1", "PD2", "PD3", "PD4")
 # The stand-ins for a message and for a type name that cannot be made, written out.
 UNSHOWN_MESSAGE = "(a message that cannot be shown)"
 UNSHOWN_NAME = "(a name that cannot be shown)"
@@ -163,8 +163,8 @@ UNSHOWN_NAME = "(a name that cannot be shown)"
 BREAKS = ("\n", "\r", "\x0b", "\x85", "\u2028")
 # A folder name that holds a line break and, after it, the start of a forged FAIL line; and how the
 # gate shows it.
-BROKEN = "h\nFAIL D9: k"
-BROKEN_SHOWN = "h\\nFAIL D9: k"
+BROKEN = "h\nFAIL PD9: k"
+BROKEN_SHOWN = "h\\nFAIL PD9: k"
 # The arguments that make a copy of this test, once its gate has loaded, run 1 short case, so that a copy
 # whose loader lets a gate load ends with that case's exit status, never with a run of the whole test.
 LOADED_ONLY = ("-k", "test_conforming_tree_passes")
@@ -183,7 +183,7 @@ def _made(make, stand_in: str) -> str:
 # The sha256 of each file of the repository that the gate's command executes, the gate and the extractor,
 # as a reviewer accepted it. Renew a digest only after reading the diff of its file since its last reviewed
 # revision.
-GATE_SHA256 = "9ea226f4bfb777baab99c45a711bd32a10c3d26dccb15542fab1eaa659d7a73c"
+GATE_SHA256 = "b90bea88fd712b340349092e18c7c7683fff181c84f2fab7e9c1c08ffb8c58ab"
 EXTRACTOR_SHA256 = "d8eda8734bd86c071bcc53662fbdf90cbbb6e9b2656674be1e37f24b97fba771"
 EXECUTED_SHA256 = {MODULE_PATH: GATE_SHA256, REAL_EXTRACTOR: EXTRACTOR_SHA256}
 # The digest check. It must stay before the load below, so that no byte of either file runs in this process
@@ -242,7 +242,7 @@ def loud(text: str):
     """A __str__ that prints a forged FAIL line to standard output and a forged last line to standard
     error, then returns text."""
     def __str__(self):
-        print("FAIL D9: forged")
+        print("FAIL PD9: forged")
         print("UNREADABLE: exit 3", file=sys.stderr)
         return text
     return __str__
@@ -308,7 +308,7 @@ CONFLICTS = ("claude-x", ["claude-x"], {"name": "claude-x"})
 # A key outside READ_KEYS in every letter case.
 UNKNOWN_KEY = "x-perturbed"
 # The last line of a run that passes, but for the version at its end; written out, not read from the gate.
-OK_LINE = ("OK: D1 to D4 hold (names agree, sources exist, versions agree, dependencies resolve); the plugin, "
+OK_LINE = ("OK: PD1 to PD4 hold (names agree, sources exist, versions agree, dependencies resolve); the plugin, "
            "marketplace and site key are 'cleanlanguage' at version ")
 
 
@@ -592,33 +592,33 @@ class PluginDistributionTest(unittest.TestCase):
         path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
     def test_conforming_tree_passes(self):
-        output = self.expect(0, "OK: D1 to D4 hold", "2 relative sources resolved", "0 dependencies read")
+        output = self.expect(0, "OK: PD1 to PD4 hold", "2 relative sources resolved", "0 dependencies read")
         self.assertNotIn("FAIL", output)
 
     def test_marketplace_named_jposluns_fails_d1(self):
         self.edit_json(gate.MARKETPLACE, lambda d: d.update(name="jposluns"))
-        self.expect(1, "FAIL D1: .claude-plugin/marketplace.json name is 'jposluns', not 'cleanlanguage'")
+        self.expect(1, "FAIL PD1: .claude-plugin/marketplace.json name is 'jposluns', not 'cleanlanguage'")
 
     def test_entry_name_differs_from_manifest_name_fails_d1(self):
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"][0].update(name="clean-language"))
-        self.expect(1, "FAIL D1: .claude-plugin/marketplace.json plugins[0].name is 'clean-language'")
+        self.expect(1, "FAIL PD1: .claude-plugin/marketplace.json plugins[0].name is 'clean-language'")
 
     def test_manifest_name_differs_fails_d1(self):
         self.edit_json(gate.CLAUDE_MANIFEST, lambda d: d.update(name="clean-language"))
-        self.expect(1, "FAIL D1: cleanlanguage/.claude-plugin/plugin.json name is 'clean-language'")
+        self.expect(1, "FAIL PD1: cleanlanguage/.claude-plugin/plugin.json name is 'clean-language'")
 
     def test_second_plugin_entry_fails_d1(self):
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"].append(dict(d["plugins"][0])))
-        self.expect(1, "FAIL D1: .claude-plugin/marketplace.json lists 2 plugins, not exactly 1")
+        self.expect(1, "FAIL PD1: .claude-plugin/marketplace.json lists 2 plugins, not exactly 1")
 
     def test_reserved_prefix_fails_d1(self):
         self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d.update(name="claude-guardrails"))
-        self.expect(1, "FAIL D1: plugin/.claude-plugin/marketplace.json name 'claude-guardrails' starts with a "
+        self.expect(1, "FAIL PD1: plugin/.claude-plugin/marketplace.json name 'claude-guardrails' starts with a "
                        "reserved prefix")
 
     def test_missing_source_folder_fails_d2(self):
         self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d["plugins"][0].update(source="./absent"))
-        self.expect(1, "FAIL D2: plugin/.claude-plugin/marketplace.json plugins[0].source './absent' does not "
+        self.expect(1, "FAIL PD2: plugin/.claude-plugin/marketplace.json plugins[0].source './absent' does not "
                        "resolve: plugin/absent is missing")
 
     def test_source_with_dotdot_in_each_marketplace_fails_d2(self):
@@ -628,7 +628,7 @@ class PluginDistributionTest(unittest.TestCase):
                 saved = (self.root / rel).read_bytes()
                 self.edit_json(rel, lambda d: d["plugins"][0].update(source=source))
                 try:
-                    self.expect(1, f"FAIL D2: {rel} plugins[0].source '{source}' has an empty, '.' or '..' "
+                    self.expect(1, f"FAIL PD2: {rel} plugins[0].source '{source}' has an empty, '.' or '..' "
                                    "component", "1 relative source resolved", count=1)
                 finally:
                     (self.root / rel).write_bytes(saved)
@@ -636,29 +636,29 @@ class PluginDistributionTest(unittest.TestCase):
     def test_symlinked_source_fails_d2(self):
         os.symlink(self.root / "cleanlanguage", self.root / "linked")
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"][0].update(source="./linked"))
-        self.expect(1, "FAIL D2: .claude-plugin/marketplace.json plugins[0].source './linked' does not resolve: "
+        self.expect(1, "FAIL PD2: .claude-plugin/marketplace.json plugins[0].source './linked' does not resolve: "
                        "linked is a symlink", count=1)
 
     def test_claude_manifest_version_differs_fails_d3(self):
         self.edit_json(gate.CLAUDE_MANIFEST, lambda d: d.update(version="1.0.16"))
-        self.expect(1, "FAIL D3: the versions differ", "cleanlanguage/.claude-plugin/plugin.json version '1.0.16'")
+        self.expect(1, "FAIL PD3: the versions differ", "cleanlanguage/.claude-plugin/plugin.json version '1.0.16'")
 
     def test_agent_manifest_version_differs_fails_d3(self):
         self.edit_json(gate.AGENT_MANIFEST, lambda d: d.update(version="1.0.16"))
-        self.expect(1, "FAIL D3: the versions differ", "cleanlanguage/plugin.json version '1.0.16'")
+        self.expect(1, "FAIL PD3: the versions differ", "cleanlanguage/plugin.json version '1.0.16'")
 
     def test_skill_version_differs_fails_d3(self):
         self.write_text(gate.SKILL_MD, "# Clean Language\n\nVersion: 1.0.16\n")
-        self.expect(1, "FAIL D3: the versions differ", "SKILL.md Version: line '1.0.16'")
+        self.expect(1, "FAIL PD3: the versions differ", "SKILL.md Version: line '1.0.16'")
 
     def test_marketplace_entry_version_differs_fails_d3(self):
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"][0].update(version="1.0.16"))
-        self.expect(1, "FAIL D3: the versions differ", "plugins[0].version '1.0.16'")
+        self.expect(1, "FAIL PD3: the versions differ", "plugins[0].version '1.0.16'")
 
     def test_unresolved_dependency_fails_d4(self):
         self.edit_json("plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json",
                        lambda d: d.update(dependencies=["cleanlanguage"]))
-        self.expect(1, "FAIL D4: plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json dependency "
+        self.expect(1, "FAIL PD4: plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json dependency "
                        "'cleanlanguage' names no plugin", "1 dependency read")
 
     def test_resolved_dependency_is_counted(self):
@@ -680,7 +680,7 @@ class PluginDistributionTest(unittest.TestCase):
     def test_json_keys_alike_but_for_letter_case_pass(self):
         # 2 keys of 1 object that differ only in letter case are 2 keys, not 1 key repeated.
         self.write_text(gate.AGENT_MANIFEST, '{"name": "cleanlanguage", "version": "1.0.15", "Version": "2"}\n')
-        self.expect(0, "OK: D1 to D4 hold")
+        self.expect(0, "OK: PD1 to PD4 hold")
 
     def key_setups(self) -> list:
         """The setups of test_keys_in_another_letter_case_are_not_read, each (rel, change, lines): the file
@@ -695,7 +695,7 @@ class PluginDistributionTest(unittest.TestCase):
         root, vend = ".claude-plugin/marketplace.json", "plugin/.claude-plugin/marketplace.json"
 
         def reach(rel, index, name, manifest_rel, reached):
-            return (f"D1: {rel} plugins[{index}].name is {name!r}, but the manifest its source reaches, "
+            return (f"PD1: {rel} plugins[{index}].name is {name!r}, but the manifest its source reaches, "
                     f"{manifest_rel}, is named {reached!r}")
 
         def other(key, value=None, entry=False):
@@ -746,28 +746,28 @@ class PluginDistributionTest(unittest.TestCase):
         return [
             # Each key, in each file and plugin entry where the gate reads it.
             (root, other("name"),
-             [f"D1: {root} name is None, not 'cleanlanguage'", f"D1: {root} name is None, not a name"]),
-            (root, other("plugins"), [f"D1: {root} lists no plugins, not exactly 1", f"D2: {root} has no plugins list"]),
+             [f"PD1: {root} name is None, not 'cleanlanguage'", f"PD1: {root} name is None, not a name"]),
+            (root, other("plugins"), [f"PD1: {root} lists no plugins, not exactly 1", f"PD2: {root} has no plugins list"]),
             (root, other("name", entry=True),
-             [f"D1: {root} plugins[0].name is None, not 'cleanlanguage'", f"D1: {root} plugins[0].name is None, not a name",
+             [f"PD1: {root} plugins[0].name is None, not 'cleanlanguage'", f"PD1: {root} plugins[0].name is None, not a name",
               reach(root, 0, None, gate.CLAUDE_MANIFEST, "cleanlanguage")]),
-            (root, other("source", entry=True), [f"D2: {root} plugins[0] has no source"]),
+            (root, other("source", entry=True), [f"PD2: {root} plugins[0] has no source"]),
             (root, other("version", "9.9.9", True), []),
             (root, other("dependencies", ["no-such-plugin"], True), []),
-            (vend, other("name"), [f"D1: {vend} name is None, not a name"]),
-            (vend, other("plugins"), [f"D2: {vend} has no plugins list"]),
+            (vend, other("name"), [f"PD1: {vend} name is None, not a name"]),
+            (vend, other("plugins"), [f"PD2: {vend} has no plugins list"]),
             (vend, other("name", entry=True),
-             [f"D1: {vend} plugins[0].name is None, not a name", reach(vend, 0, None, hooks, "aiqt-guardrails-hooks")]),
-            (vend, other("source", entry=True), [f"D2: {vend} plugins[0] has no source"]),
+             [f"PD1: {vend} plugins[0].name is None, not a name", reach(vend, 0, None, hooks, "aiqt-guardrails-hooks")]),
+            (vend, other("source", entry=True), [f"PD2: {vend} plugins[0] has no source"]),
             (vend, other("dependencies", ["no-such-plugin"], True), []),
             (gate.CLAUDE_MANIFEST, other("name"),
-             [f"D1: {gate.CLAUDE_MANIFEST} name is None, not 'cleanlanguage'",
+             [f"PD1: {gate.CLAUDE_MANIFEST} name is None, not 'cleanlanguage'",
               reach(root, 0, "cleanlanguage", gate.CLAUDE_MANIFEST, None)]),
-            (gate.CLAUDE_MANIFEST, other("version"), [f"D3: {gate.CLAUDE_MANIFEST} version is None, not a version"]),
+            (gate.CLAUDE_MANIFEST, other("version"), [f"PD3: {gate.CLAUDE_MANIFEST} version is None, not a version"]),
             (gate.CLAUDE_MANIFEST, other("dependencies", ["no-such-plugin"]), []),
-            (gate.AGENT_MANIFEST, other("name"), [f"D1: {gate.AGENT_MANIFEST} name is None, not 'cleanlanguage'"]),
-            (gate.AGENT_MANIFEST, other("version"), [f"D3: {gate.AGENT_MANIFEST} version is None, not a version"]),
-            (gate.SITE_JSON, other("site_key"), [f"D1: {gate.SITE_JSON} site_key is None, not 'cleanlanguage'"]),
+            (gate.AGENT_MANIFEST, other("name"), [f"PD1: {gate.AGENT_MANIFEST} name is None, not 'cleanlanguage'"]),
+            (gate.AGENT_MANIFEST, other("version"), [f"PD3: {gate.AGENT_MANIFEST} version is None, not a version"]),
+            (gate.SITE_JSON, other("site_key"), [f"PD1: {gate.SITE_JSON} site_key is None, not 'cleanlanguage'"]),
             (hooks, other("name"), [reach(vend, 0, "aiqt-guardrails-hooks", hooks, None)]),
             (hooks, other("dependencies", ["no-such-plugin"]), []),
             # Each read of a key the setups above change, but whose output those setups leave alone: the
@@ -775,41 +775,41 @@ class PluginDistributionTest(unittest.TestCase):
             # a dependency's marketplace; and an entry's name as a dependency names it and as the plugin a
             # list belongs to.
             (root, plugins_other(name="claude-x", version="9.9.9", dependencies=["no-such-plugin"]),
-             [f"D1: {root} lists no plugins, not exactly 1", f"D2: {root} has no plugins list"]),
-            (vend, plugins_other(name="claude-x", dependencies=["no-such-plugin"]), [f"D2: {vend} has no plugins list"]),
+             [f"PD1: {root} lists no plugins, not exactly 1", f"PD2: {root} has no plugins list"]),
+            (vend, plugins_other(name="claude-x", dependencies=["no-such-plugin"]), [f"PD2: {vend} has no plugins list"]),
             (root, name_other(0, "cleanlanguage@cleanlanguage"),
-             [f"D1: {root} name is None, not 'cleanlanguage'", f"D1: {root} name is None, not a name",
-              f"D4: {root} plugins[0] dependency 'cleanlanguage@cleanlanguage' names no plugin of the marketplace "
+             [f"PD1: {root} name is None, not 'cleanlanguage'", f"PD1: {root} name is None, not a name",
+              f"PD4: {root} plugins[0] dependency 'cleanlanguage@cleanlanguage' names no plugin of the marketplace "
               f"None in {root}"]),
             (vend, name_other(1, "aiqt-guardrails-hooks@aiqt-guardrails", {"name": "aiqt-skill", "source": "./aiqt-skill"}),
-             [f"D1: {vend} name is None, not a name",
-              f"D4: {vend} plugins[1] dependency 'aiqt-guardrails-hooks@aiqt-guardrails' names no plugin of the "
+             [f"PD1: {vend} name is None, not a name",
+              f"PD4: {vend} plugins[1] dependency 'aiqt-guardrails-hooks@aiqt-guardrails' names no plugin of the "
               f"marketplace None in {vend}"]),
             (root, entry_other(dependency="cleanlanguage"),
-             [f"D1: {root} plugins[0].name is None, not 'cleanlanguage'", f"D1: {root} plugins[0].name is None, not a name",
+             [f"PD1: {root} plugins[0].name is None, not 'cleanlanguage'", f"PD1: {root} plugins[0].name is None, not a name",
               reach(root, 0, None, gate.CLAUDE_MANIFEST, "cleanlanguage"),
-              f"D4: {root} plugins[0] dependency 'cleanlanguage' names no plugin of the marketplace 'cleanlanguage' "
+              f"PD4: {root} plugins[0] dependency 'cleanlanguage' names no plugin of the marketplace 'cleanlanguage' "
               f"in {root}"]),
             (vend, entry_other({"Name": "aiqt-skill", "source": "./aiqt-skill"}, "aiqt-skill"),
-             [f"D1: {vend} plugins[1].name is None, not a name",
+             [f"PD1: {vend} plugins[1].name is None, not a name",
               reach(vend, 1, None, "plugin/aiqt-skill/.claude-plugin/plugin.json", "aiqt-skill"),
-              f"D4: {vend} plugins[0] dependency 'aiqt-skill' names no plugin of the marketplace 'aiqt-guardrails' "
+              f"PD4: {vend} plugins[0] dependency 'aiqt-skill' names no plugin of the marketplace 'aiqt-guardrails' "
               f"in {vend}"]),
             (root, entry_other({"Name": "cleanlanguage", "source": "./cleanlanguage", "dependencies": ["cleanlanguage"]}),
-             [f"D1: {root} lists 2 plugins, not exactly 1", f"D1: {root} plugins[1].name is None, not a name",
+             [f"PD1: {root} lists 2 plugins, not exactly 1", f"PD1: {root} plugins[1].name is None, not a name",
               reach(root, 1, None, gate.CLAUDE_MANIFEST, "cleanlanguage")]),
             (vend, entry_other({"Name": "aiqt-guardrails-hooks", "source": "./aiqt-guardrails-hooks",
                                 "dependencies": ["aiqt-guardrails-hooks"]}),
-             [f"D1: {vend} plugins[1].name is None, not a name", reach(vend, 1, None, hooks, "aiqt-guardrails-hooks")]),
+             [f"PD1: {vend} plugins[1].name is None, not a name", reach(vend, 1, None, hooks, "aiqt-guardrails-hooks")]),
             # Each read of a key that no setup above gives exactly as written where the output shows its read,
             # each beside the key in another letter case with a value that would change the output if read:
             # the plugins list and an entry's version as the versions check reads them, an entry's name as the
             # plugin its list belongs to, and a manifest's dependencies.
-            (root, written({"version": "9.9.9", "Version": VERSION}, True), [f"D3: the versions differ: {versions}"]),
+            (root, written({"version": "9.9.9", "Version": VERSION}, True), [f"PD3: the versions differ: {versions}"]),
             (root, written({"dependencies": ["cleanlanguage"], "Name": "claude-x"}, True),
-             [f"D4: {root} plugins[0] dependency 'cleanlanguage' names the plugin itself, which this gate refuses"]),
+             [f"PD4: {root} plugins[0] dependency 'cleanlanguage' names the plugin itself, which this gate refuses"]),
             (gate.CLAUDE_MANIFEST, written({"dependencies": ["no-such-plugin"], "Dependencies": ["cleanlanguage"]}),
-             [f"D4: {gate.CLAUDE_MANIFEST} dependency 'no-such-plugin' names no plugin of the marketplace "
+             [f"PD4: {gate.CLAUDE_MANIFEST} dependency 'no-such-plugin' names no plugin of the marketplace "
               f"'cleanlanguage' in {root}"]),
         ]
 
@@ -921,7 +921,7 @@ class PluginDistributionTest(unittest.TestCase):
         script.write_bytes(_executed[MODULE_PATH])
         inputs = sorted(path.relative_to(self.root).as_posix() for path in self.root.rglob("*.json"))
         self.assertEqual(len(inputs), 6)
-        source = ("FAIL D2: plugin/.claude-plugin/marketplace.json plugins[0].source {} is not a string, so this "
+        source = ("FAIL PD2: plugin/.claude-plugin/marketplace.json plugins[0].source {} is not a string, so this "
                   "gate cannot read where it leads\n")
         for tree, change, code, last, needle in (
                 ("passing", None, 0, f"{OK_LINE}{VERSION}", OK_LINE),
@@ -960,19 +960,19 @@ class PluginDistributionTest(unittest.TestCase):
 
     def test_source_reaching_another_plugin_fails_d2_and_d1(self):
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"][0].update(source="./plugin/aiqt-guardrails-hooks"))
-        self.expect(1, "FAIL D2: .claude-plugin/marketplace.json plugins[0].source './plugin/aiqt-guardrails-hooks' "
+        self.expect(1, "FAIL PD2: .claude-plugin/marketplace.json plugins[0].source './plugin/aiqt-guardrails-hooks' "
                        "reaches plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json, not "
                        "cleanlanguage/.claude-plugin/plugin.json",
-                    "FAIL D1: .claude-plugin/marketplace.json plugins[0].name is 'cleanlanguage', but the manifest "
+                    "FAIL PD1: .claude-plugin/marketplace.json plugins[0].name is 'cleanlanguage', but the manifest "
                     "its source reaches, plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json, is named "
                     "'aiqt-guardrails-hooks'")
 
     def test_source_reaching_a_copy_of_the_plugin_fails_d2(self):
         self.write_json("copy/.claude-plugin/plugin.json", manifest())
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"][0].update(source="./copy"))
-        output = self.expect(1, "FAIL D2: .claude-plugin/marketplace.json plugins[0].source './copy' reaches "
+        output = self.expect(1, "FAIL PD2: .claude-plugin/marketplace.json plugins[0].source './copy' reaches "
                                 "copy/.claude-plugin/plugin.json, not cleanlanguage/.claude-plugin/plugin.json")
-        self.assertNotIn("FAIL D1", output)
+        self.assertNotIn("FAIL PD1", output)
 
     def test_source_reaching_a_folder_named_in_another_letter_case_fails_d2(self):
         # A folder of its own, named like the plugin's folder but for letter case, that holds a manifest
@@ -981,10 +981,10 @@ class PluginDistributionTest(unittest.TestCase):
             self.skipTest("the file system folds letter case")
         self.write_json("CleanLanguage/.claude-plugin/plugin.json", manifest())
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"][0].update(source="./CleanLanguage"))
-        output = self.expect(1, "FAIL D2: .claude-plugin/marketplace.json plugins[0].source './CleanLanguage' reaches "
+        output = self.expect(1, "FAIL PD2: .claude-plugin/marketplace.json plugins[0].source './CleanLanguage' reaches "
                                 "CleanLanguage/.claude-plugin/plugin.json, not cleanlanguage/.claude-plugin/plugin.json",
                              count=1)
-        self.assertNotIn("FAIL D1", output)
+        self.assertNotIn("FAIL PD1", output)
 
     def test_object_source_fails_d2(self):
         # The object's shown text holds only its pairs whose key is 1 of READ_KEYS.
@@ -993,7 +993,7 @@ class PluginDistributionTest(unittest.TestCase):
                 saved = (self.root / rel).read_bytes()
                 self.edit_json(rel, lambda d: d["plugins"][0].update(source={"source": "github", "repo": "someone/else"}))
                 try:
-                    self.expect(1, f"FAIL D2: {rel} plugins[0].source {{'source': 'github'}} is "
+                    self.expect(1, f"FAIL PD2: {rel} plugins[0].source {{'source': 'github'}} is "
                                    "not a string, so this gate cannot read where it leads", "1 relative source resolved")
                 finally:
                     (self.root / rel).write_bytes(saved)
@@ -1005,28 +1005,28 @@ class PluginDistributionTest(unittest.TestCase):
                 saved = (self.root / rel).read_bytes()
                 self.edit_json(rel, lambda d: d["plugins"][0].update(source=None))
                 try:
-                    self.expect(1, f"FAIL D2: {rel} plugins[0].source None is not a string, so this gate cannot read "
+                    self.expect(1, f"FAIL PD2: {rel} plugins[0].source None is not a string, so this gate cannot read "
                                    "where it leads", "1 relative source resolved", count=1)
                 finally:
                     (self.root / rel).write_bytes(saved)
 
     def test_vendored_entry_named_unlike_its_manifest_fails_d1(self):
         self.edit_json("plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json", lambda d: d.update(name="aiqt-hooks"))
-        self.expect(1, "FAIL D1: plugin/.claude-plugin/marketplace.json plugins[0].name is 'aiqt-guardrails-hooks', "
+        self.expect(1, "FAIL PD1: plugin/.claude-plugin/marketplace.json plugins[0].name is 'aiqt-guardrails-hooks', "
                        "but the manifest its source reaches, plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json, "
                        "is named 'aiqt-hooks'")
 
     def test_empty_plugins_list_fails_d1(self):
         self.edit_json(gate.MARKETPLACE, lambda d: d.update(plugins=[]))
-        self.expect(1, "FAIL D1: .claude-plugin/marketplace.json lists 0 plugins, not exactly 1")
+        self.expect(1, "FAIL PD1: .claude-plugin/marketplace.json lists 0 plugins, not exactly 1")
 
     def test_agent_manifest_name_differs_fails_d1(self):
         self.edit_json(gate.AGENT_MANIFEST, lambda d: d.update(name="clean-language"))
-        self.expect(1, "FAIL D1: cleanlanguage/plugin.json name is 'clean-language', not 'cleanlanguage'")
+        self.expect(1, "FAIL PD1: cleanlanguage/plugin.json name is 'clean-language', not 'cleanlanguage'")
 
     def test_site_key_differs_fails_d1(self):
         self.edit_json(gate.SITE_JSON, lambda d: d.update(site_key="jposluns"))
-        self.expect(1, "FAIL D1: site-src/site.json site_key is 'jposluns', not 'cleanlanguage'")
+        self.expect(1, "FAIL PD1: site-src/site.json site_key is 'jposluns', not 'cleanlanguage'")
 
     def test_source_without_dot_slash_fails_d2(self):
         # Sources whose first 2 characters are not "./", among them some that start with "." or "/", and 1
@@ -1038,21 +1038,21 @@ class PluginDistributionTest(unittest.TestCase):
                     saved = (self.root / rel).read_bytes()
                     self.edit_json(rel, lambda d: d["plugins"][0].update(source=source))
                     try:
-                        output = self.expect(1, f"FAIL D2: {rel} plugins[0].source {source!r} does not start with './'")
+                        output = self.expect(1, f"FAIL PD2: {rel} plugins[0].source {source!r} does not start with './'")
                         self.assertEqual(output.splitlines()[-1], "FAIL: 1 inconsistency")
                     finally:
                         (self.root / rel).write_bytes(saved)
 
     def test_source_that_is_a_file_fails_d2(self):
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"][0].update(source="./cleanlanguage/plugin.json"))
-        self.expect(1, "FAIL D2: .claude-plugin/marketplace.json plugins[0].source './cleanlanguage/plugin.json' "
+        self.expect(1, "FAIL PD2: .claude-plugin/marketplace.json plugins[0].source './cleanlanguage/plugin.json' "
                        "does not resolve: cleanlanguage/plugin.json is not a directory")
 
     def test_manifest_that_is_a_directory_fails_d2(self):
         path = self.root / "plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json"
         path.unlink()
         path.mkdir()
-        self.expect(1, "FAIL D2: plugin/.claude-plugin/marketplace.json plugins[0].source './aiqt-guardrails-hooks' "
+        self.expect(1, "FAIL PD2: plugin/.claude-plugin/marketplace.json plugins[0].source './aiqt-guardrails-hooks' "
                        "does not resolve: plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json is not a regular "
                        "file")
 
@@ -1062,35 +1062,35 @@ class PluginDistributionTest(unittest.TestCase):
                 saved = (self.root / rel).read_bytes()
                 self.edit_json(rel, lambda d: d["plugins"][0].pop("source"))
                 try:
-                    output = self.expect(1, f"FAIL D2: {rel} plugins[0] has no source", "1 relative source resolved")
+                    output = self.expect(1, f"FAIL PD2: {rel} plugins[0] has no source", "1 relative source resolved")
                     self.assertEqual(output.splitlines()[-1], "FAIL: 1 inconsistency")
                 finally:
                     (self.root / rel).write_bytes(saved)
 
     def test_missing_manifest_version_fails_d3(self):
         self.edit_json(gate.CLAUDE_MANIFEST, lambda d: d.pop("version"))
-        self.expect(1, "FAIL D3: cleanlanguage/.claude-plugin/plugin.json version is None, not a version")
+        self.expect(1, "FAIL PD3: cleanlanguage/.claude-plugin/plugin.json version is None, not a version")
 
     def test_entry_version_not_a_string_fails_d3(self):
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"][0].update(version=1.0))
-        self.expect(1, "FAIL D3: .claude-plugin/marketplace.json plugins[0].version is 1.0, not a version", count=1)
+        self.expect(1, "FAIL PD3: .claude-plugin/marketplace.json plugins[0].version is 1.0, not a version", count=1)
 
     def test_skill_without_version_line_fails_d3(self):
         self.write_text(gate.SKILL_MD, "---\nname: cleanlanguage\n---\n\n# Clean Language\n")
-        self.expect(1, "FAIL D3: cleanlanguage/skills/cleanlanguage/SKILL.md Version: line is None, not a version")
+        self.expect(1, "FAIL PD3: cleanlanguage/skills/cleanlanguage/SKILL.md Version: line is None, not a version")
 
     def test_dependency_of_another_marketplace_fails_d4(self):
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"][0].update(dependencies=["cleanlanguage@jposluns"]))
-        self.expect(1, "FAIL D4: .claude-plugin/marketplace.json plugins[0] dependency 'cleanlanguage@jposluns' "
+        self.expect(1, "FAIL PD4: .claude-plugin/marketplace.json plugins[0] dependency 'cleanlanguage@jposluns' "
                        "names no plugin of the marketplace 'cleanlanguage'")
 
     def test_dependencies_not_a_list_fails_d4(self):
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"][0].update(dependencies="cleanlanguage"))
-        self.expect(1, "FAIL D4: .claude-plugin/marketplace.json plugins[0] dependencies is not a list")
+        self.expect(1, "FAIL PD4: .claude-plugin/marketplace.json plugins[0] dependencies is not a list")
 
     def test_dependency_not_a_name_fails_d4(self):
         self.edit_json(gate.CLAUDE_MANIFEST, lambda d: d.update(dependencies=[{"name": "x"}]))
-        self.expect(1, "FAIL D4: cleanlanguage/.claude-plugin/plugin.json names the dependency {'name': 'x'}, not "
+        self.expect(1, "FAIL PD4: cleanlanguage/.claude-plugin/plugin.json names the dependency {'name': 'x'}, not "
                        "a plugin name")
 
     def test_nan_exits_3(self):
@@ -1122,12 +1122,12 @@ class PluginDistributionTest(unittest.TestCase):
         for prefix in RESERVED_PREFIXES:
             with self.subTest(prefix=prefix):
                 self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d.update(name=f"{prefix}guardrails"))
-                self.expect(1, f"FAIL D1: plugin/.claude-plugin/marketplace.json name '{prefix}guardrails' starts "
+                self.expect(1, f"FAIL PD1: plugin/.claude-plugin/marketplace.json name '{prefix}guardrails' starts "
                                "with a reserved prefix")
 
     def test_reserved_prefix_in_entry_name_fails_d1(self):
         self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d["plugins"][0].update(name="cc-plugin-hooks"))
-        self.expect(1, "FAIL D1: plugin/.claude-plugin/marketplace.json plugins[0].name 'cc-plugin-hooks' starts "
+        self.expect(1, "FAIL PD1: plugin/.claude-plugin/marketplace.json plugins[0].name 'cc-plugin-hooks' starts "
                        "with a reserved prefix")
 
     def test_marketplace_name_missing_or_empty_fails_d1(self):
@@ -1135,20 +1135,20 @@ class PluginDistributionTest(unittest.TestCase):
             with self.subTest(name=shown):
                 self.write_json(gate.VENDORED_MARKETPLACE, vendored())
                 self.edit_json(gate.VENDORED_MARKETPLACE, change)
-                self.expect(1, f"FAIL D1: plugin/.claude-plugin/marketplace.json name is {shown}, not a name")
+                self.expect(1, f"FAIL PD1: plugin/.claude-plugin/marketplace.json name is {shown}, not a name")
 
     def test_symlinked_manifest_folder_fails_d2(self):
         folder = self.root / "plugin/aiqt-guardrails-hooks/.claude-plugin"
         folder.rename(folder.with_name("real-claude-plugin"))
         os.symlink(folder.with_name("real-claude-plugin"), folder)
-        self.expect(1, "FAIL D2: plugin/.claude-plugin/marketplace.json plugins[0].source './aiqt-guardrails-hooks' "
+        self.expect(1, "FAIL PD2: plugin/.claude-plugin/marketplace.json plugins[0].source './aiqt-guardrails-hooks' "
                        "does not resolve: plugin/aiqt-guardrails-hooks/.claude-plugin is a symlink", count=1)
 
     def test_symlinked_manifest_fails_d2(self):
         path = self.root / "plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json"
         path.rename(path.with_name("real.json"))
         os.symlink(path.with_name("real.json"), path)
-        self.expect(1, "FAIL D2: plugin/.claude-plugin/marketplace.json plugins[0].source './aiqt-guardrails-hooks' "
+        self.expect(1, "FAIL PD2: plugin/.claude-plugin/marketplace.json plugins[0].source './aiqt-guardrails-hooks' "
                        "does not resolve: plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json is a symlink", count=1)
 
     def test_symlinked_input_folder_exits_3(self):
@@ -1159,19 +1159,19 @@ class PluginDistributionTest(unittest.TestCase):
     def test_byte_order_mark_passes(self):
         path = self.root / gate.MARKETPLACE
         path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes())
-        self.expect(0, "OK: D1 to D4 hold")
+        self.expect(0, "OK: PD1 to PD4 hold")
 
     def test_vendored_entry_not_an_object_fails_d2(self):
         self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d.update(plugins=["aiqt-guardrails-hooks"]))
-        self.expect(1, "FAIL D2: plugin/.claude-plugin/marketplace.json plugins[0] is not a JSON object")
+        self.expect(1, "FAIL PD2: plugin/.claude-plugin/marketplace.json plugins[0] is not a JSON object")
 
     def test_vendored_marketplace_without_plugins_list_fails_d2(self):
         self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d.pop("plugins"))
-        self.expect(1, "FAIL D2: plugin/.claude-plugin/marketplace.json has no plugins list")
+        self.expect(1, "FAIL PD2: plugin/.claude-plugin/marketplace.json has no plugins list")
 
     def test_empty_version_fails_d3(self):
         self.edit_json(gate.AGENT_MANIFEST, lambda d: d.update(version=""))
-        self.expect(1, "FAIL D3: cleanlanguage/plugin.json version is '', not a version", count=1)
+        self.expect(1, "FAIL PD3: cleanlanguage/plugin.json version is '', not a version", count=1)
 
     def test_failure_count_line(self):
         self.edit_json(gate.SITE_JSON, lambda d: d.update(site_key="jposluns"))
@@ -1195,7 +1195,7 @@ class PluginDistributionTest(unittest.TestCase):
             return ('{"schema": 1, "site_key": "cleanlanguage", "note": "' + '\\"[{' * 100 + '", "deep": '
                     + "[" * inner + "]" * inner + "}\n")
         self.write_text(gate.SITE_JSON, site(MAX_JSON_DEPTH))
-        self.expect(0, "OK: D1 to D4 hold")
+        self.expect(0, "OK: PD1 to PD4 hold")
         self.write_text(gate.SITE_JSON, site(MAX_JSON_DEPTH + 1))
         self.expect(3, f"site-src/site.json is nested too deeply to decode: more than {MAX_JSON_DEPTH} levels")
 
@@ -1206,7 +1206,7 @@ class PluginDistributionTest(unittest.TestCase):
                     saved = (self.root / rel).read_bytes()
                     self.edit_json(rel, lambda d: d["plugins"][0].update(source=source))
                     try:
-                        output = self.expect(1, f"FAIL D2: {rel} plugins[0].source '{source}' has an empty, '.' or "
+                        output = self.expect(1, f"FAIL PD2: {rel} plugins[0].source '{source}' has an empty, '.' or "
                                                 "'..' component", "1 relative source resolved")
                         self.assertEqual(output.splitlines()[-1], "FAIL: 1 inconsistency")
                     finally:
@@ -1244,7 +1244,7 @@ class PluginDistributionTest(unittest.TestCase):
             def __str__(self):
                 raise ValueError("no text")
 
-        for error, shown in ((TypeError("a\nFAIL D1: x"), "TypeError: a\\nFAIL D1: x"),
+        for error, shown in ((TypeError("a\nFAIL PD1: x"), "TypeError: a\\nFAIL PD1: x"),
                              (BaseException("b\r\nUNREADABLE: exit 3"), "BaseException: b\\r\\nUNREADABLE: exit 3"),
                              (KeyboardInterrupt(), "KeyboardInterrupt: "),
                              (SystemExit(0), "SystemExit: 0"),
@@ -1268,14 +1268,14 @@ class PluginDistributionTest(unittest.TestCase):
         for name in ("Claude-x", "ANTHROPIC-x", "Anthropics-x", "CC-Plugin-x"):
             with self.subTest(name=name):
                 self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d.update(name=name))
-                self.expect(1, f"FAIL D1: plugin/.claude-plugin/marketplace.json name '{name}' starts with a "
+                self.expect(1, f"FAIL PD1: plugin/.claude-plugin/marketplace.json name '{name}' starts with a "
                                "reserved prefix")
 
     def test_count_lines_read_for_1(self):
         # An empty vendored list resolves no source and is no failure; the 1 dependency is the 1 failure.
         self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d.update(plugins=[]))
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"][0].update(dependencies=["cleanlanguage"]))
-        output = self.expect(1, "FAIL D4: .claude-plugin/marketplace.json plugins[0] dependency 'cleanlanguage' "
+        output = self.expect(1, "FAIL PD4: .claude-plugin/marketplace.json plugins[0] dependency 'cleanlanguage' "
                                 "names the plugin itself")
         self.assertIn("check-plugin-distribution: 1 relative source resolved, 1 dependency read\n", output)
         self.assertEqual(output.splitlines()[-1], "FAIL: 1 inconsistency")
@@ -1291,8 +1291,8 @@ class PluginDistributionTest(unittest.TestCase):
     def test_entry_name_that_is_an_array_fails_d1(self):
         # Read by the names check, by the reach check and by the dependencies check's set of names.
         self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d["plugins"][0].update(name=["x"]))
-        output = self.expect(1, "FAIL D1: plugin/.claude-plugin/marketplace.json plugins[0].name is ['x'], not a name",
-                             "FAIL D1: plugin/.claude-plugin/marketplace.json plugins[0].name is ['x'], but the "
+        output = self.expect(1, "FAIL PD1: plugin/.claude-plugin/marketplace.json plugins[0].name is ['x'], not a name",
+                             "FAIL PD1: plugin/.claude-plugin/marketplace.json plugins[0].name is ['x'], but the "
                              "manifest its source reaches",
                              "check-plugin-distribution: 2 relative sources resolved, 0 dependencies read\n")
         self.assertEqual(output.splitlines()[-1], "FAIL: 2 inconsistencies")
@@ -1301,16 +1301,16 @@ class PluginDistributionTest(unittest.TestCase):
         # The repository's second entry: read by the names check and by the dependencies check. The
         # object's shown text holds only its pairs whose key is 1 of READ_KEYS, here none.
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"].append({"name": {"a": 1}, "source": "./absent"}))
-        self.expect(1, "FAIL D1: .claude-plugin/marketplace.json lists 2 plugins, not exactly 1",
-                    "FAIL D1: .claude-plugin/marketplace.json plugins[1].name is {}, not a name")
+        self.expect(1, "FAIL PD1: .claude-plugin/marketplace.json lists 2 plugins, not exactly 1",
+                    "FAIL PD1: .claude-plugin/marketplace.json plugins[1].name is {}, not a name")
 
     def test_marketplace_name_that_is_an_array_fails_d1_and_d4(self):
         # Read by the names check and by a qualified dependency.
         self.add_vendored("aiqt-skill")
         self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d.update(name=["x"]))
         self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d["plugins"][0].update(dependencies=["aiqt-skill@x"]))
-        self.expect(1, "FAIL D1: plugin/.claude-plugin/marketplace.json name is ['x'], not a name",
-                    "FAIL D4: plugin/.claude-plugin/marketplace.json plugins[0] dependency 'aiqt-skill@x' names no "
+        self.expect(1, "FAIL PD1: plugin/.claude-plugin/marketplace.json name is ['x'], not a name",
+                    "FAIL PD4: plugin/.claude-plugin/marketplace.json plugins[0] dependency 'aiqt-skill@x' names no "
                     "plugin of the marketplace ['x']")
 
     def test_manifest_name_that_is_an_array_fails_d1(self):
@@ -1318,7 +1318,7 @@ class PluginDistributionTest(unittest.TestCase):
         self.add_vendored("aiqt-skill")
         self.edit_json("plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json",
                        lambda d: d.update(name=["x"], dependencies=["aiqt-skill"]))
-        self.expect(1, "FAIL D1: plugin/.claude-plugin/marketplace.json plugins[0].name is 'aiqt-guardrails-hooks', "
+        self.expect(1, "FAIL PD1: plugin/.claude-plugin/marketplace.json plugins[0].name is 'aiqt-guardrails-hooks', "
                        "but the manifest its source reaches, plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json, "
                        "is named ['x']", "1 dependency read")
 
@@ -1330,21 +1330,21 @@ class PluginDistributionTest(unittest.TestCase):
             with self.subTest(label=label):
                 saved = (self.root / rel).read_bytes()
                 self.edit_json(rel, lambda d: d.update({key: "CleanLanguage"}))
-                self.expect(1, f"FAIL D1: {label} is 'CleanLanguage', not 'cleanlanguage'")
+                self.expect(1, f"FAIL PD1: {label} is 'CleanLanguage', not 'cleanlanguage'")
                 (self.root / rel).write_bytes(saved)
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"][0].update(name="CleanLanguage"))
-        self.expect(1, "FAIL D1: .claude-plugin/marketplace.json plugins[0].name is 'CleanLanguage', not "
+        self.expect(1, "FAIL PD1: .claude-plugin/marketplace.json plugins[0].name is 'CleanLanguage', not "
                        "'cleanlanguage'")
 
     def test_dependency_with_an_empty_marketplace_fails_d4(self):
         self.add_vendored("aiqt-skill")
         self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d["plugins"][0].update(dependencies=["aiqt-skill@"]))
-        self.expect(1, "FAIL D4: plugin/.claude-plugin/marketplace.json plugins[0] dependency 'aiqt-skill@' names no "
+        self.expect(1, "FAIL PD4: plugin/.claude-plugin/marketplace.json plugins[0] dependency 'aiqt-skill@' names no "
                        "plugin of the marketplace 'aiqt-guardrails'")
 
     def test_empty_dependency_fails_d4(self):
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"][0].update(dependencies=[""]))
-        self.expect(1, "FAIL D4: .claude-plugin/marketplace.json plugins[0] names the dependency '', not a plugin name")
+        self.expect(1, "FAIL PD4: .claude-plugin/marketplace.json plugins[0] names the dependency '', not a plugin name")
 
     def test_extractor_pattern_of_bytes_exits_3(self):
         for name in ("VERSION_LINE", "SKILL_VERSION"):
@@ -1370,7 +1370,7 @@ class PluginDistributionTest(unittest.TestCase):
             with self.subTest(label=label, dep=dep):
                 saved = (self.root / rel).read_bytes()
                 self.edit_json(rel, change)
-                output = self.expect(1, f"FAIL D4: {label} dependency {dep!r} names the plugin itself, which this "
+                output = self.expect(1, f"FAIL PD4: {label} dependency {dep!r} names the plugin itself, which this "
                                         "gate refuses")
                 self.assertEqual(output.splitlines()[-1], "FAIL: 1 inconsistency")
                 (self.root / rel).write_bytes(saved)
@@ -1391,7 +1391,7 @@ class PluginDistributionTest(unittest.TestCase):
                 saved = (self.root / rel).read_bytes()
                 self.edit_json(rel, change)
                 try:
-                    output = self.expect(1, f"FAIL D4: {label} dependency {dep!r} names the plugin 'aiqt-skill' a "
+                    output = self.expect(1, f"FAIL PD4: {label} dependency {dep!r} names the plugin 'aiqt-skill' a "
                                             "second time, which this gate refuses", "2 dependencies read")
                     self.assertEqual(output.splitlines()[-1], "FAIL: 1 inconsistency")
                 finally:
@@ -1404,7 +1404,7 @@ class PluginDistributionTest(unittest.TestCase):
                     saved = (self.root / rel).read_bytes()
                     self.edit_json(rel, lambda d: d["plugins"][0].update(source=source))
                     try:
-                        output = self.expect(1, f"FAIL D2: {rel} plugins[0].source {shown} is not a path the "
+                        output = self.expect(1, f"FAIL PD2: {rel} plugins[0].source {shown} is not a path the "
                                                 "operating system accepts", "1 relative source resolved")
                         self.assertEqual(output.splitlines()[-1], "FAIL: 1 inconsistency")
                     finally:
@@ -1417,7 +1417,7 @@ class PluginDistributionTest(unittest.TestCase):
                     saved = (self.root / rel).read_bytes()
                     self.edit_json(rel, lambda d: d["plugins"][0].update(source=source))
                     try:
-                        output = self.expect(1, f"FAIL D2: {rel} plugins[0].source '{source}' has an empty, '.' "
+                        output = self.expect(1, f"FAIL PD2: {rel} plugins[0].source '{source}' has an empty, '.' "
                                                 "or '..' component", "1 relative source resolved")
                         self.assertNotIn("reaches", output)
                         self.assertEqual(output.splitlines()[-1], "FAIL: 1 inconsistency")
@@ -1431,7 +1431,7 @@ class PluginDistributionTest(unittest.TestCase):
                 saved = (self.root / rel).read_bytes()
                 self.edit_json(rel, lambda d: d["plugins"][0].update(source=source))
                 try:
-                    output = self.expect(1, f"FAIL D2: {rel} plugins[0].source '{source}' is not a path the operating "
+                    output = self.expect(1, f"FAIL PD2: {rel} plugins[0].source '{source}' is not a path the operating "
                                             f"system accepts: {os.strerror(errno.ENAMETOOLONG)}\n",
                                          "1 relative source resolved")
                     self.assertEqual(output.splitlines()[-1], "FAIL: 1 inconsistency")
@@ -1452,7 +1452,7 @@ class PluginDistributionTest(unittest.TestCase):
                 saved = (self.root / rel).read_bytes()
                 self.edit_json(rel, change)
                 try:
-                    output = self.expect(1, f"FAIL D4: {label} dependencies is not a list")
+                    output = self.expect(1, f"FAIL PD4: {label} dependencies is not a list")
                     self.assertEqual(output.splitlines()[-1], "FAIL: 1 inconsistency")
                 finally:
                     (self.root / rel).write_bytes(saved)
@@ -1461,13 +1461,13 @@ class PluginDistributionTest(unittest.TestCase):
         # 3 levels deep, but more than MAX_JSON_DEPTH arrays and objects in all: the bound counts nesting.
         siblings = ", ".join(["[]"] * (MAX_JSON_DEPTH + 6))
         self.write_text(gate.SITE_JSON, '{"schema": 1, "site_key": "cleanlanguage", "deep": [' + siblings + "]}\n")
-        self.expect(0, "OK: D1 to D4 hold")
+        self.expect(0, "OK: PD1 to PD4 hold")
 
     def test_many_sibling_objects_within_the_depth_bound_pass(self):
         # The same with objects: each closing brace lowers the count, as each closing bracket does.
         siblings = ", ".join(['{"a": 1}'] * (MAX_JSON_DEPTH + 6))
         self.write_text(gate.SITE_JSON, '{"schema": 1, "site_key": "cleanlanguage", "deep": [' + siblings + "]}\n")
-        self.expect(0, "OK: D1 to D4 hold")
+        self.expect(0, "OK: PD1 to PD4 hold")
 
     def test_deeply_nested_objects_exit_3(self):
         # A conforming site object whose "deep" member nests objects to the given total depth.
@@ -1476,14 +1476,14 @@ class PluginDistributionTest(unittest.TestCase):
             return ('{"schema": 1, "site_key": "cleanlanguage", "deep": ' + '{"a": ' * (inner - 1) + "{}"
                     + "}" * (inner - 1) + "}\n")
         self.write_text(gate.SITE_JSON, site(MAX_JSON_DEPTH))
-        self.expect(0, "OK: D1 to D4 hold")
+        self.expect(0, "OK: PD1 to PD4 hold")
         self.write_text(gate.SITE_JSON, site(MAX_JSON_DEPTH + 1))
         self.expect(3, f"site-src/site.json is nested too deeply to decode: more than {MAX_JSON_DEPTH} levels")
 
     def test_plugin_listed_twice_in_the_repository_marketplace_fails_d1(self):
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"].append(dict(d["plugins"][0])))
-        output = self.expect(1, "FAIL D1: .claude-plugin/marketplace.json lists 2 plugins, not exactly 1",
-                             "FAIL D1: .claude-plugin/marketplace.json plugins[1].name 'cleanlanguage' lists the "
+        output = self.expect(1, "FAIL PD1: .claude-plugin/marketplace.json lists 2 plugins, not exactly 1",
+                             "FAIL PD1: .claude-plugin/marketplace.json plugins[1].name 'cleanlanguage' lists the "
                              "plugin of plugins[0] a second time, which this gate refuses",
                              "3 relative sources resolved")
         self.assertEqual(output.splitlines()[-1], "FAIL: 2 inconsistencies")
@@ -1500,7 +1500,7 @@ class PluginDistributionTest(unittest.TestCase):
                 self.edit_json(gate.VENDORED_MARKETPLACE,
                                lambda d: d["plugins"].append({"name": name, "source": source}))
                 try:
-                    output = self.expect(1, f"FAIL D1: plugin/.claude-plugin/marketplace.json plugins[2].name {name!r} "
+                    output = self.expect(1, f"FAIL PD1: plugin/.claude-plugin/marketplace.json plugins[2].name {name!r} "
                                             "lists the plugin of plugins[0] a second time, which this gate refuses",
                                             "4 relative sources resolved")
                     self.assertEqual(output.splitlines()[-1], "FAIL: 1 inconsistency")
@@ -1525,7 +1525,7 @@ class PluginDistributionTest(unittest.TestCase):
                     rename[0].rename(rename[0].with_name(rename[1]))
                 try:
                     with mock.patch.object(gate, "os", FoldingOs(self.root)):
-                        output = self.expect(1, f"FAIL D2: {rel} plugins[0].source '{source}' does not resolve: {shown} "
+                        output = self.expect(1, f"FAIL PD2: {rel} plugins[0].source '{source}' does not resolve: {shown} "
                                                 "is not spelled as its folder lists it", "1 relative source resolved")
                     self.assertNotIn("reaches", output)
                     self.assertEqual(output.splitlines()[-1], "FAIL: 1 inconsistency")
@@ -1548,7 +1548,7 @@ class PluginDistributionTest(unittest.TestCase):
                                                              d["plugins"][2].update(dependencies=["aiqt-skill"])))
         self.edit_json("plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json",
                        lambda d: d.update(dependencies=["aiqt-skill@aiqt-guardrails"]))
-        output = self.expect(0, "OK: D1 to D4 hold", "4 relative sources resolved, 3 dependencies read")
+        output = self.expect(0, "OK: PD1 to PD4 hold", "4 relative sources resolved, 3 dependencies read")
         self.assertNotIn("FAIL", output)
 
     @contextlib.contextmanager
@@ -1587,7 +1587,7 @@ class PluginDistributionTest(unittest.TestCase):
         for lines in (f"Version: {VERSION} beta\n", f"Version: {VERSION} beta\n\nVersion: {VERSION}\n"):
             with self.subTest(lines=lines):
                 self.write_text(gate.SKILL_MD, "---\nname: cleanlanguage\n---\n\n# Clean Language\n\n" + lines)
-                output = self.expect(1, "FAIL D3: cleanlanguage/skills/cleanlanguage/SKILL.md Version: line is None, "
+                output = self.expect(1, "FAIL PD3: cleanlanguage/skills/cleanlanguage/SKILL.md Version: line is None, "
                                         "not a version")
                 self.assertEqual(output.splitlines()[-1], "FAIL: 1 inconsistency")
 
@@ -1601,14 +1601,14 @@ class PluginDistributionTest(unittest.TestCase):
         # The long s (U+017F) folds to "s", while str.lower keeps it.
         name = "anthropic\u017f-hooks"
         self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d.update(name=name))
-        self.expect(1, f"FAIL D1: plugin/.claude-plugin/marketplace.json name {name!r} starts with a reserved prefix")
+        self.expect(1, f"FAIL PD1: plugin/.claude-plugin/marketplace.json name {name!r} starts with a reserved prefix")
         self.write_json(gate.VENDORED_MARKETPLACE, vendored())
         name = "aiqt-\u017fkill"
         self.add_vendored("aiqt-skill")
         self.write_json("plugin/aiqt-skill-copy/.claude-plugin/plugin.json", manifest(name, "0.4.0"))
         self.edit_json(gate.VENDORED_MARKETPLACE,
                        lambda d: d["plugins"].append({"name": name, "source": "./aiqt-skill-copy"}))
-        output = self.expect(1, f"FAIL D1: plugin/.claude-plugin/marketplace.json plugins[2].name {name!r} lists the "
+        output = self.expect(1, f"FAIL PD1: plugin/.claude-plugin/marketplace.json plugins[2].name {name!r} lists the "
                                 "plugin of plugins[1] a second time, which this gate refuses",
                              "4 relative sources resolved")
         self.assertEqual(output.splitlines()[-1], "FAIL: 1 inconsistency")
@@ -1627,10 +1627,10 @@ class PluginDistributionTest(unittest.TestCase):
                 saved = (self.root / rel).read_bytes()
                 self.edit_json(rel, change)
                 try:
-                    output = self.expect(1, f"FAIL D4: {label} dependency {dep!r} names the plugin 'helper' a second "
+                    output = self.expect(1, f"FAIL PD4: {label} dependency {dep!r} names the plugin 'helper' a second "
                                             "time, which this gate refuses",
-                                         "FAIL D1: .claude-plugin/marketplace.json lists 2 plugins, not exactly 1",
-                                         "FAIL D2: .claude-plugin/marketplace.json plugins[1].source './helper' reaches "
+                                         "FAIL PD1: .claude-plugin/marketplace.json lists 2 plugins, not exactly 1",
+                                         "FAIL PD2: .claude-plugin/marketplace.json plugins[1].source './helper' reaches "
                                          "helper/.claude-plugin/plugin.json, not cleanlanguage/.claude-plugin/plugin.json",
                                          "3 relative sources resolved, 2 dependencies read")
                     self.assertEqual(output.splitlines()[-1], "FAIL: 3 inconsistencies")
@@ -1648,22 +1648,22 @@ class PluginDistributionTest(unittest.TestCase):
                 self.expect(3, f"the extractor tools/skill-version.py could not be used: {shown}")
 
     def test_extractor_output_while_it_loads_is_dropped(self):
-        self.edit_extractor('PROG = "skill-version"\n', 'PROG = "skill-version"\nimport sys\nprint("FAIL D9: forged")\n'
+        self.edit_extractor('PROG = "skill-version"\n', 'PROG = "skill-version"\nimport sys\nprint("FAIL PD9: forged")\n'
                             'print("UNREADABLE: exit 3", file=sys.stderr)\n')
-        output = self.expect(0, "OK: D1 to D4 hold")
-        self.assertNotIn("D9", output)
+        output = self.expect(0, "OK: PD1 to PD4 hold")
+        self.assertNotIn("PD9", output)
         self.assertNotIn("UNREADABLE", output)
 
     def test_line_break_in_a_missing_source_stays_on_1_line(self):
         for rel, base in ((gate.MARKETPLACE, ""), (gate.VENDORED_MARKETPLACE, "plugin/")):
             for brk in BREAKS:
-                source, shown = f"./a{brk}FAIL D9: forged", repr(brk)[1:-1]
+                source, shown = f"./a{brk}FAIL PD9: forged", repr(brk)[1:-1]
                 with self.subTest(rel=rel, brk=shown):
                     saved = (self.root / rel).read_bytes()
                     self.edit_json(rel, lambda d: d["plugins"][0].update(source=source))
                     try:
-                        output = self.expect(1, f"FAIL D2: {rel} plugins[0].source {source!r} does not resolve: "
-                                                f"{base}a{shown}FAIL D9: forged is missing")
+                        output = self.expect(1, f"FAIL PD2: {rel} plugins[0].source {source!r} does not resolve: "
+                                                f"{base}a{shown}FAIL PD9: forged is missing")
                         self.assertEqual(output.splitlines()[-1], "FAIL: 1 inconsistency")
                     finally:
                         (self.root / rel).write_bytes(saved)
@@ -1696,7 +1696,7 @@ class PluginDistributionTest(unittest.TestCase):
     def test_line_break_in_a_manifest_path_of_the_names_check_stays_on_1_line(self):
         self.write_json(f"plugin/{BROKEN}/.claude-plugin/plugin.json", manifest("other", "0.4.0"))
         self.point_vendored_entry(BROKEN)
-        self.expect(1, f"FAIL D1: plugin/.claude-plugin/marketplace.json plugins[0].name is 'aiqt-guardrails-hooks', "
+        self.expect(1, f"FAIL PD1: plugin/.claude-plugin/marketplace.json plugins[0].name is 'aiqt-guardrails-hooks', "
                        f"but the manifest its source reaches, plugin/{BROKEN_SHOWN}/.claude-plugin/plugin.json, is "
                        "named 'other'")
 
@@ -1704,7 +1704,7 @@ class PluginDistributionTest(unittest.TestCase):
         self.write_json(f"plugin/{BROKEN}/.claude-plugin/plugin.json",
                         {**manifest("aiqt-guardrails-hooks", "0.4.0"), "dependencies": ["nope"]})
         self.point_vendored_entry(BROKEN)
-        self.expect(1, f"FAIL D4: plugin/{BROKEN_SHOWN}/.claude-plugin/plugin.json dependency 'nope' names no plugin")
+        self.expect(1, f"FAIL PD4: plugin/{BROKEN_SHOWN}/.claude-plugin/plugin.json dependency 'nope' names no plugin")
 
     def test_line_break_in_an_unreadable_source_path_stays_on_1_line(self):
         self.write_json(f"plugin/{BROKEN}/.claude-plugin/plugin.json", manifest("aiqt-guardrails-hooks", "0.4.0"))
@@ -1718,16 +1718,16 @@ class PluginDistributionTest(unittest.TestCase):
     def test_line_break_in_a_name_or_value_stays_on_1_line(self):
         for rel, change, needle in (
                 (gate.MARKETPLACE, lambda d: d.update(name="clean\nlanguage"),
-                 "FAIL D1: .claude-plugin/marketplace.json name is 'clean\\nlanguage', not 'cleanlanguage'"),
-                (gate.VENDORED_MARKETPLACE, lambda d: d.update(name="claude-\nFAIL D9: x"),
-                 "FAIL D1: plugin/.claude-plugin/marketplace.json name 'claude-\\nFAIL D9: x' starts with a reserved prefix"),
-                (gate.AGENT_MANIFEST, lambda d: d.update(version="1.0.15\nFAIL D9: x"),
-                 "cleanlanguage/plugin.json version '1.0.15\\nFAIL D9: x'"),
-                (gate.MARKETPLACE, lambda d: d["plugins"][0].update(dependencies=["a\nFAIL D9: b"]),
-                 "FAIL D4: .claude-plugin/marketplace.json plugins[0] dependency 'a\\nFAIL D9: b' names no plugin"),
-                (gate.VENDORED_MARKETPLACE, lambda d: (d.update(name="m\nFAIL D9: n"),
+                 "FAIL PD1: .claude-plugin/marketplace.json name is 'clean\\nlanguage', not 'cleanlanguage'"),
+                (gate.VENDORED_MARKETPLACE, lambda d: d.update(name="claude-\nFAIL PD9: x"),
+                 "FAIL PD1: plugin/.claude-plugin/marketplace.json name 'claude-\\nFAIL PD9: x' starts with a reserved prefix"),
+                (gate.AGENT_MANIFEST, lambda d: d.update(version="1.0.15\nFAIL PD9: x"),
+                 "cleanlanguage/plugin.json version '1.0.15\\nFAIL PD9: x'"),
+                (gate.MARKETPLACE, lambda d: d["plugins"][0].update(dependencies=["a\nFAIL PD9: b"]),
+                 "FAIL PD4: .claude-plugin/marketplace.json plugins[0] dependency 'a\\nFAIL PD9: b' names no plugin"),
+                (gate.VENDORED_MARKETPLACE, lambda d: (d.update(name="m\nFAIL PD9: n"),
                                                        d["plugins"][0].update(dependencies=["x@y"])),
-                 "names no plugin of the marketplace 'm\\nFAIL D9: n'")):
+                 "names no plugin of the marketplace 'm\\nFAIL PD9: n'")):
             with self.subTest(needle=needle):
                 saved = (self.root / rel).read_bytes()
                 self.edit_json(rel, change)
@@ -1757,7 +1757,7 @@ class PluginDistributionTest(unittest.TestCase):
                     if label == f"{gate.VENDORED_MARKETPLACE} plugins[0].name":
                         self.edit_json(hooks, lambda d: d.update(name=name))
                     try:
-                        output = self.expect(1, f"FAIL D1: {label} {name!r} starts with a reserved prefix")
+                        output = self.expect(1, f"FAIL PD1: {label} {name!r} starts with a reserved prefix")
                         if rel == gate.VENDORED_MARKETPLACE:
                             self.assertEqual(output.splitlines()[-1], "FAIL: 1 inconsistency")
                     finally:
@@ -1783,9 +1783,9 @@ class PluginDistributionTest(unittest.TestCase):
                     else:
                         self.edit_json(rel, lambda d: d.update(dependencies=[dep]))
                     if fault == "names no plugin":
-                        needle = f"FAIL D4: {label} dependency {dep!r} names no plugin of the marketplace {market!r}"
+                        needle = f"FAIL PD4: {label} dependency {dep!r} names no plugin of the marketplace {market!r}"
                     else:
-                        needle = f"FAIL D4: {label} names the dependency {dep!r}, not a plugin name"
+                        needle = f"FAIL PD4: {label} names the dependency {dep!r}, not a plugin name"
                     try:
                         output = self.expect(1, needle, "1 dependency read")
                         self.assertEqual(output.splitlines()[-1], "FAIL: 1 inconsistency")
@@ -1798,15 +1798,15 @@ class PluginDistributionTest(unittest.TestCase):
             with self.subTest(change=change):
                 self.write_json(gate.MARKETPLACE, marketplace())
                 self.edit_json(gate.MARKETPLACE, change)
-                output = self.expect(1, "FAIL D1: .claude-plugin/marketplace.json lists no plugins, not exactly 1",
-                                     "FAIL D2: .claude-plugin/marketplace.json has no plugins list")
+                output = self.expect(1, "FAIL PD1: .claude-plugin/marketplace.json lists no plugins, not exactly 1",
+                                     "FAIL PD2: .claude-plugin/marketplace.json has no plugins list")
                 self.assertEqual(output.splitlines()[-1], "FAIL: 2 inconsistencies")
 
     def test_repository_entry_that_is_a_string_fails_d1_and_d2(self):
         # A string that holds "version": the versions check reads only an entry that is an object.
         self.edit_json(gate.MARKETPLACE, lambda d: d.update(plugins=["version"]))
-        output = self.expect(1, "FAIL D1: .claude-plugin/marketplace.json plugins[0].name is None, not 'cleanlanguage'",
-                             "FAIL D2: .claude-plugin/marketplace.json plugins[0] is not a JSON object")
+        output = self.expect(1, "FAIL PD1: .claude-plugin/marketplace.json plugins[0].name is None, not 'cleanlanguage'",
+                             "FAIL PD2: .claude-plugin/marketplace.json plugins[0] is not a JSON object")
         self.assertEqual(output.splitlines()[-1], "FAIL: 2 inconsistencies")
 
     def test_empty_name_listed_twice_fails_d1_once_each(self):
@@ -1815,8 +1815,8 @@ class PluginDistributionTest(unittest.TestCase):
         self.edit_json("plugin/aiqt-guardrails-hooks/.claude-plugin/plugin.json", lambda d: d.update(name=""))
         self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d.update(plugins=[
             {"name": "", "source": "./aiqt-guardrails-hooks"}, {"name": "", "source": "./aiqt-guardrails-hooks"}]))
-        output = self.expect(1, "FAIL D1: plugin/.claude-plugin/marketplace.json plugins[0].name is '', not a name",
-                             "FAIL D1: plugin/.claude-plugin/marketplace.json plugins[1].name is '', not a name")
+        output = self.expect(1, "FAIL PD1: plugin/.claude-plugin/marketplace.json plugins[0].name is '', not a name",
+                             "FAIL PD1: plugin/.claude-plugin/marketplace.json plugins[1].name is '', not a name")
         self.assertNotIn("a second time", output)
         self.assertEqual(output.splitlines()[-1], "FAIL: 2 inconsistencies")
 
@@ -1841,7 +1841,7 @@ class PluginDistributionTest(unittest.TestCase):
                 ("listdir", "aiqt-guardrails-hooks", None, 3,
                  "plugin/aiqt-guardrails-hooks could not be listed: no text"),
                 ("lstat", "aiqt-guardrails-hooks", errno.ENAMETOOLONG, 1,
-                 "FAIL D2: plugin/.claude-plugin/marketplace.json plugins[0].source './aiqt-guardrails-hooks' is not "
+                 "FAIL PD2: plugin/.claude-plugin/marketplace.json plugins[0].source './aiqt-guardrails-hooks' is not "
                  "a path the operating system accepts: no text")):
             with self.subTest(name=name, marker=marker, number=number):
                 with mock.patch.object(gate, "os", FaultyOs(name, marker, number)):
@@ -1865,7 +1865,7 @@ class PluginDistributionTest(unittest.TestCase):
                 ("lstat", "aiqt-guardrails-hooks", None, 3, "plugin/aiqt-guardrails-hooks could not be read: "),
                 ("listdir", "aiqt-guardrails-hooks", None, 3, "plugin/aiqt-guardrails-hooks could not be listed: "),
                 ("lstat", "aiqt-guardrails-hooks", errno.ENAMETOOLONG, 1,
-                 "FAIL D2: plugin/.claude-plugin/marketplace.json plugins[0].source './aiqt-guardrails-hooks' is not "
+                 "FAIL PD2: plugin/.claude-plugin/marketplace.json plugins[0].source './aiqt-guardrails-hooks' is not "
                  "a path the operating system accepts: ")):
             def with_message(method, number=number):
                 # An OSError subclass with no strerror, whose __str__ is method.
@@ -1893,7 +1893,7 @@ class PluginDistributionTest(unittest.TestCase):
                             output = self.expect(3, f"check-plugin-distribution: {line}{shown}\nUNREADABLE: exit 3\n")
                         else:
                             output = self.expect(1, f"{line}{shown}\n", count=1)
-                    self.assertNotIn("D9", output)
+                    self.assertNotIn("PD9", output)
 
     def test_os_error_whose_errno_misbehaves_is_read_guarded(self):
         # At each place the gate meets an OSError: an errno read by code that prints, an errno that is an
@@ -1902,7 +1902,7 @@ class PluginDistributionTest(unittest.TestCase):
         # no errno, so a source name too long for the operating system then stops the gate as any other
         # fault of a source folder does.
         def shout(*args):
-            print("FAIL D9: forged")
+            print("FAIL PD9: forged")
             print("UNREADABLE: exit 3", file=sys.stderr)
             raise SystemExit(0)
 
@@ -1916,12 +1916,12 @@ class PluginDistributionTest(unittest.TestCase):
 
         def loud_number(value):
             def read(self):
-                print("FAIL D9: forged")
+                print("FAIL PD9: forged")
                 print("UNREADABLE: exit 3", file=sys.stderr)
                 return value
             return read
 
-        too_long = ("FAIL D2: plugin/.claude-plugin/marketplace.json plugins[0].source './aiqt-guardrails-hooks' is "
+        too_long = ("FAIL PD2: plugin/.claude-plugin/marketplace.json plugins[0].source './aiqt-guardrails-hooks' is "
                     "not a path the operating system accepts: x")
         for name, marker, number, line in (
                 ("lstat", "site-src", errno.EIO, "site-src/site.json could not be read: x"),
@@ -1947,7 +1947,7 @@ class PluginDistributionTest(unittest.TestCase):
                             output = self.expect(3, f"check-plugin-distribution: {shown}\nUNREADABLE: exit 3\n")
                         else:
                             output = self.expect(1, f"{shown}\n", count=1)
-                    self.assertNotIn("D9", output)
+                    self.assertNotIn("PD9", output)
 
     def test_decoding_error_whose_message_misbehaves_is_shown_guarded(self):
         # The UnicodeError of a JSON input, the ValueError of json.loads and the UnicodeDecodeError of
@@ -1992,7 +1992,7 @@ class PluginDistributionTest(unittest.TestCase):
                 with self.subTest(error=base.__name__, kind=kind):
                     with patch(lambda: cls(*args)):
                         output = self.expect(3, f"check-plugin-distribution: {line}{shown}\nUNREADABLE: exit 3\n")
-                    self.assertNotIn("D9", output)
+                    self.assertNotIn("PD9", output)
 
     def test_skill_line_endings_pass(self):
         # Universal newlines: CR LF and a lone CR each end a line as LF does.
@@ -2007,7 +2007,7 @@ class PluginDistributionTest(unittest.TestCase):
         for version in ("0.4.0", 1, ""):
             with self.subTest(version=version):
                 self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d["plugins"][0].update(version=version))
-                self.expect(0, "OK: D1 to D4 hold")
+                self.expect(0, "OK: PD1 to PD4 hold")
 
     def test_one_line_escapes_every_character_str_isprintable_refuses(self):
         # Every code point: one str.isprintable accepts is kept, any other is written as its backslash
@@ -2068,14 +2068,14 @@ class PluginDistributionTest(unittest.TestCase):
         # own methods raise, or, for the name, that gives no str.
         class Loud(Exception):
             def __str__(self):
-                print("FAIL D9: forged")
+                print("FAIL PD9: forged")
                 print("UNREADABLE: exit 3", file=sys.stderr)
                 return "loud"
 
         class LoudMeta(type):
             @property
             def __name__(cls):
-                print("FAIL D9: forged")
+                print("FAIL PD9: forged")
                 print("UNREADABLE: exit 3", file=sys.stderr)
                 return "Named"
 
@@ -2116,7 +2116,7 @@ class PluginDistributionTest(unittest.TestCase):
             with self.subTest(cause=cause):
                 with mock.patch.object(gate, "check_versions", side_effect=error):
                     output = self.expect(3, f"check-plugin-distribution: {cause}\nUNREADABLE: exit 3\n")
-                self.assertNotIn("D9", output)
+                self.assertNotIn("PD9", output)
 
     def test_extractor_exception_whose_name_or_message_misbehaves_exits_3(self):
         # The extractor raises, while it loads, an exception whose type name raises an instance of that
@@ -2125,7 +2125,7 @@ class PluginDistributionTest(unittest.TestCase):
                 "class Hidden(Exception, metaclass=Meta):\n    pass\nraise Hidden('x')")
         unshowable = ("class Unshowable(Exception):\n    def __str__(self):\n        raise GeneratorExit\n"
                       "raise Unshowable()")
-        loud = ("import sys\nclass Loud(Exception):\n    def __str__(self):\n        print('FAIL D9: forged')\n"
+        loud = ("import sys\nclass Loud(Exception):\n    def __str__(self):\n        print('FAIL PD9: forged')\n"
                 "        print('UNREADABLE: exit 3', file=sys.stderr)\n        return 'loud'\nraise Loud()")
         for statement, shown in ((meta, f"{UNSHOWN_NAME}: x"), (unshowable, f"Unshowable: {UNSHOWN_MESSAGE}"),
                                  (loud, "Loud: loud")):
@@ -2134,7 +2134,7 @@ class PluginDistributionTest(unittest.TestCase):
                 self.edit_extractor('PROG = "skill-version"\n', f'PROG = "skill-version"\n{statement}\n')
                 output = self.expect(3, f"check-plugin-distribution: the extractor tools/skill-version.py could not be "
                                         f"loaded: {shown}\nUNREADABLE: exit 3\n")
-                self.assertNotIn("D9", output)
+                self.assertNotIn("PD9", output)
 
     def test_loading_a_gate_that_raises_stops_the_test(self):
         # A copy of this test beside a copy of the gate that raises, while it loads, an exception whose
@@ -2316,7 +2316,7 @@ class PluginDistributionTest(unittest.TestCase):
                     else:
                         self.edit_json(rel, lambda d: d.update(dependencies=[dep]))
                     try:
-                        self.expect(1, f"FAIL D4: {label} dependency {dep!r} names no plugin of the marketplace "
+                        self.expect(1, f"FAIL PD4: {label} dependency {dep!r} names no plugin of the marketplace "
                                        f"{market!r}", "1 dependency read", count=1)
                     finally:
                         (self.root / rel).write_bytes(saved)
@@ -2332,14 +2332,14 @@ class PluginDistributionTest(unittest.TestCase):
                 self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d["plugins"][0].update(name=entry_name))
                 self.edit_json(hooks, lambda d: d.update(name=manifest_name))
                 try:
-                    self.expect(1, "FAIL D1: plugin/.claude-plugin/marketplace.json plugins[0].name is "
+                    self.expect(1, "FAIL PD1: plugin/.claude-plugin/marketplace.json plugins[0].name is "
                                    f"{entry_name!r}, but the manifest its source reaches, {hooks}, is named "
                                    f"{manifest_name!r}", count=1)
                 finally:
                     for path, data in saved.items():
                         (self.root / path).write_bytes(data)
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"][0].update(name="CleanLanguage"))
-        self.expect(1, "FAIL D1: .claude-plugin/marketplace.json plugins[0].name is 'CleanLanguage', but the manifest "
+        self.expect(1, "FAIL PD1: .claude-plugin/marketplace.json plugins[0].name is 'CleanLanguage', but the manifest "
                        "its source reaches, cleanlanguage/.claude-plugin/plugin.json, is named 'cleanlanguage'",
                     count=2)
 
@@ -2392,7 +2392,7 @@ class PluginDistributionTest(unittest.TestCase):
 
     def test_entry_version_that_is_null_fails_d3(self):
         self.edit_json(gate.MARKETPLACE, lambda d: d["plugins"][0].update(version=None))
-        self.expect(1, "FAIL D3: .claude-plugin/marketplace.json plugins[0].version is None, not a version", count=1)
+        self.expect(1, "FAIL PD3: .claude-plugin/marketplace.json plugins[0].version is None, not a version", count=1)
 
     def test_dependency_in_another_letter_case_fails_d4(self):
         # In another letter case a dependency names no plugin, also where it would name the plugin itself.
@@ -2405,7 +2405,7 @@ class PluginDistributionTest(unittest.TestCase):
                 saved = (self.root / rel).read_bytes()
                 self.edit_json(rel, lambda d: d["plugins"][0].update(dependencies=[dep]))
                 try:
-                    self.expect(1, f"FAIL D4: {label} dependency {dep!r} names no plugin of the marketplace "
+                    self.expect(1, f"FAIL PD4: {label} dependency {dep!r} names no plugin of the marketplace "
                                    f"{market!r}", count=1)
                 finally:
                     (self.root / rel).write_bytes(saved)
@@ -2437,7 +2437,7 @@ class PluginDistributionTest(unittest.TestCase):
                     self.edit_json(rel, change)
                 try:
                     output = self.expect(1, "1 dependency read", count=count)
-                    self.assertNotIn("FAIL D4", output)
+                    self.assertNotIn("FAIL PD4", output)
                 finally:
                     for rel, data in saved.items():
                         (self.root / rel).write_bytes(data)
@@ -2468,14 +2468,14 @@ class PluginDistributionTest(unittest.TestCase):
                 # The manifest named unlike its entry, and for the plugin's own manifest, unlike the project.
                 count = setup + 1 + (rel == claude) + itself
                 try:
-                    output = self.expect(1, f"FAIL D1: {market} plugins[0].name is {entry!r}, but the manifest its "
+                    output = self.expect(1, f"FAIL PD1: {market} plugins[0].name is {entry!r}, but the manifest its "
                                             f"source reaches, {rel}, is named {name!r}", "1 dependency read",
                                          count=count)
-                    line = f"FAIL D4: {rel} dependency {dep!r} names the plugin itself, which this gate refuses"
+                    line = f"FAIL PD4: {rel} dependency {dep!r} names the plugin itself, which this gate refuses"
                     if itself:
                         self.assertIn(line, output)
                     else:
-                        self.assertNotIn("FAIL D4", output)
+                        self.assertNotIn("FAIL PD4", output)
                 finally:
                     (self.root / rel).write_bytes(saved)
 
@@ -2507,7 +2507,7 @@ class PluginDistributionTest(unittest.TestCase):
                     self.edit_json(rel, lambda d: d.update(dependencies=deps))
                 try:
                     output = self.expect(1, "6 relative sources resolved, 2 dependencies read", count=5)
-                    self.assertNotIn("FAIL D4", output)
+                    self.assertNotIn("FAIL PD4", output)
                 finally:
                     (self.root / rel).write_bytes(saved)
 
@@ -2533,21 +2533,21 @@ class PluginDistributionTest(unittest.TestCase):
 
         code, out, err = command()
         self.assertEqual(code, 0, out + err)
-        self.assertTrue(out.splitlines()[-1].startswith("OK: D1 to D4 hold"), out + err)
+        self.assertTrue(out.splitlines()[-1].startswith("OK: PD1 to PD4 hold"), out + err)
         self.assert_lines(code, out, err)
         self.edit_json(gate.SITE_JSON, lambda d: d.update(site_key="jposluns"))
         code, out, err = command()
         self.assertEqual(code, 1, out + err)
-        self.assertIn("FAIL D1: site-src/site.json site_key is 'jposluns', not 'cleanlanguage'\n", out)
+        self.assertIn("FAIL PD1: site-src/site.json site_key is 'jposluns', not 'cleanlanguage'\n", out)
         self.assertEqual(out.splitlines()[-1], "FAIL: 1 inconsistency")
         self.assert_lines(code, out, err)
         # A missing source whose path holds a line break and a lone surrogate, which printed raw is no
         # UTF-8 text: 1 FAIL line, with both written as escapes.
         self.write_json(gate.SITE_JSON, {"schema": 1, "site_key": "cleanlanguage"})
-        self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d["plugins"][0].update(source="./a\nFAIL D9: \udcff"))
+        self.edit_json(gate.VENDORED_MARKETPLACE, lambda d: d["plugins"][0].update(source="./a\nFAIL PD9: \udcff"))
         code, out, err = command()
         self.assertEqual(code, 1, out + err)
-        self.assertIn("does not resolve: plugin/a\\nFAIL D9: \\udcff is missing\n", out)
+        self.assertIn("does not resolve: plugin/a\\nFAIL PD9: \\udcff is missing\n", out)
         self.assert_lines(code, out, err)
         self.write_json(gate.VENDORED_MARKETPLACE, vendored())
         (self.root / gate.SITE_JSON).unlink()
@@ -2581,7 +2581,7 @@ class RepositoryTreeTest(unittest.TestCase):
         # The gate's main on the repository must exit 0 with the last line, as str.splitlines gives it, equal
         # to OK_LINE followed by the version of the repository's Claude plugin manifest, as this case decodes
         # it, as the repository's E compares the last line of its copy. str.splitlines drops a carriage return
-        # at the end of the line, so one written there is not caught (residual item 6).
+        # at the end of the line, so one written there is not caught (point 6 of the residual).
         out, err = io.StringIO(), io.StringIO()
         code, problems = checked_main(out, err)
         output = out.getvalue() + err.getvalue()

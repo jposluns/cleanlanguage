@@ -5,8 +5,8 @@ description: Adopter-owned rule that no worker email address, account identifier
 
 # No worker identifiers on public surfaces
 
-Adopter-owned, under the reserved `.claude/rules/external/` namespace (maintainer decision,
-2026-11-26, fleet rule Entry 244). The vendored rules under `rules/aiqt/` and
+Adopter-owned, under the reserved `.claude/rules/external/` namespace (a maintainer decision
+that adopts a fleet rule). The vendored rules under `rules/aiqt/` and
 `rules/security/` stay unedited.
 
 No worker email address, account identifier, seat label, or other third-party identifier
@@ -31,7 +31,7 @@ that names no account is no third exemption, and the scan passes it only on a re
 the exact-line allowlist in the suite, `ALLOWLIST`, holds such lines, today 6: 1, the user
 details of a URL on this site's own domain in a release-link test, whose host must stay this
 site's origin; and 5 upstream authorship lines in verbatim vendored files under
-`tools/vendor`, allowed by owner decision Entry 419, each bound to its own file: the author or
+`tools/vendor`, allowed by an owner decision, each bound to its own file: the author or
 maintainer address line in `tools/vendor/html5lib-1.1.dist-info/METADATA`,
 `tools/vendor/six-1.17.0.dist-info/METADATA`, and
 `tools/vendor/webencodings-0.5.1.dist-info/METADATA`, the author line in

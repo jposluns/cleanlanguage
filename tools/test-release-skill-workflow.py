@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Behavioural tests for the release-date logic in the release workflow.
 
-Item 26 puts 3 pieces of shell into
+3 pieces of release-date shell stand in
 ``.github/workflows/release-skill.yml``: the step that determines the expected
 release date, the packaging step that passes it on, and the publication-time
 checks in the publish step (the publication-window check immediately before
@@ -11,13 +11,13 @@ tests EXTRACT each step script from the real workflow file and run it with
 bash, the way the runner does, against fake ``gh``,
 ``git`` and ``date`` commands on PATH and a throwaway working directory holding
 the real ``tools/skill-release-date.py`` and the real
-``tools/skill-release-date-client.py``, through which every step reads it
-(row 89). The fakes record every call in
+``tools/skill-release-date-client.py``, through which every step reads it.
+The fakes record every call in
 order, so the tests pin both the verdicts and the ordering: the binding window
 check runs after every tag operation and before the create call, the readback
 runs after it, and an undated release (``RELEASE_DATED=0``) checks no date at
-all, though its readback still requires the release to be immutable (item
-57). The fake ``date`` refuses any call without ``-u``, so a clock read in
+all, though its readback still requires the release to be immutable.
+The fake ``date`` refuses any call without ``-u``, so a clock read in
 local time goes red.
 
 The fakes of ``git`` and ``gh`` answer only the calls listed in
@@ -63,7 +63,7 @@ files that never names ``GITHUB_ENV`` (for example a path built from pieces,
 or a write from inside an action) is not detected; the pinned step list and
 key sets are what keep such a step out.
 
-Item 57 removes the path that re-uploaded the assets of a published release.
+No path re-uploads the assets of a published release.
 This workflow never republishes a published release, so the force input is
 refused against one and only moves the tag of a release that is not yet
 published. The
@@ -140,11 +140,11 @@ EXTRACTOR = REPO / "tools" / "skill-release-date.py"
 CLIENT = REPO / "tools" / "skill-release-date-client.py"
 NOTES_CHECKER = REPO / "tools" / "release-notes-text.py"
 
-# Row 89: the extractor file name. Each caller reaches the extractor only
+# The extractor file name. Each caller reaches the extractor only
 # through tools/skill-release-date-client.py, whose name does not contain
 # it, so in a caller the lines that name it are only the messages and
-# comments listed with the caller (none, in the release workflow, since
-# row 95 left no line there naming a .py file outside a launch); any other
+# comments listed with the caller (none, in the release workflow, which
+# has no line naming a .py file outside a launch); any other
 # line that names it, a launch in any form among them (any interpreter,
 # quoted or not, any options, a continuation line, or the script run by
 # its shebang), fails the launch test. Residual: a launch that builds the
@@ -166,7 +166,7 @@ LAUNCH_PROBES = (
     '"python3" tools/skill-release-date.py --baseline',
 )
 
-# Row 89: the client file name, checked the same way. In a caller, the
+# The client file name, checked the same way. In a caller, the
 # lines that name it are only the comments and the launches listed with
 # the caller (only launches, in the release workflow), each launch
 # exactly "python3 -I tools/skill-release-date-client.py" and its
@@ -195,7 +195,7 @@ CLIENT_LAUNCH_PROBES = (
 )
 
 # The lines of the release workflow that name the client: its launches
-# only, since row 95 reworded every comment that named it.
+# only; no comment there names it.
 WORKFLOW_CLIENT_MENTIONS = (
     '          baseline="$(python3 -I tools/skill-release-date-client.py baseline)" || prc=$?',
     '          released="$(python3 -I tools/skill-release-date-client.py extract-file cleanlanguage/skills/cleanlanguage/SKILL.md)" || rc=$?',
@@ -206,8 +206,8 @@ WORKFLOW_CLIENT_MENTIONS = (
     '            baseline="$(python3 -I tools/skill-release-date-client.py baseline)" || prc=$?',
 )
 
-# The lines of the release workflow that name the extractor: none. Row 95
-# reworded its failure messages and comments to name "the release-date
+# The lines of the release workflow that name the extractor: none. Its
+# failure messages and comments name "the release-date
 # extractor", so any line that names the file is a new mention.
 WORKFLOW_MENTIONS = ()
 VCS = "git"
@@ -507,7 +507,7 @@ def problems_duplicate_keys(wf: Workflow) -> list[str]:
     return problems
 
 
-# Item 57: text the workflow carried while it offered a force republish of a
+# Text the workflow carried while it offered a force republish of a
 # published release or re-uploaded its assets, and the old step name; none of
 # it may return.
 STALE_REPUBLISH_TEXT = (
@@ -532,7 +532,7 @@ READBACK_CALL = re.compile(r"confirm_published_release \"([^\"]+)\"")
 
 
 def problems_republish(wf: Workflow) -> list[str]:
-    """Item 57: no asset upload, no clobbering call but the verification
+    """No asset upload, no clobbering call but the verification
     download, none of the old republish wording, and exactly 1 readback per
     success path of the publish step."""
     problems = []
@@ -552,7 +552,7 @@ def problems_republish(wf: Workflow) -> list[str]:
 
 
 def problems_superseded_advice(wf: Workflow) -> list[str]:
-    """Row 88: the superseded-release note has 1 source, the job env value
+    """The superseded-release note has 1 source, the job env value
     SUPERSEDED_RELEASE_ADVICE, and the force input description repeats it
     once, verbatim. In the determine and publish steps every remedy line (an
     echo line naming a corrective new version, or the OLDER_TAG_ECHO or
@@ -949,7 +949,7 @@ CRASH_HOOK = (
     "_crash_mod.category = _crash\n"
 )
 
-# Row 89: a copy of the real extractor whose --json mode breaks for 1 op
+# A copy of the real extractor whose --json mode breaks for 1 op
 # only, in the way the mode names, while every other op still answers, and
 # whose CLI content modes exit 1, so the probe passes and a step that still
 # read the CLI would take the content as malformed.
@@ -1233,7 +1233,7 @@ class WorkflowStepTest(unittest.TestCase):
         return dict(line.split("=", 1) for line in self.env_file.read_text(encoding="utf-8").splitlines())
 
     def assert_superseded_advice(self, text: str, times: int = 1):
-        """Row 88: the note follows a corrective-version remedy exactly once,
+        """The note follows a corrective-version remedy exactly once,
         and never prints on a path that names no such remedy (times=0)."""
         self.assertEqual(text.count(SUPERSEDED_RELEASE_ADVICE), times, text)
 
@@ -1243,7 +1243,7 @@ class WorkflowStepTest(unittest.TestCase):
 # up to 3 words (an adverb such as always, permanently or forever) may
 # stand between the verb and the adjective, the verb may be stay or remain,
 # never mutable or not mutable counts as immutable, no one and nobody count as
-# nothing, and can not and can't count as cannot. Row 87: a pair of commas may
+# nothing, and can not and can't count as cannot. A pair of commas may
 # set off an aside of up to 3 words right after the verb (a single comma
 # elsewhere ends the claim, so "is published, but its immutable field" is not
 # one), and up to 3 words may follow the aside, no-one counts as no one, and
@@ -1486,11 +1486,11 @@ BROKEN_EXTRACTORS = (
         "from pathlib import Path\n", "from pathlib import Path\nimport cleanlanguage_no_such_module\n", 1)),
 )
 
-# Row 72: the remedy the not-immutable readback refusal names.
+# The remedy the not-immutable readback refusal names.
 REMEDY_NOT_IMMUTABLE = "Turn on immutable releases for the repository, then cut a corrective new version."
 
-# The next step the unreadable readback refusals name (row 78
-# adds the determine-step refusal), and the verification path the force
+# The next step the unreadable readback refusals name (the
+# determine-step refusal among them), and the verification path the force
 # refusal names. The force and moved-tag refusals name that
 # verifying dispatch first, and a corrective new version only if the
 # verification fails. Repeating a run keeps its
@@ -1505,7 +1505,7 @@ VERIFY_BY_DISPATCH = ("To verify the published release, first check that .github
                       " the run ref, not main; cut a corrective new version only if that verification fails.")
 
 # A dispatch at the tag runs the workflow stored at the tag, and a
-# workflow without the publish step name above (older than item 57) can
+# workflow without the publish step name above can
 # republish. So the refusals of a run that is not at the tag name the
 # verifying dispatch only for a tag carrying that step, and for any other tag
 # forbid a dispatch at it and name a read-only check. The readback refusals
@@ -1549,7 +1549,7 @@ OLDER_TAG_ECHO = "echo \"${OLDER_TAG_ADVICE}\" >" + chr(38) + "2"
 TAG_GONE_ADVICE = ("The tag <tag> is no longer on origin, so no dispatch can select it as the run ref to"
                    " verify the published release; cut a corrective new version.")
 TAG_GONE_ECHO = "echo \"${TAG_GONE_ADVICE//<tag>/${RELEASE_TAG}}\" >" + chr(38) + "2"
-# Row 88: the 1 note every corrective-version remedy a run can reach for
+# The 1 note every corrective-version remedy a run can reach for
 # an older release prints after it. Declared once in the job env, printed by
 # both steps only through SUPERSEDED_ECHO, and repeated verbatim at the end
 # of the force input description, as OLDER_TAG_ADVICE is. It is conditional
@@ -1604,7 +1604,7 @@ class HarnessTest(WorkflowStepTest):
     """The harness itself is as strict as the runner."""
 
     def test_every_extractor_launch_goes_through_the_client(self):
-        # Row 89: no step runs the extractor CLI; each of the 7 calls runs
+        # No step runs the extractor CLI; each of the 7 calls runs
         # the client, isolated.
         self.assertNotIn(EXTRACTOR_NAME, "tools/skill-release-date-client.py")
         self.assertEqual(extractor_mentions(WORKFLOW_TEXT), list(WORKFLOW_MENTIONS))
@@ -2042,7 +2042,7 @@ class PublishStepTest(WorkflowStepTest):
         self.set_state(clock="2026-11-15T23:59:59Z", published_at="2026-11-16T00:00:02Z")
 
     def test_undated_release_checks_no_date_but_reads_back_immutability(self):
-        # Item 57: an undated release checks no date, but its first
+        # An undated release checks no date, but its first
         # publication still ends green only on an immutable record.
         for event, remote_tag in (("workflow_dispatch", ""), ("push", COMMIT)):
             with self.subTest(event):
@@ -2059,7 +2059,7 @@ class PublishStepTest(WorkflowStepTest):
                 self.assertIn("First-publication readback: release v1.0.15 is immutable", out)
 
     def test_undated_release_that_is_not_immutable_fails(self):
-        # Item 57: the immutable readback fails closed on an undated release
+        # The immutable readback fails closed on an undated release
         # exactly as on a dated one.
         for event, remote_tag in (("workflow_dispatch", ""), ("push", COMMIT)):
             for value in ("false", "null", None, "", "True", "1", "FAIL"):
@@ -2093,7 +2093,7 @@ class PublishStepTest(WorkflowStepTest):
         self.assertFalse(any(is_create(c) for c in self.calls()))
 
     def test_a_missing_or_broken_client_is_reported_by_the_probe(self):
-        # Row 89: a client that is missing (exit 2) or does not compile
+        # A client that is missing (exit 2) or does not compile
         # (exit 1) fails the probe, before any tag operation.
         for label, code_expected in (("missing", 2), ("broken", 1)):
             with self.subTest(label):
@@ -2110,7 +2110,7 @@ class PublishStepTest(WorkflowStepTest):
                 self.assertFalse(any(is_tag_operation(c) or is_create(c) for c in calls), calls)
 
     def test_a_broken_extractor_reply_is_unavailable_at_each_publish_check(self):
-        # Row 89: an extractor that passes the probe but breaks the contract
+        # An extractor that passes the probe but breaks the contract
         # for the window check or the readback is the tool failing, never a
         # refusal, a malformed clock reading or another publication day.
         for op, what, created in (
@@ -2199,8 +2199,8 @@ def assert_readback_ran(test, calls, out):
 
 class RerunTest(WorkflowStepTest):
     """A re-run at the same commit ends green only on the same publication
-    readback as the first creation, on each event that can start one. Item 57:
-    there is no force upload path."""
+    readback as the first creation, on each event that can start one. There
+    is no force upload path."""
 
     def rerun(self, event="workflow_dispatch"):
         self.runner["GITHUB_EVENT_NAME"] = event
@@ -2253,7 +2253,7 @@ class RerunTest(WorkflowStepTest):
                     self.assertFalse(any(is_field_read("published_at")(c) for c in calls), calls)
 
     def test_undated_rerun_reads_back_immutability_only(self):
-        # Item 57: an undated re-run reads back no publication day, but ends
+        # An undated re-run reads back no publication day, but ends
         # green only on an immutable record, on each event.
         for event in RERUN_EVENTS:
             for value, expected in (("true", 0), ("false", 1), ("FAIL", 1)):
@@ -2341,7 +2341,7 @@ OFF_TABLE_CALLS = (
 
 
 class ImmutableReleaseTest(WorkflowStepTest):
-    """Item 57: this workflow never republishes a published release. The force
+    """This workflow never republishes a published release. The force
     input is refused against a published release and only moves the tag of a release that is not
     yet published; there is no path that re-uploads published assets, and every
     published-release refusal names a corrective new version, never the force
@@ -2376,7 +2376,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         # It names that dispatch only for a tag carrying this workflow.
         self.assertIn(NEVER_AT_OLDER_TAG, err)
         self.assert_superseded_advice(err)
-        # Row 71: a re-run keeps the force input, so no re-run is advised.
+        # A re-run keeps the force input, so no re-run is advised.
         self.assertNotIn("re-run", err.lower())
         self.assertNotIn("to verify this one", err)
         self.assertNotIn("overwriting", out + err)
@@ -2393,7 +2393,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         code, _out, err = self.run_step(PUBLISH)
         self.assertEqual(code, 1, err)
         calls = self.calls()
-        # Row 78: the forced run moved the tag to the commit it built and
+        # The forced run moved the tag to the commit it built and
         # pushed it before the create call, so the later runs read the tag
         # where this run left it, not where the test put it.
         move = self.index_of(calls, lambda c: c == [VCS, ["tag", "-f", "v1.0.15", COMMIT]])
@@ -2646,7 +2646,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
                 self.assert_no_mutation(self.calls())
 
     def test_a_dropped_note_leaves_the_refusal_without_it(self):
-        # Row 88: a deliberate flip. With 1 print of the note replaced by
+        # A deliberate flip. With 1 print of the note replaced by
         # the no-op :, the refusal it followed no longer carries the note, so
         # the behavioural pins above fail without the change. The publish
         # step prints the note after, in order from 0: the not-immutable
@@ -2671,7 +2671,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         self.assert_superseded_advice(err, 0)
 
     def test_every_remedy_names_a_corrective_new_version(self):
-        # Row 73: the remedy lines, found by their wording (an echo line that
+        # The remedy lines, found by their wording (an echo line that
         # carries corrective or new version), all read corrective new version,
         # and no echo line carries a retired wording. The count is reconciled
         # against the workflow, so the probe cannot pass empty. Residual: a
@@ -3025,7 +3025,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         # pointing back at one.
         last = ("A corrective new version is also the remedy if the dispatch at the tag fails its"
                 " verification, or if the tag is no longer on origin.")
-        # Row 88: the shared superseded-release note closes the description.
+        # The shared superseded-release note closes the description.
         self.assertTrue(description.endswith(OLDER_TAG_ADVICE + " " + last + " " + SUPERSEDED_RELEASE_ADVICE), description)
         self.assertEqual(description.count(SUPERSEDED_RELEASE_ADVICE), 1, description)
         self.assertNotIn("The same remedy", description)
@@ -3034,7 +3034,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         self.assertNotIn("only if that verification fails", description)
         self.assertLess(description.index("To verify a release that is already published"),
                         description.index("corrective new version"))
-        # Row 78: a run that failed before it published is finished by a
+        # A run that failed before it published is finished by a
         # re-run or a fresh dispatch from main, and the tag as the run ref is
         # named only to verify a release that is already published. A run
         # can fail after its tag push (the binding window check, or the
@@ -3131,7 +3131,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         self.assertEqual(len(sentences), len(set(sentences)), sentences)
 
     def test_the_superseded_release_advice_has_one_source_and_follows_every_remedy(self):
-        # Row 88: the job env declares the note once; each step prints it
+        # The job env declares the note once; each step prints it
         # only through SUPERSEDED_ECHO, after every remedy line and nowhere
         # else; the description ends with it verbatim; it names no command,
         # file or path, makes no immutability claim, carries none of the
@@ -3187,7 +3187,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
         # truth the workflow establishes first (the readback lines after the
         # immutable check) and the conditional re-stamping line. Residual:
         # this is a pattern over known phrasings, including the close
-        # variants above (row 87 added some of them), and a claim whose
+        # variants above, and a claim whose
         # subject is "it", a claim split across sentences, or another
         # wording can still slip past it.
         self.assertEqual(immutability_claims(WORKFLOW_TEXT), [])
@@ -3225,7 +3225,7 @@ class ImmutableReleaseTest(WorkflowStepTest):
                       "Published assets are never mutable.",
                       "Nobody can republish it.",
                       "A release remains immutable forever.",
-                      # Row 87: 1 probe per alternative the guard lacked or
+                      # 1 probe per alternative the guard lacked or
                       # left unprobed, each caught by that alternative alone.
                       "Releases are, once published, immutable.",
                       "Releases are, once published, always immutable.",
@@ -3857,7 +3857,7 @@ class DetermineStepTest(WorkflowStepTest):
         self.assert_superseded_advice(err, 0)
 
     def test_unreadable_published_at_names_the_verifying_dispatch(self):
-        # Row 78: like the publish-step readback refusals, the refusal names
+        # Like the publish-step readback refusals, the refusal names
         # the next step.
         self.set_state(status="200", published_at="FAIL", remote_tag=COMMIT)
         code, _out, err = self.run_step(DETERMINE)
@@ -3961,7 +3961,7 @@ class DetermineStepTest(WorkflowStepTest):
                       + repr("Released: soon"), err)
 
     def test_a_broken_extractor_reply_is_unavailable_at_each_determine_call(self):
-        # Row 89: an extractor that passes the probe but breaks the contract
+        # An extractor that passes the probe but breaks the contract
         # for 1 call is the tool failing at that call, never a verdict on
         # the content, the version or published_at.
         sites = (
@@ -4009,10 +4009,10 @@ class PackageStepTest(WorkflowStepTest):
         self.assertEqual(self.packager_args(), [["--tag", "v1.0.15"]])
 
 
-# Row 89: the 2 ways errexit can be inherited by a command substitution.
+# The 2 ways errexit can be inherited by a command substitution.
 INHERITED_ERREXIT = (("inherit_errexit", ("-O", "inherit_errexit")), ("posix", ("-o", "posix")))
 
-# Row 89: a stand-in client whose baseline is a version followed by another
+# A stand-in client whose baseline is a version followed by another
 # line, and which runs the real client for every other word.
 TWO_LINE_BASELINE_CLIENT = (
     "import os, sys\n"
@@ -4026,7 +4026,7 @@ TWO_LINE_BASELINE_CLIENT = (
 
 
 class InheritedErrexitStepTest(WorkflowStepTest):
-    """Row 89: the Determine and Publish steps keep every result of the
+    """The Determine and Publish steps keep every result of the
     client when errexit is inherited by command substitutions, by shopt -s
     inherit_errexit or in POSIX mode."""
 
@@ -4060,7 +4060,7 @@ class InheritedErrexitStepTest(WorkflowStepTest):
                 self.set_state(clock="2026-11-15T12:00:00Z")
 
 
-# Row 89: a stand-in client that, for 1 word, prints a valid value and then
+# A stand-in client that, for 1 word, prints a valid value and then
 # a second line at exit 0, and runs the real client for every other word.
 VALUE_AND_A_LINE_CLIENT = (
     "import os, sys\n"
@@ -4074,7 +4074,7 @@ VALUE_AND_A_LINE_CLIENT = (
 
 
 class WholeValueTest(WorkflowStepTest):
-    """Row 89: at each capture of a client value in the Determine step, a
+    """At each capture of a client value in the Determine step, a
     valid value followed by a second line at exit 0 is refused before
     GITHUB_ENV is written, so no extra line can reach it."""
 
@@ -4115,7 +4115,7 @@ class WholeValueTest(WorkflowStepTest):
 
 
 class WholeBaselineTest(WorkflowStepTest):
-    """Row 89: each baseline probe of the workflow checks the value as a
+    """Each baseline probe of the workflow checks the value as a
     whole string, so a version followed by another line is refused."""
 
     def test_a_baseline_with_another_line_is_refused_by_each_probe(self):
@@ -4339,7 +4339,7 @@ class MutationTest(unittest.TestCase):
         self.assertNamed(wf, "carries keys the harness does not model: [" + repr("if") + "]")
 
     def test_the_old_step_name_is_caught(self):
-        # Item 57: the step no longer promises an update.
+        # The step no longer promises an update.
         # The other structural checks look the publish step up by its name
         # and raise when it is missing, so the 2 that name this defect are
         # called directly.
@@ -4378,7 +4378,7 @@ class MutationTest(unittest.TestCase):
         self.assertNamed(wf, "immutable-releases setting endpoint")
 
     def test_a_note_dropped_from_one_remedy_is_caught(self):
-        # Row 88: each print of the note replaced in turn by the no-op :,
+        # Each print of the note replaced in turn by the no-op :,
         # whole-line sites and inline sites alike.
         self.assertEqual(WORKFLOW_TEXT.count(SUPERSEDED_ECHO), 15)
         for k in range(15):
@@ -4387,7 +4387,7 @@ class MutationTest(unittest.TestCase):
                 self.assertNamed(wf, "followed by 0 prints of SUPERSEDED_RELEASE_ADVICE", "not the pinned")
 
     def test_an_inline_copy_of_the_note_is_caught(self):
-        # Row 88: the note's text written where the echo of the env value
+        # The note's text written where the echo of the env value
         # belongs, verbatim at each site and reworded at 1.
         inline = "echo \"" + SUPERSEDED_RELEASE_ADVICE + "\" >" + chr(38) + "2"
         for k in range(11):
@@ -4408,7 +4408,7 @@ class MutationTest(unittest.TestCase):
         self.assertNamed(wf, "appears 3 times in the workflow", "2 times, not once")
 
     def test_a_stray_print_of_the_note_is_caught(self):
-        # Row 88: a print after the unreadable-immutable refusal, which names
+        # A print after the unreadable-immutable refusal, which names
         # no corrective new version.
         anchor = ("              echo \"::error::Release ${RELEASE_TAG} is published, but its immutable field"
                   " could not be read back.\" >" + chr(38) + "2\n")
@@ -4423,7 +4423,7 @@ class MutationTest(unittest.TestCase):
         self.assertNamed(wf, "declares env keys", "not the pinned note")
 
 
-# Row 59: the 1 API path every probe and readback names.
+# The 1 API path every probe and readback names.
 RELEASE_PATH = "repos/jposluns/cleanlanguage/releases/tags/v1.0.15"
 # The 1 tag every gh release subcommand names, and the shape of any tag.
 PINNED_TAG = "v1.0.15"
@@ -4431,7 +4431,7 @@ TAG_LIKE = re.compile(r"v[0-9]+[.][0-9]+[.][0-9]+")
 
 
 class ApiPathTest(WorkflowStepTest):
-    """Row 59: the fake gh answers every API path from 1 shared state, so
+    """The fake gh answers every API path from 1 shared state, so
     the exact path of each status probe and of both readback fields is pinned
     here: the release of RELEASE_TAG, never another release or endpoint.
     The tag of every gh release subcommand (view, download and create) is

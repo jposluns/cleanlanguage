@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline consistency check of the plugin distribution (TODO 234).
+"""Offline consistency check of the plugin distribution.
 
 The fleet plugin distribution standard asks for an offline check, stdlib only
 and with no network, beside the pinned `claude plugin validate` runs, because
@@ -111,10 +111,10 @@ PROJECT = "cleanlanguage"
 RESERVED_PREFIXES = ("claude-", "anthropic-", "anthropics-", "cc-plugin-")
 # The tag that starts each failure line of a check, and the check's name.
 CHECKS = {
-    "D1": "names agree",
-    "D2": "sources exist",
-    "D3": "versions agree",
-    "D4": "dependencies resolve",
+    "PD1": "names agree",
+    "PD2": "sources exist",
+    "PD3": "versions agree",
+    "PD4": "dependencies resolve",
 }
 
 # Repository-relative paths, each split on "/" for the walk.
@@ -377,7 +377,7 @@ def check_names(markets: dict, claude: dict, agent: dict, site: dict, failures: 
     plugins = root.get("plugins")
     if not isinstance(plugins, list) or len(plugins) != 1:
         count = len(plugins) if isinstance(plugins, list) else "no"
-        failures.append(f"D1: {MARKETPLACE} lists {count} plugins, not exactly 1")
+        failures.append(f"PD1: {MARKETPLACE} lists {count} plugins, not exactly 1")
     if isinstance(plugins, list) and plugins:
         first = plugins[0] if isinstance(plugins[0], dict) else {}
         pairs.append((f"{MARKETPLACE} plugins[0].name", first.get("name")))
@@ -386,7 +386,7 @@ def check_names(markets: dict, claude: dict, agent: dict, site: dict, failures: 
               (f"{SITE_JSON} site_key", site.get("site_key"))]
     for label, value in pairs:
         if value != PROJECT:
-            failures.append(f"D1: {label} is {value!r}, not {PROJECT!r}")
+            failures.append(f"PD1: {label} is {value!r}, not {PROJECT!r}")
     for rel, data in markets.items():
         names = [(f"{rel} name", data.get("name"))]
         # The index of the first entry with each plugin name after case folding, so that a second is refused.
@@ -400,21 +400,21 @@ def check_names(markets: dict, claude: dict, agent: dict, site: dict, failures: 
                 if isinstance(name, str) and name:
                     key = name.casefold()
                     if key in listed:
-                        repeats.append(f"D1: {rel} plugins[{index}].name {name!r} lists the plugin of "
+                        repeats.append(f"PD1: {rel} plugins[{index}].name {name!r} lists the plugin of "
                                        f"plugins[{listed[key]}] a second time, which this gate refuses")
                     else:
                         listed[key] = index
         for label, value in names:
             if not isinstance(value, str) or not value:
-                failures.append(f"D1: {label} is {value!r}, not a name")
+                failures.append(f"PD1: {label} is {value!r}, not a name")
             elif value.casefold().startswith(RESERVED_PREFIXES):
-                failures.append(f"D1: {label} {value!r} starts with a reserved prefix")
+                failures.append(f"PD1: {label} {value!r} starts with a reserved prefix")
         failures.extend(repeats)
 
 
 def resolve_source(rel: str, index: int, source, failures: list):
     """The sources check for 1 entry: the repository-relative plugin folder, or None."""
-    label = f"D2: {rel} plugins[{index}].source {source!r}"
+    label = f"PD2: {rel} plugins[{index}].source {source!r}"
     if not source.startswith("./"):
         failures.append(f"{label} does not start with './'")
         return None
@@ -467,13 +467,13 @@ def check_sources(markets: dict, failures: list) -> dict:
     entry and source."""
     folders = {}
     for rel, data in markets.items():
-        for index, entry in plugin_entries(rel, data, failures, "D2"):
+        for index, entry in plugin_entries(rel, data, failures, "PD2"):
             source = entry.get("source", ABSENT)
             if source is ABSENT:
-                failures.append(f"D2: {rel} plugins[{index}] has no source")
+                failures.append(f"PD2: {rel} plugins[{index}] has no source")
                 continue
             if not isinstance(source, str):
-                failures.append(f"D2: {rel} plugins[{index}].source {source!r} is not a string, so this gate "
+                failures.append(f"PD2: {rel} plugins[{index}].source {source!r} is not a string, so this gate "
                                 "cannot read where it leads")
                 continue
             folder = resolve_source(rel, index, source, failures)
@@ -488,12 +488,12 @@ def check_reach(folders: dict, failures: list) -> None:
     for (rel, index), (folder, entry, source) in folders.items():
         manifest = f"{folder}/.claude-plugin/plugin.json"
         if rel == MARKETPLACE and manifest != CLAUDE_MANIFEST:
-            failures.append(f"D2: {rel} plugins[{index}].source {source!r} reaches {manifest}, "
+            failures.append(f"PD2: {rel} plugins[{index}].source {source!r} reaches {manifest}, "
                             f"not {CLAUDE_MANIFEST}")
         reached = load_json(manifest).get("name")
         name = entry.get("name")
         if reached != name:
-            failures.append(f"D1: {rel} plugins[{index}].name is {name!r}, but the manifest its "
+            failures.append(f"PD1: {rel} plugins[{index}].name is {name!r}, but the manifest its "
                             f"source reaches, {manifest}, is named {reached!r}")
 
 
@@ -510,11 +510,11 @@ def check_versions(markets: dict, claude: dict, agent: dict, version, failures: 
             found.append((f"{MARKETPLACE} plugins[{index}].version", value))
     for label, value in found:
         if not isinstance(value, str) or not value:
-            failures.append(f"D3: {label} is {value!r}, not a version")
+            failures.append(f"PD3: {label} is {value!r}, not a version")
     values = {value for _, value in found if isinstance(value, str) and value}
     if len(values) > 1:
         listed = "; ".join(f"{label} {value!r}" for label, value in found)
-        failures.append(f"D3: the versions differ: {listed}")
+        failures.append(f"PD3: the versions differ: {listed}")
 
 
 def check_dependencies(markets: dict, folders: dict, failures: list) -> int:
@@ -544,24 +544,24 @@ def check_dependencies(markets: dict, folders: dict, failures: list) -> int:
                 if deps is ABSENT:
                     continue
                 if not isinstance(deps, list):
-                    failures.append(f"D4: {label} dependencies is not a list")
+                    failures.append(f"PD4: {label} dependencies is not a list")
                     continue
                 # The plugins this list has already named, so that a second naming of one is refused.
                 seen = set()
                 for dep in deps:
                     count += 1
                     if not isinstance(dep, str) or not dep:
-                        failures.append(f"D4: {label} names the dependency {dep!r}, not a plugin name")
+                        failures.append(f"PD4: {label} names the dependency {dep!r}, not a plugin name")
                         continue
                     name, at, where = dep.partition("@")
                     if (at and where != market) or name not in names:
-                        failures.append(f"D4: {label} dependency {dep!r} names no plugin of the marketplace "
+                        failures.append(f"PD4: {label} dependency {dep!r} names no plugin of the marketplace "
                                         f"{market!r} in {rel}")
                     elif name == own:
-                        failures.append(f"D4: {label} dependency {dep!r} names the plugin itself, which this gate "
+                        failures.append(f"PD4: {label} dependency {dep!r} names the plugin itself, which this gate "
                                         "refuses")
                     elif name in seen:
-                        failures.append(f"D4: {label} dependency {dep!r} names the plugin {name!r} a second time, "
+                        failures.append(f"PD4: {label} dependency {dep!r} names the plugin {name!r} a second time, "
                                         "which this gate refuses")
                     else:
                         seen.add(name)

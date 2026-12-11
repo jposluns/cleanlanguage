@@ -32,8 +32,8 @@ names the text read, "-" on standard input and the file through a path or the de
 gives the count of pinned paragraphs. The check's table
 names the 7 paragraphs of NAMED, in that order and with the same opening texts; each of its
 sha256 values is the one this test computes from flow.md, and each stands alone on 1 line of the
-check in the form that the report gives. The entry list of the whole-line rule, Entries 61, 63,
-64 and 69, lies inside the pinned FAILED LEG paragraph. The mode text of main's flow.md at ee6be48
+check in the form that the report gives. The count of the decisions of the whole-line rule
+lies inside the pinned FAILED LEG paragraph. The mode text of main's flow.md at ee6be48
 fails with 16 findings, 9 from the mode tests and 1 for each pinned paragraph, which the copied
 lines do not hold; the case copies the lines of that flow.md that the mode tests report, so it
 needs no git history and runs in a shallow checkout. For each of the 7 pinned paragraphs, the
@@ -114,9 +114,9 @@ changed. Each pinned paragraph passes at the start of the file and at the end of
 no final line break, and with its last character removed fails at each of them. A mention of an
 opening text inside another paragraph passes, and a third mode value named inside each pinned
 paragraph fails with the report that each paragraph has changed and no report of a bare
-"attended". The committed flow.md fails with each of these rule changes: Entry 62 put back
-in the entry list of the whole-line rule, before, inside or after it, or between it and the
-attribution to Entry 125, and the list's count made 5; the attribution to Entry 125 removed; the
+"attended". The committed flow.md fails with each of these rule changes: a fifth decision added
+to the decisions of the whole-line rule, before or after them, or between them and the
+attribution to the maintainer decision, and their count made 5; that attribution removed; the
 whole-line test replaced; the found clause reverted to "on its cited line"; the range of a range
 quote widened to 2 lines; the allowances made alternatives only; a quote of part of a line
 allowed; the quote conditions bound to every leg; a checker for each family; a clause negated;
@@ -196,7 +196,7 @@ English use of "attended" fails, a quoted "attended" whose quotes wrap across a 
 fails, and a bare "attended" passes on a line that closes a quotation wrapped from the line above
 when it stands between that closing quote and the next opening quote. Text outside the 7 pinned
 paragraphs is not pinned: an edit of the keep-ahead buffer paragraph passes, and so does a
-paragraph elsewhere that adds Entry 62 to the entries of the whole-line rule. The other ways in
+paragraph elsewhere that adds a fifth decision to the decisions of the whole-line rule. The other ways in
 which an edit there fails, a MODE line added or changed, the absent-record sentence removed, a
 pinned paragraph joined to the text beside it and text that is not UTF-8, each have a verdict
 case above. No case writes more than 1000 MODE lines, 1006 paragraphs that start with an opening
@@ -412,7 +412,7 @@ REPORT = ("FAIL: {}:{}-{}: {}, a pinned paragraph, has changed: its sha256 is no
           " report alone, replace the line '     \"{}\"),' of PARAGRAPHS in"
           " tools/check-flow-mode.py with '     \"{}\"),'")
 DIGEST_LINE = "     \"{}\"),"
-ENTRIES = "Entries 61, 63, 64 and 69"
+ENTRIES = "of 4 earlier maintainer decisions"
 
 # The 7 pinned paragraphs, by the name the check's report gives each and the text it starts with.
 NAMED = [
@@ -499,15 +499,15 @@ ASCII_STDOUT = ("import io, runpy, sys; sys.stdout = io.TextIOWrapper("
 # Rule changes in the pinned paragraphs, each as the paragraph it is in, a text that flow.md
 # holds once, and its replacement.
 RULE_CHANGES = [
-    ("FAILED LEG", ENTRIES, "Entries 61, 62, 63, 64 and 69"),
-    ("FAILED LEG", ENTRIES, "Entries 62, 61, 63, 64 and 69"),
-    ("FAILED LEG", ENTRIES, "Entries 61, 63, 64 and 69 and of Entry 62"),
-    ("FAILED LEG", ENTRIES, "Entries 61, 63, 64, 69 and 62"),
-    ("FAILED LEG", ENTRIES, "Entries 61, 63, 64 and 69, 62"),
-    ("FAILED LEG", "as these 4):", "as these 4) and Entry 62:"),
-    ("FAILED LEG", "as these 4):", "as these 5):"),
-    ("FAILED LEG", "Entry 125 states, the rule", "Entry 125 states, the rule of Entry 62 and the rule"),
-    ("FAILED LEG", "the whole-line rule that Entry 125 states,", "the whole-line rule,"),
+    ("FAILED LEG", ENTRIES, "of 5 earlier maintainer decisions"),
+    ("FAILED LEG", ENTRIES, "of a fifth decision and of 4 earlier maintainer decisions"),
+    ("FAILED LEG", ENTRIES, "of 4 earlier maintainer decisions and of a fifth decision"),
+    ("FAILED LEG", ENTRIES, "of 4 earlier maintainer decisions, a fifth decision"),
+    ("FAILED LEG", "these 4):", "these 4) and a fifth decision:"),
+    ("FAILED LEG", "these 4):", "these 5):"),
+    ("FAILED LEG", "maintainer decision states, the rule",
+     "maintainer decision states, the rule of a fifth decision and the rule"),
+    ("FAILED LEG", "the whole-line rule that the same maintainer decision states,", "the whole-line rule,"),
     ("FAILED LEG", "must be a whole line, from the line's first character to its last",
      "must be found within 1 line"),
     ("FAILED LEG", "is the whole of its cited line", "is on its cited line"),
@@ -565,7 +565,7 @@ PANEL_PARAGRAPHS = [
     ("the critical tier", "A critical change is a change to",
      "7a05ee2f8e8e13814c6d6c5e9d95988bc768d461754e357a3b9047bd38fcc7e3"),
     ("the panel rules", "- A family is the model's vendor,",
-     "8bfa502c1728ed9a04f156e94c14afc31628f52e76a28c56265d560f48049006"),
+     "5824ca317d267b432960934b0b85a5f7cea762f819b7e0b285f605841df5d38e"),
     ("the flow pointer", "`.claude/commands/flow.md` (FAILED LEG,",
      "ace83c370aadb229c59dcd3838b9cab4a090a9f3bb60e9d39f200138b4d8cd3b"),
 ]
@@ -577,7 +577,7 @@ PANEL_PARAGRAPHS = [
 # alone on its line in the form of PANEL_FILE_LINE, so the update that clears its report is the
 # 1-line update that the report gives.
 PANEL_FILE_LINE = "PANEL_FILE_SHA256 = \"{}\""
-PANEL_FILE_SHA256 = "d1e8e89007c6e9c77aaa018c5c731859e970f49dddaadadcbe900478552d00ef"
+PANEL_FILE_SHA256 = "d9c72a45661dd31e53f15d3534da71e94e938e7d7c7f8f80ab34789aa26f2a84"
 FILE_CHANGED = "the whole file has changed: its sha256 is now "
 
 
@@ -2606,8 +2606,8 @@ class Residual(unittest.TestCase):
         self.assertEqual(status, 0, output)
         self.assertIn(PINS_PRESENT, output)
 
-    def test_entry_62_added_to_the_rule_in_another_paragraph_passes(self):
-        status, output = verdict(added("- The whole-line rule also rests on Entry 62."))
+    def test_a_fifth_decision_added_to_the_rule_in_another_paragraph_passes(self):
+        status, output = verdict(added("- The whole-line rule also rests on a fifth decision."))
         self.assertEqual(status, 0, output)
         self.assertIn(PINS_PRESENT, output)
 

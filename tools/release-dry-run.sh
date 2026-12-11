@@ -558,7 +558,7 @@ cd "${worktree}"
 sed -i -E "s/^(Version:[[:space:]]*)[0-9][0-9.]*/\1${dry_version}/" cleanlanguage/skills/cleanlanguage/SKILL.md
 grep -qE "^Version:[[:space:]]*${dry_version}([[:space:]]|\$)" cleanlanguage/skills/cleanlanguage/SKILL.md \
   || fail "could not set the dry-run version in SKILL.md"
-# A real bump above the undated baseline also stamps the Released line (item 26)
+# A real bump above the undated baseline also stamps the Released line
 # with the UTC day of the release, so stamp the dry-run date directly after the
 # Version line: insert the line when HEAD carries none (the undated baseline)
 # and replace its value otherwise, keeping the 2-space hard break. The
@@ -791,7 +791,7 @@ python3 -I tools/generate-sitemap.py --write
 # 3. The writer's own gate, then these gates that the site pull request
 #    also triggers: link check, page metadata, the sitemap, and the install
 #    page. The portable text gate runs on every pull request, the site pull
-#    request included (row 119), but it is not run here: the synthetic
+#    request included, but it is not run here: the synthetic
 #    version bump above changes the skill without the portable renderings
 #    that gate compares, and stands in for a human commit that gate already
 #    covers in real pull requests; the Released date agreement across the

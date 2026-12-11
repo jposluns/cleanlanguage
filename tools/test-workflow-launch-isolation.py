@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Check that every Python launch in the workflows has the one isolated form.
 
-Row 95 asks that every gate or tool launch in the workflows runs `python3 -I`,
-pinned by a test.
+Every gate or tool launch in the workflows must run `python3 -I`, pinned by a
+test.
 
 Threat model: honest drift. The scan guards against an honest author who
 writes a workflow launch without -I, or in some other form, by mistake. An

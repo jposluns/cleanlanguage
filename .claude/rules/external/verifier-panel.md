@@ -62,8 +62,7 @@ recorded.
   content actually refuses." The 1 addition here is the interim OP-6 reading below, under which
   a cost-cap stop is not a failed leg.
 - A failed leg, of any family, is a leg that FAILED LEG in `.claude/commands/flow.md` defines as
-  failed; that definition is the same for every family (maintainer decision, Entry 125,
-  2026-11-15). Its quote and leg-failure conditions bind review legs only, not seed or drafter
+  failed; that definition is the same for every family (a maintainer decision). Its quote and leg-failure conditions bind review legs only, not seed or drafter
   output, whose cited evidence is checked at source (coordinator rulings under the maintainer's
   delegation, 2026-11-15). One retry order binds every failed review leg, the order that the
   fleet family rule sets: "Re-issue such a leg. Change the brief first when the failure came

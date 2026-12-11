@@ -734,7 +734,7 @@ LINKED_DIST = "release-package: dist is a symbolic link; the packager writes onl
 OUTPUT_NAME = re.compile(r"cleanlanguage(-[0-9]+\.[0-9]+\.[0-9]+)?\.zip(\.sha256)?"
                          r"|cleanlanguage-plugin-[0-9]+\.[0-9]+\.[0-9]+\.zip(\.sha256)?"
                          r"|SHA256SUMS")
-# The skill-only limit (D-129) on the number of file entries of the skill zip.
+# The skill-only limit on the number of file entries of the skill zip.
 SKILL_FILE_LIMIT = 200
 # The 2 refusals of the packager that keep a 2nd SKILL.md and a nested
 # .claude-plugin/ entry out of the skill zip before its skill-only limits run:
@@ -1880,8 +1880,8 @@ class DistTests(unittest.TestCase):
     def test_claude_plugin_refusal_after_revert(self):
         """With the removal of .claude-plugin/ and the expected list's filter
         of its manifest dropped, the skill zip is refused by the
-        cleanlanguage/.claude-plugin/ check, before the D-129 check that also
-        refuses it."""
+        cleanlanguage/.claude-plugin/ check, before the skill-only limits check
+        that also refuses it."""
         self.assert_refusal_after_revert("claude-plugin-revert-clone", (
             ('rm "${work}/src/cleanlanguage/.claude-plugin/plugin.json"\n'
              'rmdir "${work}/src/cleanlanguage/.claude-plugin"\n', ""),

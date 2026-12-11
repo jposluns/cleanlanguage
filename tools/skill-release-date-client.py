@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the strict Released-line extractor for a shell caller, through --json.
 
-Row 89. The shell callers of ``tools/skill-release-date.py`` (the release
+The shell callers of ``tools/skill-release-date.py`` (the release
 workflow, ``tools/release-package.sh``, ``tools/release-dry-run.sh`` and
 ``tools/check-portable-text-sync.sh``) run this client instead of the
 extractor's CLI modes. The CLI gives its content verdicts as exit codes, and
