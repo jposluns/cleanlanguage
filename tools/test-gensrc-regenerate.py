@@ -13,23 +13,38 @@ patterns that gitignore_patterns reads from that file, each in a form that ignor
 does; gitignore_patterns refuses any line whose reading by git it does not follow, such as one that
 starts or ends with a space), so local folders such as dist/ and .orch are not copied.
 
-Each run is observed. Every python3 launch, the command's own and those of the processes it starts,
-runs through OBSERVER: a python3 on the front of PATH execs this interpreter with -I (and -S when the
-launch asks for it) on a stdlib script that adds a sys.addaudithook hook, sets sys.executable to that
-python3, so a child that a tool starts as sys.executable is observed too, and runs the launched script
-with runpy, or the -c code with exec, under the same -I isolation. The hook records each open event
-that reads a path (an open for writing only is not an input), each os.listdir and os.scandir, and each
-process that Python starts. The test keeps, as observed inputs, each regular file and folder of the
-copy that existed before the command ran and that the command read or listed (a listed folder as the
-folder followed by /**). A read through a symbolic link, a listing of the repository root, a program
-other than the observing python3 that Python starts through subprocess, an exec or a spawn call, a call
-of os.system, and a python3 launch without -I or with an option other than -I and -S each fail the run. A command whose
-first word is not python3 runs a program that the hook cannot see into; PINNED_READS lists by hand the
-files that such a script reads itself, and the test compares it both ways with the repository paths
-that the script names in its lines that are not comments: each named path must be the script itself, a
-script it launches as python3 -I (which the observer follows), a path of PINNED_READS, or a path of
-SHELL_NAMED_UNREAD, the named paths that the regenerate mode does not read, and each path of those 2
-lists must be named.
+Each run is observed in 2 ways. First, a python3 on the front of PATH, the shim, execs this interpreter
+with -I (and -S when the launch asks for it) on OBSERVER, a stdlib script that adds a sys.addaudithook
+hook, sets sys.executable to the shim, so a child that a tool starts as sys.executable is observed too,
+and runs the launched script with runpy, or the -c code with exec, under the same -I isolation. A
+python3 launch reaches the shim only when its lookup of python3 finds the shim; one that resolves
+python3 elsewhere, such as after a PATH reset, through command -p or hash -p, or at an absolute path,
+is not observed by the hook. The hook records each open event that reads a path (an open for writing
+only is not an input), each os.listdir and os.scandir, a listing through a file descriptor as the
+folder that /proc/self/fd names for it, and each process that Python starts, including through
+_posixsubprocess.fork_exec. Second, KernelReads watches every folder of the copy through the Linux
+inotify interface and sees each file that any process reads, or opens without writing and closes, and
+each folder that any process lists, whether or not the hook saw it. The test keeps, as observed inputs,
+each regular file and folder of the copy that existed before the command ran and that the hook saw the
+command read or list (a listed folder as the folder followed by /**). Each file and folder of that copy
+that the kernel saw read or listed must be covered by an observed input, by the file that the command
+runs or by a path of PINNED_READS for the script that it runs without python3; any other fails the run,
+so a launch that resolves python3 outside the shim fails the run when a file or folder of the copy that
+it reads, its script included, is one that nothing else accounts for. A read through a symbolic link, a
+listing of the repository root, an open of a folder of the copy that the hook sees, a program other than
+the shim that Python starts through subprocess, an exec, a spawn or a fork_exec call, a call of
+os.system, a ctypes operation that raises an audit event, an import of _ctypes, a fresh import of
+_posixsubprocess, a listing through a descriptor that /proc/self/fd does not name, a lost kernel event,
+and a launch of the shim without -I or with an option other than -I and -S each fail the run; where the
+inotify interface is missing, as on a system other than Linux, every run raises. A command whose first
+word is not python3 runs a program that the hook cannot see into; PINNED_READS lists by hand the files
+that such a script reads itself, and the kernel check requires it to cover each file and folder that
+the run reads and that no observed input or command file covers. The test also compares PINNED_READS
+both ways with the repository paths that the script names in its lines that are not comments, at the
+root or in a folder: each named path must be the script itself, a script it launches as python3 -I that
+an observed run of it reads, a path of PINNED_READS, or a path of SHELL_NAMED_UNREAD, the named paths
+that the regenerate mode does not read; each script it launches as python3 -I must be read by an
+observed run of it or be in SHELL_NAMED_UNREAD; and each path of those 2 lists must be named.
 
 WorkflowPathsTest requires both triggers of .github/workflows/gensrc-regenerate.yml, the workflow
 that runs this file, to cover with their path filters .aiqt/gensrc.json, this file, that workflow,
@@ -80,17 +95,25 @@ tools/check-portable-text-sync.sh --update to record a new skill-source hash whi
 file is unchanged, cannot fire in the copy, and that command can pass here and still be refused in a
 working tree. Observation sees what a run reads with the repository as it stands: a file that a tool
 reads only on another branch of its code, a file that a tool only tests for with os.path.exists,
-os.stat or a similar call that raises no open or listing event, and a file that does not exist yet
-are not observed. A read through a file descriptor that a tool opened relative to another descriptor
-is placed against the working folder. The shell and the programs it runs that are not python3 (find,
-sha256sum, head, cmp, wc, tr, git) are not observed; PINNED_READS covers the paths their script
-names, and a path that such a script builds at run time from a variable or a pattern without naming
-it is not compared. GateTest and the paths check read the workflow as PyYAML reads it; that GitHub
-Actions reads it the same way is an inference, not checked. A pull request can edit the workflow and
-this file together, which only review catches. The workflow is path-filtered, so it reports nothing on
-a pull request outside its paths; and, as GitHub's documentation states (not checked here), a pull
-request's paths filter is compared with at most the first 300 changed files of its diff, so a pull
-request that changes more files can change a covered input without running the workflow.
+os.stat or a similar call that opens nothing, and a file that does not exist yet are not observed. The
+hook places a read through a file descriptor that a tool opened relative to another descriptor against
+the working folder; when that folder is one of the copy, its open fails the run, and in any case the
+kernel sees the file that such a read reads. The kernel sees a file that a process opens for writing
+too only when it reads it through a call that raises a read event, such as read, not through a memory
+map. A python3 launch that resolves outside the shim and reads no file or folder of the copy beyond
+those that the observed inputs, the command's file and PINNED_READS already account for is not
+detected; such a launch adds no input that the filters must cover. A program started through a copy
+of _posixsubprocess made without the import system is not seen by the hook; the kernel still sees what
+it reads in the copy. The shell and the programs it runs that are not python3 (find, sha256sum, head,
+cmp, wc, tr, git) are not observed by the hook; the kernel check holds their reads in the run to
+PINNED_READS, and a path that such a script reads only on another branch, or builds at run time from
+a variable or a pattern without naming it, is not compared. GateTest and the paths check read the
+workflow as PyYAML reads it; that GitHub Actions reads it the same way is an inference, not checked. A
+pull request can edit the workflow and this file together, which only review catches. The workflow is
+path-filtered, so it reports nothing on a pull request outside its paths; and, as GitHub's
+documentation states (not checked here), a pull request's paths filter is compared with at most the
+first 300 changed files of its diff, so a pull request that changes more files can change a covered
+input without running the workflow.
 """
 
 from __future__ import annotations
@@ -100,11 +123,14 @@ import importlib.util
 import json
 import os
 import re
+import select
 import shlex
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -155,12 +181,14 @@ PINNED_READS = {
     ),
 }
 # For each script of PINNED_READS, the repository paths that its lines that are not comments name but that
-# its regenerate mode does not read itself: release-notes/ is read only in the check mode, after --update has
-# exited, and tools/skill-release-date.py is named only in messages; the client runs it as a child, which the
-# observer follows.
+# its regenerate mode does not read itself: release-notes/ and tools/release-notes-text.py, the checker that
+# the script launches on them, are read only in the check mode, after --update has exited, and
+# tools/skill-release-date.py is named only in messages; the client runs it as a child, which the observer
+# follows. A script that the text launches as python3 -I and that no observed run of it reads must be here.
 SHELL_NAMED_UNREAD = {
     "tools/check-portable-text-sync.sh": (
         "release-notes/**",
+        "tools/release-notes-text.py",
         "tools/skill-release-date.py",
     ),
 }
@@ -183,15 +211,26 @@ CHECKOUT = re.compile(r"actions/checkout@[0-9a-f]{40}")
 STEPS = ({"uses": CHECKOUT.pattern},
          {"shell": "bash", "run": "python3 -I tools/check-python-version.py"},
          {"shell": "bash", "run": f"python3 -I {THIS_FILE}"})
-# A repository path that a line of a shell script names, and a script that it launches as python3 -I.
-NAMED = re.compile(r"(?<![A-Za-z0-9_./-])[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]*)+")
-LAUNCHED = re.compile(r"(?<![A-Za-z0-9_./-])python3 -I ([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+)")
+# A repository path that a line of a shell script names, at the root or in a folder, and a script that it
+# launches as python3 -I.
+NAMED = re.compile(r"(?<![A-Za-z0-9_./-])[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]*)*")
+LAUNCHED = re.compile(r"(?<![A-Za-z0-9_./-])python3 -I ([A-Za-z0-9_.][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_.-]+)*)")
+# The inotify interface of Linux, through which observed_run sees every read in the copy, whatever process
+# makes it: an event mask bit for a read of a file or a listing of a folder (IN_ACCESS), for a file opened
+# without writing and closed (IN_CLOSE_NOWRITE), for a lost event (IN_Q_OVERFLOW) and for a folder (IN_ISDIR),
+# the flags of each watch, and the fixed head of each event.
+IN_ACCESS, IN_CLOSE_NOWRITE, IN_Q_OVERFLOW, IN_ISDIR = 0x1, 0x10, 0x4000, 0x40000000
+IN_ONLYDIR, IN_DONT_FOLLOW = 0x01000000, 0x02000000
+INOTIFY_EVENT = struct.Struct("iIII")
 # The script that each observed python3 launch runs, after a first line that sets LOG, SHIM and REAL. It
 # writes 1 JSON line to LOG for each event: ["read", path] and ["list", path] with the path made absolute
-# against the working folder, ["start", program] for each process that Python starts, and ["unfollowed",
-# reason] for a launch or a call that it cannot follow.
+# against the working folder (a listing through a descriptor as the path that /proc/self/fd gives for it),
+# ["start", program] for each process that Python starts, including one that _posixsubprocess.fork_exec
+# starts, and ["unfollowed", reason] for a launch or a call that it cannot follow: a ctypes call, an import of
+# _ctypes or a fresh import of _posixsubprocess, os.system, and a listing through a descriptor that
+# /proc/self/fd does not name.
 OBSERVER = r'''
-import json, os, runpy, sys
+import _posixsubprocess, json, os, runpy, sys
 args = sys.argv[1:]
 options = []
 while args and args[0].startswith("-") and args[0] != "-c":
@@ -214,13 +253,47 @@ def absolute(value):
     return os.path.abspath(os.fsdecode(value))
 
 
+flagged = set()
+
+
+def unfollowed(reason):
+    if reason not in flagged:
+        flagged.add(reason)
+        note("unfollowed", reason)
+
+
+fork_exec = _posixsubprocess.fork_exec
+
+
+def observed_fork_exec(*arguments, **keywords):
+    programs = arguments[1] if len(arguments) > 1 else None
+    if not isinstance(programs, (list, tuple)) or not programs:
+        unfollowed("a call of _posixsubprocess.fork_exec whose program it cannot read")
+    else:
+        for program in programs:
+            note("start", os.fsdecode(program))
+    return fork_exec(*arguments, **keywords)
+
+
+_posixsubprocess.fork_exec = observed_fork_exec
+
+
 def hook(event, details):
     if event == "open" and not isinstance(details[0], int):
         flags = details[2] if isinstance(details[2], int) else os.O_RDONLY
         if flags & os.O_ACCMODE != os.O_WRONLY:
             note("read", absolute(details[0]))
-    elif event in ("os.listdir", "os.scandir") and not isinstance(details[0], int):
+    elif event in ("os.listdir", "os.scandir") and isinstance(details[0], int):
+        try:
+            note("list", os.readlink(f"/proc/self/fd/{details[0]}"))
+        except OSError:
+            unfollowed("a listing through a file descriptor that /proc/self/fd does not name")
+    elif event in ("os.listdir", "os.scandir"):
         note("list", absolute("." if details[0] is None else details[0]))
+    elif event.startswith("ctypes."):
+        unfollowed("a call that raises the audit event " + event)
+    elif event == "import" and details[0] in ("_ctypes", "_posixsubprocess"):
+        unfollowed("an import of " + details[0])
     elif event == "subprocess.Popen":
         executable, argv = details[0], details[1]
         first = argv if isinstance(argv, (str, bytes)) else (argv[0] if argv else "")
@@ -433,14 +506,14 @@ def code_lines(text: str) -> list:
 
 def named_paths(text: str, root: Path = REPO) -> set:
     """The path filters for the files and folders of root that the shell script text names in its lines that
-    are not comments: a file as itself and a folder as the folder followed by /**. A named path that does not
-    exist in root does not count; one that holds a .. part or passes through a symbolic link raises
-    ValueError."""
+    are not comments, at the root or in a folder: a file as itself and a folder as the folder followed by /**.
+    A named path that does not exist in root, and a word that names the working folder itself, such as ., do
+    not count; one that holds a .. part or passes through a symbolic link raises ValueError."""
     found = set()
     for line in code_lines(text):
         for word in NAMED.findall(line):
             word = word.rstrip("/")
-            if not word or not os.path.lexists(root / word):
+            if not [part for part in word.split("/") if part not in ("", ".")] or not os.path.lexists(root / word):
                 continue
             folder = (root / word).is_dir() and not (root / word).is_symlink()
             path = repository_path(word, root, folder=folder)
@@ -448,18 +521,25 @@ def named_paths(text: str, root: Path = REPO) -> set:
     return found
 
 
-def shell_problems(script: str, text: str, root: Path = REPO, pinned: tuple = (), unread: tuple = ()) -> list:
+def shell_problems(script: str, text: str, root: Path = REPO, pinned: tuple = (), unread: tuple = (),
+                   observed: tuple = ()) -> list:
     """What keeps pinned, the reads listed for script, and unread, its named paths that it does not read, from
-    accounting exactly for the text of script: each path that the text names must be script itself, a script
-    that it launches as python3 -I, a path of pinned or a path of unread; each path of pinned and of unread
-    must be named; and pinned and unread must not share a path."""
+    accounting exactly for the text of script, given observed, the observed inputs of the runs of script: each
+    path that the text names must be script itself, a script that it launches as python3 -I and that observed
+    holds, a path of pinned or a path of unread; each script that it launches as python3 -I must be in observed
+    or in unread, so a launch that resolves python3 outside the observer fails; each path of pinned and of
+    unread must be named; and pinned and unread must not share a path."""
     named = named_paths(text, root)
     launched = {repository_path(word, root) for line in code_lines(text) for word in LAUNCHED.findall(line)}
     for path in (*pinned, *unread):
         filter_form(path)
-    problems = [f"{script} names {path}, which is neither the script, a python3 -I launch, a path of "
-                "PINNED_READS nor a path of SHELL_NAMED_UNREAD" for path in sorted(named - launched - {script}
-                                                                                  - set(pinned) - set(unread))]
+    followed = launched & set(observed)
+    problems = [f"{script} names {path}, which is neither the script, a python3 -I launch that a run of it is "
+                "observed to make, a path of PINNED_READS nor a path of SHELL_NAMED_UNREAD"
+                for path in sorted(named - followed - {script} - set(pinned) - set(unread))]
+    problems += [f"{script} launches {path} as python3 -I, but no observed run of it reads {path}, so the launch "
+                 "either resolves python3 outside the observer or is not made in the regenerate mode, and "
+                 "SHELL_NAMED_UNREAD does not list it" for path in sorted(launched - set(observed) - set(unread))]
     problems += [f"{path} is listed for {script}, which does not name it" for path in sorted(
         (set(pinned) | set(unread)) - named)]
     problems += [f"{path} is in both PINNED_READS and SHELL_NAMED_UNREAD for {script}"
@@ -705,12 +785,84 @@ def tree(root: Path) -> tuple:
     return files, folders, links
 
 
-def observed_run(command: str, base: Path = REPO) -> dict:
-    """Runs command in a fresh copy of base, as the module docstring says, with every python3 launch observed.
-    Returns the command, the argv run, the exit status, standard output and standard error, the observed inputs
-    as path filters in the order first seen, and the problems that keep the run from being observed fully."""
+class KernelReads:
+    """The reads that any process makes in the folders of root, seen through the Linux inotify interface from
+    construction until stop: each file read, or opened without writing and closed, and each folder listed, as
+    paths relative to root (the root as ''). It watches each of folders, which must be the folders of root, and
+    reads its events on a thread, so the queue is drained while the run goes on. Raises OSError when inotify is
+    not available or a folder cannot be watched."""
+
+    def __init__(self, root: Path, folders: set):
+        import ctypes
+        libc = ctypes.CDLL(None, use_errno=True)
+        try:
+            init, add = libc.inotify_init1, libc.inotify_add_watch
+        except AttributeError:
+            raise OSError("the inotify interface is not available, so the reads of a run cannot be seen") from None
+        self.fd = init(os.O_CLOEXEC)
+        if self.fd < 0:
+            raise OSError(ctypes.get_errno(), "inotify_init1 failed")
+        self.paths, self.files, self.folders, self.overflow = {}, set(), set(), False
+        try:
+            for folder in sorted(folders):
+                wd = add(self.fd, os.fsencode(root / folder), IN_ACCESS | IN_CLOSE_NOWRITE | IN_ONLYDIR | IN_DONT_FOLLOW)
+                if wd < 0:
+                    raise OSError(ctypes.get_errno(), f"inotify_add_watch failed for {folder or '.'!r}")
+                self.paths[wd] = folder
+            self.stop_read, self.stop_write = os.pipe()
+        except BaseException:
+            os.close(self.fd)
+            raise
+        self.thread = threading.Thread(target=self.drain, daemon=True)
+        self.thread.start()
+
+    def drain(self):
+        while True:
+            ready = select.select([self.fd, self.stop_read], [], [])[0]
+            if self.fd in ready:
+                self.parse(os.read(self.fd, 1 << 16))
+            elif self.stop_read in ready:
+                return
+
+    def parse(self, data: bytes):
+        offset = 0
+        while offset < len(data):
+            wd, mask, _, length = INOTIFY_EVENT.unpack_from(data, offset)
+            name = os.fsdecode(data[offset + INOTIFY_EVENT.size:offset + INOTIFY_EVENT.size + length].rstrip(b"\0"))
+            offset += INOTIFY_EVENT.size + length
+            folder = self.paths.get(wd)
+            if mask & IN_Q_OVERFLOW:
+                self.overflow = True
+            elif folder is None:
+                continue
+            elif not name and mask & IN_ISDIR and mask & IN_ACCESS:
+                self.folders.add(folder)
+            elif name and not mask & IN_ISDIR:
+                self.files.add(f"{folder}/{name}" if folder else name)
+
+    def stop(self) -> tuple:
+        """(files read, folders listed, whether an event was lost), once every event has been read."""
+        os.write(self.stop_write, b"x")
+        self.thread.join()
+        for fd in (self.fd, self.stop_read, self.stop_write):
+            os.close(fd)
+        return self.files, self.folders, self.overflow
+
+
+def observed_run(command: str, base: Path = REPO, pinned: dict = PINNED_READS) -> dict:
+    """Runs command in a fresh copy of base, as the module docstring says, with every python3 launch observed
+    and every read in the copy seen through KernelReads. Returns the command, the argv run, the exit status,
+    standard output and standard error, the observed inputs as path filters in the order first seen, and the
+    problems that keep the run from being observed fully, among them each file or folder that the kernel saw
+    read and that neither an observed input, the file that the command runs nor a path of pinned for the
+    script that it runs without python3 covers."""
     base = base.resolve()
     argv = shlex.split(command)
+    try:
+        own = command_files(command, base)
+    except ValueError:
+        own = []
+    hand = pinned.get(own[0], ()) if own and argv[:1] != ["python3"] else ()
     with tempfile.TemporaryDirectory() as name:
         place = Path(name).resolve()
         root = place / "repo"
@@ -728,10 +880,16 @@ def observed_run(command: str, base: Path = REPO) -> dict:
         if argv[:1] == ["python3"]:
             argv = [str(shim), *argv[1:]] if argv[1:2] == ["-I"] else [str(shim), "-I", *argv[1:]]
         env = dict(os.environ, PATH=f"{watch}{os.pathsep}{os.environ.get('PATH', os.defpath)}")
-        run = subprocess.run(argv, cwd=root, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                             timeout=600)
+        kernel = KernelReads(root, folders)
+        try:
+            run = subprocess.run(argv, cwd=root, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                 timeout=600)
+        finally:
+            seen_files, seen_folders, overflow = kernel.stop()
         events = [json.loads(line) for line in log.read_text(encoding="ascii").splitlines()] if log.exists() else []
     reads, problems = [], []
+    if overflow:
+        problems.append(f"{command!r} lost kernel read events, so its reads cannot be checked")
     for kind, value in events:
         if kind == "unfollowed":
             problems.append(f"{command!r} made {value}, which the observer does not follow")
@@ -752,10 +910,24 @@ def observed_run(command: str, base: Path = REPO) -> dict:
             problems.append(f"{command!r} lists the repository root, which no path filter covers")
         elif kind == "read" and word in files:
             reads.append(word)
+        elif kind == "read" and (word == "." or word in folders):
+            problems.append(f"{command!r} opens the folder {word}, through which the observer does not follow "
+                            "reads relative to a descriptor")
         elif kind == "list" and word in folders:
             reads.append(word + "/**")
+    accounted = [*reads, *own, *hand]
+    for path in sorted(seen_files & files):
+        if not any(covers(wider, path) for wider in accounted):
+            problems.append(f"{command!r} reads {path}, which neither an observed python3 launch, the file that "
+                            "the command runs nor PINNED_READS accounts for")
+    for folder in sorted(seen_folders & folders):
+        if not folder:
+            problems.append(f"{command!r} lists the repository root, which no path filter covers")
+        elif not any(covers(wider, folder + "/**") for wider in accounted):
+            problems.append(f"{command!r} lists {folder}, which neither an observed python3 launch nor "
+                            "PINNED_READS accounts for")
     return {"command": command, "argv": argv, "returncode": run.returncode, "stdout": run.stdout,
-            "stderr": run.stderr, "reads": list(dict.fromkeys(reads)), "problems": problems}
+            "stderr": run.stderr, "reads": list(dict.fromkeys(reads)), "problems": list(dict.fromkeys(problems))}
 
 
 @functools.cache
@@ -767,6 +939,12 @@ def observations() -> tuple:
 def observed_paths() -> tuple:
     """The observed inputs of every regenerate command."""
     return tuple(dict.fromkeys(path for run in observations() for path in run["reads"]))
+
+
+def script_reads(script: str) -> tuple:
+    """The observed inputs of the regenerate commands that run script."""
+    return tuple(dict.fromkeys(path for run in observations() if command_files(run["command"]) == [script]
+                               for path in run["reads"]))
 
 
 def edited(text: str, old: str, new: str) -> str:
@@ -908,6 +1086,65 @@ class RegenerateTest(unittest.TestCase):
                     run = observed_run(command, base)
                     self.assertTrue(any(text in problem for problem in run["problems"]), run["problems"])
 
+    def test_control_a_read_that_the_observer_does_not_attribute_fails(self):
+        # Negative control: the kernel sees every read in the copy, so a python3 that resolves outside the shim
+        # (a PATH reset, hash -p, an absolute path or command -p), a read through a descriptor relative to an
+        # opened folder, a program that ctypes or _posixsubprocess.fork_exec starts, and a read by the shell of a
+        # file that PINNED_READS does not list, at the root or in a folder, each fail the run; the observer itself
+        # refuses an opened folder, a ctypes call, a program that fork_exec starts and a fresh import of
+        # _posixsubprocess, and names a listing through a descriptor by its folder. A read by the shell that
+        # PINNED_READS lists passes.
+        real = shlex.quote(sys.executable)
+        folder = shlex.quote(os.path.dirname(sys.executable))
+        with tempfile.TemporaryDirectory() as name:
+            base = Path(name).resolve()
+            files = {
+                "data/a.txt": "", "data/e.txt": "", "top.txt": "",
+                "tools/shell-child.py": "open('data/a.txt').read()\n",
+                "tools/reset.sh": f"#!/usr/bin/env bash\nPATH={folder}:/usr/bin:/bin python3 -I tools/shell-child.py\n",
+                "tools/hashed.sh": f"#!/usr/bin/env bash\nhash -p {real} python3\npython3 -I tools/shell-child.py\n",
+                "tools/absolute.sh": f"#!/usr/bin/env bash\n{real} -I tools/shell-child.py\n",
+                "tools/default.sh": "#!/usr/bin/env bash\ncommand -p python3 -I tools/shell-child.py\n",
+                "tools/cat.sh": "#!/usr/bin/env bash\ncat data/e.txt top.txt >/dev/null\n",
+                "tools/fdread.py": "import os\nos.read(os.open('a.txt', os.O_RDONLY, dir_fd=os.open('data', os.O_RDONLY)), 1)\n",
+                "tools/fdlist.py": "import os\nos.listdir(os.open('data', os.O_RDONLY))\n",
+                "tools/viactypes.py": "import ctypes\nctypes.CDLL(None).system(b'cat data/e.txt >/dev/null')\n",
+                "tools/forkexec.py": ("import multiprocessing.util, os\n"
+                                      "pid = multiprocessing.util.spawnv_passfds(b'/bin/cat', [b'cat', b'data/e.txt'], [])\n"
+                                      "os.waitpid(pid, 0)\n"),
+                "tools/fresh.py": "import sys\ndel sys.modules['_posixsubprocess']\nimport _posixsubprocess\n",
+            }
+            for path, text in files.items():
+                (base / path).parent.mkdir(parents=True, exist_ok=True)
+                (base / path).write_text(text, encoding="utf-8")
+                if path.endswith(".sh"):
+                    (base / path).chmod(0o755)
+            unattributed = "which neither an observed python3 launch, the file that the command runs nor PINNED_READS"
+            for command, needles in (
+                    ("tools/reset.sh", ("reads tools/shell-child.py, " + unattributed, "reads data/a.txt, ")),
+                    ("tools/hashed.sh", ("reads tools/shell-child.py, " + unattributed, "reads data/a.txt, ")),
+                    ("tools/absolute.sh", ("reads tools/shell-child.py, " + unattributed, "reads data/a.txt, ")),
+                    ("tools/cat.sh", ("reads data/e.txt, " + unattributed, "reads top.txt, " + unattributed)),
+                    ("python3 tools/fdread.py", ("opens the folder data", "reads data/a.txt, " + unattributed)),
+                    ("python3 tools/fdlist.py", ("opens the folder data",)),
+                    ("python3 tools/viactypes.py", ("the audit event ctypes.dlopen", "reads data/e.txt, " + unattributed)),
+                    ("python3 tools/forkexec.py", ("started '/bin/cat' from Python", "reads data/e.txt, " + unattributed)),
+                    ("python3 tools/fresh.py", ("an import of _posixsubprocess",))):
+                with self.subTest(command=command):
+                    run = observed_run(command, base, {})
+                    self.assertEqual(run["returncode"], 0, failure(run))
+                    for needle in needles:
+                        self.assertTrue(any(needle in problem for problem in run["problems"]), run["problems"])
+            run = observed_run("python3 tools/fdlist.py", base, {})
+            self.assertIn("data/**", run["reads"])
+            # command -p looks python3 up on the default path of the system; where that holds none, the launch
+            # fails, and the run fails for that.
+            run = observed_run("tools/default.sh", base, {})
+            self.assertTrue(run["returncode"] != 0 or any(f"reads tools/shell-child.py, {unattributed}" in problem
+                                                         for problem in run["problems"]), failure(run))
+            run = observed_run("tools/cat.sh", base, {"tools/cat.sh": ("data/**", "top.txt")})
+            self.assertEqual((run["returncode"], run["problems"]), (0, []), failure(run))
+
     def assert_runs(self, command: str) -> dict:
         """Runs command as observed_run does, and fails unless it exits 0 and is observed fully."""
         run = observed_run(command)
@@ -1008,26 +1245,41 @@ class WorkflowPathsTest(unittest.TestCase):
         for script, pinned in PINNED_READS.items():
             with self.subTest(script=script):
                 text = (REPO / script).read_text(encoding="utf-8")
-                self.assertEqual(shell_problems(script, text, REPO, pinned, SHELL_NAMED_UNREAD[script]), [])
+                observed = script_reads(script)
+                self.assertTrue(observed)
+                self.assertEqual(shell_problems(script, text, REPO, pinned, SHELL_NAMED_UNREAD[script], observed), [])
 
     def test_control_pinned_reads_are_compared_both_ways(self):
-        # Negative control: a path that the script names and that neither list accounts for, a listed path that
-        # the script does not name, a path in both lists, a script that the registry runs without python3 and that
-        # PINNED_READS does not list, and a python3 launch at an absolute path, which the observer would not
-        # follow, each fail.
+        # Negative control: a path that the script names and that neither list accounts for, in a folder or at the
+        # repository root, a listed path that the script does not name, a path in both lists, a script that the
+        # registry runs without python3 and that PINNED_READS does not list, a python3 launch at an absolute path,
+        # which the observer would not follow, and a python3 -I launch of a script that no observed run reads,
+        # such as one after a PATH reset or through command -p, or one dropped from SHELL_NAMED_UNREAD, each fail.
         script = "tools/check-portable-text-sync.sh"
         text = (REPO / script).read_text(encoding="utf-8")
         pinned, unread = PINNED_READS[script], SHELL_NAMED_UNREAD[script]
+        observed = script_reads(script)
+        launch = "  python3 -I tools/build-portable-text.py >/dev/null\n"
+        self.assertEqual(text.count(launch), 1)
         for mutated, lists, needle in (
                 (text + "cat tools/sitemap-config.json\n", (pinned, unread), "names tools/sitemap-config.json"),
+                (text + "cat README.md\n", (pinned, unread), "names README.md,"),
+                (text + "cat ./NOTICE.md\n", (pinned, unread), "names NOTICE.md,"),
                 (text, (pinned[1:], unread), f"names {pinned[0]}"),
                 (text, (pinned + ("tools/sitemap-config.json",), unread), "tools/sitemap-config.json is listed"),
                 (text, (pinned, unread + (pinned[0],)), "in both PINNED_READS and SHELL_NAMED_UNREAD"),
                 (text.replace("python3 -I tools/skill-version.py", "/usr/bin/python3 -I tools/skill-version.py"),
-                 (pinned, unread), "names tools/skill-version.py")):
+                 (pinned, unread), "names tools/skill-version.py"),
+                (text.replace(launch, "  PATH=/usr/bin:/bin python3 -I tools/sitemap_engine.py\n" + launch),
+                 (pinned, unread), "launches tools/sitemap_engine.py as python3 -I, but no observed run"),
+                (text.replace(launch, "  command -p python3 -I tools/sitemap_engine.py\n" + launch),
+                 (pinned, unread), "launches tools/sitemap_engine.py as python3 -I, but no observed run"),
+                (text, (pinned, tuple(path for path in unread if path != "tools/release-notes-text.py")),
+                 "launches tools/release-notes-text.py as python3 -I, but no observed run")):
             with self.subTest(needle=needle):
-                problems = shell_problems(script, mutated, REPO, *lists)
+                problems = shell_problems(script, mutated, REPO, *lists, observed)
                 self.assertTrue(any(needle in problem for problem in problems), problems)
+        self.assertEqual(shell_problems(script, text, REPO, pinned, unread, observed), [])
         with self.assertRaises(ValueError):
             pinned_reads(entries(), REPO, {})
 

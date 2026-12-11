@@ -7,17 +7,26 @@ gensrc-regenerate.yml, checks that python3 is the release that
 which runs each registry command in a fresh copy of the repository and
 requires it to exit 0.
 
-The test observes each run. Every python3 launch, the command's own
-and those of the processes it starts, runs through a python3 on the
-front of PATH that keeps -I and runs the script under a stdlib audit
-hook, which also sets sys.executable to that python3, so the children
-that the tools start as sys.executable are observed too. The test keeps
-each repository file and folder that a run reads or lists. A read
-through a symbolic link, a program other than that python3 started from
-Python, os.system and a python3 launch without -I fail the run. The
-shell script that the registry runs has its own reads pinned by hand;
-the test compares that list both ways with the repository paths that
-the script names.
+The test observes each run in 2 ways. A python3 launch whose lookup
+finds the shim, the python3 on the front of PATH, keeps -I and runs
+the script under a stdlib audit hook, which also sets sys.executable
+to the shim, so the children that the tools start as sys.executable
+are observed too; the test keeps each repository file and folder that
+the hook sees a run read or list. The kernel, through Linux inotify,
+reports the reads and listings that any process makes in the copy, and
+each must be covered by an observed input, the command's file or a
+pinned read, so a python3 that resolves elsewhere (a PATH reset,
+command -p, hash -p or an absolute path) fails the run when a path of
+the copy that it reads, its script included, is one that nothing else
+accounts for. A read through a symbolic link, an opened folder, a
+program other than the shim started from Python (fork_exec included),
+os.system, a ctypes call, a fresh import of _posixsubprocess and a
+launch of the shim without -I fail the run. The shell script that the
+registry runs has its own reads pinned by hand; the test compares that
+list both ways with the repository paths that the script names, at the
+root or in a folder, and requires each script it launches as python3
+-I to be read by an observed run or be listed as not read in that
+mode.
 
 Both triggers must cover the registry, the test, the workflow, the
 further inputs that the test names, each source an entry declares,
@@ -45,8 +54,12 @@ reads .gitignore as git does and refuses a line it does not read
 exactly, such as one that starts or ends with a space.
 
 Each check has a negative control, among them: the exit 0 requirement;
-the observer's records and refusals; an input that only observation
-requires, such as tools/sitemap-config.json dropped from its entry and
+the observer's records and refusals; a read that neither the hook nor
+a pinned read accounts for, after a PATH reset, hash -p, command -p or
+an absolute path, through a descriptor, ctypes or fork_exec, or by the
+shell; a shell launch that no observed run makes; a root-level file
+that the shell names; an input that only observation requires, such
+as tools/sitemap-config.json dropped from its entry and
 the workflow; an unexplained, covered or repeated filter; the pinned
 reads both ways; the filters for the registry, the test, the workflow,
 .gitignore, each declared source and each file a command runs; the
@@ -55,8 +68,11 @@ the job, the steps and the pinned uses; and the .gitignore reading.
 
 Residuals: a mode that runs but does not regenerate its target passes;
 a file read only on another code path, only tested for existence, or
-not yet present is not observed; the shell's own reads are pinned by
-hand, and a path it builds at run time is not compared; and, as
+not yet present is not observed; a python3 that resolves outside the
+shim and reads only paths already accounted for is not detected; the
+kernel check needs Linux inotify, and misses a file opened for writing
+too that is read only through a memory map; the shell's own reads are
+pinned by hand, and a path it builds at run time is not compared; as
 GitHub's documentation states, not checked here, a pull request's
 paths filter is compared with at most its first 300 changed files.
 tools/run_all_checks.sh runs the release check and the new test, and
