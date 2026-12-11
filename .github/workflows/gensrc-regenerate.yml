@@ -1,0 +1,83 @@
+name: Generated-source regenerate commands
+
+# Runs tools/test-gensrc-regenerate.py, which runs each regenerate command of
+# .aiqt/gensrc.json in a fresh copy of the repository and requires it to exit
+# 0, so a registry command that names a mode its tool refuses fails here.
+#
+# The paths below cover the registry, each tool a regenerate command names,
+# the files those tools import, load or run, the inputs they read, the test and
+# this workflow, so a change to any of them alone runs the test. The test's
+# WorkflowPathsTest takes the tools from the registry and requires both
+# triggers to list them and the further inputs that the test names. See the
+# test for its scope and residuals; as a path-filtered check, this workflow
+# reports nothing on a pull request outside its paths.
+
+on:
+  pull_request:
+    paths:
+      - ".aiqt/gensrc.json"
+      - "tools/test-gensrc-regenerate.py"
+      - ".github/workflows/gensrc-regenerate.yml"
+      - "tools/set-release-links.py"
+      - "tools/build-portable-text.py"
+      - "tools/generate-sitemap.py"
+      - "tools/check-portable-text-sync.sh"
+      - "tools/web_metadata.py"
+      - "tools/sitemap_engine.py"
+      - "tools/sitemap-config.json"
+      - "tools/build-site.py"
+      - "tools/check-install-page.py"
+      - "tools/check-headers.py"
+      - "tools/vendor/**"
+      - "tools/skill-version.py"
+      - "tools/skill-release-date.py"
+      - "tools/skill-release-date-client.py"
+      - "tools/release-notes-text.py"
+      - "tools/portable-text-skill-source.sha256"
+      - "cleanlanguage/skills/cleanlanguage/**"
+      - "release-notes/**"
+      - "site/**"
+      - "site-src/**"
+      - ".baseline/pin.toml"
+  push:
+    branches:
+      - main
+    paths:
+      - ".aiqt/gensrc.json"
+      - "tools/test-gensrc-regenerate.py"
+      - ".github/workflows/gensrc-regenerate.yml"
+      - "tools/set-release-links.py"
+      - "tools/build-portable-text.py"
+      - "tools/generate-sitemap.py"
+      - "tools/check-portable-text-sync.sh"
+      - "tools/web_metadata.py"
+      - "tools/sitemap_engine.py"
+      - "tools/sitemap-config.json"
+      - "tools/build-site.py"
+      - "tools/check-install-page.py"
+      - "tools/check-headers.py"
+      - "tools/vendor/**"
+      - "tools/skill-version.py"
+      - "tools/skill-release-date.py"
+      - "tools/skill-release-date-client.py"
+      - "tools/release-notes-text.py"
+      - "tools/portable-text-skill-source.sha256"
+      - "cleanlanguage/skills/cleanlanguage/**"
+      - "release-notes/**"
+      - "site/**"
+      - "site-src/**"
+      - ".baseline/pin.toml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Run each regenerate command of the generated-source registry
+        shell: bash
+        run: python3 -I tools/test-gensrc-regenerate.py

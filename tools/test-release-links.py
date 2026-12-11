@@ -30,9 +30,7 @@ different hosted zip, a ``--plugin-checksum`` beside the zero placeholder and
 a malformed SHA256SUMS, and any plugin zip other than the one the run leaves
 hosted, and removes an unversioned plugin rule and
 ``static_files`` entry, its owned-path patterns held to the names that
-tools/check-headers.py owns (OwnedPathPatternTest). They run each regenerate
-command of ``.aiqt/gensrc.json`` in a copy of the repository and require it to
-exit 0 (GensrcRegenerateTest). They run
+tools/check-headers.py owns (OwnedPathPatternTest). They run
 offline with the standard library: the fixtures patch each module's file paths,
 and the writer tests run it on a copy of the generator's inputs under $TMPDIR.
 """
@@ -49,7 +47,6 @@ import json
 import os
 import py_compile
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -2722,35 +2719,6 @@ class OldNameTest(unittest.TestCase):
         root = self.fixture({"tools/__pycache__/writer.cpython-312.pyc": f"/downloads/{n11}\n",
                              "tools/writer.py": f"/downloads/{n11}\n"})
         self.assertEqual(self.references(root), [f"tools/writer.py:1: {n11}"])
-
-
-class GensrcRegenerateTest(unittest.TestCase):
-    """Each regenerate command of .aiqt/gensrc.json runs, as written, in a copy of the repository under $TMPDIR and
-    exits 0, so a command that names a mode its tool refuses fails. <version> and <sha256> take the values of
-    site-src/release.json, and <date> the Released line of the skill. Residual: a mode the tool accepts that does
-    not regenerate the target, such as --check, passes; the drift gate of each target holds its bytes."""
-
-    REPO = Path(__file__).resolve().parent.parent
-
-    def test_every_regenerate_command_runs(self):
-        entries = json.loads((self.REPO / ".aiqt/gensrc.json").read_text(encoding="utf-8"))["generated"]
-        release = json.loads((self.REPO / "site-src/release.json").read_text(encoding="utf-8"))
-        skill = (self.REPO / "cleanlanguage/skills/cleanlanguage/SKILL.md").read_text(encoding="utf-8")
-        released = re.search(r"^Released: (\d{4}-\d{2}-\d{2})", skill, re.MULTILINE | re.ASCII)
-        self.assertIsNotNone(released)
-        values = {"<version>": release["version"], "<sha256>": release["checksum"], "<date>": released.group(1)}
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        root = Path(tmp.name) / "repo"
-        shutil.copytree(self.REPO, root, symlinks=True, ignore=shutil.ignore_patterns(".git", "__pycache__"))
-        self.assertTrue(entries)
-        for entry in entries:
-            command = entry["regenerate"]
-            for placeholder, value in values.items():
-                command = command.replace(placeholder, value)
-            with self.subTest(target=entry["target"], command=command):
-                run = subprocess.run(shlex.split(command), cwd=root, capture_output=True, text=True, timeout=600)
-                self.assertEqual(run.returncode, 0, run.stderr)
 
 
 class WholePageTest(unittest.TestCase):
