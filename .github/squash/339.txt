@@ -1,0 +1,9 @@
+Remove the in-process capture from the install-page test (#339)
+
+This is the third step of the install-page pin work on the draft site
+line. The pinned
+checker tools/check-install-page-test.py now binds the install-page
+test, so the test no longer captures its own source in process.
+TEST_SHA256 is renewed for the new text, and the docstrings state the
+residuals that remain, among them a run of the test on its own.
+Nothing under site/ changes.
