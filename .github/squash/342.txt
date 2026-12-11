@@ -1,0 +1,14 @@
+Regenerate each generated source in CI and pin its inputs (#342)
+
+The registry .aiqt/gensrc.json now calls tools/build-portable-text.py
+without the --embed mode that the tool refuses. A new workflow,
+gensrc-regenerate.yml, runs tools/test-gensrc-regenerate.py, which
+runs each registry command in a fresh copy of the repository and
+requires it to exit 0. The test also requires, for each registry entry,
+that every repository file its command runs, the registry, the test,
+the workflow, .gitignore and the further inputs it names be path
+filters of both triggers, read as exact list items, and it fails
+closed on a target it cannot resolve. Each check has a negative
+control. tools/run_all_checks.sh runs the new test, and its pinned
+digest in tools/test-run-all-checks.py is renewed.
+tools/test-no-qa-labels.py scans the new files.
