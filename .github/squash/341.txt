@@ -1,0 +1,21 @@
+Point the site downloads at v1.0.18 (#341)
+
+Points the site at the published v1.0.18 release, following the release
+runbook, and hosts the 1.0.18 plugin zip in place of the 1.0.17 one.
+
+- The verify page shows the SHA-256 of the published
+  cleanlanguage-1.0.18.zip,
+  f3eeb0f098d8ddeccda8ee7890a1f68cb0e420493f94bb745a6d4de74abb6516,
+  taken from the release asset and checked against its published
+  .sha256 file and SHA256SUMS.
+- site/downloads/cleanlanguage-plugin-1.0.18.zip is byte-identical to
+  the release asset, sha256
+  c652be9a37e7632819d231593782d95ad048c0410247f9cfe1e0e62451bf881a,
+  and site/downloads/SHA256SUMS is byte-identical to the release
+  SHA256SUMS. The 1.0.17 plugin zip is removed.
+- tools/set-release-links.py wrote site-src/release.json,
+  site-src/site.json, site/_headers, site/_redirects,
+  site/downloads/SHA256SUMS and site/verify/index.html, and
+  tools/generate-sitemap.py rewrote site/sitemap.xml.
+- check-release-links.py, check-page-metadata.py, generate-sitemap.py,
+  check-links.py, check-install-page.py and build-site.py --check pass.
