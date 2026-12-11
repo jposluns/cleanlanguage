@@ -30,24 +30,27 @@ joined to the working folder with its .. parts kept and by that path with its sy
 each os.listdir and os.scandir, a listing through a file descriptor as the folder that /proc/self/fd
 names for it, and each process that Python starts, including through _posixsubprocess.fork_exec, with a
 program that subprocess or os.posix_spawnp names without a slash as the PATH lookup finds it, so a child
-started as the bare python3 that finds the shim is observed. Second, KernelReads watches each folder and
-each regular file of the copy through the Linux inotify interface, from just before the command starts
-until it exits, and sees each of those files that a process reads, or opens without writing and closes,
-and each of those folders that a process lists, whatever process it is and whether or not the hook saw
-it; a watch follows its inode, so a read through a hard link made in the run, or after a rename, is seen
-as a read of the file's path in the copy. The test keeps, as observed inputs, each regular file and
+started as the bare python3 that finds the shim is observed. Second, within the limits that the
+residuals below state (the kernel sees no read of a file opened for writing too and read only through a
+memory map, and no read made after the command exits), KernelReads watches each folder and each regular
+file of the copy through the Linux inotify interface, from just before the command starts until it
+exits, and sees each of those files that a process reads, or opens without writing and closes, and each
+of those folders that a process lists, whatever process it is and whether or not the hook saw it; a
+watch follows its inode, so a read through a hard link made in the run, or after a rename, is seen as a
+read of the file's path in the copy. The test keeps, as observed inputs, each regular file and
 folder of the copy that existed before the command ran and that the hook saw the command read or list by
 that path (a listed folder as the folder followed by /**). Each file that the kernel saw read must be an
 observed input itself, the file that the command runs or covered by a path of PINNED_READS for the script
 that it runs without python3, and each folder that it saw listed must be an observed listing or covered
 by such a path, so an observed listing of a folder accounts for no read of a file in it; any other read
-or listing fails the run, and so does a listing of the repository root by any process. So a launch that
-resolves python3 outside the shim fails the run when a file or folder of the copy that it reads, its
-script included, is one that nothing else accounts for. The residuals below are the forms of escape known
-when this was written; a tool written to evade these checks can escape them in forms that the residuals
-do not name. When the hook sees it in a process that it observes, short of the forms that the residuals
-below name, a read relative to a folder descriptor that the launch did not open itself, or to one opened
-through it, among them, and of forms that they do not name, each of these fails the run: a read through a
+or listing fails the run, and so does a listing of the repository root that the kernel sees, by any
+process. So, within the limits that the residuals below state, a launch that resolves python3 outside
+the shim fails the run when a file or folder of the copy that it reads, its script included, is one that
+nothing else accounts for. The residuals below are the forms of escape known when this was written; a
+tool written to evade these checks can escape them in forms that the residuals do not name. When the
+hook sees it in a process that it observes, short of the forms that the residuals below name (a read
+relative to a folder descriptor that the launch did not open itself, or to one opened through it, among
+them) and of forms that they do not name, each of these fails the run: a read through a
 symbolic link of the copy, one whose path leaves the copy through 1 or more .. parts after a link of the
 copy included; a change of the working folder, by os.chdir or as the working folder of a process that
 subprocess starts, through such a link, or through a link outside the copy that resolves into it; a
@@ -72,13 +75,16 @@ both ways with the repository paths that the script names in its code, at the ro
 code is each line with its comment removed, a comment starting at a # that is outside quotes and starts a
 word, and with the text of each quoted string that holds a space or a tab left out, apart from each
 command substitution, $( ) or ` `, in it, so a message does not name a path; a word with a slash names a
-file or a folder, except one directly after a braced variable expansion, one of the special parameters
-$@, $*, $#, $?, $$ or $!, or a command substitution, such as ${root}/a.txt or $(pwd)/a.txt, which names
-nothing; one directly after an unbraced expansion of a name, a digit or the special parameter $-, such as
-$root/a.txt, $1/a.txt or $-/a.txt, is read as the path root/a.txt, 1/a.txt or -/a.txt, the word after the
-$, up to the slash, taken as a folder, which, compared only when that path exists, can give a false
-refusal or a coincidental match; and a word with no slash names only a file at the root, or raises when
-it names a symbolic link, so the bare name of a folder, as in prose, names nothing.
+file or a folder. A path directly after a braced variable expansion, one of the special parameters $@,
+$*, $#, $?, $$ or $!, or a command substitution, such as ${root}/a.txt or $(pwd)/a.txt, names nothing
+when the slash directly follows the expansion; an ASCII letter or digit, an underscore, a dot or a
+hyphen directly after the expansion starts a word that is read as a path, such as x/a.txt in
+${root}x/a.txt, which is compared only when that path exists. A path directly after an unbraced
+expansion of a name, a digit or the special parameter $-, such as $root/a.txt, $1/a.txt or $-/a.txt, is
+read as the path root/a.txt, 1/a.txt or -/a.txt, the word after the $, up to the slash, taken as a
+folder, which, compared only when that path exists, can give a false refusal or a coincidental match. A
+word with no slash names only a file at the root, or raises when it names a symbolic link, so the bare
+name of a folder, as in prose, names nothing.
 Each named path must be the script itself, a script it launches as python3 -I that an observed run of it
 reads, a path of PINNED_READS, or a path of SHELL_NAMED_UNREAD, the named paths that the regenerate mode
 does not read; each script it launches as python3 -I must be read by an observed run of it or be in
@@ -257,13 +263,16 @@ defence against a tool written to evade them. Residuals, each a path that passes
   hook does not read, is seen only as its resolution, so a later read relative to it is recorded by its
   resolved path and is not refused.
 - The shell and the programs it runs that are not python3 (dirname, find, sort, sha256sum, cut, tr, git,
-  head, cmp, wc) are not observed by the hook; the kernel check holds their reads in the run to the reads
-  that it accounts for, as the residual on the kernel above says. A path that such a script reads only on
-  another branch, builds at run time from a variable or a pattern without naming it, names only inside a
-  quoted string that holds a space or a tab, outside a command substitution, names directly after a
-  braced variable expansion, one of the special parameters $@, $*, $#, $?, $$ or $!, or a command
-  substitution, such as ${root}/a.txt or $(pwd)/a.txt, or names as a folder with no slash is not
-  compared; one that it names directly after an unbraced expansion of a name, a digit or the special
+  head, cmp, wc) are not observed by the hook; the kernel check holds their reads in the run, within the
+  limits above, to the reads that it accounts for, as the residual on the kernel above says. A path that
+  such a script reads only on another branch, builds at run time from a variable or a pattern without
+  naming it, names only inside a quoted string that holds a space or a tab, outside a command
+  substitution, or names as a folder with no slash is not compared. A path directly after a braced
+  variable expansion, one of the special parameters $@, $*, $#, $?, $$ or $!, or a command substitution,
+  such as ${root}/a.txt or $(pwd)/a.txt, names nothing when the slash directly follows the expansion; an
+  ASCII letter or digit, an underscore, a dot or a hyphen directly after the expansion starts a word that
+  is read as a path, such as x/a.txt in ${root}x/a.txt, which is compared only when that path exists. A
+  path that such a script names directly after an unbraced expansion of a name, a digit or the special
   parameter $-, such as $root/a.txt, $1/a.txt or $-/a.txt, is compared as another path only when that
   path exists, the word after the $, up to the slash, taken as a folder; a path named in a here-document,
   in a quoted string that spans lines or in unquoted prose counts as named.
