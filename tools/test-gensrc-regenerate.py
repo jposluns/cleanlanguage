@@ -8,28 +8,54 @@ standard error. <version> and <sha256> take the values of site-src/release.json,
 Released line of the skill. A command whose first word is python3 runs as this interpreter with -I,
 as the workflows launch Python, so no PYTHON* environment variable and no file beside the tool
 steers it; any other command, such as tools/check-portable-text-sync.sh --update, runs as written,
-with no shell. The copy leaves out .git and the entries of .gitignore (IGNORED, which must equal
-that file's lines, each in a form that ignored_form reads as git does, or the test fails), so local
-folders such as dist/ and .orch are not copied.
+with no shell. The copy leaves out .git and the patterns of .gitignore (IGNORED, which must equal the
+patterns that gitignore_patterns reads from that file, each in a form that ignored_form reads as git
+does; gitignore_patterns refuses any line whose reading by git it does not follow, such as one that
+starts or ends with a space), so local folders such as dist/ and .orch are not copied.
+
+Each run is observed. Every python3 launch, the command's own and those of the processes it starts,
+runs through OBSERVER: a python3 on the front of PATH execs this interpreter with -I (and -S when the
+launch asks for it) on a stdlib script that adds a sys.addaudithook hook, sets sys.executable to that
+python3, so a child that a tool starts as sys.executable is observed too, and runs the launched script
+with runpy, or the -c code with exec, under the same -I isolation. The hook records each open event
+that reads a path (an open for writing only is not an input), each os.listdir and os.scandir, and each
+process that Python starts. The test keeps, as observed inputs, each regular file and folder of the
+copy that existed before the command ran and that the command read or listed (a listed folder as the
+folder followed by /**). A read through a symbolic link, a listing of the repository root, a program
+other than the observing python3 that Python starts through subprocess, an exec or a spawn call, a call
+of os.system, and a python3 launch without -I or with an option other than -I and -S each fail the run. A command whose
+first word is not python3 runs a program that the hook cannot see into; PINNED_READS lists by hand the
+files that such a script reads itself, and the test compares it both ways with the repository paths
+that the script names in its lines that are not comments: each named path must be the script itself, a
+script it launches as python3 -I (which the observer follows), a path of PINNED_READS, or a path of
+SHELL_NAMED_UNREAD, the named paths that the regenerate mode does not read, and each path of those 2
+lists must be named.
 
 WorkflowPathsTest requires both triggers of .github/workflows/gensrc-regenerate.yml, the workflow
-that runs this file, to list a path filter for .aiqt/gensrc.json, for this file, for that workflow,
-for each path of FURTHER_INPUTS, and, for each registry entry, for each source that its sources list
-declares (a file as itself, a folder, written with a trailing slash, as the folder followed by /**)
-and for every repository file its command runs: the script after python3 or bash, or the command
-word itself when it is a path. A python3 -m command is refused: this test runs python3 with -I, as
-the workflows launch Python, and -I keeps the working folder off the module path, so such a command
-could not import a module of the repository. An entry fails when its sources are not a nonempty list
-of such paths, or when its command runs no such file or names a target or an option the test cannot
-resolve; so does a path that holds a .. part, a backslash or a character that a path filter reads as
-a pattern (* ? + [ ] !), or that is or passes through a symbolic link, since a filter on a link does
-not cover the file it leads to. Each path of FURTHER_INPUTS must be a plain path or a plain folder
-followed by /**, and none may match a path that the registry gives: it may not be that path, a
-folder followed by /** that holds it, or a path inside a folder followed by /** that the registry
-gives, so the registry, not this file, keeps the inputs it lists. The test reads the list items under
-paths: of each trigger as whole lines, so a commented filter does not count, and requires them to
-equal the lists that PyYAML reads there; a negated filter (one that starts with !) under either
-trigger fails, since it can cancel a filter that the test requires.
+that runs this file, to cover with their path filters .aiqt/gensrc.json, this file, that workflow,
+each path of FURTHER_INPUTS, each observed input of each run, each path of PINNED_READS for each
+script that an entry runs without python3, and, for each registry entry, each source that its sources
+list declares (a file as itself, a folder, written with a trailing slash, as the folder followed by
+/**) and every repository file its command runs: the script after python3 or bash, or the command word
+itself when it is a path. A filter covers a path when it names that file, or when it is a folder
+followed by /** that holds the path. It also requires, in each trigger, that each filter covers at
+least 1 of those paths, and that no filter is repeated or covered by another filter, so a filter that
+no input explains, or a broad filter that would make a narrower one irrelevant, fails. A python3 -m
+command is refused: this test runs python3 with -I, as the workflows launch Python, and -I keeps the
+working folder off the module path, so such a command could not import a module of the repository. An
+entry fails when its kind is not file, its target is not a regular file of the repository, its
+sources are not a nonempty list of such paths, or its command runs no such file or names a script or
+an option the test cannot resolve; so does a path that holds a .. part, a backslash or a character
+that a path filter reads as a pattern (* ? + [ ] !), or that is or passes through a symbolic link,
+since a filter on a link does not cover the file it leads to. Each path of FURTHER_INPUTS must be a
+plain file of the repository or a plain folder of it followed by /**, with no symbolic link on the
+way, and none may match a path that the registry gives: it may not be that path, a folder followed by
+/** that holds it, or a path inside a folder followed by /** that the registry gives, so the registry,
+not this file, keeps the inputs it lists. The test reads the list items under paths: of each trigger
+as whole lines, so a commented filter does not count, and requires them to equal the lists that
+PyYAML reads there; a negated filter (one that starts with !) under either trigger fails, since it can
+cancel a filter that the test requires, and so does a filter in a form other than a plain path or a
+plain folder followed by /**.
 
 GateTest parses the workflow with the UniqueKeyLoader of tools/test-workflow-launch-isolation.py, as
 tools/test-portable-text-sync-workflow.py does, and requires, besides a name, exactly: the plain
@@ -37,27 +63,39 @@ top-level keys name, on, permissions and jobs, in that order; under on:, a pull_
 holds only paths and a push trigger that holds only branches, exactly [main], and paths, so
 branches, types, tags, paths-ignore or any other key under either trigger, or another trigger,
 fails; permissions of contents: read; and 1 job, check, that holds only runs-on: ubuntu-latest and
-steps, which are exactly 3 mappings: a checkout of actions/checkout, then python3 -I
-tools/check-python-version.py, then python3 -I tools/test-gensrc-regenerate.py, each with nothing
-besides its name, uses or shell: bash and run. So an if: or continue-on-error on the job or on a
-step, a time limit, an environment, a working folder, another job or step, or a removed or altered
-run of this file fails, and the job runs this file, whose unittest.main() runs every test here.
+steps, which are exactly 3 mappings: a checkout of actions/checkout pinned to a full 40-character
+commit SHA, then python3 -I tools/check-python-version.py, then python3 -I
+tools/test-gensrc-regenerate.py, each with nothing besides its name, uses or shell: bash and run. It
+also requires every uses value at any depth of the workflow to be pinned to a full 40-character
+commit SHA. So an if: or continue-on-error on the job or on a step, a time limit, an environment, a
+working folder, another job or step, a uses value pinned to a tag, a branch or a short SHA, or a
+removed or altered run of this file fails, and the job runs this file, whose unittest.main() runs
+every test here.
 
 Residuals: a mode that runs but does not regenerate its target, such as --check, passes; the drift
-gate of each target holds its bytes. The copy holds no repository metadata folder, so a precondition
-that reads git, such as the refusal of tools/check-portable-text-sync.sh --update to record a new
-skill-source hash while a hand-maintained file is unchanged, cannot fire in the copy, and that
-command can pass here and still be refused in a working tree. FURTHER_INPUTS is kept by hand for the
-inputs that the registry does not list: a tool that starts to read a new input passes until that
-input is added to its entry's sources or to FURTHER_INPUTS, and to the workflow. GateTest and the
-paths check read the workflow as PyYAML reads it; that GitHub Actions reads it the same way is an
-inference, not checked. A pull request can edit the workflow and this file together, which only
-review catches. The workflow is path-filtered, so it reports nothing on a pull request outside its
-paths.
+gate of each target holds its bytes. The test does not require a command to write its target, since
+some tools leave an unchanged target unwritten and the shell writes its target by redirection. The
+copy holds no repository metadata folder, so a precondition that reads git, such as the refusal of
+tools/check-portable-text-sync.sh --update to record a new skill-source hash while a hand-maintained
+file is unchanged, cannot fire in the copy, and that command can pass here and still be refused in a
+working tree. Observation sees what a run reads with the repository as it stands: a file that a tool
+reads only on another branch of its code, a file that a tool only tests for with os.path.exists,
+os.stat or a similar call that raises no open or listing event, and a file that does not exist yet
+are not observed. A read through a file descriptor that a tool opened relative to another descriptor
+is placed against the working folder. The shell and the programs it runs that are not python3 (find,
+sha256sum, head, cmp, wc, tr, git) are not observed; PINNED_READS covers the paths their script
+names, and a path that such a script builds at run time from a variable or a pattern without naming
+it is not compared. GateTest and the paths check read the workflow as PyYAML reads it; that GitHub
+Actions reads it the same way is an inference, not checked. A pull request can edit the workflow and
+this file together, which only review catches. The workflow is path-filtered, so it reports nothing on
+a pull request outside its paths; and, as GitHub's documentation states (not checked here), a pull
+request's paths filter is compared with at most the first 300 changed files of its diff, so a pull
+request that changes more files can change a covered input without running the workflow.
 """
 
 from __future__ import annotations
 
+import functools
 import importlib.util
 import json
 import os
@@ -80,39 +118,52 @@ spec = importlib.util.spec_from_file_location("workflow_launch_isolation", REPO 
 isolation = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(isolation)
 yaml, UniqueKeyLoader = isolation.yaml, isolation.UniqueKeyLoader
-# The lines of .gitignore. ignored_form reads each as git does: a pattern with no slash before its end
-# matches a name at any depth, one with a slash at its start or in its middle matches the path from the
-# repository root, and a trailing slash matches folders only. A line in any other form, such as one that
-# holds a glob character, a backslash or a leading !, fails. A change to .gitignore fails until this
-# follows it.
+# The patterns of .gitignore, as gitignore_patterns reads them. ignored_form reads each as git does: a
+# pattern with no slash before its end matches a name at any depth, one with a slash at its start or in its
+# middle matches the path from the repository root, and a trailing slash matches folders only. A line in any
+# other form, such as one that holds a glob character, a backslash or a leading !, or one that starts or ends
+# with a space, fails. A change to .gitignore fails until this follows it.
 IGNORED = (".claude/settings.local.json", ".orch", "__pycache__/", "dist/")
-# The files and folders that each must have a path filter in both triggers of WORKFLOW besides those that
-# the registry gives (its sources and the files its commands run): the files that the regenerate tools
-# import, load or run and the inputs they read; the files that the steps of WORKFLOW run before this file
-# and the input they read; the scan that this file loads its loader from; and .gitignore, which this file
-# reads. Each is a plain path or a plain folder followed by /**, and none may be, hold or lie inside a path
-# that the registry gives, as repeated_inputs reads them: the skill's SKILL.md and references/ are its
-# sources there, so the skill folder is not listed here.
+# The files that each must have a path filter in both triggers of WORKFLOW besides the registry, this file,
+# the workflow, the paths that the registry gives (its sources and the files its commands run), the observed
+# inputs of each run and PINNED_READS: the files that the steps of WORKFLOW run before this file and the input
+# they read; the scan that this file loads its loader from; .gitignore, which this file reads to copy the
+# repository; and site-src/release.json, which this file reads to fill the placeholders. Each is a plain file
+# of the repository or a plain folder of it followed by /**, with no symbolic link on the way, and none may be,
+# hold or lie inside a path that the registry gives, as repeated_inputs reads them.
 FURTHER_INPUTS = (
-    "tools/web_metadata.py",
-    "tools/build-site.py",
-    "tools/check-install-page.py",
-    "tools/check-headers.py",
-    "tools/vendor/**",
-    "tools/skill-version.py",
-    "tools/skill-release-date.py",
-    "tools/skill-release-date-client.py",
-    "tools/release-notes-text.py",
-    "tools/portable-text-skill-source.sha256",
-    "release-notes/**",
-    "site/**",
-    "site-src/**",
-    ".baseline/pin.toml",
     "tools/check-python-version.py",
     ".python-version",
     ISOLATION_SCAN,
     ".gitignore",
+    "site-src/release.json",
 )
+# For each script that a registry command runs without python3, so that the observer sees only the python3
+# launches it makes, the paths that the script reads itself or through the programs it runs that are not
+# python3, as path filters: tools/check-portable-text-sync.sh --update hashes SKILL.md and the .md files that
+# find lists under references/, reads the recorded hash with tr, and reads the 4 size-labelled files with head,
+# cmp and wc.
+PINNED_READS = {
+    "tools/check-portable-text-sync.sh": (
+        "cleanlanguage/skills/cleanlanguage/SKILL.md",
+        "cleanlanguage/skills/cleanlanguage/references/**",
+        "tools/portable-text-skill-source.sha256",
+        "site/downloads/cleanlanguage-instructions.md",
+        "site/downloads/cleanlanguage-instructions-29k.md",
+        "site/downloads/cleanlanguage-instructions-11k.md",
+        "site/downloads/cleanlanguage-instructions-8k.md",
+    ),
+}
+# For each script of PINNED_READS, the repository paths that its lines that are not comments name but that
+# its regenerate mode does not read itself: release-notes/ is read only in the check mode, after --update has
+# exited, and tools/skill-release-date.py is named only in messages; the client runs it as a child, which the
+# observer follows.
+SHELL_NAMED_UNREAD = {
+    "tools/check-portable-text-sync.sh": (
+        "release-notes/**",
+        "tools/skill-release-date.py",
+    ),
+}
 # The options a regenerate command may give its interpreter before the script; any other option fails.
 PYTHON_OPTIONS = ("-I", "-B", "-E", "-P", "-s", "-S", "-u")
 BASH_OPTIONS = ("-e", "-u", "-x", "-eu", "--norc", "--noprofile")
@@ -124,16 +175,95 @@ TRIGGERS = ("pull_request", "push")
 # The keys of each trigger, and the branches of push.
 TRIGGER_KEYS = {"pull_request": {"paths"}, "push": {"branches", "paths"}}
 TOP_KEYS = ["name", "on", "permissions", "jobs"]
-# The steps of the job check, in order, each besides its name: the checkout, whose uses must start with
-# CHECKOUT and which holds nothing else, then the 2 runs.
-CHECKOUT = "actions/checkout@"
-STEPS = ({"uses": CHECKOUT},
+# A uses value pinned to a full 40-character commit SHA, and the checkout that the first step must hold.
+PINNED_USES = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_./-]+)?@[0-9a-f]{40}")
+CHECKOUT = re.compile(r"actions/checkout@[0-9a-f]{40}")
+# The steps of the job check, in order, each besides its name: the checkout, whose uses must match CHECKOUT
+# and which holds nothing else, then the 2 runs.
+STEPS = ({"uses": CHECKOUT.pattern},
          {"shell": "bash", "run": "python3 -I tools/check-python-version.py"},
          {"shell": "bash", "run": f"python3 -I {THIS_FILE}"})
+# A repository path that a line of a shell script names, and a script that it launches as python3 -I.
+NAMED = re.compile(r"(?<![A-Za-z0-9_./-])[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]*)+")
+LAUNCHED = re.compile(r"(?<![A-Za-z0-9_./-])python3 -I ([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+)")
+# The script that each observed python3 launch runs, after a first line that sets LOG, SHIM and REAL. It
+# writes 1 JSON line to LOG for each event: ["read", path] and ["list", path] with the path made absolute
+# against the working folder, ["start", program] for each process that Python starts, and ["unfollowed",
+# reason] for a launch or a call that it cannot follow.
+OBSERVER = r'''
+import json, os, runpy, sys
+args = sys.argv[1:]
+options = []
+while args and args[0].startswith("-") and args[0] != "-c":
+    options.append(args.pop(0))
+log = os.open(LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+
+
+def note(*record):
+    os.write(log, (json.dumps(record) + "\n").encode("ascii"))
+
+
+if "-I" not in options or not set(options) <= {"-I", "-S"} or not args or (args[0] == "-c" and len(args) < 2):
+    note("unfollowed", "a python3 launch with the arguments " + repr(sys.argv[1:]))
+    sys.exit(125)
+if "-S" in options and not sys.flags.no_site:
+    os.execv(REAL, [REAL, "-I", "-S", sys.argv[0], *sys.argv[1:]])
+
+
+def absolute(value):
+    return os.path.abspath(os.fsdecode(value))
+
+
+def hook(event, details):
+    if event == "open" and not isinstance(details[0], int):
+        flags = details[2] if isinstance(details[2], int) else os.O_RDONLY
+        if flags & os.O_ACCMODE != os.O_WRONLY:
+            note("read", absolute(details[0]))
+    elif event in ("os.listdir", "os.scandir") and not isinstance(details[0], int):
+        note("list", absolute("." if details[0] is None else details[0]))
+    elif event == "subprocess.Popen":
+        executable, argv = details[0], details[1]
+        first = argv if isinstance(argv, (str, bytes)) else (argv[0] if argv else "")
+        note("start", os.fsdecode(first if executable is None else executable))
+    elif event in ("os.exec", "os.posix_spawn"):
+        note("start", os.fsdecode(details[0]))
+    elif event == "os.spawn":
+        note("start", os.fsdecode(details[1]))
+    elif event == "os.system":
+        note("unfollowed", "a call that raises the audit event " + event)
+
+
+sys.executable = SHIM
+sys.addaudithook(hook)
+if args[0] == "-c":
+    sys.argv = ["-c", *args[2:]]
+    exec(compile(args[1], "<string>", "exec"), {"__name__": "__main__", "__builtins__": __builtins__})
+else:
+    sys.argv = args
+    runpy.run_path(args[0], run_name="__main__")
+'''
 
 
 def entries() -> list:
     return json.loads((REPO / REGISTRY).read_text(encoding="utf-8"))["generated"]
+
+
+def filled_commands() -> list:
+    """The regenerate command of each entry of a fresh read of the registry, in registry order, with <version>
+    and <sha256> taken from site-src/release.json and <date> from the Released line of the skill."""
+    release = json.loads((REPO / "site-src/release.json").read_text(encoding="utf-8"))
+    skill = (REPO / "cleanlanguage/skills/cleanlanguage/SKILL.md").read_text(encoding="utf-8")
+    released = re.search(r"^Released: (\d{4}-\d{2}-\d{2})", skill, re.MULTILINE | re.ASCII)
+    if released is None:
+        raise ValueError("the skill has no Released line")
+    values = {"<version>": release["version"], "<sha256>": release["checksum"], "<date>": released.group(1)}
+    commands = []
+    for entry in entries():
+        command = entry["regenerate"]
+        for placeholder, value in values.items():
+            command = command.replace(placeholder, value)
+        commands.append(command)
+    return commands
 
 
 def repository_path(word: str, root: Path = REPO, folder: bool = False) -> str:
@@ -160,7 +290,7 @@ def repository_path(word: str, root: Path = REPO, folder: bool = False) -> str:
 def command_files(command, root: Path = REPO) -> list:
     """The repository files that command runs: the script after python3 or bash, or the command word itself
     when it is a path. Raises ValueError when the command is not a string, runs a python3 -m module, runs no
-    repository file, or names an option or a target that does not resolve."""
+    repository file, or names an option or a script that does not resolve."""
     if not isinstance(command, str):
         raise ValueError(f"the command {command!r} is not a string")
     argv = shlex.split(command)
@@ -193,14 +323,30 @@ def source_filters(entry: dict, root: Path = REPO) -> list:
             else repository_path(source, root) for source in sources]
 
 
+def entry_target(entry: dict, root: Path = REPO) -> str:
+    """The target of entry, which must be of kind file and name a regular file of the repository as
+    repository_path requires. Raises ValueError otherwise."""
+    if entry.get("kind") != "file":
+        raise ValueError(f"the kind {entry.get('kind')!r} is not file")
+    target = entry.get("target")
+    if not isinstance(target, str):
+        raise ValueError(f"the target {target!r} is not a path")
+    return repository_path(target, root)
+
+
 def registry_paths(found: list, root: Path = REPO) -> list:
     """The path filters that the registry entries found give: the sources of each and the files its command
-    runs. Raises ValueError, naming the entry, when an entry is not a mapping or a path does not resolve."""
-    paths = []
+    runs. Raises ValueError, naming the entry, when an entry is not a mapping, its kind or target is not a
+    regular file of the repository, another entry has the same target, or a path does not resolve."""
+    paths, targets = [], []
     for index, entry in enumerate(found):
         try:
             if not isinstance(entry, dict):
                 raise ValueError("it is not a mapping")
+            target = entry_target(entry, root)
+            if target in targets:
+                raise ValueError(f"the target {target!r} is the target of an earlier entry")
+            targets.append(target)
             paths.extend(source_filters(entry, root))
             paths.extend(command_files(entry.get("regenerate"), root))
         except ValueError as error:
@@ -212,11 +358,22 @@ def filter_form(path: str) -> tuple:
     """(folder, plain path) for a path filter written as a plain path or as a plain folder followed by /**, the
     forms of FURTHER_INPUTS and of registry_paths. Raises ValueError for any other form: an empty, . or .. part,
     a leading or trailing slash, a backslash or a character of PATTERN_CHARACTERS besides the final /**."""
+    if not isinstance(path, str):
+        raise ValueError(f"{path!r} is not a path")
     folder = path.endswith("/**")
     body = path[:-3] if folder else path
     if not body or any(part in ("", ".", "..") for part in body.split("/")) or PATTERN_CHARACTERS & set(body):
         raise ValueError(f"{path!r} is neither a plain path nor a plain folder followed by /**")
     return folder, body
+
+
+def covers(wider: str, path: str) -> bool:
+    """Whether the path filter wider matches every path that path, a file or a folder followed by /**, stands
+    for: wider names that file, or wider is a folder followed by /** that holds path."""
+    (wider_folder, wider_body), (path_folder, path_body) = filter_form(wider), filter_form(path)
+    if wider_folder:
+        return path_body.startswith(wider_body + "/") or (path_folder and path_body == wider_body)
+    return not path_folder and path_body == wider_body
 
 
 def overlaps(first: str, second: str) -> bool:
@@ -230,9 +387,84 @@ def overlaps(first: str, second: str) -> bool:
 def repeated_inputs(found: list, root: Path = REPO, further: tuple = FURTHER_INPUTS) -> list:
     """Each path of further that overlaps a path that the registry entries found give: the same path, a folder
     followed by /** that holds it, or a path inside a folder followed by /** that the registry gives. Raises
-    ValueError when a path of further is not in a form that filter_form reads."""
+    ValueError when any path of further is not in a form that filter_form reads, whatever the registry gives."""
+    for path in further:
+        filter_form(path)
     given = registry_paths(found, root)
     return [path for path in further if any(overlaps(path, other) for other in given)]
+
+
+def further_input(path: str, root: Path = REPO) -> str:
+    """path, a path of FURTHER_INPUTS, when it is a regular file of root, or a folder of root followed by /**,
+    with no symbolic link on the way, as repository_path requires. Raises ValueError otherwise, so a link, a
+    folder written without /** and a file written with /** each fail."""
+    folder, body = filter_form(path)
+    repository_path(body, root, folder=folder)
+    return path
+
+
+def command_scripts(found: list, root: Path = REPO) -> list:
+    """The script of each entry whose command does not start with python3, which the observer does not follow
+    itself, in registry order."""
+    scripts = []
+    for entry in found:
+        command = entry.get("regenerate") if isinstance(entry, dict) else None
+        if isinstance(command, str) and shlex.split(command)[:1] != ["python3"]:
+            scripts.extend(command_files(command, root))
+    return list(dict.fromkeys(scripts))
+
+
+def pinned_reads(found: list, root: Path = REPO, pinned: dict = PINNED_READS) -> list:
+    """The paths of pinned for each script that the entries found run without python3. Raises ValueError when
+    pinned does not list such a script."""
+    paths = []
+    for script in command_scripts(found, root):
+        if script not in pinned:
+            raise ValueError(f"{script} runs without python3, so the observer does not see what it reads itself, "
+                             "and PINNED_READS does not list it")
+        paths.extend(pinned[script])
+    return list(dict.fromkeys(paths))
+
+
+def code_lines(text: str) -> list:
+    """The lines of a shell script text that are not comments."""
+    return [line for line in text.split("\n") if not line.lstrip().startswith("#")]
+
+
+def named_paths(text: str, root: Path = REPO) -> set:
+    """The path filters for the files and folders of root that the shell script text names in its lines that
+    are not comments: a file as itself and a folder as the folder followed by /**. A named path that does not
+    exist in root does not count; one that holds a .. part or passes through a symbolic link raises
+    ValueError."""
+    found = set()
+    for line in code_lines(text):
+        for word in NAMED.findall(line):
+            word = word.rstrip("/")
+            if not word or not os.path.lexists(root / word):
+                continue
+            folder = (root / word).is_dir() and not (root / word).is_symlink()
+            path = repository_path(word, root, folder=folder)
+            found.add(path + "/**" if folder else path)
+    return found
+
+
+def shell_problems(script: str, text: str, root: Path = REPO, pinned: tuple = (), unread: tuple = ()) -> list:
+    """What keeps pinned, the reads listed for script, and unread, its named paths that it does not read, from
+    accounting exactly for the text of script: each path that the text names must be script itself, a script
+    that it launches as python3 -I, a path of pinned or a path of unread; each path of pinned and of unread
+    must be named; and pinned and unread must not share a path."""
+    named = named_paths(text, root)
+    launched = {repository_path(word, root) for line in code_lines(text) for word in LAUNCHED.findall(line)}
+    for path in (*pinned, *unread):
+        filter_form(path)
+    problems = [f"{script} names {path}, which is neither the script, a python3 -I launch, a path of "
+                "PINNED_READS nor a path of SHELL_NAMED_UNREAD" for path in sorted(named - launched - {script}
+                                                                                  - set(pinned) - set(unread))]
+    problems += [f"{path} is listed for {script}, which does not name it" for path in sorted(
+        (set(pinned) | set(unread)) - named)]
+    problems += [f"{path} is in both PINNED_READS and SHELL_NAMED_UNREAD for {script}"
+                 for path in sorted(set(pinned) & set(unread))]
+    return problems
 
 
 def parse(text: str) -> dict:
@@ -309,28 +541,70 @@ def workflow_filters(text: str) -> dict:
         negated = [path for path in listed[trigger] if path.startswith("!")]
         if negated:
             raise ValueError(f"{trigger} holds the negated filters {negated!r}, which can cancel a required filter")
+        for path in listed[trigger]:
+            filter_form(path)
     return listed
 
 
-def required_paths(found: list, root: Path = REPO) -> list:
-    """The path filters that each trigger must list: the registry, this file, the workflow, each path of
-    FURTHER_INPUTS, and the paths that the registry entries found give."""
-    return list(dict.fromkeys([REGISTRY, THIS_FILE, WORKFLOW, *FURTHER_INPUTS, *registry_paths(found, root)]))
+def required_paths(found: list, root: Path = REPO, observed: tuple = ()) -> list:
+    """The paths that each trigger must cover: the registry, this file, the workflow, each path of
+    FURTHER_INPUTS, the paths that the registry entries found give, the paths of PINNED_READS for each script
+    that they run without python3, and the observed inputs observed."""
+    return list(dict.fromkeys([REGISTRY, THIS_FILE, WORKFLOW, *FURTHER_INPUTS, *registry_paths(found, root),
+                               *pinned_reads(found, root), *observed]))
 
 
-def missing_paths(text: str, found: list, root: Path = REPO) -> list:
-    """(trigger, path) for each path of required_paths that a trigger of the workflow text does not list.
-    Raises ValueError when an entry gives a path that does not resolve, or workflow_filters refuses the text."""
-    required = required_paths(found, root)
+def missing_paths(text: str, found: list, root: Path = REPO, observed: tuple = ()) -> list:
+    """(trigger, path) for each path of required_paths that no filter of a trigger of the workflow text covers.
+    Raises ValueError when an entry gives a path that does not resolve, workflow_filters refuses the text, or a
+    filter is not in a form that filter_form reads."""
+    required = required_paths(found, root, observed)
     listed = workflow_filters(text)
-    return [(trigger, path) for trigger in TRIGGERS for path in required if path not in listed[trigger]]
+    return [(trigger, path) for trigger in TRIGGERS for path in required
+            if not any(covers(wider, path) for wider in listed[trigger])]
+
+
+def unexplained_filters(text: str, found: list, root: Path = REPO, observed: tuple = ()) -> list:
+    """(trigger, filter, reason) for each filter of a trigger of the workflow text that is repeated, that
+    another filter of the trigger covers, or that covers no path of required_paths."""
+    required = required_paths(found, root, observed)
+    listed = workflow_filters(text)
+    problems = []
+    for trigger in TRIGGERS:
+        filters = listed[trigger]
+        for index, path in enumerate(filters):
+            wider = [other for other in filters if other != path and covers(other, path)]
+            if path in filters[:index]:
+                problems.append((trigger, path, "repeated"))
+            elif wider:
+                problems.append((trigger, path, f"covered by {wider[0]}"))
+            elif not any(covers(path, need) for need in required):
+                problems.append((trigger, path, "covers no required path"))
+    return problems
+
+
+def unpinned_uses(node) -> list:
+    """Each uses value at any depth of the parsed workflow node that is not a string pinned to a full
+    40-character commit SHA, as PINNED_USES reads it."""
+    found = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "uses" and not (isinstance(value, str) and PINNED_USES.fullmatch(value)):
+                found.append(value)
+            found.extend(unpinned_uses(value))
+    elif isinstance(node, list):
+        for item in node:
+            found.extend(unpinned_uses(item))
+    return found
 
 
 def gate_problems(doc: dict) -> list:
     """What keeps the parsed workflow from being exactly the gate: a name, permissions of exactly contents:
-    read, and exactly 1 job, check, holding only runs-on: ubuntu-latest and steps, which are exactly the 3
-    mappings of STEPS in order, each besides its name, the checkout's uses starting with CHECKOUT."""
-    problems = []
+    read, every uses value pinned to a full 40-character commit SHA, and exactly 1 job, check, holding only
+    runs-on: ubuntu-latest and steps, which are exactly the 3 mappings of STEPS in order, each besides its name,
+    the checkout's uses matching CHECKOUT."""
+    problems = [f"the uses value {value!r} is not pinned to a full 40-character commit SHA"
+                for value in unpinned_uses(doc)]
     if not isinstance(doc.get("name"), str):
         problems.append(f"the name is {doc.get('name')!r}, not a string")
     if doc.get("permissions") != {"contents": "read"}:
@@ -351,7 +625,8 @@ def gate_problems(doc: dict) -> list:
         if not isinstance(step.get("name"), str):
             problems.append(f"step {index} has the name {step.get('name')!r}, not a string")
         if "uses" in wanted:
-            held = set(rest) == {"uses"} and isinstance(rest["uses"], str) and rest["uses"].startswith(CHECKOUT)
+            held = (set(rest) == {"uses"} and isinstance(rest["uses"], str)
+                    and CHECKOUT.fullmatch(rest["uses"]) is not None)
         else:
             held = rest == wanted
         if not held:
@@ -375,6 +650,26 @@ def ignored_form(pattern: str) -> tuple:
     return anchored, path, folders
 
 
+def gitignore_patterns(text: str) -> list:
+    """The patterns of a .gitignore text, in order, read as git reads them: each line ends at a line feed, a
+    line whose first character is # is a comment, and an empty line matches nothing. Raises ValueError for a
+    text whose reading by git this does not follow exactly: a last line with no line feed, a character outside
+    printable ASCII, a line that starts or ends with a space, or a pattern that ignored_form refuses."""
+    if text and not text.endswith("\n"):
+        raise ValueError("the last line of .gitignore has no line feed")
+    patterns = []
+    for number, line in enumerate(text.split("\n")[:-1], 1):
+        bad = re.search(r"[^\x20-\x7e]", line)
+        if bad:
+            raise ValueError(f".gitignore line {number} holds {bad.group()!r}, outside printable ASCII")
+        if line != line.strip(" "):
+            raise ValueError(f".gitignore line {number}, {line!r}, starts or ends with a space")
+        if line and not line.startswith("#"):
+            ignored_form(line)
+            patterns.append(line)
+    return patterns
+
+
 def ignore(directory: str, names: list, patterns: tuple = IGNORED, base: Path = REPO) -> set:
     """The names in directory that the copy of base leaves out: .git at any depth, and each name that a
     pattern of patterns matches, as ignored_form reads it."""
@@ -393,21 +688,123 @@ def ignore(directory: str, names: list, patterns: tuple = IGNORED, base: Path = 
     return skip
 
 
+def tree(root: Path) -> tuple:
+    """(regular files, folders, symbolic links) of root, as paths relative to root; the folders hold ''."""
+    files, folders, links = set(), {""}, set()
+    for directory, subfolders, names in os.walk(root):
+        relative = Path(directory).relative_to(root).as_posix()
+        prefix = "" if relative == "." else relative + "/"
+        for name in subfolders + names:
+            full = os.path.join(directory, name)
+            if os.path.islink(full):
+                links.add(prefix + name)
+            elif os.path.isdir(full):
+                folders.add(prefix + name)
+            elif os.path.isfile(full):
+                files.add(prefix + name)
+    return files, folders, links
+
+
+def observed_run(command: str, base: Path = REPO) -> dict:
+    """Runs command in a fresh copy of base, as the module docstring says, with every python3 launch observed.
+    Returns the command, the argv run, the exit status, standard output and standard error, the observed inputs
+    as path filters in the order first seen, and the problems that keep the run from being observed fully."""
+    base = base.resolve()
+    argv = shlex.split(command)
+    with tempfile.TemporaryDirectory() as name:
+        place = Path(name).resolve()
+        root = place / "repo"
+        shutil.copytree(base, root, symlinks=True, ignore=lambda directory, names: ignore(directory, names,
+                                                                                        IGNORED, base))
+        files, folders, links = tree(root)
+        watch = place / "observe"
+        watch.mkdir()
+        log, script, shim = watch / "log", watch / "observe.py", watch / "python3"
+        script.write_text(f"LOG, SHIM, REAL = {str(log)!r}, {str(shim)!r}, {sys.executable!r}\n{OBSERVER}",
+                          encoding="utf-8")
+        shim.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} -I {shlex.quote(str(script))} "$@"\n',
+                        encoding="utf-8")
+        shim.chmod(0o755)
+        if argv[:1] == ["python3"]:
+            argv = [str(shim), *argv[1:]] if argv[1:2] == ["-I"] else [str(shim), "-I", *argv[1:]]
+        env = dict(os.environ, PATH=f"{watch}{os.pathsep}{os.environ.get('PATH', os.defpath)}")
+        run = subprocess.run(argv, cwd=root, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                             timeout=600)
+        events = [json.loads(line) for line in log.read_text(encoding="ascii").splitlines()] if log.exists() else []
+    reads, problems = [], []
+    for kind, value in events:
+        if kind == "unfollowed":
+            problems.append(f"{command!r} made {value}, which the observer does not follow")
+            continue
+        if kind == "start":
+            if value != str(shim):
+                problems.append(f"{command!r} started {value!r} from Python, which the observer does not follow")
+            continue
+        try:
+            word = Path(value).relative_to(root).as_posix()
+        except ValueError:
+            continue
+        parts = [] if word == "." else word.split("/")
+        through = [prefix for prefix in ("/".join(parts[:end]) for end in range(1, len(parts) + 1)) if prefix in links]
+        if through:
+            problems.append(f"{command!r} reads {word} through the symbolic link {through[0]}")
+        elif kind == "list" and word == ".":
+            problems.append(f"{command!r} lists the repository root, which no path filter covers")
+        elif kind == "read" and word in files:
+            reads.append(word)
+        elif kind == "list" and word in folders:
+            reads.append(word + "/**")
+    return {"command": command, "argv": argv, "returncode": run.returncode, "stdout": run.stdout,
+            "stderr": run.stderr, "reads": list(dict.fromkeys(reads)), "problems": problems}
+
+
+@functools.cache
+def observations() -> tuple:
+    """The observed run of each regenerate command, in registry order, run once for every test here."""
+    return tuple(observed_run(command) for command in filled_commands())
+
+
+def observed_paths() -> tuple:
+    """The observed inputs of every regenerate command."""
+    return tuple(dict.fromkeys(path for run in observations() for path in run["reads"]))
+
+
 def edited(text: str, old: str, new: str) -> str:
     if old not in text:
         raise AssertionError(f"{old!r} is not in the workflow")
     return text.replace(old, new, 1)
 
 
+def without(text: str, path: str) -> str:
+    """The workflow text with the filter for path removed from both triggers; fails unless it is in both."""
+    line = f'      - "{path}"\n'
+    if text.count(line) != 2:
+        raise AssertionError(f"{path!r} is not a filter of both triggers")
+    return text.replace(line, "")
+
+
+def failure(run: dict) -> str:
+    return (f"{run['argv']!r} exited {run['returncode']}\n--- stdout ---\n{run['stdout']}\n--- stderr ---\n"
+            f"{run['stderr']}")
+
+
 class RegenerateTest(unittest.TestCase):
 
-    def setUp(self):
-        # The commands that assert_runs has been called with in this test, in the order of the calls.
-        self.runs = []
-
     def test_ignored_matches_gitignore(self):
-        lines = [line.strip() for line in (REPO / ".gitignore").read_text(encoding="utf-8").split("\n")]
-        self.assertEqual(sorted(line for line in lines if line and not line.startswith("#")), sorted(IGNORED))
+        text = (REPO / ".gitignore").read_text(encoding="utf-8")
+        self.assertEqual(sorted(gitignore_patterns(text)), sorted(IGNORED))
+
+    def test_control_gitignore_is_read_exactly(self):
+        # Negative control: a line whose reading by git this test does not follow fails, a line whose first
+        # character is # is a comment, and an added pattern no longer equals IGNORED.
+        text = (REPO / ".gitignore").read_text(encoding="utf-8")
+        for mutated in (" " + text.replace("\n", "\n ", text.count("\n") - 1), text + "  #site/\n",
+                        text + "site/ \n", text + "site/\r\n", text + "\tsite/\n", text.rstrip("\n"),
+                        text + "*.log\n", text + "\\#site/\n"):
+            with self.subTest(mutated=mutated), self.assertRaises(ValueError):
+                gitignore_patterns(mutated)
+        self.assertEqual(gitignore_patterns(text + "#site/\n\n"), gitignore_patterns(text))
+        self.assertNotEqual(sorted(gitignore_patterns(text + "site/\n")), sorted(IGNORED))
 
     def test_each_ignored_line_is_a_form_that_ignore_reads(self):
         for pattern in IGNORED:
@@ -435,29 +832,18 @@ class RegenerateTest(unittest.TestCase):
                     self.assertEqual(ignore(str(directory), os.listdir(directory), patterns, base), skipped)
 
     def test_every_regenerate_command_runs(self):
-        found = entries()
-        self.assertTrue(found)
-        release = json.loads((REPO / "site-src/release.json").read_text(encoding="utf-8"))
-        skill = (REPO / "cleanlanguage/skills/cleanlanguage/SKILL.md").read_text(encoding="utf-8")
-        released = re.search(r"^Released: (\d{4}-\d{2}-\d{2})", skill, re.MULTILINE | re.ASCII)
-        self.assertIsNotNone(released)
-        values = {"<version>": release["version"], "<sha256>": release["checksum"], "<date>": released.group(1)}
-        for index, entry in enumerate(found):
-            command = entry["regenerate"]
-            for placeholder, value in values.items():
-                command = command.replace(placeholder, value)
-            with self.subTest(index=index, target=entry["target"], command=command):
-                self.assert_runs(command)
-        # assert_runs was called with the command of each entry of a fresh read of the registry, its placeholders
-        # filled, in registry order: a skipped call, a shortened loop or another command fails here.
-        expected = []
-        for entry in entries():
-            command = entry["regenerate"]
-            for placeholder, value in values.items():
-                command = command.replace(placeholder, value)
-            expected.append(command)
+        runs = observations()
+        self.assertTrue(runs)
+        for index, run in enumerate(runs):
+            with self.subTest(index=index, command=run["command"]):
+                self.assertEqual(run["returncode"], 0, failure(run))
+                self.assertEqual(run["problems"], [])
+                self.assertTrue(run["reads"])
+        # The runs are those of the command of each entry of a fresh read of the registry, its placeholders
+        # filled, in registry order: a skipped entry or another command fails here.
+        expected = filled_commands()
         self.assertTrue(expected)
-        self.assertEqual(self.runs, expected)
+        self.assertEqual([run["command"] for run in runs], expected)
 
     def test_control_refused_command_fails(self):
         # Negative control: a command that names a mode its tool refuses fails the same runner, and the failure
@@ -467,34 +853,183 @@ class RegenerateTest(unittest.TestCase):
         self.assertIn(" exited 1\n", str(caught.exception))
         self.assertIn("unknown arguments --embed", str(caught.exception))
 
-    def assert_runs(self, command: str):
-        """Runs command in a fresh copy of the repository, a first word python3 as this interpreter with -I, and
-        fails unless it exits 0."""
-        self.runs.append(command)
-        argv = shlex.split(command)
-        if argv[:1] == ["python3"]:
-            argv = [sys.executable, "-I", *argv[1:]]
+    def test_control_the_observer_follows_every_python3_launch(self):
+        # Negative control: the observer records a file that a tool reads, a folder it lists, a module it loads
+        # by its path, and the reads of a child that it starts as sys.executable, of a child with -I -S -c, and of
+        # a python3 that a shell script launches; it leaves out a file that the run wrote first; and a launch
+        # without -I, a python3 -m launch, a process that Python starts other than python3, os.system and a read
+        # through a symbolic link each fail the run.
         with tempfile.TemporaryDirectory() as name:
-            root = Path(name) / "repo"
-            shutil.copytree(REPO, root, symlinks=True, ignore=ignore)
-            run = subprocess.run(argv, cwd=root, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                                 timeout=600)
-        self.assertEqual(run.returncode, 0, f"{argv!r} exited {run.returncode}\n--- stdout ---\n"
-                                            f"{run.stdout}\n--- stderr ---\n{run.stderr}")
+            base = Path(name).resolve()
+            files = {
+                "data/a.txt": "", "data/b.txt": "", "data/c.txt": "", "data/d.txt": "", "data/e.txt": "",
+                "tools/helper.py": "VALUE = 1\n",
+                "tools/reader.py": (
+                    "import importlib.util, os, subprocess, sys\n"
+                    "open('data/a.txt').read()\n"
+                    "os.listdir('data')\n"
+                    "spec = importlib.util.spec_from_file_location('helper', 'tools/helper.py')\n"
+                    "spec.loader.exec_module(importlib.util.module_from_spec(spec))\n"
+                    "open('made.txt', 'w').write('x')\n"
+                    "open('made.txt').read()\n"
+                    "subprocess.run([sys.executable, '-I', 'tools/child.py'], check=True)\n"
+                    "subprocess.run([sys.executable, '-I', '-S', '-c', 'open(\"data/d.txt\").read()'], check=True)\n"),
+                "tools/child.py": "open('data/b.txt').read()\n",
+                "tools/run.sh": "#!/bin/sh\nset -e\npython3 -I tools/shell-child.py\n",
+                "tools/shell-child.py": "open('data/c.txt').read()\n",
+                "tools/unisolated.sh": "#!/bin/sh\npython3 tools/shell-child.py\n",
+                "tools/module.sh": "#!/bin/sh\npython3 -I -m json.tool data/a.txt\n",
+                "tools/starts.py": "import subprocess\nsubprocess.run(['true'])\n",
+                "tools/system.py": "import os\nos.system('true')\n",
+                "tools/execs.py": "import os, shutil\nos.execv(shutil.which('true'), ['true'])\n",
+                "tools/linked.py": "open('link/e.txt').read()\n",
+            }
+            for path, text in files.items():
+                (base / path).parent.mkdir(parents=True, exist_ok=True)
+                (base / path).write_text(text, encoding="utf-8")
+            for script in ("tools/run.sh", "tools/unisolated.sh", "tools/module.sh"):
+                (base / script).chmod(0o755)
+            (base / "link").symlink_to("data", target_is_directory=True)
+            run = observed_run("python3 tools/reader.py", base)
+            self.assertEqual(run["returncode"], 0, failure(run))
+            self.assertEqual(run["problems"], [])
+            self.assertEqual(set(run["reads"]), {"tools/reader.py", "data/a.txt", "data/**", "tools/helper.py",
+                                                 "tools/child.py", "data/b.txt", "data/d.txt"})
+            run = observed_run("tools/run.sh", base)
+            self.assertEqual((run["returncode"], run["problems"]), (0, []), failure(run))
+            self.assertEqual(set(run["reads"]), {"tools/shell-child.py", "data/c.txt"})
+            for command, text in (("tools/unisolated.sh", "a python3 launch with the arguments ['tools/"),
+                                  ("tools/module.sh", "a python3 launch with the arguments ['-I', '-m'"),
+                                  ("python3 tools/starts.py", "started 'true' from Python"),
+                                  ("python3 tools/system.py", "the audit event os.system"),
+                                  ("python3 tools/execs.py", "true' from Python"),
+                                  ("python3 tools/linked.py", "reads link/e.txt through the symbolic link link")):
+                with self.subTest(command=command):
+                    run = observed_run(command, base)
+                    self.assertTrue(any(text in problem for problem in run["problems"]), run["problems"])
+
+    def assert_runs(self, command: str) -> dict:
+        """Runs command as observed_run does, and fails unless it exits 0 and is observed fully."""
+        run = observed_run(command)
+        self.assertEqual(run["returncode"], 0, failure(run))
+        self.assertEqual(run["problems"], [])
+        return run
 
 
 class WorkflowPathsTest(unittest.TestCase):
 
-    def test_each_further_input_exists(self):
+    def test_each_further_input_is_a_plain_repository_path(self):
         for path in FURTHER_INPUTS:
             with self.subTest(path=path):
-                self.assertTrue((REPO / path.removesuffix("/**")).exists(), path)
+                self.assertEqual(further_input(path), path)
+
+    def test_control_a_further_input_of_another_kind_or_behind_a_link_fails(self):
+        # Negative control: a further input that is or passes through a symbolic link, a folder written without
+        # /**, a file written with /**, a missing path and a pattern each fail, though Path.exists() accepts the
+        # first 5 of them.
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name) / "repo"
+            (root / "tools/sub").mkdir(parents=True)
+            (root / "tools/real.py").write_text("", encoding="utf-8")
+            (Path(name) / "outside.py").write_text("", encoding="utf-8")
+            (root / "tools/out.py").symlink_to(Path(name) / "outside.py")
+            (root / "linked").symlink_to("tools", target_is_directory=True)
+            self.assertEqual(further_input("tools/real.py", root), "tools/real.py")
+            self.assertEqual(further_input("tools/sub/**", root), "tools/sub/**")
+            for path in ("tools/out.py", "linked/real.py", "linked/**", "tools/sub", "tools/real.py/**",
+                         "tools/absent.py", "tools/*.py"):
+                with self.subTest(path=path), self.assertRaises(ValueError):
+                    further_input(path, root)
 
     def test_each_trigger_covers_the_registry_its_tools_and_their_inputs(self):
         text = (REPO / WORKFLOW).read_text(encoding="utf-8")
         found = entries()
         self.assertTrue(found)
-        self.assertEqual(missing_paths(text, found), [])
+        observed = observed_paths()
+        self.assertTrue(observed)
+        self.assertEqual(missing_paths(text, found, REPO, observed), [])
+
+    def test_each_filter_covers_a_required_path_and_no_other_filter(self):
+        text = (REPO / WORKFLOW).read_text(encoding="utf-8")
+        self.assertEqual(unexplained_filters(text, entries(), REPO, observed_paths()), [])
+
+    def test_control_an_input_that_a_command_reads_is_required(self):
+        # Negative control: tools/sitemap-config.json, dropped from the sources of its entry and from both
+        # triggers, still fails the pin, because the observed runs read it; with no observation it would pass.
+        found = entries()
+        dropped = [dict(entry, sources=[source for source in entry["sources"] if source != "tools/sitemap-config.json"])
+                   for entry in found]
+        self.assertNotEqual(dropped, found)
+        self.assertIn("tools/sitemap-config.json", observed_paths())
+        text = without((REPO / WORKFLOW).read_text(encoding="utf-8"), "tools/sitemap-config.json")
+        self.assertEqual(missing_paths(text, dropped, REPO, ()), [])
+        self.assertEqual(missing_paths(text, dropped, REPO, observed_paths()),
+                         [(trigger, "tools/sitemap-config.json") for trigger in TRIGGERS])
+
+    def test_control_each_observed_input_is_required(self):
+        # Negative control: without its filter, each path that only observation requires fails the pin in both
+        # triggers.
+        text = (REPO / WORKFLOW).read_text(encoding="utf-8")
+        for path in ("tools/web_metadata.py", "tools/build-site.py", "tools/check-install-page.py",
+                     "tools/check-headers.py", "tools/vendor/**", "tools/skill-version.py", "tools/skill-release-date.py",
+                     "tools/skill-release-date-client.py", ".baseline/pin.toml"):
+            with self.subTest(path=path):
+                self.assertFalse(any(overlaps(path, other) for other in [*FURTHER_INPUTS, *registry_paths(entries()),
+                                                                          *pinned_reads(entries())]))
+                self.assertEqual(missing_paths(without(text, path), entries(), REPO, ()), [])
+                self.assertNotEqual(missing_paths(without(text, path), entries(), REPO, observed_paths()), [])
+
+    def test_control_an_unexplained_or_covered_filter_fails(self):
+        # Negative control: a filter that no input explains, such as the release notes and their checker that
+        # only the check mode of the sync script reads, a filter that a broader filter covers, such as SKILL.md
+        # under the skill folder followed by /**, and a repeated filter each fail.
+        text = (REPO / WORKFLOW).read_text(encoding="utf-8")
+        last = '      - ".gitignore"\n'
+        skill = '      - "cleanlanguage/skills/cleanlanguage/SKILL.md"\n'
+        for old, new, expected in (
+                (last, last + '      - "release-notes/**"\n', [("release-notes/**", "covers no required path")]),
+                (last, last + '      - "tools/release-notes-text.py"\n',
+                 [("tools/release-notes-text.py", "covers no required path")]),
+                (skill, '      - "cleanlanguage/skills/cleanlanguage/**"\n' + skill,
+                 [("cleanlanguage/skills/cleanlanguage/SKILL.md", "covered by cleanlanguage/skills/cleanlanguage/**"),
+                  ("cleanlanguage/skills/cleanlanguage/references/**",
+                   "covered by cleanlanguage/skills/cleanlanguage/**")]),
+                (last, last + last, [(".gitignore", "repeated")])):
+            with self.subTest(new=new):
+                mutated = text.replace(old, new)
+                self.assertEqual(unexplained_filters(mutated, entries(), REPO, observed_paths()),
+                                 [(trigger, *problem) for trigger in TRIGGERS for problem in expected])
+
+    def test_pinned_reads_list_exactly_the_scripts_run_without_python3(self):
+        self.assertEqual(set(PINNED_READS), set(command_scripts(entries())))
+        self.assertEqual(set(SHELL_NAMED_UNREAD), set(PINNED_READS))
+
+    def test_each_pinned_script_is_accounted_for_both_ways(self):
+        for script, pinned in PINNED_READS.items():
+            with self.subTest(script=script):
+                text = (REPO / script).read_text(encoding="utf-8")
+                self.assertEqual(shell_problems(script, text, REPO, pinned, SHELL_NAMED_UNREAD[script]), [])
+
+    def test_control_pinned_reads_are_compared_both_ways(self):
+        # Negative control: a path that the script names and that neither list accounts for, a listed path that
+        # the script does not name, a path in both lists, a script that the registry runs without python3 and that
+        # PINNED_READS does not list, and a python3 launch at an absolute path, which the observer would not
+        # follow, each fail.
+        script = "tools/check-portable-text-sync.sh"
+        text = (REPO / script).read_text(encoding="utf-8")
+        pinned, unread = PINNED_READS[script], SHELL_NAMED_UNREAD[script]
+        for mutated, lists, needle in (
+                (text + "cat tools/sitemap-config.json\n", (pinned, unread), "names tools/sitemap-config.json"),
+                (text, (pinned[1:], unread), f"names {pinned[0]}"),
+                (text, (pinned + ("tools/sitemap-config.json",), unread), "tools/sitemap-config.json is listed"),
+                (text, (pinned, unread + (pinned[0],)), "in both PINNED_READS and SHELL_NAMED_UNREAD"),
+                (text.replace("python3 -I tools/skill-version.py", "/usr/bin/python3 -I tools/skill-version.py"),
+                 (pinned, unread), "names tools/skill-version.py")):
+            with self.subTest(needle=needle):
+                problems = shell_problems(script, mutated, REPO, *lists)
+                self.assertTrue(any(needle in problem for problem in problems), problems)
+        with self.assertRaises(ValueError):
+            pinned_reads(entries(), REPO, {})
 
     def test_no_further_input_repeats_a_registry_path(self):
         self.assertEqual(repeated_inputs(entries()), [])
@@ -509,7 +1044,8 @@ class WorkflowPathsTest(unittest.TestCase):
     def test_control_a_further_input_that_holds_or_lies_inside_a_registry_path_fails(self):
         # Negative control: a folder followed by /** that holds a registry file or folder, and a path or folder
         # inside a registry folder, kept in FURTHER_INPUTS, each fail; a sibling whose name only starts like a
-        # registry path does not; and a path in a form that filter_form does not read fails closed.
+        # registry path does not; and a path in a form that filter_form does not read fails closed, whatever the
+        # registry gives.
         given = registry_paths(entries())
         self.assertIn("cleanlanguage/skills/cleanlanguage/SKILL.md", given)
         self.assertIn("cleanlanguage/skills/cleanlanguage/references/**", given)
@@ -526,13 +1062,15 @@ class WorkflowPathsTest(unittest.TestCase):
                 self.assertEqual(repeated_inputs(entries(), REPO, FURTHER_INPUTS + (path,)), [])
         for path in ("", "tools/", "/tools/x.py", "tools//x.py", "tools/../x.py", "tools/*.py", "**/SKILL.md",
                      "cleanlanguage/**/SKILL.md", "tools/**/**", "!tools/sitemap_engine.py", "tools\\x.py"):
-            with self.subTest(path=path), self.assertRaises(ValueError):
-                repeated_inputs(entries(), REPO, FURTHER_INPUTS + (path,))
+            for found in (entries(), []):
+                with self.subTest(path=path, found=bool(found)), self.assertRaises(ValueError):
+                    repeated_inputs(found, REPO, FURTHER_INPUTS + (path,))
 
     def test_control_gitignore_is_required(self):
         # Negative control: without its .gitignore filters, the workflow fails the pin in both triggers.
-        text = (REPO / WORKFLOW).read_text(encoding="utf-8").replace('      - ".gitignore"\n', "")
-        self.assertEqual(missing_paths(text, entries()), [("pull_request", ".gitignore"), ("push", ".gitignore")])
+        text = without((REPO / WORKFLOW).read_text(encoding="utf-8"), ".gitignore")
+        self.assertEqual(missing_paths(text, entries(), REPO, observed_paths()),
+                         [("pull_request", ".gitignore"), ("push", ".gitignore")])
 
     def test_control_registry_test_and_workflow_are_required(self):
         # Negative control: without its filters for the registry, this file and the workflow, the workflow fails
@@ -540,32 +1078,30 @@ class WorkflowPathsTest(unittest.TestCase):
         pinned = (".aiqt/gensrc.json", "tools/test-gensrc-regenerate.py", ".github/workflows/gensrc-regenerate.yml")
         text = (REPO / WORKFLOW).read_text(encoding="utf-8")
         for path in pinned:
-            line = f'      - "{path}"\n'
-            self.assertEqual(text.count(line), 2, path)
-            text = text.replace(line, "")
-        self.assertEqual(missing_paths(text, entries()), [(trigger, path) for trigger in TRIGGERS for path in pinned])
+            text = without(text, path)
+        self.assertEqual(missing_paths(text, entries(), REPO, observed_paths()),
+                         [(trigger, path) for trigger in TRIGGERS for path in pinned])
 
     def test_control_each_registry_source_is_required(self):
-        # Negative control: without its filters for a source that only the registry gives, a file and a folder,
-        # the workflow fails the pin for each in both triggers.
+        # Negative control: without its filters for a source that only the registry and the pinned reads give, a
+        # file and a folder, the workflow fails the pin for each in both triggers; no broader filter covers them.
         pinned = ("cleanlanguage/skills/cleanlanguage/SKILL.md", "cleanlanguage/skills/cleanlanguage/references/**")
         self.assertTrue(set(pinned) <= set(registry_paths(entries())))
         self.assertFalse(set(pinned) & set(FURTHER_INPUTS))
         text = (REPO / WORKFLOW).read_text(encoding="utf-8")
         for path in pinned:
-            line = f'      - "{path}"\n'
-            self.assertEqual(text.count(line), 2, path)
-            text = text.replace(line, "")
-        self.assertEqual(missing_paths(text, entries()), [(trigger, path) for trigger in TRIGGERS for path in pinned])
+            text = without(text, path)
+        self.assertEqual(missing_paths(text, entries(), REPO, ()),
+                         [(trigger, path) for trigger in TRIGGERS for path in pinned])
 
     def test_control_each_entry_pins_the_files_its_command_runs(self):
         # Negative control: each entry must name a repository file that it runs, wherever it lies, and an
-        # entry whose command runs none, runs a python3 -m module, or names a target or an option that does
+        # entry whose command runs none, runs a python3 -m module, or names a script or an option that does
         # not resolve, fails closed.
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             for path in ("scripts/regen.py", "tools/mod.py", "tools/pkg/__main__.py", "tools/sub/regen.sh",
-                         "tools/build-portable-text.py"):
+                         "tools/build-portable-text.py", "site/out.txt", "site/other.txt"):
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text("", encoding="utf-8")
             for command, files in (("python3 scripts/regen.py", ["scripts/regen.py"]),
@@ -582,26 +1118,54 @@ class WorkflowPathsTest(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         command_files(command, root)
             text = (REPO / WORKFLOW).read_text(encoding="utf-8")
-            listed = {"regenerate": "python3 tools/build-portable-text.py", "sources": ["tools/build-portable-text.py"]}
-            self.assertEqual(missing_paths(text, [listed, {"regenerate": "python3 scripts/regen.py",
+            listed = {"kind": "file", "target": "site/out.txt", "regenerate": "python3 tools/build-portable-text.py",
+                      "sources": ["tools/build-portable-text.py"]}
+            self.assertEqual(missing_paths(text, [listed, {"kind": "file", "target": "site/other.txt",
+                                                           "regenerate": "python3 scripts/regen.py",
                                                            "sources": ["tools/build-portable-text.py"]}], root),
                              [("pull_request", "scripts/regen.py"), ("push", "scripts/regen.py")])
-            for entry in ({"regenerate": "python3 -c pass", "sources": ["tools/build-portable-text.py"]},
-                          {"regenerate": "python3 -m tools.mod", "sources": ["tools/build-portable-text.py"]},
-                          {"sources": ["tools/build-portable-text.py"]}, "python3 tools/build-portable-text.py"):
+            for entry in (dict(listed, target="site/other.txt", regenerate="python3 -c pass"),
+                          dict(listed, target="site/other.txt", regenerate="python3 -m tools.mod"),
+                          {"kind": "file", "target": "site/other.txt", "sources": ["tools/build-portable-text.py"]},
+                          "python3 tools/build-portable-text.py",
+                          dict(listed, target="site/other.txt", regenerate="bash tools/sub/regen.sh")):
                 with self.subTest(entry=entry), self.assertRaises(ValueError):
                     missing_paths(text, [listed, entry], root)
+
+    def test_control_each_entry_has_a_regular_file_as_its_target(self):
+        # Negative control: an entry whose kind is not file, or whose target is missing, not a string, absent
+        # from the repository, a folder, outside it, behind a symbolic link or the target of an earlier entry,
+        # fails closed.
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name) / "repo"
+            for path in ("tools/build-portable-text.py", "site/out.txt"):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text("", encoding="utf-8")
+            (Path(name) / "outside.txt").write_text("", encoding="utf-8")
+            (root / "site/link.txt").symlink_to(Path(name) / "outside.txt")
+            listed = {"kind": "file", "target": "site/out.txt", "regenerate": "python3 tools/build-portable-text.py",
+                      "sources": ["tools/build-portable-text.py"]}
+            self.assertEqual(registry_paths([listed], root), ["tools/build-portable-text.py"])
+            for changed in ({"kind": "folder"}, {"kind": None}, {"target": None}, {"target": ["site/out.txt"]},
+                            {"target": "site/absent.txt"}, {"target": "site"}, {"target": "site/"},
+                            {"target": "../outside.txt"}, {"target": "site/link.txt"}):
+                with self.subTest(changed=changed), self.assertRaises(ValueError):
+                    registry_paths([dict(listed, **changed)], root)
+            without_target = {key: value for key, value in listed.items() if key != "target"}
+            for found in ([without_target], [listed, listed]):
+                with self.subTest(found=found), self.assertRaises(ValueError):
+                    registry_paths(found, root)
 
     def test_control_each_entry_pins_its_sources(self):
         # Negative control: each source that an entry declares, a file or a folder, must be a filter of both
         # triggers, and sources that are not a nonempty list of plain repository paths fail closed.
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
-            for path in ("docs/new-input.md", "docs/inputs/a.md", "tools/build-portable-text.py"):
+            for path in ("docs/new-input.md", "docs/inputs/a.md", "tools/build-portable-text.py", "site/out.txt"):
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text("", encoding="utf-8")
             text = (REPO / WORKFLOW).read_text(encoding="utf-8")
-            entry = {"regenerate": "python3 tools/build-portable-text.py",
+            entry = {"kind": "file", "target": "site/out.txt", "regenerate": "python3 tools/build-portable-text.py",
                      "sources": ["docs/new-input.md", "docs/inputs/", "tools/build-portable-text.py"]}
             added = ("docs/new-input.md", "docs/inputs/**")
             self.assertEqual(missing_paths(text, [entry], root),
@@ -610,12 +1174,11 @@ class WorkflowPathsTest(unittest.TestCase):
                             ["docs/new-input.md/"], ["../docs/new-input.md"], ["/docs/new-input.md"], ["docs/*.md"],
                             ["docs/inputs/**"], ["!docs/new-input.md"]):
                 with self.subTest(sources=sources), self.assertRaises(ValueError):
-                    missing_paths(text, [{"regenerate": "python3 tools/build-portable-text.py", "sources": sources}],
-                                  root)
+                    missing_paths(text, [dict(entry, sources=sources)], root)
 
     def test_control_a_symbolic_link_does_not_count_as_a_repository_file(self):
         # Negative control: a path that is, or passes through, a symbolic link fails, whether the link leads
-        # inside the repository or outside it, as a command target and as a source.
+        # inside the repository or outside it, as a command script and as a source.
         with tempfile.TemporaryDirectory() as name:
             root = Path(name) / "repo"
             (root / "tools").mkdir(parents=True)
@@ -642,18 +1205,20 @@ class WorkflowPathsTest(unittest.TestCase):
         head, _, tail = text.rpartition(line)
         for commented in ("#" + line, '      # - "tools/web_metadata.py"\n'):
             with self.subTest(commented=commented):
-                self.assertEqual(missing_paths(head + commented + tail, entries()),
+                self.assertEqual(missing_paths(head + commented + tail, entries(), REPO, observed_paths()),
                                  [("push", "tools/web_metadata.py")])
 
     def test_control_a_negated_or_unread_filter_fails(self):
         # Negative control: a negated filter, which can cancel a required one, fails in any form and at any place
-        # in either trigger, and so does a filter written in a form that the whole-line reading does not read.
+        # in either trigger, and so does a filter written in a form that the whole-line reading does not read, or
+        # in a form other than a plain path or a plain folder followed by /**.
         text = (REPO / WORKFLOW).read_text(encoding="utf-8")
         last = '      - ".gitignore"\n'
         self.assertEqual(text.count(last), 2)
         head, _, tail = text.rpartition(last)
         for added in ('      - "!tools/build-portable-text.py"\n', "      - '!tools/build-portable-text.py'\n",
-                      "      - !tools/build-portable-text.py\n", '      - "!**"\n', "      - 'tools/extra.py'\n"):
+                      "      - !tools/build-portable-text.py\n", '      - "!**"\n', "      - 'tools/extra.py'\n",
+                      '      - "tools/*.py"\n', '      - "**"\n'):
             for mutated in (head + last + added + tail, edited(text, last, last + added)):
                 with self.subTest(added=added, mutated=mutated == head + last + added + tail):
                     with self.assertRaises(ValueError):
@@ -726,6 +1291,25 @@ class GateTest(unittest.TestCase):
         swapped = edited(text, self.VERSION + "\n", "")
         swapped = edited(swapped, self.RUN, self.RUN + "\n" + self.VERSION)
         self.assertNotEqual(gate_problems(parse(swapped)), [])
+
+    def test_control_a_uses_value_not_pinned_to_a_full_commit_sha_fails(self):
+        # Negative control: the checkout pinned to a tag, a branch, an empty ref, a short, uppercase or 41-character
+        # SHA, a docker image or another action, and a uses value anywhere else in the workflow that is not pinned
+        # to a full 40-character commit SHA, each fail.
+        text = self.text()
+        pinned = re.search(r"uses: (actions/checkout@[0-9a-f]{40})", text).group(1)
+        sha = pinned.partition("@")[2]
+        for value in ("actions/checkout@v4", "actions/checkout@", "actions/checkout@main", f"actions/checkout@{sha[:7]}",
+                      f"actions/checkout@{sha.upper()}", f"actions/checkout@{sha}0", "docker://alpine:3",
+                      f"actions/setup-python@{sha}", f"./.github/actions/x@{sha}", "actions/checkout"):
+            with self.subTest(value=value):
+                self.assertNotEqual(gate_problems(parse(edited(text, pinned, value))), [])
+        for doc in ({"jobs": {"x": {"uses": "owner/repo/.github/workflows/w.yml@main"}}},
+                    {"jobs": {"x": {"steps": [{"uses": "owner/action@v1"}, {"uses": f"owner/action@{sha}"}]}}},
+                    {"uses": None}):
+            with self.subTest(doc=doc):
+                self.assertEqual(len(unpinned_uses(doc)), 1)
+        self.assertEqual(unpinned_uses({"jobs": {"x": {"uses": f"owner/repo/.github/workflows/w.yml@{sha}"}}}), [])
 
 
 if __name__ == "__main__":

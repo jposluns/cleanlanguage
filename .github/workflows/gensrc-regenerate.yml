@@ -9,19 +9,23 @@ name: Generated-source regenerate commands
 # release.
 #
 # The paths below cover the registry, the sources that each registry entry
-# declares, each file a regenerate command runs, the files those tools import,
-# load or run, the inputs they read, the test, the file that the test loads its
-# workflow loader from, the release check and the file it reads, the .gitignore
-# that the test reads and this workflow, so a change to any of them alone runs
-# the test. The test's WorkflowPathsTest reads, for each registry entry, its
-# declared sources and the files its command runs, and requires the paths list
-# of both triggers to list them and the further inputs that the test names,
-# with no negated filter. Its GateTest requires this workflow to hold exactly
-# these triggers, with no branch, type or other filter besides the paths and
-# the push branch main, and exactly this job and these steps, with no condition
-# and no continue-on-error. See the test for its scope and residuals; as a
-# path-filtered check, this workflow reports nothing on a pull request outside
-# its paths.
+# declares, each file a regenerate command runs, every repository file and
+# folder that the test observes a regenerate run reading or listing, the files
+# that it pins by hand for the shell script that the observer cannot see into,
+# the test, the file that the test loads its workflow loader from, the release
+# check and the file it reads, the .gitignore and site-src/release.json that
+# the test reads, and this workflow, so a change to any of them alone runs the
+# test. The test's WorkflowPathsTest requires the paths of both triggers to
+# cover all of these, with no negated filter, and requires each filter to cover
+# at least 1 of them, with no filter repeated or covered by another. Its
+# GateTest requires this workflow to hold exactly these triggers, with no
+# branch, type or other filter besides the paths and the push branch main,
+# exactly this job and these steps, with no condition and no
+# continue-on-error, and every uses value pinned to a full 40-character commit
+# SHA. See the test for its scope and residuals; as a path-filtered check,
+# this workflow reports nothing on a pull request outside its paths, nor, as
+# GitHub's documentation states, on one whose first 300 changed files hold no
+# covered path.
 
 on:
   pull_request:
@@ -43,15 +47,12 @@ on:
       - "tools/skill-version.py"
       - "tools/skill-release-date.py"
       - "tools/skill-release-date-client.py"
-      - "tools/release-notes-text.py"
       - "tools/portable-text-skill-source.sha256"
       - "tools/check-python-version.py"
       - ".python-version"
       - "tools/test-workflow-launch-isolation.py"
-      - "cleanlanguage/skills/cleanlanguage/**"
       - "cleanlanguage/skills/cleanlanguage/SKILL.md"
       - "cleanlanguage/skills/cleanlanguage/references/**"
-      - "release-notes/**"
       - "site/**"
       - "site-src/**"
       - ".baseline/pin.toml"
@@ -77,15 +78,12 @@ on:
       - "tools/skill-version.py"
       - "tools/skill-release-date.py"
       - "tools/skill-release-date-client.py"
-      - "tools/release-notes-text.py"
       - "tools/portable-text-skill-source.sha256"
       - "tools/check-python-version.py"
       - ".python-version"
       - "tools/test-workflow-launch-isolation.py"
-      - "cleanlanguage/skills/cleanlanguage/**"
       - "cleanlanguage/skills/cleanlanguage/SKILL.md"
       - "cleanlanguage/skills/cleanlanguage/references/**"
-      - "release-notes/**"
       - "site/**"
       - "site-src/**"
       - ".baseline/pin.toml"

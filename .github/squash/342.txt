@@ -5,29 +5,60 @@ without the --embed mode that the tool refuses. A new workflow,
 gensrc-regenerate.yml, checks that python3 is the release that
 .python-version names and then runs tools/test-gensrc-regenerate.py,
 which runs each registry command in a fresh copy of the repository and
-requires it to exit 0. The test also requires, for each registry entry,
-that each source the entry declares, every repository file its command
-runs, the registry, the test, the workflow, .gitignore and the further
-inputs it names be path filters of both triggers, read as exact list
-items that must equal the lists PyYAML reads, with no negated filter;
-each further input is a plain path or a plain folder followed by /**,
-and none is, holds or lies inside a path the registry gives, so the
-skill folder is left to the registry's sources. It fails closed
-on a target or a source it cannot resolve, on a python3 -m command,
-which the -I launch cannot import from the repository, and on a path
-that is or passes through a symbolic link. It requires the workflow to
-hold exactly its 2 triggers, with no branch, type or other filter
-besides the paths and the push branch main, and exactly its 1 job and
-3 steps, with no condition or continue-on-error, the last running the
-test. The copy of the repository reads each .gitignore line as git
-does, and fails on a form it does not read. Each of the following
-checks has a negative control: the exit 0 requirement, which a refused
-mode fails; the filters for the registry, the test, the workflow,
+requires it to exit 0.
+
+The test observes each run. Every python3 launch, the command's own
+and those of the processes it starts, runs through a python3 on the
+front of PATH that keeps -I and runs the script under a stdlib audit
+hook, which also sets sys.executable to that python3, so the children
+that the tools start as sys.executable are observed too. The test keeps
+each repository file and folder that a run reads or lists. A read
+through a symbolic link, a program other than that python3 started from
+Python, os.system and a python3 launch without -I fail the run. The
+shell script that the registry runs has its own reads pinned by hand;
+the test compares that list both ways with the repository paths that
+the script names.
+
+Both triggers must cover the registry, the test, the workflow, the
+further inputs that the test names, each source an entry declares,
+each file its command runs, the pinned reads and every observed input,
+read as exact list items that must equal the lists PyYAML reads, with
+no negated filter and no filter in another form than a plain path or a
+plain folder followed by /**. Each filter must cover at least 1 of
+those paths, and none may be repeated or covered by another, so the
+filters for the release notes and their checker, which only the check
+mode of the sync script reads, and the broad skill-folder filter are
+removed, and the skill folder is left to the registry's sources. Each
+further input is a regular file, or a folder followed by /**, with no
+symbolic link on the way, and none is, holds or lies inside a path the
+registry gives; every further input is checked for its form. The test
+fails closed on an entry whose kind is not file or whose target is not
+a regular file of the repository, on a script or a source it cannot
+resolve, on a python3 -m command, which the -I launch cannot import
+from the repository, and on a path that is or passes through a
+symbolic link. It requires the workflow to hold exactly its 2
+triggers, with no branch, type or other filter besides the paths and
+the push branch main, exactly its 1 job and 3 steps, with no condition
+or continue-on-error, the last running the test, and every uses value
+pinned to a full 40-character commit SHA. The copy of the repository
+reads .gitignore as git does and refuses a line it does not read
+exactly, such as one that starts or ends with a space.
+
+Each check has a negative control, among them: the exit 0 requirement;
+the observer's records and refusals; an input that only observation
+requires, such as tools/sitemap-config.json dropped from its entry and
+the workflow; an unexplained, covered or repeated filter; the pinned
+reads both ways; the filters for the registry, the test, the workflow,
 .gitignore, each declared source and each file a command runs; the
-further inputs being, holding or lying inside no registry path, and
-their form; the reading as exact list
-items; refusing negated filters; the trigger scope and the job and
-steps; the .gitignore forms; refusing symbolic links; and failing
-closed. tools/run_all_checks.sh runs the release check and the new
-test, and its pinned digest in tools/test-run-all-checks.py is renewed.
-tools/test-no-qa-labels.py scans the new files.
+further inputs' form, kind and links; the target; the trigger scope,
+the job, the steps and the pinned uses; and the .gitignore reading.
+
+Residuals: a mode that runs but does not regenerate its target passes;
+a file read only on another code path, only tested for existence, or
+not yet present is not observed; the shell's own reads are pinned by
+hand, and a path it builds at run time is not compared; and, as
+GitHub's documentation states, not checked here, a pull request's
+paths filter is compared with at most its first 300 changed files.
+tools/run_all_checks.sh runs the release check and the new test, and
+its pinned digest in tools/test-run-all-checks.py is renewed.
+tools/test-no-qa-labels.py scans the new workflow.
