@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Runs on this machine the run text of the workflow steps that
-# tools/test-run-all-checks.py reads, the steps of the 20 workflows under
+# tools/test-run-all-checks.py reads, the steps of the 21 workflows under
 # .github/workflows that a pull_request or a push to main triggers, in the order
 # of their files and of their steps, a command that an earlier workflow already
 # runs being run once. Each distinct run text of those steps has a run line of
@@ -40,7 +40,10 @@
 # with bash in this machine's environment, so what a workflow sets around a step
 # through a key that tools/test-run-all-checks.py does not read is not
 # reproduced; that test's docstring says which keys it reads. Some commands
-# write temporary files or temporary git worktrees, as in CI.
+# write temporary files or temporary git worktrees, as in CI. The full run of
+# tools/test-gensrc-regenerate.py needs the Linux inotify interface, so on a
+# system without it that command fails and so does the script; its GateTest
+# run starts no command and so no inotify watch.
 set -uo pipefail
 
 unset CDPATH
@@ -99,8 +102,10 @@ run python3 -I tools/check-licence-names.py
 run bash tools/test-ci-status.sh
 # draft-guard.yml
 run python3 -I tools/build-site.py --main-guard
-# install-page.yml
+# gensrc-regenerate.yml
 run python3 -I tools/check-python-version.py
+run python3 -I tools/test-gensrc-regenerate.py
+# install-page.yml, after tools/check-python-version.py above
 run python3 -I tools/test-install-page.py
 run python3 -I tools/check-install-page.py
 # link-check.yml
@@ -185,6 +190,7 @@ run python3 -I tools/test-shell-launch-isolation.py
 run python3 -I tools/test-tools-sys-path.py
 run python3 -I tools/test-action-pins.py
 run python3 -I tools/test-run-all-checks.py
+run python3 -I tools/test-gensrc-regenerate.py GateTest
 
 if [ "${#failed[@]}" -gt 0 ]; then
   printf '==> %s of the commands failed:\n' "${#failed[@]}"

@@ -1,0 +1,127 @@
+name: Generated-source regenerate commands
+
+# Runs tools/test-gensrc-regenerate.py, which runs each regenerate command of
+# .aiqt/gensrc.json in a fresh copy of the repository and requires it to exit
+# 0, so a registry command that names a mode its tool refuses fails here. The
+# step before it checks that python3 is the release that .python-version names,
+# as the sibling workflows do, since tools/build-site.py, which
+# tools/set-release-links.py loads, states its parser behaviour for that
+# release.
+#
+# The paths below cover the registry, the sources that each registry entry
+# declares, each file a regenerate command runs, every repository file and
+# folder that the test observes a regenerate run reading or listing, the files
+# that it pins by hand for the shell script that the observer cannot see into,
+# the test, the file that the test loads its workflow loader from, the
+# release-date extractor that the test loads for <date>, the release check and
+# the file it reads, the .gitignore, site-src/release.json and the skill's
+# SKILL.md that the test reads, workflow-isolation.yml, which the test reads,
+# and this workflow, so a change to any of them alone runs the test. The
+# test's WorkflowPathsTest requires the paths of both triggers to cover all of
+# these, with no negated filter, and requires each filter to cover at least 1
+# of them, with no filter repeated or covered by another. Its GateTest requires
+# this workflow to hold exactly these triggers, with no branch, type or other
+# filter besides the paths and the push branch main, exactly this job and these
+# steps, with no condition and no continue-on-error, a checkout that keeps no
+# credentials, every uses value pinned to a full 40-character commit SHA, and
+# no key or boolean that YAML 1.1 and YAML 1.2 read differently in the forms
+# the test checks, and requires the paths of both triggers to cover the paths
+# that it can name without running a command: the registry, the test, this
+# workflow, the skill's SKILL.md, the further inputs, the registry's sources
+# and the files its commands run, and the pinned reads. GateTest also requires
+# workflow-isolation.yml, which has no paths filter, to run GateTest in a step
+# and a job that hold none of the keys, such as needs:, strategy, if: or
+# continue-on-error, that can skip them, and tools/run_all_checks.sh runs it
+# too, so a pull request that edits this workflow alone, and whose own change
+# these paths may then leave out, is still checked there, unless an earlier
+# step of that job changes what GateTest reads or how it runs, which the test
+# does not check. See the test for its scope and residuals, among them what
+# GitHub does, which the test does not check; as a path-filtered check, this
+# workflow reports nothing on a pull request outside its paths, nor, as
+# GitHub's documentation states, on one whose first 300 changed files hold no
+# covered path.
+
+on:
+  pull_request:
+    paths:
+      - ".aiqt/gensrc.json"
+      - "tools/test-gensrc-regenerate.py"
+      - ".github/workflows/gensrc-regenerate.yml"
+      - ".github/workflows/workflow-isolation.yml"
+      - "tools/set-release-links.py"
+      - "tools/build-portable-text.py"
+      - "tools/generate-sitemap.py"
+      - "tools/check-portable-text-sync.sh"
+      - "tools/web_metadata.py"
+      - "tools/sitemap_engine.py"
+      - "tools/sitemap-config.json"
+      - "tools/build-site.py"
+      - "tools/check-install-page.py"
+      - "tools/check-headers.py"
+      - "tools/vendor/**"
+      - "tools/skill-version.py"
+      - "tools/skill-release-date.py"
+      - "tools/skill-release-date-client.py"
+      - "tools/portable-text-skill-source.sha256"
+      - "tools/check-python-version.py"
+      - ".python-version"
+      - "tools/test-workflow-launch-isolation.py"
+      - "cleanlanguage/skills/cleanlanguage/SKILL.md"
+      - "cleanlanguage/skills/cleanlanguage/references/**"
+      - "site/**"
+      - "site-src/**"
+      - ".baseline/pin.toml"
+      - ".gitignore"
+  push:
+    branches:
+      - main
+    paths:
+      - ".aiqt/gensrc.json"
+      - "tools/test-gensrc-regenerate.py"
+      - ".github/workflows/gensrc-regenerate.yml"
+      - ".github/workflows/workflow-isolation.yml"
+      - "tools/set-release-links.py"
+      - "tools/build-portable-text.py"
+      - "tools/generate-sitemap.py"
+      - "tools/check-portable-text-sync.sh"
+      - "tools/web_metadata.py"
+      - "tools/sitemap_engine.py"
+      - "tools/sitemap-config.json"
+      - "tools/build-site.py"
+      - "tools/check-install-page.py"
+      - "tools/check-headers.py"
+      - "tools/vendor/**"
+      - "tools/skill-version.py"
+      - "tools/skill-release-date.py"
+      - "tools/skill-release-date-client.py"
+      - "tools/portable-text-skill-source.sha256"
+      - "tools/check-python-version.py"
+      - ".python-version"
+      - "tools/test-workflow-launch-isolation.py"
+      - "cleanlanguage/skills/cleanlanguage/SKILL.md"
+      - "cleanlanguage/skills/cleanlanguage/references/**"
+      - "site/**"
+      - "site-src/**"
+      - ".baseline/pin.toml"
+      - ".gitignore"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The test needs no credentials after checkout, so none are kept.
+          persist-credentials: false
+
+      - name: Check that python3 is the release that .python-version names
+        shell: bash
+        run: python3 -I tools/check-python-version.py
+
+      - name: Run each regenerate command of the generated-source registry
+        shell: bash
+        run: python3 -I tools/test-gensrc-regenerate.py

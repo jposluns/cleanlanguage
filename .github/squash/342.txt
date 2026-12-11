@@ -1,0 +1,444 @@
+Regenerate each generated source in CI and pin its inputs (#342)
+
+The registry .aiqt/gensrc.json now calls tools/build-portable-text.py
+without the --embed mode that the tool refuses. A new workflow,
+gensrc-regenerate.yml, checks that python3 is the release that
+.python-version names and then runs tools/test-gensrc-regenerate.py,
+which runs each registry command in a fresh copy of the repository and
+requires it to exit 0. <date> is the date that extract of
+tools/skill-release-date.py, which the test loads by its path, reads
+from the skill: the Released line directly after its first Version:
+line, under every rule of that extractor. Only a command that takes
+<date> requires it. workflow-isolation.yml, which has no paths filter,
+also runs the test's GateTest, which runs no command.
+
+The checks are meant to catch an accidental omission: a regenerate tool
+that starts reading a file the workflow does not cover, or a declared
+source dropped from the registry. They are not a defence against a tool
+written to evade them.
+
+The test observes each run in 2 ways. A python3 launch whose lookup
+finds the shim, the python3 on the front of PATH, keeps -I and runs the
+script under a stdlib audit hook, which also sets sys.executable to the
+shim, so the children that the tools start as sys.executable, or as the
+bare python3 that the PATH lookup of subprocess or of os.posix_spawnp
+finds as the shim, are observed too; each observed process writes its
+own log, so a file size limit that a tool sets for a child bounds only
+that child's log. The test keeps each repository file and folder that
+the hook sees a run read or list by its path in the copy. Within the
+limits that the residuals below state (the kernel sees no read of a file
+opened for writing too and read only through a memory map, and no read
+made after the command exits), the kernel, through Linux inotify,
+watches each file and folder of the copy while the command runs and
+reports the reads and listings of them by any process; a watch follows
+its inode, so a read through a hard link made in the run, or after a
+rename, counts as a read of the file. Each file read must be an observed
+input itself, the command's file or covered by a pinned read, and each
+folder listed must be an observed listing or covered by a pinned read,
+so an observed listing of a folder accounts for no read of a file in
+it, and a listing of the repository root that the kernel sees, by any
+process, fails the run. So, within the limits that the residuals below
+state, a python3 that resolves elsewhere (a PATH reset, command -p,
+hash -p or an absolute path) fails the run when a path of the copy that
+it reads, its script included, is one that nothing else accounts for.
+The residuals below are the forms of escape known when this was
+written; a tool written to evade these checks can escape them in forms
+that the residuals do not name. When the hook sees it in a process that
+it observes, short of the forms that the residuals below name (a read
+relative to a folder descriptor that the launch did not open itself, or
+to one opened through it, among them) and of forms that they do not
+name, each of these fails the run: a read through a symbolic
+link of the copy, one whose path leaves the copy through 1 or more ..
+parts after a link included; a change of the working folder, by os.chdir
+or as the working folder of a child that subprocess starts, through such
+a link, or through a link outside the copy that resolves into it; a read
+of the checkout that the copy was made from, outside the folder that
+holds the copy and the interpreter's installation; an opened folder of
+the copy, one opened with O_PATH or made in the run included, or a
+folder that holds the copy, by its path or by its resolution; a program
+other than the shim started from Python (fork_exec and os.posix_spawnp
+included); os.system; a ctypes call; an import of _interpreters,
+_testcapi or _testinternalcapi, each of which can start a new
+interpreter that runs without the hook; and a fresh import of
+_posixsubprocess. A lost kernel event and a launch of the shim without
+-I or with an option other than -I and -S fail the run too. Where
+inotify is missing, where inotify_init1 fails or where a file or folder
+of the copy cannot be watched, every run raises, and a run raises when
+the thread that reads the kernel events stops on an error. The command
+runs with the test's environment, except that the shim leads PATH, no
+GIT_ variable is kept, and GIT_CEILING_DIRECTORIES names the folder that
+holds the copy. A registry command may give its interpreter only -I and
+-S, the options the observer follows, and a python3 command runs with -I
+whether or not the registry writes it. A run must observe an input only
+when its command starts with python3, so a script run without python3
+that launches no python3 and reads only its pinned reads passes. The
+shell script that the registry runs has its own reads pinned by hand;
+the test compares that list both ways with the repository paths that the
+script names in its code, at the root or in a folder, and requires each
+script it launches as python3 with -I, and -S or a quoted path if it
+likes, to be read by an observed run or be listed as not read in that
+mode. An inline comment, the text of a quoted string that holds a space
+or a tab, apart from a command substitution, $( ) or ` `, in it, and the
+bare name of a folder, with no slash, name nothing, so a message or a
+comment does not name a path; the bare name of a symbolic link to a
+folder fails. A path directly after a braced variable expansion, one of
+the special parameters $@, $*, $#, $?, $$ or $!, or a command
+substitution, such as ${root}/a.txt or $(pwd)/a.txt, names nothing when
+the slash directly follows the expansion; an ASCII letter or digit, an
+underscore, a dot or a hyphen directly after the expansion starts a word
+that is read as a path, such as x/a.txt in ${root}x/a.txt, which is
+compared only when that path exists. A path directly after an unbraced
+expansion of a name, a digit or the special parameter $-, such as
+$root/a.txt, $1/a.txt or $-/a.txt, is read as the path root/a.txt,
+1/a.txt or -/a.txt, the word after the $, up to the slash, taken as a
+folder, which, compared only when that path exists, can give a false
+refusal or a coincidental match.
+
+Each registry entry must declare as sources what its own command reads:
+each observed input of its run, the file it runs and the pinned reads of
+its script must be covered by a source of the entry or by a path that
+UNDECLARED_READS lists for its target (code that the tool loads, files
+that other tools generate or that only feed a check, and the target
+itself). A path there covers only the read that it is, a folder followed
+by /** standing for a listing of that folder, except a folder of
+WHOLE_FOLDERS, which covers each path in it but those of HAND_EDITED.
+WHOLE_FOLDERS holds tools/vendor, each file of which tools/build-site.py
+checks against its SHA256SUMS, and site/downloads, which holds the
+hand-maintained 11k and 8k renderings of the skill, the files of
+HAND_EDITED, besides the downloads that the release tools and the
+registry's commands build. So a new read of a file, in a folder that a
+listing names or a file of HAND_EDITED included, fails until the entry
+declares it or UNDECLARED_READS lists it. Each key of UNDECLARED_READS
+must be a registry target, each of its paths must cover a read of its
+entry's run, each folder of WHOLE_FOLDERS must be one of its paths, each
+path of HAND_EDITED must be a regular file in such a folder, with no
+symbolic link on the way, and none of its paths may be covered by a
+source of its entry, or, for a folder of WHOLE_FOLDERS, overlap one. So
+a source dropped from an entry whose command reads it fails, even when
+another entry still declares it, and so does a stale key or path.
+
+Both triggers must cover the registry, the test, the workflow, the
+skill's SKILL.md that the test reads, whether or not the registry gives
+it, the further inputs that the test names, workflow-isolation.yml and
+the release-date extractor among them, each source an entry declares,
+each file its command runs, the pinned reads and every observed input,
+read as exact list items that must equal the lists PyYAML reads, with no
+negated filter and no filter in another form than a plain path or a
+plain folder followed by /**. Each filter must cover at least 1 of those
+paths, and none may be repeated or covered by another, so the workflow
+has no filter for the release notes or their checker, which only the
+check mode of the sync script reads, and no broad filter for the skill
+folder, which is left to the registry's sources. Each further input is a
+regular file, or a folder followed by /**, with no symbolic link on the
+way, and none is, holds or lies inside a path the registry gives; every
+further input is checked for its form. The test fails closed on an entry
+whose kind is not file, block or tree, the kinds that the registry's
+reader accepts, or whose target is not a regular file of the repository
+for a file or block entry, or a folder of it written with a trailing
+slash for a tree entry; on a script or a source it cannot resolve; on a
+python3 -m command, which the -I launch cannot import from the
+repository; and on a path that is or passes through a symbolic link. It
+requires the workflow to hold exactly its 2 triggers, with no branch,
+type or other filter besides the paths and the push branch main, exactly
+its 1 job and 3 steps, with no condition or continue-on-error, a
+checkout that sets persist-credentials: false and nothing else, the last
+step running the test, and every uses value pinned to a full
+40-character commit SHA. In the workflow and in workflow-isolation.yml,
+it refuses a mapping key that PyYAML does not read as a string, other
+than the plain top-level on, and a plain value that PyYAML, a YAML 1.1
+reader, reads as a boolean but YAML 1.2 does not, such as yes, no, on or
+off, so persist-credentials: no fails. GateTest also requires both
+triggers to cover the paths that the test can name without running a
+command (the registry, the test, the workflow, SKILL.md, the further
+inputs, the registry's sources and the files its commands run, and the
+pinned reads). It requires workflow-isolation.yml (UNFILTERED in the
+test), which has no paths filter, to hold exactly the plain top-level
+keys name, on, permissions and jobs, under exactly a bare pull_request
+and a push on main, and to run GateTest in exactly 1 step that holds
+nothing besides its name, shell: bash and run, in a job that holds only
+runs-on: ubuntu-latest and steps. So a needs:, a strategy or matrix, an
+if:, a continue-on-error, a time limit, an environment, defaults or
+concurrency on that job, an env, defaults or concurrency on the
+workflow, any other key on that step, and a YAML 1.1 boolean key such as
+yes: in place of on: each fail. tools/run_all_checks.sh runs GateTest
+too. So a pull request that edits gensrc-regenerate.yml alone, whose
+paths may then leave that edit out, still meets GateTest there, within
+the residuals below on UNFILTERED. The copy of the repository reads
+.gitignore as git does and refuses a line it does not read exactly, such
+as one that starts or ends with a space.
+
+The tests hold negative controls, among them: the exit 0 requirement;
+the observer's records and refusals, a bare python3 child, one that
+os.posix_spawnp starts, which passes, a program other than the shim that
+os.posix_spawnp starts and a new interpreter included; an import of
+_testcapi or of _testinternalcapi; a script run without python3 that
+launches no python3 and reads only its pinned reads, which passes with
+no observed input, though a python3 command that observes none fails; a
+read that neither the hook nor a pinned read accounts for, after a PATH
+reset, hash -p or an absolute path, through a descriptor, ctypes or
+fork_exec, by the shell, in a folder that an observed launch lists
+included, through a hard link made in the run by Python or the shell, or
+after a rename; a listing of the repository root by Python or by the
+shell; a python3 through command -p, in a test that is skipped, not
+passed, where the default path of the system holds no python3; a folder
+opened with O_PATH, a folder made in the run and the folder that holds
+the copy, by its path or through a link made outside the copy, each
+opened for reads relative to it; a read outside the copy through a
+symbolic link and 1 or 2 .. parts; a change of the working folder
+through a link of the copy, by os.chdir or as a child's working folder,
+or through a link outside the copy that resolves into it; a read of the
+checkout named by an inherited variable; the GIT_ variables of the
+environment; a child under a file size limit; a lost kernel event, as
+the reader's record and as a refused run; a missing inotify interface, a
+failed inotify_init1, a file that cannot be watched and a kernel reader
+that stops on an error; an interpreter option that the observer does not
+follow; the Released line that <date> takes, as the extractor reads it,
+a Released line that it refuses, a line break that only str.splitlines
+reads, and a command that takes <date> when the skill has none or a
+refused one; a source dropped from its entry, a read that
+UNDECLARED_READS no longer lists, a path of it that a source covers and
+a folder of WHOLE_FOLDERS there that overlaps one; a new read in a
+folder that UNDECLARED_READS names only as a listing, a new read of a
+file of HAND_EDITED, a path of HAND_EDITED that is not a file in a
+folder of WHOLE_FOLDERS or that reaches one through a link to a folder,
+a stale key, a path that covers no read and a folder of WHOLE_FOLDERS
+that no entry lists, and a source moved out of UNDECLARED_READS or in a
+folder whose listing it names, which passes; a shell launch that no
+observed run makes, and one with -S or a quoted path that it does; a
+root-level file that the shell names, in a command substitution, $( )
+or ` `, inside a message too, the bare name of a link to a folder, and
+an inline comment, a quoted message and a folder's bare name, which name
+nothing; an input that only observation requires, such as
+tools/sitemap-config.json dropped from its entry and the workflow; an
+unexplained, covered or repeated filter; the pinned reads both ways; the
+filters for the registry, the test, the workflow, SKILL.md, .gitignore,
+each declared source and each file a command runs, with and without the
+observed inputs; the further inputs' form, kind and links; the target,
+for each kind, block and tree entries in the reader's forms passing; the
+trigger scope, the job, the steps, the checkout's credentials, given as
+no, No or off included, and the pinned uses; a key that PyYAML reads as
+a boolean, a number or a merge key, and the YAML 1.2 booleans, a quoted
+yes: and the top-level on:, which pass; the workflow's name, a step's
+name, the runner and a character outside printable ASCII; the GateTest
+step of workflow-isolation.yml removed, repeated, changed or given a
+condition, a continue-on-error, an env or a working folder; on its job,
+a needs: on a job that never runs, a strategy with an empty matrix or
+with no matrix, a condition, a continue-on-error, a time limit, an env,
+defaults, concurrency or another runner; on that workflow, an env,
+defaults or concurrency; a paths filter or another branch on its
+triggers; its on: spelled yes:, and a boolean key in its permissions;
+and the .gitignore reading.
+
+In the residuals below, this file is the test, the workflow is
+gensrc-regenerate.yml and UNFILTERED is workflow-isolation.yml.
+
+Residuals, each a path that passes:
+- A mode that runs but does not regenerate its target, such as --check,
+  passes; the drift gate of each target holds its bytes. The test does
+  not require a command to write its target, since some tools leave an
+  unchanged target unwritten and the shell writes its target by
+  redirection.
+- The copy holds no repository metadata folder, and the command runs
+  with no GIT_ variable of the test's environment and with
+  GIT_CEILING_DIRECTORIES naming the folder that holds the copy, which,
+  as git's documentation states (not checked here), stops git's search
+  for a repository above the copy, so a precondition that reads git,
+  such as the refusal of tools/check-portable-text-sync.sh --update to
+  record a new skill-source hash while a hand-maintained file is
+  unchanged, cannot fire in the copy, and that command can pass here and
+  still be refused in a working tree.
+- Observation sees what a run reads with the repository as it stands: a
+  file that a tool reads only on another branch of its code, a file that
+  a tool only tests for with os.path.exists, os.stat or a similar call
+  that opens nothing, and a file that does not exist yet are not
+  observed.
+- The kernel sees no read of a file that a process opens for writing too
+  and reads only through a memory map. The hook records such an open by
+  an observed launch when it names a path of the copy, and refuses an
+  open of a folder of the copy, of one made in the run or of one that
+  holds the copy, but it does not see such an open that reaches the file
+  through a hard link or a new name made in the run, that a file action
+  of os.posix_spawn or os.posix_spawnp makes, as the residual on those
+  says, or relative to a folder descriptor that the launch did not open
+  itself, such as one it inherits, or that it opened on a folder that,
+  by its path and by its resolution, lies outside the copy and does not
+  hold it, or through such a descriptor. A read through os.open with
+  dir_fd relative to such a descriptor, such as one that an observed
+  launch inherits or one that it opens through an inherited one, raises
+  an open audit event that carries no dir_fd, so the hook records it by
+  its path joined to the working folder and checks it as that path: such
+  a read through a symbolic link of the copy, one whose .. parts leave
+  the copy, or one of the checkout, and an open of a folder of the copy
+  through such a descriptor, are not refused; the kernel still sees what
+  it reads in the copy, within the limits above.
+- An open that os.posix_spawn or os.posix_spawnp makes for the child
+  through POSIX_SPAWN_OPEN in its file_actions raises no open audit
+  event, and the hook reads only the program of such a call, so it does
+  not see that open: a read through the descriptor that it gives the
+  child, of a path through a symbolic link of the copy, of a path
+  outside the copy or of the checkout, or of a file of the copy opened
+  for writing too and read through a memory map, and a folder of the
+  copy opened that way, are neither recorded nor refused; the kernel
+  still sees what such a descriptor reads in the copy, within the limits
+  above.
+- The kernel sees no read made after the command exits, by a process
+  that the command left running.
+- The kernel does not say which process made a read, so a read by the
+  shell, by a program it runs or by a python3 that resolves outside the
+  shim, of a file that an observed launch of the same run reads too, of
+  the file that the command runs or of a path that PINNED_READS covers,
+  is accounted for and passes; such a read adds no input that the
+  filters must cover. A python3 launch that resolves outside the shim
+  and reads nothing else of the copy is therefore not detected. A
+  program started through a copy of _posixsubprocess made without the
+  import system is not seen by the hook; the kernel still sees what it
+  reads in the copy, within the limits above.
+- A new interpreter runs without the hook when a module that the hook
+  does not refuse starts it, such as a third-party extension module, or
+  when an observed launch obtains _interpreters, _testcapi or
+  _testinternalcapi without an import that raises the import audit
+  event; the hook refuses each such import that it sees, by its name, so
+  a subinterpreter started through _testcapi.run_in_subinterp or
+  _testinternalcapi.run_in_subinterp_with_config fails only when that
+  import is seen. The reads that such an interpreter makes outside the
+  copy and the programs that it starts are not seen; the kernel still
+  sees what it reads in the copy, within the limits above.
+- The hook does not refuse sys.remote_exec, which Python 3.14 adds to
+  ask another Python process to run a script, and records no such call:
+  an observed launch can aim it at a process that the hook does not
+  observe, such as the process that runs this file, so that, where the
+  system lets 1 process trace another, the script runs there without the
+  hook. That such a call succeeds where tracing is allowed is an
+  inference, not verified here.
+- A command whose first word is python3 runs here with -I whether or
+  not the registry writes -I, so a command written without -I that fails
+  when a maintainer runs it as written, because a file beside its tool
+  shadows an import or a PYTHON* variable steers it, can pass here.
+- Each observed process writes its records through a descriptor to its
+  own log file, which the test reads after the run: a process that
+  closes or replaces that descriptor, or removes or rewrites a log,
+  hides the records it keeps out, such as a start or a refusal; the
+  kernel still sees what it reads in the copy, within the limits above.
+- The shim and OBSERVER are written for each run to a folder that the
+  command can write to, and the test checks only that each program that
+  Python starts is the shim by its path: a run that rewrites or replaces
+  the shim or the observer script, such as to exec the interpreter
+  without the hook, makes each later python3 launch that finds the shim
+  run without the hook, as a python3 that resolves outside the shim
+  does; the kernel still sees what it reads in the copy, within the
+  limits above.
+- A read of a path outside the copy that passes through no symbolic link
+  of the copy is not checked, except a read by an observed launch of a
+  path of the checkout that the copy was made from, outside the folder
+  that holds the copy and the installation of this interpreter. The
+  environment that the command inherits can name that checkout, as
+  GITHUB_WORKSPACE does on GitHub, and the kernel watches only the copy,
+  so a read of the checkout by a process that the hook does not observe,
+  such as the shell, a program it runs or a python3 that resolves
+  outside the shim, is not seen. The links that a path is checked
+  against are those of the copy before the run, so a read through a link
+  made in the run is refused when the path or its resolution lies in the
+  copy, but not when .. parts after the link lead outside the copy.
+- A write is not checked: the hook records no open for writing only, no
+  removal and no rename, and the kernel sees only the reads and listings
+  of the copy, so a run that writes, removes or renames a file outside
+  the copy passes, a file of the checkout that the copy was made from
+  included, which the environment can name, as GITHUB_WORKSPACE does on
+  GitHub. The checks of this file that read the checkout after such a
+  run, such as the registry, which each check reads afresh, and the
+  workflow, which WorkflowPathsTest reads, then read what the run left
+  there; the run of GateTest from UNFILTERED runs no command.
+- A read through a symbolic link of the copy that leads outside the copy
+  is refused only when the hook sees it: the kernel watches no link and
+  nothing outside the copy, so such a read by a process that the hook
+  does not observe, such as the shell or a program it runs, is not seen,
+  and no path filter is required for the link itself, so a change of its
+  target is not caught.
+- A working folder that a process the hook does not observe enters
+  through a symbolic link of the copy, such as by the shell's cd, that
+  an observed launch enters through a descriptor that it did not open
+  itself, such as one it inherits, or that it opened on a folder that,
+  by its path and by its resolution, lies outside the copy and does not
+  hold it, or through such a descriptor, or that an observed launch
+  gives a process that it starts by calling _posixsubprocess.fork_exec
+  itself, whose working folder the hook does not read, is seen only as
+  its resolution, so a later read relative to it is recorded by its
+  resolved path and is not refused.
+- The shell and the programs it runs that are not python3 (dirname,
+  find, sort, sha256sum, cut, tr, git, head, cmp, wc) are not observed
+  by the hook; the kernel check holds their reads in the run, within the
+  limits above, to the reads that it accounts for, as the residual on
+  the kernel above says. A path that such a script reads only on another
+  branch, builds at run time from a variable or a pattern without naming
+  it, names only inside a quoted string that holds a space or a tab,
+  outside a command substitution, or names as a folder with no slash is
+  not compared. A path directly after a braced variable expansion, one
+  of the special parameters $@, $*, $#, $?, $$ or $!, or a command
+  substitution, such as ${root}/a.txt or $(pwd)/a.txt, names nothing
+  when the slash directly follows the expansion; an ASCII letter or
+  digit, an underscore, a dot or a hyphen directly after the expansion
+  starts a word that is read as a path, such as x/a.txt in
+  ${root}x/a.txt, which is compared only when that path exists. A path
+  that such a script names directly after an unbraced expansion of a
+  name, a digit or the special parameter $-, such as $root/a.txt,
+  $1/a.txt or $-/a.txt, is compared as another path only when that path
+  exists, the word after the $, up to the slash, taken as a folder; a
+  path named in a here-document, in a quoted string that spans lines or
+  in unquoted prose counts as named.
+- A source that an entry declares and that its command does not read in
+  the run can be dropped from the entry without failing.
+  UNDECLARED_READS, WHOLE_FOLDERS, HAND_EDITED and PINNED_READS are kept
+  by hand, so a pull request that moves a source from an entry to
+  UNDECLARED_READS passes, and so does a new read of a file in a folder
+  of WHOLE_FOLDERS other than a file of HAND_EDITED, such as a
+  hand-maintained file added to site/downloads and not added to
+  HAND_EDITED, which only review catches.
+- GateTest and the paths check read the workflow and UNFILTERED as
+  PyYAML, a YAML 1.1 reader, reads them, and refuse the key and boolean
+  forms that yaml11_forms finds; that GitHub Actions reads them as YAML
+  1.2 does, and as PyYAML does in every other respect, such as a plain
+  number that YAML 1.1 reads in base 60, is an inference, not checked. A
+  pull request can edit the workflow, UNFILTERED and this file together,
+  which only review catches.
+- Of UNFILTERED, GateTest reads only its top-level keys, its triggers,
+  the job that holds the GATE_RUN step and that step. An earlier step of
+  that job runs first and can change the checkout, such as by restoring
+  an older workflow or this file, or set the environment of the GATE_RUN
+  step through GITHUB_ENV or GITHUB_PATH, such as a BASH_ENV or a PATH
+  that leads to another python3, so that GateTest checks other files or
+  does not run; only review catches such a step.
+- The workflow is path-filtered, so it reports nothing on a pull request
+  outside its paths, and the checks here that run the registry's
+  commands run in CI only there. GateTest, which runs no command, runs
+  from UNFILTERED as well and requires the paths to cover the workflow
+  itself, so a pull request that edits the workflow is taken to start
+  its run, as the GitHub residuals below say.
+- What GitHub does is not checked here; each of these is an inference or
+  GitHub's documentation, not verified: a workflow with no paths filter,
+  such as UNFILTERED, runs on every pull request and push to main
+  whatever files they change, and a path-filtered one runs when a
+  changed file matches a filter of the version of the workflow that the
+  pull request or push holds; a pull request's paths filter is compared
+  with at most the first 300 changed files of its diff, so a pull
+  request that changes more files can change a covered input without
+  running the workflow; a skip directive such as [skip ci] in the head
+  commit message skips the runs of the workflow and of UNFILTERED on
+  pull_request and on push; a job or step that a condition, a needs: on
+  a job that does not run or an empty matrix skips reports as skipped,
+  which a required status check may count as passing, so GateTest
+  refuses those forms on the job and the step that run GateTest in
+  UNFILTERED; the job is named check, as the jobs of other workflows
+  are, so a required status check named check may not single this gate
+  out; a uses value pinned to a commit SHA can name a commit that exists
+  only in a fork of the action's repository, and that the checkout's SHA
+  is the release its comment names is not checked; a path filter that
+  ends in /** is taken to match a path in its folder whose name starts
+  with a dot; and persist-credentials: false is taken to keep the token
+  out of the checkout's git configuration.
+
+tools/run_all_checks.sh runs the release check, the new test and the
+GateTest run of workflow-isolation.yml, and its header now states that
+the full run of the test needs the Linux inotify interface, so the
+script fails on a system without it; its pinned digest in
+tools/test-run-all-checks.py is renewed. tools/test-no-qa-labels.py
+scans the new workflow.
