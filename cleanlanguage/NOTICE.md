@@ -4,7 +4,7 @@
 
 Except where otherwise noted, all material in this repository, including the Clean Language skill, the cleanlanguage.ai website content, markup, and styles, and the code, is licensed under the Apache License, Version 2.0 (SPDX: `Apache-2.0`). The licence text is in [LICENSE](LICENSE). Adopted material is noted below, and any third-party material retains its original licence.
 
-This notice also ships in the skill zip and in the plugin, which hold only part of the repository. "This repository" means the source repository, https://github.com/jposluns/cleanlanguage. Apart from the baseline's own `tools/card-fonts/`, each path in this notice is a path in that repository.
+This notice also ships in the skill zip and in the plugin, which hold only part of the repository. "This repository" means the source repository, https://github.com/jposluns/cleanlanguage. Apart from the baseline's own `tools/card-fonts/` and the `logos/` quoted from the baseline's NOTICE.md, which are paths in the baseline package, each path in this notice is a path in that repository.
 
 ## Clean Language
 
@@ -28,6 +28,14 @@ Clean Language is developed independently. If you know of another project workin
 ## Site template
 
 Site template: the shared site template (baseline 1.17.0, https://posluns.ca/baseline/) is Copyright 2026 Jeff Posluns and is licensed under the Apache License, Version 2.0, with 3 exceptions; its licence text and its NOTICE.md travel with the copied files. The fonts Newsreader, Public Sans, JetBrains Mono and Dancing Script and, where present, the card builder's Inter fonts are licensed by their authors under the SIL Open Font License 1.1; each font's licence file travels with its font files. The GitHub Invertocat, the LinkedIn [in] bug and the ORCID iD icon are trademarks of their owners, used under their owners' published terms as recorded in the NOTICE.md that travels with the marks, and are not covered by the Apache License 2.0 grant. The project names that the logos carry (SecureConfig, OPFiles, AuditThis, CleanLanguage, AIQT, GRC Library, VendorReplies and NodeKeeper) and the projects' domain names are the projects' own names and marks, for which the Apache License 2.0 grants no permission beyond what its section 6 allows.
+
+## Skill icon
+
+The skill and plugin icon `cleanlanguage/assets/CL_icon.svg` is a byte copy of the template logo `site/assets/baseline/logos/cleanlanguage.svg`, and `cleanlanguage/assets/CL_icon.png` is a rendering of it. The template's own NOTICE.md, `site/assets/baseline/NOTICE.md`, travels with the copied site files, as the Site template section says, but not with the icon copy in the skill zip and the plugin. That icon copy is carried with this quoted notice instead. The template's NOTICE.md gives the copyright line and the logo grant as follows, where `logos/` is a path in the baseline package, copied in part to `site/assets/baseline/logos/` in this repository (7 of the 8 logos, all but NodeKeeper's, with the site's own favicon and touch icon):
+
+> Copyright 2026 Jeff Posluns
+
+> The 8 logos in `logos/` (the 7 project logos and NodeKeeper's) are offered under the Apache License 2.0 as artwork, to the extent that any rights exist in them.
 
 ## Card builder fonts
 

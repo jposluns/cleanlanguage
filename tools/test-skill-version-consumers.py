@@ -811,7 +811,7 @@ class PackagerLicenceCopyTest(unittest.TestCase):
 
                 code, stderr = run_packager(None, HEAD_VERSION, tree_edit=tree_edit)
                 self.assertEqual(code, 1, stderr)
-                self.assertIn(f"release-package: archived {name} differs from its git blob "
+                self.assertIn(f"release-package: archived cleanlanguage/{name} differs from its git blob "
                               f"(HEAD:cleanlanguage/{name})", stderr)
 
 
@@ -1839,13 +1839,68 @@ class UnicodeAndStressTest(unittest.TestCase):
         self.assertIn("not valid UTF-8", stderr)
 
 
+def wrapped_layout_problems(entries: list) -> list:
+    """Each way in which the skill zip entry names entries break the wrapped
+    layout: every entry under 1 top-level cleanlanguage/ folder, no empty, .
+    or .. part and no backslash in a name, and exactly 1 SKILL.md entry,
+    cleanlanguage/SKILL.md. An empty list means the layout holds."""
+    problems = []
+    if not entries:
+        problems.append("the zip holds no entries")
+    roots = sorted({entry.split("/", 1)[0] for entry in entries})
+    if roots and roots != ["cleanlanguage"]:
+        problems.append("top-level names %r, not only cleanlanguage" % roots)
+    for entry in entries:
+        if not entry.startswith("cleanlanguage/"):
+            problems.append("%r is not under cleanlanguage/" % entry)
+        if "\\" in entry or any(part in ("", ".", "..") for part in entry.rstrip("/").split("/")):
+            problems.append("%r has an empty, . or .. part or a backslash" % entry)
+    skill_md = [entry for entry in entries if entry.rsplit("/", 1)[-1] == "SKILL.md"]
+    if skill_md != ["cleanlanguage/SKILL.md"]:
+        problems.append("SKILL.md entries %r, not only cleanlanguage/SKILL.md" % skill_md)
+    return problems
+
+
+class WrappedLayoutRuleTest(unittest.TestCase):
+    """The wrapped-layout rule that ZipLayoutTest applies to a built zip,
+    exercised offline on entry lists: the wrapped layout passes, and the
+    1.0.17 root layout, a stray root file, another folder name, a nested
+    SKILL.md and 2 roots each fail."""
+
+    WRAPPED = ["cleanlanguage/LICENSE", "cleanlanguage/NOTICE.md", "cleanlanguage/SKILL.md",
+               "cleanlanguage/agents/openai.yaml", "cleanlanguage/assets/CL_icon.png",
+               "cleanlanguage/assets/CL_icon.svg", "cleanlanguage/references/examples.md"]
+
+    def test_wrapped_layout_passes(self):
+        self.assertEqual(wrapped_layout_problems(self.WRAPPED), [])
+
+    def test_other_layouts_fail(self):
+        root = [entry[len("cleanlanguage/"):] for entry in self.WRAPPED]
+        cases = {
+            "the root layout": root,
+            "a stray root file": self.WRAPPED + ["README.md"],
+            "another folder name": ["clean-language/" + entry for entry in root],
+            "a nested SKILL.md": [entry.replace("cleanlanguage/SKILL.md", "cleanlanguage/skills/cleanlanguage/SKILL.md")
+                                  for entry in self.WRAPPED],
+            "2 roots": self.WRAPPED + ["other/SKILL.md"],
+            "a .. part": self.WRAPPED + ["cleanlanguage/../x"],
+            "no entries": [],
+        }
+        for label, entries in cases.items():
+            with self.subTest(label):
+                self.assertNotEqual(wrapped_layout_problems(entries), [])
+
+
 class ZipLayoutTest(unittest.TestCase):
     """The skill source lives under skills/cleanlanguage/ for Agent Plugins
-    discovery, but the published zip must still carry SKILL.md and its
-    references at the archive root. This fails if the packager's re-root step
-    is dropped or the source path regresses to the legacy root."""
+    discovery, but the published zip must carry every entry under 1
+    top-level cleanlanguage/ folder, with SKILL.md and its references
+    directly in it, as Claude support article 12512198 describes. This fails
+    if the packager's move out of skills/cleanlanguage/ is dropped, if the
+    zip regresses to files at the archive root, or if the source path
+    regresses to the legacy root."""
 
-    def test_source_is_nested_and_zip_is_rooted(self):
+    def test_source_is_nested_and_zip_is_wrapped(self):
         tree = subprocess.run(
             ["git", "-C", str(REPO), "ls-tree", "-r", "--name-only", "HEAD"],
             capture_output=True, text=True, check=True,
@@ -1873,13 +1928,13 @@ class ZipLayoutTest(unittest.TestCase):
                     ["unzip", "-Z1", str(zip_path)],
                     capture_output=True, text=True, check=True,
                 ).stdout.splitlines()
-                self.assertIn("SKILL.md", entries)
+                self.assertEqual(wrapped_layout_problems(entries), [])
                 self.assertFalse(
-                    any(e.startswith("skills/") for e in entries),
+                    any(e.startswith("cleanlanguage/skills/") for e in entries),
                     "the zip must not carry a skills/ subtree: %r" % entries,
                 )
                 archived = subprocess.run(
-                    ["unzip", "-p", str(zip_path), "SKILL.md"],
+                    ["unzip", "-p", str(zip_path), "cleanlanguage/SKILL.md"],
                     capture_output=True, check=True,
                 ).stdout
                 blob = subprocess.run(

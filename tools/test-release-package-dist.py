@@ -127,8 +127,9 @@ fails.
 
 In its set-up, before any case, the test builds the clone with the packager
 of REFERENCE_COMMIT, adapted by REFERENCE_EDITS to the licence copies
-cleanlanguage/LICENSE and cleanlanguage/NOTICE.md, which gives the
-reference digest. The cases, all in that clone:
+cleanlanguage/LICENSE and cleanlanguage/NOTICE.md and to the wrapped
+layout of the skill zip, which gives the reference digest. The cases, all
+in that clone:
 
 1. A good build with the checkout's packager exits 0, writes the 7 outputs,
    and gives the reference digest for both skill zips with matching .sha256
@@ -290,7 +291,7 @@ reference digest. The cases, all in that clone:
     output and no work folder.
 22. In a good build with nothing planted, a stand-in zip records 2 calls:
     the first writes cleanlanguage.zip in a folder of dist/ with a
-    work-folder name and runs in src/cleanlanguage/ of that folder, and the
+    work-folder name and runs in src/ of that folder, and the
     second writes the plugin zip in the same folder and runs in plugin/ of
     it.
 23. A good build started as `bash tools/release-package.sh` in the root of
@@ -525,11 +526,11 @@ reference digest. The cases, all in that clone:
 35. to 38. In a 2nd clone each, the packager's lines that shadow 1 older
     refusal of the skill zip are reverted (assert_refusal_after_revert), and
     the build is refused with that refusal's own message and leaves no
-    output in dist/: 35, the zip recipe run from src/ and the expected
-    list's prefix strip dropped, refused by the root-layout check; 36, the
-    move of references/ dropped and the expected list re-rooting SKILL.md
-    alone, refused by the skills/ check; 37, the removal of .claude-plugin/
-    and its expected-list filter dropped, refused by the root
+    output in dist/: 35, the zip recipe run from src/cleanlanguage/ and the
+    expected list's prefix strip put back, refused by the wrapped-layout
+    check; 36, the move of references/ dropped and the expected list moving
+    SKILL.md alone, refused by the skills/ check; 37, the removal of
+    .claude-plugin/ and its expected-list filter dropped, refused by the
     .claude-plugin/ check; 38, the removal of the root plugin.json and its
     expected-list filter dropped, refused by the Agent Plugins manifest
     check.
@@ -546,25 +547,49 @@ reference digest. The cases, all in that clone:
     the Agent Plugins manifest at a version other than the SKILL.md version
     is refused with a message that names that manifest and leaves no output
     in dist/.
+42. After a good build, cleanlanguage.zip and cleanlanguage-<version>.zip
+    each hold every entry under 1 top-level cleanlanguage/ folder: no name
+    has an empty, . or .. part or a backslash, the only SKILL.md entry is
+    cleanlanguage/SKILL.md, and the file entries are the git tree under
+    cleanlanguage/ less both manifests, with skills/cleanlanguage/
+    flattened.
 
 Each case starts with no dist/ in the clone.
 
 REFERENCE_COMMIT names the commit of the last packager that wrote dist/
-before its checks, and the reference comparison in case 1 holds only while
-the packager gives the same bytes as that commit's packager. An intended
-change to the packager's output therefore makes case 1 fail by design.
-REFERENCE_COMMIT then moves to the commit that makes the change, in the
-same pull request.
+before its checks, a commit on main, and the reference comparison in case
+1 holds only while the packager gives the same bytes as that commit's
+packager with the edits of REFERENCE_EDITS made. An intended change to
+the packager's output therefore makes case 1 fail by design. This
+repository merges pull requests by squash only, so no commit of a branch
+reaches main, and a REFERENCE_COMMIT that named one would be missing from
+the history of main once the pull request merged. The pull request that
+makes the change therefore keeps REFERENCE_COMMIT and adds to
+REFERENCE_EDITS the edits that make the reference packager write the
+intended output by its own recipe, each of which must match exactly once,
+so that case 1 passes on its branch and on main after the merge. An edit
+adapts the reference to the intended output; it never copies a recipe
+from the packager under test, so case 1 still compares 2 independent
+builds. A later pull request may move REFERENCE_COMMIT to a commit on
+main that already gives the intended output, such as the squash commit of
+that pull request, and drop the edits that the new reference no longer
+needs, in the same change.
 
 The packager of REFERENCE_COMMIT predates the licence copies
 cleanlanguage/LICENSE and cleanlanguage/NOTICE.md, which pull request #279
 adds to the git tree. Its allowlist
 refuses the 2 paths, and its expected entry list adds LICENSE and NOTICE.md
 by name to the entries of the git tree, so with the copies in the tree it
-would list each twice. REFERENCE_EDITS makes 2 edits to its text, each of
-which must match exactly once, or the set-up ends with an error: the
-allowlist admits the 2 paths, and the expected entry list drops them from
-the entries of the git tree. The reference still writes the root LICENSE
+would list each twice. It also zips the files at the archive root, where
+release 1.0.18 puts every entry under 1 top-level cleanlanguage/ folder.
+REFERENCE_EDITS makes 9 edits to its text, in turn, each of which must
+match exactly once in the text that the edits before it leave, or the
+set-up ends with an error. 2 serve the licence copies: the allowlist
+admits the 2 paths, and the expected entry list drops them from the
+entries of the git tree. 7 serve the wrapped layout: zip runs in the
+folder that holds cleanlanguage/, and the expected entry list, the layout
+checks and the map from each entry to its git blob name each entry with
+its cleanlanguage/ folder. The reference still writes the root LICENSE
 and NOTICE.md into its layout, over the copies that git archive laid out
 there, and the packager under test refuses a copy whose git blob differs
 from its root file's. Case 1 checks that both builds zip the same bytes
@@ -599,18 +624,60 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 TOOLS = ("release-package.sh", "skill-release-date.py", "skill-release-date-client.py")
 REFERENCE_COMMIT = "8d6de113182691d313c7cb6bdfb01df7423d280c"
-# The 2 edits that adapt the packager of REFERENCE_COMMIT to the licence
-# copies, each as (text, replacement); each text must occur exactly once in
-# that packager. The first admits cleanlanguage/LICENSE and
+# The 9 edits that adapt the packager of REFERENCE_COMMIT to the licence
+# copies and to the wrapped layout, each as (text, replacement), made in
+# turn; each text must occur exactly once in the text that the edits before
+# it leave. The first admits cleanlanguage/LICENSE and
 # cleanlanguage/NOTICE.md to its allowlist; the second drops them from the
 # entries of the git tree in its expected entry list, to which it adds
-# LICENSE and NOTICE.md by name.
+# LICENSE and NOTICE.md by name. The other 7 give the wrapped layout: the
+# third runs zip in the folder that holds cleanlanguage/, so that every
+# entry name starts with cleanlanguage/; the fourth keeps that folder in
+# the names of its expected entry list, LICENSE and NOTICE.md included; the
+# fifth turns its root-layout check into a check that every entry sits
+# under cleanlanguage/ and that SKILL.md sits directly in it; the sixth,
+# seventh and eighth look for skills/, .claude-plugin/ and plugin.json in
+# cleanlanguage/; and the ninth maps each entry under cleanlanguage/ to its
+# git blob, the root LICENSE and NOTICE.md for the licence entries, as
+# before.
 REFERENCE_EDITS = (
     (b"'^cleanlanguage/(plugin\\.json|", b"'^cleanlanguage/(LICENSE|NOTICE\\.md|plugin\\.json|"),
     (b"      | grep -Fvx 'cleanlanguage/plugin.json' \\\n",
      b"      | grep -Fvx 'cleanlanguage/plugin.json' \\\n"
      b"      | grep -Fvx 'cleanlanguage/LICENSE' \\\n"
      b"      | grep -Fvx 'cleanlanguage/NOTICE.md' \\\n"),
+    (b"(cd \"${staging}/cleanlanguage\" && find ", b"(cd \"${staging}\" && find "),
+    (b"      | sed 's#^cleanlanguage/skills/cleanlanguage/#cleanlanguage/#' \\\n"
+     b"      | sed 's#^cleanlanguage/##'\n"
+     b"    printf 'LICENSE\\nNOTICE.md\\n'\n",
+     b"      | sed 's#^cleanlanguage/skills/cleanlanguage/#cleanlanguage/#'\n"
+     b"    printf 'cleanlanguage/LICENSE\\ncleanlanguage/NOTICE.md\\n'\n"),
+    (b"if grep -q '^cleanlanguage/' <<< \"${actual}\"; then\n"
+     b"  echo \"release-package: the archive must place files at the root, but found cleanlanguage/-prefixed"
+     b" entries\" >&2\n"
+     b"  exit 1\n"
+     b"fi\n"
+     b"grep -qx 'SKILL.md' <<< \"${actual}\" \\\n"
+     b"  || fail \"SKILL.md is not at the archive root\"\n",
+     b"if grep -qv '^cleanlanguage/' <<< \"${actual}\"; then\n"
+     b"  echo \"release-package: every archive entry must sit under 1 top-level cleanlanguage/ folder\" >&2\n"
+     b"  exit 1\n"
+     b"fi\n"
+     b"grep -qx 'cleanlanguage/SKILL.md' <<< \"${actual}\" \\\n"
+     b"  || fail \"SKILL.md is not directly in the cleanlanguage/ folder of the archive\"\n"),
+    (b"grep -q '^skills/' <<< ", b"grep -q '^cleanlanguage/skills/' <<< "),
+    (b"grep -q '^\\.claude-plugin/' <<< ", b"grep -q '^cleanlanguage/\\.claude-plugin/' <<< "),
+    (b"grep -qx 'plugin.json' <<< ", b"grep -qx 'cleanlanguage/plugin.json' <<< "),
+    (b"    LICENSE) blob=\"HEAD:LICENSE\" ;;\n"
+     b"    NOTICE.md) blob=\"HEAD:NOTICE.md\" ;;\n"
+     b"    SKILL.md) blob=\"HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md\" ;;\n"
+     b"    references/*) blob=\"HEAD:cleanlanguage/skills/cleanlanguage/${entry}\" ;;\n"
+     b"    *) blob=\"HEAD:cleanlanguage/${entry}\" ;;\n",
+     b"    cleanlanguage/LICENSE) blob=\"HEAD:LICENSE\" ;;\n"
+     b"    cleanlanguage/NOTICE.md) blob=\"HEAD:NOTICE.md\" ;;\n"
+     b"    cleanlanguage/SKILL.md) blob=\"HEAD:cleanlanguage/skills/cleanlanguage/SKILL.md\" ;;\n"
+     b"    cleanlanguage/references/*) blob=\"HEAD:cleanlanguage/skills/cleanlanguage/${entry#cleanlanguage/}\" ;;\n"
+     b"    *) blob=\"HEAD:${entry}\" ;;\n"),
 )
 KEEP = "keep.txt"
 KEEP_TEXT = b"a file the packager does not write\n"
@@ -1477,9 +1544,9 @@ class DistTests(unittest.TestCase):
     @staticmethod
     def plugin_entry(entry: str) -> str:
         """The plugin zip entry that the skill zip entry entry comes from."""
-        if entry == "SKILL.md" or entry.startswith("references/"):
-            return "cleanlanguage/skills/cleanlanguage/" + entry
-        return "cleanlanguage/" + entry
+        if entry == "cleanlanguage/SKILL.md" or entry.startswith("cleanlanguage/references/"):
+            return "cleanlanguage/skills/cleanlanguage/" + entry[len("cleanlanguage/"):]
+        return entry
 
     def test_plugin_zip_and_sums(self):
         """A good build writes cleanlanguage-plugin-<version>.zip whose file
@@ -1758,21 +1825,50 @@ class DistTests(unittest.TestCase):
         self.assertEqual(outputs(clone / "dist"), [], "a refused build left output in dist/")
 
     def test_root_layout_refusal_after_revert(self):
-        """With the zip recipe run from src/ and the expected list's prefix
-        strip dropped, the coordinated revert its comment names, the
-        cleanlanguage/-prefixed skill zip is refused by the root-layout
-        check."""
+        """With the zip recipe run from src/cleanlanguage/ and the expected
+        list's prefix strip put back, the coordinated revert its comment
+        names, a skill zip with its files at the archive root is refused by
+        the wrapped-layout check."""
         self.assert_refusal_after_revert("root-layout-clone", (
-            ('  cd -- "${work}/src/cleanlanguage"\n', '  cd -- "${work}/src"\n'),
-            (" \\\n      | sed 's#^cleanlanguage/##'\n", "\n"),
-        ), "release-package: the archive must place files at the root, but found cleanlanguage/-prefixed "
-           "entries")
+            ('  cd -- "${work}/src"\n  find . -type f -printf',
+             '  cd -- "${work}/src/cleanlanguage"\n  find . -type f -printf'),
+            ("      | sed 's#^cleanlanguage/skills/cleanlanguage/#cleanlanguage/#'\n",
+             "      | sed 's#^cleanlanguage/skills/cleanlanguage/#cleanlanguage/#' \\\n"
+             "      | sed 's#^cleanlanguage/##'\n"),
+        ), "release-package: every skill zip entry must sit under 1 top-level cleanlanguage/ folder")
+
+    def test_skill_zip_has_one_root_folder(self):
+        """After a good build, both skill zips hold every entry under 1
+        top-level cleanlanguage/ folder, as Claude support article 12512198
+        describes: the only first path part is cleanlanguage, no name has an
+        empty, . or .. part or a backslash, the only SKILL.md entry is
+        cleanlanguage/SKILL.md, and the file entries are the git tree under
+        cleanlanguage/ less both manifests, with skills/cleanlanguage/
+        flattened."""
+        self.good_build()
+        expected = sorted(
+            "cleanlanguage/" + name[len("cleanlanguage/skills/cleanlanguage/"):]
+            if name.startswith("cleanlanguage/skills/cleanlanguage/") else name
+            for name in self.tree_files
+            if name not in ("cleanlanguage/.claude-plugin/plugin.json", "cleanlanguage/plugin.json"))
+        for zip_name in ("cleanlanguage.zip", "cleanlanguage-%s.zip" % self.version):
+            with self.subTest(zip_name), zipfile.ZipFile(self.dist / zip_name) as archive:
+                names = archive.namelist()
+                self.assertEqual({name.split("/", 1)[0] for name in names}, {"cleanlanguage"}, names)
+                for name in names:
+                    self.assertTrue(name.startswith("cleanlanguage/"), name)
+                    self.assertNotIn("\\", name)
+                    parts = name.rstrip("/").split("/")
+                    self.assertFalse(any(part in ("", ".", "..") for part in parts), name)
+                self.assertEqual([n for n in names if n.rsplit("/", 1)[-1] == "SKILL.md"],
+                                 ["cleanlanguage/SKILL.md"])
+                self.assertEqual(sorted(n for n in names if not n.endswith("/")), expected)
 
     def test_skills_subtree_refusal_after_revert(self):
-        """With the move of references/ out of skills/cleanlanguage/ dropped
-        and the expected list re-rooting SKILL.md alone, a skill zip that
-        keeps a skills/ subtree beside a root SKILL.md is refused by the
-        skills/ check."""
+        """With the move of references/ up from skills/cleanlanguage/ dropped
+        and the expected list moving only SKILL.md up to the cleanlanguage/
+        folder, a skill zip that keeps a cleanlanguage/skills/ subtree beside
+        cleanlanguage/SKILL.md is refused by the skills/ subtree check."""
         self.assert_refusal_after_revert("skills-subtree-clone", (
             ('mv "${work}/src/cleanlanguage/skills/cleanlanguage/references" "${work}/src/cleanlanguage/references"\n'
              'rmdir "${work}/src/cleanlanguage/skills/cleanlanguage"\n'
@@ -1783,8 +1879,9 @@ class DistTests(unittest.TestCase):
 
     def test_claude_plugin_refusal_after_revert(self):
         """With the removal of .claude-plugin/ and the expected list's filter
-        of its manifest dropped, the skill zip is refused by the root
-        .claude-plugin/ check, before the D-129 check that also refuses it."""
+        of its manifest dropped, the skill zip is refused by the
+        cleanlanguage/.claude-plugin/ check, before the D-129 check that also
+        refuses it."""
         self.assert_refusal_after_revert("claude-plugin-revert-clone", (
             ('rm "${work}/src/cleanlanguage/.claude-plugin/plugin.json"\n'
              'rmdir "${work}/src/cleanlanguage/.claude-plugin"\n', ""),
@@ -1878,7 +1975,8 @@ class DistTests(unittest.TestCase):
             (self.PLUGIN_EXTRACT, self.PLUGIN_EXTRACT + "printf x >> \"${work}/plugin/cleanlanguage/LICENSE\"\n"),
             (self.PLUGIN_BLOB_CMP, 'cmp -s <(unzip -p "${plugin_zip}" "${entry}") <(unzip -p "${plugin_zip}" '
                                    '"${entry}")'),
-        ), "release-package: LICENSE in the skill zip differs from cleanlanguage/LICENSE in the plugin zip")
+        ), "release-package: cleanlanguage/LICENSE in the skill zip differs from cleanlanguage/LICENSE in the "
+           "plugin zip")
 
     def test_stale_manifest_version_refusal(self):
         """In a 2nd clone of its own, a commit that leaves 1 plugin manifest,
@@ -2005,8 +2103,8 @@ class DistTests(unittest.TestCase):
     def test_zip_runs_in_layout_folder(self):
         """In a good build with nothing planted, a stand-in zip records 2
         calls: the first writes cleanlanguage.zip in a folder of dist/ with a
-        work-folder name and runs in src/cleanlanguage/ of that folder; the
-        second writes cleanlanguage-plugin-<version>.zip in the same folder
+        work-folder name and runs in src/ of that folder, so every entry
+        carries the 1 top-level cleanlanguage/ folder; the second writes cleanlanguage-plugin-<version>.zip in the same folder
         and runs in plugin/ of it, the 2nd git archive extraction. A build
         that runs zip in another folder fails this case after 1 build."""
         bin_dir, log = self.stand_in("zip")
@@ -2015,7 +2113,7 @@ class DistTests(unittest.TestCase):
         self.assertEqual(len(calls), 2, "the build called zip %d times: %r" % (len(calls), calls))
         folders = []
         for (_, cwd, args), (expected_name, layout) in zip(
-                calls, (("cleanlanguage.zip", ("src", "cleanlanguage")), (self.plugin_name, ("plugin",)))):
+                calls, (("cleanlanguage.zip", ("src",)), (self.plugin_name, ("plugin",)))):
             folder, name = os.path.split(args[-1])
             folders.append(folder)
             self.assertEqual(name, expected_name, "zip wrote %r" % args[-1])
@@ -4229,7 +4327,7 @@ class TraceReaderTests(unittest.TestCase):
         "REPO": "the root of the checkout, which the set-up clones",
         "TOOLS": "the tools that the set-up copies into the clone",
         "REFERENCE_COMMIT": "the commit whose packager the set-up reads for the reference build",
-        "REFERENCE_EDITS": "the edits that adapt the reference packager to the licence copies",
+        "REFERENCE_EDITS": "the edits that adapt the reference packager to the licence copies and the wrapped layout",
         "KEEP": "the name of a planted file that a build must keep",
         "KEEP_TEXT": "the text of that planted file",
         "ALPHABET": "the characters that the near misses insert or put in place of another",
@@ -4692,7 +4790,7 @@ class TraceReaderTests(unittest.TestCase):
                       "test_cross_archive_comparisons", "test_skill_file_limit", "assert_limit_after_revert",
                       "test_skill_md_limit_after_revert", "test_nested_claude_plugin_after_revert",
                       "assert_refusal_after_revert", "test_root_layout_refusal_after_revert",
-                      "test_skills_subtree_refusal_after_revert", "test_claude_plugin_refusal_after_revert",
+                      "test_skill_zip_has_one_root_folder", "test_skills_subtree_refusal_after_revert", "test_claude_plugin_refusal_after_revert",
                       "test_agent_plugins_manifest_refusal_after_revert", "PLUGIN_EXTRACT", "PLUGIN_EXPECTED",
                       "test_plugin_entry_list_refusal", "test_plugin_top_level_refusal_after_revert",
                       "test_plugin_required_entry_refusal_after_revert", "test_sums_grammar_refusal",
