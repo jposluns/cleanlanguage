@@ -194,8 +194,8 @@ def ignore(directory: str, names: list) -> set:
 class RegenerateTest(unittest.TestCase):
 
     def setUp(self):
-        # The number of commands that assert_runs has been called with in this test.
-        self.runs = 0
+        # The commands that assert_runs has been called with in this test, in the order of the calls.
+        self.runs = []
 
     def test_ignored_matches_gitignore(self):
         lines = [line.strip() for line in (REPO / ".gitignore").read_text(encoding="utf-8").split("\n")]
@@ -215,9 +215,16 @@ class RegenerateTest(unittest.TestCase):
                 command = command.replace(placeholder, value)
             with self.subTest(index=index, target=entry["target"], command=command):
                 self.assert_runs(command)
-        # Every registry entry went through assert_runs: a skipped call or a shortened loop fails here.
-        self.assertEqual(self.runs, len(found))
-        self.assertGreaterEqual(self.runs, 1)
+        # assert_runs was called with the command of each entry of a fresh read of the registry, its placeholders
+        # filled, in registry order: a skipped call, a shortened loop or another command fails here.
+        expected = []
+        for entry in entries():
+            command = entry["regenerate"]
+            for placeholder, value in values.items():
+                command = command.replace(placeholder, value)
+            expected.append(command)
+        self.assertTrue(expected)
+        self.assertEqual(self.runs, expected)
 
     def test_control_refused_command_fails(self):
         # Negative control: a command that names a mode its tool refuses fails the same runner, and the failure
@@ -230,7 +237,7 @@ class RegenerateTest(unittest.TestCase):
     def assert_runs(self, command: str):
         """Runs command in a fresh copy of the repository, a first word python3 as this interpreter with -I, and
         fails unless it exits 0."""
-        self.runs += 1
+        self.runs.append(command)
         argv = shlex.split(command)
         if argv[:1] == ["python3"]:
             argv = [sys.executable, "-I", *argv[1:]]

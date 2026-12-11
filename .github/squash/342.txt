@@ -8,7 +8,10 @@ requires it to exit 0. The test also requires, for each registry entry,
 that every repository file its command runs, the registry, the test,
 the workflow, .gitignore and the further inputs it names be path
 filters of both triggers, read as exact list items, and it fails
-closed on a target it cannot resolve. Each of these checks has a
-negative control. tools/run_all_checks.sh runs the new test, and its
-pinned digest in tools/test-run-all-checks.py is renewed.
+closed on a target it cannot resolve. Each of the following checks
+has a negative control: the exit 0 requirement, which a refused mode
+fails; the filters for the registry, the test, the workflow,
+.gitignore and each file a command runs; the reading as exact list
+items; and failing closed. tools/run_all_checks.sh runs the new test,
+and its pinned digest in tools/test-run-all-checks.py is renewed.
 tools/test-no-qa-labels.py scans the new files.
