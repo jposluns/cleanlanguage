@@ -1,0 +1,22 @@
+Name the read-only memory-map read that outlives the kernel watch (#346)
+
+The module docstring of tools/test-gensrc-regenerate.py stated 2 limits
+of the kernel watch: it sees no read of a file opened for writing too
+and read only through a memory map, and no read made after the command
+exits. Neither sentence names a third form: a process that the command
+leaves running opens a file of the copy read-only while the command
+runs, maps it, and closes it only after the watch stops. The open
+raises only IN_OPEN, which the watch mask does not include, a read
+through the map raises no inotify event at all, and the one event this
+pattern yields under the mask, IN_CLOSE_NOWRITE at close, comes only
+after the watch has stopped, so the gate sees nothing while the
+process reads the whole file through the map.
+
+Reproduced against KernelReads itself: a plain read during the watch
+and a read-only map closed during the watch are both seen; the same
+map closed only after the watch stops is not, and the detached process
+then reads the full content unseen.
+
+The parenthetical summary of the limits and the left-running-process
+residual bullet now name that form. No code changes; the gate already
+behaved exactly as the extended residual states.
