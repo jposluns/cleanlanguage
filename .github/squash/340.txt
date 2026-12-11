@@ -10,8 +10,9 @@ comments are examples, not pins.
 A comment in that workflow now states this policy.
 
 Version 2.1.340 is on the npm registry. A query of the GitHub advisory
-database on 2026-12-11 found no advisory that affects 2.1.340; all 30
-advisories for the package end below 2.1.251. On the head of this
+database on 2026-12-11, at 100 rows a page and with no further page,
+returned 30 advisories for the package; none affects 2.1.340, and
+every affected range ends before 2.1.251. On the head of this
 pull request, with CLI 2.1.340, the 3 strict validations that
 plugin_manifests in tools/run_all_checks.sh makes all pass when run
 one by one.
