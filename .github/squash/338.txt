@@ -3,7 +3,8 @@ Set the 1.0.18 release date and name the site icons in NOTICE (#338)
 Release 1.0.18 is to be tagged and published on 2026-12-11 UTC, by
 maintainer decision Entry 456, so its Released line moves from
 2026-12-10 to 2026-12-11 in SKILL.md, the 4 instruction downloads and
-the instructions page. The portable files and the instructions page were
+the instructions page. SKILL.md and the 11k and 8k downloads were edited
+by hand; the other 2 downloads and the instructions page were
 regenerated with tools/check-portable-text-sync.sh --update, which also
 records the new skill-source hash. Page modified dates stay as they are:
 tools/check-page-metadata.py allows a stamp up to 7 days older than the
