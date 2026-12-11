@@ -164,6 +164,10 @@ delegation named with a comma before the date, 3 in
 .claude/rules/external/verifier-panel.md, each split across 2 lines,
 and 2 rulings named by their date and time, 1 in
 .claude/commands/flow.md and 1 in .github/squash/329.txt.
+That search covered noun phrases only. It did not look for a phrase in
+which a verb states a decision or a ruling with its date, such as the
+maintainer decided on or ruled on a date, so these counts leave out
+every such phrase.
 
 tools/test-build-changelog.py tests the tool and the rule. Each form
 of the refused set has refused test lines, covering each case and
