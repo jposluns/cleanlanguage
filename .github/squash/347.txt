@@ -1,0 +1,20 @@
+Name google/gemini-4-neon for the gemini seat (#347)
+
+Names google/gemini-4-neon in place of google/gemini-4-carbon for the
+gemini seat in .claude/rules/external/verifier-panel.md and in the
+seeding and VERIFIER DIVERSITY paragraphs of .claude/commands/flow.md
+(maintainer decision, 2026-12-09). google/gemini-4-carbon fills the
+seat only as a fallback with maintainer approval; that condition is
+stated once, in verifier-panel.md, the normative rule file, and cites
+the decision by its date alone, as the private-references test asks.
+
+The fleet model list's third-family picks are unchanged: rule 18 names
+google/gemini-4-carbon there as a third-family pick, not as the gemini
+seat, so the pick lists in verifier-panel.md and flow.md stay as they
+are.
+
+Updates the 4 pinned digests: the seeding and VERIFIER DIVERSITY
+paragraph sha256s in tools/check-flow-mode.py, and the panel-rules
+paragraph sha256 and the whole-file sha256 of verifier-panel.md in
+tools/test-check-flow-mode.py. CODE_SHA256 is unchanged because
+code_form() replaces each pinned paragraph sha256 before hashing.
