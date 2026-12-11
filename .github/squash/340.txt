@@ -1,0 +1,31 @@
+Move the pinned Claude Code CLI to 2.1.340 (#340)
+
+The maintainer decided on 2026-12-11 that the Claude Code CLI that pull
+requests are validated with follows the CLI installed on the machine
+that runs the local battery, tools/run_all_checks.sh, and that the 2
+move together. That script refuses to validate when claude --version
+reports a version other than the pin, so CI and the local battery
+validate the manifests with the same CLI version. That CLI now reports
+2.1.340, so CLAUDE_CODE_VERSION in .github/workflows/plugin-validate.yml
+moves from 2.1.318 to 2.1.340. That line is the only pin; the older
+versions in test fixtures and comments are examples, not pins.
+
+A comment in that workflow now states this policy. The comment in
+.github/workflows/plugin-drift.yml on the monthly touch of the
+repository no longer says that the touch bumps the pin: it bumps the
+pin only in a month when that CLI has moved, and is another commit to
+main otherwise.
+
+The Plugin manifests job installs the CLI from the npm registry with
+npm install -g at the pinned version and runs its 3 strict validations
+with that CLI, so its run on this pull request fails when the registry
+has no 2.1.340 or when a validation fails. It is a required check, so
+the merge waits for it to pass.
+
+A query of the GitHub advisory database on 2026-12-11, at 100 rows a
+page and with no further page, returned 30 advisories for the package.
+The vulnerable version ranges in the response were recorded as a set
+of 27 distinct ranges, without the advisory or the package that each
+range belongs to, so the record does not show a range of this package
+for each advisory. Each recorded range ends before 2.1.251, so none of
+them includes 2.1.340.
