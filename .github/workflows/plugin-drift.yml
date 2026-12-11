@@ -23,14 +23,20 @@ name: Plugin manifest drift
 # monthly reminder to touch the repository when no code has landed. The pin,
 # CLAUDE_CODE_VERSION in plugin-validate.yml, follows the Claude Code CLI on the
 # machine that runs tools/run_all_checks.sh, so the touch bumps that pin only in a
-# month when that CLI has moved, doing the pin maintenance in the same commit; in a
-# month when it has not, the touch is another commit to main. Either resets the
-# clock. Do not delete that monthly commit as noise. The dormancy backstop is
-# re-verifying against the then-current CLI immediately before submission.
+# month when that CLI has moved, doing the pin maintenance in the same commit,
+# where the 2 tarball integrity values beside it move too; in a month when it has
+# not, the touch is another commit to main. Either resets the clock. Do not delete
+# that monthly commit as noise. The dormancy backstop is re-verifying against the
+# then-current CLI immediately before submission.
 #
 # This never gates a merge. It runs on no pull request and must not become a
 # required check: a red run here means the outside world moved, not that someone's
 # change was wrong.
+#
+# Residual, by design: this job installs the current release as a reader would,
+# so it pins no tarball integrity: npm checks the wrapper and its platform package
+# against the registry's own record only, and the install script of that release
+# runs. The job holds a read-only token and gates nothing.
 
 on:
   schedule:

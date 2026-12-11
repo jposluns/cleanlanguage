@@ -28,6 +28,32 @@ name: Plugin manifests
 # version other than this pin, so CI and the local battery validate the manifests
 # with the same CLI version.
 #
+# The npm tarballs of that version are pinned too, by their sha512 integrity:
+# CLAUDE_CODE_INTEGRITY for the package @anthropic-ai/claude-code, a wrapper that
+# holds an install script, and CLAUDE_CODE_LINUX_X64_INTEGRITY for the platform
+# package @anthropic-ai/claude-code-linux-x64, which holds the CLI binary for the
+# ubuntu-latest runner. The install step stops on a runner other than Linux on
+# x86_64 and on a value that is not of the sha512 form. It fetches each tarball
+# with npm pack and stops when a file is missing or when the sha512 of a file it
+# fetched is not its pinned value. It then installs the 2 checked files with
+# --ignore-scripts, so npm runs no install script of its own choosing, and with
+# --omit=optional, so npm fetches no platform package of the wrapper from the
+# registry. Installed that way, claude --version exits 1, because nothing has yet
+# linked the platform binary into the wrapper. So the step then runs node on
+# install.cjs of the installed wrapper, which it finds under npm root -g and stops
+# unless that path is a regular file, and it stops unless claude --version then
+# reports the pinned version. That script runs because it is part of the checked
+# wrapper tarball: it is the wrapper's own install script, and it links or copies
+# the installed platform binary over the wrapper's bin/claude.exe. This runs code
+# that the pin covers, and only that script, named here; the pins guard the bytes,
+# not their behaviour, and nothing in this step reads what install.cjs does.
+# A version bump changes the 3 lines in 1 commit: read each new value with
+#   npm view <package>@<version> dist.integrity
+# and confirm it against the sha512 of the tarball that npm pack fetches.
+# Residual: the step does not read what install.cjs does or what the wrapper runs
+# when claude starts, and plugin-drift.yml installs the current release with no
+# pinned integrity, by design.
+#
 # No paths filter, deliberately. A path-filtered required check never reports on a
 # pull request outside its paths and blocks the merge as forever-pending, so keeping
 # this unfiltered lets it be a required check: the triggers ask GitHub for a run on
@@ -51,6 +77,8 @@ permissions:
 
 env:
   CLAUDE_CODE_VERSION: "2.1.340"
+  CLAUDE_CODE_INTEGRITY: "sha512-KAMkg/nsabTP2JrpAjOxCxfB6bicjgGHQ7T2+vIvoi6ycMFNzH0f1Uz3DA+r/6uaE4nXjaZpCmvt2b0oPNW2dw=="
+  CLAUDE_CODE_LINUX_X64_INTEGRITY: "sha512-dznOavsCQ7xtNztwWeE/f1Jj8Rd6hfdwAWd4n6nXNnrWSnYP8nI8jymNSQw+LSa1tjAtKlcD8QtU94TkAgWhAg=="
 
 jobs:
   check:
@@ -62,9 +90,57 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Install the pinned Claude Code CLI
+      # node runs install.cjs because --ignore-scripts leaves the platform binary
+      # unlinked and claude --version would exit 1. The script is part of the
+      # checked wrapper tarball, so this runs code that the pin covers; the pins
+      # guard its bytes, not its behaviour.
+      - name: Install the pinned Claude Code CLI from its checked tarballs
         shell: bash
-        run: npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+        run: |
+          set -euo pipefail
+          if [ "$(uname -s) $(uname -m)" != "Linux x86_64" ]; then
+            echo "only the linux-x64 package is pinned, and this runner is $(uname -s) $(uname -m), so nothing is installed" >&2
+            exit 1
+          fi
+          for pinned in "${CLAUDE_CODE_INTEGRITY}" "${CLAUDE_CODE_LINUX_X64_INTEGRITY}"; do
+            if ! [[ "${pinned}" =~ ^sha512-[A-Za-z0-9+/]{85}[AQgw]==$ ]]; then
+              echo "a pinned integrity is not a sha512 integrity value, so nothing is installed" >&2
+              exit 1
+            fi
+          done
+          packed="$(mktemp -d)"
+          fetch_checked() {
+            local file="$2-${CLAUDE_CODE_VERSION}.tgz" actual
+            npm pack "$1@${CLAUDE_CODE_VERSION}" --ignore-scripts --pack-destination "${packed}"
+            if [ ! -f "${packed}/${file}" ]; then
+              echo "npm pack left no ${file}, so nothing is installed" >&2
+              exit 1
+            fi
+            actual="sha512-$(openssl dgst -sha512 -binary "${packed}/${file}" | base64 -w 0)"
+            if [ "${actual}" != "$3" ]; then
+              echo "${file} hashes to ${actual}, not the pinned $3, so nothing is installed" >&2
+              exit 1
+            fi
+          }
+          fetch_checked @anthropic-ai/claude-code anthropic-ai-claude-code "${CLAUDE_CODE_INTEGRITY}"
+          fetch_checked @anthropic-ai/claude-code-linux-x64 anthropic-ai-claude-code-linux-x64 "${CLAUDE_CODE_LINUX_X64_INTEGRITY}"
+          npm install -g --ignore-scripts --omit=optional --no-audit --no-fund \
+            "${packed}/anthropic-ai-claude-code-${CLAUDE_CODE_VERSION}.tgz" \
+            "${packed}/anthropic-ai-claude-code-linux-x64-${CLAUDE_CODE_VERSION}.tgz"
+          wrapper="$(npm root -g)/@anthropic-ai/claude-code"
+          if [ -L "${wrapper}/install.cjs" ] || [ ! -f "${wrapper}/install.cjs" ]; then
+            echo "${wrapper}/install.cjs is missing or not a regular file, so the platform binary is not linked" >&2
+            exit 1
+          fi
+          (cd "${wrapper}" && node install.cjs)
+          installed="$(claude --version)"
+          case "${installed}" in
+            "${CLAUDE_CODE_VERSION}" | "${CLAUDE_CODE_VERSION} "*) ;;
+            *)
+              echo "claude --version reports ${installed:-nothing}, not the pinned ${CLAUDE_CODE_VERSION}" >&2
+              exit 1
+              ;;
+          esac
 
       - name: Report the CLI version actually installed
         shell: bash

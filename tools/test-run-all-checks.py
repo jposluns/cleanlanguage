@@ -29,6 +29,15 @@ it; a reading case requires that. A command line that is neither such a run text
 an exception fails, so does a command line that repeats, and so does an entry of EXCEPTIONS that
 names no step of a selected workflow.
 
+Install step. The exception for the install step of plugin-validate.yml is keyed on its whole run
+text, INSTALL_RUN, so a step that differs from it in any way fails as a run text that the script
+does not run. INSTALL_RUN must itself hold the npm install line with --ignore-scripts, then the line
+that runs node on install.cjs of the installed wrapper, then the line that reads claude --version,
+each exactly once and in that order. 4 install step cases hold this: INSTALL_RUN must meet it, and
+each of 3 changed copies of INSTALL_RUN must fail it, 1 without the install.cjs call, 1 without
+--ignore-scripts and 1 with the install.cjs call after claude --version, so neither can be dropped
+from INSTALL_RUN and the workflow together without a failure.
+
 Behaviour. Each case copies the script into a temporary tree whose tools/ folder holds a stub in
 place of each script a command line names, beside a copy of plugin-validate.yml and a skill folder
 for the staged validation, and runs it with bash as a separate process. A stub records its name, its
@@ -111,10 +120,84 @@ STAGED_RUN = "\n".join((
     'cp -r cleanlanguage/skills/cleanlanguage "${staged}/skills/cleanlanguage"',
     'claude plugin validate "${staged}/skills" --strict',
 ))
+# The install step of plugin-validate.yml: it installs the pinned version only from the wrapper and
+# linux-x64 tarballs whose sha512 equals CLAUDE_CODE_INTEGRITY and CLAUDE_CODE_LINUX_X64_INTEGRITY,
+# with --ignore-scripts, then runs node on install.cjs of the installed wrapper, a regular file under
+# npm root -g that came in the checked wrapper tarball, which links the platform binary, and only
+# then reads claude --version. An install step without those checks is a run text that the script
+# does not run, and fails.
+INSTALL_RUN = "\n".join((
+    "set -euo pipefail",
+    'if [ "$(uname -s) $(uname -m)" != "Linux x86_64" ]; then',
+    '  echo "only the linux-x64 package is pinned, and this runner is $(uname -s) $(uname -m), so nothing is '
+    'installed" >&2',
+    "  exit 1",
+    "fi",
+    'for pinned in "${CLAUDE_CODE_INTEGRITY}" "${CLAUDE_CODE_LINUX_X64_INTEGRITY}"; do',
+    '  if ! [[ "${pinned}" =~ ^sha512-[A-Za-z0-9+/]{85}[AQgw]==$ ]]; then',
+    '    echo "a pinned integrity is not a sha512 integrity value, so nothing is installed" >&2',
+    "    exit 1",
+    "  fi",
+    "done",
+    'packed="$(mktemp -d)"',
+    "fetch_checked() {",
+    '  local file="$2-${CLAUDE_CODE_VERSION}.tgz" actual',
+    '  npm pack "$1@${CLAUDE_CODE_VERSION}" --ignore-scripts --pack-destination "${packed}"',
+    '  if [ ! -f "${packed}/${file}" ]; then',
+    '    echo "npm pack left no ${file}, so nothing is installed" >&2',
+    "    exit 1",
+    "  fi",
+    '  actual="sha512-$(openssl dgst -sha512 -binary "${packed}/${file}" | base64 -w 0)"',
+    '  if [ "${actual}" != "$3" ]; then',
+    '    echo "${file} hashes to ${actual}, not the pinned $3, so nothing is installed" >&2',
+    "    exit 1",
+    "  fi",
+    "}",
+    'fetch_checked @anthropic-ai/claude-code anthropic-ai-claude-code "${CLAUDE_CODE_INTEGRITY}"',
+    "fetch_checked @anthropic-ai/claude-code-linux-x64 anthropic-ai-claude-code-linux-x64 "
+    '"${CLAUDE_CODE_LINUX_X64_INTEGRITY}"',
+    "npm install -g --ignore-scripts --omit=optional --no-audit --no-fund \\",
+    '  "${packed}/anthropic-ai-claude-code-${CLAUDE_CODE_VERSION}.tgz" \\',
+    '  "${packed}/anthropic-ai-claude-code-linux-x64-${CLAUDE_CODE_VERSION}.tgz"',
+    'wrapper="$(npm root -g)/@anthropic-ai/claude-code"',
+    'if [ -L "${wrapper}/install.cjs" ] || [ ! -f "${wrapper}/install.cjs" ]; then',
+    '  echo "${wrapper}/install.cjs is missing or not a regular file, so the platform binary is not linked" >&2',
+    "  exit 1",
+    "fi",
+    '(cd "${wrapper}" && node install.cjs)',
+    'installed="$(claude --version)"',
+    'case "${installed}" in',
+    '  "${CLAUDE_CODE_VERSION}" | "${CLAUDE_CODE_VERSION} "*) ;;',
+    "  *)",
+    '    echo "claude --version reports ${installed:-nothing}, not the pinned ${CLAUDE_CODE_VERSION}" >&2',
+    "    exit 1",
+    "    ;;",
+    "esac",
+))
+# The lines that INSTALL_RUN holds, each exactly once and in this order: npm installs the checked
+# tarballs with no install script, node runs install.cjs of the installed wrapper, and the step reads
+# claude --version only after that.
+INSTALL_ORDER = (
+    "npm install -g --ignore-scripts --omit=optional --no-audit --no-fund \\",
+    '(cd "${wrapper}" && node install.cjs)',
+    'installed="$(claude --version)"',
+)
+# Install steps that install_problems must refuse, each a label and the run text: INSTALL_RUN without
+# the install.cjs call, without --ignore-scripts on the npm install line, and with the install.cjs
+# call after claude --version.
+INSTALL_CASES = (
+    ("no install.cjs call", INSTALL_RUN.replace('\n(cd "${wrapper}" && node install.cjs)', "")),
+    ("no --ignore-scripts on npm install",
+     INSTALL_RUN.replace("npm install -g --ignore-scripts --omit=optional", "npm install -g --omit=optional")),
+    ("install.cjs after claude --version",
+     INSTALL_RUN.replace('(cd "${wrapper}" && node install.cjs)\ninstalled="$(claude --version)"',
+                         'installed="$(claude --version)"\n(cd "${wrapper}" && node install.cjs)')),
+)
 # (workflow, run text): the command line of the script that stands in for that step, and why.
 EXCEPTIONS = {
-    ("plugin-validate.yml", 'npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"'):
-        ("plugin_manifests", "the script installs nothing; it checks the pinned version instead"),
+    ("plugin-validate.yml", INSTALL_RUN):
+        ("plugin_manifests", "the script installs nothing and runs no install.cjs; it checks the pinned "
+         "version instead, and the shape check of tools/test-ci-status.sh reads the 3 pins"),
     ("plugin-validate.yml", "claude --version"):
         ("plugin_manifests", "the script reads claude --version and compares it with the pin"),
     ("plugin-validate.yml", STAGED_RUN):
@@ -285,6 +368,33 @@ def coverage(failures: list) -> tuple:
             failures.append(f"the command line {line!r} of tools/run_all_checks.sh is no run text of a "
                             "selected workflow")
     return count, len(steps), lines
+
+
+def install_problems(run: str) -> list:
+    """The ways in which the install step run text breaks INSTALL_ORDER: a line of it that is not
+    held exactly once, each line being the text between line feeds, or one that comes before the
+    line it must follow."""
+    lines, problems, at = run.split("\n"), [], -1
+    for want in INSTALL_ORDER:
+        count = lines.count(want)
+        if count != 1:
+            problems.append(f"the install step holds the line {want!r} {count} times, not once")
+            continue
+        index = lines.index(want)
+        if index < at:
+            problems.append(f"the install step holds the line {want!r} before the line it must follow")
+        at = max(at, index)
+    return problems
+
+
+def install_cases(failures: list) -> int:
+    """Check INSTALL_RUN against INSTALL_ORDER, and that install_problems refuses each run text of
+    INSTALL_CASES; the count of cases."""
+    failures += install_problems(INSTALL_RUN)
+    for label, run in INSTALL_CASES:
+        if run == INSTALL_RUN or not install_problems(run):
+            failures.append(f"an install step with {label}: install_problems finds nothing wrong with it")
+    return 1 + len(INSTALL_CASES)
 
 
 PY_STUB = '''import os, stat, sys
@@ -619,6 +729,7 @@ def main() -> int:
         if digest != SCRIPT_SHA256:
             failures.append(f"tools/run_all_checks.sh has sha256 {digest}, not the reviewed {SCRIPT_SHA256}")
         reads = reading(failures)
+        installs = install_cases(failures)
         count, steps, lines = coverage(failures)
         pinned = read_pin(failures)
         cases = behaviour(lines, failures, pinned) if pinned is not None else 0
@@ -629,7 +740,7 @@ def main() -> int:
     if failures:
         return 1
     print(f"OK: {count} workflows, {steps} run steps, {len(lines)} command lines in tools/run_all_checks.sh, "
-          f"{cases} behaviour cases, {reads} reading cases")
+          f"{cases} behaviour cases, {reads} reading cases, {installs} install step cases")
     return 0
 
 
