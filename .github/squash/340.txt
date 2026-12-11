@@ -7,6 +7,11 @@ the 2 move together. CLAUDE_CODE_VERSION in
 That line is the only pin; the older versions in test fixtures and
 comments are examples, not pins.
 
-Version 2.1.340 is on the npm registry, and no GitHub security advisory
-lists it. With 2.1.340, the 3 strict validations of plugin_manifests in
-tools/run_all_checks.sh pass.
+A comment in that workflow now states this policy.
+
+Version 2.1.340 is on the npm registry. A query of the GitHub advisory
+database on 2026-12-11 found no advisory that affects 2.1.340; all 30
+advisories for the package end below 2.1.251. On the head of this
+pull request, with CLI 2.1.340, the 3 strict validations that
+plugin_manifests in tools/run_all_checks.sh makes all pass when run
+one by one.

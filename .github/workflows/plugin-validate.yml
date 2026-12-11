@@ -22,6 +22,8 @@ name: Plugin manifests
 # is that it goes stale, and a stale validator produces a FALSE GREEN while users
 # install with current versions. That risk is covered by plugin-drift.yml, which runs
 # the same checks against the current release on a schedule.
+# The pin follows the Claude Code CLI installed on the orchestration host, and the
+# 2 move together, by maintainer decision.
 #
 # No paths filter, deliberately. A path-filtered required check never reports on a
 # pull request outside its paths and blocks the merge as forever-pending, so keeping
