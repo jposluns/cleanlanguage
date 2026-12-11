@@ -4,10 +4,11 @@ name: Generated-source regenerate commands
 # .aiqt/gensrc.json in a fresh copy of the repository and requires it to exit
 # 0, so a registry command that names a mode its tool refuses fails here.
 #
-# The paths below cover the registry, each tool a regenerate command names,
-# the files those tools import, load or run, the inputs they read, the test and
-# this workflow, so a change to any of them alone runs the test. The test's
-# WorkflowPathsTest takes the tools from the registry and requires both
+# The paths below cover the registry, each file a regenerate command runs, the
+# files those tools import, load or run, the inputs they read, the test, the
+# .gitignore that the test reads and this workflow, so a change to any of them
+# alone runs the test. The test's WorkflowPathsTest takes, for each registry
+# entry, the files its command runs and requires the paths list of both
 # triggers to list them and the further inputs that the test names. See the
 # test for its scope and residuals; as a path-filtered check, this workflow
 # reports nothing on a pull request outside its paths.
@@ -39,6 +40,7 @@ on:
       - "site/**"
       - "site-src/**"
       - ".baseline/pin.toml"
+      - ".gitignore"
   push:
     branches:
       - main
@@ -67,6 +69,7 @@ on:
       - "site/**"
       - "site-src/**"
       - ".baseline/pin.toml"
+      - ".gitignore"
 
 permissions:
   contents: read
