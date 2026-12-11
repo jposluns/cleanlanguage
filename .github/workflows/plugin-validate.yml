@@ -53,9 +53,9 @@ name: Plugin manifests
 # step then stops unless bin/claude.exe is byte-equal (cmp) to the checked
 # claude-code-linux-x64/claude, unless the claude in the bin folder of npm prefix
 # -g resolves into the wrapper, unless that claude, run by its path and not
-# found on PATH, reports the pinned version, and unless the first claude on PATH
-# resolves, by readlink -f, to the same file, so that the later steps, which
-# find claude on PATH, run the checked claude. This runs code that the pin
+# found on PATH, reports the pinned version, and unless the first claude on PATH,
+# as PATH stands during this step, resolves, by readlink -f, to the same file,
+# so a lookup on that PATH yields the checked claude. This runs code that the pin
 # covers, and only that script, named here; the pins guard the bytes, not their
 # behaviour. A version bump changes the 3 lines in 1 commit: read each new value
 # with
@@ -65,7 +65,10 @@ name: Plugin manifests
 # runs when claude starts, beyond the byte equality of bin/claude.exe. It checks
 # only the @anthropic-ai folder and the wrapper for packages that were not
 # checked, not the rest of the global tree. The later steps find claude on PATH
-# again; the step checks only what that lookup finds while the step runs.
+# again; the step checks only what that lookup finds while the step runs. A
+# GITHUB_PATH or GITHUB_ENV write made during the step, for example by npm,
+# install.cjs or claude, takes effect in the later steps and is not seen by the
+# guard; the pins cover the code of install.cjs and claude, not npm itself.
 # tools/test-run-all-checks.py holds each check of this step a second time, so a
 # line dropped from the step or added to it fails there, unless that second copy
 # changes in the same commit. plugin-drift.yml installs the current release with
@@ -111,8 +114,8 @@ jobs:
       # unlinked and claude --version would exit 1. The script is part of the
       # checked wrapper tarball, so this runs code that the pin covers; the pins
       # guard its bytes, not its behaviour. --offline with a new empty cache keeps
-      # npm from installing the wrapper's optional platform packages from the
-      # registry, which --omit=optional alone does not do on a global install.
+      # npm from placing a registry copy of an optional platform package of the
+      # wrapper, which --omit=optional alone does not do on a global install.
       - name: Install the pinned Claude Code CLI from its checked tarballs
         shell: bash
         run: |

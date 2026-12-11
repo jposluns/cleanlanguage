@@ -39,7 +39,7 @@ offline install line with its 2 tarball path arguments, the installed folders, t
 node_modules folder, the check that install.cjs is a regular file, the install.cjs call, the cmp of
 bin/claude.exe with the checked platform binary, the check that the claude of the npm global bin
 folder resolves into the wrapper, the version read through it, the version comparison and the check
-that the first claude on PATH resolves to that same file, so that the later steps run it.
+that the first claude on PATH, as PATH stands during the step, resolves to that same file.
 INSTALL_RUN must hold the lines of each guard together, exactly once and in that order, and no line
 that no guard holds. The install step cases hold this: INSTALL_RUN must meet it, and each run text
 of install_variants must fail it: INSTALL_RUN without each guard, without each line of a guard of
@@ -136,9 +136,9 @@ STAGED_RUN = "\n".join((
 # and the wrapper no node_modules folder, runs node on install.cjs of the installed wrapper, checks
 # that bin/claude.exe is byte-equal to the checked platform binary, and reads the version through the
 # claude of the npm global bin folder after checking that it resolves into the wrapper, then checks
-# that the first claude on PATH resolves to that same file, so that the later steps run it. A workflow
-# step that differs from this text is a run text that the script does not run, and fails; that this
-# text itself holds each check is what INSTALL_GUARDS holds.
+# that the first claude on PATH, as PATH stands during the step, resolves to that same file. A
+# workflow step that differs from this text is a run text that the script does not run, and fails;
+# that this text itself holds each check is what INSTALL_GUARDS holds.
 INSTALL_RUN = "\n".join((
     "set -euo pipefail",
     'if [ "$(uname -s) $(uname -m)" != "Linux x86_64" ]; then',
