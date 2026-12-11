@@ -255,6 +255,7 @@ SCANNED = (
     ".github/workflows/agent-plugin-manifest.yml",
     ".github/workflows/ci-status-test.yml",
     ".github/workflows/draft-guard.yml",
+    ".github/workflows/gensrc-regenerate.yml",
     ".github/workflows/install-page.yml",
     ".github/workflows/link-check.yml",
     ".github/workflows/manifest-icon.yml",
