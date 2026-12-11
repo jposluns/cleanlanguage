@@ -106,7 +106,7 @@ TOOLS = Path(__file__).resolve().parent
 TEST_NAME = "tools/test-install-page.py"
 TEST = TOOLS / "test-install-page.py"
 # The sha256 of the bytes of TEST that this check accepts. Record a new digest only after reading the whole change.
-TEST_SHA256 = "6a83b51040f0085ad03d99a51fca9271a77625d71729b9925c80aa774b8cbfc6"
+TEST_SHA256 = "4a48b0129465c83d1d2014a8bff88166cc7a4d50e4f57066ae660aef0591e2ec"
 # Each name that holds a baseline version, with the call that its 1 pinned assignment makes, as ast.unparse() writes it.
 VERSION_NAMES = {"BASELINE": "pinned_baseline()", "PAGE_BASELINE": "page_baseline(BASELINE)"}
 # The nodes that bind or declare a name in their name field.

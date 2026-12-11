@@ -282,35 +282,37 @@ change. The residuals, stated once:
    and an edit that weakens version_pin_problems(), the version pin, itself:
    the pin fails on any other edit of their code, so a weakened matcher,
    scope walk or control shows in the diff, but its digests live in this
-   file. The checking code calls builtins and the ast module by name, so a
-   rebinding of 1 of them in this process, by code of this file or by code
-   that it loads, can change what it reports, and nothing in this process
-   reports that. The test cannot hold itself against its own edits or its
-   own process, so the version pin inside this file does not hold the
-   version guarantee against an edit of this file or such a rebinding.
-   The separate check tools/check-install-page-test.py holds it for the
-   bytes of this file alone: the workflow runs it as a step before the step
-   that runs this test, and it reads the bytes of this file without running
-   them, fails unless their sha256 is its TEST_SHA256, and runs the binding
-   rule of version_binding_problems() with its own ast, in a process of its
-   own that no rebinding in this test's process reaches. It does not hold a
-   change of this file made after it has read it and before this test runs,
-   and tools/run_all_checks.sh runs this test even after it has failed and
-   only exits 1 at its end. So every edit of this file,
-   a comment or a docstring included, fails there until TEST_SHA256 is renewed,
+   file. The checking code calls builtins and the ast module by name and reads
+   __file__, so a rebinding of 1 of them in this process, by code of this file
+   or by code that it loads, can change what it reports, and nothing in this
+   process reports that. The test cannot hold itself against its own edits or
+   its own process, so the version pin inside this file does not hold the
+   version guarantee against an edit of this file or such a rebinding. The
+   separate check tools/check-install-page-test.py holds it for the bytes of
+   this file alone: the workflow runs it as a step before the step that runs
+   this test, and it reads the bytes of this file without running them, fails
+   unless their sha256 is its TEST_SHA256, and runs the binding rule of
+   version_binding_problems() with its own ast, in a process of its own that no
+   rebinding in this test's process reaches. So every edit of this file, a
+   comment or a docstring included, fails there until TEST_SHA256 is renewed,
    which shows in the diff. A renewed digest makes the edit visible; it does
    not refuse it. Once it is renewed, a binding that the scan does not read,
-   such as globals()["BASELINE"] = value, passes that check too. The check
-   reads no other file, so it does not hold code that this test loads into
-   its own process, such as tools/check-inline-code.py in version_problems()
-   and tools/check-baseline-pin.py in pinned_baseline(), either of which can
-   set BASELINE or PAGE_BASELINE of this module while it runs and pass that
-   check (item 3). Nor does it hold itself, the workflow or
-   tools/run_all_checks.sh. Its suite, tools/test-check-install-page-test.py,
-   which the workflow runs as a step before both, tests it and reads the
-   workflow's step order as text; an edit of that suite passes too. This
-   file must never pin the sha256 of that check, since that check pins the
-   sha256 of this file.
+   such as globals()["BASELINE"] = value, passes that check too. The check does
+   not hold a change of this file made after it has read it and before this
+   test runs, or a run of this test on its own, such as
+   python3 -I tools/test-install-page.py with no run of the check before it, in
+   which a rebinding in this test's process that weakens the binding rule goes
+   unreported; and tools/run_all_checks.sh runs this test even after the check
+   has failed and only exits 1 at its end. The check reads no other file, so it
+   does not hold code that this test loads into its own process, such as
+   tools/check-inline-code.py in version_problems() and
+   tools/check-baseline-pin.py in pinned_baseline(), either of which can set
+   BASELINE or PAGE_BASELINE of this module while it runs and pass that check
+   (item 3). Nor does it hold itself, the workflow or tools/run_all_checks.sh.
+   Its suite, tools/test-check-install-page-test.py, which the workflow runs as
+   a step before both, tests it and reads the workflow's step order as text; an
+   edit of that suite passes too. This file must never pin the sha256 of that
+   check, since that check pins the sha256 of this file.
 5. The residuals of the gate's own guarantee, which its module docstring
    accepts, are unchanged, including how Pages really matches `:name` and a
    splat across `/`, which has not been observed (an inference, made with
@@ -430,9 +432,9 @@ those KEPT_TOKENS names, since a case writes the baseline version of the pages
 it tests as PAGE_BASELINE, and 1 is
 version_binding_problems(), whose docstring states what it reports and what it
 passes, with the version pin, version_pin_problems(), which holds its code by
-sha256; tools/check-install-page-test.py runs the same rule in a process of
-its own before this test (residual 4). BASELINE, read from ``.baseline/pin.toml``, is the pinned
-version.
+sha256; tools/check-install-page-test.py runs the same rule in a process of its
+own before this test (residual 4). BASELINE, read from ``.baseline/pin.toml``,
+is the pinned version.
 The gate reads the build under site/ outside site/draft/, so the cases test
 those pages, in their copy, at the baseline they carry (page_baseline()): with
 base / and no preview in site-src/site.json, as on main, that build is the
@@ -6985,23 +6987,24 @@ def version_binding_problems(source: str | None = None) -> list[str]:
     runs, through an assignment, globals(), setattr or exec, by code of this file or by code that this file loads, can
     change what it reports, and nothing in this process reports such a rebinding. The separate check
     tools/check-install-page-test.py holds the same rule against that route: the workflow and tools/run_all_checks.sh
-    run it before they run this test, in a process of its own, with its own ast module, on the bytes of this file,
-    which it reads without running them and holds to its TEST_SHA256. This check is a 2nd reading of that rule from
-    inside the test, and it keeps the negative controls below, which that check's suite does not hold. What neither
-    holds: a change of this file made after that check has read it and before this test runs, such as by a step
-    between the 2 or by a process left running; a run of this test after that check has failed, which
-    tools/run_all_checks.sh allows, since it records a failure and goes on; code that runs in that check's own process
-    before it reads this file, such as a site-packages hook that -I does not ignore; and a drift between the rule here
-    and the rule there, which nothing compares. The version pin fails on any edit of the code of this function, of
-    unscoped_statements() or of VERSION_NAMES, until a new digest is recorded in VERSION_PIN_SHA256, which shows in the
-    diff. The pin does not hold a comment or a docstring, this one included, or layout. Neither layer can refuse an
-    edit made together with its new digest, or an edit that weakens version_pin_problems() itself or its call in
-    main(); those rest on review (the docstring of version_pin_problems() and residual 4 of the module docstring),
-    though each fails tools/check-install-page-test.py until its TEST_SHA256 is renewed, which shows in the diff. The
-    controls catch each weakening that 1 of them varies, and need no new digest to do so; no finite set of controls
-    catches every
-    weakening, such as a matcher that accepts the function name in another letter case or 1 other chosen value, or a
-    scan that skips a binding form in a place that no control puts it, so those rest on the pin and on review.
+    run it before they run this test, in a process of its own, with its own ast module, on the bytes of this file, which
+    it reads without running them and holds to its TEST_SHA256. This check is a 2nd reading of that rule from inside the
+    test, and it keeps the negative controls that it runs on its own source, which that check's suite does not hold.
+    What neither holds: a change of this file made after that check has read it and before this test runs, such as by a
+    step between the 2 or by a process left running; a run of this test on its own, such as
+    python3 -I tools/test-install-page.py with no run of that check before it, in which such a rebinding goes
+    unreported; a run of this test after that check has failed, which tools/run_all_checks.sh allows, since it records a
+    failure and goes on; code that runs in that check's own process before it reads this file, such as a site-packages
+    hook that -I does not ignore; and a drift between the rule here and the rule there, which nothing compares. The
+    version pin fails on any edit of the code of this function, of unscoped_statements() or of VERSION_NAMES, until a
+    new digest is recorded in VERSION_PIN_SHA256, which shows in the diff. The pin does not hold a comment or a
+    docstring, this one included, or layout. Neither layer can refuse an edit made together with its new digest, or an
+    edit that weakens version_pin_problems() itself or its call in main(); those rest on review (the docstring of
+    version_pin_problems() and residual 4 of the module docstring), though each fails tools/check-install-page-test.py
+    until its TEST_SHA256 is renewed, which shows in the diff. The controls catch each weakening that 1 of them varies,
+    and need no new digest to do so; no finite set of controls catches every weakening, such as a matcher that accepts
+    the function name in another letter case or 1 other chosen value, or a scan that skips a binding form in a place
+    that no control puts it, so those rest on the pin and on review.
 
     Nothing else is reported. The check reads the syntax tree and does not run the file, so a binding of the name that
     none of these forms makes passes with no report, such as globals()["NAME"] = value,
@@ -7220,16 +7223,15 @@ def version_pin_problems(source: str | None = None) -> list[str]:
     A change of a comment, of a docstring or of layout alone keeps the syntax tree and the digest, so it needs no new
     digest and is held by review alone.
 
-    What this pin does not hold. It reads the syntax tree and writes a module or a class by its name, so it does not
-    see a rebinding made through globals(), setattr or exec that leaves each pinned statement and the text of each
-    pinned value as they were: a rebinding of an attribute of a module or a class, such as ast.unparse, of a module or
-    a class by another of the same name, of a builtin or of __file__. The checking code calls those objects by name, so
-    such a rebinding in this process can weaken it; tools/check-install-page-test.py, which runs the same binding rule
-    in a process of its own before this test runs, holds the rule against that route, and the docstring of
-    version_binding_problems() states what remains. This check itself,
-    version_pin_names() and the helpers they share with the reader pin, such as binding_sites(), top_statements(),
-    reader_pin_text() and pin_value(), call builtins, modules and functions by name, so a rebinding of 1 of those can
-    weaken this pin itself; that rests on review too.
+    What this pin does not hold. It reads the syntax tree and writes a module or a class by its name, so it does not see
+    a rebinding made through globals(), setattr or exec that leaves each pinned statement and the text of each pinned
+    value as they were: a rebinding of an attribute of a module or a class, such as ast.unparse, of a module or a class
+    by another of the same name, of a builtin or of __file__. The checking code calls those objects by name, so such a
+    rebinding in this process can weaken it; tools/check-install-page-test.py, which runs the same binding rule in a
+    process of its own before this test runs, holds the rule against that route, and the docstring of
+    version_binding_problems() states what remains. This check itself, version_pin_names() and the helpers they share
+    with the reader pin, such as binding_sites(), top_statements(), reader_pin_text() and pin_value(), call builtins,
+    modules and functions by name, so a rebinding of 1 of those can weaken this pin itself; that rests on review too.
 
     The digests live in this file, beside the code that they pin. The reader pin's digests live in this file too, but
     the code that they pin lives in the gate, so an edit of the gate alone cannot renew them. Here the code, its
