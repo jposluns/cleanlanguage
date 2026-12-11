@@ -193,6 +193,10 @@ def ignore(directory: str, names: list) -> set:
 
 class RegenerateTest(unittest.TestCase):
 
+    def setUp(self):
+        # The number of commands that assert_runs has been called with in this test.
+        self.runs = 0
+
     def test_ignored_matches_gitignore(self):
         lines = [line.strip() for line in (REPO / ".gitignore").read_text(encoding="utf-8").split("\n")]
         self.assertEqual(sorted(line for line in lines if line and not line.startswith("#")), sorted(IGNORED))
@@ -211,6 +215,9 @@ class RegenerateTest(unittest.TestCase):
                 command = command.replace(placeholder, value)
             with self.subTest(index=index, target=entry["target"], command=command):
                 self.assert_runs(command)
+        # Every registry entry went through assert_runs: a skipped call or a shortened loop fails here.
+        self.assertEqual(self.runs, len(found))
+        self.assertGreaterEqual(self.runs, 1)
 
     def test_control_refused_command_fails(self):
         # Negative control: a command that names a mode its tool refuses fails the same runner, and the failure
@@ -223,6 +230,7 @@ class RegenerateTest(unittest.TestCase):
     def assert_runs(self, command: str):
         """Runs command in a fresh copy of the repository, a first word python3 as this interpreter with -I, and
         fails unless it exits 0."""
+        self.runs += 1
         argv = shlex.split(command)
         if argv[:1] == ["python3"]:
             argv = [sys.executable, "-I", *argv[1:]]
