@@ -277,41 +277,43 @@ change. The residuals, stated once:
    trait or error. An edit that changes a pinned literal, such as
    MAIN_CALL_PIN, BINDING_PIN_TEXTS or BINDING_PIN_INVENTORY, together with the
    code that it pins passes; that is a visible change, held by review. So
-   does an edit of version_binding_problems(), unscoped_statements(),
-   version_capture_problems(), VERSION_NAMES or the capture block,
-   VERSION_CAPTURE, made together with its new digest in VERSION_PIN_SHA256,
+   does an edit of version_binding_problems(), unscoped_statements() or
+   VERSION_NAMES made together with its new digest in VERSION_PIN_SHA256,
    and an edit that weakens version_pin_problems(), the version pin, itself:
    the pin fails on any other edit of their code, so a weakened matcher,
-   scope walk, control or capture shows in the diff, but its digests live in
-   this file. The checking code calls only the objects that VERSION_CAPTURE
-   took before any other code of this file ran, and
-   version_capture_problems() reports a later rebinding of each of them, a
-   builtin, a function or class of the ast module, Path or __file__; a
-   forged VERSION_CAPTURE, an in-place change of an object that the capture
-   does not record, code that runs before the capture block, and code that
-   Python calls while the check runs rest on review, as the docstring of
-   version_capture_problems() states. The test cannot hold itself against
-   its own edits, so the capture and the version pin inside this file do not
-   hold the version guarantee against an edit of this file. The separate
-   check tools/check-install-page-test.py holds it for the bytes of this file
-   alone: the workflow runs it as a step before the step that runs this test,
-   and it reads the bytes of this file without running them, fails unless
-   their sha256 is its TEST_SHA256, and runs the binding rule of
-   version_binding_problems() with its own ast. So every edit of this file, a
+   scope walk or control shows in the diff, but its digests live in this
+   file. The checking code calls builtins and the ast module by name and reads
+   __file__, so a rebinding of 1 of them in this process, by code of this file
+   or by code that it loads, can change what it reports, and nothing in this
+   process reports that. The test cannot hold itself against its own edits or
+   its own process, so the version pin inside this file does not hold the
+   version guarantee against an edit of this file or such a rebinding. The
+   separate check tools/check-install-page-test.py holds it for the bytes of
+   this file alone: the workflow runs it as a step before the step that runs
+   this test, and it reads the bytes of this file without running them, fails
+   unless their sha256 is its TEST_SHA256, and runs the binding rule of
+   version_binding_problems() with its own ast, in a process of its own that no
+   rebinding in this test's process reaches. So every edit of this file, a
    comment or a docstring included, fails there until TEST_SHA256 is renewed,
    which shows in the diff. A renewed digest makes the edit visible; it does
    not refuse it. Once it is renewed, a binding that the scan does not read,
-   such as globals()["BASELINE"] = value, passes that check too. The check
-   reads no other file, so it does not hold code that this test loads into
-   its own process, such as tools/check-inline-code.py in version_problems()
-   and tools/check-baseline-pin.py in pinned_baseline(), either of which can
-   set BASELINE or PAGE_BASELINE of this module while it runs and pass that
-   check (item 3). Nor does it hold itself, the workflow or
-   tools/run_all_checks.sh. Its suite, tools/test-check-install-page-test.py,
-   which the workflow runs as a step before both, tests it and reads the
-   workflow's step order as text; an edit of that suite passes too. This
-   file must never pin the sha256 of that check, since that check pins the
-   sha256 of this file.
+   such as globals()["BASELINE"] = value, passes that check too. The check does
+   not hold a change of this file made after it has read it and before this
+   test runs, or a run of this test on its own, such as
+   python3 -I tools/test-install-page.py with no run of the check before it, in
+   which no reading of the binding rule outside this test's process runs, so a
+   binding that such a rebinding lets pass goes unreported; and
+   tools/run_all_checks.sh runs this test even after the check has failed and
+   only exits 1 at its end. The check reads no other file, so it
+   does not hold code that this test loads into its own process, such as
+   tools/check-inline-code.py in version_problems() and
+   tools/check-baseline-pin.py in pinned_baseline(), either of which can set
+   BASELINE or PAGE_BASELINE of this module while it runs and pass that check
+   (item 3). Nor does it hold itself, the workflow or tools/run_all_checks.sh.
+   Its suite, tools/test-check-install-page-test.py, which the workflow runs as
+   a step before both, tests it and reads the workflow's step order as text; an
+   edit of that suite passes too. This file must never pin the sha256 of that
+   check, since that check pins the sha256 of this file.
 5. The residuals of the gate's own guarantee, which its module docstring
    accepts, are unchanged, including how Pages really matches `:name` and a
    splat across `/`, which has not been observed (an inference, made with
@@ -431,9 +433,9 @@ those KEPT_TOKENS names, since a case writes the baseline version of the pages
 it tests as PAGE_BASELINE, and 1 is
 version_binding_problems(), whose docstring states what it reports and what it
 passes, with the version pin, version_pin_problems(), which holds its code by
-sha256, and version_capture_problems(), which holds the objects that it calls
-(VERSION_CAPTURE). BASELINE, read from ``.baseline/pin.toml``, is the pinned
-version.
+sha256; tools/check-install-page-test.py runs the same rule in a process of its
+own before this test (residual 4). BASELINE, read from ``.baseline/pin.toml``,
+is the pinned version.
 The gate reads the build under site/ outside site/draft/, so the cases test
 those pages, in their copy, at the baseline they carry (page_baseline()): with
 base / and no preview in site-src/site.json, as on main, that build is the
@@ -672,48 +674,6 @@ import tokenize
 import types
 import urllib.parse
 from pathlib import Path
-
-# The version capture, taken here, after the imports and before any other code of this file runs: each object that
-# unscoped_statements(), version_binding_problems() and version_capture_problems() call or match, by the namespace
-# that owns it and its name there, with what it must still be when they run. They read no builtin, no function or
-# class of the ast module, no Path and no __file__ by name as they run; each takes the objects it calls from this tuple.
-# So a later rebinding of 1 of them, through an assignment, globals(), setattr or exec, does not change what they run,
-# and version_capture_problems() reports it. Its members, in order: the text of a 1st call of ast.unparse(), made
-# here so that the module _ast_unparse, which that call imports and binds as ast._Unparser, is loaded before the
-# record is taken; the owners, each a label and its namespace; the held objects, each an owner's label, a name and the
-# object; the names and values of the builtins module, of the ast module and of _ast_unparse; each class of the ast
-# module or of _ast_unparse with its method resolution order and the names and values of its namespace; and each
-# function of those 2 modules or of 1 of their classes with its code and defaults. The version pin holds this
-# statement; the docstring of version_capture_problems() states what still rests on review.
-VERSION_CAPTURE = (
-    ast.unparse(ast.Constant(0)),
-    (("builtins", vars(builtins)), ("ast", vars(ast)), ("_ast_unparse", vars(sys.modules["_ast_unparse"])),
-     ("pathlib", vars(sys.modules[Path.__module__])), ("types", vars(types)), ("this module", globals())),
-    tuple(("builtins", name, vars(builtins)[name])
-          for name in ("compile", "enumerate", "id", "isinstance", "len", "next", "open", "range", "repr", "set",
-                       "sorted", "type", "vars"))
-    + tuple(("ast", name, vars(ast)[name])
-            for name in ("AST", "Assign", "AsyncFunctionDef", "Attribute", "Call", "ClassDef", "Constant", "Del",
-                         "Dict", "ExceptHandler", "FunctionDef", "Global", "Load", "MatchAs", "MatchMapping",
-                         "MatchStar", "Name", "Nonlocal", "ParamSpec", "PyCF_ONLY_AST", "Starred", "Store", "Tuple",
-                         "TypeVar", "TypeVarTuple", "alias", "arg", "iter_child_nodes", "keyword", "stmt", "unparse",
-                         "walk"))
-    + (("pathlib", "Path", Path), ("types", "SimpleNamespace", types.SimpleNamespace), ("this module", "ast", ast),
-       ("this module", "Path", Path), ("this module", "__file__", __file__)),
-    (("builtins", tuple(vars(builtins).items())), ("ast", tuple(vars(ast).items())),
-     ("_ast_unparse", tuple(vars(sys.modules["_ast_unparse"]).items()))),
-    tuple((kind, kind.__mro__, tuple(vars(kind).items()))
-          for kind in {kind: None for space in (vars(ast), vars(sys.modules["_ast_unparse"]))
-                       for kind in space.values()
-                       if isinstance(kind, type) and kind.__module__ in ("ast", "_ast_unparse")}),
-    tuple((function, function.__code__, function.__defaults__, function.__kwdefaults__)
-          for function in {function: None
-                           for space in (vars(ast), vars(sys.modules["_ast_unparse"]),
-                                         *(vars(kind) for space in (vars(ast), vars(sys.modules["_ast_unparse"]))
-                                           for kind in space.values() if isinstance(kind, type)
-                                           and kind.__module__ in ("ast", "_ast_unparse")))
-                           for function in space.values() if type(function) is types.FunctionType
-                           and function.__module__ in ("ast", "_ast_unparse")}))
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GATE = REPO_ROOT / "tools" / "check-install-page.py"
@@ -6967,23 +6927,17 @@ def version_literal_problems() -> list[str]:
 
 
 def unscoped_statements(node: ast.AST):
-    """Each statement under node that no def or class under node holds, in the order of a depth-first walk. It calls
-    and matches only objects of VERSION_CAPTURE, so a rebinding of a builtin or of the ast module made after the
-    capture does not change it (version_capture_problems())."""
-    held = {(owner, name): value for owner, name, value in VERSION_CAPTURE[2]}
-    isinstance, next = held["builtins", "isinstance"], held["builtins", "next"]
-    iter_child_nodes, statement = held["ast", "iter_child_nodes"], held["ast", "stmt"]
-    scopes = (held["ast", "FunctionDef"], held["ast", "AsyncFunctionDef"], held["ast", "ClassDef"])
-    pending = [iter_child_nodes(node)]
+    """Each statement under node that no def or class under node holds, in the order of a depth-first walk."""
+    pending = [ast.iter_child_nodes(node)]
     while pending:
         child = next(pending[-1], None)
         if child is None:
             pending.pop()
             continue
-        if isinstance(child, statement):
+        if isinstance(child, ast.stmt):
             yield child
-        if not isinstance(child, scopes):
-            pending.append(iter_child_nodes(child))
+        if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            pending.append(ast.iter_child_nodes(child))
 
 
 def version_binding_problems(source: str | None = None) -> list[str]:
@@ -7029,24 +6983,30 @@ def version_binding_problems(source: str | None = None) -> list[str]:
     the rebinding or the binding form that it adds. The controls of a name with no pinned assignment, but those that
     add a rebinding or a binding form at the end, are not built; that name is reported already.
 
-    What holds this check, and what remains. It calls and matches only objects of VERSION_CAPTURE, taken when this
-    file is imported, before any other code of it runs: it reads this file with the open() and the __file__ held
-    there and parses it with the compile() held there. So a later rebinding of a builtin, of a function or a class of
-    the ast module, of Path or of __file__, through an assignment, globals(), setattr or exec, does not change the
-    objects that it calls or matches. unparse(), walk() and iter_child_nodes() of the ast module, which it calls, are
-    Python code that reads builtins and the globals of the ast module as it runs, so a rebinding of those can still
-    change what they return; version_capture_problems(), which this check runs before it reads its source and again
-    after its controls, reports each such rebinding, so the suite fails on it. The version pin fails on any edit of
-    the code of this function, of unscoped_statements(), of version_capture_problems(), of VERSION_NAMES or of the
-    statement of VERSION_CAPTURE, until a new digest is recorded in VERSION_PIN_SHA256, which shows in the diff. The
-    pin does not hold a comment or a docstring, this one included, or layout. Neither layer can refuse an edit made
-    together with its new digest, the capture block's included, an edit that weakens version_pin_problems() itself or
-    its call in main(), or a route that the docstring of version_capture_problems() lists, such as a forged
-    VERSION_CAPTURE or code that Python calls while the check runs; those rest on review (the docstrings of
-    version_capture_problems() and version_pin_problems(), and residual 4 of the module docstring). The controls catch
-    each weakening that 1 of them varies, and need no new digest to do so; no finite set of controls catches every
-    weakening, such as a matcher that accepts the function name in another letter case or 1 other chosen value, or a
-    scan that skips a binding form in a place that no control puts it, so those rest on the pin and on review.
+    What holds this check, and what remains. It calls builtins and the ast module by name in this process, so a
+    rebinding of a builtin, of a function or a class of the ast module or of __file__, made before it runs or while it
+    runs, through an assignment, globals(), setattr or exec, by code of this file or by code that this file loads, can
+    change what it reports, and nothing in this process reports such a rebinding. The separate check
+    tools/check-install-page-test.py holds the same rule against that route: the workflow and tools/run_all_checks.sh
+    run it before they run this test, in a process of its own, with its own ast module, on the bytes of this file, which
+    it reads without running them and holds to its TEST_SHA256. This check is a 2nd reading of that rule from inside the
+    test, and it keeps the negative controls that it runs on its own source, most of which that check's suite does not
+    hold. What neither holds: a change of this file made after that check has read it and before this test runs, such as
+    by a step between the 2 or by a process left running; a run of this test on its own, such as
+    python3 -I tools/test-install-page.py with no run of that check before it, in which no reading of the binding rule
+    outside this test's process runs, so a binding that such a rebinding lets pass goes unreported; a run of this test
+    after that check has failed, which tools/run_all_checks.sh allows, since it records a
+    failure and goes on; code that runs in that check's own process before it reads this file, such as a site-packages
+    hook that -I does not ignore; and a drift between the rule here and the rule there, which nothing compares. The
+    version pin fails on any edit of the code of this function, of unscoped_statements() or of VERSION_NAMES, until a
+    new digest is recorded in VERSION_PIN_SHA256, which shows in the diff. The pin does not hold a comment or a
+    docstring, this one included, or layout. Neither layer can refuse an edit made together with its new digest, or an
+    edit that weakens version_pin_problems() itself or its call in main(); those rest on review (the docstring of
+    version_pin_problems() and residual 4 of the module docstring), though each fails tools/check-install-page-test.py
+    until its TEST_SHA256 is renewed, which shows in the diff. The controls catch each weakening that 1 of them varies,
+    and need no new digest to do so; no finite set of controls catches every weakening, such as a matcher that accepts
+    the function name in another letter case or 1 other chosen value, or a scan that skips a binding form in a place
+    that no control puts it, so those rest on the pin and on review.
 
     Nothing else is reported. The check reads the syntax tree and does not run the file, so a binding of the name that
     none of these forms makes passes with no report, such as globals()["NAME"] = value,
@@ -7056,14 +7016,7 @@ def version_binding_problems(source: str | None = None) -> list[str]:
     returns: a second def pinned_baseline() or page_baseline() placed before the pinned assignment, a rebinding such
     as pinned_baseline = lambda: "x" placed there, and a body of pinned_baseline() or page_baseline() that returns a
     literal."""
-    held = {(owner, name): value for owner, name, value in VERSION_CAPTURE[2]}
-    compile, enumerate, id, isinstance, len, next, open, range, repr, set, sorted = (
-        held["builtins", name] for name in ("compile", "enumerate", "id", "isinstance", "len", "next", "open", "range",
-                                            "repr", "set", "sorted"))
-    syntax = held["types", "SimpleNamespace"](
-        **{name: value for (owner, name), value in held.items() if owner == "ast"})
-    file = held["this module", "__file__"]
-    capture = [] if source is not None else version_capture_problems()
+    syntax, file = ast, __file__
     if source is None:
         with open(file, "rb") as handle:
             text = handle.read().decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
@@ -7204,158 +7157,23 @@ def version_binding_problems(source: str | None = None) -> list[str]:
                                            + lines[statement.end_lineno:])))
     problems += [f"the negative control {what} gives no problem that this file does not give"
                  for what, control in controls if not set(version_binding_problems(control)) - set(problems)]
-    return capture + problems + [problem for problem in version_capture_problems() if problem not in capture]
-
-
-def version_capture_problems() -> list[str]:
-    """A problem for each object of VERSION_CAPTURE that is no longer what it must be, each naming the object.
-
-    Each builtin it holds must be the C function, or the immutable class, of the builtins module that has its name,
-    and SimpleNamespace that of the types module: its exact type is read with type itself, taken from the syntax of a
-    literal, (), not from a name, and compared by identity with the type of a C function, [].append, or with type. Each
-    node class it holds must be the class of that name that Python's parser makes for a fixed source, read with the
-    compile() it holds, so that no other class poses as it. Each function of the ast module it holds must be a Python
-    function of that name whose globals are the namespace of the ast module. Each held object must still be the object
-    that its owner binds to its name: a builtin in the builtins module, a function, class or constant in the ast module,
-    Path in pathlib, SimpleNamespace in types, and ast, Path and __file__ in this module; and __file__ must be the
-    file name of the code of this function. The builtins module must bind each name that it bound to the same object.
-    The ast module and _ast_unparse, which holds the code of ast.unparse(), must each bind exactly the names that it
-    bound, each to the same object; each class of either must keep its method resolution order and the names and
-    values of its namespace, apart from the 2 caches of annotations that Python adds when they are first read; and
-    each function of either, or of 1 of their classes, must keep its code and its defaults.
-    version_binding_problems() runs this check before it reads its source and again after its controls, and reports
-    each problem; the version pin holds the code of this check and the statement of VERSION_CAPTURE.
-
-    What still rests on review, stated plainly. An edit of this file made together with its new digests in
-    VERSION_PIN_SHA256 passes, and so does an edit of the capture block itself recorded in the same way: the version
-    pin holds that statement, so any other edit of it fails. Code that runs before the capture block is not held: the
-    imports above it, a module they load, and code outside this file, such as a site hook (residual 3 of the module
-    docstring). A rebinding of VERSION_CAPTURE itself, through globals(), setattr or exec, to a forged tuple that
-    agrees with each change that it hides is held only in part: the version pin holds the statement of VERSION_CAPTURE,
-    not its value, and this check reads the forged tuple. It still refuses a forged builtin, a forged node class and a
-    forged __file__, which it reads against anchors that no name holds, but not a forged function of the ast module or
-    a forged record of the builtins module, of the ast module, of _ast_unparse, of their classes or of their
-    functions. The functions of the ast module that the checking code calls, unparse(), walk() and iter_child_nodes(),
-    are Python code that reads builtins, the globals of the ast module and of _ast_unparse and the objects they reach
-    as it runs; this check reports a rebinding of any builtin and of any name of those 2 modules or of their classes,
-    but not an in-place change of a mutable object that those functions reach and that the capture does not record,
-    such as a closure cell, the function inside a staticmethod or a classmethod, or the namespace of another module,
-    such as contextlib or enum, or of a class of another module. A change made by code that Python calls while the
-    check runs, such as an audit hook, a trace or profile function, a finalizer or a callback of the garbage
-    collector, and undone before this check runs again, is not seen, nor is a change made through ctypes or another
-    route below Python. A C function is read by its name and type, not by its module, so a C function of another
-    module that has the same name passes this check."""
-    kind_of_class, c_function, python_function = ().__class__.__class__, [].append.__class__, (lambda: 0).__class__
-    plain_list, plain_dict, plain_int = [].__class__, {}.__class__, (0).__class__
-    _, owners, held, records, classes, functions = VERSION_CAPTURE
-    problems: list[str] = []
-    for owner, name, value in held:
-        if owner not in ("builtins", "types"):
-            continue
-        if kind_of_class(value) is kind_of_class:
-            genuine = value.__flags__ & 256 != 0 and f"{value.__module__}.{value.__qualname__}" == f"{owner}.{name}"
-        else:
-            genuine = owner == "builtins" and kind_of_class(value) is c_function and value.__name__ == name
-        if not genuine:
-            problems.append(f"the version capture holds {owner}.{name} as {value!r}, not the C function or the "
-                            "immutable class of that name")
-    spaces = {label: space for label, space in owners}
-    problems += [f"the version capture holds the namespace of {label} as an object of "
-                 f"{kind_of_class(space).__qualname__}, not a dict" for label, space in owners
-                 if kind_of_class(space) is not plain_dict]
-    if problems:
-        return problems
-    found = {(owner, name): value for owner, name, value in held}
-    compile, len, range, vars = (found["builtins", name] for name in ("compile", "len", "range", "vars"))
-    missing: list[str] = []
-    for owner, name, value in held:
-        now = spaces[owner].get(name, missing)
-        if now is not value:
-            shown = "binds nothing" if now is missing else f"binds {now!r}"
-            problems.append(f"{owner}.{name} {shown}, not the object that the version capture took, {value!r}")
-    if (lambda: 0).__code__.co_filename != found["this module", "__file__"]:
-        problems.append(f"the version capture holds __file__ as {found['this module', '__file__']!r}, not the file "
-                        f"name of this file's code, {(lambda: 0).__code__.co_filename!r}")
-    kinds: dict[str, list[type]] = {}
-    try:
-        tree = compile("def f[T, *Ts, **P](a):\n    global g\n    nonlocal n\n    del d\n"
-                       "    x = c(*e, k=1, **{})\n    y = (o.b, 'v')\nasync def h():\n    pass\nclass C:\n    pass\n"
-                       "try:\n    pass\nexcept E as z:\n    pass\nmatch m:\n    case {**r}:\n        pass\n"
-                       "    case [*s]:\n        pass\n    case q:\n        pass\nimport i as j\n",
-                       "<version capture>", "exec", found["ast", "PyCF_ONLY_AST"], dont_inherit=True)
-        root = kind_of_class(tree).__mro__[-2]
-        pending = [tree]
-        while pending:
-            node = pending.pop()
-            for kind in kind_of_class(node).__mro__:
-                same = kinds.setdefault(kind.__name__, [])
-                if not [each for each in same if each is kind]:
-                    same.append(kind)
-            for value in vars(node).values():
-                pending += [item for item in (value if kind_of_class(value) is plain_list else [value])
-                            if root in kind_of_class(item).__mro__]
-    except Exception as error:
-        problems.append(f"the version capture could not parse its fixed source with the compile() that it holds: "
-                        f"{error!r}")
-    for owner, name, value in held:
-        if owner != "ast":
-            continue
-        if kind_of_class(value) is kind_of_class:
-            same = kinds.get(name, [])
-            if not (same and same[0] is value and len(same) == 1):
-                problems.append(f"the version capture holds ast.{name} as {value!r}, not the 1 class of that name "
-                                "that Python's parser makes")
-        elif name == "PyCF_ONLY_AST":
-            if kind_of_class(value) is not plain_int:
-                problems.append(f"the version capture holds ast.PyCF_ONLY_AST as {value!r}, not an int")
-        elif not (kind_of_class(value) is python_function and value.__name__ == name
-                  and value.__globals__ is spaces["ast"]):
-            problems.append(f"the version capture holds ast.{name} as {value!r}, not a function of that name of the "
-                            "ast module")
-    for label, items in records:
-        space = spaces[label]
-        problems += [f"{label}.{name} binds {space.get(name, missing)!r}, not {value!r} as when the version capture "
-                     "took it" for name, value in items if space.get(name, missing) is not value]
-        if label != "builtins":
-            names = {name for name, _ in items}
-            problems += [f"{label}.{name} is bound, which was not when the version capture took the module"
-                         for name in space if name not in names]
-    caches = ("__annotate_func__", "__annotations_cache__")
-    for kind, order, items in classes:
-        now = kind.__mro__
-        if len(now) != len(order) or [index for index in range(len(now)) if now[index] is not order[index]]:
-            problems.append(f"the class {kind!r} has the method resolution order {now!r}, not {order!r} as when the "
-                            "version capture took it")
-        space = vars(kind)
-        names = {name for name, _ in items}
-        problems += [f"the class {kind!r} binds {name} to {space.get(name, missing)!r}, not {value!r} as when the "
-                     "version capture took it" for name, value in items
-                     if name not in caches and space.get(name, missing) is not value]
-        problems += [f"the class {kind!r} binds {name}, which it did not when the version capture took it"
-                     for name in space if name not in names and name not in caches]
-    problems += [f"the function {function!r} has other code or defaults than when the version "
-                 "capture took it" for function, code, defaults, keywords in functions
-                 if function.__code__ is not code or function.__defaults__ is not defaults
-                 or function.__kwdefaults__ is not keywords]
     return problems
 
 
 # The version pin: the names from which version_pin_names() derives the names of this file that version_pin_problems()
 # pins: the table of the names that hold a baseline version, the scope walk, and version_binding_problems(), which
-# holds the matcher and the negative controls. From them it derives VERSION_CAPTURE and version_capture_problems(),
-# which those functions read, and ast, which an annotation of unscoped_statements() names.
+# holds the matcher and the negative controls. From them it derives ast, which those functions read and which an
+# annotation of unscoped_statements() names.
 VERSION_PIN_ROOTS = ("VERSION_NAMES", "unscoped_statements", "version_binding_problems")
 # The version pin: the sha256 of reader_pin_text() for each name that version_pin_names() derives, in UTF-8, recorded
 # after a reviewer read the code and the value of each. It lives in this file, beside the code that it pins; the
 # docstring of version_pin_problems() states why and what that leaves. A reviewer records a new digest only after
 # reading the change.
 VERSION_PIN_SHA256 = {
-    "VERSION_CAPTURE": "080b616a7819d47333c931754414905156b30d2bf7a5c426dc46e4741db6fc07",
     "VERSION_NAMES": "f75f4d80890c7265e7c208a9bbe28b2cd423b5656ec41140b9d06344209c2be8",
     "ast": "48861c4e7627ab0abc08ec24be6c33de0116ee2479fb2e6b2915201c2267c44d",
-    "unscoped_statements": "ac7b6cd3eff9f8b3f0ea463fd4a401ff99fed1aca3761f30dc8774fc6467b22c",
-    "version_binding_problems": "cb6518a34308034420626cc6f304debd8c8c5a7e6c2b2ad2ba3f45cc91dc623e",
-    "version_capture_problems": "6e95f4cc520722d1a665469633beb134cd85d9e21f655b50345ce3f0c2dd9be4",
+    "unscoped_statements": "e27f6a0540db6e8c05c9cc03e4d8229e248b7891308cac36c5fb9709a704ff60",
+    "version_binding_problems": "6b6394934967067401851799520751fd6c164c712216f3e5cc4f8dfc08bafadd",
 }
 
 
@@ -7398,28 +7216,24 @@ def version_pin_problems(source: str | None = None) -> list[str]:
     but the function that the def of the source makes: a function with an equal code object, this module's globals
     and no closure; for each name whose value pin_value() refuses; and for each name whose reader_pin_text(), the
     syntax tree of its statement with any docstring left out and its value as this module holds it, does not hash to
-    its digest in VERSION_PIN_SHA256. Of VERSION_CAPTURE, whose value pin_value() cannot write, it hashes the syntax
-    tree of its statement with a fixed text in place of the value; version_capture_problems() holds the value. In
-    place of all of these, 1 problem that names the error if the source does not parse or compile or the names cannot
-    be derived.
+    its digest in VERSION_PIN_SHA256. In place of all of these, 1 problem that names the error if the source does not
+    parse or compile or the names cannot be derived.
 
-    So any edit of the code of version_binding_problems(), unscoped_statements() or version_capture_problems(), its
-    matcher, its scope walk, its negative controls or its check of the capture, any edit of VERSION_NAMES or of the
-    statement of VERSION_CAPTURE, and any rebinding of 1 of the pinned names, at the top level, inside a def or a class
-    or by a global statement, fails until a reviewer records the new digest, which shows in the diff. A change of a
-    comment, of a docstring or of layout alone keeps the syntax tree and the digest, so it needs no new digest and is
-    held by review alone.
+    So any edit of the code of version_binding_problems() or unscoped_statements(), its matcher, its scope walk or its
+    negative controls, any edit of VERSION_NAMES, and any rebinding of 1 of the pinned names, at the top level, inside
+    a def or a class or by a global statement, fails until a reviewer records the new digest, which shows in the diff.
+    A change of a comment, of a docstring or of layout alone keeps the syntax tree and the digest, so it needs no new
+    digest and is held by review alone.
 
-    What this pin does not hold. It reads the syntax tree and writes a module or a class by its name, so it does not
-    see a rebinding made through globals(), setattr or exec that leaves each pinned statement and the text of each
-    pinned value as they were: a rebinding of VERSION_CAPTURE, of an attribute of a module or a class, such as
-    ast.unparse or pathlib.Path, of a module or a class by another of the same name, of a builtin or of __file__. The
-    checking code does not call those objects by name; it calls those that VERSION_CAPTURE took, and
-    version_capture_problems() reports a later rebinding of each of them. A rebinding of VERSION_CAPTURE itself, held
-    by that check only in part, and the other routes that its docstring lists rest on review. This check itself,
-    version_pin_names() and the helpers they share with the reader pin, such as binding_sites(), top_statements(),
-    reader_pin_text() and pin_value(), call builtins, modules and functions by name, so a rebinding of 1 of those can
-    weaken this pin itself; that rests on review too.
+    What this pin does not hold. It reads the syntax tree and writes a module or a class by its name, so it does not see
+    a rebinding made through globals(), setattr or exec that leaves each pinned statement and the text of each pinned
+    value as they were: a rebinding of an attribute of a module or a class, such as ast.unparse, of a module or a class
+    by another of the same name, of a builtin or of __file__. The checking code calls those objects by name, so such a
+    rebinding in this process can weaken it; tools/check-install-page-test.py, which runs the same binding rule in a
+    process of its own before this test runs, holds the rule against that route, and the docstring of
+    version_binding_problems() states what remains. This check itself, version_pin_names() and the helpers they share
+    with the reader pin, such as binding_sites(), top_statements(), reader_pin_text() and pin_value(), call builtins,
+    modules and functions by name, so a rebinding of 1 of those can weaken this pin itself; that rests on review too.
 
     The digests live in this file, beside the code that they pin. The reader pin's digests live in this file too, but
     the code that they pin lives in the gate, so an edit of the gate alone cannot renew them. Here the code, its
@@ -7463,8 +7277,7 @@ def version_pin_problems(source: str | None = None) -> list[str]:
                 problems.append(f"this module binds {name} to {value!r}, not to the function that its def at line "
                                 f"{statement.lineno} makes")
         try:
-            pinned = (ast.dump(statement) + "\nits value, held by version_capture_problems()\n"
-                      if name == "VERSION_CAPTURE" else reader_pin_text(statement, value))
+            pinned = reader_pin_text(statement, value)
         except UnpinnableValue as error:
             problems.append(f"{name} of this file cannot be pinned: {error}")
             continue
