@@ -3,7 +3,7 @@ This is the Clean Language skill, written out as rules. Apply it to the writing 
 # Clean Language
 
 Version: 1.0.18  
-Released: 2026-12-10  
+Released: 2026-12-11  
 Author: Jeff Posluns  
 Website: https://cleanlanguage.ai/  
 GitHub: https://github.com/jposluns/cleanlanguage  
