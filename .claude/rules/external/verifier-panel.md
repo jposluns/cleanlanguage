@@ -30,10 +30,11 @@ recorded.
   never from the requested model, the route, the seat or the header's `family=` field. A
   `google/…` model run through `codex --model` is the Google family, and an `anthropic/…` model
   on an OpenRouter seat is the same family as native Claude.
-- The panel is claude (Anthropic) and gemini (Google, `google/gemini-4-carbon`, run only as
-  `codex --model google/gemini-4-carbon` on OpenRouter), in every tier and every round, a
+- The panel is claude (Anthropic) and gemini (Google, `google/gemini-4-neon`, run only as
+  `codex --model google/gemini-4-neon` on OpenRouter), in every tier and every round, a
   critical change and a security-control review included, unless the backup order below
-  replaces a seat.
+  replaces a seat. `google/gemini-4-carbon` fills this seat only as a fallback with
+  maintainer approval (maintainer decision, 2026-12-09).
 - A third family is added only for a named change with its need recorded first, as a separate
   leg from a vendor not already seated, on the fleet model list's third-family picks
   (`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so). No standing

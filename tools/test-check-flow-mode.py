@@ -565,7 +565,7 @@ PANEL_PARAGRAPHS = [
     ("the critical tier", "A critical change is a change to",
      "7a05ee2f8e8e13814c6d6c5e9d95988bc768d461754e357a3b9047bd38fcc7e3"),
     ("the panel rules", "- A family is the model's vendor,",
-     "5824ca317d267b432960934b0b85a5f7cea762f819b7e0b285f605841df5d38e"),
+     "0a302d6250ff80ec94c678b5f3c04f8d1b2368776a4cbe6ff30ae0412f559116"),
     ("the flow pointer", "`.claude/commands/flow.md` (FAILED LEG,",
      "ace83c370aadb229c59dcd3838b9cab4a090a9f3bb60e9d39f200138b4d8cd3b"),
 ]
@@ -577,7 +577,7 @@ PANEL_PARAGRAPHS = [
 # alone on its line in the form of PANEL_FILE_LINE, so the update that clears its report is the
 # 1-line update that the report gives.
 PANEL_FILE_LINE = "PANEL_FILE_SHA256 = \"{}\""
-PANEL_FILE_SHA256 = "d9c72a45661dd31e53f15d3534da71e94e938e7d7c7f8f80ab34789aa26f2a84"
+PANEL_FILE_SHA256 = "37ccc824568b010f3e7e1eb0041c6e34f11704b643668b8be296b3348b801f0f"
 FILE_CHANGED = "the whole file has changed: its sha256 is now "
 
 
