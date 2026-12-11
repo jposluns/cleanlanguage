@@ -88,8 +88,8 @@ Per item (the machine-local "Working method" section sets which of these steps a
 (a) SEED BRIEF: 1 self-contained brief embedding all needed context (problem, exact file/line facts,
     constraints, deliverable shape, acceptance criteria).
 (b) SEEDS: `orch-verify claude <brief> /opt/cleanlanguage/cleanlanguage --expensive` and
-    `orch-verify codex --model google/gemini-4-carbon <brief> /opt/cleanlanguage/cleanlanguage`,
-    the same brief to both in parallel; gemini, run only as codex --model google/gemini-4-carbon
+    `orch-verify codex --model google/gemini-4-neon <brief> /opt/cleanlanguage/cleanlanguage`,
+    the same brief to both in parallel; gemini, run only as codex --model google/gemini-4-neon
     on OpenRouter, is the second seed family, and no seed or re-issue for it uses the
     `orch-verify gemini` route. A family genuinely
     unreachable OR at its cost cap is skip-and-note, never a block to seeding: the family that can
@@ -274,7 +274,7 @@ is the model's vendor: take the vendor from the observed `model=` in the leg's s
 requested model, the route, the seat and the header's `family=` field do not decide it. A
 `google/…` model run through `codex --model` is the Google family, and an `anthropic/…` model on
 an OpenRouter seat is the same family as native Claude. The panel is claude (Anthropic) and
-gemini (Google): `google/gemini-4-carbon`, run only as `codex --model google/gemini-4-carbon` on
+gemini (Google): `google/gemini-4-neon`, run only as `codex --model google/gemini-4-neon` on
 OpenRouter, holds the second seat in every panel (accepted model-list exception). This holds in
 every tier and every round, a critical change and a security-control review included,
 unless the backup order below replaces a seat; the
