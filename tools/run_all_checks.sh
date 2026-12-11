@@ -100,9 +100,9 @@ run bash tools/test-ci-status.sh
 # draft-guard.yml
 run python3 -I tools/build-site.py --main-guard
 # gensrc-regenerate.yml
-run python3 -I tools/test-gensrc-regenerate.py
-# install-page.yml
 run python3 -I tools/check-python-version.py
+run python3 -I tools/test-gensrc-regenerate.py
+# install-page.yml, after tools/check-python-version.py above
 run python3 -I tools/test-install-page.py
 run python3 -I tools/check-install-page.py
 # link-check.yml
