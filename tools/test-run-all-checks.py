@@ -210,10 +210,10 @@ INSTALL_RUN = "\n".join((
     "    exit 1",
     "    ;;",
     "esac",
-    'on_path="$(command -v claude)"',
+    'on_path="$(command -v claude)" || { echo "a lookup on the PATH of this step yields no claude" >&2; exit 1; }',
     'if [ "$(readlink -f "${on_path}")" != "${resolved}" ]; then',
-    '  echo "claude on PATH is ${on_path}, which does not resolve to the checked ${resolved}, so the later steps '
-    'would run another claude" >&2',
+    '  echo "claude on PATH is ${on_path}, which does not resolve to the checked ${resolved}, so a lookup on the '
+    'PATH of this step yields another claude" >&2',
     "  exit 1",
     "fi",
 ))
@@ -321,10 +321,10 @@ INSTALL_GUARDS = (
         "esac",
     )),
     ("the check that the first claude on PATH resolves to the checked claude", (
-        'on_path="$(command -v claude)"',
+        'on_path="$(command -v claude)" || { echo "a lookup on the PATH of this step yields no claude" >&2; exit 1; }',
         'if [ "$(readlink -f "${on_path}")" != "${resolved}" ]; then',
-        '  echo "claude on PATH is ${on_path}, which does not resolve to the checked ${resolved}, so the later steps '
-        'would run another claude" >&2',
+        '  echo "claude on PATH is ${on_path}, which does not resolve to the checked ${resolved}, so a lookup on the '
+        'PATH of this step yields another claude" >&2',
         "  exit 1",
         "fi",
     )),

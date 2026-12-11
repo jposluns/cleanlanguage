@@ -56,9 +56,8 @@ name: Plugin manifests
 # found on PATH, reports the pinned version, and unless the first claude on PATH,
 # as PATH stands during this step, resolves, by readlink -f, to the same file,
 # so a lookup on that PATH yields the checked claude. This runs code that the pin
-# covers, and only that script, named here; the pins guard the bytes, not their
-# behaviour. A version bump changes the 3 lines in 1 commit: read each new value
-# with
+# covers; the pins guard the bytes, not their behaviour. A version bump changes
+# the 3 lines in 1 commit: read each new value with
 #   npm view <package>@<version> dist.integrity
 # and confirm it against the sha512 of the tarball that npm pack fetches.
 # Residual: the step does not read what install.cjs does, or what the wrapper
@@ -186,9 +185,9 @@ jobs:
               exit 1
               ;;
           esac
-          on_path="$(command -v claude)"
+          on_path="$(command -v claude)" || { echo "a lookup on the PATH of this step yields no claude" >&2; exit 1; }
           if [ "$(readlink -f "${on_path}")" != "${resolved}" ]; then
-            echo "claude on PATH is ${on_path}, which does not resolve to the checked ${resolved}, so the later steps would run another claude" >&2
+            echo "claude on PATH is ${on_path}, which does not resolve to the checked ${resolved}, so a lookup on the PATH of this step yields another claude" >&2
             exit 1
           fi
 
