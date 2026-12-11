@@ -2,12 +2,13 @@ Name each stop of the install step PATH guard (#345)
 
 The PATH guard of the Plugin manifests install step stopped with exit 1
 and no message when command -v gave no path for claude: set -e ended
-the step on the failed assignment, while each of the other 10 exit 1
-lines of the step comes after a message that names its reason. The
-lookup line now prints this message to standard error and exits 1:
-"a lookup on the PATH of this step yields no claude"
-It stops on the same condition as before, with the same exit status,
-and when the lookup gives a path the step goes on to the readlink
+the step on the failed assignment, while each of the 11 exit 1 lines
+the step held came after a message that names its reason. The lookup
+line now prints to standard error the message
+"a lookup on the PATH of this step yields no claude" and exits 1, so
+each of the 12 exit 1 lines of the step now comes after a message. It
+stops on the same condition as before, with the same exit status, and
+when the lookup gives a path the step goes on to the readlink
 comparison as before.
 
 The message of that guard for a claude that does not resolve to the
@@ -35,5 +36,3 @@ tools/run_all_checks.sh is unchanged.
 Residual: the assignments of resolved and wrapper_real still end the
 step through set -e with no message when readlink -f fails, because
 readlink -f then prints nothing.
-
-This closes TODOs 436, 437 and 438.
