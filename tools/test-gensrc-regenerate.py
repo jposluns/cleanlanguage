@@ -46,8 +46,8 @@ resolves python3 outside the shim fails the run when a file or folder of the cop
 script included, is one that nothing else accounts for. When the hook sees it in a process that it
 observes, short of the forms that the residuals below name, each of these fails the run: a read through
 a symbolic link of the copy, one whose path leaves the copy through 1 or more .. parts after a link of
-the copy included; a change of the working folder, by os.chdir or as the working folder of a process
-that Python starts, through such a link, or through a link outside the copy that resolves into it; a
+the copy included; a change of the working folder, by os.chdir or as the working folder of a process that
+subprocess starts, through such a link, or through a link outside the copy that resolves into it; a
 read of a path of the checkout that the copy was made from, other than one in the folder that holds the
 copy or in the installation of this interpreter; an open of a folder of the copy, one made in the run
 included, or of a folder that holds the copy, by its path or by its resolution; a program other than
@@ -66,15 +66,16 @@ runs a program that the hook cannot see into; PINNED_READS lists by hand the fil
 reads itself, and the kernel check requires it to cover each file and folder that the kernel sees the
 run read and that no observed input or command file accounts for. The test also compares PINNED_READS
 both ways with the repository paths that the script names in its code, at the root or in a folder. Its
-code is each line with its comment removed, a comment starting at a # that is outside quotes and starts
-a word, and with the text of each quoted string that holds a space or a tab left out, apart from each
+code is each line with its comment removed, a comment starting at a # that is outside quotes and starts a
+word, and with the text of each quoted string that holds a space or a tab left out, apart from each
 command substitution, $( ) or ` `, in it, so a message does not name a path; a word with a slash names a
-file or a folder, and a word with no slash names only a file at the root, or raises when it names a
-symbolic link, so the bare name of a folder, as in prose, names nothing. Each named path must be the
-script itself, a script it launches as python3 -I that an observed run of it reads, a path of
-PINNED_READS, or a path of SHELL_NAMED_UNREAD, the named paths that the regenerate mode does not read;
-each script it launches as python3 -I must be read by an observed run of it or be in SHELL_NAMED_UNREAD;
-and each path of those 2 lists must be named.
+file or a folder, except one directly after a variable expansion or a command substitution, such as
+${root}/a.txt or $(pwd)/a.txt, which names nothing, and a word with no slash names only a file at the
+root, or raises when it names a symbolic link, so the bare name of a folder, as in prose, names nothing.
+Each named path must be the script itself, a script it launches as python3 -I that an observed run of it
+reads, a path of PINNED_READS, or a path of SHELL_NAMED_UNREAD, the named paths that the regenerate mode
+does not read; each script it launches as python3 -I must be read by an observed run of it or be in
+SHELL_NAMED_UNREAD; and each path of those 2 lists must be named.
 
 Each registry entry must declare as sources what its command reads: source_problems requires each
 observed input of the entry's run, the file its command runs and each path of PINNED_READS for its
@@ -169,13 +170,20 @@ defence against a tool written to evade them. Residuals, each a path that passes
 - Observation sees what a run reads with the repository as it stands: a file that a tool reads only on
   another branch of its code, a file that a tool only tests for with os.path.exists, os.stat or a
   similar call that opens nothing, and a file that does not exist yet are not observed.
-- The kernel sees no read of a file that a process opens for writing too and reads only through a
-  memory map. The hook records such an open by an observed launch when it names a path of the copy,
-  and refuses an open of a folder of the copy, of one made in the run or of one that holds the copy,
-  but it does not see such an open that reaches the file through a hard link or a new name made in the
-  run, or relative to a folder descriptor that the launch did not open itself, such as one it
-  inherits, or that it opened on a folder that, by its path and by its resolution, lies outside the
-  copy and does not hold it.
+- The kernel sees no read of a file that a process opens for writing too and reads only through a memory
+  map. The hook records such an open by an observed launch when it names a path of the copy, and refuses
+  an open of a folder of the copy, of one made in the run or of one that holds the copy, but it does not
+  see such an open that reaches the file through a hard link or a new name made in the run, that a file
+  action of os.posix_spawn or os.posix_spawnp makes, as the residual on those says, or relative to a
+  folder descriptor that the launch did not open itself, such as one it inherits, or that it opened on a
+  folder that, by its path and by its resolution, lies outside the copy and does not hold it.
+- An open that os.posix_spawn or os.posix_spawnp makes for the child through POSIX_SPAWN_OPEN in its
+  file_actions raises no open audit event, and the hook reads only the program of such a call, so it does
+  not see that open: a read through the descriptor that it gives the child, of a path through a symbolic
+  link of the copy, of a path outside the copy or of the checkout, or of a file of the copy opened for
+  writing too and read through a memory map, and a folder of the copy opened that way, are neither
+  recorded nor refused; the kernel still sees what such a descriptor reads in the copy, within the limits
+  above.
 - The kernel sees no read made after the command exits, by a process that the command left running.
 - The kernel does not say which process made a read, so a read by the shell, by a program it runs or by
   a python3 that resolves outside the shim, of a file that an observed launch of the same run reads
@@ -191,6 +199,11 @@ defence against a tool written to evade them. Residuals, each a path that passes
   _testinternalcapi.run_in_subinterp_with_config fails only when that import is seen. The reads that
   such an interpreter makes outside the copy and the programs that it starts are not seen; the kernel
   still sees what it reads in the copy, within the limits above.
+- The hook does not refuse sys.remote_exec, which Python 3.14 adds to ask another Python process to run a
+  script, and records no such call: an observed launch can aim it at a process that the hook does not
+  observe, such as the process that runs this file, so that, where the system lets 1 process trace
+  another, the script runs there without the hook. That such a call succeeds where tracing is allowed is
+  an inference, not verified here.
 - A command whose first word is python3 runs here with -I whether or not the registry writes -I, so a
   command written without -I that fails when a maintainer runs it as written, because a file beside its
   tool shadows an import or a PYTHON* variable steers it, can pass here.
@@ -198,6 +211,11 @@ defence against a tool written to evade them. Residuals, each a path that passes
   reads after the run: a process that closes or replaces that descriptor, or removes or rewrites a
   log, hides the records it keeps out, such as a start or a refusal; the kernel still sees what it
   reads in the copy, within the limits above.
+- The shim and OBSERVER are written for each run to a folder that the command can write to, and the test
+  checks only that each program that Python starts is the shim by its path: a run that rewrites or
+  replaces the shim or the observer script, such as to exec the interpreter without the hook, makes each
+  later python3 launch that finds the shim run without the hook, as a python3 that resolves outside the
+  shim does; the kernel still sees what it reads in the copy, within the limits above.
 - A read of a path outside the copy that passes through no symbolic link of the copy is not checked,
   except a read by an observed launch of a path of the checkout that the copy was made from, outside
   the folder that holds the copy and the installation of this interpreter. The environment that the
@@ -207,21 +225,30 @@ defence against a tool written to evade them. Residuals, each a path that passes
   path is checked against are those of the copy before the run, so a read through a link made in the
   run is refused when the path or its resolution lies in the copy, but not when .. parts after the link
   lead outside the copy.
+- A write is not checked: the hook records no open for writing only, no removal and no rename, and the
+  kernel sees only the reads and listings of the copy, so a run that writes, removes or renames a file
+  outside the copy passes, a file of the checkout that the copy was made from included, which the
+  environment can name, as GITHUB_WORKSPACE does on GitHub. The checks of this file that read the
+  checkout after such a run, such as the registry, which each check reads afresh, and the workflow, which
+  WorkflowPathsTest reads, then read what the run left there; the run of GateTest from UNFILTERED runs no
+  command.
 - A read through a symbolic link of the copy that leads outside the copy is refused only when the hook
   sees it: the kernel watches no link and nothing outside the copy, so such a read by a process that the
   hook does not observe, such as the shell or a program it runs, is not seen, and no path filter is
   required for the link itself, so a change of its target is not caught.
 - A working folder that a process the hook does not observe enters through a symbolic link of the copy,
-  such as by the shell's cd, or that an observed launch enters through a descriptor that it inherits,
-  is seen only as its resolution, so a later read relative to it is recorded by its resolved path and
-  is not refused.
-- The shell and the programs it runs that are not python3 (dirname, find, sort, sha256sum, cut, tr,
-  git, head, cmp, wc) are not observed by the hook; the kernel check holds their reads in the run to
-  the reads that it accounts for, as the residual on the kernel above says. A path that such a script
-  reads only on another branch, builds at run time from a variable or a pattern without naming it,
-  names only inside a quoted string that holds a space or a tab, outside a command substitution, or
-  names as a folder with no slash is not compared; a path named in a here-document, in a quoted string
-  that spans lines or in unquoted prose counts as named.
+  such as by the shell's cd, that an observed launch enters through a descriptor that it inherits, or
+  that an observed launch gives a process that it starts by calling _posixsubprocess.fork_exec itself,
+  whose working folder the hook does not read, is seen only as its resolution, so a later read relative
+  to it is recorded by its resolved path and is not refused.
+- The shell and the programs it runs that are not python3 (dirname, find, sort, sha256sum, cut, tr, git,
+  head, cmp, wc) are not observed by the hook; the kernel check holds their reads in the run to the reads
+  that it accounts for, as the residual on the kernel above says. A path that such a script reads only on
+  another branch, builds at run time from a variable or a pattern without naming it, names only inside a
+  quoted string that holds a space or a tab, outside a command substitution, names directly after a
+  variable expansion or a command substitution, such as ${root}/a.txt or $(pwd)/a.txt, or names as a
+  folder with no slash is not compared; a path named in a here-document, in a quoted string that spans
+  lines or in unquoted prose counts as named.
 - A source that an entry declares and that its command does not read in the run can be dropped from
   the entry without failing. UNDECLARED_READS, WHOLE_FOLDERS, HAND_EDITED and PINNED_READS are kept by
   hand, so a pull request that moves a source from an entry to UNDECLARED_READS passes, and so does a
@@ -2294,11 +2321,14 @@ class WorkflowPathsTest(unittest.TestCase):
                          [(trigger, path) for trigger in TRIGGERS for path in pinned])
 
     def test_control_each_registry_source_is_required(self):
-        # Negative control: without its filters for a source that only the registry and the pinned reads give, a
-        # file and a folder, the workflow fails the pin for each in both triggers; no broader filter covers them.
-        pinned = ("cleanlanguage/skills/cleanlanguage/SKILL.md", "cleanlanguage/skills/cleanlanguage/references/**")
+        # Negative control: without its filters for a declared folder source that only the registry and the pinned
+        # reads give and a declared file source that only the registry gives, the workflow fails the pin for each in
+        # both triggers; no broader filter covers them. The file is not SKILL, which required_paths gives whatever
+        # the registry holds, so the file half fails when required_paths stops taking a declared file source.
+        pinned = ("cleanlanguage/skills/cleanlanguage/references/**", "tools/sitemap_engine.py")
         self.assertTrue(set(pinned) <= set(registry_paths(entries())))
-        self.assertFalse(set(pinned) & set(FURTHER_INPUTS))
+        self.assertFalse(set(pinned) & {REGISTRY, THIS_FILE, WORKFLOW, SKILL, *FURTHER_INPUTS})
+        self.assertNotIn(pinned[1], pinned_reads(entries()))
         text = (REPO / WORKFLOW).read_text(encoding="utf-8")
         for path in pinned:
             text = without(text, path)
