@@ -23,8 +23,10 @@ could not import a module of the repository. An entry fails when its sources are
 of such paths, or when its command runs no such file or names a target or an option the test cannot
 resolve; so does a path that holds a .. part, a backslash or a character that a path filter reads as
 a pattern (* ? + [ ] !), or that is or passes through a symbolic link, since a filter on a link does
-not cover the file it leads to. No path of FURTHER_INPUTS may repeat a path that the registry gives,
-so the registry, not this file, keeps the inputs it lists. The test reads the list items under
+not cover the file it leads to. Each path of FURTHER_INPUTS must be a plain path or a plain folder
+followed by /**, and none may match a path that the registry gives: it may not be that path, a
+folder followed by /** that holds it, or a path inside a folder followed by /** that the registry
+gives, so the registry, not this file, keeps the inputs it lists. The test reads the list items under
 paths: of each trigger as whole lines, so a commented filter does not count, and requires them to
 equal the lists that PyYAML reads there; a negated filter (one that starts with !) under either
 trigger fails, since it can cancel a filter that the test requires.
@@ -88,7 +90,9 @@ IGNORED = (".claude/settings.local.json", ".orch", "__pycache__/", "dist/")
 # the registry gives (its sources and the files its commands run): the files that the regenerate tools
 # import, load or run and the inputs they read; the files that the steps of WORKFLOW run before this file
 # and the input they read; the scan that this file loads its loader from; and .gitignore, which this file
-# reads. None may repeat a path that the registry gives.
+# reads. Each is a plain path or a plain folder followed by /**, and none may be, hold or lie inside a path
+# that the registry gives, as repeated_inputs reads them: the skill's SKILL.md and references/ are its
+# sources there, so the skill folder is not listed here.
 FURTHER_INPUTS = (
     "tools/web_metadata.py",
     "tools/build-site.py",
@@ -100,7 +104,6 @@ FURTHER_INPUTS = (
     "tools/skill-release-date-client.py",
     "tools/release-notes-text.py",
     "tools/portable-text-skill-source.sha256",
-    "cleanlanguage/skills/cleanlanguage/**",
     "release-notes/**",
     "site/**",
     "site-src/**",
@@ -205,10 +208,31 @@ def registry_paths(found: list, root: Path = REPO) -> list:
     return list(dict.fromkeys(paths))
 
 
+def filter_form(path: str) -> tuple:
+    """(folder, plain path) for a path filter written as a plain path or as a plain folder followed by /**, the
+    forms of FURTHER_INPUTS and of registry_paths. Raises ValueError for any other form: an empty, . or .. part,
+    a leading or trailing slash, a backslash or a character of PATTERN_CHARACTERS besides the final /**."""
+    folder = path.endswith("/**")
+    body = path[:-3] if folder else path
+    if not body or any(part in ("", ".", "..") for part in body.split("/")) or PATTERN_CHARACTERS & set(body):
+        raise ValueError(f"{path!r} is neither a plain path nor a plain folder followed by /**")
+    return folder, body
+
+
+def overlaps(first: str, second: str) -> bool:
+    """Whether path filters first and second, as filter_form reads them, can match a common path: they name the
+    same path, or one is a folder followed by /** and the other names that folder or a path inside it."""
+    (first_folder, first_body), (second_folder, second_body) = filter_form(first), filter_form(second)
+    return (first_body == second_body or (first_folder and second_body.startswith(first_body + "/"))
+            or (second_folder and first_body.startswith(second_body + "/")))
+
+
 def repeated_inputs(found: list, root: Path = REPO, further: tuple = FURTHER_INPUTS) -> list:
-    """Each path of further that the registry entries found give already."""
+    """Each path of further that overlaps a path that the registry entries found give: the same path, a folder
+    followed by /** that holds it, or a path inside a folder followed by /** that the registry gives. Raises
+    ValueError when a path of further is not in a form that filter_form reads."""
     given = registry_paths(found, root)
-    return [path for path in further if path in given]
+    return [path for path in further if any(overlaps(path, other) for other in given)]
 
 
 def parse(text: str) -> dict:
@@ -481,6 +505,29 @@ class WorkflowPathsTest(unittest.TestCase):
         self.assertIn("tools/sitemap_engine.py", given)
         self.assertEqual(repeated_inputs(entries(), REPO, FURTHER_INPUTS + ("tools/sitemap_engine.py",)),
                          ["tools/sitemap_engine.py"])
+
+    def test_control_a_further_input_that_holds_or_lies_inside_a_registry_path_fails(self):
+        # Negative control: a folder followed by /** that holds a registry file or folder, and a path or folder
+        # inside a registry folder, kept in FURTHER_INPUTS, each fail; a sibling whose name only starts like a
+        # registry path does not; and a path in a form that filter_form does not read fails closed.
+        given = registry_paths(entries())
+        self.assertIn("cleanlanguage/skills/cleanlanguage/SKILL.md", given)
+        self.assertIn("cleanlanguage/skills/cleanlanguage/references/**", given)
+        for path in ("cleanlanguage/skills/cleanlanguage/**", "cleanlanguage/**", "tools/**",
+                     "cleanlanguage/skills/cleanlanguage/references/examples.md",
+                     "cleanlanguage/skills/cleanlanguage/references/sub/**",
+                     "cleanlanguage/skills/cleanlanguage/references"):
+            with self.subTest(path=path):
+                self.assertEqual(repeated_inputs(entries(), REPO, FURTHER_INPUTS + (path,)), [path])
+        for path in ("cleanlanguage/skills/cleanlanguage/SKILL.mdx",
+                     "cleanlanguage/skills/cleanlanguage/references-old/**", "cleanlanguage/skills/other/**",
+                     "tools/sitemap_engine"):
+            with self.subTest(path=path):
+                self.assertEqual(repeated_inputs(entries(), REPO, FURTHER_INPUTS + (path,)), [])
+        for path in ("", "tools/", "/tools/x.py", "tools//x.py", "tools/../x.py", "tools/*.py", "**/SKILL.md",
+                     "cleanlanguage/**/SKILL.md", "tools/**/**", "!tools/sitemap_engine.py", "tools\\x.py"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                repeated_inputs(entries(), REPO, FURTHER_INPUTS + (path,))
 
     def test_control_gitignore_is_required(self):
         # Negative control: without its .gitignore filters, the workflow fails the pin in both triggers.

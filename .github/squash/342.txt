@@ -10,7 +10,9 @@ that each source the entry declares, every repository file its command
 runs, the registry, the test, the workflow, .gitignore and the further
 inputs it names be path filters of both triggers, read as exact list
 items that must equal the lists PyYAML reads, with no negated filter;
-the further inputs repeat no path the registry gives. It fails closed
+each further input is a plain path or a plain folder followed by /**,
+and none is, holds or lies inside a path the registry gives, so the
+skill folder is left to the registry's sources. It fails closed
 on a target or a source it cannot resolve, on a python3 -m command,
 which the -I launch cannot import from the repository, and on a path
 that is or passes through a symbolic link. It requires the workflow to
@@ -22,7 +24,8 @@ does, and fails on a form it does not read. Each of the following
 checks has a negative control: the exit 0 requirement, which a refused
 mode fails; the filters for the registry, the test, the workflow,
 .gitignore, each declared source and each file a command runs; the
-further inputs repeating no registry path; the reading as exact list
+further inputs being, holding or lying inside no registry path, and
+their form; the reading as exact list
 items; refusing negated filters; the trigger scope and the job and
 steps; the .gitignore forms; refusing symbolic links; and failing
 closed. tools/run_all_checks.sh runs the release check and the new
