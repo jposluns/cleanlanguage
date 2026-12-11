@@ -10,7 +10,7 @@
     },
     {
       "kind": "file",
-      "regenerate": "python3 tools/build-portable-text.py --embed",
+      "regenerate": "python3 tools/build-portable-text.py",
       "sources": [
         "cleanlanguage/skills/cleanlanguage/SKILL.md",
         "cleanlanguage/skills/cleanlanguage/references/",
@@ -20,7 +20,7 @@
     },
     {
       "kind": "file",
-      "regenerate": "python3 tools/build-portable-text.py --embed",
+      "regenerate": "python3 tools/build-portable-text.py",
       "sources": [
         "cleanlanguage/skills/cleanlanguage/SKILL.md",
         "cleanlanguage/skills/cleanlanguage/references/",

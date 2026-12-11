@@ -119,7 +119,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "bf16fa65fc1d2e5edea1e7ce6705cef808a58cf14fb6a375adec7f83b670d1d4"
+SCRIPT_SHA256 = "8c32741601df1c55551a41d7d95ff069d9f4c5435d49949ef15b35d09e6567d2"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((

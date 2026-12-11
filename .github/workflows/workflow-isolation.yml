@@ -39,6 +39,18 @@ name: Workflow launch isolation
 # path-filtered required check never reports on a pull request outside its
 # paths. The scan also reads the launch lines below.
 #
+# The eighth step runs GateTest of tools/test-gensrc-regenerate.py, which
+# checks the shape of gensrc-regenerate.yml and that its paths filters cover
+# the inputs that the test can name without running a command, the workflow
+# itself among them. gensrc-regenerate.yml runs the whole test, but a pull
+# request that edits that workflow alone, so that its paths leave out its own
+# change, never starts that run, so GateTest runs here as well; GateTest also
+# fails unless this step stays in this workflow with nothing but its name,
+# shell and run, in a job that holds only runs-on: ubuntu-latest and steps,
+# and unless this workflow keeps only its name, triggers, permissions and
+# jobs. It does not check the steps before this one, which can change what
+# GateTest reads; see the test's residuals.
+#
 # The third step runs tools/test-portable-text-sync-workflow.py, which fails
 # if the triggers of portable-text-sync.yml or of this workflow are anything
 # but a bare pull_request and a push on main, so a paths or paths-ignore
@@ -95,3 +107,7 @@ jobs:
       - name: Check that tools/run_all_checks.sh covers the workflow run text that its test reads and fails when a command line fails
         shell: bash
         run: python3 -I tools/test-run-all-checks.py
+
+      - name: Check the shape and the static paths of the generated-source regenerate workflow
+        shell: bash
+        run: python3 -I tools/test-gensrc-regenerate.py GateTest
