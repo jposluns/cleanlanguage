@@ -1,0 +1,77 @@
+Install the pinned Claude Code CLI only from checked tarballs (#343)
+
+The Plugin manifests job installed the pinned CLI with npm install -g at
+CLAUDE_CODE_VERSION, so it ran whatever tarball the registry served for
+that version, and the install script of that package ran.
+
+plugin-validate.yml now pins 2 more values beside the version:
+CLAUDE_CODE_INTEGRITY, the sha512 integrity of the wrapper tarball
+@anthropic-ai/claude-code, and CLAUDE_CODE_LINUX_X64_INTEGRITY, that of
+the linux-x64 platform tarball, which holds the CLI binary. The install
+step stops when the runner is not Linux on x86_64, when a value is not
+of the sha512 form, when npm pack leaves no tarball, or when the sha512
+of a tarball is not its pinned value.
+
+It installs the 2 checked tarballs with --ignore-scripts, so npm runs no
+install script of its own choosing, and with --offline and a new empty
+--cache folder, so npm can fetch nothing from the registry.
+--omit=optional stays, but alone it does not stop such a fetch: on a
+global install npm still placed a registry copy of an optional platform
+package of the wrapper, unchecked, under the wrapper's own node_modules.
+The step then stops unless the @anthropic-ai folder of npm root -g holds
+exactly claude-code and claude-code-linux-x64 and the wrapper holds no
+node_modules folder.
+
+Installed that way, claude --version exits 1, because nothing has linked
+the platform binary into the wrapper. So the step then runs node on
+install.cjs of the installed wrapper, and stops unless that path is a
+regular file. That script runs because it is part of the checked
+wrapper tarball: it is the wrapper's own install script, and it links or
+copies the installed platform binary over the wrapper's bin/claude.exe.
+The step then stops unless bin/claude.exe is byte-equal (cmp) to the
+checked claude-code-linux-x64/claude, unless the claude in the bin
+folder of npm prefix -g resolves into the wrapper, unless that claude,
+run by its path rather than found on PATH, reports the pinned version,
+and unless the first claude on PATH, as PATH stands during the step,
+resolves, by readlink -f, to the same file, so a lookup on that PATH
+yields the checked claude. This runs code that the pin covers; the pins
+guard the bytes, not their behaviour.
+
+When the workflow of the job Plugin manifests has a top-level env, the
+shape check of tools/test-ci-status.sh now requires that env to hold
+exactly those 3 keys, each in its form, and names a missing key
+env-missing-KEY; a top-level env of another shape-checked workflow may
+still hold CLAUDE_CODE_VERSION alone, and there an integrity key is
+env-key-KEY. 11 new cases hold that.
+
+tools/test-run-all-checks.py keys its exception for the install step on
+the new run text, INSTALL_RUN, and INSTALL_GUARDS writes out each check
+of that step a second time: set -euo pipefail, the Linux x86_64 check,
+the sha512 form check, the npm pack and file check, the hash
+comparison, both fetch_checked calls, the new empty cache folder, the
+offline install line with its 2 tarball path arguments, the installed
+folders, the 2 tree checks, the install.cjs file check and call, the
+cmp, the check that the global bin claude resolves into the wrapper,
+the version read, the version comparison and the check that the first
+claude on PATH resolves to the checked claude. INSTALL_RUN must hold the
+lines of each guard together, once each and in that order, and no line
+that no guard holds. 105 install step cases hold this: INSTALL_RUN must
+meet it, and each variant without a guard, without a line of a guard,
+with a guard moved after the next, or with a registry install added
+must fail it. So a check dropped from the workflow and INSTALL_RUN
+together, or a line added to both, fails that test unless
+INSTALL_GUARDS changes in the same commit. tools/run_all_checks.sh is
+unchanged.
+
+Residual: the step does not read what install.cjs does, or what the
+wrapper runs when claude starts, beyond the byte equality of
+bin/claude.exe. It checks only the @anthropic-ai folder and the wrapper
+for packages that were not checked, not the rest of the global tree.
+The later steps of the job find claude on PATH again; the step checks
+only what that lookup finds while it runs. A GITHUB_PATH or GITHUB_ENV
+write made during the step, for example by npm, install.cjs or claude,
+takes effect in the later steps and is not seen by the guard; the pins
+cover the code of install.cjs and claude, not npm itself. A version
+bump changes the 3 lines in 1 commit. plugin-drift.yml still installs
+the current release with no pinned integrity, by design, and its
+comments say so.

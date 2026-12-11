@@ -29,6 +29,24 @@ it; a reading case requires that. A command line that is neither such a run text
 an exception fails, so does a command line that repeats, and so does an entry of EXCEPTIONS that
 names no step of a selected workflow.
 
+Install step. The exception for the install step of plugin-validate.yml is keyed on its whole run
+text, INSTALL_RUN, so a step that differs from it in any way fails as a run text that the script
+does not run. INSTALL_GUARDS writes out each check of that step a second time, as a label and its
+lines: set -euo pipefail, the Linux x86_64 check, the sha512 form check, the npm pack of each tarball
+with its file check, the hash comparison, the 2 fetch_checked calls, the new empty cache folder, the
+offline install line with its 2 tarball path arguments, the installed folders, the check that the
+@anthropic-ai folder holds the 2 checked packages alone, the check that the wrapper holds no
+node_modules folder, the check that install.cjs is a regular file, the install.cjs call, the cmp of
+bin/claude.exe with the checked platform binary, the check that the claude of the npm global bin
+folder resolves into the wrapper, the version read through it, the version comparison and the check
+that the first claude on PATH, as PATH stands during the step, resolves to that same file.
+INSTALL_RUN must hold the lines of each guard together, exactly once and in that order, and no line
+that no guard holds. The install step cases hold this: INSTALL_RUN must meet it, and each run text
+of install_variants must fail it: INSTALL_RUN without each guard, without each line of a guard of
+more than 1 line, with each guard moved after the next, and with a registry install of the wrapper
+by name added at the end. So no check can be dropped from INSTALL_RUN and the workflow together, and
+no line added to both, without a failure, unless INSTALL_GUARDS changes in the same commit.
+
 Behaviour. Each case copies the script into a temporary tree whose tools/ folder holds a stub in
 place of each script a command line names, beside a copy of plugin-validate.yml and a skill folder
 for the staged validation, and runs it with bash as a separate process. A stub records its name, its
@@ -111,10 +129,244 @@ STAGED_RUN = "\n".join((
     'cp -r cleanlanguage/skills/cleanlanguage "${staged}/skills/cleanlanguage"',
     'claude plugin validate "${staged}/skills" --strict',
 ))
+# The install step of plugin-validate.yml, which the exception below is keyed on: it installs the
+# pinned version only from the wrapper and linux-x64 tarballs whose sha512 equals
+# CLAUDE_CODE_INTEGRITY and CLAUDE_CODE_LINUX_X64_INTEGRITY, offline from a new empty cache and with
+# --ignore-scripts, checks that the @anthropic-ai folder of npm root -g holds those 2 packages alone
+# and the wrapper no node_modules folder, runs node on install.cjs of the installed wrapper, checks
+# that bin/claude.exe is byte-equal to the checked platform binary, and reads the version through the
+# claude of the npm global bin folder after checking that it resolves into the wrapper, then checks
+# that the first claude on PATH, as PATH stands during the step, resolves to that same file. A
+# workflow step that differs from this text is a run text that the script does not run, and fails;
+# that this text itself holds each check is what INSTALL_GUARDS holds.
+INSTALL_RUN = "\n".join((
+    "set -euo pipefail",
+    'if [ "$(uname -s) $(uname -m)" != "Linux x86_64" ]; then',
+    '  echo "only the linux-x64 package is pinned, and this runner is $(uname -s) $(uname -m), so nothing is '
+    'installed" >&2',
+    "  exit 1",
+    "fi",
+    'for pinned in "${CLAUDE_CODE_INTEGRITY}" "${CLAUDE_CODE_LINUX_X64_INTEGRITY}"; do',
+    '  if ! [[ "${pinned}" =~ ^sha512-[A-Za-z0-9+/]{85}[AQgw]==$ ]]; then',
+    '    echo "a pinned integrity is not a sha512 integrity value, so nothing is installed" >&2',
+    "    exit 1",
+    "  fi",
+    "done",
+    'packed="$(mktemp -d)"',
+    "fetch_checked() {",
+    '  local file="$2-${CLAUDE_CODE_VERSION}.tgz" actual',
+    '  npm pack "$1@${CLAUDE_CODE_VERSION}" --ignore-scripts --pack-destination "${packed}"',
+    '  if [ ! -f "${packed}/${file}" ]; then',
+    '    echo "npm pack left no ${file}, so nothing is installed" >&2',
+    "    exit 1",
+    "  fi",
+    '  actual="sha512-$(openssl dgst -sha512 -binary "${packed}/${file}" | base64 -w 0)"',
+    '  if [ "${actual}" != "$3" ]; then',
+    '    echo "${file} hashes to ${actual}, not the pinned $3, so nothing is installed" >&2',
+    "    exit 1",
+    "  fi",
+    "}",
+    'fetch_checked @anthropic-ai/claude-code anthropic-ai-claude-code "${CLAUDE_CODE_INTEGRITY}"',
+    "fetch_checked @anthropic-ai/claude-code-linux-x64 anthropic-ai-claude-code-linux-x64 "
+    '"${CLAUDE_CODE_LINUX_X64_INTEGRITY}"',
+    'cache="$(mktemp -d)"',
+    'npm install -g --offline --cache "${cache}" --ignore-scripts --omit=optional --no-audit --no-fund \\',
+    '  "${packed}/anthropic-ai-claude-code-${CLAUDE_CODE_VERSION}.tgz" \\',
+    '  "${packed}/anthropic-ai-claude-code-linux-x64-${CLAUDE_CODE_VERSION}.tgz"',
+    'scope="$(npm root -g)/@anthropic-ai"',
+    'wrapper="${scope}/claude-code"',
+    'platform="${scope}/claude-code-linux-x64"',
+    "held=\"$(LC_ALL=C ls -A \"${scope}\" | tr '\\n' ' ')\"",
+    'if [ "${held}" != "claude-code claude-code-linux-x64 " ]; then',
+    '  echo "${scope} holds ${held}and not only claude-code and claude-code-linux-x64, so a package that was '
+    'not checked is installed" >&2',
+    "  exit 1",
+    "fi",
+    'if [ -e "${wrapper}/node_modules" ] || [ -L "${wrapper}/node_modules" ]; then',
+    '  echo "${wrapper} holds a node_modules folder, so a package that was not checked is installed under it" >&2',
+    "  exit 1",
+    "fi",
+    'if [ -L "${wrapper}/install.cjs" ] || [ ! -f "${wrapper}/install.cjs" ]; then',
+    '  echo "${wrapper}/install.cjs is missing or not a regular file, so the platform binary is not linked" >&2',
+    "  exit 1",
+    "fi",
+    '(cd "${wrapper}" && node install.cjs)',
+    'if ! cmp -s "${wrapper}/bin/claude.exe" "${platform}/claude"; then',
+    '  echo "${wrapper}/bin/claude.exe is not byte-equal to the checked ${platform}/claude" >&2',
+    "  exit 1",
+    "fi",
+    'claude="$(npm prefix -g)/bin/claude"',
+    'resolved="$(readlink -f "${claude}")"',
+    'wrapper_real="$(readlink -f "${wrapper}")"',
+    'if [ "${resolved#"${wrapper_real}"/}" = "${resolved}" ]; then',
+    '  echo "${claude} resolves to ${resolved}, which is not in ${wrapper_real}" >&2',
+    "  exit 1",
+    "fi",
+    'installed="$("${claude}" --version)"',
+    'case "${installed}" in',
+    '  "${CLAUDE_CODE_VERSION}" | "${CLAUDE_CODE_VERSION} "*) ;;',
+    "  *)",
+    '    echo "${claude} --version reports ${installed:-nothing}, not the pinned ${CLAUDE_CODE_VERSION}" >&2',
+    "    exit 1",
+    "    ;;",
+    "esac",
+    'on_path="$(command -v claude)"',
+    'if [ "$(readlink -f "${on_path}")" != "${resolved}" ]; then',
+    '  echo "claude on PATH is ${on_path}, which does not resolve to the checked ${resolved}, so the later steps '
+    'would run another claude" >&2',
+    "  exit 1",
+    "fi",
+))
+# The checks of the install step, each a label and the lines that make it up, written out here a
+# second time and not taken from INSTALL_RUN, so that a line dropped from INSTALL_RUN and the
+# workflow together is still named here. install_problems requires INSTALL_RUN to hold the lines of
+# each guard together, exactly once and in this order, and to hold no line that no guard names, so a
+# line added to the step fails too. A change of the step therefore changes INSTALL_RUN, the workflow
+# and this tuple in 1 commit, which the reviewer of that commit reads.
+INSTALL_GUARDS = (
+    ("set -euo pipefail, so a failed command stops the step", ("set -euo pipefail",)),
+    ("the Linux x86_64 check", (
+        'if [ "$(uname -s) $(uname -m)" != "Linux x86_64" ]; then',
+        '  echo "only the linux-x64 package is pinned, and this runner is $(uname -s) $(uname -m), so nothing is '
+        'installed" >&2',
+        "  exit 1",
+        "fi",
+    )),
+    ("the sha512 form check", (
+        'for pinned in "${CLAUDE_CODE_INTEGRITY}" "${CLAUDE_CODE_LINUX_X64_INTEGRITY}"; do',
+        '  if ! [[ "${pinned}" =~ ^sha512-[A-Za-z0-9+/]{85}[AQgw]==$ ]]; then',
+        '    echo "a pinned integrity is not a sha512 integrity value, so nothing is installed" >&2',
+        "    exit 1",
+        "  fi",
+        "done",
+    )),
+    ("the npm pack of each tarball and its file check", (
+        'packed="$(mktemp -d)"',
+        "fetch_checked() {",
+        '  local file="$2-${CLAUDE_CODE_VERSION}.tgz" actual',
+        '  npm pack "$1@${CLAUDE_CODE_VERSION}" --ignore-scripts --pack-destination "${packed}"',
+        '  if [ ! -f "${packed}/${file}" ]; then',
+        '    echo "npm pack left no ${file}, so nothing is installed" >&2',
+        "    exit 1",
+        "  fi",
+    )),
+    ("the hash comparison", (
+        '  actual="sha512-$(openssl dgst -sha512 -binary "${packed}/${file}" | base64 -w 0)"',
+        '  if [ "${actual}" != "$3" ]; then',
+        '    echo "${file} hashes to ${actual}, not the pinned $3, so nothing is installed" >&2',
+        "    exit 1",
+        "  fi",
+        "}",
+    )),
+    ("the fetch_checked call for the wrapper",
+     ('fetch_checked @anthropic-ai/claude-code anthropic-ai-claude-code "${CLAUDE_CODE_INTEGRITY}"',)),
+    ("the fetch_checked call for the platform package",
+     ("fetch_checked @anthropic-ai/claude-code-linux-x64 anthropic-ai-claude-code-linux-x64 "
+      '"${CLAUDE_CODE_LINUX_X64_INTEGRITY}"',)),
+    ("the new empty cache folder", ('cache="$(mktemp -d)"',)),
+    ("the offline install line and its 2 tarball path arguments", (
+        'npm install -g --offline --cache "${cache}" --ignore-scripts --omit=optional --no-audit --no-fund \\',
+        '  "${packed}/anthropic-ai-claude-code-${CLAUDE_CODE_VERSION}.tgz" \\',
+        '  "${packed}/anthropic-ai-claude-code-linux-x64-${CLAUDE_CODE_VERSION}.tgz"',
+    )),
+    ("the installed folders that the checks read", (
+        'scope="$(npm root -g)/@anthropic-ai"',
+        'wrapper="${scope}/claude-code"',
+        'platform="${scope}/claude-code-linux-x64"',
+    )),
+    ("the check that @anthropic-ai holds the 2 checked packages alone", (
+        "held=\"$(LC_ALL=C ls -A \"${scope}\" | tr '\\n' ' ')\"",
+        'if [ "${held}" != "claude-code claude-code-linux-x64 " ]; then',
+        '  echo "${scope} holds ${held}and not only claude-code and claude-code-linux-x64, so a package that was '
+        'not checked is installed" >&2',
+        "  exit 1",
+        "fi",
+    )),
+    ("the check that the wrapper holds no node_modules folder", (
+        'if [ -e "${wrapper}/node_modules" ] || [ -L "${wrapper}/node_modules" ]; then',
+        '  echo "${wrapper} holds a node_modules folder, so a package that was not checked is installed under it" >&2',
+        "  exit 1",
+        "fi",
+    )),
+    ("the check that install.cjs is a regular file", (
+        'if [ -L "${wrapper}/install.cjs" ] || [ ! -f "${wrapper}/install.cjs" ]; then',
+        '  echo "${wrapper}/install.cjs is missing or not a regular file, so the platform binary is not linked" >&2',
+        "  exit 1",
+        "fi",
+    )),
+    ("the install.cjs call", ('(cd "${wrapper}" && node install.cjs)',)),
+    ("the cmp of bin/claude.exe with the checked platform binary", (
+        'if ! cmp -s "${wrapper}/bin/claude.exe" "${platform}/claude"; then',
+        '  echo "${wrapper}/bin/claude.exe is not byte-equal to the checked ${platform}/claude" >&2',
+        "  exit 1",
+        "fi",
+    )),
+    ("the check that the global bin claude resolves into the wrapper", (
+        'claude="$(npm prefix -g)/bin/claude"',
+        'resolved="$(readlink -f "${claude}")"',
+        'wrapper_real="$(readlink -f "${wrapper}")"',
+        'if [ "${resolved#"${wrapper_real}"/}" = "${resolved}" ]; then',
+        '  echo "${claude} resolves to ${resolved}, which is not in ${wrapper_real}" >&2',
+        "  exit 1",
+        "fi",
+    )),
+    ("the version read", ('installed="$("${claude}" --version)"',)),
+    ("the version comparison", (
+        'case "${installed}" in',
+        '  "${CLAUDE_CODE_VERSION}" | "${CLAUDE_CODE_VERSION} "*) ;;',
+        "  *)",
+        '    echo "${claude} --version reports ${installed:-nothing}, not the pinned ${CLAUDE_CODE_VERSION}" >&2',
+        "    exit 1",
+        "    ;;",
+        "esac",
+    )),
+    ("the check that the first claude on PATH resolves to the checked claude", (
+        'on_path="$(command -v claude)"',
+        'if [ "$(readlink -f "${on_path}")" != "${resolved}" ]; then',
+        '  echo "claude on PATH is ${on_path}, which does not resolve to the checked ${resolved}, so the later steps '
+        'would run another claude" >&2',
+        "  exit 1",
+        "fi",
+    )),
+)
+
+
+def install_variants() -> tuple:
+    """Install steps that install_problems must refuse, each a label and the run text, all made from
+    INSTALL_RUN: for each guard, INSTALL_RUN without its lines, and for a guard of more than 1 line,
+    without each of its lines in turn; for each 2 guards next to each other, INSTALL_RUN with the
+    first moved after the second; and INSTALL_RUN with a registry install of the wrapper by name
+    added after its last line. A guard that INSTALL_RUN does not hold gives no variant, and is
+    reported by install_problems(INSTALL_RUN) instead."""
+    lines, spans, variants = INSTALL_RUN.split("\n"), [], []
+    for label, block in INSTALL_GUARDS:
+        starts = [i for i in range(len(lines)) if tuple(lines[i:i + len(block)]) == block]
+        spans.append((label, starts[0], starts[0] + len(block)) if len(starts) == 1 else None)
+    for span in spans:
+        if span is None:
+            continue
+        label, start, end = span
+        variants.append((f"no {label}", lines[:start] + lines[end:]))
+        if end - start > 1:
+            for at in range(start, end):
+                variants.append((f"{label} without its line {lines[at]!r}", lines[:at] + lines[at + 1:]))
+    for first, second in zip(spans, spans[1:]):
+        if first is None or second is None:
+            continue
+        (label, start, end), (later, _, after) = first, second
+        variants.append((f"{label} after {later}",
+                         lines[:start] + lines[end:after] + lines[start:end] + lines[after:]))
+    variants.append(("a registry install of the wrapper by name added at the end",
+                     lines + ['npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"']))
+    return tuple((label, "\n".join(run)) for label, run in variants)
+
+
 # (workflow, run text): the command line of the script that stands in for that step, and why.
 EXCEPTIONS = {
-    ("plugin-validate.yml", 'npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"'):
-        ("plugin_manifests", "the script installs nothing; it checks the pinned version instead"),
+    ("plugin-validate.yml", INSTALL_RUN):
+        ("plugin_manifests", "the script installs nothing and runs no install.cjs; it checks the pinned "
+         "version instead, the shape check of tools/test-ci-status.sh reads the 3 pins, and "
+         "install_cases reads the checks of this step"),
     ("plugin-validate.yml", "claude --version"):
         ("plugin_manifests", "the script reads claude --version and compares it with the pin"),
     ("plugin-validate.yml", STAGED_RUN):
@@ -285,6 +537,37 @@ def coverage(failures: list) -> tuple:
             failures.append(f"the command line {line!r} of tools/run_all_checks.sh is no run text of a "
                             "selected workflow")
     return count, len(steps), lines
+
+
+def install_problems(run: str) -> list:
+    """The ways in which the install step run text breaks INSTALL_GUARDS, a line being the text
+    between line feeds: a guard whose lines it does not hold together exactly once, a guard that
+    comes before the guard it must follow, and a line that no guard holds."""
+    lines, problems, at, held = run.split("\n"), [], -1, set()
+    for label, block in INSTALL_GUARDS:
+        starts = [i for i in range(len(lines)) if tuple(lines[i:i + len(block)]) == block]
+        if len(starts) != 1:
+            problems.append(f"the install step holds {label} {len(starts)} times, not once")
+            continue
+        if starts[0] <= at:
+            problems.append(f"the install step holds {label} before the check it must follow")
+        at = max(at, starts[0] + len(block) - 1)
+        held.update(range(starts[0], starts[0] + len(block)))
+    for index, line in enumerate(lines):
+        if index not in held:
+            problems.append(f"the install step holds the line {line!r}, which no guard holds")
+    return problems
+
+
+def install_cases(failures: list) -> int:
+    """Check INSTALL_RUN against INSTALL_GUARDS, and that install_problems refuses each run text of
+    install_variants; the count of cases."""
+    failures += install_problems(INSTALL_RUN)
+    variants = install_variants()
+    for label, run in variants:
+        if run == INSTALL_RUN or not install_problems(run):
+            failures.append(f"an install step with {label}: install_problems finds nothing wrong with it")
+    return 1 + len(variants)
 
 
 PY_STUB = '''import os, stat, sys
@@ -619,6 +902,7 @@ def main() -> int:
         if digest != SCRIPT_SHA256:
             failures.append(f"tools/run_all_checks.sh has sha256 {digest}, not the reviewed {SCRIPT_SHA256}")
         reads = reading(failures)
+        installs = install_cases(failures)
         count, steps, lines = coverage(failures)
         pinned = read_pin(failures)
         cases = behaviour(lines, failures, pinned) if pinned is not None else 0
@@ -629,7 +913,7 @@ def main() -> int:
     if failures:
         return 1
     print(f"OK: {count} workflows, {steps} run steps, {len(lines)} command lines in tools/run_all_checks.sh, "
-          f"{cases} behaviour cases, {reads} reading cases")
+          f"{cases} behaviour cases, {reads} reading cases, {installs} install step cases")
     return 0
 
 
