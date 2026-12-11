@@ -13,9 +13,12 @@ that file's lines), so local folders such as dist/ and .orch are not copied.
 
 WorkflowPathsTest requires both triggers of .github/workflows/gensrc-regenerate.yml, the workflow
 that runs this file, to list a path filter for .aiqt/gensrc.json, for this file, for that workflow,
-for each tools/ path that a regenerate command names (read from the registry, so a new entry's tool
-must be added), and for each path of FURTHER_INPUTS: the files those tools import, load or run, and
-the inputs they read.
+for each path of FURTHER_INPUTS (the files the regenerate tools import, load or run, the inputs they
+read, and .gitignore, which this file reads), and, for each registry entry, for every repository
+file its command runs: the script after python3 or bash, the file of a python3 -m module, or the
+command word itself when it is a path. An entry whose command runs no such file, or names a target
+or an option the test cannot resolve, fails. The test reads the list items under paths: of each
+trigger as whole lines, so a commented filter does not count.
 
 Residuals: a mode that runs but does not regenerate its target, such as --check, passes; the drift
 gate of each target holds its bytes. The copy holds no repository metadata folder, so a precondition
@@ -47,7 +50,8 @@ THIS_FILE = "tools/test-gensrc-regenerate.py"
 # before its end; a trailing slash matches folders only. A change to .gitignore fails until this follows it.
 IGNORED = (".claude/settings.local.json", ".orch", "__pycache__/", "dist/")
 # The files and folders that the regenerate tools import, load or run, and the inputs they read, besides
-# the tools the registry names: each must have a path filter in both triggers of WORKFLOW.
+# the files the registry commands run, and .gitignore, which this file reads: each must have a path filter
+# in both triggers of WORKFLOW.
 FURTHER_INPUTS = (
     "tools/web_metadata.py",
     "tools/sitemap_engine.py",
@@ -66,12 +70,109 @@ FURTHER_INPUTS = (
     "site/**",
     "site-src/**",
     ".baseline/pin.toml",
+    ".gitignore",
 )
-TOOL_WORD = re.compile(r"tools/[A-Za-z0-9_.-]+")
+# The options a regenerate command may give its interpreter before the script; any other option fails.
+PYTHON_OPTIONS = ("-I", "-B", "-E", "-P", "-s", "-S", "-u")
+BASH_OPTIONS = ("-e", "-u", "-x", "-eu", "--norc", "--noprofile")
+# A path filter: a list item of a paths list, as a whole line.
+PATH_ITEM = re.compile(r'      - "([^"\\]+)"')
+TRIGGERS = ("pull_request", "push")
 
 
 def entries() -> list:
     return json.loads((REPO / REGISTRY).read_text(encoding="utf-8"))["generated"]
+
+
+def repository_file(word: str, root: Path) -> str:
+    """The path of word relative to root, which must name a file inside root; raises ValueError otherwise."""
+    path = os.path.normpath(word)
+    if os.path.isabs(path) or path == ".." or path.startswith("../") or not (root / path).is_file():
+        raise ValueError(f"{word!r} is not a file in the repository")
+    return Path(path).as_posix()
+
+
+def module_file(name: str, root: Path) -> str:
+    """The file under root that python3 -m name runs; raises ValueError when none resolves."""
+    parts = name.split(".")
+    if not all(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", part, re.ASCII) for part in parts):
+        raise ValueError(f"{name!r} is not a module name")
+    for candidate in ("/".join(parts) + ".py", "/".join(parts) + "/__main__.py"):
+        if (root / candidate).is_file():
+            return candidate
+    raise ValueError(f"module {name!r} resolves to no file in the repository")
+
+
+def command_files(command: str, root: Path = REPO) -> list:
+    """The repository files that command runs: the script after python3 or bash, the file of a python3 -m
+    module, or the command word itself when it is a path. Raises ValueError when the command runs no
+    repository file, or names an option or a target that does not resolve."""
+    argv = shlex.split(command)
+    if not argv:
+        raise ValueError("empty command")
+    if argv[0] not in ("python3", "bash"):
+        if "/" not in argv[0]:
+            raise ValueError(f"{argv[0]!r} is neither python3, bash nor a repository path")
+        return [repository_file(argv[0], root)]
+    options = PYTHON_OPTIONS if argv[0] == "python3" else BASH_OPTIONS
+    rest = argv[1:]
+    while rest and rest[0] in options:
+        rest = rest[1:]
+    if argv[0] == "python3" and rest[:1] == ["-m"] and len(rest) > 1:
+        return [module_file(rest[1], root)]
+    if not rest or rest[0].startswith("-"):
+        raise ValueError(f"{command!r} runs no repository file that this test can resolve")
+    return [repository_file(rest[0], root)]
+
+
+def trigger_paths(text: str) -> dict:
+    """The path filters of each trigger of the workflow text: the list items under the trigger's paths:
+    line, each a whole line, skipping blank and comment lines and ending at the first line of another
+    form. Raises ValueError when the on: block, a trigger or its paths line is missing or repeated."""
+    lines = text.split("\n")
+    starts = [index for index, line in enumerate(lines) if line == "on:"]
+    if len(starts) != 1:
+        raise ValueError(f"{len(starts)} lines 'on:'")
+    block = lines[starts[0] + 1:]
+    end = next((index for index, line in enumerate(block) if line and not line.startswith((" ", "#"))), len(block))
+    block = block[:end]
+    found = {}
+    for trigger in TRIGGERS:
+        heads = [index for index, line in enumerate(block) if line == f"  {trigger}:"]
+        if len(heads) != 1:
+            raise ValueError(f"{len(heads)} lines '  {trigger}:'")
+        body = block[heads[0] + 1:]
+        end = next((index for index, line in enumerate(body)
+                    if line.strip() and not line.lstrip().startswith("#") and not line.startswith("    ")), len(body))
+        body = body[:end]
+        heads = [index for index, line in enumerate(body) if line == "    paths:"]
+        if len(heads) != 1:
+            raise ValueError(f"{len(heads)} lines '    paths:' under {trigger}")
+        items = []
+        for line in body[heads[0] + 1:]:
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            item = PATH_ITEM.fullmatch(line)
+            if item is None:
+                break
+            items.append(item.group(1))
+        found[trigger] = items
+    return found
+
+
+def missing_paths(text: str, found: list, root: Path = REPO) -> list:
+    """(trigger, path) for each path that a trigger of the workflow text does not list: the registry, this
+    file, the workflow, each path of FURTHER_INPUTS, and every repository file that each command of the
+    registry entries found runs. Raises ValueError when an entry runs no file that resolves."""
+    required = [REGISTRY, THIS_FILE, WORKFLOW, *FURTHER_INPUTS]
+    for index, entry in enumerate(found):
+        try:
+            required.extend(command_files(entry["regenerate"], root))
+        except ValueError as error:
+            raise ValueError(f"entry {index}: {error}") from None
+    listed = trigger_paths(text)
+    return [(trigger, path) for trigger in TRIGGERS for path in dict.fromkeys(required)
+            if path not in listed[trigger]]
 
 
 def ignore(directory: str, names: list) -> set:
@@ -123,13 +224,6 @@ class RegenerateTest(unittest.TestCase):
 
 class WorkflowPathsTest(unittest.TestCase):
 
-    def required(self) -> list:
-        tools = sorted({word for entry in entries() for word in TOOL_WORD.findall(entry["regenerate"])})
-        self.assertTrue(tools)
-        for tool in tools:
-            self.assertTrue((REPO / tool).is_file(), tool)
-        return [REGISTRY, THIS_FILE, WORKFLOW, *tools, *FURTHER_INPUTS]
-
     def test_each_further_input_exists(self):
         for path in FURTHER_INPUTS:
             with self.subTest(path=path):
@@ -137,15 +231,55 @@ class WorkflowPathsTest(unittest.TestCase):
 
     def test_each_trigger_covers_the_registry_its_tools_and_their_inputs(self):
         text = (REPO / WORKFLOW).read_text(encoding="utf-8")
-        # Each part keeps the line feed that ends its last line, which the split takes from the first.
-        triggers = [part + "\n" for part in text.split("\n  push:\n")]
-        self.assertEqual(len(triggers), 2)
-        self.assertIn("\n  pull_request:\n    paths:\n", triggers[0])
-        self.assertTrue(triggers[1].startswith("    branches:\n      - main\n    paths:\n"))
-        for name, part in zip(("pull_request", "push"), triggers):
-            for path in self.required():
-                with self.subTest(trigger=name, path=path):
-                    self.assertIn(f'      - "{path}"\n', part)
+        self.assertIn("\n  push:\n    branches:\n      - main\n    paths:\n", text)
+        found = entries()
+        self.assertTrue(found)
+        self.assertEqual(missing_paths(text, found), [])
+
+    def test_control_gitignore_is_required(self):
+        # Negative control: without its .gitignore filters, the workflow fails the pin in both triggers.
+        text = (REPO / WORKFLOW).read_text(encoding="utf-8").replace('      - ".gitignore"\n', "")
+        self.assertEqual(missing_paths(text, entries()), [("pull_request", ".gitignore"), ("push", ".gitignore")])
+
+    def test_control_each_entry_pins_the_files_its_command_runs(self):
+        # Negative control: each entry must name a repository file that it runs, wherever it lies, and an
+        # entry whose command runs none, or names a target or an option that does not resolve, fails closed.
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            for path in ("scripts/regen.py", "tools/mod.py", "tools/pkg/__main__.py", "tools/sub/regen.sh",
+                         "tools/build-portable-text.py"):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text("", encoding="utf-8")
+            for command, files in (("python3 scripts/regen.py", ["scripts/regen.py"]),
+                                   ("python3 -I -m tools.pkg --write", ["tools/pkg/__main__.py"]),
+                                   ("python3 -m tools.mod", ["tools/mod.py"]),
+                                   ("bash -e tools/sub/regen.sh --update", ["tools/sub/regen.sh"]),
+                                   ("./tools/sub/regen.sh", ["tools/sub/regen.sh"])):
+                with self.subTest(command=command):
+                    self.assertEqual(command_files(command, root), files)
+            for command in ("", "python3 -c pass", "bash -c 'cd tools && ./sub/regen.sh'", "python3 -m json.tool",
+                            "python3 -X utf8 scripts/regen.py", "python3 scripts/absent.py", "python3 ../regen.py",
+                            "make site", "python3"):
+                with self.subTest(command=command):
+                    with self.assertRaises(ValueError):
+                        command_files(command, root)
+            text = (REPO / WORKFLOW).read_text(encoding="utf-8")
+            listed = {"regenerate": "python3 tools/build-portable-text.py"}
+            self.assertEqual(missing_paths(text, [listed, {"regenerate": "python3 scripts/regen.py"}], root),
+                             [("pull_request", "scripts/regen.py"), ("push", "scripts/regen.py")])
+            with self.assertRaises(ValueError):
+                missing_paths(text, [listed, {"regenerate": "python3 -c pass"}], root)
+
+    def test_control_commented_filter_does_not_count(self):
+        # Negative control: a filter that is commented out, in either form, is not a filter.
+        text = (REPO / WORKFLOW).read_text(encoding="utf-8")
+        line = '      - "tools/web_metadata.py"\n'
+        self.assertEqual(text.count(line), 2)
+        head, _, tail = text.rpartition(line)
+        for commented in ("#" + line, '      # - "tools/web_metadata.py"\n'):
+            with self.subTest(commented=commented):
+                self.assertEqual(missing_paths(head + commented + tail, entries()),
+                                 [("push", "tools/web_metadata.py")])
 
 
 if __name__ == "__main__":
