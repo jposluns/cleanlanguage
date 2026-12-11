@@ -20,11 +20,13 @@ name: Plugin manifest drift
 # workflows are automatically disabled when no repository activity has occurred in
 # 60 days." So this guard shares the failure mode it covers, and protects the
 # active-but-untouched case rather than true dormancy. The maintainer keeps a
-# monthly reminder to touch the repository when no code has landed; the intended
-# form of that touch is bumping CLAUDE_CODE_VERSION in plugin-validate.yml, which
-# resets the clock and does the pin maintenance in one commit. Do not delete that
-# monthly commit as noise. The dormancy backstop is re-verifying against the
-# then-current CLI immediately before submission.
+# monthly reminder to touch the repository when no code has landed. The pin,
+# CLAUDE_CODE_VERSION in plugin-validate.yml, follows the Claude Code CLI on the
+# machine that runs tools/run_all_checks.sh, so the touch bumps that pin only in a
+# month when that CLI has moved, doing the pin maintenance in the same commit; in a
+# month when it has not, the touch is another commit to main. Either resets the
+# clock. Do not delete that monthly commit as noise. The dormancy backstop is
+# re-verifying against the then-current CLI immediately before submission.
 #
 # This never gates a merge. It runs on no pull request and must not become a
 # required check: a red run here means the outside world moved, not that someone's

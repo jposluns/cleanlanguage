@@ -26,9 +26,9 @@
 /sitemap.xml
   Cache-Control: public, max-age=3600
 
-/downloads/cleanlanguage-plugin-1.0.17.zip
+/downloads/cleanlanguage-plugin-1.0.18.zip
   Content-Type: application/zip
-  Content-Disposition: attachment; filename="cleanlanguage-plugin-1.0.17.zip"
+  Content-Disposition: attachment; filename="cleanlanguage-plugin-1.0.18.zip"
   X-Robots-Tag: noindex
   Cache-Control: public, max-age=31536000, immutable
 
