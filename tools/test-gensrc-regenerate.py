@@ -31,13 +31,13 @@ each os.listdir and os.scandir, a listing through a file descriptor as the folde
 names for it, and each process that Python starts, including through _posixsubprocess.fork_exec, with a
 program that subprocess or os.posix_spawnp names without a slash as the PATH lookup finds it, so a child
 started as the bare python3 that finds the shim is observed. Second, within the limits that the
-residuals below state (the kernel sees no read of a file opened for writing too and read only through a
-memory map, no read made after the command exits, and no read of a file opened read-only and read only
-through a memory map while a descriptor or a map of it outlasts the watch), KernelReads watches each
-folder and each regular
-file of the copy through the Linux inotify interface, from just before the command starts until it
-exits, and sees each of those files that a process reads, or opens without writing and closes, and each
-of those folders that a process lists, whatever process it is and whether or not the hook saw it; a
+residuals below state (the kernel sees no read of a file opened for writing too and read only
+through a memory map, no read made after the command exits, and no read of a file opened
+read-only and read only through a memory map while a descriptor or a map of that open file
+outlasts the watch), KernelReads watches each folder and each regular file of the copy through
+the Linux inotify interface, from just before the command starts until it exits, and sees each
+of those files that a process reads, or opens without writing and closes, and each of those
+folders that a process lists, whatever process it is and whether or not the hook saw it; a
 watch follows its inode, so a read through a hard link made in the run, or after a rename, is seen as a
 read of the file's path in the copy. The test keeps, as observed inputs, each regular file and
 folder of the copy that existed before the command ran and that the hook saw the command read or list by
@@ -209,9 +209,10 @@ defence against a tool written to evade them. Residuals, each a path that passes
   reports a file opened read-only and read only through a memory map only when the last descriptor and
   the last map of that open file are both released, not at the close call: the open raises only IN_OPEN,
   which the watch does not ask for, and a read through the map raises no event. So a process that the
-  command leaves running, that maps a file of the copy read-only while the command runs and holds that
-  map, or a descriptor of the file, until the watch stops, reads the file through the map unseen, while
-  the command runs and after it exits, even when it closes its descriptor while the command runs.
+  command leaves running, that opens a file of the copy read-only and maps it while the command runs,
+  and holds a descriptor or a map of that open file until the watch stops, reads the file unseen through
+  a map of that open file, while the command runs and after it exits. Holding the map is enough: the
+  process may close every descriptor of that open file while the command runs.
 - The kernel does not say which process made a read, so a read by the shell, by a program it runs or by
   a python3 that resolves outside the shim, of a file that an observed launch of the same run reads
   too, of the file that the command runs or of a path that PINNED_READS covers, is accounted for and
@@ -1367,9 +1368,12 @@ def tree(root: Path) -> tuple:
 class KernelReads:
     """The reads that any process makes of the files and folders of root that exist at construction, seen through
     the Linux inotify interface from construction until stop: each file read, or opened without writing and
-    closed, and each folder listed, as paths relative to root (the root as ''). It watches each of folders, which
-    must be the folders of root, and each of files, which must be its regular files; a watch follows its inode,
-    so a read through a hard link made later or after a rename is seen as a read of the path that the file had at
+    closed, and each folder listed, as paths relative to root (the root as ''). A read through a memory map
+    raises no event, so it sees no read of a file opened for writing too and read only through a memory map, and
+    sees a read of a file opened read-only and read only through a memory map only when the last descriptor and
+    the last map of that open file are both released before stop. It watches each of folders, which must be the
+    folders of root, and each of files, which must be its regular files; a watch follows its inode, so a read
+    through a hard link made later or after a rename is seen as a read of the path that the file had at
     construction. It reads its events on a thread, so the queue is drained while the run goes on. Raises OSError
     when inotify is not available or a folder or file cannot be watched."""
 
@@ -2095,27 +2099,47 @@ class RegenerateTest(unittest.TestCase):
                 observed_run("python3 tools/a.py", root, {})
 
     def test_control_a_read_only_map_held_past_the_watch_is_unseen(self):
-        # Negative control for a residual that the module docstring names: a process that maps a file read-only,
-        # closes its descriptor and reads through the map while the watch runs is seen when it releases the map
-        # before the watch stops, and is not seen when it holds the map past the stop, after which it reads the
-        # file through the map again. The case fails when KernelReads starts to see that read, so that the
-        # residual is corrected with it, and when the docstring no longer states the residual.
-        stated = " ".join(__doc__.split())
-        for residual in ("It reports a file opened read-only and read only through a memory map only when the last "
-                         "descriptor and the last map of that open file are both released, not at the close call",
-                         "reads the file through the map unseen"):
-            self.assertTrue(residual in stated, f"the module docstring no longer states {residual!r}")
+        # Negative control for a residual that the module docstring and the KernelReads docstring name: a process
+        # that opens a file read-only, maps it and reads through the map while the watch runs is seen when it
+        # releases the last descriptor and the last map of that open file before the watch stops, even while it
+        # holds a descriptor of a separate open of the file (separate), and is not seen when it holds the map
+        # (hold) or a descriptor of that open file (descriptor) past the stop, after which it reads the file
+        # through a map of that open file again. The case fails when KernelReads starts to see that read, so that
+        # the residual is corrected with it, and when either docstring no longer states the residual.
+        for doc, residual in (
+                (__doc__, "no read of a file opened read-only and read only through a memory map while a descriptor "
+                          "or a map of that open file outlasts the watch"),
+                (__doc__, "It reports a file opened read-only and read only through a memory map only when the last "
+                          "descriptor and the last map of that open file are both released, not at the close call: "
+                          "the open raises only IN_OPEN, which the watch does not ask for, and a read through the map "
+                          "raises no event."),
+                (__doc__, "So a process that the command leaves running, that opens a file of the copy read-only and "
+                          "maps it while the command runs, and holds a descriptor or a map of that open file until "
+                          "the watch stops, reads the file unseen through a map of that open file, while the command "
+                          "runs and after it exits. Holding the map is enough: the process may close every "
+                          "descriptor of that open file while the command runs."),
+                (KernelReads.__doc__, "A read through a memory map raises no event, so it sees no read of a file "
+                                      "opened for writing too and read only through a memory map, and sees a read of "
+                                      "a file opened read-only and read only through a memory map only when the "
+                                      "last descriptor and the last map of that open file are both released before "
+                                      "stop.")):
+            self.assertTrue(residual in " ".join(doc.split()), f"a docstring no longer states {residual!r}")
         reader = ("import mmap, os, sys\n"
+                  "mode = sys.argv[1]\n"
                   "f = os.open('a.txt', os.O_RDONLY)\n"
+                  "other = os.open('a.txt', os.O_RDONLY) if mode == 'separate' else None\n"
                   "m = mmap.mmap(f, 0, prot=mmap.PROT_READ, trackfd=False)\n"
-                  "os.close(f)\n"
+                  "if mode != 'descriptor':\n"
+                  "    os.close(f)\n"
                   "first = m[:]\n"
-                  "if sys.argv[1] == 'release':\n"
+                  "if mode != 'hold':\n"
                   "    m.close()\n"
                   "print('mapped', flush=True)\n"
                   "sys.stdin.readline()\n"
-                  "sys.stdout.write(m[:].decode() if sys.argv[1] == 'hold' else first.decode())\n")
-        for mode, seen in (("release", {"a.txt"}), ("hold", set())):
+                  "if mode == 'descriptor':\n"
+                  "    m = mmap.mmap(f, 0, prot=mmap.PROT_READ, trackfd=False)\n"
+                  "sys.stdout.write(m[:].decode() if mode in ('hold', 'descriptor') else first.decode())\n")
+        for mode, seen in (("release", {"a.txt"}), ("separate", {"a.txt"}), ("hold", set()), ("descriptor", set())):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as name:
                 root = Path(name).resolve()
                 (root / "a.txt").write_text("content\n", encoding="utf-8")
