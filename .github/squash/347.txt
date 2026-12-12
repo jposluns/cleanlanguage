@@ -1,0 +1,64 @@
+Name google/gemini-4-neon for the gemini seat (#347)
+
+Names google/gemini-4-neon in place of google/gemini-4-carbon for the
+gemini seat in 4 places: the local clause and the panel rules of
+.claude/rules/external/verifier-panel.md, and the seeding and VERIFIER
+DIVERSITY paragraphs of .claude/commands/flow.md. All 4 say that
+google/gemini-4-carbon fills the seat only as a fallback with
+maintainer approval. The panel rules and both flow.md paragraphs also
+say that this holds when a re-issue or the listed backup of the retry
+order would select it, and for a seed, that while that approval is
+missing or pending the seed stays OWED. Each place cites the
+maintainer decision of 2026-12-09 and the Architect's direction of
+that date on which it rests, as both files already cite other
+decisions by role and date.
+
+For the panel, the panel rules and VERIFIER DIVERSITY say, citing
+fleet standard 18, that while that approval is missing or pending, a
+failed gemini leg is re-issued once on the same model, and only if it
+fails again or google/gemini-4-neon is unreachable does
+google/gemini-4-carbon count as no eligible backup for the gemini
+seat: then, before the claude leg has delivered a counted verdict, the
+listed secondary pair replaces the primary pair on that revision, with
+the switch and its reason recorded with the reviewed SHA, and once it
+has, the gemini leg holds and no switch to the secondary pair is made
+on that revision. The general switch sentences of both files
+now state that hold too; the quoted retry order in verifier-panel.md
+is unchanged.
+
+The seeding command now takes the form of rule 18's gemini route,
+with --openrouter-seats-only, so that the model is its one departure
+from that route.
+
+Rule 18 of the fleet standard names google/gemini-4-carbon twice: as a
+third-family pick, and as the gemini route, in its sentence that
+Gemini runs only as orch-verify codex with --model
+google/gemini-4-carbon --openrouter-seats-only on OpenRouter. Rule 18
+also takes the pair from the fleet model list, including its project
+exceptions. The panel rests on an accepted model-list exception,
+which was accepted with google/gemini-4-carbon in the gemini seat.
+flow.md already named that basis; the panel rules of
+verifier-panel.md now name it too. The local clause records that
+google/gemini-4-neon in that seat departs from both the route
+sentence and that exception, and that its sentences that name
+google/gemini-4-neon or google/gemini-4-carbon stay when the rest of
+the clause is retired at AIQT 1.1.1. The front matter of
+verifier-panel.md now says that the clause records these departures.
+
+The third-family pick lists in both rule files keep rule 18's picks.
+A third family comes from a vendor not already seated, so both lists
+say that a Google third-family leg qualifies only while no Google
+model holds a seat. Both also say that it runs google/gemini-4-neon,
+like the seat, and google/gemini-4-carbon only as a fallback with
+maintainer approval, and that while that approval is missing or
+pending, a leg on google/gemini-4-carbon holds. They cite the
+maintainer decision of 2026-12-11, which clarifies the decision of
+2026-12-09. The local clause records this as a departure from rule
+18, and both lists point to that record.
+
+Updates the 6 pinned digests: the seeding and VERIFIER DIVERSITY
+paragraph sha256s in tools/check-flow-mode.py, and the front-matter,
+local-clause and panel-rules paragraph sha256s and the whole-file
+sha256 of verifier-panel.md in tools/test-check-flow-mode.py.
+CODE_SHA256 is unchanged because code_form() replaces each pinned
+paragraph sha256 before hashing.

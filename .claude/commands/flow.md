@@ -88,9 +88,13 @@ Per item (the machine-local "Working method" section sets which of these steps a
 (a) SEED BRIEF: 1 self-contained brief embedding all needed context (problem, exact file/line facts,
     constraints, deliverable shape, acceptance criteria).
 (b) SEEDS: `orch-verify claude <brief> /opt/cleanlanguage/cleanlanguage --expensive` and
-    `orch-verify codex --model google/gemini-4-carbon <brief> /opt/cleanlanguage/cleanlanguage`,
-    the same brief to both in parallel; gemini, run only as codex --model google/gemini-4-carbon
-    on OpenRouter, is the second seed family, and no seed or re-issue for it uses the
+    `orch-verify codex <brief> /opt/cleanlanguage/cleanlanguage --model google/gemini-4-neon
+    --openrouter-seats-only`, the same brief to both in parallel; gemini, run only as codex
+    --model on OpenRouter, is the second seed family, on `google/gemini-4-neon`;
+    `google/gemini-4-carbon` seeds for it only as a fallback with maintainer approval, also when
+    a re-issue or the listed backup below would select it, and while that approval is missing
+    or pending its seed stays OWED (maintainer decision, 2026-12-09, on the Architect's
+    direction of that date); and no seed or re-issue for it uses the
     `orch-verify gemini` route. A family genuinely
     unreachable OR at its cost cap is skip-and-note, never a block to seeding: the family that can
     run seeds, the skipped family's seed is OWED, and no second seed from the family that ran takes
@@ -274,14 +278,32 @@ is the model's vendor: take the vendor from the observed `model=` in the leg's s
 requested model, the route, the seat and the header's `family=` field do not decide it. A
 `google/…` model run through `codex --model` is the Google family, and an `anthropic/…` model on
 an OpenRouter seat is the same family as native Claude. The panel is claude (Anthropic) and
-gemini (Google): `google/gemini-4-carbon`, run only as `codex --model google/gemini-4-carbon` on
-OpenRouter, holds the second seat in every panel (accepted model-list exception). This holds in
+gemini (Google, run only as `codex --model` on OpenRouter), an accepted model-list exception:
+`google/gemini-4-neon` holds the second seat in every panel, and `google/gemini-4-carbon`
+fills it only as a fallback with maintainer approval, also when a re-issue or the listed
+backup that FAILED LEG sets would select it (maintainer decision, 2026-12-09, on the
+Architect's direction of that date, a departure from rule 18 and from that exception that
+`.claude/rules/external/verifier-panel.md` records). This holds in
 every tier and every round, a critical change and a security-control review included,
 unless the backup order below replaces a seat; the
-critical classification sets the tier and adds no family. A third family is added only for a
+critical classification sets the tier and adds no family. While maintainer approval for
+`google/gemini-4-carbon` is missing or pending, a failed gemini leg is re-issued once on the
+same model, and only if it fails again or `google/gemini-4-neon` is unreachable does
+`google/gemini-4-carbon` count as no eligible backup for the gemini seat: then, before the
+claude leg has delivered a counted verdict, the primary pair cannot be formed and the listed
+secondary pair replaces it on that revision, with the switch and its reason recorded with the
+reviewed SHA, and once the claude leg has delivered a counted verdict, the gemini leg holds
+until a second family delivers and no switch to the secondary pair is made on that revision
+(fleet standard 18). A third family is added
+only for a
 named change whose need is recorded in the item QA record before its leg is sent, as a separate
 leg from a vendor not already seated, on the fleet model list's third-family picks
-(`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so); no standing class or rule adds one. A second
+(`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so); a Google
+third-family leg qualifies only while no Google model holds a seat, runs
+`google/gemini-4-neon`, like the seat, and runs `google/gemini-4-carbon` only as a fallback
+with maintainer approval (maintainer decision, 2026-12-11, a departure from rule 18 that
+`.claude/rules/external/verifier-panel.md` records), and while that approval is missing or
+pending a leg on `google/gemini-4-carbon` holds; no standing class or rule adds one. A second
 leg from a family that already holds a seat never counts as another family, however it is
 primed, and a same-vendor backup, such as Fable for Opus or Astra for Sol,
 never fills a missing family's slot. A drafting session is not a review leg; a separate review
@@ -291,8 +313,12 @@ another family that executed. Its PASS never outweighs another counted leg's FAI
 A required family is never dropped, for cost or for any other reason; an unreachable model
 goes to the listed backup for its seat, in the order that FAILED LEG sets. When a
 leg fails, FAILED LEG sets the one retry order; a backup from a different vendor than the other
-counted leg counts as the second family, and if the pair cannot be formed, the secondary pair
-from the fleet model list replaces the whole primary pair on that revision. No single-family
+counted leg counts as the second family, and if the pair cannot be formed before the other leg
+has delivered a counted verdict, the secondary pair from the fleet model list replaces the
+whole primary pair on that revision; once the other leg has delivered a counted verdict, the
+outstanding leg, if its listed backup fails, is unreachable or does not count, holds until a
+second family delivers, and no switch to the secondary pair is made on that revision (fleet
+standard 18). No single-family
 pass accepts or converges a change: acceptance holds until a second family delivers, and a
 family outage holds acceptance, not an authorized build. Until a second family delivers, that QA
 STEP is a ?HOLD (a proposal, per Blocked-verification), the run limits work on other items to
