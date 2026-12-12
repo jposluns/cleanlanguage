@@ -1,6 +1,6 @@
 ---
 name: verifier-panel
-description: Adopter-owned practice for this project's verifier panel under the fleet family rule, with the local clause that records this project's departures on the gemini models from rule 18 and from the accepted model-list exception and replaces the pinned AIQT sentence 'A critical change adds a third family'.
+description: Adopter-owned practice for this project's verifier panel under the fleet family rule, with the local clause that replaces the pinned AIQT sentence 'A critical change adds a third family'.
 ---
 
 # Verifier panel
@@ -12,25 +12,10 @@ family" of the vendored rule `.claude/rules/aiqt/10-QUALI-verifier-diversity.md`
 core copy `.aiqt/core/rules/quali-verifier-diversity.md`, the whole sentence, its third-family
 fallback included. Neither copy is edited. A critical change has two families, as every tier
 has. A third family is added only for a named change whose need is recorded before its leg is
-sent. Retire this clause when the project pins AIQT 1.1.1, except the sentences below that
-name `google/gemini-4-neon` or `google/gemini-4-carbon`, which record this project's
-departures on the gemini models and stay as the local clause. That vendored rule also allows a
+sent. Retire this clause when the project pins AIQT 1.1.1. That vendored rule also allows a
 fallback to an extra pass by a family already on the panel where no further family is
 available; this project never uses that fallback (maintainer decision, 2026-11-14), and under
-the fleet rule no such pass accepts or converges a change. This project departs from the
-sentence of rule 18 that names the gemini route, "Gemini runs only as `orch-verify codex
-<prompt-file> <workdir> --model google/gemini-4-carbon --openrouter-seats-only` on
-OpenRouter.": its gemini seat runs `google/gemini-4-neon`, and `google/gemini-4-carbon` fills
-that seat only as a fallback with maintainer approval (maintainer decision, 2026-12-09, on
-the Architect's direction of that date). Rule 18 takes the pair from the fleet model list,
-including its project exceptions, and this project's pair rests on an accepted model-list
-exception, accepted with `google/gemini-4-carbon` in the gemini seat, so
-`google/gemini-4-neon` in that seat departs from that exception too, on the same decision.
-A third-family Google leg runs `google/gemini-4-neon`, like the seat, and
-`google/gemini-4-carbon` only as a fallback with maintainer approval (maintainer decision,
-2026-12-11, which clarifies the decision of 2026-12-09), a departure from rule 18, which lists
-`google/gemini-4-carbon`, not `google/gemini-4-neon`, as a third-family pick, without that
-condition.
+the fleet rule no such pass accepts or converges a change.
 
 A critical change is a change to a security-relevant gate, a guard or hook change, or a change
 to release-integrity code; a security-control review (sandbox, filter and permission checks
@@ -46,25 +31,15 @@ recorded.
   `google/…` model run through `codex --model` is the Google family, and an `anthropic/…` model
   on an OpenRouter seat is the same family as native Claude.
 - The panel is claude (Anthropic) and gemini (Google, run only as `codex --model` on
-  OpenRouter), an accepted model-list exception, in every tier and every round, a critical
-  change and a security-control review included, unless the backup order below replaces a
-  seat. The gemini seat runs `google/gemini-4-neon`; `google/gemini-4-carbon` fills it only as
-  a fallback with maintainer approval, also when a re-issue or the listed backup in the retry
-  order below would select it (maintainer decision, 2026-12-09, on the Architect's direction of
-  that date, a departure from rule 18 and from that exception that the local clause records).
-  While that approval is missing or pending, `google/gemini-4-carbon` counts as no eligible
-  backup for the seat, and a switch to the secondary pair is recorded with its reason and the
-  reviewed SHA (lab_infra's reading of fleet standard 18, 2026-12-11). Fleet standard 18 is
-  the governing text for the retry, the listed backup, the secondary pair and the
-  second-family hold.
+  OpenRouter), in every tier and every round, a critical change and a security-control review
+  included, unless a seat is replaced as fleet standard 18 sets. Fleet standard 18, the fleet
+  family rule named above, sets which Google model a Google leg runs and how the default is
+  chosen, and it is the governing text for the retry, the listed backup, the secondary pair
+  and the second-family hold. A switch to the secondary pair is recorded with its reason and
+  the reviewed SHA (the fleet coordinator's reading of fleet standard 18, 2026-12-11).
 - A third family is added only for a named change with its need recorded first, as a separate
-  leg from a vendor not already seated, on the fleet model list's third-family picks
-  (`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so). A Google
-  third-family leg runs
-  `google/gemini-4-neon`, like the seat, and `google/gemini-4-carbon` only as a fallback with
-  maintainer approval (maintainer decision, 2026-12-11, a departure from rule 18 that the local
-  clause records); while that approval is missing or pending, a leg on
-  `google/gemini-4-carbon` holds. No
+  leg from a vendor not already seated, on the fleet model list's third-family picks (a Google
+  model, which fleet standard 18 sets, or `x-ai/grok-4.7`, or Sol where that list says so). No
   standing project class or rule adds a third family.
 - Both legs come back properly on the same pinned revision.
 - A second claude review never fills a family's seat, nor does any other second review by a
@@ -92,18 +67,13 @@ recorded.
 - A failed leg, of any family, is a leg that FAILED LEG in `.claude/commands/flow.md` defines as
   failed; that definition is the same for every family (a maintainer decision). Its quote and leg-failure conditions bind review legs only, not seed or drafter
   output, whose cited evidence is checked at source (coordinator rulings under the maintainer's
-  delegation, 2026-11-15). One retry order binds every failed review leg, the order that the
-  fleet family rule sets: "Re-issue such a leg. Change the brief first when the failure came
-  from the brief." "Re-issue a failed leg on the same model once. If it fails again or the model
-  is unreachable, use the listed backup for that seat. Any backup from a different vendor than
-  the other counted leg counts as the second family. If the pair cannot be formed, the secondary
-  pair replaces the whole primary pair on that revision." The listed backup and the secondary
-  pair are those of the fleet model list, and fleet standard 18 is the governing text for the
-  whole order, its second-family hold included. This project also records each failed leg and
-  waits
-  between attempts.
-- A required family is never dropped, for cost or for any other reason; an unreachable model
-  goes to the backup order in the bullet above. The wording on dropping a family in the
+  delegation, 2026-11-15). Fleet standard 18 is the governing text for what follows every
+  failed review leg, a required third-family leg included: the retry, the listed backup, the
+  secondary pair and the second-family hold; this file does not restate them. This project
+  also records each failed leg and waits between attempts.
+- A required family is never dropped, for cost or for any other reason; what follows an
+  unreachable model is as fleet standard 18 sets. The wording on dropping a
+  family in the
   vendored rule `.claude/rules/aiqt/10-QUALI-verifier-delivery-completeness.md` and in its core
   copy `.aiqt/core/rules/quali-verifier-delivery-completeness.md` is read this way.
 - Unavailable means unreachable, not unbudgeted. Interim fleet reading under open point OP-6,

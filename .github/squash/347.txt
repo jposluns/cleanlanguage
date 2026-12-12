@@ -1,62 +1,73 @@
-Name google/gemini-4-neon for the gemini seat (#347)
+Defer the Google model and failed-leg order to fleet standard 18 (#347)
 
-Names google/gemini-4-neon in place of google/gemini-4-carbon for the
-gemini seat in 4 places: the local clause and the panel rules of
-.claude/rules/external/verifier-panel.md, and the seeding and VERIFIER
-DIVERSITY paragraphs of .claude/commands/flow.md. All 4 say that
-google/gemini-4-carbon fills the seat only as a fallback with
-maintainer approval. The panel rules and both flow.md paragraphs also
-say that this holds when a re-issue or the listed backup of the retry
-order would select it, and for a seed, that while that approval is
-missing or pending the seed stays OWED. Each place cites the
-maintainer decision of 2026-12-09 and the Architect's direction of
-that date on which it rests, as both files already cite other
-decisions by role and date.
+The project rules no longer fix a Google model. The seeding and
+VERIFIER DIVERSITY paragraphs of .claude/commands/flow.md and the
+panel rules of .claude/rules/external/verifier-panel.md now point to
+fleet standard 18 for which Google model a leg runs and how the
+default is chosen. The seeding command adopts the form of the gemini
+route of fleet standard 18, with --openrouter-seats-only, and names
+the model with the placeholder <google-model>. The third-family pick
+lists in both files name a Google model, which fleet standard 18
+sets, in place of a fixed model.
 
-For the panel, the panel rules and VERIFIER DIVERSITY name fleet
-standard 18 as the governing text for the retry, the listed backup,
-the secondary pair and the second-family hold, and state locally only
-that, while that approval is missing or pending,
-google/gemini-4-carbon counts as no eligible backup for the gemini
-seat, and that a switch to the secondary pair is recorded with its
-reason and the reviewed SHA, citing lab_infra's reading of standard
-18 of 2026-12-11. The general switch sentence of VERIFIER DIVERSITY
-now points to standard 18 in place of its own statement of that
-order, and the retry-order bullet of verifier-panel.md names standard
-18 as the governing text for the whole order; the quoted retry order
-is unchanged.
+Neither file now quotes the order that fleet standard 18 sets for a
+failed leg, and neither restates the retry, the listed backup or the
+secondary pair. FAILED LEG in flow.md and the failed-leg bullet of
+verifier-panel.md drop their quotation of that order and name fleet
+standard 18 as the governing text for what follows every failed
+review leg, a required third-family leg included: the retry, the
+listed backup, the secondary pair and the second-family hold. In
+place of the quotation they keep only the local practice: the
+project records each failed leg and waits between attempts, and
+FAILED LEG keeps its project reading of a failed orch-verify --pick.
+FAILED LEG also drops its closing sentence that VERIFIER DIVERSITY
+sets what follows when no backup forms the pair.
 
-The seeding command now takes the form of rule 18's gemini route,
-with --openrouter-seats-only, so that the model is its one departure
-from that route.
+The seeding paragraph of flow.md drops its quotation and restatement
+of that order for an owed seed and points to fleet standard 18 for
+it. In their place it keeps only the local seed rules: the order runs
+at each later FEED THE PIPELINE step, a successful orch-verify --pick
+shows that the seed's model is reachable, a backup seeds only where
+the role limits let it, so an OpenAI-family backup never seeds and
+the seed stays owed, and a second seed from the other seed family
+never replaces an owed seed. Its sentence on a seed owed for a cost
+cap now names the retry and the listed backup that fleet standard 18
+sets for a failed leg, in place of the re-issue and the backup that
+the paragraph no longer defines. That paragraph now uses one name for
+the rule, fleet standard 18, and ties it to the fleet family rule at
+its first use.
 
-Rule 18 of the fleet standard names google/gemini-4-carbon twice: as a
-third-family pick, and as the gemini route, in its sentence that
-Gemini runs only as orch-verify codex with --model
-google/gemini-4-carbon --openrouter-seats-only on OpenRouter. Rule 18
-also takes the pair from the fleet model list, including its project
-exceptions. The panel rests on an accepted model-list exception,
-which was accepted with google/gemini-4-carbon in the gemini seat.
-flow.md already named that basis; the panel rules of
-verifier-panel.md now name it too. The local clause records that
-google/gemini-4-neon in that seat departs from both the route
-sentence and that exception, and that its sentences that name
-google/gemini-4-neon or google/gemini-4-carbon stay when the rest of
-the clause is retired at AIQT 1.1.1. The front matter of
-verifier-panel.md now says that the clause records these departures.
+VERIFIER DIVERSITY and the panel rules name fleet standard 18, the
+fleet family rule named above them, as the governing text for the
+retry, the listed backup, the secondary pair and the second-family
+hold, and leave a failed leg and an unreachable model to it. The
+references to a local retry or backup order now point to fleet
+standard 18 instead. In flow.md, the CODEX ROLE LIMIT said that
+FAILED LEG sets the retry order of a failed OpenAI-family leg, and
+now says that what follows it is as fleet standard 18 sets, to which
+FAILED LEG points. VERIFIER DIVERSITY referred to its own backup
+order below for a replaced seat and to the order that FAILED LEG
+sets for an unreachable model and a failed leg, and now refers to
+fleet standard 18 for both. The tiers paragraph no longer says that
+FAILED LEG defines the one retry order or that VERIFIER DIVERSITY
+sets the backup and secondary-pair order and the hold until a second
+family delivers; it says that VERIFIER DIVERSITY sets what the run
+does while a QA STEP waits for a second family, and that FAILED LEG
+and VERIFIER DIVERSITY both point to fleet standard 18 for the retry,
+the listed backup, the secondary pair and the second-family hold. In
+verifier-panel.md, the panel bullet referred to the backup order
+below for a replaced seat, and the required-family bullet referred
+to the backup order in the failed-leg bullet above for an
+unreachable model; both now refer to fleet standard 18 alone.
 
-The third-family pick lists in both rule files keep rule 18's picks.
-Both lists say that a Google third-family leg runs google/gemini-4-neon,
-like the seat, and google/gemini-4-carbon only as a fallback with
-maintainer approval, and that while that approval is missing or
-pending, a leg on google/gemini-4-carbon holds. They cite the
-maintainer decision of 2026-12-11, which clarifies the decision of
-2026-12-09. The local clause records this as a departure from rule
-18, and both lists point to that record.
+VERIFIER DIVERSITY and the panel rules now state that a switch to the
+secondary pair is recorded with its reason and the reviewed SHA, as
+the fleet coordinator's reading of fleet standard 18 of 2026-12-11.
 
-Updates the 6 pinned digests: the seeding and VERIFIER DIVERSITY
-paragraph sha256s in tools/check-flow-mode.py, and the front-matter,
-local-clause and panel-rules paragraph sha256s and the whole-file
-sha256 of verifier-panel.md in tools/test-check-flow-mode.py.
-CODE_SHA256 is unchanged because code_form() replaces each pinned
-paragraph sha256 before hashing.
+Updates 7 pinned digests: the 5 PARAGRAPHS sha256s of the seeding
+paragraph, FAILED LEG, the CODEX ROLE LIMIT, the tiers paragraph and
+VERIFIER DIVERSITY in tools/check-flow-mode.py, and in
+tools/test-check-flow-mode.py the PANEL_PARAGRAPHS sha256 of the panel
+rules and PANEL_FILE_SHA256, the whole-file sha256 of
+verifier-panel.md. CODE_SHA256 is unchanged because
+code_form() replaces each pinned paragraph sha256 before hashing.

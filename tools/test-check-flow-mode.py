@@ -559,13 +559,13 @@ PANEL_FILE = "tools/test-check-flow-mode.py"
 # report of an edit that leaves a paragraph found once is the 1-line update that the report gives.
 PANEL_PARAGRAPHS = [
     ("the front matter", "--- name: verifier-panel",
-     "80915fe6c1daf9dea3e9644df7a3affa0334d4f05dc2df36d86f0d7ec78dc5cf"),
+     "f37ea8a9d7a63b9a413a09381d6ccc06a29a2bb1bc54c2600bcd0950f90b5004"),
     ("the local clause", "Adopter-owned, under the reserved",
-     "1ec7f8ea5ca6bba47f3341c759fd25f1e1f7876b6b57580983631688c894bfa1"),
+     "2d94111c0f8900a5d9ae64a04f8550cd472724a5fb40f7998e659bffa46d289b"),
     ("the critical tier", "A critical change is a change to",
      "7a05ee2f8e8e13814c6d6c5e9d95988bc768d461754e357a3b9047bd38fcc7e3"),
     ("the panel rules", "- A family is the model's vendor,",
-     "b840d149e066be3e6feb3ff531c172e23ff3772d75526f2200fb00ec77ff4c1e"),
+     "8203581569c345c9738f27d8b50e7273d35045d376106fab72474ea66f58831f"),
     ("the flow pointer", "`.claude/commands/flow.md` (FAILED LEG,",
      "ace83c370aadb229c59dcd3838b9cab4a090a9f3bb60e9d39f200138b4d8cd3b"),
 ]
@@ -577,7 +577,7 @@ PANEL_PARAGRAPHS = [
 # alone on its line in the form of PANEL_FILE_LINE, so the update that clears its report is the
 # 1-line update that the report gives.
 PANEL_FILE_LINE = "PANEL_FILE_SHA256 = \"{}\""
-PANEL_FILE_SHA256 = "c30a76ba8d96e64d794f2f35252bc897c618050256d0c2b14bc1a0e89d3b83a5"
+PANEL_FILE_SHA256 = "a93e400f8da26ee838cc9a5b2264669943455993fd0203f6e5bfc106e21d31d1"
 FILE_CHANGED = "the whole file has changed: its sha256 is now "
 
 
