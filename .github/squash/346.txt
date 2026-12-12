@@ -1,0 +1,84 @@
+Name the read-only map read whose open file outlasts the watch (#346)
+
+In the module docstring of tools/test-gensrc-regenerate.py, the
+parenthetical summary of the limits of the kernel watch named 2 forms:
+a file opened for writing too and read only through a memory map, and a
+read made after the command exits. The residual on a process that the
+command leaves running named only the second. Neither named a third
+form: a process that the command leaves running opens a file of the
+copy read-only while the command runs, maps it, and keeps that open
+file from being released until the end of the watch, by holding the map
+or a descriptor of that open file, or by leaving a descriptor of it in
+flight on a Unix socket. The KernelReads docstring said that it sees
+each file that a process reads, with no limit on how the file is read.
+Both docstrings also said that KernelReads sees each file that a
+process opens without writing and closes, with no condition that the
+open file be released before the watch stops and no exception for an
+open with O_PATH.
+
+The open raises only IN_OPEN, which the watch mask does not include,
+and a read through the map raises no inotify event. The 1 event that
+this pattern yields under the mask, IN_CLOSE_NOWRITE, comes only when
+the kernel releases that open file, which it does not do while a
+descriptor or a map of that open file remains, or while a descriptor of
+it is in flight on a Unix socket, so not at a close call while a map of
+that open file remains. So a process that holds the map, or a
+descriptor of that open file, until the watch stops reads the file
+unseen by the kernel watch through a map of that open file, while the
+command runs and after it exits; holding the map is enough, so the
+process may close every descriptor of that open file. Holding neither
+is enough too: a process that releases the map, sends a descriptor
+of that open file over a Unix socket with SCM_RIGHTS and closes it
+holds no descriptor or map of that open file, yet its read through the
+map while the command runs is unseen when that descriptor stays in
+flight until the watch stops. A descriptor of a separate open of the
+file does not hide the read: releasing the mapped open still raises
+IN_CLOSE_NOWRITE during the watch. The same condition applies to a file
+that a process opens without writing, other than with O_PATH, and
+closes without reading it: IN_CLOSE_NOWRITE is its only event under the
+mask, so the kernel watch does not see it unless that open file is
+released before the watch stops. On Linux 7.0.0-48-generic, the kernel
+on which it was observed, an open with O_PATH raised no event under the
+mask, even when that open file was released before the watch stopped,
+so the kernel watch did not see a file that a process opened with
+O_PATH and closed; the hook counts such an open as a read, but its
+descriptor gives no access to the file's content, and a read of the
+file needs a new open of it.
+
+The summary now names that form. The residual bullet names it, names
+the descriptor in flight, states when the event comes, and scopes the
+held descriptor or map to that open file. A new residual bullet names
+the open with O_PATH and states what the kernel watch saw of it on
+Linux 7.0.0-48-generic, where it was observed.
+In both docstrings, the claim that KernelReads sees each file that a
+process opens without writing and closes now excludes an open with
+O_PATH and requires that open file to be released before the watch
+stops. The KernelReads docstring now states that it sees no
+read of a file opened for writing too and read only through a memory
+map, and sees a read of a file opened read-only and read only through a
+memory map only when that open file is released before stop. It gives
+the reasons: its watches ask for neither IN_OPEN nor IN_CLOSE_WRITE, a
+read through a memory map raises no event, and IN_CLOSE_NOWRITE comes
+only when the kernel releases an open file, which it does not do while
+a descriptor or a map of that open file remains, or while a descriptor
+of it is in flight on a Unix socket.
+
+A new negative control,
+test_control_a_read_only_map_held_past_the_watch_is_unseen, starts a
+separate process that opens a file read-only, maps it and reads through
+the map while KernelReads watches, in 4 modes. KernelReads sees the
+file when the process closes its descriptor and releases the map before
+the watch stops, and also when it does so while it holds a descriptor
+of a separate open of the file. KernelReads does not see the file when
+the process closes its descriptor and holds the map past the stop, or
+releases the map and holds its descriptor past the stop; in both, the
+process then reads the full content through a map of that open file.
+No mode sends a descriptor over a socket or opens the file with O_PATH,
+so the case exercises neither the descriptor in flight nor that open;
+the docstrings state both.
+The case also requires that the 2 docstrings state each passage that
+this change adds on the residual, with each run of whitespace read as a
+single space, so it fails when KernelReads starts to see that read or
+when any of those passages is dropped or changed in its words or
+punctuation. The gate code does not change; only docstrings and the
+test case do.
