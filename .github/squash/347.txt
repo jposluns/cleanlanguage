@@ -8,10 +8,11 @@ google/gemini-4-carbon fills the seat only as a fallback with
 maintainer approval. The panel rules and both flow.md paragraphs also
 say that this holds when a re-issue or the listed backup of the retry
 order would select it, and that while that approval is missing or
-pending the seat holds, as a family outage holds acceptance; for a
-seed, the seed stays OWED. Each place cites the maintainer decision of
-2026-12-09 and the Architect's direction of that date on which it
-rests, as both files already cite other decisions by role and date.
+pending the seat holds; for a seed, the seed stays OWED, and for the
+panel, the secondary pair does not replace the primary pair. Each
+place cites the maintainer decision of 2026-12-09 and the Architect's
+direction of that date on which it rests, as both files already cite
+other decisions by role and date.
 
 The seeding command now takes the form of rule 18's gemini route,
 with --openrouter-seats-only, so that the model is its one departure
@@ -22,20 +23,24 @@ third-family pick, and as the gemini route, in its sentence that
 Gemini runs only as orch-verify codex with --model
 google/gemini-4-carbon --openrouter-seats-only on OpenRouter. Rule 18
 also takes the pair from the fleet model list, including its project
-exceptions. The panel keeps its basis, an accepted model-list
-exception, which was accepted with google/gemini-4-carbon in the
-gemini seat. The local clause records that google/gemini-4-neon in
-that seat departs from both the route sentence and that exception,
-and that this record stays when the rest of the clause is retired at
-AIQT 1.1.1. The front matter of verifier-panel.md now says that the
-clause records these departures.
+exceptions. The panel rests on an accepted model-list exception,
+which was accepted with google/gemini-4-carbon in the gemini seat.
+flow.md already named that basis; the panel rules of
+verifier-panel.md now name it too. The local clause records that
+google/gemini-4-neon in that seat departs from both the route
+sentence and that exception, and that its sentences that name
+google/gemini-4-neon or google/gemini-4-carbon stay when the rest of
+the clause is retired at AIQT 1.1.1. The front matter of
+verifier-panel.md now says that the clause records these departures.
 
 The third-family pick lists in both rule files keep rule 18's picks.
 A third family comes from a vendor not already seated, so both lists
 say that google/gemini-4-carbon, a Google model, qualifies only while
 no Google model holds a seat. Both also say that it needs maintainer
-approval, and that while that approval is missing or pending, its leg
-holds.
+approval, on the same decision, and that while that approval is
+missing or pending, its leg holds. The local clause records that
+approval condition as a departure from rule 18, and both lists point
+to that record.
 
 Updates the 6 pinned digests: the seeding and VERIFIER DIVERSITY
 paragraph sha256s in tools/check-flow-mode.py, and the front-matter,
