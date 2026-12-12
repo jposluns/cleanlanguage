@@ -197,7 +197,7 @@ PARAGRAPHS = [
     ("the tiers paragraph", "The tiers (light, substantive, and sensitive)",
      "633b96dd2ad43844d07d8c72f8d89f8c8b7832acdd105db1b69b62bd0bfb51ca"),
     ("VERIFIER DIVERSITY", "VERIFIER DIVERSITY (QA, every tier):",
-     "c8cb70ce7951a3e8e8b8cc3d1520f5182dae6f33c5f5f3a578f953d499257bfc"),
+     "31b23105b069e60193a4fe01aaf715d87cee74d07a487f9b7924c562c649e849"),
 ]
 DIGEST_LINE = "     \"{}\"),"
 TABLE_FILE = "tools/check-flow-mode.py"

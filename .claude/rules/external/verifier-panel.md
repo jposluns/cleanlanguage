@@ -1,6 +1,6 @@
 ---
 name: verifier-panel
-description: Adopter-owned practice for this project's verifier panel under the fleet family rule, with the local clause that records the gemini seat's departures from rule 18 and from the accepted model-list exception and replaces the pinned AIQT sentence 'A critical change adds a third family'.
+description: Adopter-owned practice for this project's verifier panel under the fleet family rule, with the local clause that records this project's departures on the gemini models from rule 18 and from the accepted model-list exception and replaces the pinned AIQT sentence 'A critical change adds a third family'.
 ---
 
 # Verifier panel
@@ -12,11 +12,12 @@ family" of the vendored rule `.claude/rules/aiqt/10-QUALI-verifier-diversity.md`
 core copy `.aiqt/core/rules/quali-verifier-diversity.md`, the whole sentence, its third-family
 fallback included. Neither copy is edited. A critical change has two families, as every tier
 has. A third family is added only for a named change whose need is recorded before its leg is
-sent. Retire this clause when the project pins AIQT 1.1.1, except its last 2 sentences, which
-record the gemini seat's departures and stay. That vendored rule also allows a
+sent. Retire this clause when the project pins AIQT 1.1.1, except the sentences below that
+name `google/gemini-4-neon` or `google/gemini-4-carbon`, which record this project's
+departures on the gemini models and stay as the local clause. That vendored rule also allows a
 fallback to an extra pass by a family already on the panel where no further family is
 available; this project never uses that fallback (maintainer decision, 2026-11-14), and under
-the fleet rule no such pass accepts or converges a change. This project also departs from the
+the fleet rule no such pass accepts or converges a change. This project departs from the
 sentence of rule 18 that names the gemini route, "Gemini runs only as `orch-verify codex
 <prompt-file> <workdir> --model google/gemini-4-carbon --openrouter-seats-only` on
 OpenRouter.": its gemini seat runs `google/gemini-4-neon`, and `google/gemini-4-carbon` fills
@@ -25,6 +26,8 @@ the Architect's direction of that date). Rule 18 takes the pair from the fleet m
 including its project exceptions, and this project's pair rests on an accepted model-list
 exception, accepted with `google/gemini-4-carbon` in the gemini seat, so
 `google/gemini-4-neon` in that seat departs from that exception too, on the same decision.
+On the same decision, a third-family leg on `google/gemini-4-carbon` needs maintainer approval,
+a departure from rule 18, which lists it as a third-family pick without that condition.
 
 A critical change is a change to a security-relevant gate, a guard or hook change, or a change
 to release-integrity code; a security-control review (sandbox, filter and permission checks
@@ -44,15 +47,16 @@ recorded.
   change and a security-control review included, unless the backup order below replaces a
   seat. The gemini seat runs `google/gemini-4-neon`; `google/gemini-4-carbon` fills it only as
   a fallback with maintainer approval, also when a re-issue or the listed backup in the retry
-  order below would select it, and while that approval is missing or pending the seat holds,
-  as a family outage holds acceptance (maintainer decision, 2026-12-09, on the Architect's
-  direction of that date, a departure from rule 18 and from that exception that the local
-  clause records).
+  order below would select it, and while that approval is missing or pending the seat holds
+  and the secondary pair does not replace the primary pair (maintainer decision, 2026-12-09, on
+  the Architect's direction of that date, a departure from rule 18 and from that exception that
+  the local clause records).
 - A third family is added only for a named change with its need recorded first, as a separate
   leg from a vendor not already seated, on the fleet model list's third-family picks
   (`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so). As a Google
   model, `google/gemini-4-carbon` qualifies only while no Google model holds a seat, and only
-  with maintainer approval; while that approval is missing or pending, its leg holds. No
+  with maintainer approval (on the same decision, a departure from rule 18 that the local clause
+  records); while that approval is missing or pending, its leg holds. No
   standing project class or rule adds a third family.
 - Both legs come back properly on the same pinned revision.
 - A second claude review never fills a family's seat, nor does any other second review by a
