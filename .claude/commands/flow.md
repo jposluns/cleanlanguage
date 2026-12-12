@@ -88,10 +88,11 @@ Per item (the machine-local "Working method" section sets which of these steps a
 (a) SEED BRIEF: 1 self-contained brief embedding all needed context (problem, exact file/line facts,
     constraints, deliverable shape, acceptance criteria).
 (b) SEEDS: `orch-verify claude <brief> /opt/cleanlanguage/cleanlanguage --expensive` and
-    `orch-verify codex --model google/gemini-4-carbon <brief> /opt/cleanlanguage/cleanlanguage`,
-    the same brief to both in parallel; gemini, run only as codex --model google/gemini-4-carbon
-    on OpenRouter, is the second seed family, and no seed or re-issue for it uses the
-    `orch-verify gemini` route. A family genuinely
+    `orch-verify codex <brief> /opt/cleanlanguage/cleanlanguage --model <google-model>
+    --openrouter-seats-only`, the same brief to both in parallel; gemini, run only as codex
+    --model on OpenRouter, is the second seed family; fleet standard 18 (the fleet family rule)
+    sets which Google model it runs as `<google-model>` and how the default is chosen; and no
+    seed or re-issue for it uses the `orch-verify gemini` route. A family genuinely
     unreachable OR at its cost cap is skip-and-note, never a block to seeding: the family that can
     run seeds, the skipped family's seed is OWED, and no second seed from the family that ran takes
     its place. While a seed is owed, the COMBINE step is HELD as (c) holds it. A seed leg of
@@ -101,16 +102,15 @@ Per item (the machine-local "Working method" section sets which of these steps a
     leaves its seed OWED for a cost cap. A seed owed because its family is at its cost cap, before
     or during its leg, is OWED for a cost cap.
     Every other owed seed, whatever its family and whether the family was unreachable or its
-    seed leg failed, follows the order that the fleet family rule
-    (rule 18) sets for a failed leg: "Re-issue a failed leg on the same model once. If it fails
-    again or the model is unreachable, use the listed backup for that seat." At each later FEED
-    THE PIPELINE step (cycle step 2), the seed is re-issued once on the same model when that
-    model is reachable (`orch-verify --pick` for claude, or for the codex route that gemini uses,
-    succeeds); if that re-issue fails or the model is unreachable, it runs on the listed backup
-    for its seat in the fleet model list where the role limits below let that backup seed (an
-    OpenAI-family backup never seeds, so the seed stays OWED), never replaced by a second seed
-    from the other seed family. A seed owed for a cost cap follows the OP-6 reading under FAILED
-    LEG, as a cost-cap stop does, and never goes to the re-issue or the backup: for a
+    seed leg failed, goes through the order that fleet standard 18 sets for a failed leg; this
+    file does not restate that order. It does so at each later FEED THE PIPELINE step (cycle
+    step 2); for that step, the seed's model is reachable when `orch-verify --pick` for claude,
+    or for the codex route that gemini uses, succeeds. A backup seeds only where the role limits
+    below let it (an OpenAI-family backup never seeds, so the seed stays OWED), and an owed seed
+    is never replaced by a second seed from the other seed family.
+    A seed owed for a cost cap follows the OP-6 reading under FAILED
+    LEG, as a cost-cap stop does, and never goes to the retry or the listed backup that fleet
+    standard 18 sets for a failed leg: for a
     spend-window cap, it waits and is re-sent on the same model; for the per-request cap, its
     brief is trimmed or split and re-sent on the same model; if the brief cannot be cut under the
     per-request cap without dropping required content, that step is held and surfaced, with no
@@ -182,16 +182,12 @@ cited evidence is checked at source (coordinator ruling under the maintainer's d
 Every QA brief states this rule in the same words for every family and asks for the same claims
 block, and 1 checker applies it to the legs of every family. While a QA STEP is a ?HOLD until a
 second family delivers (VERIFIER DIVERSITY below), a failed leg does not end the hold, whatever
-the family. One retry order binds every failed review leg, whatever its vendor, the order that
-the fleet family rule (rule 18) sets: "Re-issue such a leg. Change the brief first when the
-failure came from the brief." "Re-issue a failed leg on the same model once. If it fails again
-or the model is unreachable, use the listed backup for that seat. Any backup from a different
-vendor than the other counted leg counts as the second family." The listed backup is the one
-for that seat in the fleet model list. As a project reading, not fleet rule text, a failed
-`orch-verify --pick` for the leg's route is 1 way that the model is unreachable, unless the
-family is at its cost cap, which the OP-6 reading below governs. This project also records
-each failed leg and waits
-between attempts. VERIFIER DIVERSITY sets what follows when no backup forms the pair.
+the family. Fleet standard 18 is the governing text for what follows every failed review
+leg, whatever its vendor, a required third-family leg included: the retry, the listed backup,
+the secondary pair and the second-family hold; this file does not restate them. As a project
+reading, not fleet rule text, a failed `orch-verify --pick` for the leg's route is 1 way that
+the leg's model is unreachable, unless the family is at its cost cap, which the OP-6 reading
+below governs. This project also records each failed leg and waits between attempts.
 Unavailable means unreachable, not unbudgeted. Interim fleet reading under open point OP-6,
 pending the owner, not settled rule text: a cost-cap stop is not a failed leg and never moves
 the seat or reduces the families; for a spend-window cap, wait and re-send on the same model;
@@ -215,8 +211,8 @@ Every OpenAI-family leg is dispatched with `ORCH_MAX_FAILOVERS=1` (1 account, no
 which is the failover bound of its dispatch under FAILED LEG; a leg of another vendor on the
 codex route keeps the failover bound of its own dispatch. An OpenAI-family leg that fails in
 any of the ways FAILED LEG sets is a failed leg, NOT an unreachable family, whatever
-`orch-verify` advises about the family; FAILED LEG sets its retry order, the same as every
-family's.
+`orch-verify` advises about the family; what follows it is as fleet standard 18 sets, to
+which FAILED LEG points, the same as for every family.
 An OpenAI-family leg may review any change, including a change to a guard, hook, sandbox, filter,
 or permission check, but only through a brief worded neutrally as a review for any issues to fix
 before release, for example "review this code for any issues that should be fixed before release":
@@ -253,11 +249,14 @@ AIQT HOLD: plan-production throughput NEVER shortens a change's per-tier QA.
 The tiers (light, substantive, and sensitive) and the per-change QA cycle (DISCOVERY and VERIFY
 rounds, the round budget, the premise review, failed rounds, convergence, and parking) are defined
 ONLY in that file's "Working method" section; do not restate them here, except that FAILED LEG
-above defines a failed leg of every family and its one retry order, the CODEX ROLE LIMIT above
+above defines a failed leg of every family, the CODEX ROLE LIMIT above
 defines a critical change, bars a light grade for it
 (the same floor as that section's), and binds OpenAI-family legs, and VERIFIER DIVERSITY below
-sets the two-family panel, the recorded-need third family, the backup and secondary-pair order,
-the hold until a second family delivers, and convergence. Pool workers
+sets the two-family panel, the recorded-need third family,
+what the run does while a QA STEP waits for a second family, and convergence; FAILED LEG
+and VERIFIER DIVERSITY both point to fleet standard 18 for the retry, the listed backup, the
+secondary pair and the
+second-family hold. Pool workers
 cannot read it, so a brief that depends on it EMBEDS the parts a leg needs (see the pipeline
 section above).
 The GEMINI ROLE LIMIT, FAILED LEG, CODEX ROLE LIMIT, and VERIFIER DIVERSITY stay here and bind
@@ -274,25 +273,27 @@ is the model's vendor: take the vendor from the observed `model=` in the leg's s
 requested model, the route, the seat and the header's `family=` field do not decide it. A
 `google/…` model run through `codex --model` is the Google family, and an `anthropic/…` model on
 an OpenRouter seat is the same family as native Claude. The panel is claude (Anthropic) and
-gemini (Google): `google/gemini-4-carbon`, run only as `codex --model google/gemini-4-carbon` on
-OpenRouter, holds the second seat in every panel (accepted model-list exception). This holds in
-every tier and every round, a critical change and a security-control review included,
-unless the backup order below replaces a seat; the
-critical classification sets the tier and adds no family. A third family is added only for a
+gemini (Google, run only as `codex --model` on OpenRouter), an accepted model-list exception,
+in every tier and every round, a critical change and a security-control review included,
+unless a seat is replaced as fleet standard 18 sets; the
+critical classification sets the tier and adds no family. Fleet standard 18, the fleet family
+rule named above, sets which Google model a Google leg runs and how the default is chosen, and
+it is the governing text for the retry, the listed backup, the secondary pair and the
+second-family hold. A switch to the secondary pair is recorded with its reason and the reviewed
+SHA (the fleet coordinator's reading of fleet standard 18, 2026-12-11). A third family is
+added only for a
 named change whose need is recorded in the item QA record before its leg is sent, as a separate
 leg from a vendor not already seated, on the fleet model list's third-family picks
-(`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so); no standing class or rule adds one. A second
+(a Google model, which fleet standard 18 sets, or `x-ai/grok-4.7`, or Sol where that list
+says so); no standing class or rule adds one. A second
 leg from a family that already holds a seat never counts as another family, however it is
 primed, and a same-vendor backup, such as Fable for Opus or Astra for Sol,
 never fills a missing family's slot. A drafting session is not a review leg; a separate review
 leg from the drafter's family counts. Both legs must come back properly on the same pinned
 revision. A static-only (UNEXECUTED) leg counts as a family only beside a counted leg from
 another family that executed. Its PASS never outweighs another counted leg's FAIL.
-A required family is never dropped, for cost or for any other reason; an unreachable model
-goes to the listed backup for its seat, in the order that FAILED LEG sets. When a
-leg fails, FAILED LEG sets the one retry order; a backup from a different vendor than the other
-counted leg counts as the second family, and if the pair cannot be formed, the secondary pair
-from the fleet model list replaces the whole primary pair on that revision. No single-family
+A required family is never dropped, for cost or for any other reason; what follows a failed
+leg or an unreachable model is as fleet standard 18 sets, and its text governs. No single-family
 pass accepts or converges a change: acceptance holds until a second family delivers, and a
 family outage holds acceptance, not an authorized build. Until a second family delivers, that QA
 STEP is a ?HOLD (a proposal, per Blocked-verification), the run limits work on other items to

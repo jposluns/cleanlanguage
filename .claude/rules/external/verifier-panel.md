@@ -30,14 +30,17 @@ recorded.
   never from the requested model, the route, the seat or the header's `family=` field. A
   `google/…` model run through `codex --model` is the Google family, and an `anthropic/…` model
   on an OpenRouter seat is the same family as native Claude.
-- The panel is claude (Anthropic) and gemini (Google, `google/gemini-4-carbon`, run only as
-  `codex --model google/gemini-4-carbon` on OpenRouter), in every tier and every round, a
-  critical change and a security-control review included, unless the backup order below
-  replaces a seat.
+- The panel is claude (Anthropic) and gemini (Google, run only as `codex --model` on
+  OpenRouter), in every tier and every round, a critical change and a security-control review
+  included, unless a seat is replaced as fleet standard 18 sets. Fleet standard 18, the fleet
+  family rule named above, sets which Google model a Google leg runs and how the default is
+  chosen, and it is the governing text for the retry, the listed backup, the secondary pair
+  and the second-family hold. A switch to the secondary pair is recorded with its reason and
+  the reviewed SHA (the fleet coordinator's reading of fleet standard 18, 2026-12-11).
 - A third family is added only for a named change with its need recorded first, as a separate
-  leg from a vendor not already seated, on the fleet model list's third-family picks
-  (`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so). No standing
-  project class or rule adds a third family.
+  leg from a vendor not already seated, on the fleet model list's third-family picks (a Google
+  model, which fleet standard 18 sets, or `x-ai/grok-4.7`, or Sol where that list says so). No
+  standing project class or rule adds a third family.
 - Both legs come back properly on the same pinned revision.
 - A second claude review never fills a family's seat, nor does any other second review by a
   family that already holds a seat, however it is primed. A same-vendor backup, such as Fable
@@ -64,16 +67,13 @@ recorded.
 - A failed leg, of any family, is a leg that FAILED LEG in `.claude/commands/flow.md` defines as
   failed; that definition is the same for every family (a maintainer decision). Its quote and leg-failure conditions bind review legs only, not seed or drafter
   output, whose cited evidence is checked at source (coordinator rulings under the maintainer's
-  delegation, 2026-11-15). One retry order binds every failed review leg, the order that the
-  fleet family rule sets: "Re-issue such a leg. Change the brief first when the failure came
-  from the brief." "Re-issue a failed leg on the same model once. If it fails again or the model
-  is unreachable, use the listed backup for that seat. Any backup from a different vendor than
-  the other counted leg counts as the second family. If the pair cannot be formed, the secondary
-  pair replaces the whole primary pair on that revision." The listed backup and the secondary
-  pair are those of the fleet model list. This project also records each failed leg and waits
-  between attempts.
-- A required family is never dropped, for cost or for any other reason; an unreachable model
-  goes to the backup order in the bullet above. The wording on dropping a family in the
+  delegation, 2026-11-15). Fleet standard 18 is the governing text for what follows every
+  failed review leg, a required third-family leg included: the retry, the listed backup, the
+  secondary pair and the second-family hold; this file does not restate them. This project
+  also records each failed leg and waits between attempts.
+- A required family is never dropped, for cost or for any other reason; what follows an
+  unreachable model is as fleet standard 18 sets. The wording on dropping a
+  family in the
   vendored rule `.claude/rules/aiqt/10-QUALI-verifier-delivery-completeness.md` and in its core
   copy `.aiqt/core/rules/quali-verifier-delivery-completeness.md` is read this way.
 - Unavailable means unreachable, not unbudgeted. Interim fleet reading under open point OP-6,

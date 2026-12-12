@@ -189,15 +189,15 @@ PARAGRAPHS = [
     ("the cycle steps", "1. REFRESH: ",
      "6a6743d924740d7dc233dd7390b5373c9bfbad9e296ff25a93f56db2a68f1774"),
     ("the seeding paragraph", "Per item (the machine-local",
-     "be316717969242cc9af1bc90cc2b54797bc458b00a1243bb2f3780d84fc2227d"),
+     "7265a27231d35f3a057aee24ea1dc3bfd89e11a69e8cd1729576352691fd2b58"),
     ("FAILED LEG", "FAILED LEG (every family, every tier):",
-     "40a18cb816612e34c8861ba86bdda1dfbdc76de95ef39289fd81a0e023d41b83"),
+     "38cd92d5c0708f3240b218ae794c4f7e4c9c594408933d84732615cd80231e0e"),
     ("the CODEX ROLE LIMIT", "CODEX ROLE LIMIT: ",
-     "d53fa0dfdc5b3510fae76a65f84933d1788a24386f1c267abfc7fa1b84b2c067"),
+     "8f57fccc2b9bbd78f896db682ef4b9d5ca7a23271ce95eacea9885b7a5a45f70"),
     ("the tiers paragraph", "The tiers (light, substantive, and sensitive)",
-     "633b96dd2ad43844d07d8c72f8d89f8c8b7832acdd105db1b69b62bd0bfb51ca"),
+     "c4a9dc4c70c009c1da234e67298409867239d84e0f85c4aaf92de7285d7d35cc"),
     ("VERIFIER DIVERSITY", "VERIFIER DIVERSITY (QA, every tier):",
-     "b093e6f224ada756767c8de57e71eadc5e8eeead93f93bfbbda07ad61abcbf98"),
+     "843186584018930df8ea7a06ccc2ba3164247162fddffb8c3df0ec245a90407c"),
 ]
 DIGEST_LINE = "     \"{}\"),"
 TABLE_FILE = "tools/check-flow-mode.py"
