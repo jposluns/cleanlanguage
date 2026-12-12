@@ -1,4 +1,4 @@
-Name the read-only memory-map read that outlives the kernel watch (#346)
+Name the read-only map read whose open file outlasts the watch (#346)
 
 In the module docstring of tools/test-gensrc-regenerate.py, the
 parenthetical summary of the limits of the kernel watch named 2 forms:
@@ -9,7 +9,7 @@ form: a process that the command leaves running opens a file of the
 copy read-only while the command runs, maps it, and holds the map, or a
 descriptor of that open file, past the end of the watch. The KernelReads
 docstring said that it sees each file that a process reads, with no
-limit.
+limit on how the file is read.
 
 The open raises only IN_OPEN, which the watch mask does not include,
 and a read through the map raises no inotify event. The 1 event that
@@ -29,7 +29,10 @@ that open file. The KernelReads docstring now states that it sees no
 read of a file opened for writing too and read only through a memory
 map, and sees a read of a file opened read-only and read only through a
 memory map only when the last descriptor and the last map of that open
-file are both released before stop.
+file are both released before stop. It gives the reasons: its watches
+ask for neither IN_OPEN nor IN_CLOSE_WRITE, a read through a memory map
+raises no event, and IN_CLOSE_NOWRITE comes only when the last
+descriptor and the last map of an open file are both released.
 
 A new negative control,
 test_control_a_read_only_map_held_past_the_watch_is_unseen, starts a
@@ -41,8 +44,9 @@ of a separate open of the file. KernelReads does not see the file when
 the process closes its descriptor and holds the map past the stop, or
 releases the map and holds its descriptor past the stop; in both, the
 process then reads the full content through a map of that open file.
-The case also requires that the 2 docstrings state, apart from line
-breaks, each passage that this change adds on the residual, so it fails
-when KernelReads starts to see that read or when any of those passages
-is changed or dropped. The gate code does not change; only docstrings
-and the test case do.
+The case also requires that the 2 docstrings state each passage that
+this change adds on the residual, with each run of whitespace read as a
+single space, so it fails when KernelReads starts to see that read or
+when any of those passages is dropped or changed in its words or
+punctuation. The gate code does not change; only docstrings and the
+test case do.

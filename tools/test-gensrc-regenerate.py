@@ -1368,14 +1368,16 @@ def tree(root: Path) -> tuple:
 class KernelReads:
     """The reads that any process makes of the files and folders of root that exist at construction, seen through
     the Linux inotify interface from construction until stop: each file read, or opened without writing and
-    closed, and each folder listed, as paths relative to root (the root as ''). A read through a memory map
-    raises no event, so it sees no read of a file opened for writing too and read only through a memory map, and
-    sees a read of a file opened read-only and read only through a memory map only when the last descriptor and
-    the last map of that open file are both released before stop. It watches each of folders, which must be the
-    folders of root, and each of files, which must be its regular files; a watch follows its inode, so a read
-    through a hard link made later or after a rename is seen as a read of the path that the file had at
-    construction. It reads its events on a thread, so the queue is drained while the run goes on. Raises OSError
-    when inotify is not available or a folder or file cannot be watched."""
+    closed, and each folder listed, as paths relative to root (the root as ''). Its watches ask for neither
+    IN_OPEN nor IN_CLOSE_WRITE, a read through a memory map raises no event, and IN_CLOSE_NOWRITE comes only when
+    the last descriptor and the last map of an open file are both released, so it sees no read of a file opened
+    for writing too and read only through a memory map, and sees a read of a file opened read-only and read only
+    through a memory map only when the last descriptor and the last map of that open file are both released
+    before stop. It watches each of folders, which must be the folders of root, and each of files, which must be
+    its regular files; a watch follows its inode, so a read through a hard link made later or after a rename is
+    seen as a read of the path that the file had at construction. It reads its events on a thread, so the queue
+    is drained while the run goes on. Raises OSError when inotify is not available or a folder or file cannot be
+    watched."""
 
     def __init__(self, root: Path, folders: set, files: set):
         import ctypes
@@ -2118,11 +2120,13 @@ class RegenerateTest(unittest.TestCase):
                           "the watch stops, reads the file unseen through a map of that open file, while the command "
                           "runs and after it exits. Holding the map is enough: the process may close every "
                           "descriptor of that open file while the command runs."),
-                (KernelReads.__doc__, "A read through a memory map raises no event, so it sees no read of a file "
-                                      "opened for writing too and read only through a memory map, and sees a read of "
-                                      "a file opened read-only and read only through a memory map only when the "
-                                      "last descriptor and the last map of that open file are both released before "
-                                      "stop.")):
+                (KernelReads.__doc__, "Its watches ask for neither IN_OPEN nor IN_CLOSE_WRITE, a read through a "
+                                      "memory map raises no event, and IN_CLOSE_NOWRITE comes only when the last "
+                                      "descriptor and the last map of an open file are both released, so it sees no "
+                                      "read of a file opened for writing too and read only through a memory map, and "
+                                      "sees a read of a file opened read-only and read only through a memory map "
+                                      "only when the last descriptor and the last map of that open file are both "
+                                      "released before stop.")):
             self.assertTrue(residual in " ".join(doc.split()), f"a docstring no longer states {residual!r}")
         reader = ("import mmap, os, sys\n"
                   "mode = sys.argv[1]\n"
@@ -2143,17 +2147,17 @@ class RegenerateTest(unittest.TestCase):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as name:
                 root = Path(name).resolve()
                 (root / "a.txt").write_text("content\n", encoding="utf-8")
-                kernel = KernelReads(root, {""}, {"a.txt"})
-                child = subprocess.Popen([sys.executable, "-I", "-c", reader, mode], cwd=root, stdin=subprocess.PIPE,
-                                         stdout=subprocess.PIPE, text=True)
+                kernel, child = KernelReads(root, {""}, {"a.txt"}), None
                 try:
                     try:
+                        child = subprocess.Popen([sys.executable, "-I", "-c", reader, mode], cwd=root,
+                                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
                         ready = child.stdout.readline()
                     finally:
                         files, folders, overflow = kernel.stop()
                     later = child.communicate("\n", timeout=60)[0]
                 finally:
-                    if child.poll() is None:
+                    if child is not None and child.poll() is None:
                         child.kill()
                         child.communicate()
                 self.assertEqual(ready, "mapped\n")
