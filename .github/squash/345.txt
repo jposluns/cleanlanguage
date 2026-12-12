@@ -1,0 +1,38 @@
+Name each stop of the install step PATH guard (#345)
+
+The PATH guard of the Plugin manifests install step stopped with exit 1
+and no message when command -v gave no path for claude: set -e ended
+the step on the failed assignment, while each of the 11 exit 1 lines
+the step held came after a message that names its reason. The lookup
+line now prints to standard error the message
+"a lookup on the PATH of this step yields no claude" and exits 1, so
+each of the 12 exit 1 lines of the step now comes after a message. It
+stops on the same condition as before, with the same exit status, and
+when the lookup gives a path the step goes on to the readlink
+comparison as before.
+
+The message of that guard for a claude that does not resolve to the
+checked file said that the later steps would run another claude, which
+the step does not check: it checks only what a lookup on its own PATH
+yields while it runs. The message now says that a lookup on the PATH of
+this step yields another claude. It is printed only on a path where the
+step already stops.
+
+The header comment of plugin-validate.yml said that the step runs code
+that the pin covers, and only that script, named here. That can be read
+to say that the step runs install.cjs alone, while it also runs the
+checked claude to read its version. The clause is dropped, so the
+sentence reads as the squash of pull request 343 does: this runs code
+that the pin covers; the pins guard the bytes, not their behaviour.
+
+INSTALL_RUN and INSTALL_GUARDS of tools/test-run-all-checks.py carry
+the 2 new lines of the step. The lookup line stays 1 line, so the guard
+keeps its 5 lines and the test reports 105 install step cases, as
+before. Both messages use the verb yields because
+tools/test-no-qa-labels.py scans plugin-validate.yml and reports the
+word claude within 2 words of finds or found as an attribution.
+tools/run_all_checks.sh is unchanged.
+
+Residual: the assignments of resolved and wrapper_real still end the
+step through set -e with no message when readlink -f fails, because
+readlink -f then prints nothing.
