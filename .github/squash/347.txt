@@ -14,12 +14,15 @@ that date on which it rests, as both files already cite other
 decisions by role and date.
 
 For the panel, the panel rules and VERIFIER DIVERSITY say, citing
-fleet standard 18, that while that approval is missing or pending,
-google/gemini-4-carbon counts as no eligible backup for the gemini
-seat: before the claude leg has delivered a counted verdict, the
-listed secondary pair replaces the primary pair on that revision, and
-once it has, the gemini leg holds and no switch to the secondary pair
-is made on that revision. The general switch sentences of both files
+fleet standard 18, that while that approval is missing or pending, a
+failed gemini leg is re-issued once on the same model, and only if it
+fails again or google/gemini-4-neon is unreachable does
+google/gemini-4-carbon count as no eligible backup for the gemini
+seat: then, before the claude leg has delivered a counted verdict, the
+listed secondary pair replaces the primary pair on that revision, with
+the switch and its reason recorded with the reviewed SHA, and once it
+has, the gemini leg holds and no switch to the secondary pair is made
+on that revision. The general switch sentences of both files
 now state that hold too; the quoted retry order in verifier-panel.md
 is unchanged.
 

@@ -52,11 +52,14 @@ recorded.
   a fallback with maintainer approval, also when a re-issue or the listed backup in the retry
   order below would select it (maintainer decision, 2026-12-09, on the Architect's direction of
   that date, a departure from rule 18 and from that exception that the local clause records).
-  While that approval is missing or pending, `google/gemini-4-carbon` counts as no eligible
-  backup for the seat: before the claude leg has delivered a counted verdict, the primary pair
-  cannot be formed and the listed secondary pair replaces it on that revision, and once the
-  claude leg has delivered a counted verdict, the gemini leg holds until a second family
-  delivers and no switch to the secondary pair is made on that revision (fleet standard 18).
+  While that approval is missing or pending, a failed gemini leg is re-issued once on the same
+  model, and only if it fails again or `google/gemini-4-neon` is unreachable does
+  `google/gemini-4-carbon` count as no eligible backup for the seat: then, before the claude
+  leg has delivered a counted verdict, the primary pair cannot be formed and the listed
+  secondary pair replaces it on that revision, with the switch and its reason recorded with
+  the reviewed SHA, and once the claude leg has delivered a counted verdict, the gemini leg
+  holds until a second family delivers and no switch to the secondary pair is made on that
+  revision (fleet standard 18).
 - A third family is added only for a named change with its need recorded first, as a separate
   leg from a vendor not already seated, on the fleet model list's third-family picks
   (`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so). A Google
