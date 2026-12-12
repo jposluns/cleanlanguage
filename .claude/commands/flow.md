@@ -88,11 +88,13 @@ Per item (the machine-local "Working method" section sets which of these steps a
 (a) SEED BRIEF: 1 self-contained brief embedding all needed context (problem, exact file/line facts,
     constraints, deliverable shape, acceptance criteria).
 (b) SEEDS: `orch-verify claude <brief> /opt/cleanlanguage/cleanlanguage --expensive` and
-    `orch-verify codex --model google/gemini-4-neon <brief> /opt/cleanlanguage/cleanlanguage`,
-    the same brief to both in parallel; gemini, run only as codex --model on OpenRouter, is the
-    second seed family, on `google/gemini-4-neon`; `google/gemini-4-carbon` seeds for it only as
-    a fallback with maintainer approval, also when a re-issue or the listed backup below would
-    select it (maintainer decision, 2026-12-09); and no seed or re-issue for it uses the
+    `orch-verify codex <brief> /opt/cleanlanguage/cleanlanguage --model google/gemini-4-neon
+    --openrouter-seats-only`, the same brief to both in parallel; gemini, run only as codex
+    --model on OpenRouter, is the second seed family, on `google/gemini-4-neon`;
+    `google/gemini-4-carbon` seeds for it only as a fallback with maintainer approval, also when
+    a re-issue or the listed backup below would select it, and while that approval is missing
+    or pending its seed stays OWED (maintainer decision, 2026-12-09, on the Architect's
+    direction of that date); and no seed or re-issue for it uses the
     `orch-verify gemini` route. A family genuinely
     unreachable OR at its cost cap is skip-and-note, never a block to seeding: the family that can
     run seeds, the skipped family's seed is OWED, and no second seed from the family that ran takes
@@ -276,10 +278,12 @@ is the model's vendor: take the vendor from the observed `model=` in the leg's s
 requested model, the route, the seat and the header's `family=` field do not decide it. A
 `google/…` model run through `codex --model` is the Google family, and an `anthropic/…` model on
 an OpenRouter seat is the same family as native Claude. The panel is claude (Anthropic) and
-gemini (Google, run only as `codex --model` on OpenRouter): `google/gemini-4-neon` holds the
-second seat in every panel, and `google/gemini-4-carbon` fills it only as a fallback with
-maintainer approval, also when a re-issue or the listed backup that FAILED LEG sets would
-select it (maintainer decision, 2026-12-09, a departure from rule 18 that
+gemini (Google, run only as `codex --model` on OpenRouter), an accepted model-list exception:
+`google/gemini-4-neon` holds the second seat in every panel, and `google/gemini-4-carbon`
+fills it only as a fallback with maintainer approval, also when a re-issue or the listed
+backup that FAILED LEG sets would select it, and while that approval is missing or pending
+the seat holds, as a family outage holds acceptance (maintainer decision, 2026-12-09, on the
+Architect's direction of that date, a departure from rule 18 and from that exception that
 `.claude/rules/external/verifier-panel.md` records). This holds in
 every tier and every round, a critical change and a security-control review included,
 unless the backup order below replaces a seat; the
@@ -287,8 +291,9 @@ critical classification sets the tier and adds no family. A third family is adde
 named change whose need is recorded in the item QA record before its leg is sent, as a separate
 leg from a vendor not already seated, on the fleet model list's third-family picks
 (`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so); as a Google
-model, `google/gemini-4-carbon` qualifies only while no Google model holds a seat; no standing
-class or rule adds one. A second
+model, `google/gemini-4-carbon` qualifies only while no Google model holds a seat, and only
+with maintainer approval, and while that approval is missing or pending its leg holds; no
+standing class or rule adds one. A second
 leg from a family that already holds a seat never counts as another family, however it is
 primed, and a same-vendor backup, such as Fable for Opus or Astra for Sol,
 never fills a missing family's slot. A drafting session is not a review leg; a separate review
