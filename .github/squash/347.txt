@@ -3,18 +3,30 @@ Name google/gemini-4-neon for the gemini seat (#347)
 Names google/gemini-4-neon in place of google/gemini-4-carbon for the
 gemini seat in .claude/rules/external/verifier-panel.md and in the
 seeding and VERIFIER DIVERSITY paragraphs of .claude/commands/flow.md
-(maintainer decision, 2026-12-09). google/gemini-4-carbon fills the
-seat only as a fallback with maintainer approval; that condition is
-stated once, in verifier-panel.md, the normative rule file, and cites
-the decision by its date alone, as the private-references test asks.
+(maintainer decision, 2026-12-09). Each of those 3 places, in both
+rule files, also says that google/gemini-4-carbon fills the seat only
+as a fallback with maintainer approval, also when a re-issue or the
+listed backup of the retry order would select it. Each place cites the
+decision by its date, as both files already cite other decisions.
 
-The fleet model list's third-family picks are unchanged: rule 18 names
-google/gemini-4-carbon there as a third-family pick, not as the gemini
-seat, so the pick lists in verifier-panel.md and flow.md stay as they
-are.
+Rule 18 of the fleet standard names google/gemini-4-carbon twice: as a
+third-family pick, and as the gemini route, in its sentence that
+Gemini runs only as orch-verify codex with --model
+google/gemini-4-carbon --openrouter-seats-only on OpenRouter. This
+change departs from that route sentence by the maintainer decision.
+The local clause of verifier-panel.md records the departure beside
+the project's other departures, and VERIFIER DIVERSITY in flow.md
+calls it that departure in place of the label "accepted model-list
+exception".
 
-Updates the 4 pinned digests: the seeding and VERIFIER DIVERSITY
-paragraph sha256s in tools/check-flow-mode.py, and the panel-rules
-paragraph sha256 and the whole-file sha256 of verifier-panel.md in
-tools/test-check-flow-mode.py. CODE_SHA256 is unchanged because
-code_form() replaces each pinned paragraph sha256 before hashing.
+The third-family pick lists in both rule files keep rule 18's picks.
+A third family comes from a vendor not already seated, so both lists
+now say that google/gemini-4-carbon, a Google model, qualifies only
+while no Google model holds a seat.
+
+Updates the 5 pinned digests: the seeding and VERIFIER DIVERSITY
+paragraph sha256s in tools/check-flow-mode.py, and the local-clause
+and panel-rules paragraph sha256s and the whole-file sha256 of
+verifier-panel.md in tools/test-check-flow-mode.py. CODE_SHA256 is
+unchanged because code_form() replaces each pinned paragraph sha256
+before hashing.
