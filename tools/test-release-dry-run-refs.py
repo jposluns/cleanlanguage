@@ -603,20 +603,30 @@ each run of whitespace is read as 1 space and backticks are dropped, a sentence 
 stop, a semicolon or a colon followed by a space. The 2 squash messages are not compared with each
 other in this way; fourth, they must be equal byte for byte. The header, the script's other comment lines, this
 docstring, the test's comment lines and the committed squash message are read in every checkout,
-CI included, and the case fails when a folder that holds .git lacks the committed squash message.
-PR-BODY.md and SQUASH-MSG are not committed, so a checkout lacks them. A folder that holds neither
-.git nor the committed squash message, as a copy of the tools can, skips that message in a subtest
-that says so and names every check it skips, and a folder that lacks PR-BODY.md or SQUASH-MSG skips
-each missing one in the same way. A review export of a later pull request holds that pull request's
-texts as PR-BODY.md and SQUASH-MSG, so the case compares each of these 2 that the folder holds only
-when SQUASH-MSG ends its subject with (#290). When SQUASH-MSG ends its subject otherwise, it skips
-each of them in a subtest that says it is not a text of PR 290 and names every check it skips. When
-SQUASH-MSG is missing, the case has no subject by which to tell whose text PR-BODY.md is, so it
-skips a PR-BODY.md that the folder holds in a subtest that says it cannot be identified as a text of
-PR 290 and names every check it skips. The case compares every text that it does not skip. It reads
-only the script's comment lines. The call case, the reader-session case and the exit-status case
-also read the script's text themselves, and every other case that reads it copies it, to run it or,
-as the export case and the unidentified-description case do, to run the text case on that copy.
+CI included. When the committed squash message is missing, the case asks git whether the folder
+above the tools folder is the top folder of a repository: it runs git rev-parse --show-toplevel
+there, in the fixed environment that a later paragraph describes, with LC_ALL=C and with the parent
+of that folder as the only ceiling directory, so that git looks for a repository in that folder
+alone. When git names that folder, as in a checkout, the case fails. When git exits 128 with a
+message that starts with "fatal: not a git repository" or "fatal: invalid gitfile format", or names
+another folder, as for a copy of the tools or for a folder whose .git folder or .git file is not a
+repository, the case skips that message in a subtest that says so and names every check it skips.
+When git cannot answer, as when it is not on PATH, runs out of time, or exits with another status
+or message, the case fails and does not skip. A copy of the tools that lacks the committed squash
+message therefore fails the case on a host where git is not on PATH, where the earlier check, which
+tested only whether .git exists, skipped that message for a copy without .git. PR-BODY.md and
+SQUASH-MSG are not committed, so a checkout lacks them, and a folder that lacks PR-BODY.md or
+SQUASH-MSG skips each missing one in the same way. A review export of a later pull request holds
+that pull request's texts as PR-BODY.md and SQUASH-MSG, so the case compares each of
+these 2 that the folder holds only when SQUASH-MSG ends its subject with (#290). When SQUASH-MSG
+ends its subject otherwise, it skips each of them in a subtest that says it is not a text of PR 290
+and names every check it skips. When SQUASH-MSG is missing, the case has no subject by which to
+tell whose text PR-BODY.md is, so it skips a PR-BODY.md that the folder holds in a subtest that
+says it cannot be identified as a text of PR 290 and names every check it skips. The case compares
+every text that it does not skip. It reads only the script's comment lines. The call case, the
+reader-session case and the exit-status case also read the script's text themselves, and every
+other case that reads it copies it, to run it or, as the export case, the unidentified-description
+case and the top-folder case do, to run the text case on that copy.
 
 1 more case, the export case, runs the text case alone in a temporary folder that holds only copies
 of the script and the test, with a PR-BODY.md and a SQUASH-MSG that repeat none of the texts. The run
@@ -627,6 +637,27 @@ SQUASH-MSG ends with (#291), and fail on them when it ends with (#290).
 folder that holds a PR-BODY.md and no SQUASH-MSG. The run must pass and skip PR-BODY.md with exactly
 the message for a missing SQUASH-MSG, and its output must not say that PR-BODY.md is not a text of
 PR 290.
+
+1 more case, the top-folder case, runs the text case alone in the same way, in 7 folders that hold
+only copies of the script and the test, so each lacks the committed squash message. The first also
+holds an empty, read-only .git folder and the second an empty, read-only .git file, neither of
+which is a repository. The third holds a .git file that points to a repository in another folder
+whose core.worktree setting names that other folder, so git names that other folder as the top
+folder. Each of these 3 runs must pass and skip the committed squash message with exactly the
+message for a folder that git does not name as the top folder of a repository. The fourth is a
+repository that git init made; the run must fail with the message for a folder that git names so.
+The last 3 hold no .git. The fifth run has first on PATH a git stand-in that exits 128 with a
+message that git gives for a repository that it refuses to read, and the seventh run a git
+stand-in that names / and exits 0 with a message on standard error; each of these 2 runs must fail
+with the message that git could not answer, its exit status and the stand-in's message. The sixth
+run has on PATH only an empty folder, so it must fail with the message that no git is on PATH. None
+of the 4 runs that must fail may skip the committed squash message. A text case that decides by
+whether .git exists fails the first 3 runs and skips in the last 3, and one that skips only for the
+message "fatal: not a git repository" fails the second run, so the top-folder case fails on each.
+
+1 more case, the timeout case, asks git in the way that the text case does, in a folder with no
+.git, with a bound of 1 second and with first on PATH a git stand-in that sleeps for 30 seconds.
+The question must fail with the message that the stand-in ran longer than its bound and was killed.
 
 2 more cases, the hosted-state cases, run the script with the real tools on a hosted tree that they
 build once, in a temporary folder. That tree is a clone of the checkout, made with git clone
@@ -693,13 +724,14 @@ session or timeout of its own: it runs in that process group, unless it leaves i
 with it. The test reads the standard output and standard error of each process that it starts as
 bytes, and translates no newline itself. Outside run_on_terminal, it decodes each stream that a
 check reads as UTF-8, strictly, so each such check sees every byte, a carriage return before a
-newline included; it never decodes the standard output of the 2 runs of the test itself, which no
-check reads. run_on_terminal is the exception: the process that it starts writes its standard
-output to a pseudo-terminal, whose own newline handling can turn a newline into a carriage return
-and a newline before the test reads it, the test decodes both of its streams as UTF-8 with
-replacement, so the bytes of a UTF-8 character that is cut short read as 1 U+FFFD, as does each
-other byte that is not UTF-8, and the check of what it wrote there removes each carriage return
-before a newline first.
+newline included. No check reads the standard output of a run of the test itself: the export case
+and the unidentified-description case never decode it, and the top-folder case, which runs the test
+as it runs a git process, decodes it strictly as UTF-8 as well. run_on_terminal is the exception:
+the process that it starts writes its standard output to a pseudo-terminal, whose own newline
+handling can turn a newline into a carriage return and a newline before the test reads it, the
+test decodes both of its streams as UTF-8 with replacement, so the bytes of a UTF-8 character that
+is cut short read as 1 U+FFFD, as does each other byte that is not UTF-8, and the check of what it
+wrote there removes each carriage return before a newline first.
 
 Residual of the test: stand-ins replace the packaging, the gates and the site rewrite, which the
 next step of release-dry-run.yml runs with the real tools, and the script runs with an environment
@@ -3919,6 +3951,36 @@ SENTENCES = (
 # its docstring paragraph states.
 SHORTEST = 8
 ALIKE = 0.85
+# The starts of the 2 messages with which git, under LC_ALL=C, says that a folder is in no repository
+# and that a .git file is not one, and the message with which the text case skips the committed squash
+# message in such a folder; the docstring paragraph of the text case states them.
+NOT_A_REPOSITORY = ("fatal: not a git repository", "fatal: invalid gitfile format")
+NO_TOP_FOLDER = (f"{COMMITTED} is not in this folder, which git does not name as the top folder of a repository, "
+                 "so it is left out of the repeated blocks, the repeated sentences, the check for changed copies and "
+                 "the byte comparison of the 2 squash messages; every text that this case does not skip is compared")
+
+
+def repository_top(folder: Path, timeout: float = TIMEOUT) -> bool:
+    """Whether git names folder as the top folder of a repository, asked as the docstring paragraph of
+    the text case states, with timeout the bound in seconds. Return False when git exits 128 with 1 of
+    NOT_A_REPOSITORY at the start of its standard error, or names another folder; raise
+    AssertionError, which fails the case and never skips it, when git cannot answer."""
+    try:
+        with tempfile.TemporaryDirectory() as name:
+            env = environment(Path(name))
+            env["GIT_CEILING_DIRECTORIES"] = str(folder.parent)
+            code, out, err = run_bounded([real_git(env), "rev-parse", "--show-toplevel"], env, folder, timeout)
+    except (OSError, UnicodeDecodeError) as error:
+        raise AssertionError(f"git could not answer whether {folder} is the top folder of a repository: "
+                             f"{error}") from error
+    if code == 128 and err.startswith(NOT_A_REPOSITORY):
+        return False
+    lines = out.split("\n")
+    if code != 0 or err or len(lines) != 2 or not lines[0] or lines[1]:
+        raise AssertionError(f"git could not answer whether {folder} is the top folder of a repository: "
+                             f"git rev-parse --show-toplevel exited {code} with standard output {out!r} and "
+                             f"standard error {err!r}")
+    return Path(lines[0]).resolve() == folder.resolve()
 
 
 def header_text(script: str) -> str:
@@ -4027,12 +4089,11 @@ class RepeatedTextCases(unittest.TestCase):
             texts[COMMITTED] = COMMITTED_SQUASH.read_text(encoding="utf-8")
         else:
             with self.subTest(text=COMMITTED):
-                self.assertFalse((REPO_ROOT / ".git").exists(),
-                                 f"{COMMITTED} is missing from a folder that holds .git, as a checkout does")
-                self.skipTest(f"{COMMITTED} is not in this folder, which holds no .git, so it is left out of the "
-                              "repeated blocks, the repeated sentences, the check for changed copies and the byte "
-                              "comparison of the 2 squash messages; every text that this case does not skip is "
-                              "compared")
+                # The docstring paragraph of this case states how it asks git about this folder and
+                # when it fails here instead of skipping.
+                self.assertFalse(repository_top(REPO_ROOT), f"{COMMITTED} is missing from a folder that git names "
+                                 "as the top folder of a repository, as a checkout is")
+                self.skipTest(NO_TOP_FOLDER)
         # The docstring paragraph of this case states when it compares PR-BODY.md and SQUASH-MSG and how it
         # skips each otherwise.
         subject = SQUASH_MESSAGE.read_text(encoding="utf-8").split("\n", 1)[0] if SQUASH_MESSAGE.is_file() else None
@@ -4131,6 +4192,77 @@ class RepeatedTextCases(unittest.TestCase):
                         "compared")
             self.assertIn(f"(text='PR-BODY.md') ... skipped {expected!r}", stderr)
             self.assertNotIn("is not a text of PR 290", stderr)
+
+    def test_a_folder_is_read_as_a_checkout_only_when_git_names_it_as_the_top_folder(self):
+        # The docstring describes this case.
+        case = "RepeatedTextCases.test_each_repeated_text_is_the_same_in_every_text_that_holds_it"
+        refusal = "fatal: detected dubious ownership in repository"
+        warning = "warning: a message on standard error"
+        skips = ("empty .git folder", "empty .git file", "another top folder")
+        for state in skips + ("repository", "git cannot answer", "no git on PATH", "standard error on exit 0"):
+            with self.subTest(state=state), tempfile.TemporaryDirectory() as name:
+                root, home = Path(name) / "root", Path(name) / "home"
+                (root / "tools").mkdir(parents=True)
+                home.mkdir()
+                shutil.copyfile(DRY_RUN, root / "tools" / DRY_RUN.name)
+                shutil.copyfile(__file__, root / "tools" / Path(__file__).name)
+                env = environment(home)
+                stand_in = Path(name) / "bin"
+                stand_in.mkdir()
+                if state == "empty .git folder":
+                    (root / ".git").mkdir()
+                    (root / ".git").chmod(0o555)
+                elif state == "empty .git file":
+                    (root / ".git").write_bytes(b"")
+                    (root / ".git").chmod(0o444)
+                elif state == "another top folder":
+                    other = Path(name) / "other"
+                    for args in (["init", "-q", str(other)], ["-C", str(other), "config", "core.worktree", str(other)]):
+                        code, _, err = run_bounded([real_git(env)] + args, env, home)
+                        self.assertEqual(code, 0, err)
+                    (root / ".git").write_text(f"gitdir: {other / '.git'}\n", encoding="utf-8")
+                elif state == "repository":
+                    code, _, err = run_bounded([real_git(env), "init", "-q"], env, root)
+                    self.assertEqual(code, 0, err)
+                elif state == "no git on PATH":
+                    env["PATH"] = str(stand_in)
+                else:
+                    script = (f"printf '%s\\n' {shlex.quote(refusal)} >&2\nexit 128\n" if state == "git cannot answer"
+                              else f"printf '%s\\n' /\nprintf '%s\\n' {shlex.quote(warning)} >&2\nexit 0\n")
+                    (stand_in / "git").write_text(f"#!/bin/sh\n{script}", encoding="utf-8")
+                    (stand_in / "git").chmod(0o755)
+                    env["PATH"] = f"{stand_in}{os.pathsep}{env['PATH']}"
+                code, _, stderr = run_bounded([sys.executable, "-I", str(root / "tools" / Path(__file__).name),
+                                               case], env, root)
+                if state in skips:
+                    self.assertEqual(code, 0, stderr)
+                    self.assertIn(f"(text={COMMITTED!r}) ... skipped {NO_TOP_FOLDER!r}", stderr)
+                    continue
+                self.assertEqual(code, 1, stderr)
+                self.assertNotIn(f"(text={COMMITTED!r}) ... skipped", stderr)
+                if state == "repository":
+                    self.assertIn(f"{COMMITTED} is missing from a folder that git names as the top folder of a "
+                                  "repository, as a checkout is", stderr)
+                elif state == "no git on PATH":
+                    self.assertIn("AssertionError: no git on PATH", stderr)
+                else:
+                    self.assertIn(f"git could not answer whether {root.resolve()} is the top folder of a "
+                                  "repository: git rev-parse --show-toplevel exited "
+                                  f"{128 if state == 'git cannot answer' else 0}", stderr)
+                    self.assertIn(refusal if state == "git cannot answer" else warning, stderr)
+
+    def test_the_top_folder_check_fails_when_git_runs_out_of_time(self):
+        # The docstring describes this case.
+        with tempfile.TemporaryDirectory() as name:
+            stand_in = Path(name) / "bin"
+            stand_in.mkdir()
+            (stand_in / "git").write_text("#!/bin/sh\nexec sleep 30\n", encoding="utf-8")
+            (stand_in / "git").chmod(0o755)
+            path = f"{stand_in}{os.pathsep}{os.environ.get('PATH', os.defpath)}"
+            with mock.patch.dict(os.environ, {"PATH": path}), \
+                    self.assertRaisesRegex(AssertionError, f"^{re.escape(str(stand_in / 'git'))} ran longer than 1 "
+                                           "seconds and was killed$"):
+                repository_top(Path(name), timeout=1)
 
 
 if __name__ == "__main__":
