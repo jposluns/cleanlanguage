@@ -7,12 +7,21 @@ DIVERSITY paragraphs of .claude/commands/flow.md. All 4 say that
 google/gemini-4-carbon fills the seat only as a fallback with
 maintainer approval. The panel rules and both flow.md paragraphs also
 say that this holds when a re-issue or the listed backup of the retry
-order would select it, and that while that approval is missing or
-pending the seat holds; for a seed, the seed stays OWED, and for the
-panel, the secondary pair does not replace the primary pair. Each
-place cites the maintainer decision of 2026-12-09 and the Architect's
-direction of that date on which it rests, as both files already cite
-other decisions by role and date.
+order would select it, and for a seed, that while that approval is
+missing or pending the seed stays OWED. Each place cites the
+maintainer decision of 2026-12-09 and the Architect's direction of
+that date on which it rests, as both files already cite other
+decisions by role and date.
+
+For the panel, the panel rules and VERIFIER DIVERSITY say, citing
+fleet standard 18, that while that approval is missing or pending,
+google/gemini-4-carbon counts as no eligible backup for the gemini
+seat: before the claude leg has delivered a counted verdict, the
+listed secondary pair replaces the primary pair on that revision, and
+once it has, the gemini leg holds and no switch to the secondary pair
+is made on that revision. The general switch sentences of both files
+now state that hold too; the quoted retry order in verifier-panel.md
+is unchanged.
 
 The seeding command now takes the form of rule 18's gemini route,
 with --openrouter-seats-only, so that the model is its one departure
@@ -35,12 +44,14 @@ verifier-panel.md now says that the clause records these departures.
 
 The third-family pick lists in both rule files keep rule 18's picks.
 A third family comes from a vendor not already seated, so both lists
-say that google/gemini-4-carbon, a Google model, qualifies only while
-no Google model holds a seat. Both also say that it needs maintainer
-approval, on the same decision, and that while that approval is
-missing or pending, its leg holds. The local clause records that
-approval condition as a departure from rule 18, and both lists point
-to that record.
+say that a Google third-family leg qualifies only while no Google
+model holds a seat. Both also say that it runs google/gemini-4-neon,
+like the seat, and google/gemini-4-carbon only as a fallback with
+maintainer approval, and that while that approval is missing or
+pending, a leg on google/gemini-4-carbon holds. They cite the
+maintainer decision of 2026-12-11, which clarifies the decision of
+2026-12-09. The local clause records this as a departure from rule
+18, and both lists point to that record.
 
 Updates the 6 pinned digests: the seeding and VERIFIER DIVERSITY
 paragraph sha256s in tools/check-flow-mode.py, and the front-matter,
