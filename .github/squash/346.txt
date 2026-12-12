@@ -6,44 +6,52 @@ a file opened for writing too and read only through a memory map, and a
 read made after the command exits. The residual on a process that the
 command leaves running named only the second. Neither named a third
 form: a process that the command leaves running opens a file of the
-copy read-only while the command runs, maps it, and holds the map, or a
-descriptor of that open file, past the end of the watch. The KernelReads
-docstring said that it sees each file that a process reads, with no
-limit on how the file is read. Both docstrings also said that
-KernelReads sees each file that a process opens without writing and
-closes, with no condition on a descriptor or a map of that open file
-that outlasts the watch.
+copy read-only while the command runs, maps it, and keeps that open
+file from being released until the end of the watch, by holding the map
+or a descriptor of that open file, or by leaving a descriptor of it in
+flight on a Unix socket. The KernelReads docstring said that it sees
+each file that a process reads, with no limit on how the file is read.
+Both docstrings also said that KernelReads sees each file that a
+process opens without writing and closes, with no condition that the
+open file be released before the watch stops.
 
 The open raises only IN_OPEN, which the watch mask does not include,
 and a read through the map raises no inotify event. The 1 event that
 this pattern yields under the mask, IN_CLOSE_NOWRITE, comes only when
-the last descriptor and the last map of that open file are both
-released, so not at a close call while a map of that open file
-remains. So a process that holds the map, or a descriptor of that open
-file, until the watch stops reads the file unseen by the kernel watch
-through a map of that open file, while the command runs and after it
-exits; holding the map is enough, so the process may close every
-descriptor of that open file. A descriptor of a separate open of the
+the kernel releases that open file, which it does not do while a
+descriptor or a map of that open file remains, or while a descriptor of
+it is in flight on a Unix socket, so not at a close call while a map of
+that open file remains. So a process that holds the map, or a
+descriptor of that open file, until the watch stops reads the file
+unseen by the kernel watch through a map of that open file, while the
+command runs and after it exits; holding the map is enough, so the
+process may close every descriptor of that open file. Holding neither
+is needed either: a process that releases the map, sends a descriptor
+of that open file over a Unix socket with SCM_RIGHTS and closes it
+holds no descriptor or map of that open file, yet its read through the
+map while the command runs is unseen when that descriptor stays in
+flight until the watch stops. A descriptor of a separate open of the
 file does not hide the read: releasing the mapped open still raises
 IN_CLOSE_NOWRITE during the watch. The same condition applies to a file
 that a process opens without writing and closes without reading it:
 IN_CLOSE_NOWRITE is its only event under the mask, so the kernel watch
-does not see it while a descriptor or a map of that open file outlasts
-the watch.
+does not see it unless that open file is released before the watch
+stops.
 
-The summary now names that form. The residual bullet names it and
-states when the event comes. Both scope the held descriptor or map to
-that open file. In both docstrings, the claim that KernelReads sees
-each file that a process opens without writing and closes now requires
-that no descriptor or map of that open file outlasts the watch. The
-KernelReads docstring now states that it sees no read of a file opened
-for writing too and read only through a memory map, and sees a read of
-a file opened read-only and read only through a memory map only when
-the last descriptor and the last map of that open file are both
-released before stop. It gives the reasons: its watches ask for neither
-IN_OPEN nor IN_CLOSE_WRITE, a read through a memory map raises no
-event, and IN_CLOSE_NOWRITE comes only when the last descriptor and the
-last map of an open file are both released.
+The summary now names that form. The residual bullet names it, names
+the descriptor in flight, and states when the event comes. Both scope
+the held descriptor or map to that open file. In both docstrings, the
+claim that KernelReads sees each file that a process opens without
+writing and closes now requires that open file to be released before
+the watch stops. The KernelReads docstring now states that it sees no
+read of a file opened for writing too and read only through a memory
+map, and sees a read of a file opened read-only and read only through a
+memory map only when that open file is released before stop. It gives
+the reasons: its watches ask for neither IN_OPEN nor IN_CLOSE_WRITE, a
+read through a memory map raises no event, and IN_CLOSE_NOWRITE comes
+only when the kernel releases an open file, which it does not do while
+a descriptor or a map of that open file remains, or while a descriptor
+of it is in flight on a Unix socket.
 
 A new negative control,
 test_control_a_read_only_map_held_past_the_watch_is_unseen, starts a
@@ -55,6 +63,8 @@ of a separate open of the file. KernelReads does not see the file when
 the process closes its descriptor and holds the map past the stop, or
 releases the map and holds its descriptor past the stop; in both, the
 process then reads the full content through a map of that open file.
+No mode sends a descriptor over a socket, so the case does not exercise
+the descriptor in flight; the docstrings state it.
 The case also requires that the 2 docstrings state each passage that
 this change adds on the residual, with each run of whitespace read as a
 single space, so it fails when KernelReads starts to see that read or
