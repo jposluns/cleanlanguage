@@ -26,8 +26,11 @@ the Architect's direction of that date). Rule 18 takes the pair from the fleet m
 including its project exceptions, and this project's pair rests on an accepted model-list
 exception, accepted with `google/gemini-4-carbon` in the gemini seat, so
 `google/gemini-4-neon` in that seat departs from that exception too, on the same decision.
-On the same decision, a third-family leg on `google/gemini-4-carbon` needs maintainer approval,
-a departure from rule 18, which lists it as a third-family pick without that condition.
+A third-family Google leg runs `google/gemini-4-neon`, like the seat, and
+`google/gemini-4-carbon` only as a fallback with maintainer approval (maintainer decision,
+2026-12-11, which clarifies the decision of 2026-12-09), a departure from rule 18, which lists
+`google/gemini-4-carbon`, not `google/gemini-4-neon`, as a third-family pick, without that
+condition.
 
 A critical change is a change to a security-relevant gate, a guard or hook change, or a change
 to release-integrity code; a security-control review (sandbox, filter and permission checks
@@ -47,16 +50,21 @@ recorded.
   change and a security-control review included, unless the backup order below replaces a
   seat. The gemini seat runs `google/gemini-4-neon`; `google/gemini-4-carbon` fills it only as
   a fallback with maintainer approval, also when a re-issue or the listed backup in the retry
-  order below would select it, and while that approval is missing or pending the seat holds
-  and the secondary pair does not replace the primary pair (maintainer decision, 2026-12-09, on
-  the Architect's direction of that date, a departure from rule 18 and from that exception that
-  the local clause records).
+  order below would select it (maintainer decision, 2026-12-09, on the Architect's direction of
+  that date, a departure from rule 18 and from that exception that the local clause records).
+  While that approval is missing or pending, `google/gemini-4-carbon` counts as no eligible
+  backup for the seat: before the claude leg has delivered a counted verdict, the primary pair
+  cannot be formed and the listed secondary pair replaces it on that revision, and once the
+  claude leg has delivered a counted verdict, the gemini leg holds until a second family
+  delivers and no switch to the secondary pair is made on that revision (fleet standard 18).
 - A third family is added only for a named change with its need recorded first, as a separate
   leg from a vendor not already seated, on the fleet model list's third-family picks
-  (`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so). As a Google
-  model, `google/gemini-4-carbon` qualifies only while no Google model holds a seat, and only
-  with maintainer approval (on the same decision, a departure from rule 18 that the local clause
-  records); while that approval is missing or pending, its leg holds. No
+  (`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so). A Google
+  third-family leg qualifies only while no Google model holds a seat; it runs
+  `google/gemini-4-neon`, like the seat, and `google/gemini-4-carbon` only as a fallback with
+  maintainer approval (maintainer decision, 2026-12-11, a departure from rule 18 that the local
+  clause records); while that approval is missing or pending, a leg on
+  `google/gemini-4-carbon` holds. No
   standing project class or rule adds a third family.
 - Both legs come back properly on the same pinned revision.
 - A second claude review never fills a family's seat, nor does any other second review by a
@@ -90,7 +98,10 @@ recorded.
   is unreachable, use the listed backup for that seat. Any backup from a different vendor than
   the other counted leg counts as the second family. If the pair cannot be formed, the secondary
   pair replaces the whole primary pair on that revision." The listed backup and the secondary
-  pair are those of the fleet model list. This project also records each failed leg and waits
+  pair are those of the fleet model list. Once the other leg has delivered a counted verdict,
+  the outstanding leg, if its listed backup fails, is unreachable or does not count, holds until
+  a second family delivers, and no switch to the secondary pair is made on that revision (fleet
+  standard 18). This project also records each failed leg and waits
   between attempts.
 - A required family is never dropped, for cost or for any other reason; an unreachable model
   goes to the backup order in the bullet above. The wording on dropping a family in the

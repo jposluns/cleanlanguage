@@ -561,11 +561,11 @@ PANEL_PARAGRAPHS = [
     ("the front matter", "--- name: verifier-panel",
      "80915fe6c1daf9dea3e9644df7a3affa0334d4f05dc2df36d86f0d7ec78dc5cf"),
     ("the local clause", "Adopter-owned, under the reserved",
-     "6be992f147ca240abd61b301e26e0fc63589b9ab601c0804e9775aee2fd345be"),
+     "1ec7f8ea5ca6bba47f3341c759fd25f1e1f7876b6b57580983631688c894bfa1"),
     ("the critical tier", "A critical change is a change to",
      "7a05ee2f8e8e13814c6d6c5e9d95988bc768d461754e357a3b9047bd38fcc7e3"),
     ("the panel rules", "- A family is the model's vendor,",
-     "96724587c61721de070b1a6ec1f5fda3b78c8a6484e322ffa7a14e903b63c565"),
+     "15cca8395df98f1b5f4f310bfb8baa252928cc5ae6d28a1fe78ac2600876001f"),
     ("the flow pointer", "`.claude/commands/flow.md` (FAILED LEG,",
      "ace83c370aadb229c59dcd3838b9cab4a090a9f3bb60e9d39f200138b4d8cd3b"),
 ]
@@ -577,7 +577,7 @@ PANEL_PARAGRAPHS = [
 # alone on its line in the form of PANEL_FILE_LINE, so the update that clears its report is the
 # 1-line update that the report gives.
 PANEL_FILE_LINE = "PANEL_FILE_SHA256 = \"{}\""
-PANEL_FILE_SHA256 = "568670d0c7ec5c8a4a64eb36c1b02d9094d3ac18d45bfb33b2294599fd347965"
+PANEL_FILE_SHA256 = "b6be95ff7fbb56d2e2d6f2ac56e1a4b50dbdae3e6cc3ee9027904e40036f614e"
 FILE_CHANGED = "the whole file has changed: its sha256 is now "
 
 
