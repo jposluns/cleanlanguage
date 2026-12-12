@@ -13,17 +13,17 @@ maintainer decision of 2026-12-09 and the Architect's direction of
 that date on which it rests, as both files already cite other
 decisions by role and date.
 
-For the panel, the panel rules and VERIFIER DIVERSITY say, citing
-fleet standard 18, that while that approval is missing or pending, a
-failed gemini leg is re-issued once on the same model, and only if it
-fails again or google/gemini-4-neon is unreachable does
-google/gemini-4-carbon count as no eligible backup for the gemini
-seat: then, before the claude leg has delivered a counted verdict, the
-listed secondary pair replaces the primary pair on that revision, with
-the switch and its reason recorded with the reviewed SHA, and once it
-has, the gemini leg holds and no switch to the secondary pair is made
-on that revision. The general switch sentences of both files
-now state that hold too; the quoted retry order in verifier-panel.md
+For the panel, the panel rules and VERIFIER DIVERSITY name fleet
+standard 18 as the governing text for the retry, the listed backup,
+the secondary pair and the second-family hold, and state locally only
+that, while that approval is missing or pending,
+google/gemini-4-carbon counts as no eligible backup for the gemini
+seat, and that a switch to the secondary pair is recorded with its
+reason and the reviewed SHA, citing lab_infra's reading of standard
+18 of 2026-12-11. The general switch sentence of VERIFIER DIVERSITY
+now points to standard 18 in place of its own statement of that
+order, and the retry-order bullet of verifier-panel.md names standard
+18 as the governing text for the whole order; the quoted retry order
 is unchanged.
 
 The seeding command now takes the form of rule 18's gemini route,
@@ -46,9 +46,7 @@ the clause is retired at AIQT 1.1.1. The front matter of
 verifier-panel.md now says that the clause records these departures.
 
 The third-family pick lists in both rule files keep rule 18's picks.
-A third family comes from a vendor not already seated, so both lists
-say that a Google third-family leg qualifies only while no Google
-model holds a seat. Both also say that it runs google/gemini-4-neon,
+Both lists say that a Google third-family leg runs google/gemini-4-neon,
 like the seat, and google/gemini-4-carbon only as a fallback with
 maintainer approval, and that while that approval is missing or
 pending, a leg on google/gemini-4-carbon holds. They cite the

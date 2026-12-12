@@ -286,20 +286,17 @@ Architect's direction of that date, a departure from rule 18 and from that excep
 `.claude/rules/external/verifier-panel.md` records). This holds in
 every tier and every round, a critical change and a security-control review included,
 unless the backup order below replaces a seat; the
-critical classification sets the tier and adds no family. While maintainer approval for
-`google/gemini-4-carbon` is missing or pending, a failed gemini leg is re-issued once on the
-same model, and only if it fails again or `google/gemini-4-neon` is unreachable does
-`google/gemini-4-carbon` count as no eligible backup for the gemini seat: then, before the
-claude leg has delivered a counted verdict, the primary pair cannot be formed and the listed
-secondary pair replaces it on that revision, with the switch and its reason recorded with the
-reviewed SHA, and once the claude leg has delivered a counted verdict, the gemini leg holds
-until a second family delivers and no switch to the secondary pair is made on that revision
-(fleet standard 18). A third family is added
+critical classification sets the tier and adds no family. Fleet standard 18 is the governing
+text for the retry, the listed backup, the secondary pair and the second-family hold; this
+file states locally only that, while maintainer approval for `google/gemini-4-carbon` is
+missing or pending, `google/gemini-4-carbon` counts as no eligible backup for the gemini
+seat, and that a switch to the secondary pair is recorded with its reason and the reviewed
+SHA (lab_infra's reading of standard 18, 2026-12-11). A third family is added
 only for a
 named change whose need is recorded in the item QA record before its leg is sent, as a separate
 leg from a vendor not already seated, on the fleet model list's third-family picks
 (`google/gemini-4-carbon` or `x-ai/grok-4.7`, or Sol where that list says so); a Google
-third-family leg qualifies only while no Google model holds a seat, runs
+third-family leg runs
 `google/gemini-4-neon`, like the seat, and runs `google/gemini-4-carbon` only as a fallback
 with maintainer approval (maintainer decision, 2026-12-11, a departure from rule 18 that
 `.claude/rules/external/verifier-panel.md` records), and while that approval is missing or
@@ -312,13 +309,9 @@ revision. A static-only (UNEXECUTED) leg counts as a family only beside a counte
 another family that executed. Its PASS never outweighs another counted leg's FAIL.
 A required family is never dropped, for cost or for any other reason; an unreachable model
 goes to the listed backup for its seat, in the order that FAILED LEG sets. When a
-leg fails, FAILED LEG sets the one retry order; a backup from a different vendor than the other
-counted leg counts as the second family, and if the pair cannot be formed before the other leg
-has delivered a counted verdict, the secondary pair from the fleet model list replaces the
-whole primary pair on that revision; once the other leg has delivered a counted verdict, the
-outstanding leg, if its listed backup fails, is unreachable or does not count, holds until a
-second family delivers, and no switch to the secondary pair is made on that revision (fleet
-standard 18). No single-family
+leg fails, FAILED LEG sets the one retry order; which backup counts as the second family, and
+when the secondary pair from the fleet model list replaces the primary pair or the outstanding
+leg holds instead, are as fleet standard 18 sets, and its text governs. No single-family
 pass accepts or converges a change: acceptance holds until a second family delivers, and a
 family outage holds acceptance, not an authorized build. Until a second family delivers, that QA
 STEP is a ?HOLD (a proposal, per Blocked-verification), the run limits work on other items to
