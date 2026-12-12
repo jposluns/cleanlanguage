@@ -36,10 +36,10 @@ memory map, no read made after the command exits, and no read of a file opened r
 through a memory map unless that open file is released before the watch stops), KernelReads watches
 each folder and each regular file of the copy through the Linux inotify interface, from just before the
 command starts until it exits, and sees each of those files that a process reads, or opens without
-writing and closes with that open file released before the watch stops, and each of those folders that
-a process lists, whatever process it is and whether or not the hook saw it; a watch follows its inode,
-so a read through a hard link made in the run, or after a rename, is seen as a read of the file's path
-in the copy. The test keeps, as observed inputs, each regular file and
+writing, other than with O_PATH, and closes with that open file released before the watch stops, and
+each of those folders that a process lists, whatever process it is and whether or not the hook saw it;
+a watch follows its inode, so a read through a hard link made in the run, or after a rename, is seen as
+a read of the file's path in the copy. The test keeps, as observed inputs, each regular file and
 folder of the copy that existed before the command ran and that the hook saw the command read or list by
 that path (a listed folder as the folder followed by /**). Each file that the kernel saw read must be an
 observed input itself, the file that the command runs or covered by a path of PINNED_READS for the script
@@ -214,10 +214,14 @@ defence against a tool written to evade them. Residuals, each a path that passes
   read-only and maps it while the command runs, and holds a descriptor or a map of that open file until
   the watch stops, reads the file unseen through a map of that open file, while the command runs and
   after it exits. Holding the map is enough: the process may close every descriptor of that open file
-  while the command runs. Holding neither is needed either: a process that reads the file through a map
+  while the command runs. Holding neither is enough too: a process that reads the file through a map
   of that open file while the command runs, releases the map, and sends a descriptor of that open file
   over a Unix socket with SCM_RIGHTS and closes it holds no descriptor or map of that open file, yet
-  reads the file unseen when that descriptor stays in flight until the watch stops.
+  reads the file unseen when that descriptor stays in flight until the watch stops. An open with O_PATH
+  raises no event that the watch sees, even when that open file is released before the watch stops, so
+  the kernel does not see a file that a process opens with O_PATH and closes, though the hook counts
+  such an open as a read; such a descriptor gives no access to the file's content, and a read of the
+  file needs a new open of it.
 - The kernel does not say which process made a read, so a read by the shell, by a program it runs or by
   a python3 that resolves outside the shim, of a file that an observed launch of the same run reads
   too, of the file that the command runs or of a path that PINNED_READS covers, is accounted for and
@@ -1372,17 +1376,18 @@ def tree(root: Path) -> tuple:
 
 class KernelReads:
     """The reads that any process makes of the files and folders of root that exist at construction, seen through
-    the Linux inotify interface from construction until stop: each file read, or opened without writing and
-    closed with that open file released before stop, and each folder listed, as paths relative to root (the root
-    as ''). Its watches ask for neither IN_OPEN nor IN_CLOSE_WRITE, a read through a memory map raises no event,
-    and IN_CLOSE_NOWRITE comes only when the kernel releases an open file, which it does not do while a
-    descriptor or a map of that open file remains, or while a descriptor of it is in flight on a Unix socket, so
-    it sees no read of a file opened for writing too and read only through a memory map, and sees a read of a
-    file opened read-only and read only through a memory map only when that open file is released before stop.
-    It watches each of folders, which must be the folders of root, and each of files, which must be its regular
-    files; a watch follows its inode, so a read through a hard link made later or after a rename is seen as a read
-    of the path that the file had at construction. It reads its events on a thread, so the queue is drained while
-    the run goes on. Raises OSError when inotify is not available or a folder or file cannot be watched."""
+    the Linux inotify interface from construction until stop: each file read, or opened without writing, other
+    than with O_PATH, and closed with that open file released before stop, and each folder listed, as paths
+    relative to root (the root as ''). Its watches ask for neither IN_OPEN nor IN_CLOSE_WRITE, a read through a
+    memory map raises no event, and IN_CLOSE_NOWRITE comes only when the kernel releases an open file, which it
+    does not do while a descriptor or a map of that open file remains, or while a descriptor of it is in flight
+    on a Unix socket, so it sees no read of a file opened for writing too and read only through a memory map, and
+    sees a read of a file opened read-only and read only through a memory map only when that open file is
+    released before stop. It watches each of folders, which must be the folders of root, and each of files, which
+    must be its regular files; a watch follows its inode, so a read through a hard link made later or after a rename
+    is seen as a read of the path that the file had at construction. It reads its events on a thread, so the queue
+    is drained while the run goes on. Raises OSError when inotify is not available or a folder or file cannot be
+    watched."""
 
     def __init__(self, root: Path, folders: set, files: set):
         import ctypes
@@ -2116,7 +2121,8 @@ class RegenerateTest(unittest.TestCase):
         for doc, residual in (
                 (__doc__, "no read of a file opened read-only and read only through a memory map unless that open "
                           "file is released before the watch stops"),
-                (__doc__, "or opens without writing and closes with that open file released before the watch stops"),
+                (__doc__, "or opens without writing, other than with O_PATH, and closes with that open file released "
+                          "before the watch stops"),
                 (__doc__, "It reports a file opened read-only and read only through a memory map only when it "
                           "releases that open file, which it does not do while a descriptor or a map of that open "
                           "file remains, or while a descriptor of it is in flight on a Unix socket, so not at a close "
@@ -2127,12 +2133,17 @@ class RegenerateTest(unittest.TestCase):
                           "the watch stops, reads the file unseen through a map of that open file, while the command "
                           "runs and after it exits. Holding the map is enough: the process may close every "
                           "descriptor of that open file while the command runs."),
-                (__doc__, "Holding neither is needed either: a process that reads the file through a map of that open "
+                (__doc__, "Holding neither is enough too: a process that reads the file through a map of that open "
                           "file while the command runs, releases the map, and sends a descriptor of that open file "
                           "over a Unix socket with SCM_RIGHTS and closes it holds no descriptor or map of that open "
                           "file, yet reads the file unseen when that descriptor stays in flight until the watch "
                           "stops."),
-                (KernelReads.__doc__, "or opened without writing and closed with that open file released before stop"),
+                (__doc__, "An open with O_PATH raises no event that the watch sees, even when that open file is "
+                          "released before the watch stops, so the kernel does not see a file that a process opens "
+                          "with O_PATH and closes, though the hook counts such an open as a read; such a descriptor "
+                          "gives no access to the file's content, and a read of the file needs a new open of it."),
+                (KernelReads.__doc__, "or opened without writing, other than with O_PATH, and closed with that open "
+                                      "file released before stop"),
                 (KernelReads.__doc__, "Its watches ask for neither IN_OPEN nor IN_CLOSE_WRITE, a read through a "
                                       "memory map raises no event, and IN_CLOSE_NOWRITE comes only when the kernel "
                                       "releases an open file, which it does not do while a descriptor or a map of "
