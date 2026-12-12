@@ -217,11 +217,12 @@ defence against a tool written to evade them. Residuals, each a path that passes
   while the command runs. Holding neither is enough too: a process that reads the file through a map
   of that open file while the command runs, releases the map, and sends a descriptor of that open file
   over a Unix socket with SCM_RIGHTS and closes it holds no descriptor or map of that open file, yet
-  reads the file unseen when that descriptor stays in flight until the watch stops. An open with O_PATH
-  raises no event that the watch sees, even when that open file is released before the watch stops, so
-  the kernel does not see a file that a process opens with O_PATH and closes, though the hook counts
-  such an open as a read; such a descriptor gives no access to the file's content, and a read of the
-  file needs a new open of it.
+  reads the file unseen when that descriptor stays in flight until the watch stops.
+- The hook counts an open with O_PATH as a read, but on Linux 7.0.0-48-generic, the kernel on which it
+  was observed, such an open raised no event that the watch saw, even when that open file was released
+  before the watch stopped, so the kernel did not see a file that a process opened with O_PATH and
+  closed. Such an open gives a descriptor with no access to the file's content, and a read of the file
+  needs a new open of it.
 - The kernel does not say which process made a read, so a read by the shell, by a program it runs or by
   a python3 that resolves outside the shim, of a file that an observed launch of the same run reads
   too, of the file that the command runs or of a path that PINNED_READS covers, is accounted for and
@@ -2138,10 +2139,11 @@ class RegenerateTest(unittest.TestCase):
                           "over a Unix socket with SCM_RIGHTS and closes it holds no descriptor or map of that open "
                           "file, yet reads the file unseen when that descriptor stays in flight until the watch "
                           "stops."),
-                (__doc__, "An open with O_PATH raises no event that the watch sees, even when that open file is "
-                          "released before the watch stops, so the kernel does not see a file that a process opens "
-                          "with O_PATH and closes, though the hook counts such an open as a read; such a descriptor "
-                          "gives no access to the file's content, and a read of the file needs a new open of it."),
+                (__doc__, "The hook counts an open with O_PATH as a read, but on Linux 7.0.0-48-generic, the kernel on "
+                          "which it was observed, such an open raised no event that the watch saw, even when that "
+                          "open file was released before the watch stopped, so the kernel did not see a file that a "
+                          "process opened with O_PATH and closed. Such an open gives a descriptor with no access to "
+                          "the file's content, and a read of the file needs a new open of it."),
                 (KernelReads.__doc__, "or opened without writing, other than with O_PATH, and closed with that open "
                                       "file released before stop"),
                 (KernelReads.__doc__, "Its watches ask for neither IN_OPEN nor IN_CLOSE_WRITE, a read through a "
