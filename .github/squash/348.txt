@@ -1,0 +1,50 @@
+Ask git whether the text case runs in a checkout (#348)
+
+The text case of tools/test-release-dry-run-refs.py decided whether the
+folder above its tools folder is a checkout by testing whether a .git
+entry exists there. When the committed squash message
+.github/squash/290.txt was missing, the case failed in a folder that
+holds .git and skipped that message in any other folder. A folder that
+holds an empty, read-only .git folder or .git file, neither of which is
+a repository, therefore failed the case although it is not a checkout.
+A copy of the tree without that message, with such a folder at its top,
+reproduced the failure.
+
+The case now asks git instead. It runs git rev-parse --show-toplevel in
+that folder, in the test's fixed environment with LC_ALL=C and with the
+parent of the folder as the only ceiling directory, so that git looks
+for a repository in that folder alone. When git names the folder, as in
+a checkout, the case fails, as it did before. When git exits 128 with a
+message that starts with "fatal: not a git repository" or
+"fatal: invalid gitfile format", or names another folder, the case
+skips the committed squash message in a subtest that says so. When git
+cannot answer, as when it is not on PATH, runs out of time, or exits
+with another status or message, the case fails and does not skip. A
+copy of the tools that lacks the committed squash message therefore
+fails the case on a host where git is not on PATH, where the earlier
+check skipped that message for a copy without a .git entry. A checkout
+that holds the committed squash message makes no git call at this
+point, so a run in CI takes the same path as before.
+
+A new case, the top-folder case, runs the text case alone in 7 folders
+that hold only copies of the script and the test. With an empty,
+read-only .git folder, with an empty, read-only .git file, and with a
+.git file that points to a repository whose top folder is another
+folder, the run must pass and skip the committed squash message with
+the new message. In a repository that git init made, it must fail with
+the message for a checkout. With a git stand-in that exits 128 with
+another message, with no git on PATH, and with a git stand-in that
+exits 0 with a message on standard error, it must fail and not skip.
+The case fails against the earlier check in each of the 7 folders. A
+second new case, the timeout case, asks git with a bound of 1 second
+while a git stand-in sleeps, and must fail with the message that the
+stand-in was killed. The docstring of the test states the new check,
+the failure when git cannot answer, the 2 new cases and which runs of
+the test decode their standard output.
+
+Residual: a git whose message for a folder in no repository or for a
+.git file that is not a repository starts otherwise under LC_ALL=C,
+such as a later version that rewords it, fails the case instead of
+skipping it. Any other error for a .git file, such as a gitdir: line
+with no path or a .git file that git cannot open, still fails the case
+and does not skip it.
