@@ -160,17 +160,17 @@ A review leg of any family, whatever its vendor, is a failed leg, NOT an unreach
 family, when it ends in any of these 3 ways (a maintainer decision):
 (1) it delivers no verdict: fleet standard 18 sets which deliveries count and which count as
 no verdict, its completion-marker, observed-model, delivery-check, DEGRADED, UNATTESTED,
-advisory and refusal-scan clauses included, as amended by the fleet ruling of 2026-12-12 on a
-DEGRADED re-grade; the project verifier-panel rule states that ruling, and this file restates
-neither the counting list nor it. Project
-readings of dispatch results, which the fleet standard does not state: a leg that ends
-`FAILOVER_LIMIT` (exit 4) at the failover bound of its own dispatch, ends `EXHAUSTED` (exit
-5, rate-limited or out of quota) or fails on dispatch auth delivers no verdict line and
-completion marker, so it delivers no verdict; an UNVERIFIABLE result is a delivered verdict,
-not a failed leg. Beside these project readings and the project reading of `orch-verify
---pick` below, the 1 addition to fleet standard 18 here, marked interim and pending
-Maintainer Prime under OP-6 below: a stop at a cost cap is none of these ways, whatever its
-exit status or its delivery, and the OP-6 reading below governs it;
+advisory and refusal-scan clauses included, as amended by the fleet ruling of
+2026-12-12 on a DEGRADED re-grade; the project verifier-panel rule states that ruling,
+and this file restates neither the counting list nor it. Project readings of dispatch
+results, which the fleet standard does not state: a leg that ends `FAILOVER_LIMIT`
+(exit 4) at the failover bound of its own dispatch, ends `EXHAUSTED` (exit 5,
+rate-limited or out of quota) or fails on dispatch auth delivers no verdict line and
+completion marker, so it delivers no verdict; an UNVERIFIABLE result is a delivered
+verdict, not a failed leg. Beside these project readings and the project reading of
+`orch-verify --pick` below, the 1 addition to fleet standard 18 here, marked interim
+and pending Maintainer Prime under OP-6 below: a stop at a cost cap is none of these
+ways, whatever its exit status or its delivery, and the OP-6 reading below governs it;
 (2) a quote in it is absent from its source;
 (3) a quote in it breaches the whole-line rule that the same maintainer decision states, the rule
 of 4 earlier maintainer decisions (a coordinator's correction gives the rule's decisions as
@@ -184,7 +184,7 @@ Markdown formatting marks (backticks, emphasis asterisks or underscores) missing
 offset, range, collapse and mark recorded; a quote of only part of a line, text more than 1 line
 off, changed or missing words, a dropped comment marker, or any other changed character fails it.
 These quote and leg-failure conditions bind review legs only, not seed or drafter output, whose
-cited evidence is checked at source (coordinator ruling under the maintainer's delegation,
+cited evidence is checked at source (coordinator ruling under Maintainer Prime's delegation,
 2026-11-15).
 Every QA brief states this rule in the same words for every family and asks for the same claims
 block, and 1 checker applies it to the legs of every family. While a QA STEP waits for a second
@@ -261,9 +261,8 @@ AIQT HOLD: plan-production throughput NEVER shortens a change's per-tier QA.
 The tiers (light, substantive, and sensitive) and the per-change QA cycle (the round budget,
 failed rounds, convergence, and parking) are defined in that file's "Working method" section,
 under fleet standards 13 and 18 and the project verifier-panel rule; do not restate them
-here, except that FAILED LEG
-above defines a failed leg of every family, the CODEX ROLE LIMIT above
-defines a critical change, bars a light grade for it
+here, except that FAILED LEG above defines a failed leg of every family, the
+CODEX ROLE LIMIT above defines a critical change, bars a light grade for it
 (and further grades it sensitive), and binds OpenAI-family legs, and VERIFIER DIVERSITY below
 sets the two-family panel, the recorded-need third family, the round scheme by pointer to
 the project verifier-panel rule, what the run does while a QA STEP waits for a second
@@ -313,7 +312,7 @@ drafter's family counts. Both legs must come back properly on the same pinned re
 except where the patch-id exception of fleet standard 18 applies at landing. A static-only
 (UNEXECUTED) leg counts as fleet standard 18 sets, its executable-change, wording-only,
 cheap render or link check and counting clauses included, and a static PASS never outweighs
-another counted leg's FAIL; this file restates no other clause. A required family
+another counted leg's FAIL; this file restates no other of those clauses. A required family
 is never dropped, for cost or for any other reason; what follows a failed leg or an
 unreachable model, the second-family hold included, is as fleet standard 18 sets, as amended
 by the fleet family ruling of 2026-12-11, its hold when no claude login seat is available
@@ -353,7 +352,7 @@ neither GitHub nor `tools/ci-status.sh` can tell whether it ran or on which revi
 residual, kept by Maintainer Prime's decision of 2026-12-07 that the merge condition for the gates is a
 local run of them, not their GitHub run
 (CLAUDE.md); add no GitHub check for it. Never a bypass flag. Generated artefacts (sitemap, portable
-text) are regenerated, never hand-edited. Commit identity is Maintainer Prime's, with no AI
+text) are regenerated, never hand-edited. Commit identity is Jeff Posluns's, with no AI
 author/co-author/session trailer.
 
 ## Blocked-verification (before any "blocked"/"nothing to do")

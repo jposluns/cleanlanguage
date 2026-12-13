@@ -36,7 +36,7 @@ on it. A run of it can still block a green reading: `tools/ci-status.sh` reads
 every run that GitHub reports, so a completed run of it whose conclusion is not
 success, neutral or skipped turns a reading red, and an unfinished run keeps
 the reading from green (pending, or red when another check has failed). A
-missing run of it blocks nothing. By the maintainer's decision of 2026-12-07,
+missing run of it blocks nothing. By Maintainer Prime's decision of 2026-12-07,
 recorded in the maintainer
 decision record, the merge condition for the gates is a local run of them,
 not their GitHub run: before every merge, run
@@ -71,8 +71,8 @@ it; a wait (`--wait`) ends red at once when a check did not pass, and otherwise
 ends not green when its window closes. A head that ran its checks before its
 merge with `main` came to conflict keeps those runs, so `tools/ci-status.sh` can
 read it green while GitHub refuses the merge. No workflow has a `merge_group`
-trigger, so a merge queue would never see these checks; on 2026-10-31 the
-maintainer decided not to add one now, and one must be added before any merge
+trigger, so a merge queue would never see these checks; on 2026-10-31
+Maintainer Prime decided not to add one now, and one must be added before any merge
 queue is turned on.
 
 ## Commit attribution
@@ -81,7 +81,7 @@ Do not credit Claude in commit metadata. Omit the `Co-authored-by` trailer
 naming Claude or an Anthropic no-reply address, and omit the `Claude-Session`
 trailer, so no commit adds Claude to the GitHub contributors list or carries an
 assistant-session link. Credit human contributors as co-authors as usual, and
-keep the maintainer as the commit author.
+keep Jeff Posluns as the commit author.
 
 ## Writing conventions
 

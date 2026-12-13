@@ -617,8 +617,8 @@ message therefore fails the case on a host where git is not on PATH, where the e
 tested only whether .git exists, skipped that message for a copy without .git. PR-BODY.md and
 SQUASH-MSG are not committed, so a checkout lacks them, and a folder that lacks PR-BODY.md or
 SQUASH-MSG skips each missing one in the same way. A review export of a later pull request holds
-that pull request's texts as PR-BODY.md and SQUASH-MSG, so the case compares each of
-these 2 that the folder holds only when SQUASH-MSG ends its subject with (#290). When SQUASH-MSG
+that pull request's texts as PR-BODY.md and SQUASH-MSG, so the case compares each of these 2
+that the folder holds only when SQUASH-MSG ends its subject with (#290). When SQUASH-MSG
 ends its subject otherwise, it skips each of them in a subtest that says it is not a text of PR 290
 and names every check it skips. When SQUASH-MSG is missing, the case has no subject by which to
 tell whose text PR-BODY.md is, so it skips a PR-BODY.md that the folder holds in a subtest that

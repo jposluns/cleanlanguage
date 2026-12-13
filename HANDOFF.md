@@ -4,7 +4,7 @@ This file used to carry the working state of a maintenance session. It no longer
 does.
 
 **Operational session state is machine-local and unpublished.** The backlog,
-findings, decisions, and resume point live in the maintainer's local store, which
+findings, decisions, and resume point live in Maintainer Prime's local store, which
 is not part of this repository and is not published.
 
 **Public release history is on the

@@ -45,6 +45,6 @@ the test decode their standard output.
 Residual: a git whose message for a folder in no repository or for a
 .git file that is not a repository starts otherwise under LC_ALL=C,
 such as a later version that rewords it, fails the case instead of
-skipping it. Any other error for a .git file, such as a gitdir: line
+skipping it. Any other error for a .git file, such as a "gitdir:" line
 with no path or a .git file that git cannot open, still fails the case
 and does not skip it.

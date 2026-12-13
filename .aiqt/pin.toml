@@ -2,7 +2,7 @@
 #
 # Records exactly what was vendored so the official pack release (v1.1.0, the
 # "development assistant", in development) can recognize and advance this install.
-# See the maintainer's decision log and the adoption survey of 2026-09-05, both kept
+# See Maintainer Prime's decision log and the adoption survey of 2026-09-05, both kept
 # outside this repository, and NOTICE.md. Adopter-owned files (this pin, config.md,
 # and anything under .claude/rules/external/) are never overwritten by an update.
 
@@ -15,7 +15,7 @@ vendored-from = "/opt/guardrails/guardrails"   # local pack checkout at adoption
 adopted = "2026-09-05"
 
 [version]
-# The source pack versions these three independently. The maintainer's intent
+# The source pack versions these three independently. Maintainer Prime's intent
 # (2026-09-05) is that the pack and skill versions be unified; that reconciliation
 # is upstream in the pack. The tree-sha256 below is the pack's digest over its full v1.0.0 source tree, so it
 # identifies the source RELEASE; the per-file hashes in .aiqt/manifest.toml record the

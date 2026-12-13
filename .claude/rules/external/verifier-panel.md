@@ -140,7 +140,7 @@ critical, with its reason recorded.
   required content, hold that step and surface it, with no vendor substitution.
 - A static-only (UNEXECUTED) leg counts as fleet standard 18 sets, its executable-change,
   wording-only, cheap render or link check and counting clauses included, and a static PASS
-  never outweighs another counted leg's FAIL; this file restates no other clause.
+  never outweighs another counted leg's FAIL; this file restates no other of those clauses.
 - A round converges only when every required family, any recorded third family included,
   reports no MEDIUM or higher finding on the same pinned revision. A partial review never
   converges. Fix rounds, the gate and a post-convergence LOW-only fix run as the rounds

@@ -1,0 +1,35 @@
+Name the project's maintainer by title or name, not by role (#351)
+
+The fleet naming standard, standard 12, sets how text names the
+project's maintainer: public repository text uses the title Maintainer
+Prime where a title is needed and otherwise his name, Jeff or Jeff
+Posluns, and never the role words the maintainer, the owner or the
+user as his name. The instruction and rule files of this repository
+still used those role words as his name in sentences that cite his
+decisions, his delegation, his preference and his instructions.
+
+This change renames those uses in CLAUDE.md, HANDOFF.md,
+.claude/CLAUDE.md, .claude/commands/flow.md, the question-format
+rule, the adopter-owned external rules, site/README.md,
+.baseline/site-card.toml and the adopter-owned .aiqt files. Sentences
+that state his personal identity, the commit author and the exempt
+email address, use his name, Jeff Posluns. Compounds in which the
+role word names a class or an artefact, such as a maintainer decision
+and the maintainer decision record, stay as written, and so do file
+names, vendored rule files, the committed squash history, workflow
+text, hook code and test fixtures.
+
+Two of the renamed lines sit in paragraphs that
+tools/check-flow-mode.py and tools/test-check-flow-mode.py pin by
+digest, so the changed rows of their digest tables are updated from
+those checks' own reports.
+
+Three small text fixes ride along. The sentence "this file restates
+no other clause" in flow.md and verifier-panel.md now reads "no other
+of those clauses", since only the clauses just listed are meant, and
+the lines left short by an earlier rejoin in flow.md are rewrapped,
+which changes no digest beyond those above. The docstring of
+tools/test-release-dry-run-refs.py rewraps two lines that were left
+short, with no word changed. The squash message of pull request 348
+now writes its mention of a gitdir: line in quotation marks, as that
+message quotes other literal git text.

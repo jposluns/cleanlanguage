@@ -23,12 +23,12 @@ lives, and what would confirm or refute it. The trigger is acceptance, not menti
 ## Supplement to express authorization before execution
 
 A conditional or sequenced authorization authorizes only its first, unconditioned step. "Do X,
-then we go" authorizes X; the step after the wait needs its own express go once the maintainer
+then we go" authorizes X; the step after the wait needs its own express go once Maintainer Prime
 confirms the condition. Do not read the whole sequence as a standing green light.
 
 ## Supplement to clarify before acting
 
-The compute-first gate: before asking the maintainer a question, check whether the answer is a
+The compute-first gate: before asking Maintainer Prime a question, check whether the answer is a
 findable fact you can retrieve yourself (a file location, a citation, a count, a version, where
 a term appears, what a document currently says). If it is findable, run the search or read and
 surface the answer rather than asking. Asking for a fact you could compute is a discipline

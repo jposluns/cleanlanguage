@@ -13,9 +13,9 @@ No worker email address, account identifier, seat label, or other third-party id
 may appear on any public or potentially public surface of this repository: commit messages
 and trailers; pull request titles, descriptions, and comments; code, tests, fixtures, docs,
 the site, release notes, and package metadata; and the names of tracked files and folders.
-The maintainer's own name is no third-party identifier. 2 exemptions, each tested on a
+Jeff Posluns's own name is no third-party identifier. 2 exemptions, each tested on a
 candidate folded to lower case, so each holds in any letter case: (1) the candidate is
-exactly the maintainer's own email address, which is also the security contact in
+exactly Jeff Posluns's own email address, which is also the security contact in
 `site/.well-known/security.txt`; (2) the domain of the candidate is reserved for
 documentation: its last label is `invalid`, `test`, or `example`, or it is, or ends with a
 dot and then, `example.com`, `example.org`, or `example.net`. An at sign passes only when
@@ -59,7 +59,7 @@ Residual: the scan catches the email class only, and within it only the closed s
 spellings that the module docstring of the suite lists. A seat label, a bare account handle,
 or a numeric account identifier passes it, because a committed pattern that names a real
 label would itself publish the label; those forms rest on this rule, on the standing line
-that every QA and drafting brief carries, and on any scan the maintainer keeps outside the
+that every QA and drafting brief carries, and on any scan Maintainer Prime keeps outside the
 repository. Surfaces that are not files in this tree, such as a pull request title,
 description, or comment, are not reached by the scan, and `tools/check-pr-text.py` carries no
 identifier pattern today. The scan leaves some content in this tree unread, such as an edit
@@ -71,7 +71,7 @@ that the scan does not read and the forms of content that it reads and passes, a
 docstring gives spellings that pass as examples only, not as a complete list. On a red run, a
 checkout path that holds an address reaches the CI log, and so can a temporary folder path
 that holds one. A label that leaked into the history of an older pull request and was removed
-later is held for the maintainer and is out of scope for this rule's enforcement.
+later is held for Maintainer Prime and is out of scope for this rule's enforcement.
 
 Accepted false failures, with examples in the module docstring: a legitimate new third-party
 address is caught and needs a maintainer decision; email-shaped text that is no address is
