@@ -538,7 +538,7 @@ RULE_CHANGES = [
 # applied in turn, that remove every statement of the floor in it.
 FLOOR_REMOVALS = [
     ("the header", [("HOLD; that section and the CODEX ROLE LIMIT below both state the floor that"
-                     " a critical change is\nnever graded light; and except", "HOLD; and except")]),
+                     " a critical change is\nnever graded light) and is reviewed", "HOLD) and is reviewed")]),
     ("the cycle steps", [("section, which never grades a critical\n   change light, the same floor"
                           " as the CODEX ROLE LIMIT below. Record", "section. Record")]),
     ("the tiers paragraph", [
@@ -559,13 +559,13 @@ PANEL_FILE = "tools/test-check-flow-mode.py"
 # report of an edit that leaves a paragraph found once is the 1-line update that the report gives.
 PANEL_PARAGRAPHS = [
     ("the front matter", "--- name: verifier-panel",
-     "f37ea8a9d7a63b9a413a09381d6ccc06a29a2bb1bc54c2600bcd0950f90b5004"),
+     "14f3ab5e1be7425195b412a3280b914c16b10c1ce88266722f71f9080773d403"),
     ("the local clause", "Adopter-owned, under the reserved",
-     "2d94111c0f8900a5d9ae64a04f8550cd472724a5fb40f7998e659bffa46d289b"),
+     "540692a966b5c08b03f083f1e1e3aa2b2f530e7ff7538fc8a3f1c604f0969e83"),
     ("the critical tier", "A critical change is a change to",
-     "7a05ee2f8e8e13814c6d6c5e9d95988bc768d461754e357a3b9047bd38fcc7e3"),
+     "f9a5165777d0ac00770f422c5ca82970a563b7c6dbe987b33488282cc1746f3f"),
     ("the panel rules", "- A family is the model's vendor,",
-     "8203581569c345c9738f27d8b50e7273d35045d376106fab72474ea66f58831f"),
+     "c8bb3a97de3373f117db18a30edcc995a7369f2157b63a0b228680127f8f8464"),
     ("the flow pointer", "`.claude/commands/flow.md` (FAILED LEG,",
      "ace83c370aadb229c59dcd3838b9cab4a090a9f3bb60e9d39f200138b4d8cd3b"),
 ]
@@ -577,7 +577,7 @@ PANEL_PARAGRAPHS = [
 # alone on its line in the form of PANEL_FILE_LINE, so the update that clears its report is the
 # 1-line update that the report gives.
 PANEL_FILE_LINE = "PANEL_FILE_SHA256 = \"{}\""
-PANEL_FILE_SHA256 = "a93e400f8da26ee838cc9a5b2264669943455993fd0203f6e5bfc106e21d31d1"
+PANEL_FILE_SHA256 = "cd1ad500526b2df3cf03cf2560486bd0bfd6bafaf7d30ab83254c5f9d386a2ba"
 FILE_CHANGED = "the whole file has changed: its sha256 is now "
 
 

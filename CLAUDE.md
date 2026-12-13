@@ -27,7 +27,7 @@ name and app, not by its event or branch, so any passing `github-actions`
 run of that name on the commit counts, for example one from a pull request
 into `main` or a push to `main`. Do not merge while any
 required check is failing or still pending, and do not merge a pull request
-that has unresolved review threads requesting changes.
+that has any unresolved review thread.
 
 The 6 offline site gates of `tools/pages-build.sh` are not among those checks.
 The GitHub Actions run of them (the `Pages build` workflow) is not a merge

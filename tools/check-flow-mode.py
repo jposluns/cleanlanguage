@@ -185,19 +185,19 @@ WHITE_SPACE = re.compile(r"\s+")
 # an edit that leaves a paragraph found once is the 1-line update that the report gives.
 PARAGRAPHS = [
     ("the header", "INTERIM. This command's own inlined text",
-     "09a563f1a572c0eaef3c14d079a8771e1952443bd8afe5800a6dfe45c6dbccde"),
+     "9795235f5da1fcdcf7655c996149540f7315011288ec6725b19b797345cbbaa7"),
     ("the cycle steps", "1. REFRESH: ",
-     "6a6743d924740d7dc233dd7390b5373c9bfbad9e296ff25a93f56db2a68f1774"),
+     "68c171320de787f32f3e44dd5b379568883b1422091e30dca12f0dab9b861d4f"),
     ("the seeding paragraph", "Per item (the machine-local",
-     "7265a27231d35f3a057aee24ea1dc3bfd89e11a69e8cd1729576352691fd2b58"),
+     "06e3695f750df2ae5e5aef23c2ac7ca76a29d7faf5423cb0d884ff563bad036f"),
     ("FAILED LEG", "FAILED LEG (every family, every tier):",
-     "38cd92d5c0708f3240b218ae794c4f7e4c9c594408933d84732615cd80231e0e"),
+     "947aa4478aec2afd040739c88268e59c0d071abf7118cefe73f8e697603bc863"),
     ("the CODEX ROLE LIMIT", "CODEX ROLE LIMIT: ",
-     "8f57fccc2b9bbd78f896db682ef4b9d5ca7a23271ce95eacea9885b7a5a45f70"),
+     "052193220b87ec4ad5e2bba5480917b98852a787ae77940c745709d33b69854a"),
     ("the tiers paragraph", "The tiers (light, substantive, and sensitive)",
-     "c4a9dc4c70c009c1da234e67298409867239d84e0f85c4aaf92de7285d7d35cc"),
+     "2558ed42b6060f266387c17402eaf95cff1b34ace427d3128f8eaf64ae04ed47"),
     ("VERIFIER DIVERSITY", "VERIFIER DIVERSITY (QA, every tier):",
-     "843186584018930df8ea7a06ccc2ba3164247162fddffb8c3df0ec245a90407c"),
+     "104ee4376cdf6421427ff9e3b7625795b31b6bf5c6ba1b5eb5fdebcd99788a70"),
 ]
 DIGEST_LINE = "     \"{}\"),"
 TABLE_FILE = "tools/check-flow-mode.py"
