@@ -23,10 +23,11 @@
 # the processor count, read through python3, and 8, and the script exits 1
 # when what python3 prints is not an integer from 1 to 8. A TMPDIR from the
 # caller is resolved to an absolute path before the cd below, and the script
-# refuses one that cannot be entered or that lies inside the repository, so
-# its work folder cannot land in the tree. At 1 job the commands run 1 at a
-# time in the order of their run lines, exactly as the serial form of this
-# script ran them. At 2 jobs or more the jobs start longest first, from the
+# refuses one that is set but empty, one that cannot be entered and one that
+# lies inside the repository, so its work folder cannot land in the tree. At
+# 1 job the commands run 1 at a time in the order of their run lines,
+# exactly as the serial form of this script ran them. At 2 jobs or more the
+# jobs start longest first, from the
 # reviewed static order of the longest_first array below, and the 4 commands
 # of the serial_class array each run as a job of their own, started 1 at a
 # time by the parent, which starts the next member only after the job of the
@@ -54,20 +55,31 @@
 # job, has what output it captured replayed and is named with no exit status
 # was recorded; a recorded status is matched as an integer from 0 to 255 and
 # compared as text, and a malformed status, like a recorded command that is
-# not the declared one, is that command's failure, after which the replay
-# continues, so 1 bad receipt cannot discard the output of the commands after
-# it. The script ends by naming the commands that failed and exiting 1, or
+# not the declared one or a captured output that cannot be read back, is that
+# command's failure, after which the replay continues, so 1 bad receipt or 1
+# unreadable output cannot discard the output of the commands after it. The
+# script ends by naming the commands that failed and exiting 1, or
 # exits 0 when all of them passed. Every write of the script's own output,
 # every receipt write and the removal of the work folder are checked, and a
 # failed write or removal fails the run, so a full disk or a closed stream
-# cannot pass silently. Before the pool, the script counts the run lines of
+# cannot pass silently, and the work folder is made writable again before
+# each removal, so a read-only folder that a command leaves behind cannot
+# block it. Before the pool, the script counts the run lines of
 # its own file against the declared array and exits 1 on a mismatch, so a
 # refactor that bypasses the function run is caught. As each job is reaped,
-# and in cleanup, the script kills that job's process group, TERM then KILL,
+# the script kills that job's process group, TERM then KILL at once, since
+# the job's own command has already exited and only a stray child remains,
 # and prunes its pid, so a pid is never signalled again after its job was
 # reaped and a background child that a command leaves in the job's process
 # group does not outlive the run (one that starts a session of its own, as a
-# detached daemon does, is out of the script's reach). Cleanup runs
+# detached daemon does, is out of the script's reach). A wait -n that reaps
+# nothing, as when every remaining job is stopped, is a structural failure,
+# not an unbound variable. Cleanup first takes the pids of bash's own job
+# table, so a job forked before its pid was recorded is covered, then sends
+# each job's process group TERM and CONT, so a stopped group receives the
+# TERM, waits about 1 second through python3 as a bounded grace for TERM
+# handlers, then sends KILL and CONT again, so the closing wait can reap a
+# group that was stopped, and only then removes the work folder. Cleanup runs
 # from a trap on EXIT, through the checked removal of the work folder, and a
 # trap on HUP, INT, TERM, QUIT and PIPE exits 1 through it; a trapped signal
 # kills the process group of each live job and exits 1 before the replay, so
@@ -130,8 +142,14 @@ unset self_line
 
 unset CDPATH
 
-# A caller's TMPDIR, resolved to an absolute physical path before the cd, so
-# that a relative TMPDIR cannot resolve through the repository root below.
+# A caller's TMPDIR: one that is set but empty is refused, like an invalid
+# RUN_ALL_CHECKS_JOBS, rather than read as unset, and the rest are resolved
+# to an absolute physical path before the cd, so that a relative TMPDIR
+# cannot resolve through the repository root below.
+if [ -n "${TMPDIR+set}" ] && [ -z "${TMPDIR}" ]; then
+  echo "run_all_checks: TMPDIR is set but empty, neither a folder nor unset" >&2
+  exit 1
+fi
 if [ -n "${TMPDIR:-}" ]; then
   resolved_tmpdir="$(cd -- "$TMPDIR" > /dev/null 2>&1 && pwd -P)" || {
     echo "run_all_checks: TMPDIR $TMPDIR is not an enterable folder" >&2
@@ -379,20 +397,33 @@ work="$(mktemp -d)" || exit 1
 declare -A live=()
 prev_bg=""
 
-# cleanup: kill the process group of every live job, TERM then KILL, reap the
-# job leaders, and remove the work folder; it runs from the EXIT trap, so
-# every exit path passes through it, up to the removal of the work folder.
+# cleanup: take the pids of bash's own job table too, so a job forked before
+# its pid was recorded is covered, send the process group of every live job
+# TERM and then CONT, so a stopped group receives the TERM, give TERM
+# handlers a bounded grace of about 1 second, then send KILL and CONT again,
+# so the closing wait can reap a group that was stopped, reap the job
+# leaders, make the work folder writable and remove it; it runs from the
+# EXIT trap, so every exit path passes through it, up to that removal.
 cleanup() {
   trap '' HUP INT TERM QUIT PIPE
   local pid
-  for pid in "${!live[@]}"; do
-    kill -s TERM -- "-$pid" 2>/dev/null
+  for pid in $(jobs -p); do
+    live[$pid]=1
   done
   for pid in "${!live[@]}"; do
+    kill -s TERM -- "-$pid" 2>/dev/null
+    kill -s CONT -- "-$pid" 2>/dev/null
+  done
+  if [ "${#live[@]}" -gt 0 ]; then
+    python3 -I -c 'import time; time.sleep(1)' 2>/dev/null
+  fi
+  for pid in "${!live[@]}"; do
     kill -s KILL -- "-$pid" 2>/dev/null
+    kill -s CONT -- "-$pid" 2>/dev/null
   done
   wait
   if [ -n "${work:-}" ]; then
+    chmod -R u+rwx "$work" 2>/dev/null
     rm -rf "$work"
   fi
 }
@@ -511,9 +542,11 @@ start_job() {
 
 # The pool: start the next serial-class member only when none is in flight,
 # then fill the free slots from the free queue. Each reaped job's process
-# group is killed, TERM then KILL, and its pid pruned, so a background child
-# a command leaves behind does not outlive the run and no stale pid is ever
-# signalled.
+# group is killed, TERM then KILL at once, with no grace, since the job's
+# own command has already exited and only a stray child remains, and its pid
+# pruned, so a background child a command leaves behind does not outlive the
+# run and no stale pid is ever signalled; the bounded grace belongs to
+# cleanup, where the commands themselves are still running.
 set -m
 serial_total=${#serial_queue[@]}
 free_total=${#free_queue[@]}
@@ -536,7 +569,7 @@ while [ "$serial_next" -lt "$serial_total" ] || [ "$free_next" -lt "$free_total"
   else
     reaped=""
     wait -n -p reaped
-    if [ -z "$reaped" ] || [ -z "${live[$reaped]:-}" ]; then
+    if [ -z "${reaped:-}" ] || [ -z "${live[$reaped]:-}" ]; then
       structural "wait -n reaped no started job, so a job was lost or stopped"
     fi
     kill -s TERM -- "-$reaped" 2>/dev/null
@@ -555,14 +588,19 @@ set +m
 # Replay in declared order, reading no output before the receipt of its
 # command is final. A command with no status record still has the output it
 # captured replayed, then is named; a status that is not an integer from 0 to
-# 255, matched and compared as text, or a recorded command that is not the
-# declared one is that command's failure, and the replay continues, so 1 bad
-# receipt cannot discard the output of the commands after it.
+# 255, matched and compared as text, a recorded command that is not the
+# declared one, or a captured output that cat cannot read back is that
+# command's failure, and the replay continues, so 1 bad receipt or 1
+# unreadable output cannot discard the output of the commands after it.
 for i in "${!declared[@]}"; do
   cmd=${declared[$i]}
   emit '==> %s\n' "$cmd"
   if [ -e "$work/out.$i" ]; then
-    cat "$work/out.$i" || structural "the output of $cmd could not be replayed"
+    if ! cat "$work/out.$i"; then
+      emit '==> the output of %s could not be replayed\n' "$cmd"
+      failed+=("$cmd (its output could not be replayed)")
+      continue
+    fi
   fi
   if [ ! -e "$work/status.$i" ]; then
     emit '==> no exit status was recorded: %s\n' "$cmd"
@@ -592,6 +630,7 @@ for i in "${!declared[@]}"; do
       ;;
   esac
 done
+chmod -R u+rwx "$work" 2>/dev/null
 rm -rf "$work" || structural "the work folder could not be removed"
 work=""
 
