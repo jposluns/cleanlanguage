@@ -7,36 +7,44 @@ installed fleet standards, so a reader could follow a stale local copy
 instead of the governing text. Both files now point to the fleet
 standards where the installed text carries the rule, state a dated
 fleet ruling of 2026-12-11 or 2026-12-12 where it amends a standard
-ahead of the installed file, and otherwise keep local only what the
-standards do not cover: the project readings of dispatch results, the
-interim cost-cap reading of the fleet open point, the whole-line quote
-rule, the role limits and combiner rules, the seeding and store rules,
-and the local merge battery, which stays the recorded exception.
+ahead of the installed file, and otherwise keep local the project
+rules on subjects the standards do not cover, among them the project
+readings of dispatch results, the interim cost-cap reading of the
+fleet open point, the whole-line quote rule, the role limits and
+combiner rules, the seeding and store rules, the mode, decision and
+blocker rules, and the local merge battery, which stays the recorded
+exception.
 
 The round scheme of the 2026-12-11 fleet family ruling and its gap
-rulings of 2026-12-12 are stated once, as a bullet in the
-verifier-panel rule, and flow.md points to it. The verifier-panel rule
-also states the 2026-12-12 rulings on a re-graded DEGRADED leg, on the
-Google models and this project's carbon default, and on a refused
-codex-route leg. flow.md routes a code-related question through the
-quorum of fleet standard 16, as widened on 2026-12-12, names this
-project's quorum role, and retires the unattended vote rule and its
-allowlist entry, so a blocking unattended decision holds its step. The
-local statements that contradicted or restated the standards, namely
-the same-vendor backup bar, the bar on two static legs for a
-wording-only review, the acceptance-hold, static-leg, mail-reply and
-records restatements, the fallback bar, the interim OpenRouter seat
-order, the security seat tie, and the orchestrator drafting
-carve-out, are retired in favour of the standard's own text. flow.md
-also drops an in-session seat exception and the subagent store-write
-route, and the merge rule in flow.md and CLAUDE.md now requires every
-review thread resolved. The critical tier uses the
-fleet-wide critical list, scoped to that list, and the project keeps
-no critical scope of its own. The rename to Maintainer Prime covers
-the lines this change rewrites; the naming item of 2026-12-12 carries
-the rest.
+rulings of 2026-12-12, the split of a change at a second gate MEDIUM
+included, is stated once, as a bullet in the verifier-panel rule, and
+flow.md points to it. The verifier-panel rule also states the
+2026-12-12 rulings on a re-graded DEGRADED leg, on the Google models
+and this project's carbon default, and on a refused codex-route leg,
+the last with the codex-route models of fleet standard 18 and the
+neutral-brief limit named. flow.md and
+.claude/rules/maintainer-questions.md route a code-related question
+through the quorum of fleet standard 16, as widened on 2026-12-12,
+state the widened membership and this project's quorum role, and stop
+routing any step to the machine-local unattended vote rule, whose
+allowlist entry is retired, so a blocking unattended decision holds
+its step. The local statements that contradicted the standards,
+namely the same-vendor backup bar, the bar on two static legs for a
+wording-only review, the acceptance-hold restatement, the fallback
+bar, the interim OpenRouter seat order, the security seat tie, and
+the orchestrator drafting carve-out, are replaced by the standard's
+own rule, stated or pointed to; the static-leg counting rules become
+pointers; and the mail-reply and records sentences gain pointers to
+their standards. flow.md also drops an in-session seat exception and
+the subagent store-write route, and the merge rule in flow.md and
+CLAUDE.md now requires every review thread resolved. The critical
+tier uses the fleet-wide critical list, the project keeps no critical
+scope of its own, and a critical change is graded sensitive, stated
+wherever the old floor was named. The rename to Maintainer Prime
+covers the lines this change rewrites; the naming item of 2026-12-12
+carries the rest.
 
 The pinned-paragraph digest cells in tools/check-flow-mode.py, the
 panel digest cells and the whole-file digest in
-tools/test-check-flow-mode.py, and the header floor-removal fixture
-row are updated to the edited texts; no check logic changes.
+tools/test-check-flow-mode.py, and the floor-removal fixture rows are
+updated to the edited texts; no check logic changes.

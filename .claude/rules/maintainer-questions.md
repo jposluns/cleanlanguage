@@ -1,7 +1,10 @@
 # Asking the maintainer questions
 
-When work reaches a point that needs a decision only the maintainer can make, ask
-for it directly. Follow this format so the maintainer can decide quickly and in
+When work reaches a point that needs a decision only Maintainer Prime can make, put
+a code-related question through the orchestrator quorum first, as fleet standard 16
+and the `/flow` DECISIONS bullet set, with the `(QUORUM):` label on the recommended
+option as that standard sets, then ask for it; a question that is not code-related
+is asked directly. Follow this format so Maintainer Prime can decide quickly and in
 order. A fleet-wide decision SOP owned by lab_infra, the infrastructure
 orchestrator for the fleet, will later replace this rule.
 
@@ -37,9 +40,7 @@ lettering.
   their mind; after that, the choice stands.
 - A timeout never authorizes an irreversible or outward action; a decision left
   unanswered is recorded, and the step it gates is held while other work
-  continues; the mode rules in `/flow` set whether that step then falls under the
-  unattended vote rule, which is in the machine-local orchestrator instructions,
-  as `/flow` states.
+  continues, as `/flow` states.
 
 ## When to ask
 

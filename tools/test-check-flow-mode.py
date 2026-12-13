@@ -539,10 +539,11 @@ RULE_CHANGES = [
 FLOOR_REMOVALS = [
     ("the header", [("HOLD; that section and the CODEX ROLE LIMIT below both state the floor that"
                      " a critical change is\nnever graded light) and is reviewed", "HOLD) and is reviewed")]),
-    ("the cycle steps", [("section, which never grades a critical\n   change light, the same floor"
-                          " as the CODEX ROLE LIMIT below. Record", "section. Record")]),
+    ("the cycle steps", [("section, which never grades a critical\n   change light; the CODEX ROLE"
+                          " LIMIT below further grades a critical change sensitive, and\n   the"
+                          " heavier rule governs. Record", "section. Record")]),
     ("the tiers paragraph", [
-        (" bars a light grade for it\n(the same floor as that section's),", ""),
+        (" bars a light grade for it\n(and further grades it sensitive),", ""),
         (" The CODEX ROLE LIMIT and that section both state the\nfloor that a critical change is"
          " never graded light.", "")]),
 ]
@@ -561,11 +562,11 @@ PANEL_PARAGRAPHS = [
     ("the front matter", "--- name: verifier-panel",
      "14f3ab5e1be7425195b412a3280b914c16b10c1ce88266722f71f9080773d403"),
     ("the local clause", "Adopter-owned, under the reserved",
-     "540692a966b5c08b03f083f1e1e3aa2b2f530e7ff7538fc8a3f1c604f0969e83"),
+     "7204bc8bfac2ce18f537615aca64c6b48293b6cb3595ef868de8717bb22d8e12"),
     ("the critical tier", "A critical change is a change to",
      "f9a5165777d0ac00770f422c5ca82970a563b7c6dbe987b33488282cc1746f3f"),
     ("the panel rules", "- A family is the model's vendor,",
-     "c8bb3a97de3373f117db18a30edcc995a7369f2157b63a0b228680127f8f8464"),
+     "eb0cd22a7b3971d4390d7d76b948912eab729e17a3943be2d46d20e6cc1a910e"),
     ("the flow pointer", "`.claude/commands/flow.md` (FAILED LEG,",
      "ace83c370aadb229c59dcd3838b9cab4a090a9f3bb60e9d39f200138b4d8cd3b"),
 ]
@@ -577,7 +578,7 @@ PANEL_PARAGRAPHS = [
 # alone on its line in the form of PANEL_FILE_LINE, so the update that clears its report is the
 # 1-line update that the report gives.
 PANEL_FILE_LINE = "PANEL_FILE_SHA256 = \"{}\""
-PANEL_FILE_SHA256 = "cd1ad500526b2df3cf03cf2560486bd0bfd6bafaf7d30ab83254c5f9d386a2ba"
+PANEL_FILE_SHA256 = "9adcda9f8f80519cc3c00511c8e319e75c8796affbe07f9860a90552a7259261"
 FILE_CHANGED = "the whole file has changed: its sha256 is now "
 
 

@@ -13,10 +13,10 @@ core copy `.aiqt/core/rules/quali-verifier-diversity.md`, the whole sentence, it
 fallback included. Neither copy is edited. A critical change has two families, as every tier
 has. A third family is added only for a named change whose need is recorded before its leg is
 sent. Retire this clause when the project pins AIQT 1.1.1. That vendored rule also allows a
-fallback to an extra pass by a family already on the panel where no further family is
-available; this project reads it as the single-family fallback of fleet standard 18: it may
-keep work moving in an outage and is recorded, and it never accepts or converges a change (a
-decision of Maintainer Prime, 2026-12-12).
+fallback, where no second model family is available, to two independent, differently primed
+passes in separate clean contexts; this project reads it as the single-family fallback of
+fleet standard 18: it may keep work moving in an outage and is recorded, and it never
+accepts or converges a change (a decision of Maintainer Prime, 2026-12-12).
 
 A critical change is a change to anything on the critical tier's fleet-wide list, which
 fleet standard 18 sets; this project keeps no critical scope of its own (a decision of
@@ -43,7 +43,9 @@ critical, with its reason recorded.
   default switches to carbon, reported in one line to lab_infra, which keeps the per-project
   default list; this project's reported default is `google/gemini-4-carbon`. Fleet standard
   18 is the governing text for the retry, the listed backup, the secondary pair and the
-  second-family hold, as amended by the refused-codex-route ruling of 2026-12-12 below; this
+  second-family hold, as amended by the fleet family ruling of 2026-12-11, its hold when no
+  claude login seat is available included (the rounds bullet below), and by the
+  refused-codex-route ruling of 2026-12-12 below; this
   file does not restate them. A switch to the secondary pair is recorded with its reason and the
   reviewed SHA (the fleet coordinator's reading of fleet standard 18, 2026-12-11).
 - The rounds run as the fleet family ruling of 2026-12-11, which amends fleet standard 18,
@@ -52,20 +54,23 @@ critical, with its reason recorded.
   round runs claude only, on login seats, with the fixer and the verifier as separate fresh
   legs, and each carried finding is graded RESOLVED or NOT RESOLVED. The gate is the first
   claude round with no HIGH or MEDIUM finding: both families then review the cumulative diff
-  on that pinned head. A gate finding of MEDIUM or higher returns the change to fix rounds,
-  and a second gate MEDIUM means MEDIUM or higher at the change's second gate round. A clean
+  on that pinned head. A gate finding of MEDIUM or higher returns the change to fix rounds;
+  at a second gate MEDIUM, which means MEDIUM or higher at the change's second gate round,
+  the change splits under the gap rulings of 2026-12-12 into a landable part, which lands
+  on its own clean gate, and new items for the rest; a landable part whose own gate finds
+  MEDIUM or higher splits again, follow-up fix rounds cover only the new items, and the
+  15-round cap binds every part. A clean
   two-family round 1 is itself the gate round only when it carried every gate duty that
   applies to the change (a third family where a need for one is recorded, the blind refute
   lens on a sensitive change, the release-integrity re-derivation); otherwise a gate round
-  follows; for any other change a clean round 1 is the gate. A landable part whose own gate
-  finds MEDIUM or higher splits again, follow-up fix rounds cover only the new items, and
-  the 15-round cap binds every part. A post-convergence LOW-only fix runs claude only,
+  follows; for any other change a clean round 1 is the gate. A post-convergence LOW-only fix runs claude only,
   unless it changes normative, published or false text, in which case both families review
-  the delta of that fix. The exceptions security-route legs, release
-  integrity, host network work and guard decision logic keep two families in every round;
+  the delta of that fix. The ruling names the exceptions security-route legs, release
+  integrity, host network work and guard decision logic without a round shape; as a project
+  reading, they keep two families in every round;
   the exception normative rule text takes two families at round 1, at the gate, and on the
   delta of any post-convergence fix, with claude-only fix rounds between them. Claude
-  legs run with `--exclude-api-seats`; the second family takes team seats first; when no
+  review legs run with `--exclude-api-seats`; the second family takes team seats first; when no
   claude login seat is available, the item HOLDS. Every brief quotes external facts from a
   live source. Until the fleet merge-record check ships, the merge record holds both clean
   gate verdicts and the head SHA, written by hand.
@@ -106,20 +111,25 @@ critical, with its reason recorded.
   DEGRADED reason needs a re-run, and `--brief-trailer` is declared on every dispatch whose
   brief asks for a closing word. A second fleet ruling of 2026-12-12 re-sends a refused
   codex-route leg, whether the router wording filter or the model refused, with the same
-  brief, unchanged, to another vendor model on the codex route, within the family and
-  security rules, with the refusal and the switch recorded and no rewording. The 1 addition
+  brief, unchanged, to another vendor model on the codex route per fleet standard 18 (for
+  example a Google model or `x-ai/grok-4.7`), within the family and security rules and the
+  neutral-brief limit above, which an unchanged brief must meet before it goes to an
+  OpenAI-family leg, with the refusal and the switch recorded and no rewording. The 1 addition
   here is the interim OP-6 reading below, under which a cost-cap stop is not a failed leg.
 - A failed leg, of any family, is a leg that FAILED LEG in `.claude/commands/flow.md` defines as
   failed; that definition is the same for every family (a decision of Maintainer Prime). Its
   quote and leg-failure conditions bind review legs only, not seed or drafter output, whose
   cited evidence is checked at source (coordinator rulings under Maintainer Prime's
-  delegation, 2026-11-15). Fleet standard 18, as amended by the refused-codex-route ruling of
-  2026-12-12 above, is the governing text for what follows every failed review leg, a
+  delegation, 2026-11-15). Fleet standard 18, as amended by the fleet family ruling of
+  2026-12-11, its hold when no claude login seat is available included, and by the
+  refused-codex-route ruling of 2026-12-12 above, is the governing text for what follows
+  every failed review leg, a
   required third-family leg included: the retry, the listed backup, the secondary pair and
   the second-family hold; this file does not restate them. This project
   also records each failed leg and waits between attempts.
 - A required family is never dropped, for cost or for any other reason; what follows an
-  unreachable model is as fleet standard 18 sets. The wording on dropping a family in the
+  unreachable model is as fleet standard 18 sets, as amended by the rulings that the
+  bullets above state. The wording on dropping a family in the
   vendored rule `.claude/rules/aiqt/10-QUALI-verifier-delivery-completeness.md` and in its core
   copy `.aiqt/core/rules/quali-verifier-delivery-completeness.md` is read this way.
 - Unavailable means unreachable, not unbudgeted. Interim fleet reading under open point OP-6,
@@ -134,9 +144,10 @@ critical, with its reason recorded.
 - A round converges only when every required family, any recorded third family included,
   reports no MEDIUM or higher finding on the same pinned revision. A partial review never
   converges. Fix rounds, the gate and a post-convergence LOW-only fix run as the rounds
-  bullet above sets; a third family whose recorded requirement applies to a fix joins the
-  gate and any two-family delta that reviews that fix (fleet standard 18, read with the
-  claude-only fix rounds above).
+  bullet above sets; a third family whose recorded requirement applies to a fix joins every
+  round of that fix's review that runs two families, the two-family fix rounds of the
+  exceptions above, the gate and any two-family post-convergence delta included (fleet
+  standard 18, read with the rounds bullet above).
 
 `.claude/commands/flow.md` (FAILED LEG, the CODEX ROLE LIMIT and VERIFIER DIVERSITY) sets how
 this applies in the `/flow` loop.

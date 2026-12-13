@@ -25,8 +25,9 @@ always on.
 ## The loop (invariant)
 
 2 interlocking loops. Work runs in parallel by default, and small, related changes are batched
-into one pull request (fleet standard 2). The APPLY loop runs in series, 1 backlog item at a
-time, implement -> QA -> merge, or park, for this stated reason, as standard 2 asks: 1 branch,
+into one pull request (fleet standard 2). The APPLY loop runs in series, 1 backlog item, or
+1 batch of small related items, at a time, implement -> QA -> merge, or park, for this
+stated reason, as standard 2 asks: 1 branch,
 1 plan and 1 writer at a time keep merges and records conflict-free in a one-maintainer
 repository. The PLAN-PRODUCTION pipeline runs ALONGSIDE, in parallel, raising upcoming items
 to execution-ready; research (seeds, plan-combines, QA reads) also runs in parallel.
@@ -61,7 +62,8 @@ on disk and the blocker is tracked, never skipped.
 3. SELECT the top actionable item.
 4. GRADE the tier (light | substantive | sensitive), per the machine-local
    `/opt/cleanlanguage/.claude/CLAUDE.md` "Working method" section, which never grades a critical
-   change light, the same floor as the CODEX ROLE LIMIT below. Record the grade.
+   change light; the CODEX ROLE LIMIT below further grades a critical change sensitive, and
+   the heavier rule governs. Record the grade.
    Escalation is immediate; de-escalation needs a maintainer decision + a recorded basis.
 5. AUTHORIZE within the standing grant. Not covered: attended-autonomous -> surface a work-naming go
    and hold only this item's AUTHORIZE STEP until the go is given, while research and preparation
@@ -188,8 +190,10 @@ cited evidence is checked at source (coordinator ruling under the maintainer's d
 Every QA brief states this rule in the same words for every family and asks for the same claims
 block, and 1 checker applies it to the legs of every family. While a QA STEP is a ?HOLD until a
 second family delivers (VERIFIER DIVERSITY below), a failed leg does not end the hold, whatever
-the family. Fleet standard 18, as amended by the fleet ruling of 2026-12-12 on a refused
-codex-route leg, which the project verifier-panel rule states, is the governing text for what
+the family. Fleet standard 18, as amended by the fleet family ruling of 2026-12-11, its hold
+when no claude login seat is available included, and by the fleet ruling of 2026-12-12 on a
+refused codex-route leg, each of which the project verifier-panel rule states, is the
+governing text for what
 follows every failed review leg, whatever its vendor, a required third-family leg included:
 the retry, the listed backup, the secondary pair and the second-family hold; this file does
 not restate them, and this
@@ -238,8 +242,10 @@ touches, in whole or in part, a guard, hook, sandbox, filter, or permission chec
 review of a critical change, and a change whose classification is doubtful counts as critical, the heavier tier
 when in doubt. A critical change is never graded light:
 it is of the sensitive tier, the one tier that fleet standard 18 names critical (sensitive),
-on the terms that the machine-local "Working method" section gives that tier. VERIFIER
-DIVERSITY sets its panel, two families as for every change; the critical classification adds no
+and it runs on the terms that the machine-local "Working method" section gives the
+sensitive tier, whatever that section's own entry conditions for that tier say. VERIFIER
+DIVERSITY sets its panel, two families as for every change, in the rounds that the project
+verifier-panel rule sets; the critical classification adds no
 family. The orchestrator classifies each item as
 critical or not by reading its diff, and counts a doubtful classification as critical, with its
 reason recorded; it classifies each review at brief time, checks each OpenAI-family brief's
@@ -259,7 +265,7 @@ failed rounds, convergence, and parking) are defined
 ONLY in that file's "Working method" section; do not restate them here, except that FAILED LEG
 above defines a failed leg of every family, the CODEX ROLE LIMIT above
 defines a critical change, bars a light grade for it
-(the same floor as that section's), and binds OpenAI-family legs, and VERIFIER DIVERSITY below
+(and further grades it sensitive), and binds OpenAI-family legs, and VERIFIER DIVERSITY below
 sets the two-family panel, the recorded-need third family, the round scheme by pointer to
 the project verifier-panel rule, what the run does while a QA STEP waits for a second
 family, and convergence; FAILED LEG and VERIFIER DIVERSITY both point to fleet standard 18
@@ -274,8 +280,9 @@ floor that a critical change is never graded light.
 That section also sets when a light item is regraded and how a regraded item
 enters the QA cycle.
 
-VERIFIER DIVERSITY (QA, every tier): every QA panel has two model families (fleet standard
-18; project rule `.claude/rules/external/verifier-panel.md`). A family is the model's
+VERIFIER DIVERSITY (QA, every tier): every change's QA has two model families, in the rounds
+that the project verifier-panel rule sets (fleet standard 18; project rule
+`.claude/rules/external/verifier-panel.md`). A family is the model's
 vendor: take the vendor from the observed `model=` in the leg's status header; the requested
 model, the route, the seat and the header's `family=` field do not decide it. A `google/…`
 model run through `codex --model` is the Google family, and an `anthropic/…` model on an
@@ -289,8 +296,10 @@ claude-only fix rounds on login seats, the two-family gate on the cumulative dif
 exceptions, the HOLD when no claude login seat is available, and the
 merge record); this file does not restate them. Fleet standard 18, as amended by the
 Google-model ruling of 2026-12-12 that the project verifier-panel rule states, sets which
-Google model a Google leg runs; fleet standard 18, as amended by the refused-codex-route
-ruling of 2026-12-12 that the same rule states, is the governing text for the retry,
+Google model a Google leg runs; fleet standard 18, as amended by the fleet family ruling of
+2026-12-11, its hold when no claude login seat is available included, and by the
+refused-codex-route ruling of 2026-12-12, each of which the same rule states, is the
+governing text for the retry,
 the listed backup, the secondary pair and the second-family hold; a switch to the secondary
 pair is recorded with its reason and the reviewed SHA (the fleet coordinator's reading of
 fleet standard 18, 2026-12-11). A third family is added only for a named change whose need
@@ -308,7 +317,8 @@ cheap render or link check and counting clauses included, and a static PASS neve
 another counted leg's FAIL; this file does not restate them. A required family
 is never dropped, for cost or for any other reason; what follows a failed leg or an
 unreachable model, the second-family hold included, is as fleet standard 18 sets, as amended
-by the refused-codex-route ruling of 2026-12-12, and its text governs. The single-family
+by the fleet family ruling of 2026-12-11, its hold when no claude login seat is available
+included, and by the refused-codex-route ruling of 2026-12-12, and its text governs. The single-family
 fallback of fleet standard 18 may keep work moving in an
 outage and is recorded, and it never accepts or converges a change; an already authorized
 build may proceed during a family outage. While a QA STEP waits for a second family it is a
@@ -414,8 +424,12 @@ exhaustion (each item shown terminally blocked) close on green via /handoff, nev
   the guard does not read it.
 - DECISIONS: a code-related question goes through the quorum first, as fleet standard 16 sets,
   its QUORUM-REQ and QUORUM-VOTE forms and its `(QUORUM):` label included, as amended by the
-  fleet ruling of 2026-12-12 that widens the core quorum and gives each member a role; this
-  file does not restate the membership. Blocking + attended-autonomous -> surface immediately,
+  fleet ruling of 2026-12-12 that widens the core quorum and gives each member a role; until
+  the installed standards file carries that ruling, this bullet states the membership: the
+  core quorum is lab_infra, guardrails, opfiles, grc, posluns, secureconfig and auditthis,
+  less this project, plus any running orchestrator whose role is relevant, and a member that
+  is not running is skipped and named. Blocking + attended-autonomous -> surface immediately,
+  for a code-related question after its quorum step,
   up to 4 per round, in the four-role shape.
   The repo `.claude/rules/maintainer-questions.md` sets that shape in its Format section:
   the 4 roles replace its Option A to D lettering. See that section for the roles, their order, and
