@@ -12,47 +12,74 @@
 # on payload fixtures, stands in for it. plugin-drift.yml (a schedule and a
 # manual dispatch) and release-skill.yml (a tag push and a manual dispatch) are
 # not triggered by a pull request or a push to main, so neither is mirrored.
-# The script reads each run line through its function run, which appends the
-# command to the declared array, and then runs the declared commands from the
+# The script reads each run line through its function run, which refuses an
+# empty argument and an argument holding white space, and appends the command
+# to the declared array, and then runs the declared commands from the
 # repository root in a pool of at most RUN_ALL_CHECKS_JOBS background jobs,
-# reaped with wait -n, which needs bash 4.3 or later; on an older bash the
+# reaped with wait -n -p, which needs bash 5.1 or later; on an older bash the
 # script names that floor and exits 1 before running anything.
 # RUN_ALL_CHECKS_JOBS, when set, must be an integer from 1 to 64, or the script
 # exits 1 before running anything; when unset, the job count is the smaller of
-# the processor count, read through python3, and 8. At 1 job the commands run 1
-# at a time in the order of their run lines, exactly as the serial form of this
+# the processor count, read through python3, and 8, and the script exits 1
+# when what python3 prints is not an integer from 1 to 8. A TMPDIR from the
+# caller is resolved to an absolute path before the cd below, and the script
+# refuses one that cannot be entered or that lies inside the repository, so
+# its work folder cannot land in the tree. At 1 job the commands run 1 at a
+# time in the order of their run lines, exactly as the serial form of this
 # script ran them. At 2 jobs or more the jobs start longest first, from the
-# reviewed static order of the longest_first array below, and the 4 commands of
-# the serial_class array run as 1 chained job, 1 at a time: they are the
-# commands that add or remove git worktrees on this repository, make porcelain
-# commits (which can start git gc --auto), prove that no ref moved, or clone
-# the repository, so no 2 of them may overlap, while every other command may
-# run beside them. The script turns on job control (set -m), so each job runs
-# in a process group of its own, with its standard input from /dev/null, its
-# standard output and standard error on a private regular file, never a pipe
-# or a FIFO, and a private new folder exported as TMPDIR. Each job writes the
-# command it runs and, as its last act, its numeric exit status to receipt
-# files of its own; after the pool drains, the script requires exactly 1
-# recorded status per declared command, requires each recorded command to
-# equal the declared one, counts the run lines of its own file against the
-# declared array, and exits 1 naming the cause when any of that fails. It then
-# replays, in the order of the run lines, the ==> banner of each command, its
-# captured output in full, and for a failure the ==> exit line; no output is
-# read before the status of its command is recorded and none interleaves,
-# though it appears at replay rather than as a command runs, and during the
-# run the script prints 1 short progress line per finished job. A failure does
-# not stop the run, and the script ends by naming the commands that failed and
-# exiting 1, or exits 0 when all of them passed; a command with no recorded
-# status, such as the commands of a killed job, is named with no exit status
-# was recorded, and the script exits 1. A trap on HUP, INT and TERM kills the
-# process group of each job and exits 1. No command has a time limit here, as
-# none had in the serial form, so a caller that kills the whole script still
-# ends with exit 1 and the unfinished commands named as unrecorded. The script
-# puts no pipe on the command of a run line or on a claude plugin validate of
-# plugin_manifests, though plugin_manifests reads the output of some commands,
-# such as sed and claude --version, through a command substitution, which is a
-# pipe. It unsets CDPATH before its cd, so that cd does not resolve its
-# relative folder through CDPATH and the commands it runs do not inherit it.
+# reviewed static order of the longest_first array below, and the 4 commands
+# of the serial_class array each run as a job of their own, started 1 at a
+# time by the parent, which starts the next member only after the job of the
+# member before it was reaped: they are the commands that add or remove git
+# worktrees on this repository, make porcelain commits, prove that no ref
+# moved, or clone the repository, so no 2 of them may overlap, while every
+# other command may run beside them. Both arrays are validated against the
+# run lines at every job count. The script turns on job control (set -m), so
+# each job runs in a process group of its own, with its standard input from
+# /dev/null, its standard output and standard error on a private regular
+# file, never a pipe or a FIFO, and a private new folder exported as TMPDIR;
+# each job is also detached from the standard output and standard error that
+# the script inherited, so a stopped or orphaned child of a job cannot hold a
+# caller's pipe open. Each job writes the command it runs and, as its last
+# act, its numeric exit status to receipt files of its own, each written to a
+# temporary file first and renamed, so a receipt is whole or absent, and a
+# receipt write that fails leaves no status record, which fails the run.
+# After the pool drains, the script replays, in the order of the run lines,
+# the ==> banner of each command, its captured output in full, and for a
+# failure the ==> exit line; no output is read before the receipt of its
+# command is final and none interleaves, though it appears at replay rather
+# than as a command runs, and during the run the script prints 1 short
+# progress line per finished job. A failure does not stop the run or the
+# replay: a command with no recorded status, such as the commands of a killed
+# job, has what output it captured replayed and is named with no exit status
+# was recorded; a recorded status is matched as an integer from 0 to 255 and
+# compared as text, and a malformed status, like a recorded command that is
+# not the declared one, is that command's failure, after which the replay
+# continues, so 1 bad receipt cannot discard the output of the commands after
+# it. The script ends by naming the commands that failed and exiting 1, or
+# exits 0 when all of them passed. Every write of the script's own output,
+# every receipt write and the removal of the work folder are checked, and a
+# failed write or removal fails the run, so a full disk or a closed stream
+# cannot pass silently. Before the pool, the script counts the run lines of
+# its own file against the declared array and exits 1 on a mismatch, so a
+# refactor that bypasses the function run is caught. As each job is reaped,
+# and in cleanup, the script kills that job's process group, TERM then KILL,
+# and prunes its pid, so a pid is never signalled again after its job was
+# reaped and a background child that a command leaves in the job's process
+# group does not outlive the run (one that starts a session of its own, as a
+# detached daemon does, is out of the script's reach). Cleanup runs
+# from a trap on EXIT, through the checked removal of the work folder, and a
+# trap on HUP, INT, TERM, QUIT and PIPE exits 1 through it; a trapped signal
+# kills the process group of each live job and exits 1 before the replay, so
+# the unfinished commands are not named then, and a caller that kills the
+# whole script with an untrapped signal, such as KILL, gets no exit status,
+# cleanup or naming from the script itself. No command has a time limit here,
+# as none had in the serial form. The script puts no pipe on the command of a
+# run line or on a claude plugin validate of plugin_manifests, though
+# plugin_manifests reads the output of some commands, such as sed and claude
+# --version, through a command substitution, which is a pipe. It unsets
+# CDPATH before its cd, so that cd does not resolve its relative folder
+# through CDPATH and the commands it runs do not inherit it.
 #
 # The Plugin manifests job installs the Claude Code CLI at the version that
 # plugin-validate.yml pins in CLAUDE_CODE_VERSION. This script installs nothing:
@@ -78,15 +105,15 @@
 # run starts no command and so no inotify watch. Commands now run beside each
 # other, so suites that load a gate from the real tools/ folder write their
 # untracked, git-ignored __pycache__ folders during, rather than between,
-# other commands; those writes are atomic, and every in-tree walker that the
-# battery runs ignores them. The longest_first order is a reviewed estimate
-# from the reference serial run, so a wrong estimate costs time, not
+# other commands; those writes are atomic, and no in-tree walker that the
+# battery runs fails on such an entry. The longest_first order is a reviewed
+# estimate from the reference serial run, so a wrong estimate costs time, not
 # correctness, and the serial class rests on the verified absence of other
 # commands that mutate this repository's git state.
 set -uo pipefail
 
-if [ "${BASH_VERSINFO[0]:-0}" -lt 4 ] || { [ "${BASH_VERSINFO[0]:-0}" -eq 4 ] && [ "${BASH_VERSINFO[1]:-0}" -lt 3 ]; }; then
-  echo "run_all_checks: bash ${BASH_VERSION:-unknown} has no wait -n; bash 4.3 or later is required" >&2
+if [ "${BASH_VERSINFO[0]:-0}" -lt 5 ] || { [ "${BASH_VERSINFO[0]:-0}" -eq 5 ] && [ "${BASH_VERSINFO[1]:-0}" -lt 1 ]; }; then
+  echo "run_all_checks: bash ${BASH_VERSION:-unknown} has no wait -n -p; bash 5.1 or later is required" >&2
   exit 1
 fi
 
@@ -102,10 +129,31 @@ done < "$0" || exit 1
 unset self_line
 
 unset CDPATH
+
+# A caller's TMPDIR, resolved to an absolute physical path before the cd, so
+# that a relative TMPDIR cannot resolve through the repository root below.
+if [ -n "${TMPDIR:-}" ]; then
+  resolved_tmpdir="$(cd -- "$TMPDIR" > /dev/null 2>&1 && pwd -P)" || {
+    echo "run_all_checks: TMPDIR $TMPDIR is not an enterable folder" >&2
+    exit 1
+  }
+  export TMPDIR="$resolved_tmpdir"
+  unset resolved_tmpdir
+fi
+
 cd "$(dirname "$0")/.." || exit 1
+repo_root="$(pwd -P)" || exit 1
+if [ -n "${TMPDIR:-}" ]; then
+  case ${TMPDIR}/ in
+    "${repo_root}"/*)
+      echo "run_all_checks: TMPDIR $TMPDIR is inside the repository, so the work folder would land in the tree" >&2
+      exit 1
+      ;;
+  esac
+fi
 
 if [ -n "${RUN_ALL_CHECKS_JOBS+set}" ]; then
-  if [[ ${RUN_ALL_CHECKS_JOBS} =~ ^[0-9]{1,2}$ ]] && [ "${RUN_ALL_CHECKS_JOBS}" -ge 1 ] && [ "${RUN_ALL_CHECKS_JOBS}" -le 64 ]; then
+  if [[ ${RUN_ALL_CHECKS_JOBS} =~ ^[0123456789]{1,2}$ ]] && [ "${RUN_ALL_CHECKS_JOBS}" -ge 1 ] && [ "${RUN_ALL_CHECKS_JOBS}" -le 64 ]; then
     jobs=$((10#${RUN_ALL_CHECKS_JOBS}))
   else
     echo "run_all_checks: RUN_ALL_CHECKS_JOBS is ${RUN_ALL_CHECKS_JOBS:-empty}, not an integer from 1 to 64" >&2
@@ -116,14 +164,39 @@ else
     echo "run_all_checks: python3 reported no processor count for the default job count" >&2
     exit 1
   }
+  case $jobs in
+    [12345678]) ;;
+    *)
+      echo "run_all_checks: python3 printed ${jobs:-nothing}, not a default job count from 1 to 8" >&2
+      exit 1
+      ;;
+  esac
 fi
 
 failed=()
 declared=()
 
 # run COMMAND...: append the command to the declared array; the pool below
-# runs it.
+# runs it. An empty argument and an argument holding white space are refused,
+# since neither would survive the pool's re-split of the declared text.
 run() {
+  local arg
+  if [ "$#" -eq 0 ]; then
+    echo "run_all_checks: a run line declares no command" >&2
+    exit 1
+  fi
+  for arg in "$@"; do
+    case $arg in
+      '')
+        echo "run_all_checks: a run line holds an empty argument" >&2
+        exit 1
+        ;;
+      *[[:space:]]*)
+        echo "run_all_checks: the run argument $arg holds white space" >&2
+        exit 1
+        ;;
+    esac
+  done
   declared+=("$*")
 }
 
@@ -159,10 +232,11 @@ plugin_manifests() {
 }
 
 # The serial class: the commands that add or remove git worktrees on this
-# repository, make porcelain commits (which can start git gc --auto), prove
-# that no ref moved, or clone the repository. At 2 jobs or more they run as 1
-# chained job, longest first, so no 2 of them overlap; each entry must equal
-# the text of exactly 1 run line below.
+# repository, make porcelain commits, prove that no ref moved, or clone the
+# repository. At 2 jobs or more each member runs as a job of its own, started
+# only after the job of the member before it was reaped, longest first, so no
+# 2 of them overlap; each entry must equal the text of exactly 1 run line
+# below.
 serial_class=(
   "python3 -I tools/test-release-package-dist.py"
   "python3 -I tools/test-release-dry-run-refs.py"
@@ -302,21 +376,44 @@ if [ "$self_run_lines" -ne "${#declared[@]}" ]; then
 fi
 
 work="$(mktemp -d)" || exit 1
-pids=()
+declare -A live=()
+prev_bg=""
 
-# structural CAUSE...: name the cause, kill the process group of each job,
-# remove the work folder, and exit 1; also the body of the signal trap.
-structural() {
-  echo "run_all_checks: $*" >&2
+# cleanup: kill the process group of every live job, TERM then KILL, reap the
+# job leaders, and remove the work folder; it runs from the EXIT trap, so
+# every exit path passes through it, up to the removal of the work folder.
+cleanup() {
+  trap '' HUP INT TERM QUIT PIPE
   local pid
-  for pid in ${pids[@]+"${pids[@]}"}; do
-    kill -- "-$pid" 2>/dev/null
+  for pid in "${!live[@]}"; do
+    kill -s TERM -- "-$pid" 2>/dev/null
   done
-  rm -rf "$work"
+  for pid in "${!live[@]}"; do
+    kill -s KILL -- "-$pid" 2>/dev/null
+  done
+  wait
+  if [ -n "${work:-}" ]; then
+    rm -rf "$work"
+  fi
+}
+
+# structural CAUSE...: name the cause and exit 1; the EXIT trap runs cleanup,
+# which kills the process group of each live job and removes the work folder.
+structural() {
+  trap '' HUP INT TERM QUIT PIPE
+  echo "run_all_checks: $*" >&2
   exit 1
 }
 
-trap 'structural "stopped by HUP, INT or TERM"' HUP INT TERM
+# emit FORMAT ARG...: write this script's own output, and fail the run when
+# the write fails, so a full disk or a closed stream cannot lose output
+# silently.
+emit() {
+  printf "$@" || structural "the runner output could not be written"
+}
+
+trap cleanup EXIT
+trap 'structural "stopped by HUP, INT, TERM, QUIT or PIPE"' HUP INT TERM QUIT PIPE
 
 # find_declared COMMAND: set found_index to the index of the 1 run line whose
 # command is COMMAND and mark it queued, refusing a command that no run line
@@ -341,117 +438,167 @@ find_declared() {
   queued[$found_index]=1
 }
 
-# The queue: each entry is the declared indexes of 1 job, 1 index per job
-# apart from the chained job of the serial class. At 1 job the queue is the
-# declared order and needs no chain, since nothing overlaps.
-queue=()
+# The job queues, validated at every job count: each serial_class and
+# longest_first entry must name exactly 1 run line, once. At 1 job the free
+# queue is the declared order, 1 command at a time, exactly as the serial
+# form of this script ran them, and the serial queue is empty, since nothing
+# overlaps; at 2 jobs or more the serial queue holds the serial-class members
+# and the free queue the longest_first commands, then the rest in declared
+# order.
 queued=()
+serial_idx=()
+longest_idx=()
+for entry in "${serial_class[@]}"; do
+  find_declared "$entry"
+  serial_idx+=("$found_index")
+done
+for entry in "${longest_first[@]}"; do
+  find_declared "$entry"
+  longest_idx+=("$found_index")
+done
+serial_queue=()
+free_queue=()
 if [ "$jobs" -eq 1 ]; then
   for i in "${!declared[@]}"; do
-    queue+=("$i")
+    free_queue+=("$i")
   done
 else
-  chain=""
-  for entry in "${serial_class[@]}"; do
-    find_declared "$entry"
-    chain="${chain}${chain:+ }${found_index}"
-  done
-  queue+=("$chain")
-  for entry in "${longest_first[@]}"; do
-    find_declared "$entry"
-    queue+=("$found_index")
-  done
+  serial_queue=("${serial_idx[@]}")
+  free_queue=("${longest_idx[@]}")
   for i in "${!declared[@]}"; do
     if [ -z "${queued[$i]:-}" ]; then
-      queue+=("$i")
+      free_queue+=("$i")
     fi
   done
 fi
 
-# start_job "INDEX...": run the declared commands of the indexes, 1 at a time,
-# as 1 background job in a process group of its own. Each command runs with
-# its standard input from /dev/null, its standard output and standard error on
-# its own regular file, and its own new folder as TMPDIR, and its subshell
-# writes the command and then, as its last act, its exit status to the receipt
-# files of that index. The declared text is re-split on white space with
-# globbing off; every run line is plain unquoted words, so the split is
-# faithful.
+# start_job INDEX: run the declared command of the index as 1 background job
+# in a process group of its own, detached from the standard output and
+# standard error this script inherited, with its standard input from
+# /dev/null, its standard output and standard error on its own regular file,
+# and its own new folder as TMPDIR. The job writes the command it runs and,
+# as its last act, its numeric exit status to the receipt files of the index,
+# each through a temporary file and a rename, so a receipt is whole or
+# absent, and a write that fails leaves no status record, which the replay
+# names. The declared text is re-split on white space with globbing off;
+# every run line is plain unquoted words, which run enforces, so the split is
+# faithful. The fork is checked before the job's pid is recorded: a failed
+# fork leaves $! empty or holding a pid this script already tracks or
+# already reaped.
 start_job() {
-  local spec=$1 i
-  for i in $spec; do
-    mkdir "$work/tmp.$i" || structural "no private TMPDIR could be made for ${declared[$i]}"
-  done
+  local i=$1
+  mkdir "$work/tmp.$i" || structural "no private TMPDIR could be made for ${declared[$i]}"
   (
-    for i in $spec; do
-      (
-        export TMPDIR="$work/tmp.$i"
-        printf '%s\n' "${declared[$i]}" > "$work/cmd.$i"
-        set -f
-        set -- ${declared[$i]}
-        set +f
-        "$@" < /dev/null > "$work/out.$i" 2>&1
-        printf '%s\n' "$?" > "$work/status.$i"
-      )
-    done
+    exec < /dev/null > /dev/null 2>&1
+    export TMPDIR="$work/tmp.$i"
+    printf '%s\n' "${declared[$i]}" > "$work/cmd.tmp.$i" || exit 1
+    mv "$work/cmd.tmp.$i" "$work/cmd.$i" || exit 1
+    set -f
+    set -- ${declared[$i]}
+    set +f
+    "$@" < /dev/null > "$work/out.$i" 2>&1
+    job_status=$?
+    printf '%s\n' "$job_status" > "$work/status.tmp.$i" || exit 1
+    mv "$work/status.tmp.$i" "$work/status.$i" || exit 1
   ) &
-  pids+=("$!")
+  last_pid=${!:-}
+  if [ -z "$last_pid" ] || [ "$last_pid" = "$prev_bg" ] || [ -n "${live[$last_pid]:-}" ]; then
+    structural "bash started no new background job for ${declared[$i]}"
+  fi
+  prev_bg=$last_pid
+  live[$last_pid]=1
 }
 
+# The pool: start the next serial-class member only when none is in flight,
+# then fill the free slots from the free queue. Each reaped job's process
+# group is killed, TERM then KILL, and its pid pruned, so a background child
+# a command leaves behind does not outlive the run and no stale pid is ever
+# signalled.
 set -m
-total_jobs=${#queue[@]}
-next=0
+serial_total=${#serial_queue[@]}
+free_total=${#free_queue[@]}
+total_jobs=$((serial_total + free_total))
+serial_next=0
+free_next=0
 running=0
 finished=0
-while [ "$next" -lt "$total_jobs" ] || [ "$running" -gt 0 ]; do
-  if [ "$next" -lt "$total_jobs" ] && [ "$running" -lt "$jobs" ]; then
-    start_job "${queue[$next]}"
-    next=$((next + 1))
+serial_running=""
+while [ "$serial_next" -lt "$serial_total" ] || [ "$free_next" -lt "$free_total" ] || [ "$running" -gt 0 ]; do
+  if [ "$running" -lt "$jobs" ] && [ "$serial_next" -lt "$serial_total" ] && [ -z "$serial_running" ]; then
+    start_job "${serial_queue[$serial_next]}"
+    serial_running=$prev_bg
+    serial_next=$((serial_next + 1))
+    running=$((running + 1))
+  elif [ "$running" -lt "$jobs" ] && [ "$free_next" -lt "$free_total" ]; then
+    start_job "${free_queue[$free_next]}"
+    free_next=$((free_next + 1))
     running=$((running + 1))
   else
-    wait -n
+    reaped=""
+    wait -n -p reaped
+    if [ -z "$reaped" ] || [ -z "${live[$reaped]:-}" ]; then
+      structural "wait -n reaped no started job, so a job was lost or stopped"
+    fi
+    kill -s TERM -- "-$reaped" 2>/dev/null
+    kill -s KILL -- "-$reaped" 2>/dev/null
+    unset "live[$reaped]"
+    if [ "$reaped" = "$serial_running" ]; then
+      serial_running=""
+    fi
     running=$((running - 1))
     finished=$((finished + 1))
-    printf 'run_all_checks: %s of %s jobs have finished\n' "$finished" "$total_jobs"
+    emit 'run_all_checks: %s of %s jobs have finished\n' "$finished" "$total_jobs"
   fi
 done
 set +m
-trap - HUP INT TERM
 
-# Replay in declared order, reading no output before the status of its
-# command is recorded, and require exactly 1 recorded status per declared
-# command and each recorded command to equal the declared one.
+# Replay in declared order, reading no output before the receipt of its
+# command is final. A command with no status record still has the output it
+# captured replayed, then is named; a status that is not an integer from 0 to
+# 255, matched and compared as text, or a recorded command that is not the
+# declared one is that command's failure, and the replay continues, so 1 bad
+# receipt cannot discard the output of the commands after it.
 for i in "${!declared[@]}"; do
   cmd=${declared[$i]}
-  printf '==> %s\n' "$cmd"
+  emit '==> %s\n' "$cmd"
+  if [ -e "$work/out.$i" ]; then
+    cat "$work/out.$i" || structural "the output of $cmd could not be replayed"
+  fi
   if [ ! -e "$work/status.$i" ]; then
-    printf '==> no exit status was recorded: %s\n' "$cmd"
+    emit '==> no exit status was recorded: %s\n' "$cmd"
     failed+=("$cmd (no exit status was recorded)")
     continue
   fi
   status=""
   IFS= read -r status < "$work/status.$i" || status=""
-  if ! [[ ${status} =~ ^[0-9]+$ ]]; then
-    structural "the recorded exit status of $cmd is ${status:-empty}, not a number"
-  fi
   recorded=""
   if [ -e "$work/cmd.$i" ]; then
     IFS= read -r recorded < "$work/cmd.$i" || recorded=""
   fi
   if [ "$recorded" != "$cmd" ]; then
-    structural "the recorded command ${recorded:-(none)} is not the declared $cmd"
+    emit '==> the recorded command %s is not the declared: %s\n' "${recorded:-(none)}" "$cmd"
+    failed+=("$cmd (another command was recorded)")
+    continue
   fi
-  cat "$work/out.$i" || structural "the output of $cmd could not be read back"
-  if [ "$status" -ne 0 ]; then
-    printf '==> exit %s: %s\n' "$status" "$cmd"
-    failed+=("$cmd (exit $status)")
-  fi
+  case $status in
+    0) ;;
+    [123456789] | [123456789][0123456789] | 1[0123456789][0123456789] | 2[01234][0123456789] | 25[012345])
+      emit '==> exit %s: %s\n' "$status" "$cmd"
+      failed+=("$cmd (exit $status)")
+      ;;
+    *)
+      emit '==> the recorded exit status is %s, not an exit status from 0 to 255: %s\n' "${status:-empty}" "$cmd"
+      failed+=("$cmd (a malformed exit status was recorded)")
+      ;;
+  esac
 done
-rm -rf "$work"
+rm -rf "$work" || structural "the work folder could not be removed"
+work=""
 
 if [ "${#failed[@]}" -gt 0 ]; then
-  printf '==> %s of the commands failed:\n' "${#failed[@]}"
-  printf '  %s\n' "${failed[@]}"
+  emit '==> %s of the commands failed:\n' "${#failed[@]}"
+  emit '  %s\n' "${failed[@]}"
   exit 1
 fi
-printf '==> every command passed\n'
+emit '==> every command passed\n'
 exit 0
