@@ -49,21 +49,32 @@ no line added to both, without a failure, unless INSTALL_GUARDS changes in the s
 
 Behaviour. Each case copies the script into a temporary tree whose tools/ folder holds a stub in
 place of each script a command line names, beside a copy of plugin-validate.yml and a skill folder
-for the staged validation, and runs it with bash as a separate process. A stub records its name, its
-arguments, and whether its standard output and standard error are pipes, and exits with the code the
-case sets; a stub claude on PATH answers --version with the version the case sets. The script's own
-output goes to regular files, so a stub sees a pipe only when the script makes one. PATH holds only
-links to the commands the script and the stubs use, and to cat and tee, so a claude installed on
-this machine never takes part. In every case no stub's standard output or standard error is a pipe,
-apart from those of claude --version, whose output the script reads. The cases: the command lines
-each run once, in order, and the script exits 0; the same holds when the script is started by a
-relative path with CDPATH naming another folder that holds a tools folder; a stub exiting 1, 2 or 3
-(the first, a middle and the last stub) leaves the later commands running and the script exiting 1,
-naming that command; a stub claude whose validation of the repository root, of ./cleanlanguage or of
-the staged skills folder exits 1 makes the script exit 1, naming plugin_manifests, while the other
-validations and the other commands each run once, in order; a claude that reports another version,
-or no claude, makes the script exit 1, naming plugin_manifests, without any validation, while the
-other commands each run once, in order. The cases read plugin-validate.yml once, for that copy and
+for the staged validation, and runs it with bash as a separate process, with RUN_ALL_CHECKS_JOBS set
+to the job count of the case. A stub records its name, its arguments, and whether its standard
+output and standard error are pipes, and exits with the code the case sets; a stub claude on PATH
+answers --version with the version the case sets; a stub named in RUN_ALL_CHECKS_KILL kills its own
+process group after recording its call. The script puts the output of each command on a regular file
+of its own and replays it when every command has finished, and its own output goes to regular files,
+so a stub sees a pipe only when the script makes one. PATH holds only links to the commands the
+script and the stubs use, and to cat and tee, so a claude installed on this machine never takes
+part. In every case no stub's standard output or standard error is a pipe, apart from those of
+claude --version, whose output the script reads. The cases at 1 job, where the script runs the
+commands 1 at a time in the order of their run lines: the command lines each run once, in order, and
+the script exits 0; the same holds when the script is started by a relative path with CDPATH naming
+another folder that holds a tools folder; a stub exiting 1, 2 or 3 (the first, a middle and the last
+stub) leaves the later commands running and the script exiting 1, naming that command; a stub claude
+whose validation of the repository root, of ./cleanlanguage or of the staged skills folder exits 1
+makes the script exit 1, naming plugin_manifests, while the other validations and the other commands
+each run once, in order; a claude that reports another version, or no claude, makes the script exit
+1, naming plugin_manifests, without any validation, while the other commands each run once, in
+order. The cases at 4 jobs, where the script starts jobs longest first and up to 4 at a time, so the
+multiset of the calls, not their order, is pinned: every command passing runs each command exactly
+once, with the 4 claude calls in the order of plugin_manifests, and the script exits 0; a middle
+stub exiting 2 leaves every other command running exactly once and the script exiting 1, naming that
+command and its exit status; a stub that kills its own process group makes the script exit 1, naming
+that command with no exit status was recorded; a tree whose tools/ folder lacks the file of a
+directly run command makes the script exit 1, naming that command with exit 127; RUN_ALL_CHECKS_JOBS
+set to 0 makes the script exit 1 with no command run. The cases read plugin-validate.yml once, for that copy and
 for the version that its CLAUDE_CODE_VERSION line pins, matched as the sed of plugin_manifests
 matches it, on each line between line feeds, so a line that ends in a carriage return is not such a
 line; when it cannot be read or holds no such line or more than 1, the test fails, naming it and the
@@ -73,8 +84,9 @@ file with 2 such lines.
 
 The cases pin the commands, not the script's other shell text, so the test also fails unless the
 sha256 of the committed script is SCRIPT_SHA256. To change the script, read the whole change,
-confirm that it still runs every command line unpiped and keeps going after a failure, then record
-the new digest in SCRIPT_SHA256 in the same pull request.
+confirm that it still runs every command line unpiped and exactly once, keeps going after a failure,
+and exits 1 for a command with no recorded exit status, then record the new digest in SCRIPT_SHA256
+in the same pull request.
 
 Residual: the test reads the run text, not what each command does. A key that the test does not
 read, on the workflow, a job or a step, can set what a step runs in, or whether, when or for how
@@ -119,7 +131,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "8c89c13141535c6659ce761a920c3ce50ffeca0606c70c2d0a7a41ce157f7f63"
+SCRIPT_SHA256 = "12507e03bcde728eeb1907e33ea70f03e42777cc2f660d19abe19184fc653532"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -579,6 +591,8 @@ def pipe(fd):
         return False
 with open(os.environ["RUN_ALL_CHECKS_LOG"], "a") as log:
     log.write("%s|%s|%d%d\\n" % (NAME, " ".join(sys.argv[1:]), pipe(1), pipe(2)))
+if NAME in os.environ.get("RUN_ALL_CHECKS_KILL", "").split():
+    os.killpg(0, 9)
 codes = dict(item.split("=", 1) for item in os.environ.get("RUN_ALL_CHECKS_CODES", "").split())
 sys.exit(int(codes.get(NAME, "0")))
 '''
@@ -688,15 +702,21 @@ def make_tree(tmp: Path, lines: list, claude: bool, pin_bytes: bytes) -> dict:
 
 
 def run_case(lines: list, pinned: tuple, codes: str = "", version=None, claude: bool = True,
-             cdpath: bool = False, fail: str = ""):
-    """Run the script in a stub tree: (exit status, log lines, script output). With cdpath, the
-    script is started by a relative path from the tree, with CDPATH naming another folder that holds
-    a tools folder, where a cd that consulted CDPATH would land. With fail, the validation of the
-    stub claude whose folder argument matches that pattern exits 1."""
+             cdpath: bool = False, fail: str = "", jobs="1", kill: str = "", remove: str = ""):
+    """Run the script in a stub tree: (exit status, log lines, script output). jobs sets
+    RUN_ALL_CHECKS_JOBS in the child environment. With cdpath, the script is started by a relative
+    path from the tree, with CDPATH naming another folder that holds a tools folder, where a cd that
+    consulted CDPATH would land. With fail, the validation of the stub claude whose folder argument
+    matches that pattern exits 1. With kill, the stub of that name kills its own process group after
+    recording its call. With remove, the stub file of that name is deleted before the run."""
     with tempfile.TemporaryDirectory() as name:
         tmp = Path(name)
         env = make_tree(tmp, lines, claude, pinned[0])
+        if remove:
+            (tmp / remove).unlink()
         env["RUN_ALL_CHECKS_CODES"] = codes
+        env["RUN_ALL_CHECKS_JOBS"] = str(jobs)
+        env["RUN_ALL_CHECKS_KILL"] = kill
         env["CLAUDE_STUB_VERSION"] = version if version is not None else pinned[1]
         env["CLAUDE_STUB_FAIL"] = fail
         (tmp / "log").write_text("", encoding="utf-8")
@@ -795,6 +815,67 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
             failures.append(f"{label}: the other commands did not all run once in order")
         if piped(log):
             failures.append(f"{label}: a pipe reached {piped(log)!r}")
+
+    claude_want = [c for c in want if c.startswith("claude|")]
+
+    cases += 1
+    code, log, output = run_case(lines, pinned, jobs=4)
+    label = "every command passing at 4 jobs"
+    if code != 0:
+        failures.append(f"{label}: the script exits {code}, not 0\n{output[-2000:]}")
+    if sorted(calls(log)) != sorted(want):
+        failures.append(f"{label}: the calls are {calls(log)!r}, not every command exactly once")
+    if [c for c in calls(log) if c.startswith("claude|")] != claude_want:
+        failures.append(f"{label}: the claude calls are {[c for c in calls(log) if c.startswith('claude|')]!r}, "
+                        f"not {claude_want!r} in that order")
+    if piped(log):
+        failures.append(f"{label}: a pipe reached {piped(log)!r}")
+
+    cases += 1
+    line = stubs[len(stubs) // 2]
+    name = stub_name(line)[0]
+    code, log, output = run_case(lines, pinned, codes=f"{name}=2", jobs=4)
+    label = f"{name} exiting 2 at 4 jobs"
+    if code != 1:
+        failures.append(f"{label}: the script exits {code}, not 1")
+    if sorted(calls(log)) != sorted(want):
+        failures.append(f"{label}: the calls are {calls(log)!r}, not every command exactly once")
+    if f"==> exit 2: {line}" not in output or f"  {line} (exit 2)" not in output:
+        failures.append(f"{label}: the output does not name the failed command {line!r}")
+    if piped(log):
+        failures.append(f"{label}: a pipe reached {piped(log)!r}")
+
+    cases += 1
+    line = stubs[0]
+    name = stub_name(line)[0]
+    code, log, output = run_case(lines, pinned, jobs=4, kill=name)
+    label = f"{name} killing its process group at 4 jobs"
+    if code != 1:
+        failures.append(f"{label}: the script exits {code}, not 1")
+    if (f"==> no exit status was recorded: {line}" not in output
+            or f"  {line} (no exit status was recorded)" not in output):
+        failures.append(f"{label}: the output does not name {line!r} as recording no exit status")
+
+    cases += 1
+    direct = [l for l in stubs if l.split()[0].startswith("tools/")]
+    if direct:
+        line = direct[0]
+        name = stub_name(line)[0]
+        code, log, output = run_case(lines, pinned, jobs=4, remove=name)
+        label = f"{name} deleted from the tree at 4 jobs"
+        if code != 1:
+            failures.append(f"{label}: the script exits {code}, not 1")
+        if f"==> exit 127: {line}" not in output or f"  {line} (exit 127)" not in output:
+            failures.append(f"{label}: the output does not name the command that could not start")
+    else:
+        failures.append("no command line runs a tools/ script directly, so no deleted-stub case can run")
+
+    cases += 1
+    code, log, output = run_case(lines, pinned, jobs="0")
+    label = "RUN_ALL_CHECKS_JOBS set to 0"
+    if code != 1 or log:
+        failures.append(f"{label}: the script exits {code} with the calls {calls(log)!r}, "
+                        "not 1 with no command run")
     return cases
 
 
