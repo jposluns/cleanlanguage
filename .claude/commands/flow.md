@@ -160,9 +160,9 @@ A review leg of any family, whatever its vendor, is a failed leg, NOT an unreach
 family, when it ends in any of these 3 ways (a maintainer decision):
 (1) it delivers no verdict: fleet standard 18 sets which deliveries count and which count as
 no verdict, its completion-marker, observed-model, delivery-check, DEGRADED, UNATTESTED,
-advisory and refusal-scan clauses included, as amended by the 2 fleet rulings of 2026-12-12
-on a DEGRADED re-grade and on a refused codex-route leg; the project verifier-panel rule
-states those rulings, and this file restates neither the counting list nor them. Project
+advisory and refusal-scan clauses included, as amended by the fleet ruling of 2026-12-12 on a
+DEGRADED re-grade; the project verifier-panel rule states that ruling, and this file restates
+neither the counting list nor it. Project
 readings of dispatch results, which the fleet standard does not state: a leg that ends
 `FAILOVER_LIMIT` (exit 4) at the failover bound of its own dispatch, ends `EXHAUSTED` (exit
 5, rate-limited or out of quota) or fails on dispatch auth delivers no verdict line and
@@ -187,9 +187,9 @@ These quote and leg-failure conditions bind review legs only, not seed or drafte
 cited evidence is checked at source (coordinator ruling under the maintainer's delegation,
 2026-11-15).
 Every QA brief states this rule in the same words for every family and asks for the same claims
-block, and 1 checker applies it to the legs of every family. While a QA STEP is a ?HOLD until a
-second family delivers (VERIFIER DIVERSITY below), a failed leg does not end the hold, whatever
-the family. Fleet standard 18, as amended by the fleet family ruling of 2026-12-11, its hold
+block, and 1 checker applies it to the legs of every family. While a QA STEP waits for a second
+family (VERIFIER DIVERSITY below), a failed leg does not end that wait, whatever the family.
+Fleet standard 18, as amended by the fleet family ruling of 2026-12-11, its hold
 when no claude login seat is available included, and by the fleet ruling of 2026-12-12 on a
 refused codex-route leg, each of which the project verifier-panel rule states, is the
 governing text for what follows every failed review leg, whatever its vendor, a required
@@ -259,8 +259,9 @@ AIQT HOLD: plan-production throughput NEVER shortens a change's per-tier QA.
 ## Tiers and the QA cycle (per the machine-local /opt/cleanlanguage/.claude/CLAUDE.md)
 
 The tiers (light, substantive, and sensitive) and the per-change QA cycle (the round budget,
-failed rounds, convergence, and parking) are defined
-ONLY in that file's "Working method" section; do not restate them here, except that FAILED LEG
+failed rounds, convergence, and parking) are defined in that file's "Working method" section,
+under fleet standards 13 and 18 and the project verifier-panel rule; do not restate them
+here, except that FAILED LEG
 above defines a failed leg of every family, the CODEX ROLE LIMIT above
 defines a critical change, bars a light grade for it
 (and further grades it sensitive), and binds OpenAI-family legs, and VERIFIER DIVERSITY below
@@ -302,7 +303,7 @@ second-family hold; a switch to the secondary pair is recorded with its reason a
 reviewed SHA (the fleet coordinator's reading of fleet standard 18, 2026-12-11). A third
 family is added only for a named change whose need is recorded in the item QA record
 before its leg is sent, as a separate leg from a vendor not already seated, on the fleet
-model list's third-family picks (a Google model, which fleet standard 18 sets, or
+model list's third-family picks (a Google model, which fleet standard 18 as amended sets, or
 `x-ai/grok-4.7`, or Sol where that list says so); no standing
 class or rule adds one. A second leg from a family that already holds a seat never counts as
 another family, however it is primed; a backup fills a seat only when its vendor differs
@@ -312,7 +313,7 @@ drafter's family counts. Both legs must come back properly on the same pinned re
 except where the patch-id exception of fleet standard 18 applies at landing. A static-only
 (UNEXECUTED) leg counts as fleet standard 18 sets, its executable-change, wording-only,
 cheap render or link check and counting clauses included, and a static PASS never outweighs
-another counted leg's FAIL; this file does not restate them. A required family
+another counted leg's FAIL; this file restates no other clause. A required family
 is never dropped, for cost or for any other reason; what follows a failed leg or an
 unreachable model, the second-family hold included, is as fleet standard 18 sets, as amended
 by the fleet family ruling of 2026-12-11, its hold when no claude login seat is available
@@ -424,12 +425,13 @@ exhaustion (each item shown terminally blocked) close on green via /handoff, nev
   its QUORUM-REQ and QUORUM-VOTE forms and its `(QUORUM):` label included, as amended by the
   fleet ruling of 2026-12-12 that widens the core quorum and gives each member a role; until
   the installed standards file carries that ruling, this bullet states the membership and
-  the roles: the core quorum is lab_infra (fleet), guardrails (protection), opfiles
-  (operations), grc (standardization), posluns (public image), secureconfig (security) and
-  auditthis (alignment), less this project, plus any running orchestrator whose role is
-  relevant (nodekeeper on AI models, this project on communications and anything going
-  public, and vendorreplies on conflict); each member answers from its own role and names
-  it in its QUORUM-VOTE, and a member that is not running is skipped and named. Blocking +
+  the roles: a QUORUM-REQ goes to the core quorum of lab_infra (fleet), guardrails
+  (protection), opfiles (operations), grc (standardization), posluns (public image),
+  secureconfig (security) and auditthis (alignment), plus any running orchestrator whose
+  role is relevant (nodekeeper on AI models, this project on communications and anything
+  going public, and vendorreplies on conflict), less the asking orchestrator; each member
+  answers from its own role and names it in its QUORUM-VOTE, and a member that is not
+  running is skipped and named. Blocking +
   attended-autonomous -> surface immediately, for a code-related question after its quorum
   step, up to 4 per round, in the four-role shape.
   The repo `.claude/rules/maintainer-questions.md` sets that shape in its Format section:

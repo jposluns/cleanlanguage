@@ -60,11 +60,11 @@ critical, with its reason recorded.
   or higher at the change's second gate round, the change splits under the gap rulings of
   2026-12-12 into a landable part, which lands on its own clean gate, and new items for the
   rest; a landable part whose own gate finds MEDIUM or higher splits again, follow-up fix
-  rounds cover only the new items, and the 15-round cap binds every part. A clean
-  two-family round 1 is itself the gate round only when it carried every gate duty that
-  applies to the change (a third family where a need for one is recorded, the blind refute
-  lens on a sensitive change, the release-integrity re-derivation); otherwise a gate round
-  follows; for any other change a clean round 1 is the gate. A post-convergence LOW-only
+  rounds cover only the new items, and the 15-round cap of fleet standard 13 binds every
+  part. A clean two-family round 1 is itself the gate round only when it carried every gate
+  duty that applies to the change (a third family where a need for one is recorded, the blind
+  refute lens on a sensitive change, the release-integrity re-derivation); otherwise a gate
+  round follows; for any other change a clean round 1 is the gate. A post-convergence LOW-only
   fix runs claude only, unless it changes normative, published or false text, in which case
   both families review the delta of that fix. The ruling names the exceptions
   security-route legs, release integrity, host network work and guard decision logic
@@ -77,8 +77,8 @@ critical, with its reason recorded.
   record holds both clean gate verdicts and the head SHA, written by hand.
 - A third family is added only for a named change with its need recorded first, as a separate
   leg from a vendor not already seated, on the fleet model list's third-family picks (a Google
-  model, which fleet standard 18 sets, or `x-ai/grok-4.7`, or Sol where that list says so). No
-  standing project class or rule adds a third family.
+  model, which fleet standard 18 as amended above sets, or `x-ai/grok-4.7`, or Sol where that
+  list says so). No standing project class or rule adds a third family.
 - Both legs come back properly on the same pinned revision, except where the patch-id
   exception of fleet standard 18 applies at landing.
 - A second claude review never fills a family's seat, nor does any other second review by a
@@ -140,7 +140,7 @@ critical, with its reason recorded.
   required content, hold that step and surface it, with no vendor substitution.
 - A static-only (UNEXECUTED) leg counts as fleet standard 18 sets, its executable-change,
   wording-only, cheap render or link check and counting clauses included, and a static PASS
-  never outweighs another counted leg's FAIL; this file does not restate them.
+  never outweighs another counted leg's FAIL; this file restates no other clause.
 - A round converges only when every required family, any recorded third family included,
   reports no MEDIUM or higher finding on the same pinned revision. A partial review never
   converges. Fix rounds, the gate and a post-convergence LOW-only fix run as the rounds
