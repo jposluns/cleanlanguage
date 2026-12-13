@@ -1,0 +1,49 @@
+Name the project's maintainer by title or name, not by role (#351)
+
+The fleet naming standard, standard 12, sets how text names the
+project's maintainer: public repository text uses the title Maintainer
+Prime where a title is needed and otherwise his name, Jeff or Jeff
+Posluns, and never the role words the maintainer, the owner or the
+user as his name. The instruction and rule files of this repository
+still used those role words as his name in sentences that cite his
+decisions, his delegation, his preference and his instructions.
+
+This change renames those uses in CLAUDE.md, HANDOFF.md,
+.claude/CLAUDE.md, .claude/commands/flow.md, the question-format
+rule, 2 of the 3 adopter-owned external rules
+(aiqt-adopter-supplements.md and no-worker-identifiers.md),
+site/README.md, .baseline/site-card.toml and the adopter-owned
+.aiqt files. Sentences that state his own name, the commit author
+and the exempt email address use his name, Jeff Posluns.
+Compounds in which the role word names a class or an artefact, such
+as a maintainer decision and the maintainer decision record, stay
+as written, and so do file names, vendored trees, append-only
+records, workflow text, hook code, tool code and docstrings, test
+fixtures, the generic Trust bullet of .claude/CLAUDE.md and the
+maintainer contact of NOTICE.md.
+
+Small text fixes ride along. The sentence "this file restates no
+other clause" in flow.md and verifier-panel.md now reads "no other
+of those clauses", since only the clauses just listed are meant.
+The lines left short by earlier rejoins in flow.md are rewrapped to
+the file measure, with no word changed. The flow.md sentence that
+names "model=" and "google/" now writes them in backticks, as the
+file does elsewhere. The docstring of tools/test-check-flow-mode.py
+now says fleet family ruling, the files' own words, where it
+said rule. 2 cosmetic fixes complete the set: the docstring
+of tools/test-release-dry-run-refs.py rewraps 2 lines that were
+left short, with no word changed, and the squash message of pull
+request 348 now writes its mention of a "gitdir:" line in quotation
+marks, as that message quotes other literal git text.
+
+These fixes and renames move digest pins as follows. 1 renamed
+line sits in a pinned paragraph, the FAILED LEG paragraph of
+flow.md, so its row in tools/check-flow-mode.py moves. The clause
+rewording sits in the pinned VERIFIER DIVERSITY paragraph of
+flow.md and in verifier-panel.md, so it moves that paragraph's row
+in tools/check-flow-mode.py and the panel-rules row and
+PANEL_FILE_SHA256 in tools/test-check-flow-mode.py. The backtick
+fix moves the CODEX ROLE LIMIT row in tools/check-flow-mode.py.
+Each moved row is updated from those checks' own reports. The
+rewraps change white space only, which the digests collapse, so no
+rewrap moves any digest.

@@ -88,7 +88,7 @@ detected identity is denied absolutely, with no escape hatch. Detection scans th
 itself: it ignores an AI product name in an ordinary commit message, and it does not inspect an
 identity already inherited from existing git config, so a session configures a human commit
 identity rather than relying on the scan alone. This repository requires the same for Claude in
-its [root `CLAUDE.md`](../CLAUDE.md): the maintainer is the sole author, with no Claude
+its [root `CLAUDE.md`](../CLAUDE.md): Jeff Posluns is the sole author, with no Claude
 co-author or session trailer.
 
 A minimal orchestration registry (`.aiqt/orchestration.json`, version 1) arms part of the
@@ -172,7 +172,7 @@ named the list, by class, of every form of the run that the refreshed hook no lo
 the pull request 275 description, as the recorded authorization for those forms. A further
 maintainer decision extends that authorization to the 15 forms that were added to the run
 after review, from the third review's run. 2 earlier maintainer decisions had
-already authorized 4 of the forms, all `cat > file` writes. Any form the maintainer later
+already authorized 4 of the forms, all `cat > file` writes. Any form Maintainer Prime later
 objects to goes to guardrails as a seed. Against the earlier pin of this change,
 730c039b, the run of the first 256 forms moved 13 rows from deny to no decision, all data here-documents written
 by `cat` whose body holds an apostrophe beside a word that can start a background job, and 40
@@ -314,8 +314,8 @@ the host's `orch-set-mode`, which the operator runs through `orchmod` and which 
 `"attended-autonomous"` (`orchmod aa`) and `"unattended"` (`orchmod ua`); a change to that list is
 a change to this guard. It allows a question when `"mode"` is exactly `"attended-autonomous"`,
 and in 1 other case: when `"mode"` is exactly `"attended"`, a legacy value that the writer does
-not write, it reads the record as `"attended-autonomous"`, never as `"unattended"`, under the
-maintainer's decision of 2026-11-07 adopting lab_infra's rule FLEET-05, and allows the question
+not write, it reads the record as `"attended-autonomous"`, never as `"unattended"`, under
+Maintainer Prime's decision of 2026-11-07 adopting lab_infra's rule FLEET-05, and allows the question
 with 1 warning that names the file and `"attended-autonomous"`. It denies,
 naming the cause, when the hook payload has no string `tool_name`; when `/opt/orch-operator`
 itself is absent, since the host then declares no operating-mode and removing that root-owned
@@ -604,7 +604,7 @@ validate the stage-2 keys (`enumerator`, `yield_tools`, `mode`, `staleness`, `es
 `attestations`, and `mistakes_register`) and adds the AEI backlog enumerator, the backlog
 migration tool, the orchestration doctor, and their tests, with no registry change. The second
 declares those keys, `attestations` and
-`mistakes_register` only if the maintainer adopts them, while the escape sentinel stays in
+`mistakes_register` only if Maintainer Prime adopts them, while the escape sentinel stays in
 place, so the enumerator first runs in shadow; the sentinel is removed only after that shadow
 period and an acknowledged notice to lab_infra. `truth` has no reader in the vendored hook and
 stays rejected. A value review flagged 3 past incidents that `orch_dispatch_ledger`,

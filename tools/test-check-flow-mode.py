@@ -124,7 +124,7 @@ the tier floor replaced and in other words; the header naming 3 tier rules; the 
 tier rules kept here cut; the header and the tiers paragraph saying that only the CODEX ROLE
 LIMIT states the floor; the floor reversed in cycle step 4; and every statement of the floor
 removed from the header, from cycle step 4 and from the tiers paragraph, which states it twice.
-The fleet family rule text in the pinned paragraphs has no rule-change rows of its own: its guard
+The fleet family ruling text in the pinned paragraphs has no rule-change rows of its own: its guard
 is the sha256 of each pinned paragraph, and test_each_word_of_each_pinned_paragraph_changed_fails
 below shows, for each word of each pinned paragraph of flow.md and of verifier-panel.md, that the
 text with that 1 word changed fails.
@@ -567,7 +567,7 @@ PANEL_PARAGRAPHS = [
     ("the critical tier", "A critical change is a change to",
      "f9a5165777d0ac00770f422c5ca82970a563b7c6dbe987b33488282cc1746f3f"),
     ("the panel rules", "- A family is the model's vendor,",
-     "6537f6015bf196ed225810a030845773458be6016c6bc227d0e0d8d7dfc73223"),
+     "f063e121332061767e3a1b20f4289c592e178b186f4cd5d149ca8efa79621ff6"),
     ("the flow pointer", "`.claude/commands/flow.md` (FAILED LEG,",
      "ace83c370aadb229c59dcd3838b9cab4a090a9f3bb60e9d39f200138b4d8cd3b"),
 ]
@@ -579,7 +579,7 @@ PANEL_PARAGRAPHS = [
 # alone on its line in the form of PANEL_FILE_LINE, so the update that clears its report is the
 # 1-line update that the report gives.
 PANEL_FILE_LINE = "PANEL_FILE_SHA256 = \"{}\""
-PANEL_FILE_SHA256 = "720b52020ea1546591f0cc86e96089b2833c5c71950035c0282a1ff929f18fc0"
+PANEL_FILE_SHA256 = "16ff48f508b17cdce1273fa45100baa36cd0b2bbb5622056c58d20c3f099bac1"
 FILE_CHANGED = "the whole file has changed: its sha256 is now "
 
 

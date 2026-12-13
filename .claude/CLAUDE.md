@@ -77,7 +77,7 @@ confinement stays un-armed. A minimal orchestration registry is declared; what e
 12 orchestrator hooks does under it today, including the stop guard denial and the operator
 escape that releases it, is described in [`../.aiqt/config.md`](../.aiqt/config.md).
 
-## Asking the maintainer questions
+## Asking Maintainer Prime questions
 
-When a decision needs the maintainer, follow
+When a decision needs Maintainer Prime, follow
 [`rules/maintainer-questions.md`](rules/maintainer-questions.md).

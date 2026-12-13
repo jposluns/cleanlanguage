@@ -1,4 +1,4 @@
-# Asking the maintainer questions
+# Asking Maintainer Prime questions
 
 When work reaches a point that needs a decision only Maintainer Prime can make, put
 a code-related question through the orchestrator quorum first, as fleet standard 16
@@ -10,8 +10,8 @@ orchestrator for the fleet, will later replace this rule.
 
 ## Format
 
-On 2026-10-29 the maintainer decided that these questions are asked in the
-AskUser dialog (the AskUserQuestion tool) in the four-role shape. The maintainer
+On 2026-10-29 Maintainer Prime decided that these questions are asked in the
+AskUser dialog (the AskUserQuestion tool) in the four-role shape. Maintainer Prime
 wrote "the SOP is askuser." The four roles replace the earlier Option A to D
 lettering.
 
@@ -22,7 +22,7 @@ lettering.
   whatever their weight.
 - Give each question a clear recommendation and viable alternatives, in the four
   roles, in this order:
-  - **Predicted**: the choice the asker predicts the maintainer will make, drawn
+  - **Predicted**: the choice the asker predicts Maintainer Prime will make, drawn
     from the record of past maintainer decisions and naming the pattern it rests
     on.
   - **Best on the merits**: what the asker judges best for the project, marked as
@@ -31,12 +31,12 @@ lettering.
     so and why, and there is no separate predicted option.
   - **Maximal**: the go-wild optimum, the most thorough or over-engineered
     option, shown to teach what is possible and never the default.
-  - **Free-form**: the maintainer answers in their own words in the dialog's own
+  - **Free-form**: Maintainer Prime answers in their own words in the dialog's own
     free-text field, not a listed option, and so can give a different direction.
 - State briefly why the best-on-the-merits option is recommended and what each
   option changes.
-- If the maintainer chooses against the best-on-the-merits option, ask once,
-  explain plainly why it is better, and let the maintainer confirm or change
+- If Maintainer Prime chooses against the best-on-the-merits option, ask once,
+  explain plainly why it is better, and let Maintainer Prime confirm or change
   their mind; after that, the choice stands.
 - A timeout never authorizes an irreversible or outward action; a decision left
   unanswered is recorded, and the step it gates is held while other work
@@ -45,7 +45,7 @@ lettering.
 ## When to ask
 
 Ask only about genuine decisions: choices where more than one answer is
-reasonable and the maintainer's preference, taste, or authority settles it. Apply
+reasonable and Maintainer Prime's preference, taste, or authority settles it. Apply
 clear defect fixes and well-established defaults without asking, and report them.
 
 This rule composes with the express-authorization and clarify-before-acting
