@@ -52,7 +52,7 @@ In Claude Code, add the shared jposluns plugin marketplace, then install the plu
 /plugin install cleanlanguage@jposluns
 ```
 
-The marketplace command installs the release zip that the shared marketplace lists for the plugin, pinned by its SHA-256 checksum, so the installed copy matches that release.
+The install command installs the release zip that the shared marketplace lists for the plugin, pinned by its SHA-256 checksum, so the installed copy matches that release.
 
 Releases from the one that added the plugin zip on also publish it with a checksum list; the releases page shows which releases carry it. The zip is the copy of a release that you can verify:
 
