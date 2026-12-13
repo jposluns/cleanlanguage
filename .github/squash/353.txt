@@ -1,0 +1,16 @@
+Prepare release 1.0.19 (#353)
+
+Set the skill version to 1.0.19 in SKILL.md, with release date
+2026-12-13, and in both plugin manifests, add the release notes, and
+give CHANGELOG.md the matching section. Regenerate the install,
+instructions and verify pages, the sitemap, the download redirects,
+the full and 29k instructions downloads and the recorded skill-source
+hash, and update the hand-maintained 11k and 8k instructions
+downloads; the skill text itself is unchanged.
+
+Set version 1.0.19 and the v1.0.19 tag in site-src/release.json, and
+restamp the verify page's modified date in site-src/site.json. No
+checksum for cleanlanguage-1.0.19.zip is published before the release,
+so site-src/release.json carries a placeholder of 64 zeros and the
+verify page says that the checksum appears after that version is
+published, once a separate site update adds it.
