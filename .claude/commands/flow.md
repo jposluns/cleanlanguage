@@ -174,22 +174,21 @@ ways, whatever its exit status or its delivery, and the OP-6 reading below gover
 (2) a quote in it is absent from its source;
 (3) a quote in it breaches the whole-line rule that the same maintainer decision states, the rule
 of 4 earlier maintainer decisions (a coordinator's correction gives the rule's decisions as
-these 4): a single-line quote
-must be a whole line, from the line's first character to its last, and a range quote must be whole
-lines; a quote counts as found when its exact text is the whole of its cited line or of a line
-within 1 line of it, a range quote when its joined text is the whole of the cited lines or of the
-same lines within 1 line of the cited range, and either of them also when it matches in that way
-only once either or both of 2 allowances apply, each line's leading spaces stripped or its
-Markdown formatting marks (backticks, emphasis asterisks or underscores) missing, with each
-offset, range, collapse and mark recorded; a quote of only part of a line, text more than 1 line
-off, changed or missing words, a dropped comment marker, or any other changed character fails it.
+these 4): a single-line quote must be a whole line, from the line's first character to its last,
+and a range quote must be whole lines; a quote counts as found when its exact text
+is the whole of its cited line or of a line within 1 line of it, a range quote when its joined
+text is the whole of the cited lines or of the same lines within 1 line of the cited range, and
+either of them also when it matches in that way only once either or both of 2 allowances apply,
+each line's leading spaces stripped or its Markdown formatting marks (backticks, emphasis
+asterisks or underscores) missing, with each offset, range, collapse and mark recorded;
+a quote of only part of a line, text more than 1 line off, changed or missing words,
+a dropped comment marker, or any other changed character fails it.
 These quote and leg-failure conditions bind review legs only, not seed or drafter output, whose
 cited evidence is checked at source (coordinator ruling under Maintainer Prime's delegation,
-2026-11-15).
-Every QA brief states this rule in the same words for every family and asks for the same claims
-block, and 1 checker applies it to the legs of every family. While a QA STEP waits for a second
-family (VERIFIER DIVERSITY below), a failed leg does not end that wait, whatever the family.
-Fleet standard 18, as amended by the fleet family ruling of 2026-12-11, its hold
+2026-11-15). Every QA brief states this rule in the same words for every family and asks for the
+same claims block, and 1 checker applies it to the legs of every family. While a QA STEP waits
+for a second family (VERIFIER DIVERSITY below), a failed leg does not end that wait, whatever
+the family. Fleet standard 18, as amended by the fleet family ruling of 2026-12-11, its hold
 when no claude login seat is available included, and by the fleet ruling of 2026-12-12 on a
 refused codex-route leg, each of which the project verifier-panel rule states, is the
 governing text for what follows every failed review leg, whatever its vendor, a required
@@ -211,7 +210,7 @@ CODEX ROLE LIMIT: codex may QA ONLY; it NEVER seeds, plan-combines, drafts the i
 These role and brief limits bind OpenAI-family legs, the legs whose model is from the vendor
 OpenAI, an `openai/…` model on OpenRouter or a native OpenAI model on a codex seat, on any
 route: a leg is briefed and dispatched by its requested model and held to them by its observed
-model=; a leg whose observed model= is a google/ model sits in the gemini
+`model=`; a leg whose observed `model=` is a `google/` model sits in the gemini
 seat, under the GEMINI ROLE LIMIT, not this one. The definitions of a critical change and of a
 security-control review below, and the floor below, bind every change, whatever family reviews
 it. Fleet standard 18 sets the seat order for `openai/…` legs; this file does not restate
@@ -269,9 +268,9 @@ the project verifier-panel rule, what the run does while a QA STEP waits for a s
 family, and convergence; FAILED LEG and VERIFIER DIVERSITY both point to fleet standard 18
 for the retry, the listed backup, the secondary pair and the second-family hold. Pool workers
 cannot read it, so a brief that depends on it EMBEDS the parts a leg needs (see the pipeline
-section above).
-The GEMINI ROLE LIMIT, FAILED LEG, CODEX ROLE LIMIT, and VERIFIER DIVERSITY stay here and bind
-every tier; so do the 2 tier rules kept here, which the "Working method" section names: in cycle
+section above). The GEMINI ROLE LIMIT, FAILED LEG, CODEX ROLE LIMIT, and
+VERIFIER DIVERSITY stay here and bind every tier; so do the 2 tier rules
+kept here, which the "Working method" section names: in cycle
 step 4 (GRADE), escalation is immediate and de-escalation needs a maintainer decision and a
 recorded basis; and the AIQT HOLD above. The CODEX ROLE LIMIT and that section both state the
 floor that a critical change is never graded light.

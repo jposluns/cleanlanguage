@@ -124,7 +124,7 @@ the tier floor replaced and in other words; the header naming 3 tier rules; the 
 tier rules kept here cut; the header and the tiers paragraph saying that only the CODEX ROLE
 LIMIT states the floor; the floor reversed in cycle step 4; and every statement of the floor
 removed from the header, from cycle step 4 and from the tiers paragraph, which states it twice.
-The fleet family rule text in the pinned paragraphs has no rule-change rows of its own: its guard
+The fleet family ruling text in the pinned paragraphs has no rule-change rows of its own: its guard
 is the sha256 of each pinned paragraph, and test_each_word_of_each_pinned_paragraph_changed_fails
 below shows, for each word of each pinned paragraph of flow.md and of verifier-panel.md, that the
 text with that 1 word changed fails.

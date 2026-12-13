@@ -10,26 +10,40 @@ decisions, his delegation, his preference and his instructions.
 
 This change renames those uses in CLAUDE.md, HANDOFF.md,
 .claude/CLAUDE.md, .claude/commands/flow.md, the question-format
-rule, the adopter-owned external rules, site/README.md,
-.baseline/site-card.toml and the adopter-owned .aiqt files. Sentences
-that state his personal identity, the commit author and the exempt
-email address, use his name, Jeff Posluns. Compounds in which the
-role word names a class or an artefact, such as a maintainer decision
-and the maintainer decision record, stay as written, and so do file
-names, vendored rule files, the committed squash history, workflow
-text, hook code and test fixtures.
+rule, 2 of the 3 adopter-owned external rules
+(aiqt-adopter-supplements.md and no-worker-identifiers.md),
+site/README.md, .baseline/site-card.toml and the adopter-owned
+.aiqt files. Sentences that state his personal identity, the commit
+author and the exempt email address, use his name, Jeff Posluns.
+Compounds in which the role word names a class or an artefact, such
+as a maintainer decision and the maintainer decision record, stay
+as written, and so do file names, vendored trees, append-only
+records, workflow text, hook code, tool code and docstrings, test
+fixtures, the generic Trust bullet of .claude/CLAUDE.md and the
+maintainer contact of NOTICE.md.
 
-Two of the renamed lines sit in paragraphs that
-tools/check-flow-mode.py and tools/test-check-flow-mode.py pin by
-digest, so the changed rows of their digest tables are updated from
-those checks' own reports.
+Small text fixes ride along. The sentence "this file restates no
+other clause" in flow.md and verifier-panel.md now reads "no other
+of those clauses", since only the clauses just listed are meant.
+The lines left short by earlier rejoins in flow.md are rewrapped to
+the file measure, with no word changed. The flow.md sentence that
+names "model=" and "google/" now writes them in backticks, as the
+file does elsewhere. The docstring of tools/test-check-flow-mode.py
+now says fleet family ruling text, the files' own words, where it
+said rule text. Two cosmetic fixes complete the set: the docstring
+of tools/test-release-dry-run-refs.py rewraps two lines that were
+left short, with no word changed, and the squash message of pull
+request 348 now writes its mention of a gitdir: line in quotation
+marks, as that message quotes other literal git text.
 
-Three small text fixes ride along. The sentence "this file restates
-no other clause" in flow.md and verifier-panel.md now reads "no other
-of those clauses", since only the clauses just listed are meant, and
-the lines left short by an earlier rejoin in flow.md are rewrapped,
-which changes no digest beyond those above. The docstring of
-tools/test-release-dry-run-refs.py rewraps two lines that were left
-short, with no word changed. The squash message of pull request 348
-now writes its mention of a gitdir: line in quotation marks, as that
-message quotes other literal git text.
+These fixes and renames move digest pins as follows. One renamed
+line sits in a pinned paragraph, the FAILED LEG paragraph of
+flow.md, so its row in tools/check-flow-mode.py moves. The clause
+rewording sits in the pinned VERIFIER DIVERSITY paragraph of
+flow.md and in verifier-panel.md, so it moves that paragraph's row
+in tools/check-flow-mode.py and the panel-rules row and
+PANEL_FILE_SHA256 in tools/test-check-flow-mode.py. The backtick
+fix moves the CODEX ROLE LIMIT row in tools/check-flow-mode.py.
+Each moved row is updated from those checks' own reports. The
+rewraps change white space only, which the digests collapse, so no
+rewrap moves any digest.
