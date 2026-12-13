@@ -1,0 +1,11 @@
+Restore the invented-citation check to checklist item 1.5 (#352)
+
+Item 1.5 of the QA checklist asked only whether citations were
+preserved. The 29k download cuts in #266 removed its check that no
+citation was invented and no claim reattached to a different source;
+the skill still carries the rule as hard constraint 4.
+
+Restore the check as a question, and regenerate the checklist page,
+the full and 29k downloads, the instructions page, the sitemap and
+the recorded skill-source hash. The full download is 28986
+characters, within its 29000 cap.
