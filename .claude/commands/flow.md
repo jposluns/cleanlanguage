@@ -270,8 +270,8 @@ for the retry, the listed backup, the secondary pair and the second-family hold.
 cannot read it, so a brief that depends on it EMBEDS the parts a leg needs (see the pipeline
 section above). The GEMINI ROLE LIMIT, FAILED LEG, CODEX ROLE LIMIT, and
 VERIFIER DIVERSITY stay here and bind every tier; so do the 2 tier rules
-kept here, which the "Working method" section names: in cycle
-step 4 (GRADE), escalation is immediate and de-escalation needs a maintainer decision and a
+kept here, which the "Working method" section names: in cycle step 4 (GRADE),
+escalation is immediate and de-escalation needs a maintainer decision and a
 recorded basis; and the AIQT HOLD above. The CODEX ROLE LIMIT and that section both state the
 floor that a critical change is never graded light.
 That section also sets when a light item is regraded and how a regraded item
