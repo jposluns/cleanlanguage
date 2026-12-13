@@ -1,12 +1,17 @@
 # /flow (cleanlanguage, interim local command)
 
-INTERIM. This command's own inlined text below is authoritative for cleanlanguage (except for the
+INTERIM. This command's own inlined text below is authoritative for cleanlanguage, under the fleet
+standards as this paragraph sets out below (except for the
 tiers and the QA cycle, which the machine-local "Working method" section governs, apart from the 2
 tier rules that it names as kept here, the escalation rule of cycle step 4 (GRADE) and the AIQT
 HOLD; that section and the CODEX ROLE LIMIT below both state the floor that a critical change is
-never graded light; and except for the unattended vote rule, which the machine-local "Put
-decisions to the maintainer in the four-role shape" section governs) and is reviewed
-through this repository's PR gate. It adapts the fleet /flow standard. The reference copy of that
+never graded light, and the CODEX ROLE LIMIT grades it sensitive) and is reviewed
+through this repository's PR gate. It adapts the fleet /flow standard. The fleet standards
+govern this project by default: a departure from one stands only while the fleet register
+records it (the local merge battery under Gates and merge below is one), and a later fleet
+ruling governs over the installed standard text until that text carries it. Beside the 2 tier
+rules, the GEMINI ROLE LIMIT, FAILED LEG, the CODEX ROLE LIMIT and VERIFIER DIVERSITY below
+also stay local and bind every tier. The reference copy of the fleet /flow
 standard is the host's deployed `/usr/local/share/orch/operating-model.md`, a render of lab_infra's
 `docs/operating-model.md`; that source is NORMATIVE and governs wherever the deployed copy differs
 from it. The deployed copy replaces the former reference, `/opt/inbox/FLOW.md`, which no longer
@@ -19,10 +24,13 @@ always on.
 
 ## The loop (invariant)
 
-2 interlocking loops. The APPLY loop is strictly SERIAL: 1 backlog item at a time, implement -> QA ->
-merge, or park. The PLAN-PRODUCTION pipeline runs ALONGSIDE, in parallel, raising upcoming items to
-execution-ready. CARDINAL RULE: parallelism lives ONLY in research (seeds, plan-combines, QA reads);
-APPLIES ARE NEVER PARALLEL (1 branch, 1 plan, 1 writer at a time).
+2 interlocking loops. Work runs in parallel by default, and small, related changes are batched
+into one pull request (fleet standard 2). The APPLY loop runs in series, 1 backlog item, or
+1 batch of small related items, at a time, implement -> QA -> merge, or park, for this
+stated reason, as standard 2 asks: 1 branch, 1 plan and 1 writer at a time keep merges and
+records conflict-free in a one-maintainer repository. The PLAN-PRODUCTION pipeline runs
+ALONGSIDE, in parallel, raising upcoming items to execution-ready; research (seeds,
+plan-combines, QA reads) also runs in parallel.
 
 Keep-ahead buffer: at every invocation, merge, and resume, keep at least 3 upcoming items pre-worked to
 execution-ready; where possible pick one that can be worked CONCURRENTLY while another item's QA is
@@ -41,10 +49,9 @@ All backlog and session state lives in the machine-local durable store at `/opt/
 - `session-handoff.md`: the resume handoff. `session-state.md`: the concurrency LEASE
   (Active-session / Status / Last-heartbeat-UTC), acquired at entry, refreshed at merges and on cadence,
   released by /handoff.
-Records-first: a decision not written here did not happen. Store git-commits may be externally blocked;
-when so, records land on disk and the blocker is tracked, never skipped. Existing-file store
-writes go through an in-session subagent, so the writes stay off the console, and are verified against
-only the affected file(s).
+Records-first: records are kept current as fleet standard 7 sets; a decision or state change
+not written here did not happen. Store git-commits may be externally blocked; when so, records land
+on disk and the blocker is tracked, never skipped.
 
 ## Each cycle
 
@@ -55,7 +62,8 @@ only the affected file(s).
 3. SELECT the top actionable item.
 4. GRADE the tier (light | substantive | sensitive), per the machine-local
    `/opt/cleanlanguage/.claude/CLAUDE.md` "Working method" section, which never grades a critical
-   change light, the same floor as the CODEX ROLE LIMIT below. Record the grade.
+   change light; the CODEX ROLE LIMIT below further grades a critical change sensitive, and
+   the heavier rule governs. Record the grade.
    Escalation is immediate; de-escalation needs a maintainer decision + a recorded basis.
 5. AUTHORIZE within the standing grant. Not covered: attended-autonomous -> surface a work-naming go
    and hold only this item's AUTHORIZE STEP until the go is given, while research and preparation
@@ -70,7 +78,8 @@ only the affected file(s).
 8. PAUSE (after a merge, after a plan is verified pre-implementation, or when the queue composition
    changed): refresh; if the mode is attended-autonomous or an operator boundary (an inbound operator
    message) is open, surface accumulated decisions, up to 4 per round (per
-   .claude/rules/maintainer-questions.md); list the next items; continue on already-authorized safe
+   .claude/rules/maintainer-questions.md and the DECISIONS bullet below, the fleet standard 16
+   quorum rule for a code-related question included); list the next items; continue on already-authorized safe
    actions. When an AskUserQuestion guard denies a question, the MODE bullet below sets what the
    session does.
 9. NOTHING ACTIONABLE: seeds/combines/QA in flight -> keep the pipeline topped up + read-only prep on
@@ -90,8 +99,9 @@ Per item (the machine-local "Working method" section sets which of these steps a
 (b) SEEDS: `orch-verify claude <brief> /opt/cleanlanguage/cleanlanguage --expensive` and
     `orch-verify codex <brief> /opt/cleanlanguage/cleanlanguage --model <google-model>
     --openrouter-seats-only`, the same brief to both in parallel; gemini, run only as codex
-    --model on OpenRouter, is the second seed family; fleet standard 18 (the fleet family rule)
-    sets which Google model it runs as `<google-model>` and how the default is chosen; and no
+    --model on OpenRouter, is the second seed family; fleet standard 18,
+    as amended by the Google-model ruling of 2026-12-12 that the project verifier-panel rule
+    states, sets which Google model it runs as `<google-model>`; and no
     seed or re-issue for it uses the `orch-verify gemini` route. A family genuinely
     unreachable OR at its cost cap is skip-and-note, never a block to seeding: the family that can
     run seeds, the skipped family's seed is OWED, and no second seed from the family that ran takes
@@ -110,11 +120,11 @@ Per item (the machine-local "Working method" section sets which of these steps a
     is never replaced by a second seed from the other seed family.
     A seed owed for a cost cap follows the OP-6 reading under FAILED
     LEG, as a cost-cap stop does, and never goes to the retry or the listed backup that fleet
-    standard 18 sets for a failed leg: for a
-    spend-window cap, it waits and is re-sent on the same model; for the per-request cap, its
-    brief is trimmed or split and re-sent on the same model; if the brief cannot be cut under the
-    per-request cap without dropping required content, that step is held and surfaced, with no
-    vendor substitution. The COMBINE step stays HELD until the owed seed arrives. When neither combiner in (c) can
+    standard 18 sets for a failed leg: for a spend-window cap, it waits and is re-sent on the
+    same model; for the per-request cap, its brief is trimmed or split and re-sent on the
+    same model; if the brief cannot be cut under the per-request cap without dropping
+    required content, that step is held and surfaced, with no vendor substitution. The
+    COMBINE step stays HELD until the owed seed arrives. When neither combiner in (c) can
     combine, the COMBINE step is still HELD, as (c) states. If no seed
     family can run (each is unreachable or at its cost cap), the SEED step is HELD in the same way that
     (c) holds the COMBINE step: the item is not execution-ready, the hold is recorded as a ?HOLD on
@@ -137,10 +147,10 @@ Per item (the machine-local "Working method" section sets which of these steps a
 (d) PLAN: land it with a numbered step list, a file manifest, an acceptance/verification section, a
     QA-tier declaration, and a rollback note. Execution-ready only when it passes that shape.
 (e) IMPLEMENT (serial): the orchestrator VERIFIES the plan, where the tier has one, against the
-    seeds + live tree, may dispatch an implementation DRAFT to a claude worker, then FINALIZES it
-    serially, re-verifying every line at
-    source, as the SOLE writer/merger. Commit BEFORE dispatching QA (QA pins a revision); then run the
-    tier's QA and merge only as the machine-local "Working method" section allows.
+    seeds + live tree, dispatches the implementation DRAFT to a claude worker (fleet standard
+    1), then FINALIZES it serially, re-verifying every line at source, as the SOLE
+    writer/merger. Commit BEFORE dispatching QA (QA pins a revision); then run the tier's QA
+    and merge only as the machine-local "Working method" section allows.
 
 GEMINI ROLE LIMIT: gemini may SEED and QA but NEVER plan-combines or drafts the implementation.
 
@@ -148,22 +158,19 @@ FAILED LEG (every family, every tier): this is the 1 definition of a failed leg,
 place in this file that names a failed leg, except the failed seed leg of step (b), refers to it.
 A review leg of any family, whatever its vendor, is a failed leg, NOT an unreachable family, whatever `orch-verify` advises about the
 family, when it ends in any of these 3 ways (a maintainer decision):
-(1) it delivers no verdict, which the fleet family rule (rule 18) sets in these words: "A leg
-counts only when it delivers the agreed verdict line and completion marker, its header shows
-the observed model, and it passes the project's delivery checks (control block, claims check).
-These count as no verdict: empty, truncated, errored, NONZERO or systemic-empty deliveries;
-timed-out legs; capacity-busy legs; degenerate legs; legs whose content refuses or limits the
-review; and legs graded DEGRADED." Project readings of dispatch results, which the fleet rule
-does not state: a leg that ends `FAILOVER_LIMIT` (exit 4) at the failover bound of its own
-dispatch, ends `EXHAUSTED` (exit 5, rate-limited or out of quota) or fails on dispatch auth
-delivers no verdict line and completion marker, so it delivers no verdict; an UNVERIFIABLE
-result is a delivered verdict, not a failed leg. As that rule sets,
-"`evidence=UNATTESTED` and `advisory=true` do not stop a leg counting. A `refusal_scan=FAIL`
-flag alone does not stop a leg counting unless the delivered content actually refuses." Beside
-these project readings and the project reading of `orch-verify --pick` below, the 1 addition
-to that rule here, marked interim and pending the owner under OP-6 below: a stop at a cost cap
-is none of these ways, whatever its exit status or its delivery, and the OP-6 reading below
-governs it;
+(1) it delivers no verdict: fleet standard 18 sets which deliveries count and which count as
+no verdict, its completion-marker, observed-model, delivery-check, DEGRADED, UNATTESTED,
+advisory and refusal-scan clauses included, as amended by the fleet ruling of 2026-12-12 on a
+DEGRADED re-grade; the project verifier-panel rule states that ruling, and this file restates
+neither the counting list nor it. Project
+readings of dispatch results, which the fleet standard does not state: a leg that ends
+`FAILOVER_LIMIT` (exit 4) at the failover bound of its own dispatch, ends `EXHAUSTED` (exit
+5, rate-limited or out of quota) or fails on dispatch auth delivers no verdict line and
+completion marker, so it delivers no verdict; an UNVERIFIABLE result is a delivered verdict,
+not a failed leg. Beside these project readings and the project reading of `orch-verify
+--pick` below, the 1 addition to fleet standard 18 here, marked interim and pending
+Maintainer Prime under OP-6 below: a stop at a cost cap is none of these ways, whatever its
+exit status or its delivery, and the OP-6 reading below governs it;
 (2) a quote in it is absent from its source;
 (3) a quote in it breaches the whole-line rule that the same maintainer decision states, the rule
 of 4 earlier maintainer decisions (a coordinator's correction gives the rule's decisions as
@@ -180,16 +187,20 @@ These quote and leg-failure conditions bind review legs only, not seed or drafte
 cited evidence is checked at source (coordinator ruling under the maintainer's delegation,
 2026-11-15).
 Every QA brief states this rule in the same words for every family and asks for the same claims
-block, and 1 checker applies it to the legs of every family. While a QA STEP is a ?HOLD until a
-second family delivers (VERIFIER DIVERSITY below), a failed leg does not end the hold, whatever
-the family. Fleet standard 18 is the governing text for what follows every failed review
-leg, whatever its vendor, a required third-family leg included: the retry, the listed backup,
-the secondary pair and the second-family hold; this file does not restate them. As a project
-reading, not fleet rule text, a failed `orch-verify --pick` for the leg's route is 1 way that
-the leg's model is unreachable, unless the family is at its cost cap, which the OP-6 reading
-below governs. This project also records each failed leg and waits between attempts.
-Unavailable means unreachable, not unbudgeted. Interim fleet reading under open point OP-6,
-pending the owner, not settled rule text: a cost-cap stop is not a failed leg and never moves
+block, and 1 checker applies it to the legs of every family. While a QA STEP waits for a second
+family (VERIFIER DIVERSITY below), a failed leg does not end that wait, whatever the family.
+Fleet standard 18, as amended by the fleet family ruling of 2026-12-11, its hold
+when no claude login seat is available included, and by the fleet ruling of 2026-12-12 on a
+refused codex-route leg, each of which the project verifier-panel rule states, is the
+governing text for what follows every failed review leg, whatever its vendor, a required
+third-family leg included: the retry, the listed backup, the secondary pair and the
+second-family hold; this file does not restate them, and this project additionally records
+each failed leg and waits between the attempts that fleet standard 18 sets. As a project
+reading, not fleet standard text, a failed `orch-verify
+--pick` for the leg's route is 1 way that the leg's model is unreachable, unless the family
+is at its cost cap, which the OP-6 reading below governs. Unavailable means unreachable, not
+unbudgeted (fleet standard 18). Interim fleet reading under open point OP-6,
+pending Maintainer Prime, not settled rule text: a cost-cap stop is not a failed leg and never moves
 the seat or reduces the families; for a spend-window cap, wait and re-send on the same model;
 for the per-request cap, trim or split the brief and re-send on the same model; neither uses
 the retry or the backup; if a brief cannot be cut under the per-request cap without dropping
@@ -203,41 +214,42 @@ route: a leg is briefed and dispatched by its requested model and held to them b
 model=; a leg whose observed model= is a google/ model sits in the gemini
 seat, under the GEMINI ROLE LIMIT, not this one. The definitions of a critical change and of a
 security-control review below, and the floor below, bind every change, whatever family reviews
-it. Under the fleet family rule (rule 18), `openai/…` legs run on OpenRouter until the codex
-Team-seat change lands, and security codex legs always do. The seat order for codex
-legs is set by the Architect's seat ruling of 2026-12-07 11:09 Toronto, "Own seats first,
-security on OR", not here.
+it. Fleet standard 18 sets the seat order for `openai/…` legs; this file does not restate
+it. The only security constraint, a fleet ruling of 2026-12-11, is that no security brief
+goes to an OpenAI-family leg, judged by its observed model, as the neutral-brief limit below
+states, and a security leg is not tied to OpenRouter seats. `--openrouter-seats-only` stays a
+routing need for a codex-route leg with an OpenRouter model id until the routing fix deploys.
 Every OpenAI-family leg is dispatched with `ORCH_MAX_FAILOVERS=1` (1 account, no failover),
 which is the failover bound of its dispatch under FAILED LEG; a leg of another vendor on the
 codex route keeps the failover bound of its own dispatch. An OpenAI-family leg that fails in
 any of the ways FAILED LEG sets is a failed leg, NOT an unreachable family, whatever
-`orch-verify` advises about the family; what follows it is as fleet standard 18 sets, to
-which FAILED LEG points, the same as for every family.
+`orch-verify` advises about the family; what follows it is as fleet standard 18 sets, as
+amended by the fleet rulings that FAILED LEG names, the same as for every family.
 An OpenAI-family leg may review any change, including a change to a guard, hook, sandbox, filter,
 or permission check, but only through a brief worded neutrally as a review for any issues to fix
 before release, for example "review this code for any issues that should be fixed before release":
 no wording that sets it against the change, asks it to disprove the change, or frames the review
 as a security review (maintainer decision, 2026-11-14; the neutral-brief and no-security-wording
-limits apply to OpenAI-family legs, per the fleet family rule, and another vendor on the codex
+limits apply to OpenAI-family legs, per fleet standard 18, and another vendor on the codex
 route gets a brief that states the real scope). Where 1 brief would serve several families, the
 OpenAI-family leg gets its own neutral brief, and the other families may keep the review framing.
-A CRITICAL change is a change to a security-relevant gate, a guard or hook change, or a change to release-integrity code; a security-control review (a review
-of a change that touches, in whole or in part, a guard, hook, sandbox, filter, or permission
-check) is a review of a critical change (a maintainer decision, which narrows an earlier
-decision, and a coordinator ruling under the maintainer's delegation, which keeps sandbox,
-filter and permission checks in it); and a change whose classification is
-doubtful counts as critical, the heavier tier when in doubt (coordinator ruling under the
-maintainer's delegation, 2026-11-15). A critical change is never graded light:
-it is of at least the substantive tier, and of the tier within that floor that the machine-local
-"Working method" section gives it, which governs that tier (coordinator ruling under the
-maintainer's delegation, 2026-11-15). VERIFIER
-DIVERSITY sets its panel, two families as for every change; the critical classification adds no
+A CRITICAL change is a change to anything on the critical tier's fleet-wide list, which fleet
+standard 18 sets; this project keeps no critical scope of its own (a decision of Maintainer
+Prime, 2026-12-12). A security-control review (a review of a change on that list that
+touches, in whole or in part, a guard, hook, sandbox, filter, or permission check) is a
+review of a critical change, and a change whose classification is doubtful counts as critical, the heavier tier
+when in doubt. A critical change is never graded light:
+it is of the sensitive tier, the one tier that fleet standard 18 names critical (sensitive),
+and it runs on the terms that the machine-local "Working method" section gives the
+sensitive tier, whatever that section's own entry conditions for that tier say. VERIFIER
+DIVERSITY sets its panel, two families as for every change, in the rounds that the project
+verifier-panel rule sets; the critical classification adds no
 family. The orchestrator classifies each item as
 critical or not by reading its diff, and counts a doubtful classification as critical, with its
-reason recorded; it
-classifies each review at brief time, checks each OpenAI-family brief's wording against this limit, and
-records the classifications and the check in the item QA record (the QA notes on the item's
-entry in the backlog file, carried into the ledger file at CLOSE).
+reason recorded; it classifies each review at brief time, checks each OpenAI-family brief's
+wording against this limit, and records the classifications and the check in the item QA
+record (the QA notes on the item's entry in the backlog file, carried into the ledger file
+at CLOSE).
 
 PROHIBITED: dispatch seeds in the background then END THE TURN before collecting them. STATE, DO NOT
 PROMISE: collect through the tracked background mechanism that survives to completion.
@@ -246,17 +258,17 @@ AIQT HOLD: plan-production throughput NEVER shortens a change's per-tier QA.
 
 ## Tiers and the QA cycle (per the machine-local /opt/cleanlanguage/.claude/CLAUDE.md)
 
-The tiers (light, substantive, and sensitive) and the per-change QA cycle (DISCOVERY and VERIFY
-rounds, the round budget, the premise review, failed rounds, convergence, and parking) are defined
-ONLY in that file's "Working method" section; do not restate them here, except that FAILED LEG
+The tiers (light, substantive, and sensitive) and the per-change QA cycle (the round budget,
+failed rounds, convergence, and parking) are defined in that file's "Working method" section,
+under fleet standards 13 and 18 and the project verifier-panel rule; do not restate them
+here, except that FAILED LEG
 above defines a failed leg of every family, the CODEX ROLE LIMIT above
 defines a critical change, bars a light grade for it
-(the same floor as that section's), and binds OpenAI-family legs, and VERIFIER DIVERSITY below
-sets the two-family panel, the recorded-need third family,
-what the run does while a QA STEP waits for a second family, and convergence; FAILED LEG
-and VERIFIER DIVERSITY both point to fleet standard 18 for the retry, the listed backup, the
-secondary pair and the
-second-family hold. Pool workers
+(and further grades it sensitive), and binds OpenAI-family legs, and VERIFIER DIVERSITY below
+sets the two-family panel, the recorded-need third family, the round scheme by pointer to
+the project verifier-panel rule, what the run does while a QA STEP waits for a second
+family, and convergence; FAILED LEG and VERIFIER DIVERSITY both point to fleet standard 18
+for the retry, the listed backup, the secondary pair and the second-family hold. Pool workers
 cannot read it, so a brief that depends on it EMBEDS the parts a leg needs (see the pipeline
 section above).
 The GEMINI ROLE LIMIT, FAILED LEG, CODEX ROLE LIMIT, and VERIFIER DIVERSITY stay here and bind
@@ -267,45 +279,55 @@ floor that a critical change is never graded light.
 That section also sets when a light item is regraded and how a regraded item
 enters the QA cycle.
 
-VERIFIER DIVERSITY (QA, every tier): every QA panel has two model families (fleet family rule,
-rule 18, accepted 2026-12-07; project rule `.claude/rules/external/verifier-panel.md`). A family
-is the model's vendor: take the vendor from the observed `model=` in the leg's status header; the
-requested model, the route, the seat and the header's `family=` field do not decide it. A
-`google/…` model run through `codex --model` is the Google family, and an `anthropic/…` model on
-an OpenRouter seat is the same family as native Claude. The panel is claude (Anthropic) and
-gemini (Google, run only as `codex --model` on OpenRouter), an accepted model-list exception,
-in every tier and every round, a critical change and a security-control review included,
-unless a seat is replaced as fleet standard 18 sets; the
-critical classification sets the tier and adds no family. Fleet standard 18, the fleet family
-rule named above, sets which Google model a Google leg runs and how the default is chosen, and
-it is the governing text for the retry, the listed backup, the secondary pair and the
-second-family hold. A switch to the secondary pair is recorded with its reason and the reviewed
-SHA (the fleet coordinator's reading of fleet standard 18, 2026-12-11). A third family is
-added only for a
-named change whose need is recorded in the item QA record before its leg is sent, as a separate
-leg from a vendor not already seated, on the fleet model list's third-family picks
-(a Google model, which fleet standard 18 sets, or `x-ai/grok-4.7`, or Sol where that list
-says so); no standing class or rule adds one. A second
-leg from a family that already holds a seat never counts as another family, however it is
-primed, and a same-vendor backup, such as Fable for Opus or Astra for Sol,
-never fills a missing family's slot. A drafting session is not a review leg; a separate review
-leg from the drafter's family counts. Both legs must come back properly on the same pinned
-revision. A static-only (UNEXECUTED) leg counts as a family only beside a counted leg from
-another family that executed. Its PASS never outweighs another counted leg's FAIL.
-A required family is never dropped, for cost or for any other reason; what follows a failed
-leg or an unreachable model is as fleet standard 18 sets, and its text governs. No single-family
-pass accepts or converges a change: acceptance holds until a second family delivers, and a
-family outage holds acceptance, not an authorized build. Until a second family delivers, that QA
-STEP is a ?HOLD (a proposal, per Blocked-verification), the run limits work on other items to
-pipeline top-up and read-only prep on upcoming verified-DISJOINT items, as cycle step 9 allows,
-and starts no other apply while this branch is open (this project's single-writer discipline,
-which the fleet family rule does not amend). A round converges only when every counted family,
-any recorded third family included, reports no MEDIUM or higher finding on the same pinned
-revision; a partial review never converges; and a fix-diff round, a LOW-only fix round after
-convergence included, runs two families scoped to the fix diff.
-QA is dispatched read-only via `orch-verify`, except a claude seat that the maintainer directs to run
-in-session, on the terms the machine-local "Working method" section sets; judge by the result signal, not
-by grepping worker output.
+VERIFIER DIVERSITY (QA, every tier): every change's QA has two model families, in the rounds
+that the project verifier-panel rule sets (fleet standard 18; project rule
+`.claude/rules/external/verifier-panel.md`). A family is the model's
+vendor: take the vendor from the observed `model=` in the leg's status header; the requested
+model, the route, the seat and the header's `family=` field do not decide it. A `google/…`
+model run through `codex --model` is the Google family, and an `anthropic/…` model on an
+OpenRouter seat is the same family as native Claude. The panel is claude (Anthropic) and
+gemini (Google, run only as `codex --model` on OpenRouter), an accepted model-list
+exception, in every tier, a critical change and a security-control review included, unless a
+seat is replaced as fleet standard 18 sets; the critical classification sets the tier and
+adds no family. The rounds run as the fleet family ruling of 2026-12-11 and its gap rulings
+of 2026-12-12 set, which the project verifier-panel rule states (round 1 with both families
+and any recorded third family, claude-only fix rounds on login seats, the gate on the
+cumulative diff with those same families, the exceptions, the HOLD when no claude login
+seat is available, and the merge record); this file does not restate them. Fleet standard
+18, as amended by the Google-model ruling of 2026-12-12 that the project verifier-panel
+rule states, sets which Google model a Google leg runs; fleet standard 18, as amended by
+the fleet family ruling of 2026-12-11, its hold when no claude login seat is available
+included, and by the refused-codex-route ruling of 2026-12-12, each of which the same rule
+states, is the governing text for the retry, the listed backup, the secondary pair and the
+second-family hold; a switch to the secondary pair is recorded with its reason and the
+reviewed SHA (the fleet coordinator's reading of fleet standard 18, 2026-12-11). A third
+family is added only for a named change whose need is recorded in the item QA record
+before its leg is sent, as a separate leg from a vendor not already seated, on the fleet
+model list's third-family picks (a Google model, which fleet standard 18 as amended sets, or
+`x-ai/grok-4.7`, or Sol where that list says so); no standing
+class or rule adds one. A second leg from a family that already holds a seat never counts as
+another family, however it is primed; a backup fills a seat only when its vendor differs
+from the vendors of the other required legs, as fleet standard 18 sets, so Astra may replace
+Sol beside Anthropic. A drafting session is not a review leg; a separate review leg from the
+drafter's family counts. Both legs must come back properly on the same pinned revision,
+except where the patch-id exception of fleet standard 18 applies at landing. A static-only
+(UNEXECUTED) leg counts as fleet standard 18 sets, its executable-change, wording-only,
+cheap render or link check and counting clauses included, and a static PASS never outweighs
+another counted leg's FAIL; this file restates no other clause. A required family
+is never dropped, for cost or for any other reason; what follows a failed leg or an
+unreachable model, the second-family hold included, is as fleet standard 18 sets, as amended
+by the fleet family ruling of 2026-12-11, its hold when no claude login seat is available
+included, and by the refused-codex-route ruling of 2026-12-12, and its text governs. The
+single-family fallback of fleet standard 18 may keep work moving in an outage and is
+recorded, and it never accepts or converges a change; an already authorized
+build may proceed during a family outage. While a QA STEP waits for a second family it is a
+?HOLD (a proposal, per Blocked-verification) on that STEP, and the run continues other
+authorized work as cycle step 9 and the serial-apply rule of the loop section allow. A round
+converges only when every required family, any recorded third family included, reports no
+MEDIUM or higher finding on the same pinned revision; a partial review never converges; fix
+rounds, the gate and a post-convergence LOW-only fix run as the fleet family ruling of
+2026-12-11 and its gap rulings of 2026-12-12 set, which the project verifier-panel rule states. QA is
+dispatched read-only via `orch-verify`; judge by the result signal, not by grepping worker output.
 
 ## Gates and merge (cleanlanguage)
 
@@ -325,13 +347,13 @@ check-runs API; never rely on the `actions/runs` or
 success, neutral or skipped turns the reading red, an unfinished one keeps it from green, and a missing one
 blocks nothing), AND only when the local battery `bash tools/run_all_checks.sh`
 (which runs the 6 site gates through `bash tools/pages-build.sh`) has passed on the head to be merged,
-AND only when no unresolved review thread requests changes. The battery is a procedural step: the
+AND only when every review thread is resolved (fleet standard 15). The battery is a procedural step: the
 orchestrator runs it and records its result before the merge, and no check in this tree enforces it, so
 neither GitHub nor `tools/ci-status.sh` can tell whether it ran or on which revision. That is a named
-residual, kept by the maintainer's decision of 2026-12-07 that the merge condition for the gates is a
+residual, kept by Maintainer Prime's decision of 2026-12-07 that the merge condition for the gates is a
 local run of them, not their GitHub run
 (CLAUDE.md); add no GitHub check for it. Never a bypass flag. Generated artefacts (sitemap, portable
-text) are regenerated, never hand-edited. Commit identity is the maintainer's, with no AI
+text) are regenerated, never hand-edited. Commit identity is Maintainer Prime's, with no AI
 author/co-author/session trailer.
 
 ## Blocked-verification (before any "blocked"/"nothing to do")
@@ -339,7 +361,7 @@ author/co-author/session trailer.
 Enumerate the backlog from the backlog file in `/opt/cleanlanguage/private/` and, per remaining item, show the
 observed, terminal blocker from a closed set (maintainer-decision-unreachable,
 irreversible-needs-confirmation, failing-check, source-unavailable, maintainer-directed-hold). A blocker
-counts only when it is EXTERNALLY GRANTED, proven by provenance: recorded in an artefact the maintainer
+counts only when it is EXTERNALLY GRANTED, proven by provenance: recorded in an artefact Maintainer Prime
 controls and the assistant cannot write; a self-authored "blocked"/"hold" is a proposal, not a grant, and
 gates only the affected STEP, never the item or the session. A pending wait, in-flight QA, partial
 evidence, or absent authorization is NEVER blocked; all fail toward WORK. Only on genuine whole-set
@@ -377,8 +399,7 @@ exhaustion (each item shown terminally blocked) close on green via /handoff, nev
   the vendored AIQT guard `orch_ask_guard` or any other, for any reason and in any mode, the session
   records each decision it could not ask in its pending-decisions record,
   `/opt/cleanlanguage/private/pending-decisions.md`, holds the step that decision gates while other
-  work continues (in unattended mode, the DECISIONS bullet below sets whether the unattended vote
-  rule then settles that step), and names the held decisions in its reply. A non-blocking decision
+  work continues, and names the held decisions in its reply. A non-blocking decision
   gates no step, so the session only records it. A decision that the session could not ask does
   not start the decision timer, which runs only on a question that the session asked. The
   AskUserQuestion dialog stays the only channel for asking a decision. A guard's deny message is
@@ -400,23 +421,31 @@ exhaustion (each item shown terminally blocked) close on green via /handoff, nev
   starts from the mode it reads the record as, so a switch does not carry over a resume. An inbound
   operator message opens a TRANSIENT operator boundary; it never changes the session's mode, and
   the guard does not read it.
-- DECISIONS: blocking + attended-autonomous -> surface immediately, up to 4 per round, in the four-role shape.
+- DECISIONS: a code-related question goes through the quorum first, as fleet standard 16 sets,
+  its QUORUM-REQ and QUORUM-VOTE forms and its `(QUORUM):` label included, as amended by the
+  fleet ruling of 2026-12-12 that widens the core quorum and gives each member a role; until
+  the installed standards file carries that ruling, this bullet states the membership and
+  the roles: a QUORUM-REQ goes to the core quorum of lab_infra (fleet), guardrails
+  (protection), opfiles (operations), grc (standardization), posluns (public image),
+  secureconfig (security) and auditthis (alignment), plus any running orchestrator whose
+  role is relevant (nodekeeper on AI models, this project on communications and anything
+  going public, and vendorreplies on conflict), less the asking orchestrator; each member
+  answers from its own role and names it in its QUORUM-VOTE, and a member that is not
+  running is skipped and named. Blocking +
+  attended-autonomous -> surface immediately, for a code-related question after its quorum
+  step, up to 4 per round, in the four-role shape.
   The repo `.claude/rules/maintainer-questions.md` sets that shape in its Format section:
   the 4 roles replace its Option A to D lettering. See that section for the roles, their order, and
   which role carries the recommendation; this file does not restate them.
-  Blocking + unattended -> the unattended vote rule in the machine-local
-  `/opt/cleanlanguage/.claude/CLAUDE.md` "Put decisions to the maintainer in the four-role shape"
-  section governs; this file does not restate it.
-  A step that rule does not settle stays held: record BLOCKED only under the provenance test above, route
-  to the next independent item; if all items genuinely depend on it, run Blocked-verification above,
-  which closes via /handoff only on genuine whole-set exhaustion. Non-blocking ->
+  Blocking + unattended -> the step that decision gates stays held: record BLOCKED only under
+  the provenance test above, route to the next independent item; if all items genuinely
+  depend on it, run Blocked-verification above, which closes via /handoff only on genuine
+  whole-set exhaustion. Non-blocking ->
   append to `/opt/cleanlanguage/private/pending-decisions.md` with a pre-drafted four-role block.
 - REVERSIBILITY GATE (every mode): only a closed allowlist auto-continues unattended/at timeout (observe;
   verify-ephemeral; authorial-local on the authorized branch; read-only worker dispatch; gate/QA runs;
-  open a PR; merge a green routine PR under the standing grant; carry out an option that the unattended
-  vote rule settles, within the limits that rule sets). Everything irreversible or outward, and every
-  authorial CHOICE that the unattended vote rule does not settle, DEFERS; a choice it settles continues
-  only through that allowlist entry. A timeout is NEVER an authorization source.
+  open a PR; merge a green routine PR under the standing grant). Everything irreversible or outward, and
+  every authorial CHOICE, DEFERS. A timeout is NEVER an authorization source.
 
 ## Standing disciplines (every mode)
 
@@ -424,6 +453,9 @@ AIQT self-check at cycle start, before each commit, and before each completion c
 authorization before a plan-initiating unit of work. Evidence-grounded completion at close. Lease
 acquired at entry, refreshed at merges and on cadence, released by /handoff. Records-first. ALWAYS-ON
 PEER-COMMS: running `inbox-read` and helping other orchestrators is a standing duty in EVERY mode, never
-held or deferred; report worker/pool and shared-infra issues to lab_infra; only genuinely public,
-irreversible, or commitment-creating publishes are ever held. The machine-local `/orch` and `/handoff`
+held or deferred; a read message is answered as fleet standard 5 sets; a relevant QUORUM-REQ
+is answered from this project's quorum role, communications and anything going public, named
+in the QUORUM-VOTE (fleet standard 16, as amended by the fleet ruling of 2026-12-12); report
+worker/pool and shared-infra issues to lab_infra; only genuinely public, irreversible, or
+commitment-creating publishes are ever held. The machine-local `/orch` and `/handoff`
 commands bracket the loop: `/orch` enters `/flow`; `/flow` closes via `/handoff`.

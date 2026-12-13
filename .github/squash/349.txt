@@ -1,0 +1,57 @@
+Adopt the fleet standards in the flow and verifier-panel rules (#349)
+
+The command file .claude/commands/flow.md and the rule file
+.claude/rules/external/verifier-panel.md restated fleet rules in local
+words, and several of those restatements had drifted from the
+installed fleet standards, so a reader could follow a stale local copy
+instead of the governing text. Both files now point to or state
+the fleet standards where the installed text carries the rule,
+state a dated fleet ruling of 2026-12-11 or 2026-12-12 where it
+amends a standard ahead of the installed file, and otherwise keep
+local the project rules on subjects the standards do not cover,
+among them the project readings of dispatch results, the interim
+cost-cap reading of the fleet open point, the whole-line quote
+rule, the role limits and combiner rules, the seeding and store
+rules, the mode, decision and blocker rules, and the local merge
+battery, which stays the recorded exception.
+
+The round scheme of the 2026-12-11 fleet family ruling and its gap
+rulings of 2026-12-12, the split of a change at a second gate MEDIUM
+included, is stated once, as a bullet in the verifier-panel rule, and
+flow.md points to it. The verifier-panel rule also states the
+2026-12-12 rulings on a re-graded DEGRADED leg, on the Google models
+and this project's carbon default, and on a refused codex-route leg,
+the last with example codex-route models and the neutral-brief limit
+named. flow.md and
+.claude/rules/maintainer-questions.md route a code-related question
+through the quorum of fleet standard 16, as widened on 2026-12-12,
+of which flow.md states the widened membership, the member roles and
+this project's quorum role, and both stop routing any step to the
+machine-local unattended vote rule, whose allowlist entry is retired,
+so a blocking unattended decision holds its step. The local
+statements that contradicted the standards, namely the same-vendor
+backup bar, the bar on two static legs for a wording-only review,
+the fallback bar, the interim OpenRouter seat order, the security
+seat tie, and the orchestrator drafting carve-out, are replaced by
+the standard's own rule, stated or pointed to; the acceptance-hold
+restatement, which matched the standard, is removed as redundant;
+the static-leg counting rules become pointers, with the static
+PASS limit the one restated clause; and the mail-reply and records
+sentences gain pointers to their standards. flow.md
+also drops an in-session seat exception and the subagent store-write
+route, and the merge rule in flow.md and CLAUDE.md now requires
+every review thread resolved. The CLAUDE.md
+export paragraph now states the export pull request of fleet
+standards 4 and 14, recording the source commit, never a direct
+push. The critical tier uses the fleet-wide critical list, the
+project keeps no critical scope of its own, and a critical change
+is graded sensitive, stated in verifier-panel.md and in flow.md at
+the header, the grading step, the CODEX ROLE LIMIT and the tiers
+paragraph.
+The rename to Maintainer Prime covers the lines this change rewrites;
+the naming item of 2026-12-12 carries the rest.
+
+The pinned-paragraph digest cells in tools/check-flow-mode.py, the
+panel digest cells and the whole-file digest in
+tools/test-check-flow-mode.py, and the floor-removal fixture rows are
+updated to the edited texts; no check logic changes.
