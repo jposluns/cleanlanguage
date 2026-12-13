@@ -1,0 +1,21 @@
+Install the plugin from the shared jposluns marketplace
+
+INSTALL.md and the install page now tell readers to add the shared
+plugin marketplace jposluns/plugins and to install the plugin with
+/plugin install cleanlanguage@jposluns. Before this change, readers
+added this repository as a plugin marketplace, which served the plugin
+as it stood at the repository head, pinned to no release.
+
+The shared marketplace lists the plugin as the v1.0.18 release zip,
+https://cleanlanguage.ai/downloads/cleanlanguage-plugin-1.0.18.zip,
+pinned by its SHA-256,
+c652be9a37e7632819d231593782d95ad048c0410247f9cfe1e0e62451bf881a,
+which is the line for that zip in the release SHA256SUMS. The sentence
+under the commands now says that the command installs that pinned zip.
+
+- .claude-plugin/marketplace.json is unchanged and keeps the name
+  cleanlanguage, as an unpublished backup. The instructions no longer
+  name it.
+- The modified date of the install page in site-src/site.json is now
+  2026-12-13. tools/build-site.py rewrote site/install/index.html, and
+  tools/generate-sitemap.py --write rewrote site/sitemap.xml.

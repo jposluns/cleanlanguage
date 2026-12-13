@@ -45,14 +45,14 @@ Use the Clean Language instructions in project knowledge for every response unle
 
 ## Install the plugin in your AI development tool
 
-In Claude Code, add the Clean Language repository as a plugin marketplace, then install the plugin from it:
+In Claude Code, add the shared jposluns plugin marketplace, then install the plugin from it:
 
 ```text
-/plugin marketplace add jposluns/cleanlanguage
-/plugin install cleanlanguage@cleanlanguage
+/plugin marketplace add jposluns/plugins
+/plugin install cleanlanguage@jposluns
 ```
 
-The marketplace command installs the plugin as it is currently published in the repository. It is not pinned to a release tag, so it can be newer than the plugin of a given release.
+The marketplace command installs the release zip that the shared marketplace lists for the plugin, pinned by its SHA-256 checksum, so the installed copy matches that release.
 
 Releases from the one that added the plugin zip on also publish it with a checksum list; the releases page shows which releases carry it. The zip is the copy of a release that you can verify:
 
