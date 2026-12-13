@@ -5,7 +5,7 @@ standards as this paragraph sets out below (except for the
 tiers and the QA cycle, which the machine-local "Working method" section governs, apart from the 2
 tier rules that it names as kept here, the escalation rule of cycle step 4 (GRADE) and the AIQT
 HOLD; that section and the CODEX ROLE LIMIT below both state the floor that a critical change is
-never graded light) and is reviewed
+never graded light, and the CODEX ROLE LIMIT grades it sensitive) and is reviewed
 through this repository's PR gate. It adapts the fleet /flow standard. The fleet standards
 govern this project by default: a departure from one stands only while the fleet register
 records it (the local merge battery under Gates and merge below is one), and a later fleet

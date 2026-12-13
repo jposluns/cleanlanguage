@@ -538,7 +538,8 @@ RULE_CHANGES = [
 # applied in turn, that remove every statement of the floor in it.
 FLOOR_REMOVALS = [
     ("the header", [("HOLD; that section and the CODEX ROLE LIMIT below both state the floor that"
-                     " a critical change is\nnever graded light) and is reviewed", "HOLD) and is reviewed")]),
+                     " a critical change is\nnever graded light, and the CODEX ROLE LIMIT grades"
+                     " it sensitive) and is reviewed", "HOLD) and is reviewed")]),
     ("the cycle steps", [("section, which never grades a critical\n   change light; the CODEX ROLE"
                           " LIMIT below further grades a critical change sensitive, and\n   the"
                           " heavier rule governs. Record", "section. Record")]),

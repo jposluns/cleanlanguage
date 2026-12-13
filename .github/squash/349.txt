@@ -25,10 +25,11 @@ the last with the codex-route models of fleet standard 18 and the
 neutral-brief limit named. flow.md and
 .claude/rules/maintainer-questions.md route a code-related question
 through the quorum of fleet standard 16, as widened on 2026-12-12,
-state the widened membership and this project's quorum role, and stop
-routing any step to the machine-local unattended vote rule, whose
-allowlist entry is retired, so a blocking unattended decision holds
-its step. The local statements that contradicted the standards,
+of which flow.md states the widened membership and this project's
+quorum role, and both stop routing any step to the machine-local
+unattended vote rule, whose allowlist entry is retired, so a blocking
+unattended decision holds its step. The local statements that
+contradicted the standards,
 namely the same-vendor backup bar, the bar on two static legs for a
 wording-only review, the acceptance-hold restatement, the fallback
 bar, the interim OpenRouter seat order, the security seat tie, and
@@ -40,9 +41,9 @@ the subagent store-write route, and the merge rule in flow.md and
 CLAUDE.md now requires every review thread resolved. The critical
 tier uses the fleet-wide critical list, the project keeps no critical
 scope of its own, and a critical change is graded sensitive, stated
-wherever the old floor was named. The rename to Maintainer Prime
-covers the lines this change rewrites; the naming item of 2026-12-12
-carries the rest.
+at the grading step, the CODEX ROLE LIMIT and the tiers paragraph.
+The rename to Maintainer Prime covers the lines this change rewrites;
+the naming item of 2026-12-12 carries the rest.
 
 The pinned-paragraph digest cells in tools/check-flow-mode.py, the
 panel digest cells and the whole-file digest in

@@ -185,7 +185,7 @@ WHITE_SPACE = re.compile(r"\s+")
 # an edit that leaves a paragraph found once is the 1-line update that the report gives.
 PARAGRAPHS = [
     ("the header", "INTERIM. This command's own inlined text",
-     "9795235f5da1fcdcf7655c996149540f7315011288ec6725b19b797345cbbaa7"),
+     "5232b6bdf3c4f7080a811a9b4cc62bfea65ab3dc199f525a3229d91e9f334fea"),
     ("the cycle steps", "1. REFRESH: ",
      "40aad1277e3a1500be34857b02c3a08e2600c4eca76a6d6e826bd792fd158888"),
     ("the seeding paragraph", "Per item (the machine-local",
