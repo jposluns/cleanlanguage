@@ -1,4 +1,4 @@
-Adopt the fleet standards in the flow and verifier-panel rules
+Adopt the fleet standards in the flow and verifier-panel rules (#349)
 
 The command file .claude/commands/flow.md and the rule file
 .claude/rules/external/verifier-panel.md restated fleet rules in local
