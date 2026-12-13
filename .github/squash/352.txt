@@ -3,9 +3,10 @@ Restore the invented-citation check to checklist clause 1.5 (#352)
 Clause 1.5 of the QA checklist asked whether the output preserved
 every citation, source attribution, quotation, hyperlink target,
 footnote, and cross-reference, and the tie between each claim and
-its source. The 29k download cuts in #266 removed its check that no
-citation was invented and no claim reattached to a different source;
-the skill still carries the rule as rule 4 of its precedence order.
+its source. The 29k download cuts in #266 removed its check that
+no citation was invented and that no claim reattached to a
+different source; the skill still carries the rule as rule 4 of
+its precedence order.
 
 Restore the check as a question, restamp the modified dates of the
 checklist and instructions pages in site-src/site.json, and
