@@ -21,27 +21,31 @@ included, is stated once, as a bullet in the verifier-panel rule, and
 flow.md points to it. The verifier-panel rule also states the
 2026-12-12 rulings on a re-graded DEGRADED leg, on the Google models
 and this project's carbon default, and on a refused codex-route leg,
-the last with the codex-route models of fleet standard 18 and the
-neutral-brief limit named. flow.md and
+the last with example codex-route models and the neutral-brief limit
+named. flow.md and
 .claude/rules/maintainer-questions.md route a code-related question
 through the quorum of fleet standard 16, as widened on 2026-12-12,
-of which flow.md states the widened membership and this project's
-quorum role, and both stop routing any step to the machine-local
-unattended vote rule, whose allowlist entry is retired, so a blocking
-unattended decision holds its step. The local statements that
-contradicted the standards,
-namely the same-vendor backup bar, the bar on two static legs for a
-wording-only review, the acceptance-hold restatement, the fallback
-bar, the interim OpenRouter seat order, the security seat tie, and
-the orchestrator drafting carve-out, are replaced by the standard's
-own rule, stated or pointed to; the static-leg counting rules become
-pointers; and the mail-reply and records sentences gain pointers to
-their standards. flow.md also drops an in-session seat exception and
-the subagent store-write route, and the merge rule in flow.md and
-CLAUDE.md now requires every review thread resolved. The critical
-tier uses the fleet-wide critical list, the project keeps no critical
-scope of its own, and a critical change is graded sensitive, stated
-at the grading step, the CODEX ROLE LIMIT and the tiers paragraph.
+of which flow.md states the widened membership, the member roles and
+this project's quorum role, and both stop routing any step to the
+machine-local unattended vote rule, whose allowlist entry is retired,
+so a blocking unattended decision holds its step. The local
+statements that contradicted the standards, namely the same-vendor
+backup bar, the bar on two static legs for a wording-only review,
+the fallback bar, the interim OpenRouter seat order, the security
+seat tie, and the orchestrator drafting carve-out, are replaced by
+the standard's own rule, stated or pointed to; the acceptance-hold
+restatement, which matched the standard, is removed as redundant;
+the static-leg counting rules become pointers; and the mail-reply
+and records sentences gain pointers to their standards. flow.md
+also drops an in-session seat exception and the subagent store-write
+route, and the merge rule in flow.md and CLAUDE.md now requires
+every review thread resolved. The CLAUDE.md
+export paragraph now states the export pull request of fleet
+standards 4 and 14, recording the source commit, never a direct
+push. The critical tier uses the fleet-wide critical list, the
+project keeps no critical scope of its own, and a critical change
+is graded sensitive, stated at the grading step, the CODEX ROLE
+LIMIT and the tiers paragraph.
 The rename to Maintainer Prime covers the lines this change rewrites;
 the naming item of 2026-12-12 carries the rest.
 

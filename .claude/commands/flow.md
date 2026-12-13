@@ -27,10 +27,10 @@ always on.
 2 interlocking loops. Work runs in parallel by default, and small, related changes are batched
 into one pull request (fleet standard 2). The APPLY loop runs in series, 1 backlog item, or
 1 batch of small related items, at a time, implement -> QA -> merge, or park, for this
-stated reason, as standard 2 asks: 1 branch,
-1 plan and 1 writer at a time keep merges and records conflict-free in a one-maintainer
-repository. The PLAN-PRODUCTION pipeline runs ALONGSIDE, in parallel, raising upcoming items
-to execution-ready; research (seeds, plan-combines, QA reads) also runs in parallel.
+stated reason, as standard 2 asks: 1 branch, 1 plan and 1 writer at a time keep merges and
+records conflict-free in a one-maintainer repository. The PLAN-PRODUCTION pipeline runs
+ALONGSIDE, in parallel, raising upcoming items to execution-ready; research (seeds,
+plan-combines, QA reads) also runs in parallel.
 
 Keep-ahead buffer: at every invocation, merge, and resume, keep at least 3 upcoming items pre-worked to
 execution-ready; where possible pick one that can be worked CONCURRENTLY while another item's QA is
@@ -121,10 +121,10 @@ Per item (the machine-local "Working method" section sets which of these steps a
     A seed owed for a cost cap follows the OP-6 reading under FAILED
     LEG, as a cost-cap stop does, and never goes to the retry or the listed backup that fleet
     standard 18 sets for a failed leg: for a spend-window cap, it waits and is re-sent on the
-    same model; for the per-request cap, its
-    brief is trimmed or split and re-sent on the same model; if the brief cannot be cut under the
-    per-request cap without dropping required content, that step is held and surfaced, with no
-    vendor substitution. The COMBINE step stays HELD until the owed seed arrives. When neither combiner in (c) can
+    same model; for the per-request cap, its brief is trimmed or split and re-sent on the
+    same model; if the brief cannot be cut under the per-request cap without dropping
+    required content, that step is held and surfaced, with no vendor substitution. The
+    COMBINE step stays HELD until the owed seed arrives. When neither combiner in (c) can
     combine, the COMBINE step is still HELD, as (c) states. If no seed
     family can run (each is unreachable or at its cost cap), the SEED step is HELD in the same way that
     (c) holds the COMBINE step: the item is not execution-ready, the hold is recorded as a ?HOLD on
@@ -148,10 +148,9 @@ Per item (the machine-local "Working method" section sets which of these steps a
     QA-tier declaration, and a rollback note. Execution-ready only when it passes that shape.
 (e) IMPLEMENT (serial): the orchestrator VERIFIES the plan, where the tier has one, against the
     seeds + live tree, dispatches the implementation DRAFT to a claude worker (fleet standard
-    1), then
-    FINALIZES it serially, re-verifying every line at source, as the SOLE writer/merger.
-    Commit BEFORE dispatching QA (QA pins a revision); then run the tier's QA and merge only
-    as the machine-local "Working method" section allows.
+    1), then FINALIZES it serially, re-verifying every line at source, as the SOLE
+    writer/merger. Commit BEFORE dispatching QA (QA pins a revision); then run the tier's QA
+    and merge only as the machine-local "Working method" section allows.
 
 GEMINI ROLE LIMIT: gemini may SEED and QA but NEVER plan-combines or drafts the implementation.
 
@@ -193,12 +192,11 @@ second family delivers (VERIFIER DIVERSITY below), a failed leg does not end the
 the family. Fleet standard 18, as amended by the fleet family ruling of 2026-12-11, its hold
 when no claude login seat is available included, and by the fleet ruling of 2026-12-12 on a
 refused codex-route leg, each of which the project verifier-panel rule states, is the
-governing text for what
-follows every failed review leg, whatever its vendor, a required third-family leg included:
-the retry, the listed backup, the secondary pair and the second-family hold; this file does
-not restate them, and this
-project additionally records each failed leg and waits between the attempts that fleet
-standard 18 sets. As a project reading, not fleet standard text, a failed `orch-verify
+governing text for what follows every failed review leg, whatever its vendor, a required
+third-family leg included: the retry, the listed backup, the secondary pair and the
+second-family hold; this file does not restate them, and this project additionally records
+each failed leg and waits between the attempts that fleet standard 18 sets. As a project
+reading, not fleet standard text, a failed `orch-verify
 --pick` for the leg's route is 1 way that the leg's model is unreachable, unless the family
 is at its cost cap, which the OP-6 reading below governs. Unavailable means unreachable, not
 unbudgeted (fleet standard 18). Interim fleet reading under open point OP-6,
@@ -291,21 +289,21 @@ gemini (Google, run only as `codex --model` on OpenRouter), an accepted model-li
 exception, in every tier, a critical change and a security-control review included, unless a
 seat is replaced as fleet standard 18 sets; the critical classification sets the tier and
 adds no family. The rounds run as the fleet family ruling of 2026-12-11 and its gap rulings
-of 2026-12-12 set, which the project verifier-panel rule states (round 1 with both families,
-claude-only fix rounds on login seats, the two-family gate on the cumulative diff, the
-exceptions, the HOLD when no claude login seat is available, and the
-merge record); this file does not restate them. Fleet standard 18, as amended by the
-Google-model ruling of 2026-12-12 that the project verifier-panel rule states, sets which
-Google model a Google leg runs; fleet standard 18, as amended by the fleet family ruling of
-2026-12-11, its hold when no claude login seat is available included, and by the
-refused-codex-route ruling of 2026-12-12, each of which the same rule states, is the
-governing text for the retry,
-the listed backup, the secondary pair and the second-family hold; a switch to the secondary
-pair is recorded with its reason and the reviewed SHA (the fleet coordinator's reading of
-fleet standard 18, 2026-12-11). A third family is added only for a named change whose need
-is recorded in the item QA record before its leg is sent, as a separate leg from a vendor
-not already seated, on the fleet model list's third-family picks (a Google model, which
-fleet standard 18 sets, or `x-ai/grok-4.7`, or Sol where that list says so); no standing
+of 2026-12-12 set, which the project verifier-panel rule states (round 1 with both families
+and any recorded third family, claude-only fix rounds on login seats, the gate on the
+cumulative diff with those same families, the exceptions, the HOLD when no claude login
+seat is available, and the merge record); this file does not restate them. Fleet standard
+18, as amended by the Google-model ruling of 2026-12-12 that the project verifier-panel
+rule states, sets which Google model a Google leg runs; fleet standard 18, as amended by
+the fleet family ruling of 2026-12-11, its hold when no claude login seat is available
+included, and by the refused-codex-route ruling of 2026-12-12, each of which the same rule
+states, is the governing text for the retry, the listed backup, the secondary pair and the
+second-family hold; a switch to the secondary pair is recorded with its reason and the
+reviewed SHA (the fleet coordinator's reading of fleet standard 18, 2026-12-11). A third
+family is added only for a named change whose need is recorded in the item QA record
+before its leg is sent, as a separate leg from a vendor not already seated, on the fleet
+model list's third-family picks (a Google model, which fleet standard 18 sets, or
+`x-ai/grok-4.7`, or Sol where that list says so); no standing
 class or rule adds one. A second leg from a family that already holds a seat never counts as
 another family, however it is primed; a backup fills a seat only when its vendor differs
 from the vendors of the other required legs, as fleet standard 18 sets, so Astra may replace
@@ -318,9 +316,9 @@ another counted leg's FAIL; this file does not restate them. A required family
 is never dropped, for cost or for any other reason; what follows a failed leg or an
 unreachable model, the second-family hold included, is as fleet standard 18 sets, as amended
 by the fleet family ruling of 2026-12-11, its hold when no claude login seat is available
-included, and by the refused-codex-route ruling of 2026-12-12, and its text governs. The single-family
-fallback of fleet standard 18 may keep work moving in an
-outage and is recorded, and it never accepts or converges a change; an already authorized
+included, and by the refused-codex-route ruling of 2026-12-12, and its text governs. The
+single-family fallback of fleet standard 18 may keep work moving in an outage and is
+recorded, and it never accepts or converges a change; an already authorized
 build may proceed during a family outage. While a QA STEP waits for a second family it is a
 ?HOLD (a proposal, per Blocked-verification) on that STEP, and the run continues other
 authorized work as cycle step 9 and the serial-apply rule of the loop section allow. A round
@@ -425,19 +423,22 @@ exhaustion (each item shown terminally blocked) close on green via /handoff, nev
 - DECISIONS: a code-related question goes through the quorum first, as fleet standard 16 sets,
   its QUORUM-REQ and QUORUM-VOTE forms and its `(QUORUM):` label included, as amended by the
   fleet ruling of 2026-12-12 that widens the core quorum and gives each member a role; until
-  the installed standards file carries that ruling, this bullet states the membership: the
-  core quorum is lab_infra, guardrails, opfiles, grc, posluns, secureconfig and auditthis,
-  less this project, plus any running orchestrator whose role is relevant, and a member that
-  is not running is skipped and named. Blocking + attended-autonomous -> surface immediately,
-  for a code-related question after its quorum step,
-  up to 4 per round, in the four-role shape.
+  the installed standards file carries that ruling, this bullet states the membership and
+  the roles: the core quorum is lab_infra (fleet), guardrails (protection), opfiles
+  (operations), grc (standardization), posluns (public image), secureconfig (security) and
+  auditthis (alignment), less this project, plus any running orchestrator whose role is
+  relevant (nodekeeper on AI models, this project on communications and anything going
+  public, and vendorreplies on conflict); each member answers from its own role and names
+  it in its QUORUM-VOTE, and a member that is not running is skipped and named. Blocking +
+  attended-autonomous -> surface immediately, for a code-related question after its quorum
+  step, up to 4 per round, in the four-role shape.
   The repo `.claude/rules/maintainer-questions.md` sets that shape in its Format section:
   the 4 roles replace its Option A to D lettering. See that section for the roles, their order, and
   which role carries the recommendation; this file does not restate them.
   Blocking + unattended -> the step that decision gates stays held: record BLOCKED only under
-  the provenance test above, route
-  to the next independent item; if all items genuinely depend on it, run Blocked-verification above,
-  which closes via /handoff only on genuine whole-set exhaustion. Non-blocking ->
+  the provenance test above, route to the next independent item; if all items genuinely
+  depend on it, run Blocked-verification above, which closes via /handoff only on genuine
+  whole-set exhaustion. Non-blocking ->
   append to `/opt/cleanlanguage/private/pending-decisions.md` with a pre-drafted four-role block.
 - REVERSIBILITY GATE (every mode): only a closed allowlist auto-continues unattended/at timeout (observe;
   verify-ephemeral; authorial-local on the authorized branch; read-only worker dispatch; gate/QA runs;
@@ -453,7 +454,6 @@ PEER-COMMS: running `inbox-read` and helping other orchestrators is a standing d
 held or deferred; a read message is answered as fleet standard 5 sets; a relevant QUORUM-REQ
 is answered from this project's quorum role, communications and anything going public, named
 in the QUORUM-VOTE (fleet standard 16, as amended by the fleet ruling of 2026-12-12); report
-worker/pool and
-shared-infra issues to lab_infra; only genuinely public,
-irreversible, or commitment-creating publishes are ever held. The machine-local `/orch` and `/handoff`
+worker/pool and shared-infra issues to lab_infra; only genuinely public, irreversible, or
+commitment-creating publishes are ever held. The machine-local `/orch` and `/handoff`
 commands bracket the loop: `/orch` enters `/flow`; `/flow` closes via `/handoff`.

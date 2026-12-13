@@ -51,11 +51,14 @@ decision this residual stays, and no GitHub check is added for it. This
 departs from the pinned baseline row `.baseline/SPECIFICATION.md:66`, which
 asks each site's Cloudflare Pages build command to run the gates and fail the
 deploy; by the same decision the Pages
-build command of `cleanlanguage_site` is none. The same gates are to run on the
-exact tree at each export of `site/` to `cleanlanguage_site` and refuse to push
-on any failure; that export check lands in a later reviewed change and is not
-in this tree. Residual: a direct push to `cleanlanguage_site` that skips the
-export is not gated.
+build command of `cleanlanguage_site` is none. An export of `site/` to
+`cleanlanguage_site` goes through an export pull request that records at the
+repository root the commit the site was built from, never a direct push to its
+`main`, as fleet standards 4 and 14 set. The same gates are to run on the exact
+tree at each export and refuse to create or push the export branch on any
+failure; that export check lands in a later reviewed change and is not in this
+tree. Residual: a push to `cleanlanguage_site` that skips the export pull
+request is not gated.
 
 A pull request whose head commit message carries a skip marker such as `[skip
 ci]` gets no run of those GitHub Actions checks, and one whose merge with `main`
