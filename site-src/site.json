@@ -65,7 +65,7 @@
      "description": "The complete Clean Language instructions as plain text, ready to copy into Claude, ChatGPT, Gemini, Copilot, or any other AI."},
     {"id": "channels", "path": "channels/", "title": "By channel", "nav_label": "By channel", "source": "channels.html", "rail": "list", "scripts": ["copy.js"], "modified": "2026-12-02", "published": "2026-07-28",
      "description": "How Clean Language adapts to each channel: executive, technical, governance, incident, email, chat, and report writing."},
-    {"id": "checklist", "path": "checklist/", "title": "AI writing quality assurance", "nav_label": "Checklist", "source": "checklist.html", "rail": "list", "scripts": ["copy.js"], "modified": "2026-12-02", "published": "2026-07-28",
+    {"id": "checklist", "path": "checklist/", "title": "AI writing quality assurance", "nav_label": "Checklist", "source": "checklist.html", "rail": "list", "scripts": ["copy.js"], "modified": "2026-12-13", "published": "2026-07-28",
      "description": "The quality checklist Clean Language uses to review finished prose: accuracy, directness, ownership, natural language, density, tone, and mechanics."},
     {"id": "demo", "path": "demo/", "title": "Try it", "nav_label": "Try it", "source": "demo.html", "rail": "list", "scripts": ["copy.js"], "modified": "2026-12-02", "published": "2026-07-28",
      "description": "Try Clean Language on your own writing: copy one prompt into ChatGPT, Claude, Gemini, or Copilot and compare the before and after."},
