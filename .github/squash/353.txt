@@ -1,13 +1,15 @@
 Prepare release 1.0.19 (#353)
 
-Set the skill version to 1.0.19, dated 2026-12-13, in SKILL.md and
-both plugin manifests, add the release notes, and give CHANGELOG.md
-the matching section. Regenerate the install, instructions and
-verify pages, the sitemap, the download redirects, the 4
-instructions downloads and the recorded skill-source hash; the skill
-text itself is unchanged.
+Set the skill version to 1.0.19 in SKILL.md, with release date
+2026-12-13, and in both plugin manifests, add the release notes, and
+give CHANGELOG.md the matching section. Regenerate the install,
+instructions and verify pages, the sitemap, the download redirects,
+the full and 29k instructions downloads and the recorded skill-source
+hash, and update the hand-maintained 11k and 8k instructions
+downloads; the skill text itself is unchanged.
 
 The checksum of the 1.0.19 zip exists only once the release is
-published, so site-src/release.json carries a placeholder of 64
-zeros and the verify page says that the checksum appears once a
-separate site update adds it.
+published, so site-src/release.json sets version 1.0.19, the v1.0.19
+tag and a placeholder of 64 zeros, site-src/site.json restamps the
+verify page's modified date, and the verify page says that the
+checksum appears once a separate site update adds it.
