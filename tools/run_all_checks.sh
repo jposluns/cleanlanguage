@@ -589,9 +589,10 @@ set +m
 # command is final. A command with no status record still has the output it
 # captured replayed, then is named; a status that is not an integer from 0 to
 # 255, matched and compared as text, a recorded command that is not the
-# declared one, or a captured output that cat cannot read back is that
-# command's failure, and the replay continues, so 1 bad receipt or 1
-# unreadable output cannot discard the output of the commands after it.
+# declared one, a captured output that cat cannot read back, or a recorded
+# status whose captured output file is missing is that command's failure, and
+# the replay continues, so 1 bad receipt or 1 unreadable or missing output
+# cannot discard the output of the commands after it.
 for i in "${!declared[@]}"; do
   cmd=${declared[$i]}
   emit '==> %s\n' "$cmd"
@@ -601,6 +602,10 @@ for i in "${!declared[@]}"; do
       failed+=("$cmd (its output could not be replayed)")
       continue
     fi
+  elif [ -e "$work/status.$i" ]; then
+    emit '==> the captured output of %s is missing\n' "$cmd"
+    failed+=("$cmd (its captured output is missing)")
+    continue
   fi
   if [ ! -e "$work/status.$i" ]; then
     emit '==> no exit status was recorded: %s\n' "$cmd"
