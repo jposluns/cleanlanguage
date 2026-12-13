@@ -1,4 +1,4 @@
-Install the plugin from the shared jposluns marketplace
+Install the plugin from the shared jposluns marketplace (#350)
 
 INSTALL.md and the install page now tell readers to add the shared
 plugin marketplace jposluns/plugins and to install the plugin with
