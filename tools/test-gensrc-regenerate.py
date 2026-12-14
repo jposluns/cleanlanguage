@@ -444,6 +444,7 @@ SITE_BUILD_READS = (
     "site-src/release.json",
     "site-src/examples-commentary.json",
     "site-src/pages/home.html",
+    "site-src/pages/about.html",
     "site-src/pages/standard.html",
     "site-src/pages/examples.html",
     "site-src/pages/patterns.html",
@@ -468,7 +469,8 @@ SITE_BUILD_READS = (
 # of tools/set-release-links.py reads these and site/404.html.
 SITE_PAGES = (
     "site/index.html",
-    "site/standard/index.html",
+    "site/about/index.html",
+    "site/details/index.html",
     "site/examples/index.html",
     "site/patterns/index.html",
     "site/install/index.html",
@@ -478,10 +480,10 @@ SITE_PAGES = (
     "site/install/copilot/index.html",
     "site/install/other-ai/index.html",
     "site/verify/index.html",
-    "site/instructions/index.html",
+    "site/for-ai/index.html",
     "site/channels/index.html",
     "site/checklist/index.html",
-    "site/demo/index.html",
+    "site/use/index.html",
     "site/disclosure/index.html",
     "site/license/index.html",
 )

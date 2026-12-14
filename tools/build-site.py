@@ -725,7 +725,7 @@ SOURCE_CLASSES = {"accent", "after", "arrow", "before", "blk", "btn", "callout",
                   "copy", "d", "described", "doc", "download", "entries", "file", "first", "gold", "hascopy", "hero",
                   "hero-art", "hero-text", "inline", "intro", "lbl", "lead", "meta", "n", "next", "num", "pair", "plan",
                   "prompt-flow", "rail", "rail-logo", "region", "sec", "size", "start", "statement", "steps", "sum",
-                  "t", "tablewrap", "value", "verified", "vh", "wide"}
+                  "t", "tablewrap", "up", "value", "verified", "vh", "wide"}
 # The only class names that the landing page source's value region (the div.region nearest its p.value) and the
 # elements inside it may carry: those the committed landing page uses there. No rule of baseline.css of baseline 1.18.0
 # whose class parts are these, wrap and site.json's site_class hides an element or positions one absolutely, other than

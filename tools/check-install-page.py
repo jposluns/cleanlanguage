@@ -50,12 +50,15 @@ What it verifies
    class it carries, whatever its other classes): the body's first 3 elements
    are ``a.skip``, ``header.mast`` and ``main``; the first element in that
    ``main`` is ``div.wrap``, and the first in that is ``div.doc``; and the
-   first 6 elements in that ``div.doc`` are, in order, the opening label
+   first 7 elements in that ``div.doc`` are, in order, the parent link
+   (``p.up``, which holds only 1 ``a``, the immediate-parent link of the
+   site template's inner-page rule), the opening label
    (``p.lbl``, "Install"), the hero's ``h1``, ``div.rail``, ``p.meta``, the
    "Pick your AI" label (``p.lbl`` with the ``pick`` id) and that ``p``, with
    or without the class ``first`` on the opening label, ``div.rail`` or
-   ``p.meta`` (check 8 refuses it on the other 3). Of those 6, the
-   first 5 hold no element, but ``div.rail``, which holds only 1 ``img``, and
+   ``p.meta`` (check 8 refuses it on the other 3). Of those 7, the parent
+   link holds only 1 ``a`` and
+   the next 5 hold no element, but ``div.rail``, which holds only 1 ``img``, and
    that ``p`` holds no element but the 5 family links; no text other than
    whitespace sits directly in that ``p``, or in the body, that ``main``,
    ``div.wrap`` or ``div.doc`` before it. The ``h1`` and the
@@ -978,8 +981,8 @@ UNSEEN = dict.fromkeys(map(ord, ZERO_WIDTH + INVISIBLE + "\0"))
 BODY_OPENING = (("a", "skip"), ("header", "mast"), ("main", None))
 MAIN_OPENING = (("div", "wrap"), ("div", "doc"))
 DOC_OPENING = (
-    ("p", "lbl", None, ()), ("h1", None, None, ()), ("div", "rail", None, ("img",)), ("p", "meta", None, ()),
-    ("p", "lbl", "pick", ()), ("p", None, None, ("a",) * len(FAMILIES)),
+    ("p", "up", None, ("a",)), ("p", "lbl", None, ()), ("h1", None, None, ()), ("div", "rail", None, ("img",)),
+    ("p", "meta", None, ()), ("p", "lbl", "pick", ()), ("p", None, None, ("a",) * len(FAMILIES)),
 )
 
 INLINE_RULE = (
@@ -2085,8 +2088,9 @@ def opening_problems(where: str, parser: PageParser, found: list[dict]) -> list[
             for element, (tag, name) in zip(path + doc, pinned)):
         return [
             f"{where}: the opening of the page's content is not a.skip, header.mast and main, then div.wrap and "
-            "div.doc inside it, and, first in that div.doc, the opening label (p.lbl), the h1, div.rail, p.meta, the "
-            "pick label (p.lbl) and the paragraph of family links; the family links sit at the top."
+            "div.doc inside it, and, first in that div.doc, the parent link (p.up), the opening label (p.lbl), the "
+            "h1, div.rail, p.meta, the pick label (p.lbl) and the paragraph of family links; the family links sit "
+            "at the top."
         ]
     problems: list[str] = []
     for element, (_, _, gid, inside) in zip(doc, DOC_OPENING):
@@ -2111,7 +2115,7 @@ def opening_problems(where: str, parser: PageParser, found: list[dict]) -> list[
     if any(parent == doc[-1]["order"] for parent, _ in parser.texts):
         problems.append(f"{where}: text other than whitespace sits directly in the paragraph of family links; it "
                         "holds only the family links.")
-    hero = next((record for record in parser.h1 if record["order"] == doc[1]["order"]), None)
+    hero = next((record for record in parser.h1 if record["order"] == doc[2]["order"]), None)
     if hero is None or hero["hidden"] or not hero["text"]:
         problems.append(f"{where}: the hero's h1 reads as hidden or has no text that reads as visible.")
     else:
@@ -2121,11 +2125,11 @@ def opening_problems(where: str, parser: PageParser, found: list[dict]) -> list[
         if hero["bidi"]:
             problems.append(f"{where}: the hero's h1 holds a bdo element or a dir attribute, which may show its "
                             "letters in another order.")
-    if doc[4]["hidden"]:
+    if doc[5]["hidden"]:
         problems.append(f'{where}: the "pick" label reads as hidden in the static markup.')
-    elif not doc[4]["text"]:
+    elif not doc[5]["text"]:
         problems.append(f'{where}: the "pick" label has no text that reads as visible.')
-    elif any(char in BIDI_CONTROLS for char in doc[4]["chars"]) or doc[4]["bidi"]:
+    elif any(char in BIDI_CONTROLS for char in doc[5]["chars"]) or doc[5]["bidi"]:
         problems.append(f'{where}: the "pick" label holds a bidi control, a bdo element or a dir attribute, which may '
                         "show its letters in another order.")
     return problems + reorderers(where, parser, doc[-1], "the paragraph of family links")

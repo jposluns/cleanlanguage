@@ -1815,7 +1815,7 @@ def check_rail_reader(failures: list[str]) -> int:
             if old:
                 edit(root, PAGE, old, new)
             result = run(root, "--out", str(Path(scratch) / "out"))
-            built = Path(scratch) / "out" / "demo" / "index.html"
+            built = Path(scratch) / "out" / "use" / "index.html"
             rail = re.search(r'<nav class="rail".*?</nav>', built.read_text(encoding="utf-8")) if built.is_file() else None
             rails.append(rail.group(0) if rail else None)
             if result.returncode != 0 or rail is None or (old and rails[-1] != rails[0]):
@@ -2794,8 +2794,8 @@ def check_clean_build(failures: list[str]) -> int:
         # plan's V2 adds the draft index page (noindex, at draft/) and its sitemap exclusion beside "preview": true,
         # and promotion removes them, so those 4 rows are pinned on the flag-off tree only.
         preview = config.get("preview") is True
-        if not preview and len(pages) != 18:
-            failures.append(f"clean build: {len(pages)} pages, expected 18: {pages}")
+        if not preview and len(pages) != 19:
+            failures.append(f"clean build: {len(pages)} pages, expected 19: {pages}")
         noindex = {p["path"] if p["path"].endswith(".html") else p["path"] + "index.html"
                    for p in config["pages"] if p.get("noindex")}
         if not preview and noindex != {"404.html"}:
@@ -2854,7 +2854,7 @@ def check_clean_build(failures: list[str]) -> int:
             rendered = re.sub(r"`([^`]*)`", r"<code>\1</code>", rendered)
             if rendered not in examples:
                 failures.append(f"clean build: example text missing: {paragraph[:60]!r}")
-        instructions = (out / "instructions/index.html").read_text(encoding="utf-8")
+        instructions = (out / "for-ai/index.html").read_text(encoding="utf-8")
         source = (root / "site/downloads/cleanlanguage-instructions.md").read_text(encoding="utf-8").rstrip("\n")
         match = re.search(r'<pre id="instructions-text" class="hascopy prompt-flow"><button class="copy" type="button" data-copy="instructions-text" hidden>Copy</button>(.*?)</pre>', instructions, re.S)
         if match is None or html.unescape(match.group(1)) != source:
@@ -3095,7 +3095,7 @@ def check_stated_count(failures: list[str]) -> int:
                 failures.append(f"stated count, {name}: build exit {result.returncode}: {result.stderr.strip()[:200]}")
                 continue
             held = len(download.read_bytes().decode("utf-8"))
-            stated = STATED_COUNT.findall((out / "instructions/index.html").read_text(encoding="utf-8"))
+            stated = STATED_COUNT.findall((out / "for-ai/index.html").read_text(encoding="utf-8"))
             if stated != [str(held)]:
                 failures.append(f"stated count, {name}: the page states {stated} characters, the download holds {held}")
     return len(cases) + 1
@@ -3487,8 +3487,8 @@ PIN_DATE = "2000-01-02"
 COMMITTED_PREVIEW = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8")).get("preview") is True
 VERIFY_PAGE_PINS = {
     False: {
-        "placeholder": "efd83d6ca1d398ab50bdd05dbc36a8331450352890af68a5fec0337196bfbb9e",
-        "published": "835c2419c6e8f0b2de4a0d7b34f93562cdbbcc9acaebd4634a8f59e0de368e80",
+        "placeholder": "3b9cfdc0a10a390a6aee361d0142643fec63a05a280502433875f96fdd8bb43b",
+        "published": "032d08eb9b388a9bd88845088af51a6c0a09be91878de98f5d2040a601d856c2",
     },
     True: {"placeholder": None, "published": None},
 }
@@ -3776,7 +3776,7 @@ LICENCE_CALLOUT = (
 # states the licence and follows the fleet model (heading, callout, the licence section, the Parts section and the
 # closing line, with no summary of what the licence permits), replace the digest in the same commit as the change,
 # and name the update in the pull request description.
-LICENCE_PAGE_SHA256S = {False: "63b68a1197bef3bae2f768fe37ed7e8121c1820d9280ebdf9f9ad18f2ff5e09d", True: None}
+LICENCE_PAGE_SHA256S = {False: "e53a072308426ab4402c81309aaa0e3f85685692f80c82c104726c477ba07a59", True: None}
 LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files", "What you may do")
 LICENCE_BUILD = "the build of the copied generator"
@@ -3882,7 +3882,7 @@ def check_check_mode(failures: list[str]) -> int:
     for name, fault in (
         ("a changed output byte", lambda d: (d / "verify/index.html").write_text((d / "verify/index.html").read_text(encoding="utf-8") + " ", encoding="utf-8")),
         ("an extra output file", leave("stale.html")),
-        ("a missing output file", lambda d: (d / "demo/index.html").unlink()),
+        ("a missing output file", lambda d: (d / "use/index.html").unlink()),
         ("a missing static file", lambda d: (d / "robots.txt").unlink()),
         ("an old live page left behind", leave("privacy/index.html")),
         ("an old stylesheet left behind", leave("styles.css")),
@@ -4137,8 +4137,8 @@ def check_staged_build(failures: list[str]) -> int:
             return 1
         pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html"))
         config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
-        if len(pages) != 18:
-            failures.append(f"staged build: {len(pages)} pages, expected 18: {pages}")
+        if len(pages) != 19:
+            failures.append(f"staged build: {len(pages)} pages, expected 19: {pages}")
         for page in pages:
             text = (out / page).read_text(encoding="utf-8")
             if text.count('<meta name="robots" content="noindex, nofollow">') != 1:

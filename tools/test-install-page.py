@@ -596,7 +596,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "6dfbb4b29e0d64735df6449d258c8b218c65cb7557f0f713534575d739e1a4cf"
+GATE_SHA256 = "a683167104a3f60a819aa3ab1726e5b02934a160b2e99b529c48163c847f5fc1"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -771,7 +771,7 @@ RELEASE_LINES = "".join(unhosted_text(REDIRECTS).splitlines(keepends=True)[:14])
 # The gate's words for a line of site/_redirects that holds a character other than the line feed at which a reading
 # may end a line or a field, and each such character, named: str.splitlines() ends a line at each of the first 10, and
 # str.split() a field at each but the last 3, which are other control characters and a byte order mark.
-BREAK = ("site/_redirects line 37 holds the character U+{:04X}; a line of site/_redirects may hold no control "
+BREAK = ("site/_redirects line 40 holds the character U+{:04X}; a line of site/_redirects may hold no control "
          "character, line or paragraph separator, byte order mark or whitespace but the space")
 BREAKS = (
     ("a lone carriage return", "\r"), ("a carriage return before a line feed", "\r\n"), ("a vertical tab", "\x0b"),
@@ -1562,7 +1562,7 @@ CASES = [
         (1, "a div carries the attribute 'hidden', " + NONE_GIVEN)),
     ("an unknown element with an attribute below the steps", edit(OTHER, "</main>", '<x-note data-x="1"></x-note></main>'),
         (1, "a x-note carries the attribute 'data-x', " + NONE_GIVEN)),
-    ("a nav link with a target, as committed pages give an a", edit(PAGE, '<a href="/standard/"', '<a target="_self" href="/standard/"'), 0),
+    ("a nav link with a target, as committed pages give an a", edit(PAGE, '<a href="/details/"', '<a target="_self" href="/details/"'), 0),
     ("the body with bgcolor around a family page heading", edit(GEMINI, "<body>", '<body bgcolor="#f6f4e7">'),
         (1, "a body around the <h1> carries the attribute 'bgcolor', " + GIVEN)),
     ("div.doc with bgcolor around the hero's h1", edit(PAGE, '<div class="doc">', '<div class="doc" bgcolor="#000">'),
@@ -1577,7 +1577,7 @@ CASES = [
     ("a family page link back with a target", edit(CHATGPT, PROSE_TEST, PROSE_TEST.replace("<a ", '<a target="_x" ')),
         (1, "a link back carries the attribute 'target', " + GIVEN)),
     ("a family page step with a link to the downloads with an id",
-        edit(OTHER, '<a href="/instructions/">instructions page', '<a href="/instructions/" id="fresh">instructions page'),
+        edit(OTHER, '<a href="/for-ai/">instructions page', '<a href="/for-ai/" id="fresh">instructions page'),
         (1, "an a inside a step carries the attribute 'id', " + GIVEN)),
     # A hidden step, and a dir on a verified line, which a browser can show in another order, each fail as an attribute
     # that the committed pages do not give that element.
@@ -1977,7 +1977,7 @@ CASES = [
     # No rule of site/_redirects may have a source that can match an install page, read as reaches_install reads a
     # pattern of site/_headers: a redirect sends the reader away, and a rewrite (200) serves other content there.
     ("a redirect from every install page to the home page", append(REDIRECTS, "/install/* / 302\n"),
-        (1, "site/_redirects line 37 has the source /install/*, " + REDIRECT)),
+        (1, "site/_redirects line 40 has the source /install/*, " + REDIRECT)),
     ("a rewrite of a family page to the home page", append(REDIRECTS, "/install/claude/ / 200\n"), (1, REDIRECT)),
     ("a redirect under a placeholder", append(REDIRECTS, "/:page/* / 301\n"), (1, REDIRECT)),
     ("a redirect from /INSTALL to the home page, indented", append(REDIRECTS, "  /INSTALL / 302\n"), (1, REDIRECT)),
@@ -1991,7 +1991,7 @@ CASES = [
     # segment of LOADED_SEGMENTS (assets), in any letter case.
     ("a rewrite of baseline.css to fonts.css",
         append(REDIRECTS, "/assets/baseline/baseline.css /assets/baseline/fonts.css 200\n"),
-        (1, "site/_redirects line 37 has the source /assets/baseline/baseline.css, " + REDIRECT)),
+        (1, "site/_redirects line 40 has the source /assets/baseline/baseline.css, " + REDIRECT)),
     ("a redirect of copy.js to rail.js", append(REDIRECTS, "/assets/baseline/copy.js /assets/baseline/rail.js 302\n"),
         (1, REDIRECT)),
     ("a redirect of every asset, in capitals", append(REDIRECTS, "/ASSETS/* / 302\n"), (1, REDIRECT)),
@@ -2011,7 +2011,7 @@ CASES = [
         0),
     ("the committed redirects with all 22 logo lines, beside the whole committed site", whole_site, 0),
     ("a redirect of every asset", append(REDIRECTS, "/assets/* /assets/baseline/logos/aiqt.svg 302\n"),
-        (1, "site/_redirects line 37 has the source /assets/*, " + REDIRECT)),
+        (1, "site/_redirects line 40 has the source /assets/*, " + REDIRECT)),
     ("a redirect of every logo", append(REDIRECTS, "/assets/baseline/logos/* /assets/baseline/logos/aiqt.svg 301\n"),
         (1, NOT_EXACT)),
     ("a redirect of every logo under a placeholder",
@@ -2023,7 +2023,7 @@ CASES = [
     # A placeholder at the start of a segment that is not the last, which can match baseline.css's own folder.
     ("a redirect of baseline.css under a placeholder in a segment that is not the last",
         append(REDIRECTS, "/assets/:d/baseline.css /assets/baseline/logos/aiqt.svg 301\n"),
-        (1, "site/_redirects line 37 has the source /assets/:d/baseline.css, " + NOT_EXACT)),
+        (1, "site/_redirects line 40 has the source /assets/:d/baseline.css, " + NOT_EXACT)),
     # A placeholder as the whole of a segment after a segment of 7 or more characters, and a splat that ends a segment
     # of 21, each in place of 2 or more characters of the path of the font that the install pages load through
     # site/assets/baseline/fonts.css.
@@ -2054,7 +2054,7 @@ CASES = [
     # 1 case for each condition on what follows the source (target_problem()), each with an exact source that nothing
     # in the copy occupies, so that only that condition fails the rule.
     ("a dropped logo sent to another host", target("https://other.example/x.svg 301"),
-        (1, "site/_redirects line 37 has the source /assets/baseline/logos/aiqt-zz.svg, " + TARGET
+        (1, "site/_redirects line 40 has the source /assets/baseline/logos/aiqt-zz.svg, " + TARGET
             + "its destination https://other.example/x.svg is not a path from the site's root")),
     ("a dropped logo sent to a pinned logo under a full URL",
         target("https://cleanlanguage.ai/assets/baseline/logos/aiqt.svg 301"),
@@ -2179,14 +2179,14 @@ CASES = [
     # fails, in any letter case, whatever its destination and status. The gate reads the first segment of the source,
     # after any https:// and host, so a source below the file and a source on the site's own host fail too.
     ("a redirect of /favicon.ico to another host", append(REDIRECTS, "/favicon.ico https://other.example/x.ico 301\n"),
-        (1, "site/_redirects line 37 has the source /favicon.ico, " + REQUESTED)),
+        (1, "site/_redirects line 40 has the source /favicon.ico, " + REQUESTED)),
     ("a rewrite of /FAVICON.ICO to another file", append(REDIRECTS, "/FAVICON.ICO /x.ico 200\n"),
-        (1, "site/_redirects line 37 has the source /FAVICON.ICO, " + REQUESTED)),
+        (1, "site/_redirects line 40 has the source /FAVICON.ICO, " + REQUESTED)),
     ("a redirect of /favicon.ico/x, a path below the file", append(REDIRECTS, "/favicon.ico/x /y 301\n"),
-        (1, "site/_redirects line 37 has the source /favicon.ico/x, " + REQUESTED)),
+        (1, "site/_redirects line 40 has the source /favicon.ico/x, " + REQUESTED)),
     ("a redirect of https://cleanlanguage.ai/favicon.ico, the file on a host",
         append(REDIRECTS, "https://cleanlanguage.ai/favicon.ico /y 301\n"),
-        (1, "site/_redirects line 37 has the source https://cleanlanguage.ai/favicon.ico, " + REQUESTED)),
+        (1, "site/_redirects line 40 has the source https://cleanlanguage.ai/favicon.ico, " + REQUESTED)),
     # Every src on the 6 pages must be a path under LOADED_SEGMENTS, the first segments that check 7 reads in each
     # header and redirect rule.
     ("the rail's img loaded from another first segment",
@@ -2346,7 +2346,7 @@ CASES = [
 # read as 1 space).
 RESIDUALS = [
     ("a family page with 1 setup step dropped",
-        edit(OTHER, STEPS + '<li><span>Save the file, or copy everything from the <a href="/instructions/">instructions page</a>.</span></li>', STEPS),
+        edit(OTHER, STEPS + '<li><span>Save the file, or copy everything from the <a href="/for-ai/">instructions page</a>.</span></li>', STEPS),
         "not its steps or their wording"),
     # A box that is neither a checked element, an ancestor nor an element it holds can cover or move 1, so the class
     # pin does not reach a class on it.
@@ -6505,7 +6505,7 @@ LOCKED_CASES = [
     ("a dropped logo that cannot be evaluated, its folder set to mode 000",
         both(append(REDIRECTS, "/assets/old/aiqt-card.svg /assets/baseline/logos/aiqt.svg 301\n"),
              lambda root: (root / LOCKED_FOLDER).mkdir()),
-        (1, "site/_redirects line 37 has the source /assets/old/aiqt-card.svg, " + UNEVALUATED
+        (1, "site/_redirects line 40 has the source /assets/old/aiqt-card.svg, " + UNEVALUATED
             + f"the folder {LOCKED_FOLDER} could not be listed")),
 ]
 # The probe that runs the gate for each case of CASE_FOLDER_CASES. It loads the copy of the gate by CHECKED_LOAD, wraps
