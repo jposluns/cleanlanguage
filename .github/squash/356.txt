@@ -1,0 +1,45 @@
+Host release zip pairs under site/downloads/ from 1.0.19 (#356)
+
+From release 1.0.19 the site hosts each release's skill zip beside its
+plugin zip under site/downloads/ as a complete version pair:
+cleanlanguage-<v>.zip and cleanlanguage-plugin-<v>.zip, each with a
+.zip.sha256 sidecar, and SHA256SUMS recording the current pair. The
+short paths /download and /claude/download point at the current hosted
+skill zip as 302 links, the skill latest line sits beside the plugin
+latest line, and /download/checksum stays on the published .sha256. At
+most MAX_HOSTED_VERSIONS (5) pairs stay hosted; the flip removes the
+oldest pair's 4 files when a 6th would stay.
+
+FIRST_PAIRED_VERSION = 1.0.19 is carried with the same value by
+tools/set-release-links.py, tools/check-release-links.py,
+tools/check-headers.py and tools/check-release-checksum-live.py, which
+also share version_key and below_first_paired with the same text. From
+that version every tool refuses the unhosted and plugin-only layouts
+in every state, the pre-tag placeholder window included, keyed on the
+version hosted or due, never on the placeholder; below it both
+pre-pair layouts stay valid, so the committed 1.0.18 hosting passes
+until its next flip. Version components are now canonical, so no 2
+spellings name 1 version.
+
+The writer holds a flip's committed skill zip to --checksum, writes
+both sidecars, the 3 skill-side redirect lines, an owned site/_headers
+rule per hosted file and the static_files entries of every pair, and
+refuses incomplete pairs, a pair above the current version, a 6th pair
+and stray cleanlanguage-named entries before any write, in --check
+mode as in a write. Check 9 validates the paired layout whole, fails
+stray entries and repeated redirect sources in every state, holds the
+shareable short paths, and exempts from check 6 only the pair names it
+validated. Check 7 owns a rule per hosted zip and sidecar and fails a
+half-hosted pair at or above the latch on its own. The live gate binds
+the hosted skill zip and each sidecar to their recorded digests and
+refuses the pre-pair layouts at or above the latch. The dry run copies
+both zips, evicts only pre-pair lone plugin zips below the latch and
+the oldest pairs above the cap, and asserts the hosted pair, the
+sidecar bytes, the skill-side lines and the cap after the flip.
+
+Tests cover the paired owned rules and pair latch of check 7, the
+latch and sidecar binds of the live gate, the paired layout, latch,
+stray-entry, repeated-source and short-path rules of check 9, the
+writer's flip and refusals, the dry run's eviction at the cap, and the
+shared-text pins that hold the latch value and helpers equal across
+the tools that carry them.
