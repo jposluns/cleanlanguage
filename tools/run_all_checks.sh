@@ -22,7 +22,10 @@
 # exits 1 before running anything; when unset, the job count is the smaller of
 # the processor count, read through python3, and 8, and the script exits 1
 # when what python3 prints is not an integer from 1 to 8. A TMPDIR from the
-# caller is resolved to an absolute path before the cd below, and the script
+# caller is resolved to an absolute path before the cd below, keeping every
+# byte of the resolved path, a trailing newline included, so a path that a
+# command substitution would truncate cannot stand in for another entry; a
+# TMPDIR of - names the folder ./-, never OLDPWD; and the script
 # refuses one that is set but empty, one that cannot be entered and one that
 # lies inside the repository, so its work folder cannot land in the tree. At
 # 1 job the commands run 1 at a time in the order of their run lines,
@@ -54,7 +57,11 @@
 # replay: a command with no recorded status, such as the commands of a killed
 # job, has what output it captured replayed and is named with no exit status
 # was recorded; a recorded status is matched as an integer from 0 to 255 and
-# compared as text, and a malformed status, like a recorded command that is
+# compared as text, and each receipt is trusted only when it is a regular
+# file and not a symlink, holding exactly 1 newline-terminated line and
+# nothing else: no second line, no unterminated tail and no NUL byte, which
+# a bare read would drop silently. A malformed status, a receipt of another
+# shape, a recorded command that is
 # not the declared one, a captured output that cannot be read back, or a
 # recorded status whose captured output file is missing, is that command's
 # failure, after which the replay continues, so 1 bad receipt or 1 unreadable
@@ -75,13 +82,21 @@
 # group does not outlive the run (one that starts a session of its own, as a
 # detached daemon does, is out of the script's reach). A wait -n that reaps
 # nothing, as when every remaining job is stopped, is a structural failure,
-# not an unbound variable. Cleanup first takes the pids of bash's own job
+# not an unbound variable; that treatment of a fully stopped pool is
+# verified on bash 5.3 only, and on bash 5.1 or 5.2, which the floor above
+# admits but which were not available to test, wait -n may instead report
+# the stopped job, named then as recording no exit status, or block until
+# the caller kills the script, so an all-stopped pool never passes, though
+# its named failure can differ. Cleanup first takes the pids of bash's own job
 # table, so a job forked before its pid was recorded is covered, then sends
 # each job's process group TERM and CONT, so a stopped group receives the
 # TERM, waits about 1 second through python3 as a bounded grace for TERM
 # handlers, then sends KILL and CONT again, so the closing wait can reap a
 # group that was stopped, and only then removes the work folder. Cleanup runs
-# from a trap on EXIT, through the checked removal of the work folder, and a
+# from a trap on EXIT, installed, with the signal traps, before the work
+# folder is made, with work empty and live declared, so no window stands
+# between the making of the work folder and the trap that removes it,
+# through the checked removal of the work folder, and a
 # trap on HUP, INT, TERM, QUIT and PIPE exits 1 through it; a trapped signal
 # kills the process group of each live job and exits 1 before the replay, so
 # the unfinished commands are not named then, and a caller that kills the
@@ -146,22 +161,38 @@ unset CDPATH
 # A caller's TMPDIR: one that is set but empty is refused, like an invalid
 # RUN_ALL_CHECKS_JOBS, rather than read as unset, and the rest are resolved
 # to an absolute physical path before the cd, so that a relative TMPDIR
-# cannot resolve through the repository root below.
+# cannot resolve through the repository root below. A TMPDIR of exactly -
+# is read as ./-, the folder named -, since a bare cd - would go to OLDPWD
+# even after --. The printf x after pwd -P, stripped again below, keeps
+# every byte of the resolved path: a command substitution drops trailing
+# newlines, so without it a path that ends in a newline would be cut to a
+# shorter text that can name another entry, such as a symlink into the
+# repository, and slip past the inside-the-repository check below.
 if [ -n "${TMPDIR+set}" ] && [ -z "${TMPDIR}" ]; then
   echo "run_all_checks: TMPDIR is set but empty, neither a folder nor unset" >&2
   exit 1
 fi
 if [ -n "${TMPDIR:-}" ]; then
-  resolved_tmpdir="$(cd -- "$TMPDIR" > /dev/null 2>&1 && pwd -P)" || {
+  if [ "$TMPDIR" = - ]; then
+    TMPDIR=./-
+  fi
+  resolved_tmpdir="$(cd -- "$TMPDIR" > /dev/null 2>&1 && pwd -P && printf x)" || {
     echo "run_all_checks: TMPDIR $TMPDIR is not an enterable folder" >&2
     exit 1
   }
-  export TMPDIR="$resolved_tmpdir"
+  export TMPDIR="${resolved_tmpdir%$'\nx'}"
   unset resolved_tmpdir
 fi
 
-cd "$(dirname "$0")/.." || exit 1
-repo_root="$(pwd -P)" || exit 1
+# dirname is checked on its own, and dirname and cd both read -- before the
+# path, so a $0 that starts with - is a path, never an option, and a failed
+# dirname can no longer feed cd an empty folder. repo_root keeps every byte
+# of the physical path through the same printf x as the TMPDIR above.
+script_dir="$(dirname -- "$0")" || exit 1
+cd -- "$script_dir/.." || exit 1
+unset script_dir
+repo_root="$(pwd -P && printf x)" || exit 1
+repo_root="${repo_root%$'\nx'}"
 if [ -n "${TMPDIR:-}" ]; then
   case ${TMPDIR}/ in
     "${repo_root}"/*)
@@ -271,6 +302,7 @@ serial_class=(
 longest_first=(
   "python3 -I tools/test-release-links.py"
   "python3 -I tools/test-build-site.py"
+  "python3 -I tools/test-run-all-checks.py"
   "bash tools/test-ci-status.sh"
   "python3 -I tools/test-install-page.py"
   "python3 -I tools/test-release-checksum-live.py"
@@ -394,7 +426,10 @@ if [ "$self_run_lines" -ne "${#declared[@]}" ]; then
   exit 1
 fi
 
-work="$(mktemp -d)" || exit 1
+# work stays empty, and live declared, until the traps below are installed,
+# so cleanup can run from the EXIT trap at any point after it and remove
+# only a work folder that exists.
+work=""
 declare -A live=()
 prev_bg=""
 
@@ -446,6 +481,11 @@ emit() {
 
 trap cleanup EXIT
 trap 'structural "stopped by HUP, INT, TERM, QUIT or PIPE"' HUP INT TERM QUIT PIPE
+
+# The work folder is made only after the traps above, so a signal that
+# arrives from here on runs cleanup, which removes it; before the traps
+# there was nothing to leak, since work was empty.
+work="$(mktemp -d)" || structural "no work folder could be made"
 
 # find_declared COMMAND: set found_index to the index of the 1 run line whose
 # command is COMMAND and mark it queued, refusing a command that no run line
@@ -573,6 +613,12 @@ while [ "$serial_next" -lt "$serial_total" ] || [ "$free_next" -lt "$free_total"
     if [ -z "${reaped:-}" ] || [ -z "${live[$reaped]:-}" ]; then
       structural "wait -n reaped no started job, so a job was lost or stopped"
     fi
+    # Residual: the reaped leader's pid is free from the moment wait -n
+    # returned it, so in the instant before these 2 kills a full pid-space
+    # wraparound could hand the same id to an unrelated new process group,
+    # which would then be signalled once; that window is accepted as
+    # negligible. The pids cleanup kills are unreaped, so it has no such
+    # window.
     kill -s TERM -- "-$reaped" 2>/dev/null
     kill -s KILL -- "-$reaped" 2>/dev/null
     unset "live[$reaped]"
@@ -586,10 +632,38 @@ while [ "$serial_next" -lt "$serial_total" ] || [ "$free_next" -lt "$free_total"
 done
 set +m
 
+# read_receipt FILE: set receipt to the one line of FILE and return 0 only
+# when FILE is a regular file and not a symlink, holding exactly 1
+# newline-terminated line and nothing else. The NUL probe reads with read -d
+# '', which succeeds only when a NUL byte stands in the file, since a plain
+# read would drop a NUL silently; the second line read must then fail with
+# nothing left over, so a second line and an unterminated tail are both
+# refused. The -f test also keeps the reads off a FIFO, whose open would
+# block.
+read_receipt() {
+  local file=$1 nul extra
+  receipt=""
+  if [ ! -f "$file" ] || [ -L "$file" ]; then
+    return 1
+  fi
+  nul=""
+  if IFS= read -r -d '' nul < "$file"; then
+    return 1
+  fi
+  extra=""
+  {
+    IFS= read -r receipt || return 1
+    if IFS= read -r extra || [ -n "$extra" ]; then
+      return 1
+    fi
+  } < "$file"
+}
+
 # Replay in declared order, reading no output before the receipt of its
 # command is final. A command with no status record still has the output it
 # captured replayed, then is named; a status that is not an integer from 0 to
-# 255, matched and compared as text, a recorded command that is not the
+# 255, matched and compared as text, a status or command receipt that
+# read_receipt above refuses, a recorded command that is not the
 # declared one, a captured output that cat cannot read back, or a recorded
 # status whose captured output file is missing is that command's failure, and
 # the replay continues, so 1 bad receipt or 1 unreadable or missing output
@@ -613,12 +687,18 @@ for i in "${!declared[@]}"; do
     failed+=("$cmd (no exit status was recorded)")
     continue
   fi
-  status=""
-  IFS= read -r status < "$work/status.$i" || status=""
-  recorded=""
-  if [ -e "$work/cmd.$i" ]; then
-    IFS= read -r recorded < "$work/cmd.$i" || recorded=""
+  if ! read_receipt "$work/status.$i"; then
+    emit '==> the status receipt of %s is not 1 whole line on a regular file\n' "$cmd"
+    failed+=("$cmd (a malformed status receipt was recorded)")
+    continue
   fi
+  status=$receipt
+  if ! read_receipt "$work/cmd.$i"; then
+    emit '==> the command receipt of %s is missing or not 1 whole line on a regular file\n' "$cmd"
+    failed+=("$cmd (no whole command receipt was recorded)")
+    continue
+  fi
+  recorded=$receipt
   if [ "$recorded" != "$cmd" ]; then
     emit '==> the recorded command %s is not the declared: %s\n' "${recorded:-(none)}" "$cmd"
     failed+=("$cmd (another command was recorded)")
