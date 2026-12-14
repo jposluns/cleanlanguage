@@ -461,9 +461,14 @@ REGION_CHILDREN = [("p", ["lbl"]), ("div", [])]
 STYLESHEETS = [REPO_ROOT / "site/assets/baseline" / name for name in ("fonts.css", "palettes.css", "baseline.css")] + [
     path for path in [REPO_ROOT / "site-src/assets/site.css"] if path.exists()]
 # A selector, whitespace collapsed, that matches() here and the generator's selector_matches() read: compound
-# selectors, each a name or *, then .class parts, or .class parts alone, joined by descendant or child (>) combinators.
+# selectors, each a name or *, then .class parts, or .class parts alone, joined by descendant or child (>) combinators;
+# the last may also carry attribute parts and end with the ::before or ::after pseudo-element (the 1.18.0 stacked-table
+# rule, table.stack td[data-th]::before), a form both read as matching no element, since a pseudo-element's generated
+# content is not the source text the scan reads. An attribute part without the pseudo-element stays unread, so a new
+# stylesheet rule of that form fails the coverage check until the grammar is extended on purpose.
 COMPOUND = r"(?:(?:[a-z][a-z0-9]*|\*)(?:\.[A-Za-z0-9_-]+)*|(?:\.[A-Za-z0-9_-]+)+)"
-SIMPLE_SELECTOR = re.compile(rf"{COMPOUND}(?: > {COMPOUND}| {COMPOUND})*")
+PSEUDO_TAIL = r"(?:(?:\[[a-z][a-z0-9-]*\])*::(?:before|after))?"
+SIMPLE_SELECTOR = re.compile(rf"{COMPOUND}(?: > {COMPOUND}| {COMPOUND})*{PSEUDO_TAIL}")
 # The properties that can show text in small capitals, which the label rule does not read, and what in their value
 # (lower case, whitespace collapsed) fails closed: a caps keyword (small-caps, all-small-caps, petite-caps,
 # all-petite-caps, titling-caps) or unicase, a small-capital OpenType feature (smcp, c2sc, pcap, c2pc, unic, titl), a
@@ -544,8 +549,11 @@ def shown_upper(open_elements: list[tuple[str, list[str]]], inherited: bool) -> 
 
 def matches(selector: str, open_elements: list[tuple[str, list[str]]]) -> bool:
     """Whether selector, a SIMPLE_SELECTOR, matches the last of open_elements, (name, classes) outermost first, given
-    the others as its ancestors."""
+    the others as its ancestors. A selector whose subject carries a pseudo-element matches no element, as the
+    generator's selector_matches() reads it: its rule styles generated content, not the source text the scan reads."""
     *rest, subject = selector.replace(">", " > ").split()
+    if "::" in subject:
+        return False
     name, *classes = subject.split(".")
     if not open_elements or name not in ("", "*", open_elements[-1][0]):
         return False
@@ -2877,6 +2885,25 @@ def check_family_pages(failures: list[str]) -> int:
     return 2
 
 
+def check_home_tiles(failures: list[str]) -> int:
+    """The landing page's Start here list holds exactly 4 tiles, in the source and in the committed page: baseline
+    1.18.0 holds a home page to four Start here destinations, five or six only with the owner's approval
+    (SPECIFICATION.md section 7.3, CHANGELOG.md, owner rulings 2026-12-12 (18:31 and 18:57)), and the maintainer chose
+    4 for this site by dropping the Copy the instructions tile (2026-12-13). The entries placement pins fix where the
+    entries classes sit, not how many tiles the list holds, so a fifth tile would pass them; it fails here instead."""
+    for name, path in (("the source site-src/pages/home.html", REPO_ROOT / "site-src/pages/home.html"),
+                       ("the committed page site/index.html", REPO_ROOT / "site/index.html")):
+        text = path.read_text(encoding="utf-8")
+        lists = text.split('<ol class="entries">')
+        if len(lists) != 2:
+            failures.append(f"home tiles: {name} holds {len(lists) - 1} ol.entries, expected exactly 1")
+            continue
+        tiles = lists[1].split("</ol>", 1)[0].count("<li>")
+        if tiles != 4:
+            failures.append(f"home tiles: the ol.entries of {name} holds {tiles} li, expected exactly 4")
+    return 2
+
+
 STATED_COUNT = re.compile(r"the same content the full download saves \((\d+) characters\)")
 
 
@@ -3361,8 +3388,8 @@ PIN_DATE = "2000-01-02"
 COMMITTED_PREVIEW = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8")).get("preview") is True
 VERIFY_PAGE_PINS = {
     False: {
-        "placeholder": "bfef3548dcef53861152bb3e34e2a2c417c56a9d34bc1d579c50a57523dc4048",
-        "published": "f4d7be4b595deb1774b8ea7f6501158b0ce6e1b6f1b8f477ced830e77ba4065b",
+        "placeholder": "efd83d6ca1d398ab50bdd05dbc36a8331450352890af68a5fec0337196bfbb9e",
+        "published": "835c2419c6e8f0b2de4a0d7b34f93562cdbbcc9acaebd4634a8f59e0de368e80",
     },
     True: {"placeholder": None, "published": None},
 }
@@ -3621,7 +3648,7 @@ def check_committed_render(failures: list[str]) -> int:
     return len(cases)
 
 
-# The footer signature of baseline 1.17.0 and the licence page in the owner's form, which departs from baseline 1.17.0
+# The footer signature of baseline 1.18.0 and the licence page in the owner's form, which departs from baseline 1.18.0
 # section 7.16, as check_licence_page_and_signature reads them.
 # The generator holds the signature as 3 whole literals. LICENCE_SIGNATURE holds the second of them whole, then the
 # third, less its closing </a></div> tags, split into 3 adjacent literals around the at sign; it leaves out the
@@ -3641,7 +3668,7 @@ LICENCE_CALLOUT = (
 # fails until the pin is updated on purpose. To update it: read the whole page, confirm that it states the licence and
 # summarizes it as the licence text reads, replace the digest in the same commit as the change, and name the update in
 # the pull request description.
-LICENCE_PAGE_SHA256S = {False: "8c64791dc381fc437bca811ef67d4e6a6b44c277896bef0449ec952a344b96d2", True: None}
+LICENCE_PAGE_SHA256S = {False: "30a5012a1ac7fc8542e24c9afdf7d00260ed278a9647c7af3a281f8527504d7f", True: None}
 LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
 LICENCE_BUILD = "the build of the copied generator"
@@ -3682,8 +3709,8 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
 
 
 def check_licence_page_and_signature(failures: list[str]) -> int:
-    """The footer signature of baseline 1.17.0 and the licence page in the owner's form, which departs from baseline
-    1.17.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
+    """The footer signature of baseline 1.18.0 and the licence page in the owner's form, which departs from baseline
+    1.18.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
     page's signature tile carries the lower-case visible text of the reference markup, with its spans and aria-label;
     license/index.html holds the owner's callout sentence, is byte for byte the pinned page (LICENCE_PAGE_SHA256), and
     holds none of LICENCE_ABSENT; the served site/license/index.html must be the pinned page as well. Each of 6 flips,
@@ -5713,6 +5740,7 @@ def main() -> int:
     ran += check_clean_build(failures)
     ran += check_staged_build(failures)
     ran += check_family_pages(failures)
+    ran += check_home_tiles(failures)
     ran += check_stated_count(failures)
     ran += check_footer(failures)
     ran += check_favicon(failures)

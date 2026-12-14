@@ -39,7 +39,7 @@
   "about_paths": ["disclosure/", "license/"],
   "about_linkers": ["home", "disclosure", "license"],
   "pages": [
-    {"id": "home", "path": "", "title": "Home", "nav_label": "Home", "source": "home.html", "scripts": ["copy.js"], "modified": "2026-12-02", "published": "2026-07-27",
+    {"id": "home", "path": "", "title": "Home", "nav_label": "Home", "source": "home.html", "scripts": ["copy.js"], "modified": "2026-12-14", "published": "2026-07-27",
      "description": "Free rules that strip robotic tone, filler, and jargon from AI writing on Claude, ChatGPT, Gemini, and Copilot, while telling your AI to keep your facts."},
     {"id": "standard", "path": "standard/", "title": "The standard", "nav_label": "The standard", "source": "standard.html", "rail": "list", "scripts": ["copy.js"], "modified": "2026-12-02", "published": "2026-07-28",
      "description": "The Clean Language standard: precedence order, operating modes, core style, and what it removes and preserves."},

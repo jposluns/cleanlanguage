@@ -1096,7 +1096,7 @@ CLASS_PIN = {
 # pages give 1 of those elements (href, say) makes the gate refuse them; check 8 in the docstring gives the procedure.
 RULE_ATTRIBUTES = (
     "aria-current", "aria-disabled", "aria-pressed", "data-col-toggles", "data-grp", "data-heat", "data-preset",
-    "data-scheme",
+    "data-scheme", "data-th", "open",
 )
 # Check 8: for each kind of checked element, the attributes the 6 committed pages give, by tag, that element (the first
 # map), each of its ancestors (the second) and each element it holds (the third); any other tag there carries no

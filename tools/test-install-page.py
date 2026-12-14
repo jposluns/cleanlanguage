@@ -596,7 +596,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "38ff72b3e3789f106254bf3c47fd711b07a46e9c4789a38cb9151fa04f9511f8"
+GATE_SHA256 = "6dfbb4b29e0d64735df6449d258c8b218c65cb7557f0f713534575d739e1a4cf"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -725,6 +725,10 @@ INSTALL_HEADER = "which this gate reads, failing closed, as able to match an ins
 # and a rule of site/_redirects whose source the gate reads, failing closed, as able to match an install page or a file
 # the pages load.
 GIVEN = "which the committed pages do not give"
+# The gate's message for an attribute of its RULE_ATTRIBUTES, which an attribute selector of a pinned stylesheet rule
+# names: from baseline 1.18.0 those rules name 'open' (.navmenu[open] > summary::after) and 'data-th' (the
+# table.stack rules), so a checked element that carries either is refused by this branch, before ATTRIBUTE_PIN.
+RULE_NAMED = "which a pinned stylesheet rule names (RULE_ATTRIBUTES)"
 HEAD_PINNED = "(HEAD_PIN)"
 REDIRECT = ("which this gate reads, failing closed, as able to match an install page or a file the install pages load; "
             "a rule that matches such a path can send the reader away")
@@ -1670,7 +1674,7 @@ CASES = [
     # The pin refuses a dialog around the whole row, so the label of 1 link sits in it.
     ("a family link whose label is in an open dialog",
         edit(PAGE, CLAUDE_LINK, CLAUDE_LINK.replace(">Claude<", "><dialog open>Claude</dialog><")),
-        (1, "a dialog inside a family link carries the attribute 'open', " + GIVEN)),
+        (1, "a dialog inside a family link carries the attribute 'open', " + RULE_NAMED)),
     ("a family page heading with popover", edit(CLAUDE, "<h1>", '<h1 popover="manual">'), 1),
     ("a family page heading inside a dialog without open", wrap(CHATGPT, "<h1>", "</h1>", "<dialog>", "</dialog>"), 1),
     ("a family page heading inside a closed details", wrap(GEMINI, "<h1>", "</h1>", "<details>", "</details>"), 1),
@@ -1685,7 +1689,7 @@ CASES = [
     ("a family page heading after the summary of a closed details",
         wrap(COPILOT, "<h1>", "</h1>", "<details><summary>More</summary>", "</details>"), 1),
     ("a family page heading inside an open dialog", wrap(OTHER, "<h1>", "</h1>", '<dialog open="">', "</dialog>"),
-        (1, "a dialog around the <h1> carries the attribute 'open', " + GIVEN)),
+        (1, "a dialog around the <h1> carries the attribute 'open', " + RULE_NAMED)),
     ("a family page step list with popover", edit(OTHER, STEPS, '<ol class="steps" popover>'), 1),
     ("a family page step list inside a dialog without open", wrap(OTHER, STEPS, "</ol>", "<dialog>", "</dialog>"), 1),
     ("a family page step list inside a closed details",
@@ -1698,7 +1702,7 @@ CASES = [
     ("a family page step list hidden until found", edit(OTHER, STEPS, '<ol class="steps" hidden="until-found">'), 1),
     ("a family page step list inside an open details",
         wrap(OTHER, STEPS, "</ol>", "<details open><summary>Steps</summary>", "</details>"),
-        (1, "a details around a step list carries the attribute 'open', " + GIVEN)),
+        (1, "a details around a step list carries the attribute 'open', " + RULE_NAMED)),
     ("a family page step list with data-popover", edit(OTHER, STEPS, '<ol class="steps" data-popover="auto">'),
         (1, "a step list carries the attribute 'data-popover', " + GIVEN)),
     # The gate ignores "/>" on an element that is not void, as a browser may, but for an svg and a shape (SVG_SHAPES)
