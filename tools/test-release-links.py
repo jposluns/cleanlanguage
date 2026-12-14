@@ -3682,7 +3682,9 @@ class LatchTest(unittest.TestCase):
     plugin-only layout, which also fails whenever the SKILL.md version is above the latch, and the SKILL.md version
     while nothing is hosted), never on the placeholder; the window that
     models main (SKILL.md at the latch, the previous version hosted plugin-only below it) passes, and below the
-    latch both pre-pair layouts stay valid, so the committed tree hosted before pairs passes until its next flip. On
+    latch the plugin-only layout stays valid only while the SKILL.md version is not above the latch
+    (above_first_paired) and the unhosted layout only while the SKILL.md version is itself below it, so the
+    committed tree hosted before pairs passes until its next flip at the latch. On
     the fixture of ReleaseSourceTest (SKILL.md 1.0.14), with the latch patched onto the fixture's versions;
     SharedTextTest pins the real value."""
 
@@ -3904,11 +3906,14 @@ class StrayEntryTest(unittest.TestCase):
 
 
 class WriterLatchTest(unittest.TestCase):
-    """The writer's side of the pair latch and the stray listing: a run that would keep the unhosted or the
-    plugin-only layout at or above FIRST_PAIRED_VERSION is refused with nothing written, in the pre-tag placeholder
+    """The writer's side of the pair latch and the stray listing: a run that would keep the unhosted layout while
+    --version is not below FIRST_PAIRED_VERSION, or the plugin-only layout while the hosted version is not below
+    it or --version is above it (above_first_paired), is refused with nothing written, in the pre-tag placeholder
     window as in the published state, keyed on the version hosted or due, never on the placeholder; the window that
     models main (SKILL.md at the latch with the previous version hosted plugin-only below it) passes the writer and
-    the gates; below the latch both kept layouts pass the writer and check 9, as the committed tree's pre-pair state
+    the gates; the kept unhosted layout passes the writer and check 9 while --version is below the latch, and the
+    kept plugin-only layout while the hosted version is below it and --version is not above it, as the committed
+    tree's pre-pair state
     must until its next flip; and a stray cleanlanguage-named entry is refused in every layout. On the fixture of
     WriterTest, whose setUp pins the latch out of reach; each latch case re-patches it onto the fixture's
     versions."""
@@ -4037,13 +4042,32 @@ class WriterLatchTest(unittest.TestCase):
             self.assertEqual(code, 0, err)
             self.assertEqual(self.gate_code(), 0)
 
-    def test_below_the_latch_the_published_kept_layouts_pass_the_writer_and_the_gate(self):
+    def test_below_the_latch_the_published_kept_plugin_only_layout_passes_the_writer_and_the_gate(self):
+        # The plugin-only half of the kept layouts: the hosted version (self.next) is below the latch and
+        # --version (self.next) is not above it, so the published keeping run and check 9 pass; once --version is
+        # above the latch the same layout is refused
+        # (test_a_placeholder_keeping_run_above_the_latch_cannot_keep_the_plugin_only_layout).
         major_minor, patch = self.next.rsplit(".", 1)
         above = f"{major_minor}.{int(patch) + 1}"
         plugin = self.host_zip(self.next)
         (self.root / "site/downloads/SHA256SUMS").write_text(
             f"{'a' * 64}  cleanlanguage-{self.next}.zip\n{plugin}  cleanlanguage-plugin-{self.next}.zip\n",
             encoding="utf-8")
+        with unittest.mock.patch.object(writer, "FIRST_PAIRED_VERSION", above), \
+                unittest.mock.patch.object(gate, "FIRST_PAIRED_VERSION", above), \
+                unittest.mock.patch.object(headers_gate, "FIRST_PAIRED_VERSION", above):
+            code, err = self.main_code(*self.published_args())
+            self.assertEqual(code, 0, err)
+            self.assertEqual(self.gate_code(), 0)
+
+    def test_below_the_latch_the_published_kept_unhosted_layout_passes_the_writer_and_the_gate(self):
+        # The unhosted half of the kept layouts: nothing is hosted (the fixture's unhost) and --version
+        # (self.next) is below the latch, so the published keeping run and check 9 pass, as the committed tree's
+        # unhosted state did before pairs; at or above the latch the same run is refused
+        # (test_a_published_run_in_the_unhosted_state_at_the_latch_is_refused).
+        major_minor, patch = self.next.rsplit(".", 1)
+        above = f"{major_minor}.{int(patch) + 1}"
+        self.assertFalse((self.root / "site/downloads/SHA256SUMS").exists())
         with unittest.mock.patch.object(writer, "FIRST_PAIRED_VERSION", above), \
                 unittest.mock.patch.object(gate, "FIRST_PAIRED_VERSION", above), \
                 unittest.mock.patch.object(headers_gate, "FIRST_PAIRED_VERSION", above):
@@ -4407,13 +4431,16 @@ def assignment_text(relative: str, name: str):
     raise AssertionError(f"{relative} assigns no {name}")
 
 
-# The tools that carry the pair latch: the writer, check 9 and the live gate refuse the unhosted layout whenever
-# the release due is at or above FIRST_PAIRED_VERSION and the plugin-only layout whenever the hosted version is at
-# or above it or the release due is above it (above_first_paired), in every state, the pre-tag placeholder window
-# included, so only the latch release's own pre-tag window may keep its predecessor hosted plugin-only; check 7
-# demands the complete pair for any hosted pair member at or above the latch and for any skill-family or sidecar
-# member below it (check 7 reads only site/_headers and site/downloads, so the unhosted layout is held by the
-# other 3).
+# The tools that carry the pair latch: the writer and check 9 refuse the unhosted layout whenever the release due
+# is not below FIRST_PAIRED_VERSION and the plugin-only layout whenever the hosted version is not below it or the
+# release due is above it (above_first_paired), in every state, the pre-tag placeholder window included, so only
+# the latch release's own pre-tag window may keep its predecessor hosted plugin-only; the live gate keys the
+# unhosted layout on the verify page's version and the plugin-only layout on the hosted version and the release
+# due (the SKILL.md version in the pre-tag state, the page's release otherwise); check 7 reads no release version
+# and holds the layout paired once any skill-family file or .zip.sha256 sidecar is hosted anywhere (then every
+# hosted version is a complete pair), demands the pair of any hosted pair member at or above the latch, otherwise
+# keeps at most 1 lone plugin zip, and demands SHA256SUMS exactly while any family name is hosted (check 7 reads
+# only site/_headers and site/downloads, so the unhosted layout is held by the other 3).
 LATCH_TOOLS = ("tools/set-release-links.py", "tools/check-release-links.py", "tools/check-headers.py",
                "tools/check-release-checksum-live.py")
 
@@ -4484,7 +4511,8 @@ class SharedTextTest(unittest.TestCase):
 
     def test_the_first_paired_version_is_1_pinned_value_in_the_4_tools(self):
         # The latch: 1.0.19 is the first release whose post-publish site update hosts the version pair, so from it
-        # the published state refuses the plugin-only and the unhosted layout. The value is pinned here so a copy
+        # the writer, check 9 and the live gate refuse the unhosted and the plugin-only layout, each keyed as the
+        # shared FIRST_PAIRED_VERSION comment of the 4 tools says. The value is pinned here so a copy
         # cannot drift and a later change to it is a deliberate test change.
         texts = {relative: assignment_text(relative, "FIRST_PAIRED_VERSION") for relative in LATCH_TOOLS}
         self.assertEqual(set(texts.values()), {"1.0.19"}, texts)

@@ -482,12 +482,18 @@ HOSTED_SKILL_LINE = re.compile(r"/downloads/(?:SHA256SUMS[^ \n]*|cleanlanguage(?
 # the published SHA256SUMS (github_plugin_zip_code).
 FIRST_PLUGIN_RELEASE = "1.0.17"
 # The first release whose post-publish site update hosts the version pair (the skill zip beside the plugin zip, each
-# with its .zip.sha256 sidecar). The writer, check 9 and the live gate refuse the unhosted layout whenever the
-# release due (the SKILL.md or --version release) is at or above this version (below_first_paired), and the
-# plugin-only layout whenever the hosted version is at or above it or the release due is above it
-# (above_first_paired), in the pre-tag window as in the published state, so only this version's own pre-tag window
-# may keep its predecessor hosted plugin-only; check 7, which reads no release version, demands the complete pair of
-# any hosted pair member at or above it and of any skill-family or sidecar member below it.
+# with its .zip.sha256 sidecar). The writer and check 9 refuse the unhosted layout whenever the release due (the
+# SKILL.md or --version release) is not below this version (below_first_paired), and the plugin-only layout whenever
+# the hosted version is not below it or the release due is above it (above_first_paired), in the pre-tag window as
+# in the published state, so only this version's own pre-tag window may keep its predecessor hosted plugin-only. The
+# live gate (check_plugin_side of tools/check-release-checksum-live.py) keys on the verify page: it refuses the
+# unhosted layout whenever the page's version is not below the latch, and the plugin-only layout whenever the hosted
+# version is not below the latch or the release due (the SKILL.md version while the page carries the pre-tag note,
+# the page's release otherwise) is above it. Check 7, which reads no release version and no SHA256SUMS content,
+# holds the layout paired once any skill-family file or .zip.sha256 sidecar is hosted anywhere (is_paired of
+# tools/set-release-links.py and check 9 read it so): then every hosted version is a complete pair; a hosted pair
+# member at or above the latch demands its pair in either layout; otherwise at most 1 lone plugin zip, kept from
+# before pairs were hosted, may stay, and SHA256SUMS is hosted exactly while any family name is.
 # tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
 # tools/check-release-checksum-live.py carry this constant with the same value; tools/test-release-links.py holds
 # the 4 equal and pins the value.
@@ -971,12 +977,14 @@ def version_key(version: str) -> tuple[int, int, int] | None:
 
 def below_first_paired(version: str) -> bool:
     """Whether version is a comparable X.Y.Z (version_key) below FIRST_PAIRED_VERSION, the first release whose
-    post-release site update hosts the version pair: only below it may the hosted side keep the plugin-only layout,
-    and only below it may the site keep the unhosted layout, in the pre-tag window as in the published state. A
-    version that version_key cannot read is never below, so an incomparable version fails closed.
-    tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
-    tools/check-release-checksum-live.py carry this function with the same text; tools/test-release-links.py holds
-    the 4 equal."""
+    post-release site update hosts the version pair. Only while the hosted version is below it, and the release due
+    is not above it (above_first_paired), may the hosted side keep the plugin-only layout, and only while the
+    version its caller keys on (the release due in the writer and check 9, the verify page's version in the live
+    gate) is below it may the site keep the unhosted layout, in the pre-tag window as in the published state; check
+    7 keys on the versions in the hosted file names alone. A version that version_key cannot read is never below,
+    so an incomparable version fails closed. tools/set-release-links.py, tools/check-release-links.py,
+    tools/check-headers.py and tools/check-release-checksum-live.py carry this function with the same text;
+    tools/test-release-links.py holds the 4 equal."""
     key, first = version_key(version), version_key(FIRST_PAIRED_VERSION)
     return key is not None and first is not None and key < first
 

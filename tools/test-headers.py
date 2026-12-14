@@ -907,8 +907,8 @@ class PairedOwnedRulesTest(unittest.TestCase):
     host = OwnedRulesTest.host
 
     def test_rules_for_the_hosted_skill_zip_and_sidecar_pass(self):
-        # The whole pair is hosted: a skill-family file makes its version's pair due (PairLatchTest), so the passing
-        # fixture of the owned rules hosts all 4 files with their rules.
+        # The whole pair is hosted: a skill-family file makes the layout paired, so every hosted version's pair is
+        # due (PairLatchTest) and the passing fixture of the owned rules hosts all 4 files with their rules.
         self.host(SKILL, SIDECAR, PLUGIN, f"{PLUGIN}.sha256", "SHA256SUMS")
         code, text = self.run_gate(GOOD_LINES + SKILL_LINES + SIDECAR_LINES + PLUGIN_LINES
                                    + sidecar_rule_lines(f"{PLUGIN}.sha256") + SUMS_LINES)
@@ -953,8 +953,11 @@ class PairLatchTest(unittest.TestCase):
     """Check 7's pair latch: a hosted pair member of either family, a zip or a .zip.sha256 sidecar, at or above
     FIRST_PAIRED_VERSION demands the 3 other files of its pair, whatever state the site is in, so the plugin-only
     layout rolled back after pairs shipped, a lone skill zip and a lone sidecar each fail this gate on its own;
-    below the latch a hosted skill-family file or sidecar makes its version's whole pair due too, and only the lone
-    plugin zip kept from before pairs were hosted passes, as the committed 1.0.18 state must until its next flip. The rules of a near-miss owned name,
+    any hosted skill-family file or sidecar, anywhere in the layout, makes the layout paired (as is_paired of
+    tools/set-release-links.py and check 9 read it) and so makes every hosted version's whole pair due, and only
+    1 lone plugin zip kept from before pairs were hosted, below the latch and with no pair member of any version
+    beside it, passes, as the committed 1.0.18 state must until its next flip; SHA256SUMS is hosted exactly while
+    any family name is. The rules of a near-miss owned name,
     a near-miss instructions name included, are refused while no such file is hosted (the broadened OWNED_PATTERN),
     and an entry at a real instructions file name that is not a regular file exits 3."""
 
@@ -1027,6 +1030,51 @@ class PairLatchTest(unittest.TestCase):
                          "site/downloads/cleanlanguage-1.0.18.zip, site/downloads/cleanlanguage-1.0.18.zip.sha256; "
                          "a hosted skill-family file or .zip.sha256 sidecar makes the whole pair of version 1.0.18 "
                          "due, both zips and both .zip.sha256 sidecars.")
+
+    def test_a_lone_plugin_zip_beside_another_versions_pair_fails(self):
+        # The layout-wide trigger: the complete 1.0.19 pair makes the layout paired, so the un-evicted lone
+        # 1.0.18 plugin zip beside it misses its own pair and fails, as is_paired of the writer and check 9 read
+        # the same tree.
+        skill = "cleanlanguage-1.0.19.zip"
+        kept = "cleanlanguage-plugin-1.0.18.zip"
+        self.host(skill, f"{skill}.sha256", self.LATCHED, f"{self.LATCHED}.sha256", kept, "SHA256SUMS")
+        lines = (GOOD_LINES + zip_rule_lines(skill) + sidecar_rule_lines(f"{skill}.sha256")
+                 + zip_rule_lines(self.LATCHED) + sidecar_rule_lines(f"{self.LATCHED}.sha256")
+                 + zip_rule_lines(kept) + SUMS_LINES)
+        self.expect_fail(lines,
+                         "site/downloads/cleanlanguage-plugin-1.0.18.zip is hosted without "
+                         "site/downloads/cleanlanguage-1.0.18.zip, site/downloads/cleanlanguage-1.0.18.zip.sha256, "
+                         "site/downloads/cleanlanguage-plugin-1.0.18.zip.sha256; a hosted skill-family file or "
+                         ".zip.sha256 sidecar makes the whole pair of version 1.0.18 due, both zips and both "
+                         ".zip.sha256 sidecars.")
+
+    def test_a_hosted_family_without_sha256sums_fails(self):
+        # SHA256SUMS is the record of the hosted zips: a hosted family name without it fails, below the latch as
+        # at it.
+        for name in ("cleanlanguage-plugin-1.0.18.zip", self.LATCHED):
+            with self.subTest(name=name):
+                self.tearDown()
+                self.setUp()
+                self.host(name)
+                self.expect_fail(GOOD_LINES + zip_rule_lines(name),
+                                 f"site/downloads/{name} is hosted, but site/downloads/SHA256SUMS, the record of "
+                                 "the hosted zips, is absent.")
+
+    def test_sha256sums_without_a_hosted_family_fails(self):
+        self.host("SHA256SUMS")
+        self.expect_fail(GOOD_LINES + SUMS_LINES,
+                         "site/downloads/SHA256SUMS is hosted, but no zip or .zip.sha256 sidecar of either family "
+                         "is; SHA256SUMS is the record of the hosted zips.")
+
+    def test_two_lone_plugin_zips_below_the_latch_fail(self):
+        # The plugin-only layout keeps exactly 1 lone plugin zip, the one SHA256SUMS names; check 7 reads no
+        # SHA256SUMS content, so 2 lone zips fail whichever the record names.
+        first, second = "cleanlanguage-plugin-1.0.17.zip", "cleanlanguage-plugin-1.0.18.zip"
+        self.host(first, second, "SHA256SUMS")
+        self.expect_fail(GOOD_LINES + zip_rule_lines(first) + zip_rule_lines(second) + SUMS_LINES,
+                         f"site/downloads/{first}, site/downloads/{second} are 2 lone plugin zips, but the "
+                         "plugin-only layout kept from before pairs were hosted keeps exactly 1, the zip "
+                         "site/downloads/SHA256SUMS names.")
 
     def test_a_near_miss_rule_without_its_file_fails(self):
         for pattern in ("/downloads/cleanlanguage.zip", "/downloads/cleanlanguage-skill-latest.zip",

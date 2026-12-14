@@ -104,10 +104,14 @@ What it verifies
    headers of check 2. From ``FIRST_PAIRED_VERSION`` a hosted version is a
    complete pair, so a hosted pair member of either family (a zip or a
    ``.zip.sha256`` sidecar) at or above it without the 3 other files of its
-   pair fails (pair_problems), whatever state the site is in, and below it
-   a hosted skill-family file or sidecar makes its version's whole pair due
-   too; below it the plugin-only layout of a lone plugin zip, kept from
-   before pairs were hosted, passes. Residual: check 7
+   pair fails (pair_problems), whatever state the site is in. Once any
+   skill-family file or ``.zip.sha256`` sidecar is hosted anywhere, the
+   layout is paired, as ``is_paired`` of ``tools/set-release-links.py`` and
+   check 9 of ``tools/check-release-links.py`` read it, and every hosted
+   version's whole pair is due; while the layout is not paired, at most 1
+   lone plugin zip, kept from before pairs were hosted and below the latch
+   only, passes, and ``SHA256SUMS`` is hosted exactly while any family name
+   is. Residual: check 7
    holds only the owned rules, so a
    broader rule such as ``/downloads/*`` that sets ``Cache-Control`` on a
    hosted file passes check 7. Before it reads a hosted file, check 7 reads
@@ -215,12 +219,18 @@ OWNED_PATTERN = re.compile(r"/downloads/(?:SHA256SUMS|cleanlanguage-plugin.*|"
 # 4 equal.
 INSTRUCTIONS = re.compile(r"cleanlanguage-instructions(?:-(?:8|11|29)k)?\.md")
 # The first release whose post-publish site update hosts the version pair (the skill zip beside the plugin zip, each
-# with its .zip.sha256 sidecar). The writer, check 9 and the live gate refuse the unhosted layout whenever the
-# release due (the SKILL.md or --version release) is at or above this version (below_first_paired), and the
-# plugin-only layout whenever the hosted version is at or above it or the release due is above it
-# (above_first_paired), in the pre-tag window as in the published state, so only this version's own pre-tag window
-# may keep its predecessor hosted plugin-only; check 7, which reads no release version, demands the complete pair of
-# any hosted pair member at or above it and of any skill-family or sidecar member below it.
+# with its .zip.sha256 sidecar). The writer and check 9 refuse the unhosted layout whenever the release due (the
+# SKILL.md or --version release) is not below this version (below_first_paired), and the plugin-only layout whenever
+# the hosted version is not below it or the release due is above it (above_first_paired), in the pre-tag window as
+# in the published state, so only this version's own pre-tag window may keep its predecessor hosted plugin-only. The
+# live gate (check_plugin_side of tools/check-release-checksum-live.py) keys on the verify page: it refuses the
+# unhosted layout whenever the page's version is not below the latch, and the plugin-only layout whenever the hosted
+# version is not below the latch or the release due (the SKILL.md version while the page carries the pre-tag note,
+# the page's release otherwise) is above it. Check 7, which reads no release version and no SHA256SUMS content,
+# holds the layout paired once any skill-family file or .zip.sha256 sidecar is hosted anywhere (is_paired of
+# tools/set-release-links.py and check 9 read it so): then every hosted version is a complete pair; a hosted pair
+# member at or above the latch demands its pair in either layout; otherwise at most 1 lone plugin zip, kept from
+# before pairs were hosted, may stay, and SHA256SUMS is hosted exactly while any family name is.
 # tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
 # tools/check-release-checksum-live.py carry this constant with the same value; tools/test-release-links.py holds
 # the 4 equal and pins the value.
@@ -245,12 +255,14 @@ def version_key(version: str) -> tuple[int, int, int] | None:
 
 def below_first_paired(version: str) -> bool:
     """Whether version is a comparable X.Y.Z (version_key) below FIRST_PAIRED_VERSION, the first release whose
-    post-release site update hosts the version pair: only below it may the hosted side keep the plugin-only layout,
-    and only below it may the site keep the unhosted layout, in the pre-tag window as in the published state. A
-    version that version_key cannot read is never below, so an incomparable version fails closed.
-    tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
-    tools/check-release-checksum-live.py carry this function with the same text; tools/test-release-links.py holds
-    the 4 equal."""
+    post-release site update hosts the version pair. Only while the hosted version is below it, and the release due
+    is not above it (above_first_paired), may the hosted side keep the plugin-only layout, and only while the
+    version its caller keys on (the release due in the writer and check 9, the verify page's version in the live
+    gate) is below it may the site keep the unhosted layout, in the pre-tag window as in the published state; check
+    7 keys on the versions in the hosted file names alone. A version that version_key cannot read is never below,
+    so an incomparable version fails closed. tools/set-release-links.py, tools/check-release-links.py,
+    tools/check-headers.py and tools/check-release-checksum-live.py carry this function with the same text;
+    tools/test-release-links.py holds the 4 equal."""
     key, first = version_key(version), version_key(FIRST_PAIRED_VERSION)
     return key is not None and first is not None and key < first
 
@@ -485,25 +497,42 @@ def owned_rules(entries: list[tuple[int, str, str, str, str | None]], hosted: se
 
 
 def pair_problems(hosted: set[str]) -> list[str]:
-    """Check 7, the pair latch: from FIRST_PAIRED_VERSION on a hosted version is a complete pair, so a hosted pair
-    member of either family, a zip or a .zip.sha256 sidecar, at or above it (below_first_paired) without the 3 other
-    files of its pair is a rolled-back or half-hosted layout, the plugin-only layout rolled back after pairs shipped
-    included, and fails; below it a hosted skill-family file or .zip.sha256 sidecar makes its version's whole pair
-    due too (the paired layout, as is_paired of tools/set-release-links.py and check 9 read it), and only the lone
-    plugin zip kept from before pairs were hosted passes. tools/check-release-links.py holds pairs whole in every
-    detail; this latch keeps this gate from passing a rolled-back layout on its own."""
+    """Check 7, the pair latch: the hosted layout is paired once any hosted name of either family is a skill-family
+    file or a .zip.sha256 sidecar, anywhere in the layout, exactly as is_paired of tools/set-release-links.py and
+    the paired test of check 9 of tools/check-release-links.py read the same names; then every hosted version is a
+    complete pair, so any hosted family name whose version misses any of the 4 pair files, a lone plugin zip kept
+    beside another version's pair member included, fails. A hosted pair member at or above FIRST_PAIRED_VERSION
+    (below_first_paired) demands its complete pair in either layout, the plugin-only layout rolled back after pairs
+    shipped included. While the layout is not paired, at most 1 lone plugin zip, the one kept from before pairs
+    were hosted, may stay, and only below the latch. SHA256SUMS, the record of the hosted zips, is hosted exactly
+    while any family name is. Check 7 reads no release version and no SHA256SUMS content, so the unhosted layout,
+    the hashes, the cap and the not-above-current bound are held by tools/set-release-links.py,
+    tools/check-release-links.py and tools/check-release-checksum-live.py; this latch keeps this gate from passing
+    a rolled-back or half-hosted layout on its own."""
     problems = []
     members: dict[str, set[str]] = {}
     for name in hosted:
         found = PLUGIN_ZIP.fullmatch(name) or SKILL_ZIP.fullmatch(name)
         if found is not None:
             members.setdefault(found.group(1), set()).add(name)
+    family = sorted(name for names in members.values() for name in names)
+    paired = any(SKILL_ZIP.fullmatch(member) or member.endswith(".sha256") for member in family)
+    if members and "SHA256SUMS" not in hosted:
+        for name in family:
+            problems.append(f"site/downloads/{name} is hosted, but site/downloads/SHA256SUMS, the record of the "
+                            "hosted zips, is absent.")
+    if "SHA256SUMS" in hosted and not members:
+        problems.append("site/downloads/SHA256SUMS is hosted, but no zip or .zip.sha256 sidecar of either family "
+                        "is; SHA256SUMS is the record of the hosted zips.")
+    if not paired and len(members) > 1:
+        problems.append("site/downloads/" + ", site/downloads/".join(family)
+                        + f" are {len(members)} lone plugin zips, but the plugin-only layout kept from before "
+                          "pairs were hosted keeps exactly 1, the zip site/downloads/SHA256SUMS names.")
     for name in sorted(hosted):
         found = PLUGIN_ZIP.fullmatch(name) or SKILL_ZIP.fullmatch(name)
         if found is None:
             continue
         version = found.group(1)
-        paired = any(SKILL_ZIP.fullmatch(member) or member.endswith(".sha256") for member in members[version])
         if below_first_paired(version) and not paired:
             continue
         missing = sorted({f"cleanlanguage-{version}.zip", f"cleanlanguage-{version}.zip.sha256",
