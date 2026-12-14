@@ -55,8 +55,8 @@ What it verifies
    site template's inner-page rule), the opening label
    (``p.lbl``, "Install"), the hero's ``h1``, ``div.rail``, ``p.meta``, the
    "Pick your AI" label (``p.lbl`` with the ``pick`` id) and that ``p``, with
-   or without the class ``first`` on the opening label, ``div.rail`` or
-   ``p.meta`` (check 8 refuses it on the other 3). Of those 7, the parent
+   or without the class ``first`` on the parent link, the opening label,
+   ``div.rail`` or ``p.meta`` (check 8 refuses it on the other 3). Of those 7, the parent
    link holds only 1 ``a`` and
    the next 5 hold no element, but ``div.rail``, which holds only 1 ``img``, and
    that ``p`` holds no element but the 5 family links; no text other than

@@ -37,7 +37,7 @@
   ],
   "nav": ["about", "install", "demo", "standard", "instructions"],
   "about_paths": ["disclosure/", "license/"],
-  "about_linkers": ["home", "about", "disclosure", "license"],
+  "about_linkers": ["home", "disclosure", "license"],
   "pages": [
     {"id": "home", "path": "", "title": "Home", "nav_label": "Home", "source": "home.html", "scripts": ["copy.js"], "modified": "2026-12-14", "published": "2026-07-27",
      "description": "Free rules that strip robotic tone, filler, and jargon from AI writing on Claude, ChatGPT, Gemini, and Copilot, while telling your AI to keep your facts."},

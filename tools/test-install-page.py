@@ -596,7 +596,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "a683167104a3f60a819aa3ab1726e5b02934a160b2e99b529c48163c847f5fc1"
+GATE_SHA256 = "bd028d9e65e23e1b70b3d327f62de1252d7800961017f505a4fc9117604fc6b5"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -767,7 +767,7 @@ def unhosted_text(relative: str) -> str:
     return text
 
 
-RELEASE_LINES = "".join(unhosted_text(REDIRECTS).splitlines(keepends=True)[:14])
+RELEASE_LINES = "".join(unhosted_text(REDIRECTS).splitlines(keepends=True)[:17])
 # The gate's words for a line of site/_redirects that holds a character other than the line feed at which a reading
 # may end a line or a field, and each such character, named: str.splitlines() ends a line at each of the first 10, and
 # str.split() a field at each but the last 3, which are other control characters and a byte order mark.
@@ -1259,6 +1259,11 @@ CASES = [
     ("the h1, the pick label and the button row moved down together, still before the get id",
         both(edit(PAGE, HERO + "\n", ""), edit(PAGE, PICK + "\n" + ROW_LINE + "\n", ""),
              edit(PAGE, GET_LABEL, HERO + "\n" + PICK + "\n" + ROW_LINE + "\n" + GET_LABEL)), 1),
+    # The parent link (p.up) is the first pinned element of DOC_OPENING, so a page without it, or with a second
+    # one, fails the opening pin.
+    ("the parent link removed", edit(PAGE, '<p class="up"><a href="/">Home</a></p>', ""), 1),
+    ("the parent link duplicated", edit(PAGE, '<p class="up"><a href="/">Home</a></p>',
+        '<p class="up"><a href="/">Home</a></p><p class="up"><a href="/">Home</a></p>'), 1),
     ("Scope and On a phone moved above the h1", move(PAGE, SCOPE, GET_LABEL, HERO), 1),
     ("Scope and On a phone moved above the h1, their labels given the class first", both(
         move(PAGE, SCOPE, GET_LABEL, HERO), edit(PAGE, SCOPE, SCOPE.replace("lbl blk", "lbl blk first")),
@@ -2006,7 +2011,7 @@ CASES = [
     # site/ occupies and that lies beneath no file, compared in any letter case, and it sends that source with the
     # status 301 to a file under /assets/baseline/logos/ that tools/check-baseline-pin.py pins, as written, with no
     # further field.
-    ("1 exact redirect of a dropped logo, after the 14 release lines alone",
+    ("1 exact redirect of a dropped logo, after the 17 release lines alone",
         write(REDIRECTS, RELEASE_LINES + "/assets/baseline/logos/aiqt-card.svg /assets/baseline/logos/aiqt.svg 301\n"),
         0),
     ("the committed redirects with all 22 logo lines, beside the whole committed site", whole_site, 0),
