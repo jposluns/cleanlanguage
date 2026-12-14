@@ -5,8 +5,8 @@ of the skill named 2026-12-13, a day behind the UTC day of the release.
 
 This change re-stamps the Released line to 2026-12-14, regenerates the 4
 portable instruction downloads, the instructions page and the portable
-text source digest from it, and moves the instructions page modified date
-and its sitemap entry to 2026-12-14.
+text source digest from it, and moves the instructions page modified
+date and its sitemap entry to 2026-12-14.
 
 The release must publish on UTC day 2026-12-14, or the packager refuses
 again by design.
