@@ -55,9 +55,10 @@
 # job, has what output it captured replayed and is named with no exit status
 # was recorded; a recorded status is matched as an integer from 0 to 255 and
 # compared as text, and a malformed status, like a recorded command that is
-# not the declared one or a captured output that cannot be read back, is that
-# command's failure, after which the replay continues, so 1 bad receipt or 1
-# unreadable output cannot discard the output of the commands after it. The
+# not the declared one, a captured output that cannot be read back, or a
+# recorded status whose captured output file is missing, is that command's
+# failure, after which the replay continues, so 1 bad receipt or 1 unreadable
+# or missing output cannot discard the output of the commands after it. The
 # script ends by naming the commands that failed and exiting 1, or
 # exits 0 when all of them passed. Every write of the script's own output,
 # every receipt write and the removal of the work folder are checked, and a

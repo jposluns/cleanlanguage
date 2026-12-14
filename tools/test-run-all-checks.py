@@ -61,7 +61,9 @@ of RUN_ALL_CHECKS_BAD_RECEIPT_VALUE as a malformed status receipt for its own co
 own process group; a stub named in RUN_ALL_CHECKS_STOP stops its own process group after recording
 its call; a stub named in RUN_ALL_CHECKS_READONLY leaves a read-only folder holding a file in its
 private TMPDIR; a stub named in RUN_ALL_CHECKS_DIR_OUT replaces its own captured-output file with a
-folder; in the serial case a probe stub stands in for each serial_class command, writes its own
+folder; a stub named in RUN_ALL_CHECKS_GONE_OUT deletes its own captured-output file and exits 0, so
+a status is recorded but the output file is gone at replay; in the serial case a probe stub stands
+in for each serial_class command, writes its own
 marker file before it lists the markers of the other probes, records its call and any other serial
 marker it sees as an overlap, holds its marker while it sleeps and lists again right before
 removing it, so of 2 overlapping probes the one whose marker goes down second still sees the other. The script puts the output of
@@ -93,14 +95,19 @@ makes the script exit 1, naming that command with exit 127, while every other co
 once; with the script's standard output on /dev/full the script exits 1, naming the failed write;
 with that output a pipe that this test closes at the first replay banner, and one it closes at the
 last, so the first failing write comes during the replay and at the summary, the script exits 1,
-naming the failed write, with every command run exactly once; a stub that stops its own process
+naming the failed write, with every command run exactly once and exactly 1 write error reported, so
+a failed banner write stops the run at once; a stub that stops its own process
 group makes the script exit 1, naming a wait -n that reaped no started job, while every command
 runs exactly once and cleanup still reaps the stopped group and removes the work folder; a stub
 that leaves a read-only folder holding a file in its private TMPDIR still ends in exit 0, since the
 script makes the work folder writable before removing it; a stub whose captured output is a folder
 at replay is named with its output could not be replayed, while the replay continues, the failure
+summary appears and every command runs exactly once; a stub whose captured output is deleted by its
+own command is named with its captured output is missing, while the replay continues, the failure
 summary appears and every command runs exactly once; a TMPDIR of ., with the script started from
-the repository root, and a TMPDIR set but empty each make the script exit 1 with no command run;
+the repository root, and a TMPDIR set but empty each make the script exit 1 with no command run; a
+TMPDIR of ., with the script started from a working directory outside the repository, resolves
+outside it, so every command runs exactly once and the script exits 0;
 RUN_ALL_CHECKS_JOBS set to 0, to empty, to 65 or to abc makes the script exit 1 with no command run;
 with RUN_ALL_CHECKS_JOBS unset, the default job count runs every command exactly once and the script
 exits 0. After every case, the folder that served as the script's TMPDIR must hold nothing, so a
@@ -162,7 +169,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "fa516b05effd39f77fed3cafb6b5d814eaf8692af7af94eb3fece7352f3eb12b"
+SCRIPT_SHA256 = "ea1d1fb49a61d2834e434bf153f29f7495d51f16e9e8301364ad3b2ce830a74e"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -1100,16 +1107,16 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         failures.append(f"{label}: the output does not name the failed write\n{output[-2000:]}")
 
     declared = [l for l in lines if not l.startswith("claude ")]
-    for label, marker, first in (("a write failing from the first replay banner", f"==> {declared[0]}", True),
-                                 ("a write failing from the last replay banner, so at the summary",
-                                  f"==> {declared[-1]}", False)):
+    for label, marker in (("a write failing from the first replay banner", f"==> {declared[0]}"),
+                          ("a write failing from the last replay banner, so at the summary",
+                           f"==> {declared[-1]}")):
         cases += 1
         code, log, output = run_case(lines, pinned, failures, jobs=4, close_stdout_after=marker)
         if code != 1:
             failures.append(f"{label}: the script exits {code}, not 1")
         if "the runner output could not be written" not in output:
             failures.append(f"{label}: the output does not name the failed write\n{output[-2000:]}")
-        if first and output.lower().count("write error") != 1:
+        if output.lower().count("write error") != 1:
             failures.append(f"{label}: the run reports {output.lower().count('write error')} write errors, not "
                             f"exactly 1, so a failed banner write did not stop the run at once\n{output[-2000:]}")
         if sorted(calls(log)) != sorted(want):
