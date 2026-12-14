@@ -220,22 +220,28 @@ Behaviour:
     zip hashing to its own manifest), the committed hosted zip to hash to the
     plugin digest, and the committed ``SHA256SUMS`` to be byte-equal to the
     published one.
-    The hosted skill side and the pair latch: a committed hosted skill zip is
-    held to the skill line of the committed ``SHA256SUMS``, each committed
-    ``.zip.sha256`` sidecar is held to its zip's digest and name, '<digest>
+    The hosted skill side and the pair latch: outside the unhosted state the
+    gate reads, of the hosted files, only the 4 pair files of the hosted
+    version, the version the committed ``SHA256SUMS`` names; no file of an
+    older kept pair is read. The committed skill zip of that version, when
+    it is hosted, is held to the skill line of the committed ``SHA256SUMS``,
+    each committed ``.zip.sha256`` sidecar of that version's 2 zips is held
+    to its zip's digest and name, '<digest>
     <zip name>' with 1 LF (to that zip's line in ``SHA256SUMS`` when the zip
-    is absent), and a sidecar that is not a regular file, a broken symbolic
-    link included, exits 3. From FIRST_PAIRED_VERSION a hosted version is a
-    complete pair, both zips and both
+    is absent), and such a sidecar that is not a regular file, a broken
+    symbolic link included, exits 3. From FIRST_PAIRED_VERSION the hosted
+    version must be a complete pair, both zips and both
     sidecars, so the unhosted layout is refused whenever the page's release
     is at or above it, and the plugin-only layout whenever the hosted
     version is at or above it or the release due (the SKILL.md version in
     the pre-tag window, the page's release otherwise) is above it, in the
     pre-tag window as in the published state; in
-    every state a hosted pair file pulls in the rest of the pair.
+    every state a hosted pair file of the hosted version pulls in the rest
+    of its pair.
     A published asset the gate cannot download or read, or that is malformed,
     stops only this comparison. Every check that needs only the committed
-    ``SHA256SUMS``, the hosted files, SKILL.md and the verify page runs before
+    ``SHA256SUMS``, the hosted files it reads, SKILL.md and the verify page
+    runs before
     the state branch, in both hosted states, so a problem it finds is reported
     before any stop of the download.
     Like the verify page, these are files of the
@@ -247,7 +253,10 @@ Behaviour:
     Scope against check 9: in the pre-tag and published states, a stray
     ``cleanlanguage*`` entry or 2nd plugin zip under ``site/downloads/``,
     the completeness, the 5-pair cap and the not-above-current bound of the
-    older kept version pairs, and every ``site/_redirects`` line this gate
+    older kept version pairs, the bytes, digests and file types of those
+    older pairs' zips and sidecars (this gate reads no hosted file outside
+    the hosted version's 4 pair files), and every ``site/_redirects`` line
+    this gate
     does not read there (the plugin latest line, the 3 skill-side lines and
     any hijacked hosted path included) are held by check 9
     (``tools/check-release-links.py``), not by this gate; in the unhosted
@@ -282,10 +291,13 @@ Exit codes:
      or published state the
      committed ``site/downloads/SHA256SUMS`` is not 2 lines in sha256sum form,
      its skill line and plugin line name different versions, the hosted
-     plugin zip it names does not hash to its plugin line, a hosted skill
-     zip does not hash to its skill line, a hosted ``.zip.sha256`` sidecar
-     does not give its zip's digest and name, or a pair file is missing
-     while a pair file is hosted, the hosted version is at or above
+     plugin zip it names does not hash to its plugin line, the hosted
+     version's skill zip, when hosted, does not hash to its skill line, a
+     hosted ``.zip.sha256`` sidecar of that version's 2 zips
+     does not give its zip's digest and name, or a file of the hosted
+     version's pair is missing
+     while another of its pair files is hosted, the hosted version is at or
+     above
      FIRST_PAIRED_VERSION or the release due is above it (the plugin-only
      layout at or above the latch, and the one a release above the latch
      keeps, included); in the pre-tag state the
@@ -311,8 +323,10 @@ Exit codes:
      ``published_at`` that is malformed
   3  a required file is missing, is not a regular file or could not be read,
      among them, outside the unhosted state, ``site/downloads/SHA256SUMS``,
-     the hosted plugin zip it names, each hosted skill zip and each hosted
-     ``.zip.sha256`` sidecar, and in any state an entry at a real hosted
+     the hosted plugin zip it names and, when hosted, the hosted version's
+     skill zip and that version's 2 hosted
+     ``.zip.sha256`` sidecars (the only hosted files this gate reads), and
+     in any state an entry at a real hosted
      instructions file name that is not a regular file; ``site/_redirects`` is not UTF-8 or
      holds a carriage return anywhere; in any state a ``site/downloads/``
      that exists but cannot be listed, or a ``site/`` or ``site/downloads/``
@@ -1517,17 +1531,21 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
     for an uncaught read error. Every check that needs only local data (the SHA256SUMS form, its 2 lines naming 1
     version, the hosted zip a regular file hashing to its line, the pre-tag bound, and the hosted version against
     the verify page) runs before the state branch, so a problem it finds is reported before any stop of the download
-    (UNREPORTED_PLUGIN_PROBLEMS). In the pre-tag and published states, a stray cleanlanguage* entry or 2nd plugin
-    zip, the completeness, cap and not-above-current bound of the older kept pairs, and the redirect lines this gate
+    (UNREPORTED_PLUGIN_PROBLEMS). In the pre-tag and published states this function reads, of the hosted files, only
+    the 4 pair files of the hosted version, the version the committed SHA256SUMS names; a stray cleanlanguage* entry
+    or 2nd plugin zip, the completeness, cap and not-above-current bound of the older kept pairs, the bytes, digests
+    and file types of those older pairs' zips and sidecars, and the redirect lines this gate
     does not read there (the plugin latest line and the 3 skill-side lines included) are
     held by check 9 (tools/check-release-links.py), not here; in the unhosted state this gate fails every committed
     cleanlanguage* entry other than the real hosted instructions files (an entry at one of those names that is not a
     regular file exits 3) and any plugin or hosted skill line of site/_redirects. The pair latch: from
-    FIRST_PAIRED_VERSION a hosted version is a complete pair, both zips and both .zip.sha256 sidecars; the unhosted
+    FIRST_PAIRED_VERSION the hosted version must be a complete pair, both zips and both .zip.sha256 sidecars; the
+    unhosted
     layout is refused whenever ``version`` is at or above the latch, and the plugin-only layout whenever the hosted
     version is at or above it or the release due (``current``, the SKILL.md version, in the pre-tag state;
     ``version`` otherwise) is above it (above_first_paired), in the pre-tag window as in the published state; in
-    every state a hosted pair file pulls in the rest of the pair, and a hosted sidecar is held to its zip's digest,
+    every state a hosted pair file of the hosted version pulls in the rest of its pair, and a hosted sidecar of that
+    version's 2 zips is held to its zip's digest,
     or to that zip's line in SHA256SUMS when the zip is absent."""
     # site/ and site/downloads/ are read with lstat first: a symbolic link there, also a broken one, exits 3 and is
     # never read as the unhosted state; only a site/downloads/ that does not exist is.
@@ -1606,11 +1624,13 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
                 problems.append(f"site/downloads/{zip_name} hashes to {digest}, but site/downloads/SHA256SUMS "
                                 f"gives {plugin_sum}")
             # The hosted skill side of the paired layout, checked locally when its files are committed: the hosted
-            # skill zip is held to the skill line of SHA256SUMS (in the published state that line is held below to
-            # the published skill digest, so the committed zip binds to the published asset), and each committed
-            # .zip.sha256 sidecar is held to its zip's digest and name, '<digest>  <zip name>' with 1 LF. A sidecar
-            # whose zip is absent is held to that zip's line in SHA256SUMS, so a lone sidecar is still read, and a
-            # sidecar that is not a regular file, a broken symbolic link included, exits 3 like any other hosted file.
+            # version's skill zip is held to the skill line of SHA256SUMS (in the published state that line is held
+            # below to the published skill digest, so the committed zip binds to the published asset), and each
+            # committed .zip.sha256 sidecar of the hosted version's 2 zips is held to its zip's digest and name,
+            # '<digest>  <zip name>' with 1 LF; no zip or sidecar of any other hosted version is read. A sidecar
+            # whose zip is absent is held to that zip's line in SHA256SUMS, so a lone sidecar is still read, and such
+            # a sidecar that is not a regular file, a broken symbolic link included, exits 3 like every other file
+            # this gate reads.
             skill_zip_name = f"cleanlanguage-{hosted}.zip"
             skill_zip_path = DOWNLOADS / skill_zip_name
             skill_committed_sum = match.group(1).decode("ascii")
@@ -1653,10 +1673,11 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
                     problems.append(f"site/downloads/{hosted_zip}.sha256 does not name site/downloads/{hosted_zip} "
                                     f"with its digest {zip_digest}; each hosted .zip.sha256 sidecar is exactly "
                                     f"'<digest>  <zip name>' with 1 LF")
-            # The pair latch and pair completeness: from FIRST_PAIRED_VERSION a hosted version is a complete pair,
-            # both zips and both .zip.sha256 sidecars, in the pre-tag window as in the published state, and in every
-            # state a hosted pair file pulls in the rest of the pair, so a half-hosted or rolled-back plugin-only
-            # layout never passes at or above the latch; and every release above the latch follows a flip that
+            # The pair latch and pair completeness: from FIRST_PAIRED_VERSION the hosted version must be a complete
+            # pair, both zips and both .zip.sha256 sidecars, in the pre-tag window as in the published state, and in
+            # every state a hosted pair file of the hosted version pulls in the rest of its pair, so a half-hosted or
+            # rolled-back plugin-only layout never passes at or above the latch (the older kept pairs are held whole
+            # by check 9, not here); and every release above the latch follows a flip that
             # hosted its predecessor's pair, so the pair is due too when the release due (the SKILL.md version in
             # the pre-tag state, the page's release otherwise) is above the latch, whatever the hosted version.
             hosted_pair_files = ({skill_zip_name} if skill_info is not None else set())

@@ -16,7 +16,9 @@ unreadable file. HeadersGateTest also runs the gate on the repository's own
 ``site/_headers`` (test_repository_headers_pass). OwnedRulesTest
 pins check 7 in both directions, each owned rule required while its file is
 hosted under ``site/downloads/`` and refused while it is not, and the state
-with nothing hosted. The tests run offline with the standard library.
+with nothing hosted; StrayNameTest pins its listing of every other hosted
+cleanlanguage name, refused as the writer and check 9 refuse it. The tests
+run offline with the standard library.
 """
 
 from __future__ import annotations
@@ -1089,6 +1091,66 @@ class PairLatchTest(unittest.TestCase):
         # the spared static.
         (gate.HEADERS.parent / "downloads" / "cleanlanguage-instructions.md").mkdir(parents=True)
         self.expect_fail(GOOD_LINES, "site/downloads/cleanlanguage-instructions.md is not a regular file", code=3)
+
+
+class StrayNameTest(unittest.TestCase):
+    """Check 7 lists every site/downloads name OWNED_PATTERN covers, the same names the writer (family_entries and
+    stray_entries of tools/set-release-links.py) and check 9 of tools/check-release-links.py list: a hosted
+    cleanlanguage name of neither family fails (exit 1), with its owned-pattern rule as without one and never as a
+    rule for a file that is not hosted, and an entry at any listed name that is not a regular file exits 3, so a
+    stray never passes this gate alone."""
+
+    setUp = HeadersGateTest.setUp
+    tearDown = HeadersGateTest.tearDown
+    run_gate = HeadersGateTest.run_gate
+    run_bytes = HeadersGateTest.run_bytes
+    expect_fail = HeadersGateTest.expect_fail
+    host = OwnedRulesTest.host
+
+    KEPT = "cleanlanguage-plugin-1.0.18.zip"
+
+    def test_a_hosted_stray_name_fails(self):
+        # Each stray hosted beside the committed plugin-only layout: the 2 latest names, which would shadow the 302
+        # redirect rules when served as static files, a leading-zero alias of either family, a near-miss
+        # instructions name, a .bak copy and the bare cleanlanguage.zip.
+        for name in ("cleanlanguage-plugin-latest.zip", "cleanlanguage-skill-latest.zip", "cleanlanguage.zip",
+                     "cleanlanguage-plugin-01.0.19.zip", "cleanlanguage-01.0.19.zip",
+                     "cleanlanguage-instructions-99k.md", "cleanlanguage-plugin-1.0.18.zip.bak"):
+            with self.subTest(name=name):
+                self.tearDown()
+                self.setUp()
+                self.host(self.KEPT, "SHA256SUMS", name)
+                self.expect_fail(GOOD_LINES + zip_rule_lines(self.KEPT) + SUMS_LINES,
+                                 f"site/downloads/{name} is hosted, but it is not SHA256SUMS, a hosted instructions "
+                                 "file or a version-named zip or .zip.sha256 sidecar of a hosted family.")
+
+    def test_a_hosted_stray_with_its_rule_fails_as_a_stray(self):
+        # The owned-pattern rule of a hosted stray is no longer reported as a rule for a file that is not hosted
+        # (the false diagnostic of the narrower listing); the stray itself is the problem, rule or no rule.
+        self.host(self.KEPT, "SHA256SUMS", "cleanlanguage.zip")
+        lines = (GOOD_LINES + zip_rule_lines(self.KEPT) + SUMS_LINES
+                 + ["", "/downloads/cleanlanguage.zip", "  X-Robots-Tag: noindex"])
+        code, text = self.run_gate(lines)
+        self.assertEqual(code, 1, text)
+        self.assertIn("site/downloads/cleanlanguage.zip is hosted, but it is not SHA256SUMS, a hosted instructions "
+                      "file or a version-named zip or .zip.sha256 sidecar of a hosted family.", text)
+        self.assertNotIn("site/_headers has a /downloads/cleanlanguage.zip rule, but no such file is hosted", text)
+
+    def test_a_stray_that_is_not_a_regular_file_exits_3(self):
+        # A folder at a near-miss instructions name and a broken symbolic link at the latest plugin name: each is a
+        # listed name, so lstat refuses it (exit 3), as it refuses one at a family or real instructions name.
+        for kind, name in (("a folder", "cleanlanguage-instructions-99k.md"),
+                           ("a broken link", "cleanlanguage-plugin-latest.zip")):
+            with self.subTest(kind=kind, name=name):
+                self.tearDown()
+                self.setUp()
+                downloads = gate.HEADERS.parent / "downloads"
+                downloads.mkdir(exist_ok=True)
+                if kind == "a folder":
+                    (downloads / name).mkdir()
+                else:
+                    (downloads / name).symlink_to(downloads / "missing")
+                self.expect_fail(GOOD_LINES, f"check-headers: site/downloads/{name} is not a regular file", code=3)
 
 
 if __name__ == "__main__":

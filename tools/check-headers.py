@@ -111,12 +111,24 @@ What it verifies
    version's whole pair is due; while the layout is not paired, at most 1
    lone plugin zip, kept from before pairs were hosted and below the latch
    only, passes, and ``SHA256SUMS`` is hosted exactly while any family name
-   is. Residual: check 7
+   is. ``hosted_files`` lists every name ``OWNED_PATTERN`` covers,
+   ``SHA256SUMS`` and every other name that starts with ``cleanlanguage``
+   and is not a real hosted instructions file name (INSTRUCTIONS), the same
+   names ``family_entries`` and ``stray_entries`` of
+   ``tools/set-release-links.py`` and check 9 of
+   ``tools/check-release-links.py`` list, so a hosted name of neither
+   family, such as ``cleanlanguage.zip``, ``cleanlanguage-skill-latest.zip``
+   or ``cleanlanguage-plugin-latest.zip``, is a stray and fails
+   (stray_problems), as the writer and check 9 refuse it. Residual: check 7
    holds only the owned rules, so a
    broader rule such as ``/downloads/*`` that sets ``Cache-Control`` on a
    hosted file passes check 7. Before it reads a hosted file, check 7 reads
    ``site/`` and ``site/downloads/`` with lstat, so a symbolic link there,
-   also a broken one, or an entry that is not a folder exits 3.
+   also a broken one, or an entry that is not a folder exits 3, and it reads
+   each listed name (``SHA256SUMS`` and every ``cleanlanguage*`` entry, the
+   real hosted instructions file names included) with lstat, so such an
+   entry that is not a regular file, a broken symbolic link included,
+   exits 3.
 
 Header names compare without regard to case, as HTTP defines them. A value
 compares exactly, after the ASCII spaces between the colon and the value are
@@ -147,8 +159,8 @@ Exit codes:
      site/_headers could not be read, is not a regular file (a symbolic link
      included) or holds a malformed line, or site/downloads/ is there but is
      not a folder (a symbolic link included), could not be listed or holds
-     SHA256SUMS, a zip of either hosted family, a .zip.sha256 sidecar or an
-     entry at a real hosted instructions file name that
+     an entry named SHA256SUMS or any entry whose name starts with
+     cleanlanguage (a real hosted instructions file name included) that
      could not be read with lstat or is not a regular file
 """
 
@@ -432,10 +444,12 @@ def robots_rule(entries: list[tuple[int, str, str, str, str | None]]) -> list[st
 
 
 def hosted_files() -> set[str]:
-    """Check 7: the names under site/downloads/ that an owned rule answers for, SHA256SUMS and each version-named zip
-    and .zip.sha256 sidecar of either hosted family. A site/downloads that is not a folder (a symbolic link
-    included), a folder that cannot be listed, such a name that is not a regular file, or an entry at a real hosted
-    instructions file name (INSTRUCTIONS) that is not a regular file, fails closed (exit 3)."""
+    """Check 7: the names under site/downloads/ that check 7 answers for, SHA256SUMS and every name that starts with
+    cleanlanguage and is not a real hosted instructions file name (INSTRUCTIONS), the set OWNED_PATTERN covers;
+    family_entries and stray_entries of tools/set-release-links.py and check 9 of tools/check-release-links.py list
+    the same names, so the 3 gates agree on every stray cleanlanguage* entry. A site/downloads that is not a folder
+    (a symbolic link included), a folder that cannot be listed, or such a name, a real hosted instructions file name
+    included, held by an entry that is not a regular file, fails closed (exit 3)."""
     downloads = HEADERS.parent / "downloads"
     # os.lstat first, so a site/downloads that is a symbolic link, or any other entry that is not a folder, is refused
     # (exit 3), never listed through the link.
@@ -455,23 +469,45 @@ def hosted_files() -> set[str]:
         die(f"site/downloads could not be listed: {error}")
     hosted = set()
     for entry in entries:
-        owned = entry.name == "SHA256SUMS" or PLUGIN_ZIP.fullmatch(entry.name) or SKILL_ZIP.fullmatch(entry.name)
-        if owned or INSTRUCTIONS.fullmatch(entry.name):
-            try:
-                mode = os.lstat(entry.path).st_mode
-            except OSError as error:
-                die(f"site/downloads/{entry.name} could not be read: {error}")
-            if not stat.S_ISREG(mode):
-                die(f"site/downloads/{entry.name} is not a regular file")
-            if owned:
-                hosted.add(entry.name)
+        if entry.name != "SHA256SUMS" and not entry.name.startswith("cleanlanguage"):
+            continue
+        try:
+            mode = os.lstat(entry.path).st_mode
+        except OSError as error:
+            die(f"site/downloads/{entry.name} could not be read: {error}")
+        if not stat.S_ISREG(mode):
+            die(f"site/downloads/{entry.name} is not a regular file")
+        if not INSTRUCTIONS.fullmatch(entry.name):
+            hosted.add(entry.name)
     return hosted
+
+
+def owned_rule_names(hosted: set[str]) -> list[str]:
+    """Check 7: the hosted names whose exact owned rule is due, sorted: SHA256SUMS and each version-named zip and
+    .zip.sha256 sidecar of either hosted family. Every other hosted name is a stray that owns no rule shape; it is
+    refused as a hosted file (stray_problems), not held to a rule."""
+    return sorted(name for name in hosted
+                  if name == "SHA256SUMS" or PLUGIN_ZIP.fullmatch(name) or SKILL_ZIP.fullmatch(name))
+
+
+def stray_problems(hosted: set[str]) -> list[str]:
+    """Check 7: each hosted name that is not SHA256SUMS or a version-named zip or .zip.sha256 sidecar of either
+    hosted family (hosted_files lists every other cleanlanguage name outside the real hosted instructions files) is
+    a stray and fails, as stray_entries of tools/set-release-links.py and check 9 of tools/check-release-links.py
+    refuse the same entry, so a hosted near-miss name, such as cleanlanguage.zip, cleanlanguage-skill-latest.zip or
+    cleanlanguage-plugin-latest.zip, which could shadow a redirect or be served without its owned headers, never
+    passes this gate alone."""
+    return [f"site/downloads/{name} is hosted, but it is not SHA256SUMS, a hosted instructions file or a "
+            "version-named zip or .zip.sha256 sidecar of a hosted family."
+            for name in sorted(hosted - set(owned_rule_names(hosted)))]
 
 
 def owned_rules(entries: list[tuple[int, str, str, str, str | None]], hosted: set[str]) -> list[str]:
     """Check 7: each owned rule is present, exactly, when its file is hosted, and absent when it is not. When entries
     comes from parse (Entries), each first-column pattern line counts as a rule, a pattern line with no header line
-    under it included, so an owned pattern may open at most 1 rule."""
+    under it included, so an owned pattern may open at most 1 rule. A rule is due only for a hosted name of an owned
+    rule shape (owned_rule_names); a hosted stray is refused by stray_problems instead, and a rule whose pattern
+    names it is not reported as a rule for a file that is not hosted."""
     problems = []
     rules = getattr(entries, "rules", [])
     for pattern in dict.fromkeys(rule[1] for rule in rules):
@@ -479,7 +515,7 @@ def owned_rules(entries: list[tuple[int, str, str, str, str | None]], hosted: se
         if OWNED_PATTERN.fullmatch(pattern) and len(lines) > 1:
             problems.append(f"site/_headers has {len(lines)} {pattern} rules (lines {', '.join(lines)}); "
                             "it must have 1.")
-    for name in sorted(hosted):
+    for name in owned_rule_names(hosted):
         pattern = f"/downloads/{name}"
         mine = [entry for entry in entries if entry[1] == pattern]
         shape = [(kind, found.lower(), value) for _, _, kind, found, value in mine]
@@ -551,6 +587,7 @@ def pair_problems(hosted: set[str]) -> list[str]:
 def check(entries: list[tuple[int, str, str, str, str | None]], hosted: set[str] | None = None) -> list[str]:
     allowed, problems = draft_rule(entries)
     problems += owned_rules(entries, hosted if hosted is not None else set())
+    problems += stray_problems(hosted if hosted is not None else set())
     problems += pair_problems(hosted if hosted is not None else set())
     problems += robots_rule(entries)
     for name in FORBIDDEN:

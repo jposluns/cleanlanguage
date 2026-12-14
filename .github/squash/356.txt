@@ -39,15 +39,20 @@ mode as in a write. Check 9 validates the paired layout whole, fails
 stray entries, repeated redirect sources and a redirect line naming a
 /downloads/SHA256SUMS path in every state, holds the shareable short
 paths, and exempts from check 6 only the pair names it validated.
-Check 7 owns a rule per hosted zip and sidecar, reads no release
+Check 7 owns a rule per hosted zip and sidecar, lists the hosted
+names as the writer and check 9 do (SHA256SUMS and every other
+cleanlanguage name outside the hosted instructions files, each held
+to a regular file), fails every hosted stray, reads no release
 version and no SHA256SUMS content, and holds the hosted layout to the
 paired shape on its own: once any skill-family file or .zip.sha256
 sidecar is hosted anywhere, every hosted version's complete pair is
 due; a hosted pair member at or above the latch demands its pair in
 either layout; otherwise at most 1 lone plugin zip, kept from before
 pairs were hosted, may stay, and SHA256SUMS is hosted exactly while
-any family member is. The live gate binds the hosted skill zip and
-each committed sidecar to their recorded digests and refuses the
+any family member is. The live gate reads, of the hosted files, only
+the hosted version's 4 pair files: it binds that version's committed
+skill zip and its 2 committed sidecars to their recorded digests,
+leaves the older kept pairs whole to check 9, and refuses the
 pre-pair layouts as keyed above. The dry run copies both zips, evicts
 a lone plugin zip only below the latch and only while the SKILL.md
 version at HEAD is not above it, evicts the oldest pair above the cap,
@@ -55,7 +60,8 @@ and asserts the hosted pair, the sidecar bytes, the skill-side lines
 and the cap after the flip.
 
 Tests cover the paired owned rules and the pair latch of check 7, its
-layout-wide pairing, SHA256SUMS and lone-zip rules included, the latch
+layout-wide pairing, SHA256SUMS, stray-entry and lone-zip rules
+included, the latch
 and sidecar binds of the live gate, the paired layout, latch,
 stray-entry, repeated-source and short-path rules of check 9, the
 writer's flip and refusals, both kept layouts below the latch, the dry
