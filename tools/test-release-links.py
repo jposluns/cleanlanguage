@@ -5051,8 +5051,13 @@ class WriterGuardTest(unittest.TestCase):
         # In the pre-tag state, a run leaves a tree that check 7 passes; then the hosted plugin zip that SHA256SUMS
         # names is removed, or a folder takes its name. check 7 lists the files present, so it fails that tree (exit 1
         # for the missing zip, 3 for the folder), and so does check 9. The writer runs check 7 on the files present
-        # too, so the same run, written and with --check, is refused (exit 2) with check 7's own problem or stop
-        # relayed, and nothing is written; it never reports that tree current.
+        # too, so the same run, written and with --check, is refused (exit 2) with check 7's own problems or stop
+        # relayed, and nothing is written; it never reports that tree current. For the missing zip, check 7 reports
+        # 2 problems and the writer relays both, joined with "; ": the kept /downloads/<plugin zip> rule names a
+        # file that is no longer hosted (owned_rules), and SHA256SUMS is hosted while no zip or .zip.sha256 sidecar
+        # of either family is (pair_problems: SHA256SUMS, the record of the hosted zips, is hosted exactly while any
+        # family name is). For the folder, check 7's listing of site/downloads stops (exit 3) before any problem is
+        # collected, so only that stop's message is relayed.
         for kind in ("missing", "a folder"):
             for check in (False, True):
                 with self.subTest(kind, check=check):
@@ -5076,7 +5081,9 @@ class WriterGuardTest(unittest.TestCase):
                     code, err = self.main_code(*self.placeholder_args(check))
                     self.assertEqual(code, 2, err)
                     relayed = (f"site/_headers has a /downloads/{name} rule, but no such file is hosted under "
-                               "site/downloads/." if kind == "missing" else
+                               "site/downloads/.; site/downloads/SHA256SUMS is hosted, but no zip or .zip.sha256 "
+                               "sidecar of either family is; SHA256SUMS is the record of the hosted zips."
+                               if kind == "missing" else
                                f"check-headers: site/downloads/{name} is not a regular file")
                     self.assertEqual(err, ("set-release-links: site/_headers, as this run would leave it, fails "
                                            f"check 7 of tools/check-headers.py: {relayed}\n"))
