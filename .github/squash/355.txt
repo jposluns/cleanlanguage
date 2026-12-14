@@ -1,0 +1,13 @@
+Run the local battery as a bounded parallel pool (#355)
+
+Run the commands of tools/run_all_checks.sh as a pool of up to 8 jobs
+(RUN_ALL_CHECKS_JOBS, 1 to 64; 1 keeps the serial order). The 4
+commands that write through the real repository run 1 at a time in 1
+chained job. Each job has its own TMPDIR, output file and status
+receipt; a command that fails, is killed or cannot start fails the run
+and is named, and output is shown in declared order at the end. The
+pool fails closed on a malformed or symlinked receipt, a missing
+output, an unusable TMPDIR and a wait that reaps nothing, and kills
+each job group on a signal or cleanup. The gate test keeps every
+strict order assertion at 1 job and adds a failing case for each
+guard.

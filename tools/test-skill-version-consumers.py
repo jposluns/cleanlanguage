@@ -535,10 +535,14 @@ def run_packager(version_block: str | None, plugin_version: str, locale: str | N
             if tree_edit is not None:
                 tree_edit(wt)
             # core.autocrlf=false commits each file's bytes as written, so a
-            # copy given CR LF line endings keeps them in its blob.
+            # copy given CR LF line endings keeps them in its blob. gc.auto=0
+            # keeps the porcelain commit from starting git gc --auto, which
+            # detaches from this process and would repack the real
+            # repository's object store beside whatever runs after this
+            # command in the battery.
             subprocess.run(
                 ["git", "-C", str(wt), "-c", "user.name=t", "-c", "user.email=t@t",
-                 "-c", "core.autocrlf=false", "commit", "-qam", "fixture"],
+                 "-c", "core.autocrlf=false", "-c", "gc.auto=0", "commit", "-qam", "fixture"],
                 capture_output=True, check=True,
             )
             if checkout_edit is not None:
