@@ -3747,8 +3747,9 @@ def check_committed_render(failures: list[str]) -> int:
     return len(cases)
 
 
-# The footer signature of baseline 1.18.0 and the licence page in the owner's form, which departs from baseline 1.18.0
-# section 7.16, as check_licence_page_and_signature reads them.
+# The footer signature of baseline 1.18.0 and the licence page in the fleet model form (the owner ruling of
+# 2026-12-14, which makes the opfiles licence page the model for every site licence page and departs from baseline
+# 1.18.0 section 7.16 until site_template.md 1.2 merges), as check_licence_page_and_signature reads them.
 # The generator holds the signature as 3 whole literals. LICENCE_SIGNATURE holds the second of them whole, then the
 # third, less its closing </a></div> tags, split into 3 adjacent literals around the at sign; it leaves out the
 # first, which opens the tile and the link.
@@ -3756,20 +3757,28 @@ LICENCE_SIGNATURE = (
     'aria-label="A Jeff at Posluns dot ca project: posluns.ca (opens in a new tab)"><span class="pre">A </span>'
     'jeff<span class="gold">' '@' '</span>posluns<span class="gold">.ca</span><span class="post"> Project</span>'
 )
+# The policy callout of the fleet model, word for word the owner text of 2026-12-09 17:34 EST, as the model page
+# serves it.
 LICENCE_CALLOUT = (
-    '<div class="callout"><p>Jeff Posluns prefers to publish openly and releases each project under the licence '
-    'that best fits it: open source licences for software,'
-    ' and Creative Commons licences for documentation and content.</p>'
-    '<p>This project, its documentation and this site are under the Apache License 2.0.</p></div>'
+    '<div class="callout"><p>Jeff Posluns and the project teams prefer to publish openly. Under their policy, a '
+    'project focused on tooling, skills, plugins or capabilities licenses its own work under the Apache License '
+    '2.0 by default. A project focused on written content licenses its own written content under '
+    'Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0) and its own tooling under the Apache License 2.0, '
+    'again by default. For a particular project, file or release, check its licence files and notices and the '
+    "project's licence page where there is one; this policy does not itself grant any permission. The exceptions "
+    'are separately stated terms, public-domain dedications, and rights the licences do not grant, such as names '
+    'and marks. A later licensing change does not revoke permissions already granted under the Apache License 2.0 '
+    'or CC BY-SA 4.0, and those grants keep their conditions; other terms govern themselves.</p></div>'
 )
-# The pin of the whole served licence page: the sha256 of site/license/index.html, the page under the Apache License,
-# Version 2.0, as committed and as the copied generator builds it, with nothing normalized, so any change to the page
-# fails until the pin is updated on purpose. To update it: read the whole page, confirm that it states the licence and
-# summarizes it as the licence text reads, replace the digest in the same commit as the change, and name the update in
-# the pull request description.
-LICENCE_PAGE_SHA256S = {False: "30a5012a1ac7fc8542e24c9afdf7d00260ed278a9647c7af3a281f8527504d7f", True: None}
+# The pin of the whole served licence page: the sha256 of site/license/index.html, the page in the fleet model form
+# under the Apache License 2.0, as committed and as the copied generator builds it, with nothing normalized, so any
+# change to the page fails until the pin is updated on purpose. To update it: read the whole page, confirm that it
+# states the licence and follows the fleet model (heading, callout, the licence section, the Parts section and the
+# closing line, with no summary of what the licence permits), replace the digest in the same commit as the change,
+# and name the update in the pull request description.
+LICENCE_PAGE_SHA256S = {False: "63b68a1197bef3bae2f768fe37ed7e8121c1820d9280ebdf9f9ad18f2ff5e09d", True: None}
 LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
-LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
+LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files", "What you may do")
 LICENCE_BUILD = "the build of the copied generator"
 
 
@@ -3808,44 +3817,40 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
 
 
 def check_licence_page_and_signature(failures: list[str]) -> int:
-    """The footer signature of baseline 1.18.0 and the licence page in the owner's form, which departs from baseline
-    1.18.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
-    page's signature tile carries the lower-case visible text of the reference markup, with its spans and aria-label;
-    license/index.html holds the owner's callout sentence, is byte for byte the pinned page (LICENCE_PAGE_SHA256), and
-    holds none of LICENCE_ABSENT; the served site/license/index.html must be the pinned page as well. Each of 6 flips,
-    made in a fresh scratch root and rebuilt before the assertions, must fail with this case's own message and never
-    with a build error: 1 capital restored in the copied generator's signature; main's template item restored whole in
-    the page source, which must fail naming both of the LICENCE_ABSENT terms it holds, the first and the third; the
-    first term of LICENCE_ABSENT added to the page source; the second term added there, outside the callout; the 17
-    callout bytes restored; and the closing sentence of the summary shortened, which only the pin refuses. It counts
-    as 1 case."""
+    """The footer signature of baseline 1.18.0 and the licence page in the fleet model form (the owner ruling of
+    2026-12-14, which departs from baseline 1.18.0 section 7.16), both built from the fixture root by a copy of the
+    generator, into a scratch output. The home page's signature tile carries the lower-case visible text of the
+    reference markup, with its spans and aria-label; license/index.html holds the owner's policy callout
+    (LICENCE_CALLOUT), is byte for byte the pinned page (LICENCE_PAGE_SHA256), and holds none of LICENCE_ABSENT; the
+    served site/license/index.html must be the pinned page as well. Each of 6 flips, made in a fresh scratch root and
+    rebuilt before the assertions, must fail with this case's own message and never with a build error: 1 capital
+    restored in the copied generator's signature; a What you may do summary section restored in the page source,
+    which must fail naming both of the LICENCE_ABSENT terms it holds, the first and the fourth, so the model's rule
+    that the page carries no such section and no summary of what the licence permits is enforced; the first term of
+    LICENCE_ABSENT added to the page source; the second term added there, outside the callout; the callout bytes
+    changed; and the closing line shortened, which only the pin refuses. It counts as 1 case."""
     failures += [f"licence page: {problem}" for problem in licence_pin_problems(
         "the served site/license/index.html", (REPO_ROOT / "site" / "license" / "index.html").read_bytes())]
-    # The second item of the Parts list on main's site-src/pages/license.html line 9, whole, as the change removed it,
-    # with the first term of LICENCE_ABSENT split as that constant splits it.
-    item = ('<li>The shared site template files under <code>assets/baseline/</code>: ' 'CC' '0 1.0 Universal (<a '
-            'href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">'
-            'licence text<span class="vh"> (opens in a new tab)</span></a>), except the 4 fonts, which are under the '
-            'SIL Open Font License 1.1 (licence files: <a href="{{base}}assets/baseline/fonts/newsreader-LICENSE.txt">'
-            'Newsreader</a>, <a href="{{base}}assets/baseline/fonts/public-sans-LICENSE.txt">Public Sans</a>, <a '
-            'href="{{base}}assets/baseline/fonts/jetbrains-mono-LICENSE.txt">JetBrains Mono</a>, and <a '
-            'href="{{base}}assets/baseline/fonts/dancing-script-LICENSE.txt">Dancing Script</a>); the GitHub, '
-            'LinkedIn, and ORCID marks, which are their owners&rsquo; trademarks, used under their owners&rsquo; '
-            'terms; and the project names that the logos carry and the projects&rsquo; domain names, the '
-            'projects&rsquo; own names and marks, which ' 'CC' '0 1.0 does not license.</li>')
+    # A What you may do section in the old page's shape, which the fleet model removed, with the first term of
+    # LICENCE_ABSENT split as that constant splits it.
+    summary = ('<p class="lbl sec">In plain language</p><h2 id="summary">What you may do</h2><p>You may reproduce '
+               'and distribute copies of the work, except the ' 'CC' '0 material.</p>')
     flips = [
         ("1 capital restored in the signature", "tools/build-site.py", "'jeff<span", "'Jeff<span",
          "the footer signature"),
-        ("main's template item restored whole", "site-src/pages/license.html", "</li></ul>", "</li>" + item + "</ul>",
-         "the licence page holds " "CC" "0, The shared site template files"),
-        ("the first term of LICENCE_ABSENT added", "site-src/pages/license.html", " Version 2.0 (SPDX: ",
-         " Version 2.0 or " "CC" "0 1.0 (SPDX: ", "the licence page holds " "CC" "0"),
-        ("the second term of LICENCE_ABSENT added", "site-src/pages/license.html", " Version 2.0 (SPDX: ",
-         " Version 2.0 or " "public " "domain (SPDX: ", "the licence page holds " "public " "domain"),
-        ("the 17 callout bytes restored", "site-src/pages/license.html", "for software, and ",
-         "for software, and " + "public " "domain or ", "the owner's callout sentence"),
-        ("the closing sentence of the summary shortened", "site-src/pages/license.html",
-         "this is a summary, not legal advice.", "this is a summary.", "is not the pinned page"),
+        ("a What you may do section restored", "site-src/pages/license.html", '<p class="lbl sec">Other parts</p>',
+         summary + '<p class="lbl sec">Other parts</p>',
+         "the licence page holds " "CC" "0, What you may do"),
+        ("the first term of LICENCE_ABSENT added", "site-src/pages/license.html",
+         " under the Apache License 2.0. Read ", " under the Apache License 2.0 or " "CC" "0 1.0. Read ",
+         "the licence page holds " "CC" "0"),
+        ("the second term of LICENCE_ABSENT added", "site-src/pages/license.html",
+         " under the Apache License 2.0. Read ", " under the Apache License 2.0 or " "public " "domain. Read ",
+         "the licence page holds " "public " "domain"),
+        ("the callout bytes changed", "site-src/pages/license.html", "prefer to publish openly.",
+         "prefer to publish openly where they can.", "the owner's callout sentence"),
+        ("the closing line shortened", "site-src/pages/license.html",
+         "this page is not legal advice.", "this page is not advice.", "is not the pinned page"),
     ]
     for name, relative, old, new, expected in [(None, None, None, None, None)] + flips:
         with tempfile.TemporaryDirectory() as scratch:
