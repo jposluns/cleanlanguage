@@ -862,11 +862,13 @@ ABOUT_LABELS = ("About this project", "ABOUT THIS PROJECT")
 # when neither matches it, when its parent's text shows so (uppercase_here()). PageScan reads that text in upper case,
 # and the label rule counts the label there in any letter case. A tie in specificity reads as upper case, which
 # counts at least what a browser shows. Each selector is compound selectors, each a name or *, then .class parts, or
-# .class parts alone, joined by descendant or child (>) combinators; the last may also carry attribute parts and end
-# with the ::before or ::after pseudo-element (the 1.18.0 stacked-table rule, table.stack td[data-th]::before), which
-# selector_matches() reads as matching no element, since a pseudo-element's generated content is not the source text
-# PageScan reads (that rule's content is its td's data-th value, an attribute SOURCE_ATTRIBUTES leaves out)
-# (selector_matches() reads no other syntax).
+# .class parts alone, joined by descendant or child (>) combinators; the last may also end with the ::before or
+# ::after pseudo-element, directly preceded by attribute parts or by none (the 1.18.0 stacked-table rule,
+# table.stack td[data-th]::before), which selector_matches() reads as matching no element, since a pseudo-element's
+# generated content is not the source text PageScan reads (that rule's content is its td's data-th value, an attribute
+# SOURCE_ATTRIBUTES leaves out). selector_matches() does not refuse other syntax itself; tools/test-build-site.py
+# (its SIMPLE_SELECTOR coverage check) holds these selectors, RESET_SELECTORS and the stylesheets' text-transform
+# rules to that grammar.
 # tools/test-build-site.py fails when the stylesheets' uppercase or reset rules name a selector these lack, when these
 # name one that no such rule names, or when a stylesheet sets text-transform in a way it does not read: to a value
 # other than uppercase or none, in a rule nested in a style rule, in an at-rule other than @media and @supports, or to
@@ -2297,7 +2299,9 @@ def uppercase_here(open_elements: list[tuple[str, list[str]]]) -> bool | None:
 
 
 def specificity(selector: str) -> tuple[int, int]:
-    """The specificity of selector, which selector_matches() reads, as (.class parts, names other than *)."""
+    """The specificity of selector as (.class parts, names other than *), counting only those parts: an attribute
+    part or a pseudo-element adds nothing. uppercase_here() consults this only for a selector that selector_matches()
+    matches, which carries neither."""
     parts = selector.replace(">", " ").split()
     return (sum(part.count(".") for part in parts),
             sum(1 for part in parts if part.split(".")[0] not in ("", "*")))
@@ -2305,10 +2309,11 @@ def specificity(selector: str) -> tuple[int, int]:
 
 def selector_matches(selector: str, open_elements: list[tuple[str, list[str]]]) -> bool:
     """Whether selector (compound selectors, each a name or *, then .class parts, or .class parts alone, joined by
-    descendant or child (>) combinators; the last may also carry attribute parts and end with the ::before or ::after
-    pseudo-element) matches the last of open_elements, (name, classes) outermost first, given the others as its
-    ancestors. A selector with a pseudo-element matches no element: its rule styles generated content, which is not
-    the source text the scan reads, so it transforms no element's own text."""
+    descendant or child (>) combinators; the last may also end with the ::before or ::after pseudo-element, directly
+    preceded by attribute parts or by none) matches the last of open_elements, (name, classes) outermost first, given
+    the others as its ancestors. A selector whose last part carries the :: of a pseudo-element matches no element, by
+    the early return here: its rule styles generated content, which is not the source text the scan reads, so it
+    transforms no element's own text."""
     parts = selector.replace(">", " > ").split()
     if "::" in parts[-1]:
         return False

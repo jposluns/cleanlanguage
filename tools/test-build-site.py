@@ -462,10 +462,12 @@ STYLESHEETS = [REPO_ROOT / "site/assets/baseline" / name for name in ("fonts.css
     path for path in [REPO_ROOT / "site-src/assets/site.css"] if path.exists()]
 # A selector, whitespace collapsed, that matches() here and the generator's selector_matches() read: compound
 # selectors, each a name or *, then .class parts, or .class parts alone, joined by descendant or child (>) combinators;
-# the last may also carry attribute parts and end with the ::before or ::after pseudo-element (the 1.18.0 stacked-table
-# rule, table.stack td[data-th]::before), a form both read as matching no element, since a pseudo-element's generated
-# content is not the source text the scan reads. An attribute part without the pseudo-element stays unread, so a new
-# stylesheet rule of that form fails the coverage check until the grammar is extended on purpose.
+# the last may also end with the ::before or ::after pseudo-element, directly preceded by attribute parts, each a
+# bracketed lower-case name with no value, or by none (the 1.18.0 stacked-table rule, table.stack td[data-th]::before).
+# Both read a selector whose subject carries the :: of a pseudo-element as matching no element, by their early return,
+# since a pseudo-element's generated content is not the source text the scan reads. An attribute part without that
+# pseudo-element falls outside this grammar, so a text-transform rule or a listed selector that carries one fails the
+# coverage check (reported as not a selector that selector_matches() reads) until the grammar is extended on purpose.
 COMPOUND = r"(?:(?:[a-z][a-z0-9]*|\*)(?:\.[A-Za-z0-9_-]+)*|(?:\.[A-Za-z0-9_-]+)+)"
 PSEUDO_TAIL = r"(?:(?:\[[a-z][a-z0-9-]*\])*::(?:before|after))?"
 SIMPLE_SELECTOR = re.compile(rf"{COMPOUND}(?: > {COMPOUND}| {COMPOUND})*{PSEUDO_TAIL}")
@@ -532,7 +534,9 @@ def transform_rules(sheets: list[str]) -> tuple[list[tuple[str, str]], list[str]
 
 
 def specificity(selector: str) -> tuple[int, int]:
-    """The specificity of selector, a SIMPLE_SELECTOR, as (.class parts, names other than *)."""
+    """The specificity of selector, a SIMPLE_SELECTOR, as (.class parts, names other than *), counting only those
+    parts: an attribute part or a pseudo-element adds nothing. shown_upper() consults this only for a selector that
+    matches() matches, which carries neither."""
     return len(re.findall(r"\.[A-Za-z0-9_-]+", selector)), len(re.findall(r"(?:^|[ >])[a-z]", selector))
 
 
@@ -549,8 +553,9 @@ def shown_upper(open_elements: list[tuple[str, list[str]]], inherited: bool) -> 
 
 def matches(selector: str, open_elements: list[tuple[str, list[str]]]) -> bool:
     """Whether selector, a SIMPLE_SELECTOR, matches the last of open_elements, (name, classes) outermost first, given
-    the others as its ancestors. A selector whose subject carries a pseudo-element matches no element, as the
-    generator's selector_matches() reads it: its rule styles generated content, not the source text the scan reads."""
+    the others as its ancestors. A selector whose subject carries the :: of a pseudo-element matches no element, by
+    the early return here, as the generator's selector_matches() also reads it: its rule styles generated content, not
+    the source text the scan reads."""
     *rest, subject = selector.replace(">", " > ").split()
     if "::" in subject:
         return False
@@ -2412,6 +2417,17 @@ def check_uppercase_selectors(failures: list[str]) -> int:
         ("a font shorthand and a font-variant-caps that show no small capitals", listed, resets,
             sheets + ['.added { font: 500 clamp(1rem, 2vw, 2rem)/1 "Public Sans", serif; font-variant-caps: normal }'],
             None),
+        # The grammar admits an attribute part only directly before ::before or ::after on the last compound, so a
+        # text-transform rule whose selector carries one elsewhere, or a pseudo-element it does not name, fails.
+        ("an attribute part without the pseudo-element", listed, resets,
+            sheets + ["td[data-th] { text-transform: uppercase }"],
+            "'td[data-th]' is not a selector that selector_matches() reads"),
+        ("an attribute part on an ancestor compound", listed, resets,
+            sheets + ["table[data-th] td::before { text-transform: uppercase }"],
+            "'table[data-th] td::before' is not a selector that selector_matches() reads"),
+        ("a pseudo-element other than ::before and ::after", listed, resets,
+            sheets + ["p::first-line { text-transform: uppercase }"],
+            "'p::first-line' is not a selector that selector_matches() reads"),
     ]
     for name, given, given_resets, texts, expected in cases:
         problems = uppercase_coverage(given, given_resets, texts)
@@ -2423,7 +2439,11 @@ def check_uppercase_selectors(failures: list[str]) -> int:
                  if unicodedata.category(chr(code)) in LOADED.VALUE_CATEGORIES]
     if ignorable:
         failures.append(f"VALUE_CATEGORIES admits Default_Ignorable_Code_Points: {[f'U+{c:04X}' for c in ignorable]}")
-    return len(cases) + 1
+    # The 1.18.0 stacked-table rule's subject carries ::before, which both matchers read as matching no element.
+    pseudo = ("table.stack td[data-th]::before", [("table", ["stack"]), ("td", [])])
+    if LOADED.selector_matches(*pseudo) or matches(*pseudo):
+        failures.append("uppercase selectors: a pseudo-element subject reads as matching an element")
+    return len(cases) + 2
 
 
 def check_about_spacing(failures: list[str]) -> int:
@@ -2885,23 +2905,102 @@ def check_family_pages(failures: list[str]) -> int:
     return 2
 
 
+class EntryTiles(HTMLParser):
+    """The parsed counts of a page's ol elements whose class attribute names entries and of the li start tags inside
+    any of them, at any depth, so an ol or li start tag counts whatever other attributes or classes it carries, in
+    any letter case, with attributes read as Placement reads them (the first of 2 with the same name, class names
+    split on ASCII whitespace). A trailing slash on a non-void element ends it only in svg (foreign content), as
+    Placement and the generator's PageScan read it and as a browser does, so an ol or li with one stays open outside
+    svg. An entries ol left unclosed keeps counting every later li, which fails closed."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.lists = 0
+        self.tiles = 0
+        self.svgs = 0
+        self.open_lists: list[bool] = []
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        first = {name: value or "" for name, value in reversed(attrs)}
+        if tag == "svg":
+            self.svgs += 1
+        if tag == "ol":
+            entries = "entries" in class_names(first.get("class", ""))
+            self.lists += entries
+            self.open_lists.append(entries)
+        if tag == "li" and any(self.open_lists):
+            self.tiles += 1
+
+    def handle_startendtag(self, tag: str, attrs) -> None:
+        foreign = tag == "svg" or self.svgs > 0
+        self.handle_starttag(tag, attrs)
+        if tag not in VOID and foreign:
+            self.handle_endtag(tag)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "svg" and self.svgs:
+            self.svgs -= 1
+        if tag == "ol" and self.open_lists:
+            self.open_lists.pop()
+
+
+def entry_tiles(text: str) -> tuple[int, int]:
+    """The number of ol.entries lists of text, a page, and of the li tiles they hold, as EntryTiles counts them."""
+    parsed = EntryTiles()
+    parsed.feed(text)
+    parsed.close()
+    return parsed.lists, parsed.tiles
+
+
+FOUR_TILES = "<li>a</li><li>b</li><li>c</li><li>d</li>"
+# (page text, (ol.entries lists, li tiles)): the tile counter's own cases. The 2nd, 3rd and 4th hold a fifth li that
+# carries an attribute, or an upper-case tag, which a count of the literal string <li> reads as 4; the 5th opens a
+# second entries list with another attribute before its class, which a split on the literal '<ol class="entries">'
+# reads as 1 list; the 7th leaves the entries list unclosed and the 8th nests a list, each counting every li inside;
+# the 9th opens the entries list with a trailing slash and the 10th closes an inner nested ol with one, each staying
+# open as in HTML, which a parser that reads the slash as an end tag counts as (1, 0) and (1, 4).
+TILE_PAGES = [
+    (f'<ol class="entries">{FOUR_TILES}</ol>', (1, 4)),
+    (f'<ol class="entries">{FOUR_TILES}<li id="x">e</li></ol>', (1, 5)),
+    (f'<ol class="entries">{FOUR_TILES}<li class="tile">e</li></ol>', (1, 5)),
+    (f'<ol class="entries">{FOUR_TILES}<LI>e</LI></ol>', (1, 5)),
+    (f'<ol class="entries">{FOUR_TILES}</ol><ol id="more" class="entries"><li>e</li></ol>', (2, 5)),
+    ('<p>no list</p><ul><li>a</li></ul><ol class="other"><li>b</li></ol>', (0, 0)),
+    (f'<ol class="entries">{FOUR_TILES}<p>x</p><li>e</li>', (1, 5)),
+    (f'<ol class="entries"><li>a<ol><li>b</li></ol></li>{FOUR_TILES}</ol>', (1, 6)),
+    (f'<ol class="entries"/>{FOUR_TILES}</ol>', (1, 4)),
+    (f'<ol class="entries">{FOUR_TILES}<ol/></ol><li>e</li></ol>', (1, 5)),
+]
+
+
 def check_home_tiles(failures: list[str]) -> int:
     """The landing page's Start here list holds exactly 4 tiles, in the source and in the committed page: baseline
     1.18.0 holds a home page to four Start here destinations, five or six only with the owner's approval
     (SPECIFICATION.md section 7.3, CHANGELOG.md, owner rulings 2026-12-12 (18:31 and 18:57)), and the maintainer chose
     4 for this site by dropping the Copy the instructions tile (2026-12-13). The entries placement pins fix where the
-    entries classes sit, not how many tiles the list holds, so a fifth tile would pass them; it fails here instead."""
+    entries classes sit, not how many tiles the list holds, so a fifth tile would pass them; it fails here instead,
+    whether its li carries attributes or an upper-case tag, sits in a second attributed entries list, or follows an
+    ol with a trailing slash, which EntryTiles leaves open outside svg as a browser does, so the slash neither opens
+    and closes the entries list at once nor ends it early through a closed nested list. Each case of TILE_PAGES holds
+    the counter to its counts, among them those evasions, which a count of the literal strings <li> and
+    '<ol class="entries">' or a parser without handle_startendtag misses. The residuals: EntryTiles reads tags as
+    html.parser tokenizes them, not as a browser repairs a tree, so markup a browser does not render (a li inside
+    template or noscript, say) still counts, which overcounts and fails closed; and the check counts the li elements
+    of these 2 pages, not boxes a stylesheet or script could draw, which the stylesheet and script pins bound."""
+    for text, expected in TILE_PAGES:
+        counted = entry_tiles(text)
+        if counted != expected:
+            failures.append(f"home tiles: the counter reads {counted} from {text!r}, expected {expected}")
     for name, path in (("the source site-src/pages/home.html", REPO_ROOT / "site-src/pages/home.html"),
                        ("the committed page site/index.html", REPO_ROOT / "site/index.html")):
         text = path.read_text(encoding="utf-8")
-        lists = text.split('<ol class="entries">')
-        if len(lists) != 2:
-            failures.append(f"home tiles: {name} holds {len(lists) - 1} ol.entries, expected exactly 1")
+        lists, tiles = entry_tiles(text)
+        if lists != 1:
+            failures.append(f"home tiles: {name} holds {lists} ol.entries, expected exactly 1")
             continue
-        tiles = lists[1].split("</ol>", 1)[0].count("<li>")
         if tiles != 4:
             failures.append(f"home tiles: the ol.entries of {name} holds {tiles} li, expected exactly 4")
-    return 2
+    return len(TILE_PAGES) + 2
 
 
 STATED_COUNT = re.compile(r"the same content the full download saves \((\d+) characters\)")

@@ -726,8 +726,8 @@ INSTALL_HEADER = "which this gate reads, failing closed, as able to match an ins
 # the pages load.
 GIVEN = "which the committed pages do not give"
 # The gate's message for an attribute of its RULE_ATTRIBUTES, which an attribute selector of a pinned stylesheet rule
-# names: from baseline 1.18.0 those rules name 'open' (.navmenu[open] > summary::after) and 'data-th' (the
-# table.stack rules), so a checked element that carries either is refused by this branch, before ATTRIBUTE_PIN.
+# names: from baseline 1.18.0 those rules name 'open' (.navmenu[open] > summary::after) and 'data-th'
+# (table.stack td[data-th]::before), so a checked element that carries either is refused by this branch, before ATTRIBUTE_PIN.
 RULE_NAMED = "which a pinned stylesheet rule names (RULE_ATTRIBUTES)"
 HEAD_PINNED = "(HEAD_PIN)"
 REDIRECT = ("which this gate reads, failing closed, as able to match an install page or a file the install pages load; "
