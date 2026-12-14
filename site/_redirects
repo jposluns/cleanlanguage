@@ -1,5 +1,5 @@
-/claude/download https://github.com/jposluns/cleanlanguage/releases/download/v1.0.19/cleanlanguage-1.0.19.zip 302
-/download https://github.com/jposluns/cleanlanguage/releases/download/v1.0.19/cleanlanguage-1.0.19.zip 302
+/claude/download /downloads/cleanlanguage-1.0.19.zip 302
+/download /downloads/cleanlanguage-1.0.19.zip 302
 /download/checksum https://github.com/jposluns/cleanlanguage/releases/download/v1.0.19/cleanlanguage-1.0.19.zip.sha256 302
 /downloads/cleanlanguage-instructions.txt /downloads/cleanlanguage-instructions-11k.md 301
 /downloads/clean-language-instructions.txt /downloads/cleanlanguage-instructions-11k.md 301
@@ -8,7 +8,8 @@
 /downloads/cleanlanguage-29k.md /downloads/cleanlanguage-instructions-29k.md 302
 /downloads/cleanlanguage-11k.md /downloads/cleanlanguage-instructions-11k.md 302
 /downloads/cleanlanguage-8k.md /downloads/cleanlanguage-instructions-8k.md 302
-/downloads/cleanlanguage-plugin-latest.zip /downloads/cleanlanguage-plugin-1.0.18.zip 302
+/downloads/cleanlanguage-skill-latest.zip /downloads/cleanlanguage-1.0.19.zip 302
+/downloads/cleanlanguage-plugin-latest.zip /downloads/cleanlanguage-plugin-1.0.19.zip 302
 /privacy https://posluns.ca/privacy/ 301
 /privacy/ https://posluns.ca/privacy/ 301
 /favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301
