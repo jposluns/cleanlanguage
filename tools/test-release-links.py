@@ -1128,7 +1128,8 @@ class WriterTest(unittest.TestCase):
     def test_a_staged_draft_gets_the_redirects_and_no_live_page(self):
         # While a draft is staged, the writer writes what the offline gate's draft advice says: site/_redirects,
         # release.json, the modified dates and the hosted static_files entries in site.json, the draft's pages and, on
-        # the hosted plugin side, site/_headers and site/downloads/SHA256SUMS; no live page.
+        # the hosted zip side, site/_headers, site/downloads/SHA256SUMS and, on a flip, the 2 .zip.sha256 sidecars;
+        # no live page.
         site_json = self.root / "site-src/site.json"
         text = site_json.read_text(encoding="utf-8")
         self.assertEqual(text.count('"base": "/",'), 1)
@@ -2987,8 +2988,9 @@ class WholePageTest(unittest.TestCase):
         staged = ("site-src/site.json names base /draft/, so a draft is staged: tools/build-site.py writes only the "
                   "draft, and tools/set-release-links.py writes site/_redirects, site-src/release.json, the modified "
                   "dates and the hosted static_files entries in site-src/site.json, the draft's pages and, on the "
-                  "hosted plugin side, site/_headers and site/downloads/SHA256SUMS, so neither writes the live verify "
-                  "page, and this gate renders that page at base / from the sources, the draft's changes included.")
+                  "hosted zip side, site/_headers, site/downloads/SHA256SUMS and, on a flip, the 2 .zip.sha256 "
+                  "sidecars of the release's pair, so neither writes the live verify page, and this gate renders "
+                  "that page at base / from the sources, the draft's changes included.")
         remedy = ("Promotion after the owner approves it is the remedy: the pull request of step 5 under \"Staging at "
                   "/draft/ and promotion\" in .baseline/README.md, of which tools/build-site.py --base / --promote is "
                   "1 step.")
@@ -3677,7 +3679,8 @@ class HostedPairTest(unittest.TestCase):
 class LatchTest(unittest.TestCase):
     """The pair latch of check 9: from FIRST_PAIRED_VERSION the plugin-only and the unhosted layout fail in every
     state, the pre-tag placeholder window included, keyed on the version hosted or due (the hosted version for the
-    plugin-only layout, the SKILL.md version while nothing is hosted), never on the placeholder; the window that
+    plugin-only layout, which also fails whenever the SKILL.md version is above the latch, and the SKILL.md version
+    while nothing is hosted), never on the placeholder; the window that
     models main (SKILL.md at the latch, the previous version hosted plugin-only below it) passes, and below the
     latch both pre-pair layouts stay valid, so the committed tree hosted before pairs passes until its next flip. On
     the fixture of ReleaseSourceTest (SKILL.md 1.0.14), with the latch patched onto the fixture's versions;
@@ -3728,6 +3731,17 @@ class LatchTest(unittest.TestCase):
             self.assert_fails("site/downloads hosts only the plugin zip of version 1.0.13 (the plugin-only layout); "
                               "from version 1.0.13 a hosted version is a complete pair, in the pre-tag window as in "
                               "the published state")
+
+    def test_the_pre_tag_window_above_the_latch_cannot_keep_the_plugin_only_layout(self):
+        # The rollback the round-3 fix closes: the hosted version sits below the latch, so the hosted key alone
+        # passes it, but SKILL.md has moved above the latch, whose release followed a flip that hosted its
+        # predecessor's pair, so the kept plugin-only layout is a rollback and fails, keyed on the version due.
+        self.pre_tag()
+        self.host("1.0.12", OTHER)
+        with unittest.mock.patch.object(gate, "FIRST_PAIRED_VERSION", "1.0.13"):
+            self.assert_fails("site/downloads hosts only the plugin zip of version 1.0.12 (the plugin-only layout), "
+                              "but SKILL.md says 1.0.14; above version 1.0.13 the site hosts a release pair in every "
+                              "state, so no pre-pair layout may be kept")
 
     def test_the_pre_tag_window_the_unhosted_layout_at_and_above_the_latch_fails(self):
         # The deletion the round-2 fix closes: with nothing hosted the latch keys on the SKILL.md version (1.0.14),
@@ -3789,15 +3803,16 @@ class StrayEntryTest(unittest.TestCase):
 
     def test_a_hosted_instructions_file_is_not_a_stray(self):
         self.host("1.0.14", SUM)
-        (self.downloads() / "cleanlanguage-instructions-5k.md").write_bytes(b"portable text\n")
+        (self.downloads() / "cleanlanguage-instructions-11k.md").write_bytes(b"portable text\n")
         code, output = self.run_gate()
         self.assertEqual(code, 0, output)
 
     def test_a_near_miss_instructions_name_is_a_stray(self):
-        # The anchored INSTRUCTIONS pattern: a bare, re-suffixed or .bak instructions name is in no spared family,
-        # so it fails as a stray in the hosted state as in the unhosted one.
+        # The anchored INSTRUCTIONS pattern: a bare, re-suffixed, .bak or invented-size-label instructions name is
+        # in no spared family, so it fails as a stray in the hosted state as in the unhosted one.
         for name in ("cleanlanguage-instructions", "cleanlanguage-instructions.zip",
-                     "cleanlanguage-instructions.md.bak", "cleanlanguage-instructions.txt"):
+                     "cleanlanguage-instructions.md.bak", "cleanlanguage-instructions.txt",
+                     "cleanlanguage-instructions-5k.md", "cleanlanguage-instructions-999k.md"):
             with self.subTest(name):
                 self.tearDown()
                 self.setUp()
@@ -3815,6 +3830,24 @@ class StrayEntryTest(unittest.TestCase):
         code, output = self.run_gate()
         self.assertEqual(code, 3, output)
         self.assertIn("site/downloads/cleanlanguage-instructions.md is not a regular file", output)
+
+    def test_a_sha256sums_redirect_line_fails_in_each_state(self):
+        # redirects_body never emits a /downloads/SHA256SUMS rule, and in the unhosted state no committed static
+        # shadows one on Cloudflare Pages, so a rule that points or hijacks that path is read with the hosted lines
+        # (HOSTED_SKILL_LINE) and fails in every state.
+        line = "/downloads/SHA256SUMS /downloads/cleanlanguage-instructions.md 302"
+        for label, build, reason in (
+                ("unhosted", lambda: None,
+                 f"site/_redirects holds the skill-side line {line!r}, but site/downloads/SHA256SUMS, the record of "
+                 f"the hosted zips, is absent"),
+                ("published", lambda: self.host("1.0.14", SUM),
+                 f"site/_redirects holds the skill-side line {line!r}, but no skill zip is hosted")):
+            with self.subTest(label):
+                self.tearDown()
+                self.setUp()
+                build()
+                self.write(gate.REDIRECTS, gate.REDIRECTS.read_text(encoding="utf-8") + line + "\n")
+                self.assert_fails(reason)
 
     def test_a_repeated_download_source_fails(self):
         for source in ("/download", "/claude/download"):
@@ -3972,6 +4005,24 @@ class WriterLatchTest(unittest.TestCase):
                           f"tools/check-release-links.py would fail; host the complete pair of version "
                           f"{self.current}, or pass the published release "
                           f"checksum (--checksum) and --plugin-checksum", err)
+            self.assertEqual(self.tree_bytes(), before)
+
+    def test_a_placeholder_keeping_run_above_the_latch_cannot_keep_the_plugin_only_layout(self):
+        # The rollback above the latch: the hosted version sits below the latch, so the hosted key alone passes it,
+        # but --version is above the latch, whose release followed a flip that hosted its predecessor's pair, so the
+        # writer refuses the kept plugin-only layout with nothing written, keyed on the version due.
+        major_minor, patch = self.next.rsplit(".", 1)
+        above = f"{major_minor}.{int(patch) + 1}"
+        self.host_plugin_only(self.current)
+        with unittest.mock.patch.object(writer, "FIRST_PAIRED_VERSION", self.next):
+            before = self.tree_bytes()
+            code, err = self.main_code("--version", above, "--checksum", ZEROS, "--date", "2026-12-13")
+            self.assertEqual(code, 2, err)
+            self.assertIn(f"set-release-links: site/downloads hosts only the plugin zip of version {self.current} "
+                          f"(the plugin-only layout), but this run leaves version {above} current; above version "
+                          f"{self.next} the site hosts a release pair in every state, so check 9 of "
+                          f"tools/check-release-links.py would fail; restore the previously hosted files, or pass "
+                          f"the published release checksum (--checksum) and --plugin-checksum", err)
             self.assertEqual(self.tree_bytes(), before)
 
     def test_the_pre_tag_window_at_the_latch_keeps_the_hosted_version(self):
@@ -4225,6 +4276,8 @@ class FlipAdviceTest(unittest.TestCase):
          "a refusal reason: the plugin side waits for the release; it gives no flip, publish or pin step"),
         ("tools/check-release-links.py", "Check that every release link on the site",
          "the module docstring, which describes the gate and gives no step to a user"),
+        ("tools/check-release-links.py", "site-src/site.json names base {base}, so a draft is staged:",
+         "the draft advice, which describes what each writer writes and names promotion as the remedy, not a flip"),
         ("tools/check-release-checksum-live.py", "Fail if the site's published checksum",
          "the module docstring, which describes the gate and gives no step to a user"),
         ("tools/check-release-checksum-live.py", "tag {tag} exists but release {tag}, the version SKILL.md names,",
@@ -4354,10 +4407,13 @@ def assignment_text(relative: str, name: str):
     raise AssertionError(f"{relative} assigns no {name}")
 
 
-# The tools that carry the pair latch: from FIRST_PAIRED_VERSION on, the writer, check 9 and the live gate refuse
-# the plugin-only and the unhosted layout in every state, the pre-tag placeholder window included, and check 7
-# demands the complete pair for any hosted zip at or above it (check 7 reads only site/_headers and site/downloads,
-# so the unhosted layout is held by the other 3).
+# The tools that carry the pair latch: the writer, check 9 and the live gate refuse the unhosted layout whenever
+# the release due is at or above FIRST_PAIRED_VERSION and the plugin-only layout whenever the hosted version is at
+# or above it or the release due is above it (above_first_paired), in every state, the pre-tag placeholder window
+# included, so only the latch release's own pre-tag window may keep its predecessor hosted plugin-only; check 7
+# demands the complete pair for any hosted pair member at or above the latch and for any skill-family or sidecar
+# member below it (check 7 reads only site/_headers and site/downloads, so the unhosted layout is held by the
+# other 3).
 LATCH_TOOLS = ("tools/set-release-links.py", "tools/check-release-links.py", "tools/check-headers.py",
                "tools/check-release-checksum-live.py")
 
@@ -4389,8 +4445,12 @@ class SharedTextTest(unittest.TestCase):
         self.assertEqual(assignment_pattern("tools/check-release-links.py", "HOSTED_SKILL_LINE"),
                          assignment_pattern("tools/check-release-checksum-live.py", "HOSTED_SKILL_LINE"))
         # The pattern reads any /downloads/cleanlanguage path other than the plugin family, the real hosted
-        # instructions files and the retired instructions redirect names, so a near-miss redirect line is read too.
+        # instructions files and the retired instructions redirect names, so a near-miss redirect line is read too,
+        # and any /downloads/SHA256SUMS path, which redirects_body of the writer never emits.
         for line, read in (("/downloads/cleanlanguage-1.0.14.zip", True),
+                           ("/downloads/SHA256SUMS /downloads/cleanlanguage-instructions.md 302", True),
+                           ("/downloads/SHA256SUMS.bak x 302", True),
+                           ("/downloads/cleanlanguage-instructions-5k.md x 302", True),
                            ("/downloads/cleanlanguage-skill-latest.zip", True),
                            ("/downloads/cleanlanguage-latest.zip /downloads/cleanlanguage-instructions.md 302", True),
                            ("/downloads/cleanlanguage.zip", True),
@@ -4409,11 +4469,14 @@ class SharedTextTest(unittest.TestCase):
     def test_the_instructions_pattern_is_1_text_in_the_4_tools(self):
         texts = {relative: assignment_pattern(relative, "INSTRUCTIONS") for relative in LATCH_TOOLS}
         self.assertEqual(len(set(texts.values())), 1, texts)
-        # Anchored to the real hosted file names, so a near-miss instructions name is never spared as one.
+        # Anchored to the 4 committed file names, so a near-miss instructions name, an invented size label
+        # included, is never spared as one.
         for name, spared in (("cleanlanguage-instructions.md", True), ("cleanlanguage-instructions-11k.md", True),
                              ("cleanlanguage-instructions-8k.md", True), ("cleanlanguage-instructions-29k.md", True),
                              ("cleanlanguage-instructions", False), ("cleanlanguage-instructions.zip", False),
-                             ("cleanlanguage-instructions.md.bak", False), ("cleanlanguage-instructions.txt", False)):
+                             ("cleanlanguage-instructions.md.bak", False), ("cleanlanguage-instructions.txt", False),
+                             ("cleanlanguage-instructions-5k.md", False),
+                             ("cleanlanguage-instructions-999k.md", False)):
             with self.subTest(name):
                 self.assertEqual(bool(writer.INSTRUCTIONS.fullmatch(name)), spared)
                 self.assertEqual(bool(gate.INSTRUCTIONS.fullmatch(name)), spared)
@@ -4435,6 +4498,30 @@ class SharedTextTest(unittest.TestCase):
         # An incomparable version is never below the latch, so it fails closed.
         self.assertFalse(writer.below_first_paired("1.0"))
         self.assertFalse(writer.below_first_paired("1.0.018"))
+
+    def test_the_above_first_paired_helper_is_1_text_in_the_3_tools(self):
+        # The rollback key above the latch: every release above the first paired one follows a flip that hosted its
+        # predecessor's pair, so the writer, check 9 and the live gate refuse a kept plugin-only layout whenever the
+        # release due is above the latch, however far below it the hosted version sits.
+        texts = {relative: function_text(relative, "above_first_paired")
+                 for relative in ("tools/set-release-links.py", "tools/check-release-links.py",
+                                  "tools/check-release-checksum-live.py")}
+        self.assertEqual(len(set(texts.values())), 1, texts)
+        self.assertFalse(writer.above_first_paired("1.0.18"))
+        self.assertFalse(writer.above_first_paired("1.0.19"))
+        self.assertTrue(writer.above_first_paired("1.0.20"))
+        # An incomparable version reads as above the latch, so it fails closed.
+        self.assertTrue(writer.above_first_paired("1.0"))
+        self.assertTrue(writer.above_first_paired("1.0.019"))
+
+    def test_the_dry_run_mirrors_the_latch(self):
+        # tools/release-dry-run.sh carries the latch in bash: first_paired_version mirrors the pinned value, and the
+        # eviction of a lone plugin zip runs only while the HEAD version is not above the latch (above_first_paired),
+        # so a rolled-back plugin-only tree fails the dry run instead of being evicted silently.
+        script = (Path(__file__).resolve().parent / "release-dry-run.sh").read_text(encoding="utf-8")
+        self.assertIn(f'first_paired_version="{writer.FIRST_PAIRED_VERSION}"\n', script)
+        self.assertIn("\nabove_first_paired() {\n", script)
+        self.assertIn('\n  elif above_first_paired "${version}"; then\n', script)
 
 
 class PreTagBoundTest(unittest.TestCase):

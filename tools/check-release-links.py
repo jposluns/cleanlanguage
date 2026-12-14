@@ -165,8 +165,8 @@ What it verifies
    nothing is hosted (the unhosted state): no entry of either family, a file
    or a folder (a symbolic link under ``site/`` exits 3), may be in
    ``site/downloads/``, no line of ``site/_redirects`` may name
-   ``cleanlanguage-plugin`` or a hosted skill-family path
-   (HOSTED_SKILL_LINE), and, while the SKILL.md version is not below
+   ``cleanlanguage-plugin``, a hosted skill-family path or the
+   ``/downloads/SHA256SUMS`` path (HOSTED_SKILL_LINE), and, while the SKILL.md version is not below
    FIRST_PAIRED_VERSION, the absence itself is a failure, whatever
    ``release.json`` holds: from that version the site hosts a release pair,
    in the pre-tag window as in the published state. Each one present is a
@@ -191,11 +191,13 @@ What it verifies
    exactly 1 line naming ``cleanlanguage-plugin``, the plugin latest line
    ``/downloads/cleanlanguage-plugin-latest.zip
    /downloads/cleanlanguage-plugin-<v>.zip 302``, and no skill-side line;
-   and the hosted version must be below FIRST_PAIRED_VERSION, whatever
-   ``release.json`` holds: from that version a hosted version is a complete
-   pair, in the pre-tag window as in the published state, so the
-   plugin-only layout at or above it
-   is a rollback of the hosted skill side and fails. The skill zip line names
+   and the hosted version must be below FIRST_PAIRED_VERSION with the
+   SKILL.md version not above it, whatever ``release.json`` holds: from
+   that version a hosted version is a complete pair, in the pre-tag window
+   as in the published state, and every release above it follows a flip
+   that hosted its predecessor's pair, so the plugin-only layout at or
+   above the latch, or kept by a release above the latch, is a rollback of
+   the hosted skill side and fails. The skill zip line names
    the version the plugin zip line names; while ``release.json`` holds the
    zero placeholder that is the whole rule for it, and the hosted version
    must be below the SKILL.md version (the pre-tag state, the window in which
@@ -246,8 +248,9 @@ While a draft is staged, ``tools/build-site.py`` writes only the draft, and
 ``tools/set-release-links.py`` writes ``site/_redirects``,
 ``site-src/release.json``, the ``modified`` dates and the hosted
 ``static_files`` entries in ``site-src/site.json``, the draft's pages and,
-on the hosted plugin side, ``site/_headers`` and
-``site/downloads/SHA256SUMS``, so neither writes the live verify page. Only when that
+on the hosted zip side, ``site/_headers``,
+``site/downloads/SHA256SUMS`` and, on a flip, the 2 ``.zip.sha256``
+sidecars of the release's pair, so neither writes the live verify page. Only when that
 page is not the render does the advice then also say so and name promotion
 as the remedy; every other failure gets only the advice above.
 
@@ -268,8 +271,9 @@ Exit codes:
      file under ``site/`` could not be read, the first ``Version:`` line of
      SKILL.md is missing or not a bare X.Y.Z version, ``release.json`` is not
      a JSON object, ``site/downloads`` is there but is not a folder or cannot
-     be listed, ``site/downloads/SHA256SUMS``, the plugin zip it names or an
-     entry at a real hosted instructions file name
+     be listed, ``site/downloads/SHA256SUMS``, the plugin zip it names, a
+     hosted zip or ``.zip.sha256`` sidecar of either family that check 9
+     hashes or reads, or an entry at a real hosted instructions file name
      is there but is not a regular file, no release-asset URL was found
      under ``site/``, or
      ``tools/build-site.py`` could not render the verify page's download block
@@ -322,31 +326,37 @@ SKILL_LATEST = "/downloads/cleanlanguage-skill-latest.zip"
 SKILL_SIDE = re.compile(r"cleanlanguage-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.zip(\.sha256)?")
 PLUGIN_SIDE = re.compile(r"cleanlanguage-plugin-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.zip(\.sha256)?")
 # The hosted instructions static files, the 1 cleanlanguage-named family under site/downloads that is not a hosted
-# zip family: cleanlanguage-instructions.md and its size-labelled renderings, anchored to those exact file names, so
+# zip family: cleanlanguage-instructions.md and its 3 committed size-labelled renderings (8k, 11k and 29k), anchored to those exact file names, so
 # a near-miss name such as a bare cleanlanguage-instructions, cleanlanguage-instructions.zip or
 # cleanlanguage-instructions.md.bak is a stray. stray_entries spares the real names and refuses any entry at one of
 # them that is not a regular file. tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py
 # and tools/check-release-checksum-live.py carry this pattern with the same text; tools/test-release-links.py holds
 # the 4 equal.
-INSTRUCTIONS = re.compile(r"cleanlanguage-instructions(?:-[0-9]+k)?\.md")
-# A site/_redirects line that names a hosted skill-family path: any /downloads/cleanlanguage path that is not a
-# plugin-family path, a real hosted instructions file (INSTRUCTIONS) or a retired instructions redirect name, so the
-# skill latest line, a hosted skill zip or sidecar, and any near-miss name, such as /downloads/cleanlanguage.zip,
-# /downloads/cleanlanguage-latest.zip or another /downloads/cleanlanguage-skill* path, is read whether a rule points
-# one of them or hijacks one as a source. A GitHub release URL never matches (its path is /releases/download/, not
-# /downloads/). tools/check-release-links.py and tools/check-release-checksum-live.py carry this pattern with the
-# same text; tools/test-release-links.py holds the 2 equal.
-HOSTED_SKILL_LINE = re.compile(r"/downloads/cleanlanguage(?!-plugin)"
-                               r"(?!-instructions(?:-[0-9]+k)?\.md(?=$| ))"
-                               r"(?!(?:-instructions)?(?:-(?:8|11|29)k|-short)?\.(?:md|txt)(?=$| ))[^ \n]*")
+INSTRUCTIONS = re.compile(r"cleanlanguage-instructions(?:-(?:8|11|29)k)?\.md")
+# A site/_redirects line that names a hosted skill-family path or the SHA256SUMS path: any /downloads/cleanlanguage
+# path that is not a plugin-family path, a real hosted instructions file (INSTRUCTIONS) or a retired instructions
+# redirect name, so the skill latest line, a hosted skill zip or sidecar, and any near-miss name, such as
+# /downloads/cleanlanguage.zip, /downloads/cleanlanguage-latest.zip or another /downloads/cleanlanguage-skill* path,
+# is read whether a rule points one of them or hijacks one as a source, and so is any /downloads/SHA256SUMS path,
+# which redirects_body of tools/set-release-links.py never emits (check 9 refuses such a line in every state). A
+# GitHub release URL never matches (its path is /releases/download/, not /downloads/).
+# tools/check-release-links.py and tools/check-release-checksum-live.py carry this pattern with the same text;
+# tools/test-release-links.py holds the 2 equal.
+HOSTED_SKILL_LINE = re.compile(r"/downloads/(?:SHA256SUMS[^ \n]*|cleanlanguage(?!-plugin)"
+                               r"(?!-instructions(?:-(?:8|11|29)k)?\.md(?=$| ))"
+                               r"(?!(?:-instructions)?(?:-(?:8|11|29)k|-short)?\.(?:md|txt)(?=$| ))[^ \n]*)")
 # At most this many hosted version pairs, each complete; SHA256SUMS names only the current pair.
 MAX_HOSTED_VERSIONS = 5
 # The first release whose post-publish site update hosts the version pair (the skill zip beside the plugin zip, each
-# with its .zip.sha256 sidecar). The plugin-only and unhosted layouts stay valid only below this version
-# (below_first_paired), in the pre-tag window as in the published state, so no state can keep or roll the hosted
-# side back to a pre-pair layout at or above it. tools/set-release-links.py, tools/check-release-links.py,
-# tools/check-headers.py and tools/check-release-checksum-live.py carry this constant with the same value;
-# tools/test-release-links.py holds the 4 equal and pins the value.
+# with its .zip.sha256 sidecar). The writer, check 9 and the live gate refuse the unhosted layout whenever the
+# release due (the SKILL.md or --version release) is at or above this version (below_first_paired), and the
+# plugin-only layout whenever the hosted version is at or above it or the release due is above it
+# (above_first_paired), in the pre-tag window as in the published state, so only this version's own pre-tag window
+# may keep its predecessor hosted plugin-only; check 7, which reads no release version, demands the complete pair of
+# any hosted pair member at or above it and of any skill-family or sidecar member below it.
+# tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
+# tools/check-release-checksum-live.py carry this constant with the same value; tools/test-release-links.py holds
+# the 4 equal and pins the value.
 FIRST_PAIRED_VERSION = "1.0.19"
 SKILL_VERSION = re.compile(r"^Version:[ \t]*([0-9]+\.[0-9]+\.[0-9]+)[ \t]*$", re.M)
 VERSION_LINE = re.compile(r"^Version:[^\n]*", re.M)
@@ -447,6 +457,17 @@ def below_first_paired(version: str) -> bool:
     the 4 equal."""
     key, first = version_key(version), version_key(FIRST_PAIRED_VERSION)
     return key is not None and first is not None and key < first
+
+
+def above_first_paired(version: str) -> bool:
+    """Whether version is a comparable X.Y.Z (version_key) above FIRST_PAIRED_VERSION, or is not comparable at all,
+    so an incomparable version reads as above the latch and fails closed. Every release above the first paired one
+    follows a site update that hosted its predecessor's pair, so no state of such a release, its pre-tag window
+    included, may keep a pre-pair layout. tools/set-release-links.py, tools/check-release-links.py and
+    tools/check-release-checksum-live.py carry this function with the same text; tools/test-release-links.py holds
+    the 3 equal."""
+    key, first = version_key(version), version_key(FIRST_PAIRED_VERSION)
+    return key is None or first is None or key > first
 
 
 def flip_steps() -> str:
@@ -847,9 +868,9 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
     line, exactly the 3 skill-side lines: /claude/download and /download to the current hosted skill zip and the
     skill latest line; /download/checksum stays on the GitHub .sha256). In every state a stray cleanlanguage-named
     entry (stray_entries), any repeated redirect source, and a missing, repeated or redirected shareable short path
-    (short_path_problems) are failures, and in every state, pre-tag window and published alike, the unhosted and
-    plugin-only layouts fail unless the version compared (the SKILL.md version while nothing is hosted, the hosted
-    version in the plugin-only layout) is below FIRST_PAIRED_VERSION (below_first_paired).
+    (short_path_problems) are failures, and in every state, pre-tag window and published alike, the unhosted layout
+    fails unless the SKILL.md version is below FIRST_PAIRED_VERSION (below_first_paired), and the plugin-only layout
+    fails unless the hosted version is below it and the SKILL.md version is not above it (above_first_paired).
     Returns the problems found; whether the
     pre-tag window holds exactly (release.json holds the zero placeholder, SHA256SUMS is 2 well-formed lines naming 1
     version, and that version is below the SKILL.md version), which exempts SHA256SUMS from check 6; the hosted
@@ -947,11 +968,16 @@ def check_hosted(expected: str, redirects: str, placeholder: bool) -> tuple[list
         # The plugin-only layout, kept from before pairs were hosted: exactly the rules it always had, plus no
         # skill-side line in site/_redirects, since nothing answers for one; and from FIRST_PAIRED_VERSION a hosted
         # version is a complete pair in every state, so this layout at or above it is a rollback and fails, in the
-        # pre-tag window as in the published state.
+        # pre-tag window as in the published state, as it does below the latch once the SKILL.md version is above
+        # it, since every release above the latch follows a flip that hosted its predecessor's pair.
         if not below_first_paired(hosted):
             problems.append(f"site/downloads hosts only the plugin zip of version {hosted} (the plugin-only layout); "
                             f"from version {FIRST_PAIRED_VERSION} a hosted version is a complete pair, in the "
                             f"pre-tag window as in the published state")
+        elif above_first_paired(expected):
+            problems.append(f"site/downloads hosts only the plugin zip of version {hosted} (the plugin-only layout), "
+                            f"but SKILL.md says {expected}; above version {FIRST_PAIRED_VERSION} the site hosts a "
+                            f"release pair in every state, so no pre-pair layout may be kept")
         if zip_name not in plugins:
             problems.append(f"site/downloads/{zip_name}, the plugin zip that site/downloads/SHA256SUMS names, is not "
                             "hosted")
@@ -1219,8 +1245,9 @@ def draft_advice(base: str) -> str:
     so a draft is staged (staged_draft)."""
     return (f"site-src/site.json names base {base}, so a draft is staged: tools/build-site.py writes only the draft, "
             f"and tools/set-release-links.py writes site/_redirects, site-src/release.json, the modified dates and the "
-            f"hosted static_files entries in site-src/site.json, the draft's pages and, on the hosted plugin side, "
-            f"site/_headers and site/downloads/SHA256SUMS, so neither writes the live verify page, and this gate "
+            f"hosted static_files entries in site-src/site.json, the draft's pages and, on the hosted zip side, "
+            f"site/_headers, site/downloads/SHA256SUMS and, on a flip, the 2 .zip.sha256 sidecars of the release's "
+            f"pair, so neither writes the live verify page, and this gate "
             f"renders that page at base / from the sources, the draft's changes included. Promotion after the owner "
             f"approves "
             f"it is the remedy: the pull request of step 5 under \"Staging at /draft/ and promotion\" in "

@@ -63,15 +63,17 @@ What it updates
   ``tools/check-release-links.py``) holds that line to the SKILL.md version
   and the published checksum in the published state, so such a run would
   leave a tree that check fails. From FIRST_PAIRED_VERSION (the first
-  release whose post-publish site update hosts the pair) the site hosts a
-  complete pair, in the pre-tag window as in the published state, so a run
-  without ``--plugin-checksum`` is also refused (exit 2) before any write,
-  in ``--check`` mode as in a write, whatever checksum it writes, while
-  ``SHA256SUMS`` is absent and ``--version`` is not below that version
-  (the unhosted layout), and while the committed layout is plugin-only and
-  the hosted version is not below it (a rollback of the hosted skill
-  side); below it both layouts stay valid, so a tree hosted before pairs
-  passes until its next flip. The
+  release whose post-publish site update hosts the pair) a hosted version
+  is a complete pair, in the pre-tag window as in the published state, so a
+  run without ``--plugin-checksum`` is also refused (exit 2) before any
+  write, in ``--check`` mode as in a write, whatever checksum it writes,
+  while ``SHA256SUMS`` is absent and ``--version`` is not below that
+  version (the unhosted layout), and while the committed layout is
+  plugin-only and the hosted version is not below it, or ``--version`` is
+  above it (above_first_paired; either way a rollback of the hosted
+  skill side); the plugin-only layout stays valid only while the hosted
+  version is below the latch and ``--version`` is not above it, so a tree
+  hosted before pairs passes until its next flip. The
   writer neither adds nor removes a zip under ``site/downloads/``: a run is
   refused (exit 2) before any write, in ``--check`` mode as in a write,
   while ``site/downloads`` holds an entry check 9 fails: a name that starts
@@ -200,22 +202,26 @@ SKILL_LATEST = "/downloads/cleanlanguage-skill-latest.zip"
 SKILL_SIDE = re.compile(r"cleanlanguage-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.zip(\.sha256)?")
 PLUGIN_SIDE = re.compile(r"cleanlanguage-plugin-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.zip(\.sha256)?")
 # The hosted instructions static files, the 1 cleanlanguage-named family under site/downloads that is not a hosted
-# zip family: cleanlanguage-instructions.md and its size-labelled renderings, anchored to those exact file names, so
+# zip family: cleanlanguage-instructions.md and its 3 committed size-labelled renderings (8k, 11k and 29k), anchored to those exact file names, so
 # a near-miss name such as a bare cleanlanguage-instructions, cleanlanguage-instructions.zip or
 # cleanlanguage-instructions.md.bak is a stray. stray_entries spares the real names and refuses any entry at one of
 # them that is not a regular file. tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py
 # and tools/check-release-checksum-live.py carry this pattern with the same text; tools/test-release-links.py holds
 # the 4 equal.
-INSTRUCTIONS = re.compile(r"cleanlanguage-instructions(?:-[0-9]+k)?\.md")
+INSTRUCTIONS = re.compile(r"cleanlanguage-instructions(?:-(?:8|11|29)k)?\.md")
 # At most this many hosted version pairs, each complete (both zips and both sidecars); SHA256SUMS names only the
 # current pair, byte-equal to the published file.
 MAX_HOSTED_VERSIONS = 5
 # The first release whose post-publish site update hosts the version pair (the skill zip beside the plugin zip, each
-# with its .zip.sha256 sidecar). The plugin-only and unhosted layouts stay valid only below this version
-# (below_first_paired), in the pre-tag window as in the published state, so no state can keep or roll the hosted
-# side back to a pre-pair layout at or above it. tools/set-release-links.py, tools/check-release-links.py,
-# tools/check-headers.py and tools/check-release-checksum-live.py carry this constant with the same value;
-# tools/test-release-links.py holds the 4 equal and pins the value.
+# with its .zip.sha256 sidecar). The writer, check 9 and the live gate refuse the unhosted layout whenever the
+# release due (the SKILL.md or --version release) is at or above this version (below_first_paired), and the
+# plugin-only layout whenever the hosted version is at or above it or the release due is above it
+# (above_first_paired), in the pre-tag window as in the published state, so only this version's own pre-tag window
+# may keep its predecessor hosted plugin-only; check 7, which reads no release version, demands the complete pair of
+# any hosted pair member at or above it and of any skill-family or sidecar member below it.
+# tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
+# tools/check-release-checksum-live.py carry this constant with the same value; tools/test-release-links.py holds
+# the 4 equal and pins the value.
 FIRST_PAIRED_VERSION = "1.0.19"
 # The Cache-Control values of the site/_headers rules the writer owns (owned_header_rules): a year and immutable for
 # each version-named zip and .zip.sha256 sidecar, whose bytes never change, and 5 minutes for SHA256SUMS, which each
@@ -228,11 +234,11 @@ SHORT_CACHE = "public, max-age=300"
 # cleanlanguage-plugin.zip, or for a near-miss name such as cleanlanguage.zip, cleanlanguage-skill-latest.zip or
 # cleanlanguage-instructions.zip, is removed with the rest. A path line holds no line feed.
 OWNED_RULE_PATH = re.compile(r"/downloads/(?:SHA256SUMS|cleanlanguage-plugin.*|"
-                             r"cleanlanguage(?!-instructions(?:-[0-9]+k)?\.md\Z).*)")
+                             r"cleanlanguage(?!-instructions(?:-(?:8|11|29)k)?\.md\Z).*)")
 # The static_files entries of the hosted zip side, in site-src/site.json: the same names under downloads/, and with
 # re.S also such an entry that holds a line feed, so the writer removes it too.
 HOSTED_STATIC = re.compile(r"downloads/(?:SHA256SUMS|cleanlanguage-plugin.*|"
-                           r"cleanlanguage(?!-instructions(?:-[0-9]+k)?\.md\Z).*)", re.S)
+                           r"cleanlanguage(?!-instructions(?:-(?:8|11|29)k)?\.md\Z).*)", re.S)
 # The logo files under /assets/baseline/logos/ that the site served at baseline 1.11.4 and stopped serving with the
 # move to baseline 1.13.0, whose copy holds only the logos the pages load (LOGOS in tools/check-baseline-pin.py). Each
 # is redirected (301) to the full-colour logo of its own project, <key>.svg, which the pages still load, so an outside
@@ -294,6 +300,17 @@ def below_first_paired(version: str) -> bool:
     the 4 equal."""
     key, first = version_key(version), version_key(FIRST_PAIRED_VERSION)
     return key is not None and first is not None and key < first
+
+
+def above_first_paired(version: str) -> bool:
+    """Whether version is a comparable X.Y.Z (version_key) above FIRST_PAIRED_VERSION, or is not comparable at all,
+    so an incomparable version reads as above the latch and fails closed. Every release above the first paired one
+    follows a site update that hosted its predecessor's pair, so no state of such a release, its pre-tag window
+    included, may keep a pre-pair layout. tools/set-release-links.py, tools/check-release-links.py and
+    tools/check-release-checksum-live.py carry this function with the same text; tools/test-release-links.py holds
+    the 3 equal."""
+    key, first = version_key(version), version_key(FIRST_PAIRED_VERSION)
+    return key is None or first is None or key > first
 
 
 def flip_steps() -> str:
@@ -927,9 +944,10 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
                 f"previously hosted files, or pass {flip_steps()}")
         # The kept zips are held to the digests their kept lines and sidecars give, in --check mode as in a write,
         # before any write, as --plugin-checksum holds the zip it names. A kept paired layout is held whole
-        # (validate_pairs); the kept plugin-only layout is held as before, and only below FIRST_PAIRED_VERSION, in
-        # the pre-tag window as in the published state, so no run can keep a hosted side rolled back to the
-        # plugin-only layout at or above the latch.
+        # (validate_pairs); the kept plugin-only layout is held as before, and only while the hosted version is
+        # below FIRST_PAIRED_VERSION and --version is not above it, in the pre-tag window as in the published state,
+        # so no run can keep a hosted side rolled back to the plugin-only layout at or above the latch, and no run
+        # whose --version is above the latch can keep that layout at all.
         if sums is not None:
             if is_paired(entries):
                 versions = validate_pairs(committed, entries, flip=False,
@@ -940,6 +958,11 @@ def rewrite(version: str, tag: str, checksum: str, date: str,
                         f"from version {FIRST_PAIRED_VERSION} a hosted version is a complete pair, in the pre-tag "
                         f"window as in the published state, so check 9 of tools/check-release-links.py would fail; "
                         f"host the complete pair of version {committed}, or pass {flip_steps()}")
+                if above_first_paired(version):
+                    die(f"site/downloads hosts only the plugin zip of version {committed} (the plugin-only layout), "
+                        f"but this run leaves version {version} current; above version {FIRST_PAIRED_VERSION} the "
+                        f"site hosts a release pair in every state, so check 9 of tools/check-release-links.py "
+                        f"would fail; restore the previously hosted files, or pass {flip_steps()}")
                 check_kept_plugin(committed, sums.group(3))
     planned: dict[Path, str | bytes] = {SITE / "_redirects": redirects_body(zip_url, sum_url, hosted,
                                                                             versions is not None)}

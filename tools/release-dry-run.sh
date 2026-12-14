@@ -749,7 +749,7 @@ plugin_sidecar_digest="$(sha256sum < "dist/cleanlanguage-plugin-${dry_version}.z
 # keeps each complete pair that fits under the cap of 5 hosted version pairs
 # counted with this release's, and takes out, in the same pull request as it
 # commits the new pair, the lone plugin zips of the pre-pair layout, below
-# FIRST_PAIRED_VERSION only, and the 4
+# FIRST_PAIRED_VERSION and only while the version at HEAD is not above it, and the 4
 # files of each oldest pair above that cap, as the writer's pair refusals
 # demand, so the dry run evicts the same files here, as git rm would, before
 # it copies in the new pair. Once any skill-family file or .zip.sha256 sidecar
@@ -757,7 +757,9 @@ plugin_sidecar_digest="$(sha256sum < "dist/cleanlanguage-plugin-${dry_version}.z
 # planned state, so the dry run fails on it instead of evicting it, and a
 # lone plugin zip at or above FIRST_PAIRED_VERSION is a rollback of the
 # hosted skill side, never a pre-pair layout, so the dry run fails on it too
-# instead of evicting it. An entry
+# instead of evicting it, as it does on a lone plugin zip below that version
+# while the SKILL.md version at HEAD is above it (above_first_paired), since
+# each release above it follows a flip that hosted the pair before. An entry
 # of such a name that is not a regular file is left in place, so the writer
 # refuses it as it would in a real release.
 family_files=()
@@ -803,6 +805,28 @@ below_first_paired() {
   done
   return 1
 }
+# above_first_paired VERSION: succeed when VERSION is above first_paired_version, or is not X.Y.Z with canonical
+# components or has a component longer than 18 digits, as above_first_paired of the writer and the 2 release gates
+# reads it, so an unreadable version counts as above and fails closed (the dry run stops then, too).
+above_first_paired() {
+  local candidate found i
+  [[ "$1" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 0
+  candidate=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
+  [[ "${first_paired_version}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 0
+  found=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
+  for i in 0 1 2; do
+    if [ "${#candidate[i]}" -gt 18 ] || [ "${#found[i]}" -gt 18 ]; then
+      return 0
+    fi
+    if [ "${candidate[i]}" -gt "${found[i]}" ]; then
+      return 0
+    fi
+    if [ "${candidate[i]}" -lt "${found[i]}" ]; then
+      return 1
+    fi
+  done
+  return 1
+}
 paired=no
 for previous in "${family_files[@]}"; do
   case "${previous##*/}" in
@@ -836,6 +860,8 @@ for previous in "${family_files[@]}"; do
     fail "site/downloads/ hosts an incomplete pair of version ${found_version}; in the paired layout every hosted pair is complete, both zips and both .zip.sha256 sidecars, so the dry run stops instead of evicting it"
   elif ! below_first_paired "${found_version}"; then
     fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair; from version ${first_paired_version} a hosted version is a complete pair, both zips and both .zip.sha256 sidecars, in the pre-tag window as in the published state, so the dry run stops instead of evicting it"
+  elif above_first_paired "${version}"; then
+    fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair, and SKILL.md at HEAD names version ${version}, above ${first_paired_version}, whose release followed a flip that hosted the pair, so this lone zip is a rollback and the dry run stops instead of evicting it"
   else
     for file in "${pair_files[@]}"; do
       if [ -f "${file}" ] && [ ! -L "${file}" ]; then
@@ -889,9 +915,10 @@ done
 
 # 2. Point the site at the dry-run release, exactly as the orchestrator's
 #    post-release flip does,
-#    including the real checksum of the zip built in step 1, read after 1a,
-#    and flip the hosted plugin side to the plugin zip copied there, with its
-#    real checksum (--plugin-checksum), in the same pass.
+#    including the real checksum of the skill zip built in step 1, read
+#    after 1a, and flip the hosted side to the version pair copied there in
+#    step 1a, with the plugin zip's real checksum (--plugin-checksum), in
+#    the same pass.
 python3 -I tools/set-release-links.py --version "${dry_version}" --tag "${dry_tag}" \
   --checksum "${checksum}" --plugin-checksum "${plugin_checksum}" --date "${dry_date}"
 

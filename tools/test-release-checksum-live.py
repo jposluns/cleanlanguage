@@ -4580,6 +4580,35 @@ class ConditionalPassTest(unittest.TestCase):
                       f"site/downloads/SHA256SUMS; the hosted side stays at version {CURRENT} until release "
                       f"v{AHEAD} is published.\nNothing to reconcile.\n", out)
 
+    def test_pre_tag_window_above_the_latch_cannot_keep_the_plugin_only_layout(self):
+        # The rollback above the latch: the hosted version sits below the latch, so the hosted key alone passes it,
+        # but SKILL.md has moved above the latch, whose release followed a flip that hosted its predecessor's pair,
+        # so the kept plugin-only layout is a rollback and fails, keyed on the version due, with no gh call.
+        self.pre_tag_window()
+        self.host_plugin("1.0.13")
+        with mock.patch.object(gate, "FIRST_PAIRED_VERSION", CURRENT):
+            code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        self.assertEqual(self.plugin_calls(), [])
+        self.assertIn(f"  - site/downloads hosts the plugin zip of version 1.0.13 without "
+                      f"site/downloads/cleanlanguage-1.0.13.zip, site/downloads/cleanlanguage-1.0.13.zip.sha256, "
+                      f"site/downloads/cleanlanguage-plugin-1.0.13.zip.sha256; above version {CURRENT} the site "
+                      f"hosts a release pair in every state, so no pre-pair layout may be kept: both zips and both "
+                      f".zip.sha256 sidecars\n", out)
+        self.assertNotIn("Nothing to reconcile", out)
+
+    def test_unhosted_state_a_sha256sums_redirect_line_fails(self):
+        # redirects_body of the writer never emits a /downloads/SHA256SUMS rule, so a rule that points or hijacks
+        # that path is read with the hosted skill lines (HOSTED_SKILL_LINE) and fails while nothing is hosted.
+        self.published_state_page()
+        line = "/downloads/SHA256SUMS /downloads/cleanlanguage-instructions.md 302"
+        gate.REDIRECTS.write_text(REDIRECTS + line + "\n", encoding="utf-8")
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        self.assertEqual(self.plugin_calls(), [])
+        self.assertIn(f"  - site/_redirects holds the hosted skill line {line!r}, but site/downloads/SHA256SUMS, "
+                      f"the record of the hosted zips, is absent\n", out)
+
     def test_unhosted_state_a_near_miss_instructions_entry_fails_and_a_real_one_does_not(self):
         # The unhosted scan lists every cleanlanguage* entry other than the real hosted instructions files, so a
         # bare cleanlanguage.zip or a near-miss instructions name fails while the real static passes.
