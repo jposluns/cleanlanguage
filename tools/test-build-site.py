@@ -3105,8 +3105,9 @@ def check_release_near_placeholder(failures: list[str]) -> int:
             whole = (f"the checksum {checksum} is not the zero placeholder but has {checksum.count('0')} of its 64 "
                      "digits 0, such as a mistyped placeholder; run tools/set-release-links.py with the zero "
                      "placeholder until the release is published, and after that, with the published release checksum "
-                     "(--checksum) and, when a plugin zip is hosted, --plugin-checksum with the published plugin zip "
-                     "committed and the previous version's zip removed, in 1 pass")
+                     "(--checksum) and --plugin-checksum, with the published skill and plugin zips of the release "
+                     "committed under site/downloads/, every file of an incomplete hosted pair removed, and the 4 "
+                     "files of the oldest pair removed when more than 5 pairs would stay, in 1 pass")
             if not refused or str(error) != whole:
                 failures.append(f"release near placeholder: {checksum} refused: {error}")
             continue

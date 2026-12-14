@@ -410,6 +410,10 @@ class ConditionalPassTest(unittest.TestCase):
         self.first_plugin_release = gate.FIRST_PLUGIN_RELEASE
         self.addCleanup(setattr, gate, "FIRST_PLUGIN_RELEASE", gate.FIRST_PLUGIN_RELEASE)
         gate.FIRST_PLUGIN_RELEASE = "9999.0.0"
+        # The pair latch is pinned out of reach the same way, so these cases model the pre-pair states whatever
+        # value the tools carry; the latch cases re-patch it onto the fixture versions (mock.patch.object).
+        self.addCleanup(setattr, gate, "FIRST_PAIRED_VERSION", gate.FIRST_PAIRED_VERSION)
+        gate.FIRST_PAIRED_VERSION = "9999.0.0"
         gate.release_status = unexpected_call
         gate.tag_status = unexpected_call
         gate.gh = unexpected_call
@@ -777,13 +781,22 @@ class ConditionalPassTest(unittest.TestCase):
     def test_baseline_rule_is_numeric_for_an_undated_published_release(self):
         # The same rule the extractor applies everywhere.
         for version, expected in (
-            ("1.0.9", 0), ("1.0.14", 0), ("1.00.14", 0),
+            ("1.0.9", 0), ("1.0.14", 0),
             ("1.0.15", 1), ("1.0.100", 1), ("1.1.0", 1),
         ):
             with self.subTest(version):
                 self.fixtures(version, ZIP_SUM, version)
                 self.published("2026-11-15T09:30:00Z")
                 self.assertEqual(gate.main(), expected)
+        with self.subTest("1.00.14"):
+            # A leading-zero alias is not a canonical X.Y.Z: version_key cannot compare it, so the plugin zip check
+            # stops (exit 2, could not verify) instead of reading 1.00.14 as 1.0.14, while the numeric baseline rule
+            # of the extractor still reads the date side.
+            self.fixtures("1.00.14", ZIP_SUM, "1.00.14")
+            self.published("2026-11-15T09:30:00Z")
+            with self.assertRaises(SystemExit) as caught:
+                gate.main()
+            self.assertEqual(caught.exception.code, 2)
 
     def test_missing_released_line_above_baseline_fails(self):
         self.fixtures(AHEAD, ZIP_SUM, AHEAD)
@@ -1351,12 +1364,13 @@ class ConditionalPassTest(unittest.TestCase):
                               f"  - release v{AHEAD} is not published yet and its tag does not exist, so no checksum for "
                               f"{AHEAD} is published\n", out)
                 self.assertIn(f"tools/set-release-links.py for {AHEAD} with the zero placeholder checksum", out)
-                # The flip advice names every step of the flip: the published --checksum and, when a plugin zip is
-                # hosted, --plugin-checksum with the published plugin zip committed and the previous zip removed.
+                # The flip advice names every step of the flip: the published --checksum and --plugin-checksum, with
+                # the published pair committed and the removals of the pass.
                 self.assertIn(f"once release v{AHEAD} is published, flip the site with tools/set-release-links.py "
-                              "using the published release checksum (--checksum) and, when a plugin zip is hosted, "
-                              "--plugin-checksum with the published plugin zip committed and the previous version's "
-                              "zip removed, in 1 pass", out)
+                              "using the published release checksum (--checksum) and --plugin-checksum, with the "
+                              "published skill and plugin zips of the release committed under site/downloads/, every "
+                              "file of an incomplete hosted pair removed, and the 4 files of the oldest pair removed "
+                              "when more than 5 pairs would stay, in 1 pass", out)
                 self.assertNotIn("Nothing to reconcile", out)
                 if released is None:
                     self.assertIn(f"names {AHEAD}, above the undated baseline {CURRENT}, but has no Released: line", out)
@@ -2744,8 +2758,9 @@ class ConditionalPassTest(unittest.TestCase):
                     "A site legitimately ahead of its release names the current skill version. This looks like a "
                     "typo or a stale bump; align the verify page with SKILL.md, or publish release "
                     f"v{version} and then flip the site with tools/set-release-links.py using the published release "
-                    "checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the published "
-                    "plugin zip committed and the previous version's zip removed, in 1 pass.\n"
+                    "checksum (--checksum) and --plugin-checksum, with the published skill and plugin zips of the "
+                    "release committed under site/downloads/, every file of an incomplete hosted pair removed, and "
+                    "the 4 files of the oldest pair removed when more than 5 pairs would stay, in 1 pass.\n"
                 ), ""))
                 self.assertEqual(probed, [f"v{version}"])
 
@@ -3722,9 +3737,10 @@ class ConditionalPassTest(unittest.TestCase):
                  "",
                  f"The release v{AHEAD} is published but the site was not flipped to its checksum. Run the "
                  f"orchestrator's post-release site flip, tools/set-release-links.py with the published release "
-                 f"checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the published "
-                 f"plugin zip committed and the previous version's zip removed, in 1 pass, where the published "
-                 f"release checksum is {ZIP_SUM}; see the release runbook.",
+                 f"checksum (--checksum) and --plugin-checksum, with the published skill and plugin zips of the "
+                 f"release committed under site/downloads/, every file of an incomplete hosted pair removed, and "
+                 f"the 4 files of the oldest pair removed when more than 5 pairs would stay, in 1 pass, where the "
+                 f"published release checksum is {ZIP_SUM}; see the release runbook.",
              ], [PROBE_FAILED])),
             ("a baseline other than today's: the missing line names it", other_baseline, ZIP_SUM, later, None,
              "2026-11-15T09:30:00Z",
@@ -4408,6 +4424,42 @@ class ConditionalPassTest(unittest.TestCase):
                       f"match the published cleanlanguage-plugin-{CURRENT}.zip.sha256 and SHA256SUMS of release "
                       f"v{CURRENT}.\n", out)
 
+    def test_published_state_a_hosted_skill_zip_and_sidecars_that_match_pass(self):
+        # The paired layout: the committed skill zip hashes to the skill line (which the gate holds to the published
+        # digest), and each committed .zip.sha256 sidecar gives its zip's digest and name.
+        self.published_state_page()
+        self.host_plugin(CURRENT)
+        (gate.DOWNLOADS / f"cleanlanguage-{CURRENT}.zip").write_bytes(ZIP_BYTES)
+        (gate.DOWNLOADS / f"cleanlanguage-{CURRENT}.zip.sha256").write_bytes(
+            f"{ZIP_SUM}  cleanlanguage-{CURRENT}.zip\n".encode("ascii"))
+        (gate.DOWNLOADS / f"cleanlanguage-plugin-{CURRENT}.zip.sha256").write_bytes(
+            f"{PLUGIN_SUM}  cleanlanguage-plugin-{CURRENT}.zip\n".encode("ascii"))
+        self.publish_plugin(CURRENT)
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 0, (out, err))
+
+    def test_published_state_a_hosted_skill_zip_that_differs_from_the_skill_line_fails(self):
+        self.published_state_page()
+        self.host_plugin(CURRENT)
+        (gate.DOWNLOADS / f"cleanlanguage-{CURRENT}.zip").write_bytes(b"other skill bytes")
+        self.publish_plugin(CURRENT)
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        other = hashlib.sha256(b"other skill bytes").hexdigest()
+        self.assertIn(f"  - site/downloads/cleanlanguage-{CURRENT}.zip hashes to {other}, but the skill line of "
+                      f"site/downloads/SHA256SUMS gives {ZIP_SUM}\n", out)
+
+    def test_published_state_a_hosted_sidecar_that_does_not_give_its_zips_digest_fails(self):
+        self.published_state_page()
+        self.host_plugin(CURRENT)
+        (gate.DOWNLOADS / f"cleanlanguage-plugin-{CURRENT}.zip.sha256").write_bytes(
+            f"{OTHER_SUM}  cleanlanguage-plugin-{CURRENT}.zip\n".encode("ascii"))
+        self.publish_plugin(CURRENT)
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        self.assertIn(f"  - site/downloads/cleanlanguage-plugin-{CURRENT}.zip.sha256 does not name "
+                      f"site/downloads/cleanlanguage-plugin-{CURRENT}.zip with its digest {PLUGIN_SUM}", out)
+
     def test_published_state_a_published_plugin_sha256_that_disagrees_with_the_committed_sums_fails(self):
         self.published_state_page()
         self.host_plugin(CURRENT)
@@ -4440,6 +4492,175 @@ class ConditionalPassTest(unittest.TestCase):
         self.assertEqual(out.split("Hosted plugin inconsistency found:\n", 1)[1],
                          f"  - site/downloads/SHA256SUMS is not byte-equal to the published SHA256SUMS of release "
                          f"v{CURRENT}\n")
+
+    def test_published_state_the_unhosted_layout_at_the_latch_fails(self):
+        # From FIRST_PAIRED_VERSION the published state hosts the release's pair, so the unhosted layout itself
+        # fails, still with no plugin-side call; the pinned real value is held by tools/test-release-links.py.
+        self.published_state_page()
+        with mock.patch.object(gate, "FIRST_PAIRED_VERSION", CURRENT):
+            code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        self.assertEqual(self.plugin_calls(), [])
+        self.assertIn(f"  - site/downloads/SHA256SUMS, the record of the hosted zips, is absent, but the verify page "
+                      f"names release v{CURRENT} as published; from version {CURRENT} the site hosts a release pair "
+                      f"under site/downloads/, in the pre-tag window as in the published state\n", out)
+
+    def test_published_state_the_plugin_only_layout_at_the_latch_fails(self):
+        # The plugin-only layout rolled back after pairs shipped: the pair of the hosted version is due whole.
+        self.published_state_page()
+        self.host_plugin(CURRENT)
+        self.publish_plugin(CURRENT)
+        with mock.patch.object(gate, "FIRST_PAIRED_VERSION", CURRENT):
+            code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        self.assertIn(f"  - site/downloads hosts the plugin zip of version {CURRENT} without "
+                      f"site/downloads/cleanlanguage-{CURRENT}.zip, "
+                      f"site/downloads/cleanlanguage-{CURRENT}.zip.sha256, "
+                      f"site/downloads/cleanlanguage-plugin-{CURRENT}.zip.sha256; from version {CURRENT} a hosted "
+                      f"version is a complete pair, in the pre-tag window as in the published state: both zips and "
+                      f"both .zip.sha256 sidecars\n", out)
+
+    def pre_tag_window(self):
+        """The pre-tag window of a bump to AHEAD: the page carries the not-yet-published note for AHEAD, whose
+        release and tag are confirmed absent, so the plugin side runs with no gh call."""
+        self.fixtures(AHEAD, OTHER_SUM, AHEAD, "Released: 2026-11-15")
+        gate.VERIFY_PAGE.write_text(PENDING.format(version=AHEAD), encoding="utf-8")
+        self.published(None, statuses={f"v{AHEAD}": 404})
+        gate.gh = unexpected_call
+
+    def test_pre_tag_window_the_unhosted_layout_at_and_above_the_latch_fails(self):
+        # The latch reads the version the window awaits, not the placeholder state, so the unhosted layout fails in
+        # the pre-tag window at the latch and above it alike, still with no gh call.
+        for latch in (AHEAD, CURRENT):
+            with self.subTest(latch):
+                self.pre_tag_window()
+                with mock.patch.object(gate, "FIRST_PAIRED_VERSION", latch):
+                    code, out, err = self.main_reports()
+                self.assertEqual(code, 1, (out, err))
+                self.assertEqual(self.plugin_calls(), [])
+                self.assertIn(f"  - site/downloads/SHA256SUMS, the record of the hosted zips, is absent, but the "
+                              f"verify page carries the not-yet-published note for version {AHEAD}; from version "
+                              f"{latch} the site hosts a release pair under site/downloads/, in the pre-tag window "
+                              f"as in the published state\n", out)
+                self.assertNotIn("Nothing to reconcile", out)
+
+    def test_pre_tag_window_the_plugin_only_layout_at_the_latch_fails(self):
+        # The pair latch reads the hosted version, so the pre-tag window cannot keep a plugin-only layout at or
+        # above it: the kept version's pair is due whole, with no gh call.
+        self.pre_tag_window()
+        self.host_plugin(CURRENT)
+        with mock.patch.object(gate, "FIRST_PAIRED_VERSION", CURRENT):
+            code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        self.assertEqual(self.plugin_calls(), [])
+        self.assertIn(f"  - site/downloads hosts the plugin zip of version {CURRENT} without "
+                      f"site/downloads/cleanlanguage-{CURRENT}.zip, "
+                      f"site/downloads/cleanlanguage-{CURRENT}.zip.sha256, "
+                      f"site/downloads/cleanlanguage-plugin-{CURRENT}.zip.sha256; from version {CURRENT} a hosted "
+                      f"version is a complete pair, in the pre-tag window as in the published state: both zips and "
+                      f"both .zip.sha256 sidecars\n", out)
+        self.assertNotIn("Nothing to reconcile", out)
+
+    def test_pre_tag_window_a_hosted_pair_at_the_latch_passes_and_stays(self):
+        # The normal flow at or above the latch: the window keeps the hosted pair, hashes both zips to their lines,
+        # and says the hosted side stays until the awaited release is published.
+        self.pre_tag_window()
+        self.host_plugin(CURRENT)
+        (gate.DOWNLOADS / f"cleanlanguage-{CURRENT}.zip").write_bytes(ZIP_BYTES)
+        (gate.DOWNLOADS / f"cleanlanguage-{CURRENT}.zip.sha256").write_bytes(
+            f"{ZIP_SUM}  cleanlanguage-{CURRENT}.zip\n".encode("ascii"))
+        (gate.DOWNLOADS / f"cleanlanguage-plugin-{CURRENT}.zip.sha256").write_bytes(
+            f"{PLUGIN_SUM}  cleanlanguage-plugin-{CURRENT}.zip\n".encode("ascii"))
+        with mock.patch.object(gate, "FIRST_PAIRED_VERSION", CURRENT):
+            code, out, err = self.main_reports()
+        self.assertEqual(code, 0, (out, err))
+        self.assertEqual(self.plugin_calls(), [])
+        self.assertIn(f"The hosted site/downloads/cleanlanguage-{CURRENT}.zip and "
+                      f"site/downloads/cleanlanguage-plugin-{CURRENT}.zip hash to their lines in "
+                      f"site/downloads/SHA256SUMS; the hosted side stays at version {CURRENT} until release "
+                      f"v{AHEAD} is published.\nNothing to reconcile.\n", out)
+
+    def test_unhosted_state_a_near_miss_instructions_entry_fails_and_a_real_one_does_not(self):
+        # The unhosted scan lists every cleanlanguage* entry other than the real hosted instructions files, so a
+        # bare cleanlanguage.zip or a near-miss instructions name fails while the real static passes.
+        self.published_state_page()
+        gate.DOWNLOADS.mkdir()
+        (gate.DOWNLOADS / "cleanlanguage.zip").write_bytes(b"zip")
+        (gate.DOWNLOADS / "cleanlanguage-instructions.zip").write_bytes(b"zip")
+        (gate.DOWNLOADS / "cleanlanguage-instructions.md").write_bytes(b"portable text\n")
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        self.assertEqual(self.plugin_calls(), [])
+        absent = "but site/downloads/SHA256SUMS, the record of the hosted zips, is absent"
+        self.assertIn(f"  - site/downloads/cleanlanguage.zip is committed, {absent}\n", out)
+        self.assertIn(f"  - site/downloads/cleanlanguage-instructions.zip is committed, {absent}\n", out)
+        self.assertNotIn("cleanlanguage-instructions.md is committed", out)
+
+    def test_unhosted_state_a_folder_at_an_instructions_name_exits_3(self):
+        # A spared instructions name must answer for a regular file: a folder there exits 3 instead of passing.
+        self.published_state_page()
+        gate.DOWNLOADS.mkdir()
+        (gate.DOWNLOADS / "cleanlanguage-instructions.md").mkdir()
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 3, (out, err))
+        self.assertIn("check-release-checksum-live: site/downloads/cleanlanguage-instructions.md is not a regular "
+                      "file\n", err)
+
+    def test_a_hosted_pair_file_makes_the_whole_pair_due_in_the_pre_tag_state(self):
+        # Below the latch and in the pre-tag window alike, a hosted pair file pulls in the rest of the pair, so a
+        # half-hosted pair never passes.
+        self.fixtures(AHEAD, OTHER_SUM, AHEAD, "Released: 2026-11-15")
+        gate.VERIFY_PAGE.write_text(PENDING.format(version=AHEAD), encoding="utf-8")
+        self.published(None, statuses={f"v{AHEAD}": 404})
+        gate.gh = unexpected_call
+        self.host_plugin(CURRENT)
+        (gate.DOWNLOADS / f"cleanlanguage-plugin-{CURRENT}.zip.sha256").write_bytes(
+            f"{PLUGIN_SUM}  cleanlanguage-plugin-{CURRENT}.zip\n".encode("ascii"))
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        self.assertIn(f"  - site/downloads hosts the plugin zip of version {CURRENT} without "
+                      f"site/downloads/cleanlanguage-{CURRENT}.zip, "
+                      f"site/downloads/cleanlanguage-{CURRENT}.zip.sha256; a hosted pair file makes the whole pair "
+                      f"due: both zips and both .zip.sha256 sidecars\n", out)
+
+    def test_a_lone_skill_sidecar_without_its_zip_is_held_to_the_skill_line(self):
+        # The sidecar of an absent zip is still read, and is held to that zip's line in the committed SHA256SUMS.
+        self.published_state_page()
+        self.host_plugin(CURRENT)
+        (gate.DOWNLOADS / f"cleanlanguage-{CURRENT}.zip.sha256").write_bytes(
+            f"{OTHER_SUM}  cleanlanguage-{CURRENT}.zip\n".encode("ascii"))
+        self.publish_plugin(CURRENT)
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        self.assertIn(f"  - site/downloads/cleanlanguage-{CURRENT}.zip.sha256 does not name "
+                      f"site/downloads/cleanlanguage-{CURRENT}.zip with its digest {ZIP_SUM}", out)
+
+    def test_a_skill_sidecar_that_is_a_broken_symbolic_link_exits_3(self):
+        # A sidecar is read with lstat whether or not its zip is committed: a broken symbolic link there is never
+        # read as the absent sidecar, so the gate fails closed (exit 3) instead of passing it.
+        self.published_state_page()
+        self.host_plugin(CURRENT)
+        (gate.DOWNLOADS / f"cleanlanguage-{CURRENT}.zip.sha256").symlink_to("missing-target")
+        self.publish_plugin(CURRENT)
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 3, (out, err))
+        self.assertIn(f"check-release-checksum-live: site/downloads/cleanlanguage-{CURRENT}.zip.sha256 is not a "
+                      f"regular file\n", err)
+
+    def test_unhosted_state_a_skill_file_or_skill_line_fails(self):
+        # The unhosted state refuses the skill family and the hosted skill lines of site/_redirects as it refuses
+        # the plugin side, still with no plugin-side call.
+        self.published_state_page()
+        gate.DOWNLOADS.mkdir()
+        (gate.DOWNLOADS / f"cleanlanguage-{CURRENT}.zip").write_bytes(ZIP_BYTES)
+        line = f"/downloads/cleanlanguage-skill-latest.zip /downloads/cleanlanguage-{CURRENT}.zip 302"
+        gate.REDIRECTS.write_text(REDIRECTS + line + "\n", encoding="utf-8")
+        code, out, err = self.main_reports()
+        self.assertEqual(code, 1, (out, err))
+        self.assertEqual(self.plugin_calls(), [])
+        absent = "but site/downloads/SHA256SUMS, the record of the hosted zips, is absent"
+        self.assertIn(f"  - site/downloads/cleanlanguage-{CURRENT}.zip is committed, {absent}\n", out)
+        self.assertIn(f"  - site/_redirects holds the hosted skill line {line!r}, {absent}\n", out)
 
     def test_a_committed_sums_whose_lines_name_2_versions_fails(self):
         # In the pre-tag and published states alike, the skill line of the committed SHA256SUMS must name the version
@@ -4691,7 +4912,7 @@ class ConditionalPassTest(unittest.TestCase):
         code, out, err = self.main_reports()
         self.assertEqual(code, 1, (out, err))
         self.assertEqual(self.plugin_calls(), [])
-        absent = "but site/downloads/SHA256SUMS, the record of the hosted plugin zip, is absent"
+        absent = "but site/downloads/SHA256SUMS, the record of the hosted zips, is absent"
         self.assertEqual(out.split("Hosted plugin inconsistency found:\n", 1)[1],
                          f"  - site/downloads/cleanlanguage-plugin-{CURRENT}.zip is committed, {absent}\n"
                          f"  - site/_redirects holds the plugin line {line!r}, {absent}\n")
@@ -5971,7 +6192,7 @@ class WholePageTest(unittest.TestCase):
     well-formed manifest that the zip hashes to; these tests do not run it."""
 
     NAMES = ("REPO_ROOT", "VERIFY_PAGE", "SKILL", "REDIRECTS", "DOWNLOADS", "GENERATOR", "release_status",
-             "tag_status", "gh", "release_published_at", "release_immutable")
+             "tag_status", "gh", "release_published_at", "release_immutable", "FIRST_PAIRED_VERSION")
     SUM = "0123456789abcdef" * 4
     OTHER = "fedcba9876543210" * 4
 
@@ -6005,6 +6226,9 @@ class WholePageTest(unittest.TestCase):
         gate.GENERATOR = self.root / "tools/build-site.py"
         gate.release_status = gate.tag_status = lambda tag: 404
         gate.gh = gate.release_published_at = gate.release_immutable = unexpected_call
+        # These cases model the pre-pair unhosted window whatever value the tools carry, as ConditionalPassTest
+        # does; the latch itself is held by the latch cases.
+        gate.FIRST_PAIRED_VERSION = "9999.0.0"
         out = io.StringIO()
         try:
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):

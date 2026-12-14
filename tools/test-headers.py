@@ -862,5 +862,153 @@ class OwnedRulesTest(unittest.TestCase):
         self.assertIn("check-headers: site could not be read: [Errno 2] No such file or directory", err.getvalue())
 
 
+SKILL = "cleanlanguage-1.0.15.zip"
+SKILL_LINES = [
+    "",
+    f"/downloads/{SKILL}",
+    "  Content-Type: application/zip",
+    f'  Content-Disposition: attachment; filename="{SKILL}"',
+    "  X-Robots-Tag: noindex",
+    "  Cache-Control: public, max-age=31536000, immutable",
+]
+SIDECAR = f"{SKILL}.sha256"
+SIDECAR_LINES = [
+    "",
+    f"/downloads/{SIDECAR}",
+    "  Content-Type: text/plain; charset=utf-8",
+    "  X-Robots-Tag: noindex",
+    "  Cache-Control: public, max-age=31536000, immutable",
+]
+
+
+def zip_rule_lines(name):
+    """The owned rule of the hosted zip ``name``, a blank separator line first."""
+    return ["", f"/downloads/{name}", "  Content-Type: application/zip",
+            f'  Content-Disposition: attachment; filename="{name}"', "  X-Robots-Tag: noindex",
+            "  Cache-Control: public, max-age=31536000, immutable"]
+
+
+def sidecar_rule_lines(name):
+    """The owned rule of the hosted .zip.sha256 sidecar ``name``, a blank separator line first."""
+    return ["", f"/downloads/{name}", "  Content-Type: text/plain; charset=utf-8", "  X-Robots-Tag: noindex",
+            "  Cache-Control: public, max-age=31536000, immutable"]
+
+
+class PairedOwnedRulesTest(unittest.TestCase):
+    """Check 7, the paired layout: the hosted skill zip and each .zip.sha256 sidecar demand their exact owned rules,
+    a rule for an unhosted name of either shape fails, and the cleanlanguage-instructions*.md static files are never
+    claimed as owned names (the patterns are version-anchored)."""
+
+    setUp = HeadersGateTest.setUp
+    tearDown = HeadersGateTest.tearDown
+    run_gate = HeadersGateTest.run_gate
+    run_bytes = HeadersGateTest.run_bytes
+    expect_fail = HeadersGateTest.expect_fail
+    host = OwnedRulesTest.host
+
+    def test_rules_for_the_hosted_skill_zip_and_sidecar_pass(self):
+        self.host(SKILL, SIDECAR, "SHA256SUMS")
+        code, text = self.run_gate(GOOD_LINES + SKILL_LINES + SIDECAR_LINES + SUMS_LINES)
+        self.assertEqual(code, 0, text)
+
+    def test_a_hosted_skill_zip_or_sidecar_without_its_rule_fails(self):
+        self.host(SKILL, SIDECAR, "SHA256SUMS")
+        self.expect_fail(GOOD_LINES + SIDECAR_LINES + SUMS_LINES,
+                         f"site/downloads/{SKILL} is hosted, but site/_headers has no /downloads/{SKILL} rule.")
+        self.expect_fail(GOOD_LINES + SKILL_LINES + SUMS_LINES,
+                         f"site/downloads/{SIDECAR} is hosted, but site/_headers has no /downloads/{SIDECAR} rule.")
+
+    def test_a_skill_rule_without_its_hosted_file_fails(self):
+        for lines, pattern in ((SKILL_LINES, f"/downloads/{SKILL}"), (SIDECAR_LINES, f"/downloads/{SIDECAR}")):
+            with self.subTest(pattern):
+                self.expect_fail(GOOD_LINES + lines,
+                                 f"site/_headers has a {pattern} rule, but no such file is hosted under "
+                                 f"site/downloads/.")
+
+    def test_a_sidecar_rule_with_a_zip_content_type_fails(self):
+        self.host(SKILL, SIDECAR, "SHA256SUMS")
+        lines = [line.replace("text/plain; charset=utf-8", "application/zip") if lines is SIDECAR_LINES else line
+                 for lines in (GOOD_LINES, SKILL_LINES, SIDECAR_LINES, SUMS_LINES) for line in lines]
+        self.expect_fail(lines, f"the /downloads/{SIDECAR} rule")
+
+    def test_a_plugin_sidecar_demands_its_rule(self):
+        self.host(f"{PLUGIN}.sha256")
+        self.expect_fail(GOOD_LINES, f"site/downloads/{PLUGIN}.sha256 is hosted, but site/_headers has no "
+                                     f"/downloads/{PLUGIN}.sha256 rule.")
+
+    def test_the_instructions_files_are_not_claimed(self):
+        # The version anchor: cleanlanguage-instructions*.md is a static file, never an owned name, so hosting it
+        # demands no owned rule and its rule in GOOD_LINES is not an owned pattern.
+        self.host("cleanlanguage-instructions.md")
+        code, text = self.run_gate(GOOD_LINES)
+        self.assertEqual(code, 0, text)
+        self.assertIsNone(gate.OWNED_PATTERN.fullmatch("/downloads/cleanlanguage-instructions.md"))
+        self.assertIsNone(gate.SKILL_ZIP.fullmatch("cleanlanguage-instructions.md"))
+
+
+class PairLatchTest(unittest.TestCase):
+    """Check 7's pair latch: a hosted zip of either family at or above FIRST_PAIRED_VERSION demands the 3 other
+    files of its pair, whatever state the site is in, so the plugin-only layout rolled back after pairs shipped,
+    and a lone skill zip, fail this gate on its own; below the latch the plugin-only layout kept from before pairs
+    were hosted passes, as the committed 1.0.18 state must until its next flip. The rules of a near-miss owned name,
+    a near-miss instructions name included, are refused while no such file is hosted (the broadened OWNED_PATTERN),
+    and an entry at a real instructions file name that is not a regular file exits 3."""
+
+    setUp = HeadersGateTest.setUp
+    tearDown = HeadersGateTest.tearDown
+    run_gate = HeadersGateTest.run_gate
+    run_bytes = HeadersGateTest.run_bytes
+    expect_fail = HeadersGateTest.expect_fail
+    host = OwnedRulesTest.host
+
+    LATCHED = "cleanlanguage-plugin-1.0.19.zip"
+
+    def test_a_plugin_zip_at_the_latch_without_its_pair_fails(self):
+        self.host(self.LATCHED, "SHA256SUMS")
+        self.expect_fail(GOOD_LINES + zip_rule_lines(self.LATCHED) + SUMS_LINES,
+                         "site/downloads/cleanlanguage-plugin-1.0.19.zip is hosted without "
+                         "site/downloads/cleanlanguage-1.0.19.zip, site/downloads/cleanlanguage-1.0.19.zip.sha256, "
+                         "site/downloads/cleanlanguage-plugin-1.0.19.zip.sha256; from version 1.0.19 a hosted "
+                         "version is a complete pair, both zips and both .zip.sha256 sidecars.")
+
+    def test_a_complete_pair_at_the_latch_passes(self):
+        skill = "cleanlanguage-1.0.19.zip"
+        self.host(skill, f"{skill}.sha256", self.LATCHED, f"{self.LATCHED}.sha256", "SHA256SUMS")
+        lines = (GOOD_LINES + zip_rule_lines(skill) + sidecar_rule_lines(f"{skill}.sha256")
+                 + zip_rule_lines(self.LATCHED) + sidecar_rule_lines(f"{self.LATCHED}.sha256") + SUMS_LINES)
+        code, text = self.run_gate(lines)
+        self.assertEqual(code, 0, text)
+
+    def test_the_committed_plugin_only_version_below_the_latch_passes(self):
+        name = "cleanlanguage-plugin-1.0.18.zip"
+        self.host(name, "SHA256SUMS")
+        code, text = self.run_gate(GOOD_LINES + zip_rule_lines(name) + SUMS_LINES)
+        self.assertEqual(code, 0, text)
+
+    def test_a_skill_zip_at_the_latch_without_its_pair_fails(self):
+        skill = "cleanlanguage-1.0.19.zip"
+        self.host(skill, "SHA256SUMS")
+        self.expect_fail(GOOD_LINES + zip_rule_lines(skill) + SUMS_LINES,
+                         "site/downloads/cleanlanguage-1.0.19.zip is hosted without "
+                         "site/downloads/cleanlanguage-1.0.19.zip.sha256, "
+                         "site/downloads/cleanlanguage-plugin-1.0.19.zip, "
+                         "site/downloads/cleanlanguage-plugin-1.0.19.zip.sha256; from version 1.0.19 a hosted "
+                         "version is a complete pair, both zips and both .zip.sha256 sidecars.")
+
+    def test_a_near_miss_rule_without_its_file_fails(self):
+        for pattern in ("/downloads/cleanlanguage.zip", "/downloads/cleanlanguage-skill-latest.zip",
+                        "/downloads/cleanlanguage-instructions.zip", "/downloads/cleanlanguage-instructions"):
+            with self.subTest(pattern):
+                self.expect_fail(GOOD_LINES + ["", pattern],
+                                 f"site/_headers has a {pattern} rule, but no such file is hosted under "
+                                 f"site/downloads/.")
+
+    def test_a_folder_at_an_instructions_name_exits_3(self):
+        # A real instructions file name must answer for a regular file: a folder there exits 3, never a pass of
+        # the spared static.
+        (gate.HEADERS.parent / "downloads" / "cleanlanguage-instructions.md").mkdir(parents=True)
+        self.expect_fail(GOOD_LINES, "site/downloads/cleanlanguage-instructions.md is not a regular file", code=3)
+
+
 if __name__ == "__main__":
     unittest.main()

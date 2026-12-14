@@ -664,14 +664,16 @@ build once, in a temporary folder. That tree is a clone of the checkout, made wi
 --no-local, since the page metadata gate reads the history of each page, with the tracked files of
 the checkout written over it and committed when they differ, so the code under test is the
 checkout's, uncommitted changes included. It is then put into the state that a hosting pull request
-leaves: the real packager builds the release that SKILL.md names, at its Released date; each
-regular file under site/downloads/ whose name matches cleanlanguage-plugin-*.zip is deleted, since
-a checkout in the pre-tag window, or one that hosts an earlier release, already holds such a zip,
-which the hosting pull request takes out in the same pull request, and the plugin zip is then copied
-into site/downloads/; the real writer runs with --checksum, --plugin-checksum and, as --date, the
+leaves: the real packager builds the release that SKILL.md names, at its Released date; every
+regular file under site/downloads/ of either zip family, a version-named skill or plugin zip or a
+.zip.sha256 sidecar of one, is deleted; 4 synthetic kept pairs are written at the 4 versions
+directly below the release's, each complete, each sidecar giving its zip's digest; both
+version-named zips of the build are copied into site/downloads/; the real writer runs with
+--checksum, --plugin-checksum and, as --date, the
 day of the run, read from the clock once; check-release-links, check-headers and build-site.py
 --check must pass; dist/ is removed; generate-sitemap.py --write runs; and the result, when it
-differs from the clone's HEAD, is committed on a branch of its own. Each run of the script has
+differs from the clone's HEAD, is committed on a branch of its own, so the tree hosts 5 complete
+pairs, the cap. Each run of the script has
 DRY_DATE set to that same day and a git wrapper first on PATH, which runs the real git for every
 call and, when the exit cleanup asks git to remove the dry run's worktree, first records the path
 given, the entries of site/downloads/ there and copies of the site/_headers, site/_redirects and
@@ -680,13 +682,17 @@ That call is the first that the exit cleanup makes, and the cleanup runs after t
 step, so the record holds the worktree as the run leaves it, just before the cleanup removes it.
 The hosted success case requires the run to exit 0 with the success message for the next version
 and to make that call once, the entries of site/downloads/ to be those of the hosted tree with the
-zip of the hosted release replaced by that of the dry-run version, and each of the 3 copies to name
-the new zip and not the removed one, which each of those files of the hosted tree names before the
-run. A script that does not remove the hosted zip fails this case, at the writer's refusal of a
-second plugin zip. The hosted fault case runs the script 4 times with a grep stand-in, first on
+4 files of the oldest pair replaced by the 4 files of the dry-run version's pair, so the flip
+leaves the paired layout at the cap of 5 hosted versions, each of the 3 copies to name no file of
+the oldest pair, which site/_headers and site-src/site.json of the hosted tree name before the
+run, those 2 copies to name every file of the new pair, and the copy of site/_redirects to hold
+the /download line of the new hosted skill zip and to name the new plugin zip. A script whose
+eviction leaves a sixth pair fails this case, at the writer's refusal of more pairs than the cap
+allows. The hosted fault case runs the script 4 times with a grep stand-in, first on
 PATH, that runs grep for every call and, just before the search of step 4 for the plugin latest
-line, the last search before the check of the removed zips, makes 1 fault, once: in turn, it
-copies the removed zip back into site/downloads/, or it appends a line that names that zip to
+line, which comes before the check of the evicted files, makes 1 fault, once: in turn, it
+copies the evicted oldest plugin zip back into site/downloads/, or it appends a line that names
+that zip to
 site/_headers, site/_redirects or site-src/site.json. Each run must exit 1 without the success
 message, with the script's message that the zip is still in place after the flip, or that the file
 still names the removed zip, as its last line. A script without that check goes on to step 5, so
@@ -699,14 +705,17 @@ way, from a source other than the checkout, a clone of the hosted tree on a bran
 pre-tag source case commits there the version bump of the dry-run version: the Version line of
 SKILL.md and the version of both plugin manifests set to it, its Released line set to the day of
 the run, the real writer run with the zero placeholder, and generate-sitemap.py --write, after
-which check-release-links must pass and the hosted release's zip must be the only plugin entry
-that git tracks there. The hosted tree built from it must host the dry-run version, with the zip
-of that version as the only plugin entry that git tracks and SHA256SUMS naming it. A hosted tree
-that keeps the earlier zip fails this case, at the writer's refusal of a second plugin zip. The
+which check-release-links must pass, with the hosted release's plugin zip still tracked there and
+the dry-run version's not yet. The hosted tree built from it, with no synthetic kept pair asked
+for, must host the dry-run version, with the files
+of that version's pair as the only hosted family entries that git tracks and SHA256SUMS naming it. A builder
+that keeps an earlier zip without its pair fails this case, at the writer's refusal of an
+incomplete pair. The
 same-stamp source case makes the hosting commit of the hosted tree again with git commit-tree,
 with the same tree and parent, its 2 dates those of the parent's commit time, which the packager
-stamped into the hosted zips, so the rebuild of the hosted tree from it gives the same zips and
-leaves every file as it is. The hosted tree built from it must host the same version and keep the
+stamped into the hosted zips, so the rebuild of the hosted tree from it, with the same 4 synthetic
+kept pairs asked for, gives the same files and
+leaves every one as it is. The hosted tree built from it must host the same version and keep the
 source's commit as its HEAD. A hosted tree that commits whether or not the tree differs fails this
 case, at git commit's refusal of a commit that changes nothing.
 
@@ -876,18 +885,30 @@ def pages(found):
     version, tag, checksum, date = found["--version"], found["--tag"], found["--checksum"], found["--date"]
     stamps = f'<meta property="article:modified_time" content="{date}">\n"dateModified": "{date}"\n'
     url = f"https://example.invalid/releases/download/{tag}/cleanlanguage-{version}.zip"
-    # With --plugin-checksum, as the real writer: the plugin latest line, and SHA256SUMS in the form of the
-    # stand-in packager's, once the hosted zip hashes to the value.
+    # With --plugin-checksum, as the real writer's paired flip: both committed zips held to their checksums, the
+    # 2 sidecars and SHA256SUMS in the form of the stand-in packager's, the 3 skill-side lines (the short links to
+    # the hosted skill zip and the skill latest line, with /download/checksum kept on the release .sha256 URL) and
+    # the plugin latest line.
     plugin, hosted = found.get("--plugin-checksum"), {}
     latest = ""
+    download = url
     if plugin is not None:
         name = f"cleanlanguage-plugin-{version}.zip"
+        skill_name = f"cleanlanguage-{version}.zip"
         if hashlib.sha256(Path("site/downloads", name).read_bytes()).hexdigest() != plugin:
             sys.exit(f"set-release-links: site/downloads/{name} does not hash to --plugin-checksum")
-        latest = f"/downloads/cleanlanguage-plugin-latest.zip /downloads/{name} 302\n"
-        hosted["site/downloads/SHA256SUMS"] = f"{checksum}  cleanlanguage-{version}.zip\n{plugin}  {name}\n"
+        if hashlib.sha256(Path("site/downloads", skill_name).read_bytes()).hexdigest() != checksum:
+            sys.exit(f"set-release-links: site/downloads/{skill_name} does not hash to --checksum")
+        download = f"/downloads/{skill_name}"
+        latest = (f"/downloads/cleanlanguage-skill-latest.zip /downloads/{skill_name} 302\n"
+                  f"/downloads/cleanlanguage-plugin-latest.zip /downloads/{name} 302\n")
+        hosted["site/downloads/SHA256SUMS"] = f"{checksum}  {skill_name}\n{plugin}  {name}\n"
+        hosted[f"site/downloads/{skill_name}.sha256"] = f"{checksum}  {skill_name}\n"
+        hosted[f"site/downloads/{name}.sha256"] = f"{plugin}  {name}\n"
     return hosted | {
-        "site/_redirects": f"/download {url} 302\n" + latest + "/privacy https://posluns.ca/privacy/ 301\n"
+        "site/_redirects": f"/claude/download {download} 302\n/download {download} 302\n"
+                           f"/download/checksum {url}.sha256 302\n" + latest
+                           + "/privacy https://posluns.ca/privacy/ 301\n"
                            "/privacy/ https://posluns.ca/privacy/ 301\n"
                            "/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301\n"
                            "/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301\n",
@@ -971,8 +992,14 @@ FILES = {
     "site/sitemap.xml": "".join(f"<loc>https://cleanlanguage.ai/{page}/</loc>\n<lastmod>2026-01-01</lastmod>\n"
                                 for page in ("install", "verify")),
     "site/_redirects": "/privacy https://posluns.ca/privacy/ 301\n",
-    # site/downloads/ holds committed files in the real tree, so the dry run copies the plugin zip into it.
+    # step 4 searches site/_headers for every evicted name, so the fixture holds one.
+    "site/_headers": "/assets/*\n  X-Robots-Tag: noindex\n",
+    # site/downloads/ holds committed files in the real tree, so the dry run copies the new zips into it. The lone
+    # plugin zip stands for the layout from before pairs were hosted, whose version has no complete pair: every run
+    # of the script walks its eviction over it (the hosted-state cases prove the eviction itself, with the real
+    # writer), and a run of the script that reads it wrongly fails its own step-4 search for the evicted names.
     "site/downloads/cleanlanguage-instructions.md": "instructions\n",
+    "site/downloads/cleanlanguage-plugin-0.9.0.zip": "a plugin zip without its pair\n",
 }
 # The git stand-in of the ref cases, whose first 4 points the docstring describes. It runs the first
 # writes as concurrent.sh, the added writes as added.sh, with ${wt} naming the new worktree, the parent
@@ -3648,8 +3675,8 @@ if [ -n "${{remove}}" ]; then
 fi
 exec {real} "$@"
 """
-# The grep stand-in of the fault case. When step 4 searches site/_redirects for the plugin latest line, the
-# last search before its check of the removed zips, it makes the run's fault once, and it then runs the
+# The grep stand-in of the fault case. When step 4 searches site/_redirects for the plugin latest line,
+# which comes before its check of the evicted files, it makes the run's fault once, and it then runs the
 # real grep for every call.
 HOSTED_GREP = """#!/bin/sh
 if [ "$#" -eq 3 ] && [ "$1" = -qxF ] && [ "$2" = {latest} ] && [ "$3" = site/_redirects ] \\
@@ -3661,10 +3688,11 @@ exec {real} "$@"
 """
 
 
-def hosted_tree(tmp: Path, env: dict, today: str, source: Path = REPO_ROOT, name: str = "hosted") -> tuple:
+def hosted_tree(tmp: Path, env: dict, today: str, source: Path = REPO_ROOT, name: str = "hosted",
+                older: int = 0) -> tuple:
     """Build in tmp/name the hosted repository that the docstring paragraph of the hosted-state cases
-    describes, from source, the checkout unless a case names another repository, and return its path and
-    the version that it hosts."""
+    describes, from source, the checkout unless a case names another repository, with older synthetic kept
+    pairs committed under the new pair, and return its path and the version that it hosts."""
     root = tmp / name
     git = real_git(env)
 
@@ -3705,16 +3733,32 @@ def hosted_tree(tmp: Path, env: dict, today: str, source: Path = REPO_ROOT, name
     step("bash", "--noprofile", "--norc", "tools/release-package.sh", "--tag", f"v{version}",
          "--release-date", released)
     plugin = f"cleanlanguage-plugin-{version}.zip"
-    # A source in the pre-tag window, or in the published state of an earlier release, already hosts a
-    # plugin zip. The hosting pull request removes each previously hosted zip in the same pull request as it
-    # commits the new one, as the writer's refusal of any other plugin entry says and as step 1 of the
-    # script does, so each regular file of that name is removed here before the new zip is copied in; an
-    # entry of that name that is not a regular file is left, so the writer refuses it.
-    for previous in sorted((root / "site" / "downloads").glob("cleanlanguage-plugin-*.zip")):
-        if previous.is_file() and not previous.is_symlink():
-            previous.unlink()
-    shutil.copyfile(root / "dist" / plugin, root / "site" / "downloads" / plugin)
-    checksum = (root / "dist" / f"cleanlanguage-{version}.zip.sha256").read_text(encoding="utf-8").split(" ")[0]
+    skill = f"cleanlanguage-{version}.zip"
+    downloads = root / "site" / "downloads"
+    # A source in the pre-tag window, or in the published state of an earlier release, already hosts files
+    # of the 2 zip families. This builder puts the tree into a fresh hosted state of its own, so each such
+    # regular file goes first, whichever family and version it belongs to; an entry of such a name that is
+    # not a regular file is left, so the writer refuses it.
+    for pattern in ("cleanlanguage-[0-9]*.zip", "cleanlanguage-[0-9]*.zip.sha256",
+                    "cleanlanguage-plugin-*.zip", "cleanlanguage-plugin-*.zip.sha256"):
+        for previous in sorted(downloads.glob(pattern)):
+            if previous.is_file() and not previous.is_symlink():
+                previous.unlink()
+    # older synthetic kept pairs directly below version, each complete, with each sidecar giving its zip's
+    # digest, as the writer and check 9 demand of a kept pair.
+    major_minor, patch = version.rsplit(".", 1)
+    if int(patch) < older:
+        raise AssertionError(f"version {version} has too few patch levels below it for {older} older pairs")
+    for offset in range(1, older + 1):
+        kept = f"{major_minor}.{int(patch) - offset}"
+        for kept_name, data in ((f"cleanlanguage-{kept}.zip", f"skill {kept}\n".encode("ascii")),
+                                (f"cleanlanguage-plugin-{kept}.zip", f"plugin {kept}\n".encode("ascii"))):
+            (downloads / kept_name).write_bytes(data)
+            (downloads / f"{kept_name}.sha256").write_text(
+                f"{hashlib.sha256(data).hexdigest()}  {kept_name}\n", encoding="utf-8")
+    shutil.copyfile(root / "dist" / skill, downloads / skill)
+    shutil.copyfile(root / "dist" / plugin, downloads / plugin)
+    checksum = (root / "dist" / f"{skill}.sha256").read_text(encoding="utf-8").split(" ")[0]
     plugin_checksum = (root / "dist" / f"{plugin}.sha256").read_text(encoding="utf-8").split(" ")[0]
     step(sys.executable, "-I", "tools/set-release-links.py", "--version", version, "--tag", f"v{version}",
          "--checksum", checksum, "--plugin-checksum", plugin_checksum, "--date", today)
@@ -3723,16 +3767,17 @@ def hosted_tree(tmp: Path, env: dict, today: str, source: Path = REPO_ROOT, name
     shutil.rmtree(root / "dist")
     step(sys.executable, "-I", "tools/generate-sitemap.py", "--write")
     step(git, "add", "-A")
-    # A source that already hosts this release's zip, built in the same 2-second zip time stamp as this
+    # A source that already hosts this release's zips, built in the same 2-second zip time stamp as this
     # rebuild, is left unchanged by every step above, and git commit refuses to make a commit that changes
     # nothing, so the hosting commit is made only when the tree differs, as the commit above is.
     if step(git, "status", "--porcelain", "--untracked-files=all"):
-        step(git, "commit", "-q", "-m", f"Host the plugin zip of release {version}")
+        step(git, "commit", "-q", "-m", f"Host the zip pair of release {version}")
     left = step(git, "status", "--porcelain", "--untracked-files=all")
     if left:
         raise AssertionError(f"the hosting commit left changes in the hosted tree:\n{left}")
-    if step(git, "ls-files", "--", f"site/downloads/{plugin}") != f"site/downloads/{plugin}\n":
-        raise AssertionError(f"the hosting commit does not hold site/downloads/{plugin}")
+    for hosted_name in (plugin, skill, f"{skill}.sha256", f"{plugin}.sha256"):
+        if step(git, "ls-files", "--", f"site/downloads/{hosted_name}") != f"site/downloads/{hosted_name}\n":
+            raise AssertionError(f"the hosting commit does not hold site/downloads/{hosted_name}")
     return root, version
 
 
@@ -3749,13 +3794,20 @@ class HostedStateCases(unittest.TestCase):
         cls.env = {key: value for key, value in environment(cls.tmp).items()
                    if key not in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE")}
         cls.env["DRY_DATE"] = cls.today
-        cls.root, cls.version = hosted_tree(cls.tmp, cls.env, cls.today)
+        cls.root, cls.version = hosted_tree(cls.tmp, cls.env, cls.today, older=4)
         major_minor, patch = cls.version.rsplit(".", 1)
         cls.dry_version = f"{major_minor}.{int(patch) + 1}"
-        cls.old = f"site/downloads/cleanlanguage-plugin-{cls.version}.zip"
+        cls.oldest = f"{major_minor}.{int(patch) - 4}"
+        cls.old = f"site/downloads/cleanlanguage-plugin-{cls.oldest}.zip"
         cls.new = f"site/downloads/cleanlanguage-plugin-{cls.dry_version}.zip"
         cls.success = (f"release-dry-run: every step, gate, and assertion passed for v{cls.dry_version} "
                        "(nothing was published).\n")
+
+    @staticmethod
+    def pair_of(version: str) -> list:
+        """The 4 file names of the hosted pair of version."""
+        return [f"cleanlanguage-{version}.zip", f"cleanlanguage-{version}.zip.sha256",
+                f"cleanlanguage-plugin-{version}.zip", f"cleanlanguage-plugin-{version}.zip.sha256"]
 
     def dry_run(self, name: str, fault: str = ""):
         """Run the hosted tree's own copy of the script with the git wrapper and, given fault, the grep
@@ -3780,29 +3832,41 @@ class HostedStateCases(unittest.TestCase):
         return case, run_bounded(["bash", "--noprofile", "--norc", "tools/release-dry-run.sh"], env, self.root,
                                  HOSTED_TIMEOUT)
 
-    def test_a_hosted_tree_passes_and_its_previous_zip_is_gone(self):
-        # The docstring describes this case. The committed hosted tree names its zip in each searched file.
+    def test_a_hosted_tree_passes_with_the_oldest_pair_evicted_and_the_cap_kept(self):
+        # The docstring describes this case. The committed hosted tree holds 5 pairs, the cap, and names the
+        # oldest pair's files in site/_headers and site-src/site.json (site/_redirects names only the current
+        # pair's), so their absence after the run shows the eviction of a pair above the cap.
         old_name = self.old.removeprefix("site/")
-        for path in ("site/_headers", "site/_redirects", "site-src/site.json"):
+        for path in ("site/_headers", "site-src/site.json"):
             self.assertIn(old_name, (self.root / path).read_text(encoding="utf-8"),
                           f"the hosted tree's {path} does not name {old_name}, so its absence after the run "
                           "shows nothing")
         before = sorted(entry.name for entry in (self.root / "site" / "downloads").iterdir())
-        self.assertIn(Path(self.old).name, before)
+        for name in self.pair_of(self.oldest):
+            self.assertIn(name, before)
         case, (code, out, err) = self.dry_run("passing")
         self.assertEqual(code, 0, f"the dry run of the hosted tree exited {code}\n{out}{err}")
         self.assertIn(self.success, out, f"the dry run of the hosted tree printed no success line\n{out}{err}")
         removed = lines_of(case / "removed")
         self.assertEqual(len(removed), 1, f"the exit cleanup asked git to remove a worktree {len(removed)} times")
-        wanted = sorted(set(before) - {Path(self.old).name} | {Path(self.new).name})
+        wanted = sorted(set(before) - set(self.pair_of(self.oldest)) | set(self.pair_of(self.dry_version)))
         self.assertEqual(lines_of(case / "downloads"), wanted,
                          f"site/downloads/ of the dry run's worktree, as the run left it, is not the hosted entries "
-                         f"with {Path(self.old).name} replaced by {Path(self.new).name}")
+                         f"with the pair of {self.oldest} replaced by the pair of {self.dry_version}")
         for name in ("_headers", "_redirects", "site.json"):
             text = (case / name).read_text(encoding="utf-8")
+            self.assertNotIn(f"cleanlanguage-{self.oldest}.zip", text,
+                             f"{name} of the dry run's worktree still names a file of the pair of {self.oldest}")
             self.assertNotIn(old_name, text, f"{name} of the dry run's worktree still names {old_name}")
-            self.assertIn(self.new.removeprefix("site/"), text, f"{name} of the dry run's worktree does not name "
-                          f"{self.new.removeprefix('site/')}")
+        for name in ("_headers", "site.json"):
+            text = (case / name).read_text(encoding="utf-8")
+            for hosted_name in self.pair_of(self.dry_version):
+                self.assertIn(hosted_name, text,
+                              f"{name} of the dry run's worktree does not name {hosted_name}")
+        redirects = (case / "_redirects").read_text(encoding="utf-8")
+        self.assertIn(f"/download /downloads/cleanlanguage-{self.dry_version}.zip 302\n", redirects)
+        self.assertIn(self.new.removeprefix("site/"), redirects,
+                      f"_redirects of the dry run's worktree does not name {self.new.removeprefix('site/')}")
 
     def test_a_removed_zip_left_in_place_or_still_named_fails_at_step_4(self):
         # The docstring describes this case: the grep stand-in, its 4 faults and the message each must end with.
@@ -3865,12 +3929,15 @@ class HostedStateCases(unittest.TestCase):
         self.source_step(source, sys.executable, "-I", "tools/check-release-links.py")
         self.source_step(source, git, "add", "-A")
         self.source_step(source, git, "commit", "-q", "-m", f"Bump to {self.dry_version}")
-        self.assertEqual(self.source_step(source, git, "ls-files", "--", "site/downloads/cleanlanguage-plugin-*"),
-                         f"{self.old}\n", f"the source does not host {self.old} alone")
+        tracked = self.source_step(source, git, "ls-files", "--", "site/downloads/cleanlanguage-plugin-*")
+        self.assertIn(f"site/downloads/cleanlanguage-plugin-{self.version}.zip\n", tracked,
+                      f"the source does not host the plugin zip of {self.version}")
+        self.assertNotIn(self.new, tracked, f"the source already hosts {self.new}")
         root, version = hosted_tree(self.tmp, self.env, self.today, source=source, name="hosted-from-pre-tag")
         self.assertEqual(version, self.dry_version)
         self.assertEqual(self.source_step(root, git, "ls-files", "--", "site/downloads/cleanlanguage-plugin-*"),
-                         f"{self.new}\n", f"the hosting commit does not replace {self.old} by {self.new}")
+                         f"{self.new}\n{self.new}.sha256\n",
+                         f"the hosting commit does not host {self.new} and its sidecar alone on the plugin side")
         self.assertIn(Path(self.new).name, (root / "site/downloads/SHA256SUMS").read_text(encoding="utf-8"))
 
     def test_a_source_that_the_rebuild_leaves_unchanged_gets_no_commit(self):
@@ -3886,7 +3953,8 @@ class HostedStateCases(unittest.TestCase):
         again = self.source_step(source, git, "commit-tree", "-p", parent, "-m", "Host the plugin zip again", tree,
                                  env=env).strip()
         self.source_step(source, git, "reset", "-q", "--hard", again)
-        root, version = hosted_tree(self.tmp, self.env, self.today, source=source, name="hosted-same-stamp")
+        root, version = hosted_tree(self.tmp, self.env, self.today, source=source, name="hosted-same-stamp",
+                                    older=4)
         self.assertEqual(version, self.version)
         self.assertEqual(self.source_step(root, git, "rev-parse", "--verify", "HEAD").strip(), again,
                          "hosted_tree made a commit on a source that the rebuild leaves unchanged")
