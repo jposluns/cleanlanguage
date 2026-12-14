@@ -923,7 +923,7 @@ REFUSALS = [
         root, PAGE, "untested recovery path.</p></div></div>", "untested recovery path.</p></div></div></div>")),
     ("an unclosed div", inject('<div class="callout"><p>x</p>')),
     ("content after .doc closes", lambda root: edit(
-        root, PAGE, "</a></div></div>\n", "</a></div></div>\n<p>after the document</p>\n")),
+        root, PAGE, "without a pasted prompt.</p>\n</div>\n", "without a pasted prompt.</p>\n</div>\n<p>after the document</p>\n")),
     ("code-tag text inside the prompt (the reference demo's defect)", lambda root: edit(
         root, PAGE, "hidden>Copy</button>First, read", "hidden>Copy</button>&lt;code id=&quot;demo-prompt&quot;&gt;First, read")),
     ("a static aria-current=true mark", inject('<p><a href="#watch" aria-current="true">x</a></p>')),
