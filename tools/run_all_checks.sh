@@ -60,7 +60,14 @@
 # compared as text, and each receipt is trusted only when it is a regular
 # file and not a symlink, holding exactly 1 newline-terminated line and
 # nothing else: no second line, no unterminated tail and no NUL byte, which
-# a bare read would drop silently. A malformed status, a receipt of another
+# a bare read would drop silently. A captured output is replayed only from
+# a regular file that is not a symlink, and the replay looks for a receipt
+# or output entry without following a symlink: every such look runs its -L
+# test first, so the -e and -f tests beside it, which read the target of a
+# symlink in the kernel, never run on one, and a symlink, dangling or
+# not, a FIFO, whose open would block, a folder or another non-regular
+# entry standing at a receipt or output path is that command's failure,
+# never followed and never opened. A malformed status, a receipt of another
 # shape, a recorded command that is
 # not the declared one, a captured output that cannot be read back, or a
 # recorded status whose captured output file is missing, is that command's
@@ -438,7 +445,12 @@ prev_bg=""
 # TERM and then CONT, so a stopped group receives the TERM, give TERM
 # handlers a bounded grace of about 1 second, then send KILL and CONT again,
 # so the closing wait can reap a group that was stopped, reap the job
-# leaders, make the work folder writable and remove it; it runs from the
+# leaders, make the work folder writable and remove it. That removal is
+# checked: a removal that fails is named on stderr and exits 1, so it
+# cannot pass silently, though every path that reaches it with a work
+# folder still present already exits nonzero, so unlike the checked
+# removal after the replay this check keeps a failure named rather than
+# turning a would-be pass into one; it runs from the
 # EXIT trap, so every exit path passes through it, up to that removal.
 cleanup() {
   trap '' HUP INT TERM QUIT PIPE
@@ -460,7 +472,7 @@ cleanup() {
   wait
   if [ -n "${work:-}" ]; then
     chmod -R u+rwx "$work" 2>/dev/null
-    rm -rf "$work"
+    rm -rf "$work" || { echo "run_all_checks: the work folder could not be removed" >&2; exit 1; }
   fi
 }
 
@@ -617,8 +629,13 @@ while [ "$serial_next" -lt "$serial_total" ] || [ "$free_next" -lt "$free_total"
     # returned it, so in the instant before these 2 kills a full pid-space
     # wraparound could hand the same id to an unrelated new process group,
     # which would then be signalled once; that window is accepted as
-    # negligible. The pids cleanup kills are unreaped, so it has no such
-    # window.
+    # negligible. Cleanup shares it: bash reaps an exited job leader in
+    # the kernel as soon as it exits, so a pid cleanup signals can already
+    # be free, though a group id stands while any member of its group
+    # lives; live is kept across cleanup's grace so a surviving member
+    # still receives the KILL, and once the last member of a group has
+    # exited, the same wraparound window stands there and is accepted as
+    # negligible too.
     kill -s TERM -- "-$reaped" 2>/dev/null
     kill -s KILL -- "-$reaped" 2>/dev/null
     unset "live[$reaped]"
@@ -638,12 +655,19 @@ set +m
 # '', which succeeds only when a NUL byte stands in the file, since a plain
 # read would drop a NUL silently; the second line read must then fail with
 # nothing left over, so a second line and an unterminated tail are both
-# refused. The -f test also keeps the reads off a FIFO, whose open would
-# block.
+# refused. The -L test runs first, so the -f test after it never reads the
+# target of a symlink in the kernel; the -f test also keeps the reads off a
+# FIFO, whose open would block. The -L and -f tests and the 2 reads behind
+# them open the file
+# separately, so this guard holds only for a receipt that nothing rewrites
+# while it is read: when it runs, every process of the job's group has been
+# killed, and only a process outside that group, such as the detached
+# daemon the preamble above already names as out of reach, could swap the
+# file between those opens; that residual window is accepted.
 read_receipt() {
   local file=$1 nul extra
   receipt=""
-  if [ ! -f "$file" ] || [ -L "$file" ]; then
+  if [ -L "$file" ] || [ ! -f "$file" ]; then
     return 1
   fi
   nul=""
@@ -664,25 +688,34 @@ read_receipt() {
 # captured replayed, then is named; a status that is not an integer from 0 to
 # 255, matched and compared as text, a status or command receipt that
 # read_receipt above refuses, a recorded command that is not the
-# declared one, a captured output that cat cannot read back, or a recorded
+# declared one, a captured output that is not a regular non-symlink file or
+# that cat cannot read back, or a recorded
 # status whose captured output file is missing is that command's failure, and
 # the replay continues, so 1 bad receipt or 1 unreadable or missing output
-# cannot discard the output of the commands after it.
+# cannot discard the output of the commands after it. An out or status
+# entry is looked for with -L or -e together, so a dangling symlink is an
+# entry, not an absence, and the output is replayed only when -L and -f
+# name a regular file that is no symlink, so a symlink is never followed
+# and a FIFO, whose open would block, is never opened; each -L test runs
+# before the -e or -f beside it, so neither reads the target of a symlink
+# in the kernel, and the tests and the cat open the out entry separately,
+# so that entry carries the same accepted concurrent-swap residual as
+# read_receipt, which holds the same line on both receipts.
 for i in "${!declared[@]}"; do
   cmd=${declared[$i]}
   emit '==> %s\n' "$cmd"
-  if [ -e "$work/out.$i" ]; then
-    if ! cat "$work/out.$i"; then
+  if [ -L "$work/out.$i" ] || [ -e "$work/out.$i" ]; then
+    if [ -L "$work/out.$i" ] || [ ! -f "$work/out.$i" ] || ! cat "$work/out.$i"; then
       emit '==> the output of %s could not be replayed\n' "$cmd"
       failed+=("$cmd (its output could not be replayed)")
       continue
     fi
-  elif [ -e "$work/status.$i" ]; then
+  elif [ -L "$work/status.$i" ] || [ -e "$work/status.$i" ]; then
     emit '==> the captured output of %s is missing\n' "$cmd"
     failed+=("$cmd (its captured output is missing)")
     continue
   fi
-  if [ ! -e "$work/status.$i" ]; then
+  if [ ! -L "$work/status.$i" ] && [ ! -e "$work/status.$i" ]; then
     emit '==> no exit status was recorded: %s\n' "$cmd"
     failed+=("$cmd (no exit status was recorded)")
     continue

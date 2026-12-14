@@ -58,17 +58,32 @@ writes 1 output line unique to its command, and exits with the code the case set
 PATH answers --version with the version the case sets; a stub named in RUN_ALL_CHECKS_KILL writes a
 line of partial output and kills its own process group after recording its call; a stub named in
 RUN_ALL_CHECKS_BAD_RECEIPT writes the text of RUN_ALL_CHECKS_BAD_RECEIPT_VALUE, its \\n and \\0
-pairs turned into a line feed and a NUL byte, as a status receipt for its own command and kills its
+pairs turned into a line feed and a NUL byte, with a line feed appended unless
+RUN_ALL_CHECKS_BAD_RECEIPT_RAW is nonempty, as a status receipt for its own command and kills its
 own process group; a stub named in RUN_ALL_CHECKS_STOP stops its own process group after recording
 its call; a stub named in RUN_ALL_CHECKS_READONLY leaves a read-only folder holding a file in its
 private TMPDIR; a stub named in RUN_ALL_CHECKS_DIR_OUT replaces its own captured-output file with a
 folder; a stub named in RUN_ALL_CHECKS_GONE_OUT deletes its own captured-output file and exits 0, so
-a status is recorded but the output file is gone at replay; a stub named in RUN_ALL_CHECKS_BAD_CMD
+a status is recorded but the output file is gone at replay; a stub named in RUN_ALL_CHECKS_SYMLINK_OUT
+moves that file to a regular file inside the work folder and leaves a symlink to it in its place,
+one named in RUN_ALL_CHECKS_SYMLINK_OUT_OUTSIDE does the same with a regular file outside the work
+folder, one named in RUN_ALL_CHECKS_DANGLING_OUT replaces it with a
+symlink naming no entry, and one named in RUN_ALL_CHECKS_FIFO_OUT with a FIFO; a stub named in
+RUN_ALL_CHECKS_DANGLING_STATUS writes a symlink naming no entry as the status receipt of its own
+command and kills its own process group; a stub named in RUN_ALL_CHECKS_SYMLINK_STATUS writes 0 to
+a regular file outside the work folder, symlinks that receipt to it and kills its own process
+group; a stub named in RUN_ALL_CHECKS_SYMLINK_CMD replaces the command receipt of its own command
+with a symlink to a regular file inside the work folder holding that same line; a stub named in
+RUN_ALL_CHECKS_OTHER_CMD replaces the
+command receipt of its own command with a line naming another command; a stub named in
+RUN_ALL_CHECKS_SLEEP sleeps 6 seconds after writing its output line, so a case can signal the
+script while that stub still runs; a stub named in RUN_ALL_CHECKS_BAD_CMD
 appends a second line to the command receipt of its own command; a stub named in
 RUN_ALL_CHECKS_GONE_CMD deletes that receipt; a stub named in RUN_ALL_CHECKS_PAD writes, after its
 unique line, a padding line longer than any pipe buffer; a stub named in RUN_ALL_CHECKS_LINGER
-forks a child inside its job's process group that sleeps, then writes a marker file under
-RUN_ALL_CHECKS_LINGER_DIR, so a marker that appears proves a child outlived its job's reap; in the
+forks a child inside its job's process group, before recording its call, that sleeps, then writes a
+marker file under RUN_ALL_CHECKS_LINGER_DIR, so a marker that appears proves a child outlived its
+job's reap or the cleanup of a signalled run; in the
 serial case a probe stub stands in for each serial_class command and holds a nonblocking flock on
 1 shared lock file for its whole run, so of 2 overlapping probes the kernel refuses the second
 acquire, which that probe records as an overlap; the lock is atomic in the kernel, so no listing
@@ -83,7 +98,8 @@ the script exits 0, with each stubbed command's unique output line replayed unde
 in the order of the run lines; the same holds, the replay content check included, when the script
 is started by a relative path with CDPATH naming
 another folder that holds a tools folder; a stub exiting 1, 2 or 3 (the first, a middle and the last
-stub) leaves the later commands running and the script exiting 1, naming that command; a stub claude
+of the uniquely named stubs, so exactly 1 command fails and the summary names 1 failed command)
+leaves the later commands running and the script exiting 1, naming that command; a stub claude
 whose validation of the repository root, of ./cleanlanguage or of the staged skills folder exits 1
 makes the script exit 1, naming plugin_manifests, while the other validations and the other commands
 each run once, in order; a claude that reports another version, or no claude, makes the script exit
@@ -99,10 +115,40 @@ that command with no exit status was recorded, while its partial output appears 
 command runs exactly once; a stub that records a malformed exit status, of junk, of
 99999999999999999999 and of 256 in turn, makes the script exit 1, naming it, while the later
 commands still replay, the failure summary appears and every command runs exactly once; a status
-receipt of 2 lines and one holding a NUL byte are each named as a malformed status receipt, while
-the replay continues the same way; a command receipt that its own stub corrupts with a second
+receipt of 2 lines, one holding a NUL byte and a raw one of a terminated first line of 0 and an
+unterminated second line, a case that fails without the unterminated-tail test of read_receipt,
+whose first line would otherwise read back as a pass, are each named as a malformed status
+receipt, while the replay continues the same way; a command receipt that its own stub corrupts with a second
 line, and one that its own stub deletes, are each named as no whole command receipt, while the
-replay continues and every command runs exactly once; the
+replay continues and every command runs exactly once; a command receipt that its own stub replaces
+with one naming another command is named as another command was recorded, while the replay
+continues and every command runs exactly once, a case that fails without the recorded-command
+mismatch guard; a captured output that its own stub replaces with a symlink to a regular file
+inside the work folder, with one to a regular file outside it, with a
+symlink naming no entry or with a FIFO, which an open would block on, is named with its output
+could not be replayed, with no symlink followed and the FIFO never opened, while the replay
+continues and every command runs exactly once, where the 2 regular-file symlink cases fail without
+the symlink test on the captured output, since cat could read their targets back; a status receipt
+that its own stub replaces with a
+symlink naming no entry is named as a malformed status receipt, never as no exit status was
+recorded, so the look for the receipt did not follow the symlink, while the replay continues and
+every command runs exactly once; a status receipt that its own stub replaces with a symlink to a
+regular file holding an exit status of 0, and a command receipt that its own stub replaces with a
+symlink to a regular file holding the declared command, are each named as malformed or not whole,
+cases that fail without the symlink test of read_receipt, whose targets would otherwise read back
+as valid receipts; a captured output deleted while the status receipt of the same command is a
+symlink naming no entry is named with its captured output is missing, so the look for the missing
+output saw the dangling receipt as an entry, while the replay continues and every command runs
+exactly once; a TERM sent to the script while a stub sleeps makes the script
+exit 1, naming the trapped signal, with no success line and with the work folder removed, which
+the TMPDIR check after the case requires; a TERM sent while a stub that forked a background
+grandchild into its job's process group sleeps leaves no marker from that grandchild, a case that
+fails without the process-group kill in cleanup; with cleanup's checked removal of the work folder
+edited to report failure, a TERM makes the script exit 1 naming the work folder that could not be
+removed, so that removal's failure path is exercised; with the post-replay checked removal edited
+to report failure, an otherwise passing run exits 1 naming the work folder that could not be
+removed, with no success line, a case that fails without that checked removal, which alone turns
+a would-be pass into a failure; the
 serial_class commands run without overlap, in the order of serial_class, while every command runs
 exactly once; a tree whose tools/ folder lacks the file of a directly run command
 makes the script exit 1, naming that command with exit 127, while every other command runs exactly
@@ -139,8 +185,16 @@ line is replaced by a direct append to the declared array exits 1 with no comman
 the run-line count mismatch, a case that fails without the script's count of its own run lines;
 RUN_ALL_CHECKS_JOBS set to 0, to empty, to 65 or to abc makes the script exit 1 with no command run;
 with RUN_ALL_CHECKS_JOBS unset, the default job count runs every command exactly once and the script
-exits 0. After every case, the folder that served as the script's TMPDIR must hold nothing, so a
-leaked work folder fails that case. The cases read plugin-validate.yml once, for that copy and
+exits 0. A case whose script does not exit within a wait's time bound has the process group the
+script leads killed and the timeout named as that case's failure, so a blocked child in that
+group, as the replay's cat on the open of a FIFO, does not outlive the case and the later cases
+still run; a pool job runs under set -m in a process group of its own, which that kill does not
+reach, and the bound covers the waits alone, so the mid-run TERM cases' poll and wait each take
+up to the time bound, and the close-after cases' read of the script's standard output, before the
+wait, has no bound of its own. After every case, the
+folder that served as the script's TMPDIR, the scratch beside the
+tree or, in the newline and dash cases, that case's own folder, checked with the scratch, must
+hold nothing, so a leaked work folder fails that case. The cases read plugin-validate.yml once, for that copy and
 for the version that its CLAUDE_CODE_VERSION line pins, matched as the sed of plugin_manifests
 matches it, on each line between line feeds, so a line that ends in a carriage return is not such a
 line; when it cannot be read or holds no such line or more than 1, the test fails, naming it and the
@@ -199,7 +253,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "run_all_checks.sh"
 # The sha256 of the committed bytes of SCRIPT; a reviewer records a new digest only after reading
 # the change to SCRIPT.
-SCRIPT_SHA256 = "bcaa5fcffcad99cf5c078f63a245f8de8e6b9817349a48713ade48cd79ae5024"
+SCRIPT_SHA256 = "e197e5ce16374d13e6bac578f8ff31ca071ffb50d5a5c0aa320fc07e3a168144"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 PIN_WORKFLOW = WORKFLOWS / "plugin-validate.yml"
 STAGED_RUN = "\n".join((
@@ -666,6 +720,12 @@ def pipe(fd):
         return stat.S_ISFIFO(os.fstat(fd).st_mode)
     except OSError:
         return False
+if NAME in os.environ.get("RUN_ALL_CHECKS_LINGER", "").split():
+    if os.fork() == 0:
+        time.sleep(4)
+        with open(os.path.join(os.environ["RUN_ALL_CHECKS_LINGER_DIR"], "survived"), "w") as mark:
+            mark.write("a child outlived its job's reap\\n")
+        os._exit(0)
 with open(os.environ["RUN_ALL_CHECKS_LOG"], "a") as log:
     log.write("%s|%s|%d%d\\n" % (NAME, " ".join(sys.argv[1:]), pipe(1), pipe(2)))
 sys.stdout.write("the one output line of %s %s\\n" % (NAME, " ".join(sys.argv[1:])))
@@ -673,12 +733,6 @@ sys.stdout.flush()
 if NAME in os.environ.get("RUN_ALL_CHECKS_PAD", "").split():
     sys.stdout.write("p" * 2097152 + "\\n")
     sys.stdout.flush()
-if NAME in os.environ.get("RUN_ALL_CHECKS_LINGER", "").split():
-    if os.fork() == 0:
-        time.sleep(4)
-        with open(os.path.join(os.environ["RUN_ALL_CHECKS_LINGER_DIR"], "survived"), "w") as mark:
-            mark.write("a child outlived its job's reap\\n")
-        os._exit(0)
 if NAME in os.environ.get("RUN_ALL_CHECKS_BAD_CMD", "").split():
     tmp = os.environ["TMPDIR"]
     index = os.path.basename(tmp).split(".", 1)[1]
@@ -693,8 +747,10 @@ if NAME in os.environ.get("RUN_ALL_CHECKS_BAD_RECEIPT", "").split():
     index = os.path.basename(tmp).split(".", 1)[1]
     value = os.environ.get("RUN_ALL_CHECKS_BAD_RECEIPT_VALUE", "junk")
     value = value.replace("\\\\n", "\\n").replace("\\\\0", "\\0")
+    if not os.environ.get("RUN_ALL_CHECKS_BAD_RECEIPT_RAW", ""):
+        value += "\\n"
     with open(os.path.join(os.path.dirname(tmp), "status." + index), "w") as receipt:
-        receipt.write(value + "\\n")
+        receipt.write(value)
     os.killpg(0, 9)
 if NAME in os.environ.get("RUN_ALL_CHECKS_KILL", "").split():
     sys.stdout.write("partial output before the kill\\n")
@@ -718,6 +774,63 @@ if NAME in os.environ.get("RUN_ALL_CHECKS_GONE_OUT", "").split():
     tmp = os.environ["TMPDIR"]
     index = os.path.basename(tmp).split(".", 1)[1]
     os.unlink(os.path.join(os.path.dirname(tmp), "out." + index))
+if NAME in os.environ.get("RUN_ALL_CHECKS_SYMLINK_OUT", "").split():
+    tmp = os.environ["TMPDIR"]
+    index = os.path.basename(tmp).split(".", 1)[1]
+    out = os.path.join(os.path.dirname(tmp), "out." + index)
+    os.replace(out, out + ".target")
+    os.symlink(out + ".target", out)
+if NAME in os.environ.get("RUN_ALL_CHECKS_SYMLINK_OUT_OUTSIDE", "").split():
+    tmp = os.environ["TMPDIR"]
+    index = os.path.basename(tmp).split(".", 1)[1]
+    out = os.path.join(os.path.dirname(tmp), "out." + index)
+    target = os.path.join(os.path.dirname(os.environ["RUN_ALL_CHECKS_LOG"]), "out-target." + index)
+    os.replace(out, target)
+    os.symlink(target, out)
+if NAME in os.environ.get("RUN_ALL_CHECKS_DANGLING_OUT", "").split():
+    tmp = os.environ["TMPDIR"]
+    index = os.path.basename(tmp).split(".", 1)[1]
+    out = os.path.join(os.path.dirname(tmp), "out." + index)
+    os.unlink(out)
+    os.symlink(out + ".names-nothing", out)
+if NAME in os.environ.get("RUN_ALL_CHECKS_FIFO_OUT", "").split():
+    tmp = os.environ["TMPDIR"]
+    index = os.path.basename(tmp).split(".", 1)[1]
+    out = os.path.join(os.path.dirname(tmp), "out." + index)
+    os.unlink(out)
+    os.mkfifo(out)
+if NAME in os.environ.get("RUN_ALL_CHECKS_OTHER_CMD", "").split():
+    tmp = os.environ["TMPDIR"]
+    index = os.path.basename(tmp).split(".", 1)[1]
+    path = os.path.join(os.path.dirname(tmp), "cmd." + index)
+    with open(path + ".other", "w") as receipt:
+        receipt.write("another command\\n")
+    os.replace(path + ".other", path)
+if NAME in os.environ.get("RUN_ALL_CHECKS_DANGLING_STATUS", "").split():
+    tmp = os.environ["TMPDIR"]
+    index = os.path.basename(tmp).split(".", 1)[1]
+    os.symlink("status-target-that-names-nothing", os.path.join(os.path.dirname(tmp), "status." + index))
+    os.killpg(0, 9)
+if NAME in os.environ.get("RUN_ALL_CHECKS_SYMLINK_STATUS", "").split():
+    tmp = os.environ["TMPDIR"]
+    index = os.path.basename(tmp).split(".", 1)[1]
+    target = os.path.join(os.path.dirname(os.environ["RUN_ALL_CHECKS_LOG"]), "status-target." + index)
+    with open(target, "w") as held:
+        held.write("0\\n")
+    os.symlink(target, os.path.join(os.path.dirname(tmp), "status." + index))
+    os.killpg(0, 9)
+if NAME in os.environ.get("RUN_ALL_CHECKS_SYMLINK_CMD", "").split():
+    tmp = os.environ["TMPDIR"]
+    index = os.path.basename(tmp).split(".", 1)[1]
+    path = os.path.join(os.path.dirname(tmp), "cmd." + index)
+    with open(path) as receipt:
+        held = receipt.read()
+    with open(path + ".target", "w") as copy:
+        copy.write(held)
+    os.unlink(path)
+    os.symlink(path + ".target", path)
+if NAME in os.environ.get("RUN_ALL_CHECKS_SLEEP", "").split():
+    time.sleep(6)
 codes = dict(item.split("=", 1) for item in os.environ.get("RUN_ALL_CHECKS_CODES", "").split())
 sys.exit(int(codes.get(NAME, "0")))
 '''
@@ -854,13 +967,37 @@ def make_tree(tmp: Path, lines: list, claude: bool, pin_bytes: bytes) -> dict:
     return {"PATH": str(bin_dir), "HOME": str(tmp), "TMPDIR": str(tmp), "RUN_ALL_CHECKS_LOG": str(tmp / "log")}
 
 
+def wait_bounded(child, timeout: int, failures: list, what: str):
+    """child's exit status, or None when it does not exit within timeout seconds: the timeout is
+    then appended to failures as that case's named failure, not raised as an error that would end
+    this test with the later cases unrun, and the whole process group that child leads through
+    start_new_session is killed with KILL, so a blocked process, such as a cat whose open of a
+    FIFO never returns, does not outlive the case."""
+    try:
+        return child.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        code = child.wait()
+        failures.append(f"{what}: the script did not exit within {timeout} seconds, so its process group was "
+                        f"killed, after which it exited {code}")
+        return None
+
+
 def run_case(lines: list, pinned: tuple, failures: list, codes: str = "", version=None, claude: bool = True,
              cdpath: bool = False, fail: str = "", jobs="1", kill: str = "", remove: str = "",
-             bad_receipt: str = "", bad_receipt_value: str = "junk", serial=(), full_stdout: bool = False,
+             bad_receipt: str = "", bad_receipt_value: str = "junk", bad_receipt_raw: bool = False,
+             serial=(), full_stdout: bool = False,
              stop: str = "", readonly: str = "", dir_out: str = "", gone_out: str = "", tmpdir=None,
              in_tree: bool = False, in_scratch: bool = False, close_stdout_after: str = "",
              bad_cmd: str = "", gone_cmd: str = "", pad: str = "", linger: str = "",
-             tmpdir_kind: str = "", dash_zero: bool = False, script_sub=None):
+             tmpdir_kind: str = "", dash_zero: bool = False, script_sub=None,
+             symlink_out: str = "", symlink_out_outside: str = "", dangling_out: str = "",
+             fifo_out: str = "", dangling_status: str = "", symlink_status: str = "",
+             symlink_cmd: str = "", other_cmd: str = "", term_mid_run: str = "",
+             timeout: int = 300):
     """Run the script in a stub tree: (exit status, log lines, script output). jobs sets
     RUN_ALL_CHECKS_JOBS in the child environment; None leaves it unset, so the script computes its
     default job count. The script runs in a session of its own, so a stub that kills or stops its
@@ -875,18 +1012,43 @@ def run_case(lines: list, pinned: tuple, failures: list, codes: str = "", versio
     writes a line of partial output and kills its own process group after recording its call. With
     remove, the stub file of that name is deleted before the run. With bad_receipt, the stub of
     that name writes bad_receipt_value as a malformed status receipt for its own command and kills
-    its own process group. With stop, the stub of that name stops its own process group after
+    its own process group, with a line feed appended unless bad_receipt_raw is true, so a raw
+    value can end in an unterminated line. With stop, the stub of that name stops its own process group after
     recording its call, so wait -n has nothing left to reap. With readonly, the stub of that name
     leaves a read-only folder holding a file in its private TMPDIR. With dir_out, the stub of that
     name replaces its own captured-output file with a folder, which cat cannot read back. With
     gone_out, the stub of that name deletes its own captured-output file and exits 0, so a status
-    is recorded but the output file is gone at replay. With bad_cmd, the stub of that name appends
+    is recorded but the output file is gone at replay. With symlink_out or symlink_out_outside,
+    the stub of that name moves its own captured-output file to a regular file inside or outside
+    the work folder and leaves a symlink to it in its place; with dangling_out or fifo_out, the
+    stub of that name replaces that file with a symlink naming no entry or a FIFO; with
+    dangling_status, the stub of that name writes a symlink
+    naming no entry as its own status receipt and kills its own process group; with symlink_status,
+    the stub of that name writes 0 to a regular file outside the work folder, symlinks its own
+    status receipt to it and kills its own process group; with symlink_cmd, the stub of that name
+    replaces the command receipt of its own command with a symlink to a regular file inside the
+    work folder holding that same line; with other_cmd, the
+    stub of that name replaces the command receipt of its own command with a line naming another
+    command. With term_mid_run, the stub of that name sleeps 6 seconds after recording its call,
+    and this test sends the script TERM as soon as that call is recorded, so the signal lands while
+    the pool still runs; a script that exits before recording that call gets no signal, which is
+    that case's named failure, not a wait until the time bound. timeout bounds each wait for the
+    script's exit in seconds: a script that does not exit in time has the process group it leads
+    killed and the timeout is that case's named failure, so a blocked child in that group, as the
+    replay's cat on the open of a FIFO, does not outlive the case and the later cases still run,
+    while a pool job, which set -m starts in a process group of its own, is outside that kill and
+    ends on its own. The bound covers the waits alone: with term_mid_run the poll loop and the
+    wait after it each take up to timeout seconds, and with close_stdout_after the read of the
+    script's standard output before the wait has no bound of its own and ends only at the matched
+    line or when every holder of that pipe has exited. With
+    bad_cmd, the stub of that name appends
     a second line to the command receipt of its own command; with gone_cmd, the stub of that name
     deletes that receipt. With pad, the stub of that name writes a padding line of 2 MiB after its
     unique output line, more than any Linux pipe buffer holds. With linger, the stub of that name
-    forks a child inside its job's process group that sleeps 4 seconds and then writes a marker
-    file; after the run this case waits past that sleep and fails when the marker appeared, since
-    the reap of that job must have killed the child. serial
+    forks a child inside its job's process group, before recording its call, that sleeps 4 seconds
+    and then writes a marker file; after the run this case waits past that sleep and fails when
+    the marker appeared, since the reap of that job, or cleanup on a run this test signals, must
+    have killed the child. serial
     lists command lines whose stubs become serial probe stubs that hold a shared nonblocking flock
     and record an acquire that the kernel refuses as an overlapping run. With
     full_stdout, the script's standard output is /dev/full, so its every write to it fails. With
@@ -905,7 +1067,8 @@ def run_case(lines: list, pinned: tuple, failures: list, codes: str = "", versio
     With script_sub, a pair (old, new), the tree's copy of the script has the 1 occurrence of old
     replaced by new before the run. After every case, the
     folder that served as the script's TMPDIR must hold nothing, so a leaked work folder is a
-    failure of that case."""
+    failure of that case: the scratch beside the tree and, with tmpdir_kind of newline or dash,
+    also the newline or dash folder of that case, which is the folder the script actually used."""
     with tempfile.TemporaryDirectory() as name:
         base = Path(name)
         tmp = base / "tree"
@@ -915,6 +1078,7 @@ def run_case(lines: list, pinned: tuple, failures: list, codes: str = "", versio
         env = make_tree(tmp, lines, claude, pinned[0])
         env["TMPDIR"] = str(scratch) if tmpdir is None else tmpdir
         linger_dir = base / "linger"
+        checked_tmpdirs = [scratch]
         if tmpdir_kind == "missing":
             env["TMPDIR"] = str(base / "missing")
         elif tmpdir_kind == "file":
@@ -924,10 +1088,13 @@ def run_case(lines: list, pinned: tuple, failures: list, codes: str = "", versio
             newline_dir = base / "tree\n"
             newline_dir.mkdir()
             env["TMPDIR"] = str(newline_dir)
+            checked_tmpdirs.append(newline_dir)
         elif tmpdir_kind == "dash":
-            (base / "dashdir" / "-").mkdir(parents=True)
+            dash_dir = base / "dashdir" / "-"
+            dash_dir.mkdir(parents=True)
             env["TMPDIR"] = "-"
             env["OLDPWD"] = str(tmp)
+            checked_tmpdirs.append(dash_dir)
         if script_sub:
             script_copy = tmp / "tools" / "run_all_checks.sh"
             text = script_copy.read_text(encoding="utf-8")
@@ -951,12 +1118,22 @@ def run_case(lines: list, pinned: tuple, failures: list, codes: str = "", versio
         env["RUN_ALL_CHECKS_KILL"] = kill
         env["RUN_ALL_CHECKS_BAD_RECEIPT"] = bad_receipt
         env["RUN_ALL_CHECKS_BAD_RECEIPT_VALUE"] = bad_receipt_value
+        env["RUN_ALL_CHECKS_BAD_RECEIPT_RAW"] = "1" if bad_receipt_raw else ""
         env["RUN_ALL_CHECKS_STOP"] = stop
         env["RUN_ALL_CHECKS_READONLY"] = readonly
         env["RUN_ALL_CHECKS_DIR_OUT"] = dir_out
         env["RUN_ALL_CHECKS_GONE_OUT"] = gone_out
         env["RUN_ALL_CHECKS_BAD_CMD"] = bad_cmd
         env["RUN_ALL_CHECKS_GONE_CMD"] = gone_cmd
+        env["RUN_ALL_CHECKS_SYMLINK_OUT"] = symlink_out
+        env["RUN_ALL_CHECKS_SYMLINK_OUT_OUTSIDE"] = symlink_out_outside
+        env["RUN_ALL_CHECKS_DANGLING_OUT"] = dangling_out
+        env["RUN_ALL_CHECKS_FIFO_OUT"] = fifo_out
+        env["RUN_ALL_CHECKS_DANGLING_STATUS"] = dangling_status
+        env["RUN_ALL_CHECKS_SYMLINK_STATUS"] = symlink_status
+        env["RUN_ALL_CHECKS_SYMLINK_CMD"] = symlink_cmd
+        env["RUN_ALL_CHECKS_OTHER_CMD"] = other_cmd
+        env["RUN_ALL_CHECKS_SLEEP"] = term_mid_run
         env["RUN_ALL_CHECKS_PAD"] = pad
         env["RUN_ALL_CHECKS_LINGER"] = linger
         if linger:
@@ -993,28 +1170,64 @@ def run_case(lines: list, pinned: tuple, failures: list, codes: str = "", versio
                         pieces.append(piece)
                         if piece == close_stdout_after.encode("utf-8"):
                             break
-                code = child.wait(timeout=300)
+                code = wait_bounded(child, timeout, failures,
+                                    "a close of the script's standard output mid-replay")
             captured = b"".join(pieces)
+        elif term_mid_run:
+            # The targeted stub records its call and then sleeps 6 seconds, so once its log line
+            # stands the pool is still running when the TERM below reaches the script; the signal
+            # is sent only then, and only while the script still runs, so a script that exits
+            # early is a named failure, never a stray TERM or a wait until the time bound.
+            with open(tmp / "out", "wb") as out, open(tmp / "err", "wb") as err:
+                child = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out,
+                                         stderr=err, start_new_session=True)
+                try:
+                    deadline = time.time() + timeout
+                    signalled = False
+                    while child.poll() is None and time.time() < deadline:
+                        if f"{term_mid_run}|" in (tmp / "log").read_text(encoding="utf-8"):
+                            try:
+                                os.kill(child.pid, signal.SIGTERM)
+                            except ProcessLookupError:
+                                failures.append("a TERM to the script: the script exited between the call of "
+                                                f"{term_mid_run} and the signal, so no signal was sent mid-run")
+                            signalled = True
+                            break
+                        time.sleep(0.05)
+                    if not signalled:
+                        failures.append(f"a TERM to the script: the stub {term_mid_run} never recorded its call "
+                                        "while the script ran, so no signal was sent mid-run")
+                    what = (f"a TERM to the script while {term_mid_run} runs" if signalled
+                            else f"a run that was to get a TERM while {term_mid_run} runs, where no "
+                                 "TERM was sent")
+                    code = wait_bounded(child, timeout, failures, what)
+                finally:
+                    if child.poll() is None:
+                        os.killpg(child.pid, signal.SIGKILL)
+                        child.wait()
+            captured = (tmp / "out").read_bytes()
         else:
             out_path = "/dev/full" if full_stdout else str(tmp / "out")
             with open(out_path, "wb") as out, open(tmp / "err", "wb") as err:
-                code = subprocess.run(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
-                                      timeout=300, start_new_session=True).returncode
+                child = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out,
+                                         stderr=err, start_new_session=True)
+                code = wait_bounded(child, timeout, failures, f"a case run at {jobs!r} jobs")
             captured = b"" if full_stdout else (tmp / "out").read_bytes()
         log = (tmp / "log").read_text(encoding="utf-8").splitlines()
         output = (captured + (tmp / "err").read_bytes()).decode("utf-8", "replace")
         log = [re.sub(r"plugin validate \S+/skills --strict", "plugin validate STAGED --strict", l) for l in log]
-        leftover = sorted(entry.name for entry in scratch.iterdir())
+        leftover = sorted(entry.name for folder in checked_tmpdirs for entry in folder.iterdir())
         if leftover:
             failures.append(f"a case left {leftover!r} in the folder that served as the script's TMPDIR")
         if linger:
-            # The lingering child writes its marker 4 seconds after its stub ran, and its stub ran
-            # before the script exited, so after this wait a child that the reap kills missed has
-            # always written it; a killed child never does.
+            # The lingering child writes its marker 4 seconds after its stub started, and its stub
+            # started before the script exited, so after this wait a child that the reap kill, or
+            # cleanup's process-group kill on a signalled run, missed has always written it; a
+            # killed child never does.
             time.sleep(5)
             if (linger_dir / "survived").exists():
-                failures.append("a background child left in a reaped job's process group outlived the run "
-                                "and wrote its marker file")
+                failures.append(f"a background child of {linger} left in its job's process group outlived "
+                                "the run and wrote its marker file, so that job's group was not killed")
         return code, log, output
 
 
@@ -1042,7 +1255,7 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
                  and sum(1 for other in stubs if stub_name(other)[0] == stub_name(l)[0]) == 1]
     if len(unique_py) < 8:
         failures.append(f"only {len(unique_py)} command lines run a uniquely named .py stub, fewer than the "
-                        "8 the receipt, lingering-child and self-count cases need")
+                        "8 the exit-code, receipt, output, signal and self-count cases need")
         return 0
 
     def replay_in_order(output: str, label: str):
@@ -1085,7 +1298,9 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
     if piped(log):
         failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
-    for status, line in ((1, stubs[0]), (2, stubs[len(stubs) // 2]), (3, stubs[-1])):
+    # Each failing stub's script is run by exactly 1 command line, so exactly 1 command fails and
+    # the summary must name 1, which an exit code shared through a shared script would not give.
+    for status, line in ((1, unique_py[0]), (2, unique_py[len(unique_py) // 2]), (3, unique_py[-1])):
         cases += 1
         name = stub_name(line)[0]
         code, log, output = run_case(lines, pinned, failures, codes=f"{name}={status}")
@@ -1096,6 +1311,9 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
             failures.append(f"{label}: the calls are {calls(log)!r}, not every command once in order")
         if f"==> exit {status}: {line}" not in output or f"  {line} (exit {status})" not in output:
             failures.append(f"{label}: the output does not name the failed command {line!r}")
+        if "==> 1 of the commands failed:" not in output:
+            failures.append(f"{label}: the summary does not name exactly 1 failed command, so the exit code "
+                            f"reached a command line other than {line!r}")
         if piped(log):
             failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
@@ -1196,11 +1414,17 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         if piped(log):
             failures.append(f"{label}: a pipe reached {piped(log)!r}")
 
-    for kind, value in (("2 lines", "0\\njunk"), ("a NUL byte", "0\\0")):
+    # The raw receipt holds a terminated first line of 0 and then an unterminated second line, so
+    # only the unterminated-tail test of read_receipt, the [ -n "$extra" ] after the failed second
+    # read, refuses it; without that test the first line would read back as a pass of 0.
+    for kind, value, raw in (("2 lines", "0\\njunk", False), ("a NUL byte", "0\\0", False),
+                             ("a terminated first line of 0 and an unterminated second line",
+                              "0\\njunk", True)):
         cases += 1
         line = stubs[1]
         name = stub_name(line)[0]
-        code, log, output = run_case(lines, pinned, failures, jobs=4, bad_receipt=name, bad_receipt_value=value)
+        code, log, output = run_case(lines, pinned, failures, jobs=4, bad_receipt=name, bad_receipt_value=value,
+                                     bad_receipt_raw=raw)
         label = f"{name} recording a status receipt of {kind} at 4 jobs"
         if code != 1:
             failures.append(f"{label}: the script exits {code}, not 1")
@@ -1390,6 +1614,193 @@ def behaviour(lines: list, failures: list, pinned: tuple) -> int:
         failures.append(f"{label}: the calls are {calls(log)!r}, not every command exactly once")
     if piped(log):
         failures.append(f"{label}: a pipe reached {piped(log)!r}")
+
+    # The 2 regular-file symlink targets, inside and outside the work folder, hold the stub's real
+    # output, which cat could read back, so those 2 cases fail without the symlink test on the
+    # captured output; the dangling and FIFO entries fail the type tests even without it.
+    for kind_label, kwargs, line in (
+            ("a symlink to a regular file inside the work folder",
+             {"symlink_out": stub_name(unique_py[0])[0]}, unique_py[0]),
+            ("a symlink to a regular file outside the work folder",
+             {"symlink_out_outside": stub_name(unique_py[7])[0]}, unique_py[7]),
+            ("a symlink naming no entry", {"dangling_out": stub_name(unique_py[1])[0]}, unique_py[1]),
+            ("a FIFO, which an open would block on", {"fifo_out": stub_name(unique_py[2])[0], "timeout": 60},
+             unique_py[2])):
+        cases += 1
+        name = stub_name(line)[0]
+        code, log, output = run_case(lines, pinned, failures, jobs=4, **kwargs)
+        label = f"the captured output of {name} replaced by {kind_label} at 4 jobs"
+        if code != 1:
+            failures.append(f"{label}: the script exits {code}, not 1")
+        if (f"==> the output of {line} could not be replayed" not in output
+                or f"  {line} (its output could not be replayed)" not in output):
+            failures.append(f"{label}: the output does not name {line!r} as not replayed")
+        if f"==> {declared[-1]}\n" not in output or "==> 1 of the commands failed:" not in output:
+            failures.append(f"{label}: the replay or the failure summary stopped at the non-regular output")
+        if sorted(calls(log)) != sorted(want):
+            failures.append(f"{label}: the calls are {calls(log)!r}, not every command exactly once")
+        if piped(log):
+            failures.append(f"{label}: a pipe reached {piped(log)!r}")
+
+    cases += 1
+    line = unique_py[3]
+    name = stub_name(line)[0]
+    code, log, output = run_case(lines, pinned, failures, jobs=4, dangling_status=name)
+    label = f"the status receipt of {name} replaced by a symlink naming no entry at 4 jobs"
+    if code != 1:
+        failures.append(f"{label}: the script exits {code}, not 1")
+    if (f"==> the status receipt of {line} is not 1 whole line on a regular file" not in output
+            or f"  {line} (a malformed status receipt was recorded)" not in output):
+        failures.append(f"{label}: the output does not name {line!r} as recording a malformed status receipt")
+    if f"==> no exit status was recorded: {line}" in output:
+        failures.append(f"{label}: the dangling symlink was read as no receipt at all, so the look for the "
+                        "receipt followed the symlink")
+    if f"==> {declared[-1]}\n" not in output or "==> 1 of the commands failed:" not in output:
+        failures.append(f"{label}: the replay or the failure summary stopped at the malformed receipt")
+    if sorted(calls(log)) != sorted(want):
+        failures.append(f"{label}: the calls are {calls(log)!r}, not every command exactly once")
+    if piped(log):
+        failures.append(f"{label}: a pipe reached {piped(log)!r}")
+
+    # The symlinked status target holds a valid receipt of 0 outside the work folder, so only the
+    # symlink test of read_receipt refuses it; without that test the command would pass.
+    cases += 1
+    line = unique_py[6]
+    name = stub_name(line)[0]
+    code, log, output = run_case(lines, pinned, failures, jobs=4, symlink_status=name)
+    label = f"the status receipt of {name} replaced by a symlink to a regular file at 4 jobs"
+    if code != 1:
+        failures.append(f"{label}: the script exits {code}, not 1")
+    if (f"==> the status receipt of {line} is not 1 whole line on a regular file" not in output
+            or f"  {line} (a malformed status receipt was recorded)" not in output):
+        failures.append(f"{label}: the output does not name {line!r} as recording a malformed status receipt, "
+                        "so the receipt was read through the symlink")
+    if f"==> {declared[-1]}\n" not in output or "==> 1 of the commands failed:" not in output:
+        failures.append(f"{label}: the replay or the failure summary stopped at the symlinked receipt")
+    if sorted(calls(log)) != sorted(want):
+        failures.append(f"{label}: the calls are {calls(log)!r}, not every command exactly once")
+    if piped(log):
+        failures.append(f"{label}: a pipe reached {piped(log)!r}")
+
+    # The symlinked command target inside the work folder holds the declared command line itself,
+    # so only the symlink test of read_receipt refuses it; without that test the command would pass.
+    cases += 1
+    line = unique_py[7]
+    name = stub_name(line)[0]
+    code, log, output = run_case(lines, pinned, failures, jobs=4, symlink_cmd=name)
+    label = f"the command receipt of {name} replaced by a symlink to a regular file at 4 jobs"
+    if code != 1:
+        failures.append(f"{label}: the script exits {code}, not 1")
+    if (f"==> the command receipt of {line} is missing or not 1 whole line on a regular file" not in output
+            or f"  {line} (no whole command receipt was recorded)" not in output):
+        failures.append(f"{label}: the output does not name {line!r} as holding no whole command receipt, "
+                        "so the receipt was read through the symlink")
+    if f"==> {declared[-1]}\n" not in output or "==> 1 of the commands failed:" not in output:
+        failures.append(f"{label}: the replay or the failure summary stopped at the symlinked receipt")
+    if sorted(calls(log)) != sorted(want):
+        failures.append(f"{label}: the calls are {calls(log)!r}, not every command exactly once")
+    if piped(log):
+        failures.append(f"{label}: a pipe reached {piped(log)!r}")
+
+    # The out entry is gone and the status entry a dangling symlink, so only the -L beside the -e
+    # in the missing-output look sees the receipt entry; without it the case would be named as a
+    # malformed status receipt instead of a missing captured output.
+    cases += 1
+    line = unique_py[1]
+    name = stub_name(line)[0]
+    code, log, output = run_case(lines, pinned, failures, jobs=4, gone_out=name, dangling_status=name)
+    label = f"the captured output of {name} deleted and its status receipt a symlink naming no entry at 4 jobs"
+    if code != 1:
+        failures.append(f"{label}: the script exits {code}, not 1")
+    if (f"==> the captured output of {line} is missing" not in output
+            or f"  {line} (its captured output is missing)" not in output):
+        failures.append(f"{label}: the output does not name {line!r} as missing its captured output, so the "
+                        "look for the missing output did not see the dangling status symlink as an entry")
+    if f"==> {declared[-1]}\n" not in output or "==> 1 of the commands failed:" not in output:
+        failures.append(f"{label}: the replay or the failure summary stopped at the missing output")
+    if sorted(calls(log)) != sorted(want):
+        failures.append(f"{label}: the calls are {calls(log)!r}, not every command exactly once")
+    if piped(log):
+        failures.append(f"{label}: a pipe reached {piped(log)!r}")
+
+    cases += 1
+    line = unique_py[4]
+    name = stub_name(line)[0]
+    code, log, output = run_case(lines, pinned, failures, jobs=4, other_cmd=name)
+    label = f"the command receipt of {name} naming another command at 4 jobs"
+    if code != 1:
+        failures.append(f"{label}: the script exits {code}, not 1")
+    if (f"==> the recorded command another command is not the declared: {line}" not in output
+            or f"  {line} (another command was recorded)" not in output):
+        failures.append(f"{label}: the output does not name {line!r} as recording another command")
+    if f"==> {declared[-1]}\n" not in output or "==> 1 of the commands failed:" not in output:
+        failures.append(f"{label}: the replay or the failure summary stopped at the mismatched receipt")
+    if sorted(calls(log)) != sorted(want):
+        failures.append(f"{label}: the calls are {calls(log)!r}, not every command exactly once")
+    if piped(log):
+        failures.append(f"{label}: a pipe reached {piped(log)!r}")
+
+    cases += 1
+    line = unique_py[5]
+    name = stub_name(line)[0]
+    code, log, output = run_case(lines, pinned, failures, jobs=4, term_mid_run=name)
+    label = f"a TERM to the script while {name} runs at 4 jobs"
+    if code != 1:
+        failures.append(f"{label}: the script exits {code}, not 1\n{output[-2000:]}")
+    if "stopped by HUP, INT, TERM, QUIT or PIPE" not in output:
+        failures.append(f"{label}: the output does not name the trapped signal\n{output[-2000:]}")
+    if "==> every command passed" in output:
+        failures.append(f"{label}: the script still printed the success line")
+
+    # The grandchild is forked into the job's process group before the TERM lands and would write
+    # its marker 4 seconds later, so a marker that never appears, checked inside run_case, proves
+    # cleanup killed the whole group: this case fails without the -$pid form of cleanup's kills.
+    cases += 1
+    line = unique_py[6]
+    name = stub_name(line)[0]
+    code, log, output = run_case(lines, pinned, failures, jobs=4, term_mid_run=name, linger=name)
+    label = f"a TERM to the script while {name} runs with a background grandchild in its job's group at 4 jobs"
+    if code != 1:
+        failures.append(f"{label}: the script exits {code}, not 1\n{output[-2000:]}")
+    if "stopped by HUP, INT, TERM, QUIT or PIPE" not in output:
+        failures.append(f"{label}: the output does not name the trapped signal\n{output[-2000:]}")
+    if "==> every command passed" in output:
+        failures.append(f"{label}: the script still printed the success line")
+
+    # The edit makes cleanup's checked removal report failure after removing the work folder, so
+    # the handler's message and exit are exercised while run_case's leftover check still finds
+    # nothing; the edit itself fails the suite when the checked form of that removal is gone.
+    cases += 1
+    line = unique_py[4]
+    name = stub_name(line)[0]
+    code, log, output = run_case(lines, pinned, failures, jobs=4, term_mid_run=name,
+                                 script_sub=('rm -rf "$work" || { echo',
+                                             'rm -rf "$work" && false || { echo'))
+    label = "cleanup's checked removal of the work folder reporting failure on a TERM at 4 jobs"
+    if code != 1:
+        failures.append(f"{label}: the script exits {code}, not 1\n{output[-2000:]}")
+    if "the work folder could not be removed" not in output:
+        failures.append(f"{label}: the output does not name the work folder that could not be removed"
+                        f"\n{output[-2000:]}")
+
+    # The edit makes the post-replay checked removal report failure on an otherwise passing run,
+    # where that check alone turns the would-be 0 exit into 1; the edit itself fails the suite
+    # when the checked form of that removal is gone.
+    cases += 1
+    code, log, output = run_case(lines, pinned, failures, jobs=4,
+                                 script_sub=('rm -rf "$work" || structural',
+                                             'rm -rf "$work" && false || structural'))
+    label = "the post-replay checked removal of the work folder reporting failure at 4 jobs"
+    if code != 1:
+        failures.append(f"{label}: the script exits {code}, not 1\n{output[-2000:]}")
+    if "the work folder could not be removed" not in output:
+        failures.append(f"{label}: the output does not name the work folder that could not be removed"
+                        f"\n{output[-2000:]}")
+    if "==> every command passed" in output:
+        failures.append(f"{label}: the script still printed the success line, so the failed removal did not "
+                        "turn the would-be pass into a failure")
+    if sorted(calls(log)) != sorted(want):
+        failures.append(f"{label}: the calls are {calls(log)!r}, not every command exactly once")
 
     for label, kind in (("a TMPDIR naming no entry", "missing"), ("a TMPDIR naming a regular file", "file")):
         cases += 1
