@@ -923,7 +923,7 @@ REFUSALS = [
         root, PAGE, "untested recovery path.</p></div></div>", "untested recovery path.</p></div></div></div>")),
     ("an unclosed div", inject('<div class="callout"><p>x</p>')),
     ("content after .doc closes", lambda root: edit(
-        root, PAGE, "every column.</p></details>\n</div>\n", "every column.</p></details>\n</div>\n<p>after the document</p>\n")),
+        root, PAGE, "without a pasted prompt.</p>\n</div>\n", "without a pasted prompt.</p>\n</div>\n<p>after the document</p>\n")),
     ("code-tag text inside the prompt (the reference demo's defect)", lambda root: edit(
         root, PAGE, "hidden>Copy</button>First, read", "hidden>Copy</button>&lt;code id=&quot;demo-prompt&quot;&gt;First, read")),
     ("a static aria-current=true mark", inject('<p><a href="#watch" aria-current="true">x</a></p>')),
@@ -1806,7 +1806,7 @@ def check_rail_reader(failures: list[str]) -> int:
     cases = [
         ("spaces around an h2's =", '<h2 id="try">', '<h2 id = "try">'),
         ("a space before an h2's end tag's >", "Watch it work</h2>", "Watch it work</h2 >"),
-        ("an h2's id attribute in upper case after a class", '<h2 id="default">', '<h2 class="sec" ID="default">'),
+        ("an h2's id attribute in upper case after a class", '<h2 id="test">', '<h2 class="sec" ID="test">'),
     ]
     rails = []
     for name, old, new in [("the committed demo page", "", "")] + cases:
