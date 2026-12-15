@@ -139,8 +139,9 @@ EXEMPT = {
                                                       " sha256 site/downloads/SHA256SUMS lists and the release"
                                                       " publishes; the runs of bytes that spell a form lie in"
                                                       " the compressed data of its members"
-                                                      " cleanlanguage/skills/cleanlanguage/references/context-modes.md"
-                                                      " and cleanlanguage/assets/CL_icon.png, not in any"
+                                                      " cleanlanguage/assets/CL_icon.png and"
+                                                      " cleanlanguage/skills/cleanlanguage/references/context-modes.md,"
+                                                      " not in any"
                                                       " readable text, so no stored text of the zip holds a form",
     ".github/squash/277.txt": SQUASH,
     ".github/squash/279.txt": SQUASH,
