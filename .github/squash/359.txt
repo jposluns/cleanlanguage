@@ -1,4 +1,4 @@
-Bound the bash version read in hung_evidence with a group kill
+Bound the bash version read in hung_evidence with a group kill (#359)
 
 hung_evidence in tools/test-run-all-checks.py now reads the State
 line of /proc/<pid>/status and the wchan of the hung script first,
