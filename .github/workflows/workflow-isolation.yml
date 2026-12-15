@@ -20,7 +20,10 @@ name: Workflow launch isolation
 # tools/*.py script refers to sys.path, sys.meta_path, sys.path_hooks or
 # sys.path_importer_cache or imports site, and the sixth runs
 # tools/test-action-pins.py, which checks that every uses in the workflows is
-# pinned to a full 40-character commit. The seventh runs
+# pinned to a full 40-character commit. The seventh prints bash --version, so
+# the log of a run in which the step after it times out holds the runner's
+# bash version; it checks nothing, and tools/test-run-all-checks.py lists it
+# as an exception. The eighth runs
 # tools/test-run-all-checks.py, which checks that each run text it reads in
 # the workflows it selects is a command line of tools/run_all_checks.sh or one
 # of the exceptions that the test lists, for each of which the script runs
@@ -39,7 +42,7 @@ name: Workflow launch isolation
 # path-filtered required check never reports on a pull request outside its
 # paths. The scan also reads the launch lines below.
 #
-# The eighth step runs GateTest of tools/test-gensrc-regenerate.py, which
+# The ninth step runs GateTest of tools/test-gensrc-regenerate.py, which
 # checks the shape of gensrc-regenerate.yml and that its paths filters cover
 # the inputs that the test can name without running a command, the workflow
 # itself among them. gensrc-regenerate.yml runs the whole test, but a pull
@@ -103,6 +106,10 @@ jobs:
       - name: Check that every uses in the workflows is pinned to a full 40-character commit
         shell: bash
         run: python3 -I tools/test-action-pins.py
+
+      - name: Print the bash version of this runner, so the log of a run in which the step after this one times out holds it
+        shell: bash
+        run: bash --version
 
       - name: Check that tools/run_all_checks.sh covers the workflow run text that its test reads and fails when a command line fails
         shell: bash
