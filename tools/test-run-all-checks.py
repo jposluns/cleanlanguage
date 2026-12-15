@@ -186,7 +186,9 @@ the run-line count mismatch, a case that fails without the script's count of its
 RUN_ALL_CHECKS_JOBS set to 0, to empty, to 65 or to abc makes the script exit 1 with no command run;
 with RUN_ALL_CHECKS_JOBS unset, the default job count runs every command exactly once and the script
 exits 0. A case whose script does not exit within a wait's time bound has the process group the
-script leads killed and the timeout named as that case's failure, so a blocked child in that
+script leads killed and the timeout named as that case's failure, with the bash version the script
+ran under and the process state of the hung script, its State line of /proc/<pid>/status and its
+wchan, each read before that kill, in the failure text, so a blocked child in that
 group, as the replay's cat on the open of a FIFO, does not outlive the case and the later cases
 still run; a pool job runs under set -m in a process group of its own, which that kill does not
 reach, and the bound covers the waits alone, so the mid-run TERM cases' poll and wait each take
@@ -508,6 +510,11 @@ EXCEPTIONS = {
     ("pr-text.yml", 'python3 -I tools/check-pr-text.py --event "$GITHUB_EVENT_PATH"'):
         ("python3 -I tools/test-check-pr-text.py",
          "the suite runs the gate's --event mode on payload fixtures, not on the pull request's own payload"),
+    ("workflow-isolation.yml", "bash --version"):
+        ("python3 -I tools/test-run-all-checks.py",
+         "the step only prints the runner's bash version, as evidence for a run in which the step after "
+         "it times out; it checks nothing, and this test reports the same version in a timed-out "
+         "behaviour case's failure text"),
 }
 RUN_LINE = re.compile(r"run (.+)")
 CLAUDE_LINE = re.compile(r"  (claude .+) \|\| status=1")
@@ -967,22 +974,50 @@ def make_tree(tmp: Path, lines: list, claude: bool, pin_bytes: bytes) -> dict:
     return {"PATH": str(bin_dir), "HOME": str(tmp), "TMPDIR": str(tmp), "RUN_ALL_CHECKS_LOG": str(tmp / "log")}
 
 
+def hung_evidence(pid: int) -> str:
+    """The bash version the script ran under and the process state of the hung script at pid, its
+    State line of /proc/<pid>/status and its wchan, each read before wait_bounded's kill, for a
+    timeout's failure text, so an intermittent timeout leaves in the log what a rerun may not show
+    again. The version is read from the resolved bash that make_tree links onto each case's PATH;
+    a read that fails is named in its place, so this never raises and adds text to an already
+    failing case alone, changing no case's outcome."""
+    try:
+        first = subprocess.run([os.path.realpath(shutil.which("bash")), "--version"], stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace",
+                               timeout=10).stdout.split("\n", 1)[0]
+        version = first if first else "a bash whose --version printed nothing"
+    except Exception as error:
+        version = f"a bash whose --version could not be read ({type(error).__name__}: {error})"
+    try:
+        lines = Path(f"/proc/{pid}/status").read_text(encoding="utf-8", errors="replace").split("\n")
+        state = next((" ".join(line.split()) for line in lines if line.startswith("State:")),
+                     "status line holds no State:")
+    except OSError as error:
+        state = f"State: could not be read ({type(error).__name__}: {error})"
+    try:
+        wchan = Path(f"/proc/{pid}/wchan").read_text(encoding="utf-8", errors="replace").strip() or "0"
+    except OSError as error:
+        wchan = f"could not be read ({type(error).__name__}: {error})"
+    return f"the script ran under {version}; before the kill the hung script's {state}, wchan {wchan}"
+
+
 def wait_bounded(child, timeout: int, failures: list, what: str):
     """child's exit status, or None when it does not exit within timeout seconds: the timeout is
     then appended to failures as that case's named failure, not raised as an error that would end
-    this test with the later cases unrun, and the whole process group that child leads through
-    start_new_session is killed with KILL, so a blocked process, such as a cat whose open of a
-    FIFO never returns, does not outlive the case."""
+    this test with the later cases unrun, together with hung_evidence read before the kill, and
+    the whole process group that child leads through start_new_session is killed with KILL, so a
+    blocked process, such as a cat whose open of a FIFO never returns, does not outlive the case."""
     try:
         return child.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
+        evidence = hung_evidence(child.pid)
         try:
             os.killpg(child.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
         code = child.wait()
         failures.append(f"{what}: the script did not exit within {timeout} seconds, so its process group was "
-                        f"killed, after which it exited {code}")
+                        f"killed, after which it exited {code}; {evidence}")
         return None
 
 
