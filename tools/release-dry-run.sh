@@ -731,28 +731,166 @@ second_plugin_sum="$(cut -d' ' -f1 < "dist/cleanlanguage-plugin-${dry_version}.z
   || fail "the plugin zip build is not reproducible: ${first_plugin_sum} vs ${second_plugin_sum} under a different umask/ZIPOPT"
 # The real checksums of the skill zip and the plugin zip just built, for step
 # 2. They are read here because the refused build in 1b removes the packager's
-# outputs from dist/. For the same reason the plugin zip is copied into the
-# worktree's site/downloads/ here, where the post-release pull request commits
-# the published one, and dist/SHA256SUMS is held by its sha256 for step 4.
+# outputs from dist/. For the same reason both version-named zips are copied
+# into the worktree's site/downloads/ here, where the post-release pull
+# request commits the published pair, and dist/SHA256SUMS and the 2
+# version-named dist manifests are each held by their sha256 for step 4.
 checksum="$(cut -d' ' -f1 < "dist/cleanlanguage-${dry_version}.zip.sha256")"
 plugin_checksum="$(cut -d' ' -f1 < "dist/cleanlanguage-plugin-${dry_version}.zip.sha256")"
 sums_digest="$(sha256sum < dist/SHA256SUMS)" || fail "could not hash dist/SHA256SUMS"
-# A tree that already hosts a plugin zip (the published state after an earlier
-# release) holds the previous version's zip in site/downloads/. The release
-# pull request removes it in the same pull request as it commits the new one,
-# as the writer's refusal of any other plugin entry says, so the dry run
-# removes each previously hosted plugin zip here, as git rm would, before it
-# copies in the new one. An entry of that name that is not a regular file is
-# left in place, so the writer refuses it as it would in a real release.
-previous_zips=()
-for previous in site/downloads/cleanlanguage-plugin-*.zip; do
+skill_sidecar_digest="$(sha256sum < "dist/cleanlanguage-${dry_version}.zip.sha256")" \
+  || fail "could not hash dist/cleanlanguage-${dry_version}.zip.sha256"
+plugin_sidecar_digest="$(sha256sum < "dist/cleanlanguage-plugin-${dry_version}.zip.sha256")" \
+  || fail "could not hash dist/cleanlanguage-plugin-${dry_version}.zip.sha256"
+# A tree that already hosts zips holds earlier files of the 2 hosted zip
+# families in site/downloads/: version pairs of 4 files each, the skill and
+# plugin zips of 1 version with a .zip.sha256 sidecar beside each, or a lone
+# plugin zip kept from before pairs were hosted. The release pull request
+# keeps each complete pair that fits under the cap of 5 hosted version pairs
+# counted with this release's, and takes out, in the same pull request as it
+# commits the new pair, the lone plugin zips of the pre-pair layout, below
+# FIRST_PAIRED_VERSION and only while the version at HEAD is not above it, and the 4
+# files of each oldest pair above that cap, as the writer's pair refusals
+# demand, so the dry run evicts the same files here, as git rm would, before
+# it copies in the new pair. Once any skill-family file or .zip.sha256 sidecar
+# is hosted (the paired layout), an incomplete pair is damage, never a
+# planned state, so the dry run fails on it instead of evicting it, and a
+# lone plugin zip at or above FIRST_PAIRED_VERSION is a rollback of the
+# hosted skill side, never a pre-pair layout, so the dry run fails on it too
+# instead of evicting it, as it does on a lone plugin zip below that version
+# while the SKILL.md version at HEAD is above it (above_first_paired), since
+# each release above it follows a flip that hosted the pair before. An entry
+# of such a name that is not a regular file is left in place, so the writer
+# refuses it as it would in a real release.
+family_files=()
+for previous in site/downloads/cleanlanguage-[0-9]*.zip \
+  site/downloads/cleanlanguage-[0-9]*.zip.sha256 \
+  site/downloads/cleanlanguage-plugin-[0-9]*.zip \
+  site/downloads/cleanlanguage-plugin-[0-9]*.zip.sha256; do
   if [ -f "${previous}" ] && [ ! -L "${previous}" ]; then
-    previous_zips+=("${previous}")
+    family_files+=("${previous}")
   fi
 done
-for previous in "${previous_zips[@]}"; do
+# pair_files VERSION: set pair_files to the 4 file paths of the hosted pair of
+# VERSION under site/downloads/, both zips and both sidecars.
+pair_files() {
+  pair_files=("site/downloads/cleanlanguage-$1.zip"
+    "site/downloads/cleanlanguage-$1.zip.sha256"
+    "site/downloads/cleanlanguage-plugin-$1.zip"
+    "site/downloads/cleanlanguage-plugin-$1.zip.sha256")
+}
+# The first release whose post-publish site update hosts the version pair; mirrors FIRST_PAIRED_VERSION of
+# tools/set-release-links.py and the 3 gates (tools/test-release-links.py pins their value).
+first_paired_version="1.0.19"
+# below_first_paired VERSION: succeed only when VERSION is X.Y.Z with canonical components (no leading zero) and
+# below first_paired_version, as below_first_paired of the 4 Python tools reads it; any other spelling, a component
+# longer than 18 digits included, is never below, so an unreadable version fails closed (the dry run then stops
+# instead of evicting).
+below_first_paired() {
+  local candidate found i
+  [[ "$1" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 1
+  candidate=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
+  [[ "${first_paired_version}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 1
+  found=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
+  for i in 0 1 2; do
+    if [ "${#candidate[i]}" -gt 18 ] || [ "${#found[i]}" -gt 18 ]; then
+      return 1
+    fi
+    if [ "${candidate[i]}" -lt "${found[i]}" ]; then
+      return 0
+    fi
+    if [ "${candidate[i]}" -gt "${found[i]}" ]; then
+      return 1
+    fi
+  done
+  return 1
+}
+# above_first_paired VERSION: succeed when VERSION is above first_paired_version, or is not X.Y.Z with canonical
+# components or has a component longer than 18 digits, as above_first_paired of the writer and the 2 release gates
+# reads it, so an unreadable version counts as above and fails closed (the dry run stops then, too).
+above_first_paired() {
+  local candidate found i
+  [[ "$1" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 0
+  candidate=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
+  [[ "${first_paired_version}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 0
+  found=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
+  for i in 0 1 2; do
+    if [ "${#candidate[i]}" -gt 18 ] || [ "${#found[i]}" -gt 18 ]; then
+      return 0
+    fi
+    if [ "${candidate[i]}" -gt "${found[i]}" ]; then
+      return 0
+    fi
+    if [ "${candidate[i]}" -lt "${found[i]}" ]; then
+      return 1
+    fi
+  done
+  return 1
+}
+paired=no
+for previous in "${family_files[@]}"; do
+  case "${previous##*/}" in
+    cleanlanguage-plugin-*.zip) ;;
+    *) paired=yes ;;
+  esac
+done
+evicted_files=()
+complete_versions=()
+seen_versions=" "
+for previous in "${family_files[@]}"; do
+  found_version="${previous##*/}"
+  found_version="${found_version#cleanlanguage-plugin-}"
+  found_version="${found_version#cleanlanguage-}"
+  found_version="${found_version%.zip.sha256}"
+  found_version="${found_version%.zip}"
+  case "${seen_versions}" in
+    *" ${found_version} "*) continue ;;
+  esac
+  seen_versions="${seen_versions}${found_version} "
+  pair_files "${found_version}"
+  complete=yes
+  for file in "${pair_files[@]}"; do
+    if [ ! -f "${file}" ] || [ -L "${file}" ]; then
+      complete=no
+    fi
+  done
+  if [ "${complete}" = yes ]; then
+    complete_versions+=("${found_version}")
+  elif [ "${paired}" = yes ]; then
+    fail "site/downloads/ hosts an incomplete pair of version ${found_version}; in the paired layout every hosted pair is complete, both zips and both .zip.sha256 sidecars, so the dry run stops instead of evicting it"
+  elif ! below_first_paired "${found_version}"; then
+    fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair; from version ${first_paired_version} a hosted version is a complete pair, both zips and both .zip.sha256 sidecars, in the pre-tag window as in the published state, so the dry run stops instead of evicting it"
+  elif above_first_paired "${version}"; then
+    fail "site/downloads/ hosts the plugin zip of version ${found_version} without its pair, and SKILL.md at HEAD names version ${version}, above ${first_paired_version}, whose release followed a flip that hosted the pair, so this lone zip is a rollback and the dry run stops instead of evicting it"
+  else
+    for file in "${pair_files[@]}"; do
+      if [ -f "${file}" ] && [ ! -L "${file}" ]; then
+        evicted_files+=("${file}")
+      fi
+    done
+  fi
+done
+# The newest 4 complete pairs stay, so with the new pair at most 5 version
+# pairs are hosted; each older complete pair goes whole.
+if [ "${#complete_versions[@]}" -gt 4 ]; then
+  ordered="$(printf '%s\n' "${complete_versions[@]}" | LC_ALL=C sort -t . -k 1,1n -k 2,2n -k 3,3n)" \
+    || fail "could not order the versions of the hosted pairs"
+  read_lines "${ordered}" "the versions of the hosted pairs, oldest first"
+  evict_count=$(( ${#lines[@]} - 4 ))
+  for found_version in "${lines[@]}"; do
+    [ "${evict_count}" -gt 0 ] || break
+    evict_count=$(( evict_count - 1 ))
+    pair_files "${found_version}"
+    for file in "${pair_files[@]}"; do
+      evicted_files+=("${file}")
+    done
+  done
+fi
+for previous in "${evicted_files[@]}"; do
   rm -f -- "${previous}" || fail "could not remove the previously hosted ${previous}"
 done
+cp -- "dist/cleanlanguage-${dry_version}.zip" "site/downloads/cleanlanguage-${dry_version}.zip" \
+  || fail "could not copy dist/cleanlanguage-${dry_version}.zip into site/downloads/"
 cp -- "dist/cleanlanguage-plugin-${dry_version}.zip" "site/downloads/cleanlanguage-plugin-${dry_version}.zip" \
   || fail "could not copy dist/cleanlanguage-plugin-${dry_version}.zip into site/downloads/"
 
@@ -777,9 +915,10 @@ done
 
 # 2. Point the site at the dry-run release, exactly as the orchestrator's
 #    post-release flip does,
-#    including the real checksum of the zip built in step 1, read after 1a,
-#    and flip the hosted plugin side to the plugin zip copied there, with its
-#    real checksum (--plugin-checksum), in the same pass.
+#    including the real checksum of the skill zip built in step 1, read
+#    after 1a, and flip the hosted side to the version pair copied there in
+#    step 1a, with the plugin zip's real checksum (--plugin-checksum), in
+#    the same pass.
 python3 -I tools/set-release-links.py --version "${dry_version}" --tag "${dry_tag}" \
   --checksum "${checksum}" --plugin-checksum "${plugin_checksum}" --date "${dry_date}"
 
@@ -810,8 +949,8 @@ python3 -I tools/check-install-page.py
 python3 -I tools/build-site.py --check
 python3 -I tools/check-baseline-pin.py
 python3 -I tools/check-instructions-page.py
-# The headers gate, on the 2 site/_headers rules the writer owns for the
-# hosted plugin zip and SHA256SUMS.
+# The headers gate, on the site/_headers rules the writer owns for the
+# hosted zips, their .zip.sha256 sidecars and SHA256SUMS.
 python3 -I tools/check-headers.py
 
 # 4. Assertions on the rewritten site. Because the dates were seeded old, a
@@ -872,20 +1011,58 @@ assert_contains site/_redirects "^/privacy https://posluns.ca/privacy/ 301$"
 assert_contains site/_redirects "^/privacy/ https://posluns.ca/privacy/ 301$"
 assert_contains site/_redirects "^/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301$"
 assert_contains site/_redirects "^/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301$"
-# The hosted plugin side: the plugin latest line, and site/downloads/SHA256SUMS
-# byte for byte the dist/SHA256SUMS of the build, compared by the sha256 held
-# before 1b.
+# The hosted side after the flip: the plugin latest line, and
+# site/downloads/SHA256SUMS byte for byte the dist/SHA256SUMS of the build,
+# compared by the sha256 held before 1b.
 grep -qxF "/downloads/cleanlanguage-plugin-latest.zip /downloads/cleanlanguage-plugin-${dry_version}.zip 302" site/_redirects \
   || fail "expected site/_redirects to hold the plugin latest line for ${dry_version}"
 [ "$(sha256sum < site/downloads/SHA256SUMS)" = "${sums_digest}" ] \
   || fail "site/downloads/SHA256SUMS is not byte-equal to the dist/SHA256SUMS of the build"
-# Each plugin zip the tree hosted before the flip is gone, and no header rule,
+# The flip hosts the new version as a complete pair: its 4 files are regular
+# files under site/downloads/, with each written sidecar byte for byte the
+# version-named dist manifest of the build (a real flip commits the published
+# manifest's bytes), compared by the sha256s held before 1b.
+pair_files "${dry_version}"
+for file in "${pair_files[@]}"; do
+  if [ ! -f "${file}" ] || [ -L "${file}" ]; then
+    fail "${file} is not a regular file after the flip, which hosts the complete pair of ${dry_version}"
+  fi
+done
+[ "$(sha256sum < "site/downloads/cleanlanguage-${dry_version}.zip.sha256")" = "${skill_sidecar_digest}" ] \
+  || fail "site/downloads/cleanlanguage-${dry_version}.zip.sha256 is not byte-equal to the version-named dist manifest of the build"
+[ "$(sha256sum < "site/downloads/cleanlanguage-plugin-${dry_version}.zip.sha256")" = "${plugin_sidecar_digest}" ] \
+  || fail "site/downloads/cleanlanguage-plugin-${dry_version}.zip.sha256 is not byte-equal to the version-named dist manifest of the build"
+# The 3 skill-side redirect lines of the paired layout, each exactly as check 9
+# requires it: /claude/download and /download to the hosted skill zip, and the
+# skill latest line beside the plugin latest line.
+for line in "/claude/download /downloads/cleanlanguage-${dry_version}.zip 302" \
+  "/download /downloads/cleanlanguage-${dry_version}.zip 302" \
+  "/downloads/cleanlanguage-skill-latest.zip /downloads/cleanlanguage-${dry_version}.zip 302"; do
+  skill_line_rc=0
+  grep -qxF -- "${line}" site/_redirects || skill_line_rc=$?
+  case "${skill_line_rc}" in
+    0) ;;
+    1) fail "expected site/_redirects to hold the skill-side line: ${line}" ;;
+    *) fail "could not search site/_redirects for a skill-side line (grep exit ${skill_line_rc})" ;;
+  esac
+done
+# The cap: at most 5 version pairs stay hosted once the flip is done, counted
+# by their skill zips.
+hosted_pair_count=0
+for file in site/downloads/cleanlanguage-[0-9]*.zip; do
+  if [ -e "${file}" ]; then
+    hosted_pair_count=$(( hosted_pair_count + 1 ))
+  fi
+done
+[ "${hosted_pair_count}" -le 5 ] \
+  || fail "${hosted_pair_count} version pairs are hosted after the flip, where at most 5 may stay"
+# Each family file the run evicted before the flip is gone, and no header rule,
 # redirect or static entry names it any more. The search is grep with the
 # exit handling of assert_lacks, written out here rather than as a call of
-# assert_lacks: its list of words holds the zips the run removed, which only a
+# assert_lacks: its list of words holds the files the run evicted, which only a
 # run knows, so it is not 1 of the searches that the call case of
 # tools/test-release-dry-run-refs.py holds to its 2 lists.
-for previous in "${previous_zips[@]}"; do
+for previous in "${evicted_files[@]}"; do
   [ ! -e "${previous}" ] || fail "${previous} is still in place after the flip"
   for file in site/_headers site/_redirects site-src/site.json; do
     removed_rc=0

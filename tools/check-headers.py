@@ -76,30 +76,59 @@ What it verifies
 4. No rule sets or detaches ``X-Content-Type-Options``, ``Referrer-Policy`` or
    ``Strict-Transport-Security``. Cloudflare sends the first 2 by default and the
    zone sends HSTS, so a line here would duplicate or remove them.
-7. The 2 rules that ``tools/set-release-links.py`` owns (owned_rule) are
+7. The rules that ``tools/set-release-links.py`` owns (owned_rule) are
    present exactly when the file each names is hosted under
-   ``site/downloads/``. For each hosted ``cleanlanguage-plugin-<v>.zip`` the
-   rule ``/downloads/cleanlanguage-plugin-<v>.zip`` is exactly
+   ``site/downloads/``. For each hosted zip (``cleanlanguage-<v>.zip`` or
+   ``cleanlanguage-plugin-<v>.zip``) the rule of its exact path is exactly
    ``Content-Type: application/zip``, ``Content-Disposition: attachment;
-   filename="cleanlanguage-plugin-<v>.zip"``, ``X-Robots-Tag: noindex`` and
-   ``Cache-Control: `` followed by ``LONG_CACHE``, in that order; while
+   filename="<zip name>"``, ``X-Robots-Tag: noindex`` and
+   ``Cache-Control: `` followed by ``LONG_CACHE``, in that order; for each
+   hosted ``.zip.sha256`` sidecar the rule is exactly ``Content-Type:
+   text/plain; charset=utf-8``, ``X-Robots-Tag: noindex`` and
+   ``Cache-Control: `` followed by ``LONG_CACHE``; while
    ``SHA256SUMS`` is hosted the rule ``/downloads/SHA256SUMS`` is exactly
    ``Content-Type: text/plain; charset=utf-8``, ``X-Robots-Tag: noindex``
    and ``Cache-Control: `` followed by ``SHORT_CACHE``, in that order. A rule
-   whose pattern is ``/downloads/SHA256SUMS`` or starts with
-   ``/downloads/cleanlanguage-plugin`` for a file that is not hosted fails,
-   so while nothing is hosted neither rule may be present. Each first-column
+   whose pattern is ``/downloads/SHA256SUMS`` or any other
+   ``/downloads/cleanlanguage`` path that is not a hosted instructions file
+   (OWNED_PATTERN, near-miss names such as ``/downloads/cleanlanguage.zip``
+   or ``/downloads/cleanlanguage-skill-latest.zip`` included) for a file
+   that is not hosted fails,
+   so while nothing is hosted no owned rule may be present. Each first-column
    pattern line opens a rule, 1 with no header line under it included, so an
    owned pattern line with no header line counts as a rule, and an owned
    pattern that opens 2 or more rules fails, even when their header lines
    taken together match. The paths are
    exact and the values compare exactly, so no ``*``, ``:splat`` or other
-   placeholder can stand in either, and neither rule may name any of the 4
-   headers of check 2. Residual: check 7 holds only the 2 owned rules, so a
+   placeholder can stand in either, and no owned rule may name any of the 4
+   headers of check 2. From ``FIRST_PAIRED_VERSION`` a hosted version is a
+   complete pair, so a hosted pair member of either family (a zip or a
+   ``.zip.sha256`` sidecar) at or above it without the 3 other files of its
+   pair fails (pair_problems), whatever state the site is in. Once any
+   skill-family file or ``.zip.sha256`` sidecar is hosted anywhere, the
+   layout is paired, as ``is_paired`` of ``tools/set-release-links.py`` and
+   check 9 of ``tools/check-release-links.py`` read it, and every hosted
+   version's whole pair is due; while the layout is not paired, at most 1
+   lone plugin zip, kept from before pairs were hosted and below the latch
+   only, passes, and ``SHA256SUMS`` is hosted exactly while any family name
+   is. ``hosted_files`` lists every name ``OWNED_PATTERN`` covers,
+   ``SHA256SUMS`` and every other name that starts with ``cleanlanguage``
+   and is not a real hosted instructions file name (INSTRUCTIONS), the same
+   names ``family_entries`` and ``stray_entries`` of
+   ``tools/set-release-links.py`` and check 9 of
+   ``tools/check-release-links.py`` list, so a hosted name of neither
+   family, such as ``cleanlanguage.zip``, ``cleanlanguage-skill-latest.zip``
+   or ``cleanlanguage-plugin-latest.zip``, is a stray and fails
+   (stray_problems), as the writer and check 9 refuse it. Residual: check 7
+   holds only the owned rules, so a
    broader rule such as ``/downloads/*`` that sets ``Cache-Control`` on a
    hosted file passes check 7. Before it reads a hosted file, check 7 reads
    ``site/`` and ``site/downloads/`` with lstat, so a symbolic link there,
-   also a broken one, or an entry that is not a folder exits 3.
+   also a broken one, or an entry that is not a folder exits 3, and it reads
+   each listed name (``SHA256SUMS`` and every ``cleanlanguage*`` entry, the
+   real hosted instructions file names included) with lstat, so such an
+   entry that is not a regular file, a broken symbolic link included,
+   exits 3.
 
 Header names compare without regard to case, as HTTP defines them. A value
 compares exactly, after the ASCII spaces between the colon and the value are
@@ -130,8 +159,9 @@ Exit codes:
      site/_headers could not be read, is not a regular file (a symbolic link
      included) or holds a malformed line, or site/downloads/ is there but is
      not a folder (a symbolic link included), could not be listed or holds
-     SHA256SUMS or a plugin zip that could not be read with lstat or is not a
-     regular file
+     an entry named SHA256SUMS or any entry whose name starts with
+     cleanlanguage (a real hosted instructions file name included) that
+     could not be read with lstat or is not a regular file
 """
 
 from __future__ import annotations
@@ -177,20 +207,88 @@ DRAFT_RULE = [
     ("set", "x-robots-tag", "noindex"),
 ]
 
-# Check 7: the Cache-Control values of the 2 rules tools/set-release-links.py owns, in the form of the other
-# Cache-Control lines of site/_headers: a year and immutable for the version-named plugin zip, 5 minutes for SHA256SUMS.
+# Check 7: the Cache-Control values of the rules tools/set-release-links.py owns, in the form of the other
+# Cache-Control lines of site/_headers: a year and immutable for each version-named zip and .zip.sha256 sidecar,
+# whose bytes never change, 5 minutes for SHA256SUMS, which each release rewrites.
 LONG_CACHE = "public, max-age=31536000, immutable"
 SHORT_CACHE = "public, max-age=300"
-PLUGIN_ZIP = re.compile(r"cleanlanguage-plugin-[0-9]+\.[0-9]+\.[0-9]+\.zip")
-OWNED_PATTERN = re.compile(r"/downloads/(?:SHA256SUMS|cleanlanguage-plugin.*)")
+PLUGIN_ZIP = re.compile(r"cleanlanguage-plugin-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.zip(?:\.sha256)?")
+# The hosted skill zip and its sidecar, version-anchored with canonical components, so the hosted
+# cleanlanguage-instructions*.md static files are never claimed and no 2 spellings name 1 version.
+SKILL_ZIP = re.compile(r"cleanlanguage-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.zip(?:\.sha256)?")
+# The path line of a site/_headers rule tools/set-release-links.py owns: SHA256SUMS, or any name that starts
+# cleanlanguage and is not a real hosted instructions file name (INSTRUCTIONS), so a rule for a near-miss name such
+# as /downloads/cleanlanguage.zip, /downloads/cleanlanguage-skill-latest.zip or
+# /downloads/cleanlanguage-instructions.zip is owned and fails while no such file is hosted; the writer carries
+# OWNED_RULE_PATH with the same pattern.
+OWNED_PATTERN = re.compile(r"/downloads/(?:SHA256SUMS|cleanlanguage-plugin.*|"
+                           r"cleanlanguage(?!-instructions(?:-(?:8|11|29)k)?\.md\Z).*)")
+# The hosted instructions static files, the 1 cleanlanguage-named family under site/downloads that is not a hosted
+# zip family: cleanlanguage-instructions.md and its 3 committed size-labelled renderings (8k, 11k and 29k), anchored to those exact file names.
+# hosted_files refuses (exit 3) any entry at one of them that is not a regular file; OWNED_PATTERN owns every other
+# cleanlanguage name. tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
+# tools/check-release-checksum-live.py carry this pattern with the same text; tools/test-release-links.py holds the
+# 4 equal.
+INSTRUCTIONS = re.compile(r"cleanlanguage-instructions(?:-(?:8|11|29)k)?\.md")
+# The first release whose post-publish site update hosts the version pair (the skill zip beside the plugin zip, each
+# with its .zip.sha256 sidecar). The writer and check 9 refuse the unhosted layout whenever the release due (the
+# SKILL.md or --version release) is not below this version (below_first_paired), and the plugin-only layout whenever
+# the hosted version is not below it or the release due is above it (above_first_paired), in the pre-tag window as
+# in the published state, so only this version's own pre-tag window may keep its predecessor hosted plugin-only. The
+# live gate (check_plugin_side of tools/check-release-checksum-live.py) keys on the verify page: it refuses the
+# unhosted layout whenever the page's version is not below the latch, and the plugin-only layout whenever the hosted
+# version is not below the latch or the release due (the SKILL.md version while the page carries the pre-tag note,
+# the page's release otherwise) is above it. Check 7, which reads no release version and no SHA256SUMS content,
+# holds the layout paired once any skill-family file or .zip.sha256 sidecar is hosted anywhere (is_paired of
+# tools/set-release-links.py and check 9 read it so): then every hosted version is a complete pair; a hosted pair
+# member at or above the latch demands its pair in either layout; otherwise at most 1 lone plugin zip, kept from
+# before pairs were hosted, may stay, and SHA256SUMS is hosted exactly while any family name is.
+# tools/set-release-links.py, tools/check-release-links.py, tools/check-headers.py and
+# tools/check-release-checksum-live.py carry this constant with the same value; tools/test-release-links.py holds
+# the 4 equal and pins the value.
+FIRST_PAIRED_VERSION = "1.0.19"
+
+
+def version_key(version: str) -> tuple[int, int, int] | None:
+    """The X.Y.Z version as a tuple of 3 ints, so versions compare in 1 way, or None when it is not X.Y.Z in
+    canonical form (a component with a leading zero fails, so no 2 spellings name 1 version) or when a component has
+    more digits than int() reads (the interpreter's digit limit, 4,300 by default), so no caller can raise there;
+    every caller treats None as a version it cannot compare. tools/set-release-links.py,
+    tools/check-release-links.py, tools/check-headers.py and tools/check-release-checksum-live.py carry this function
+    with the same text; tools/test-release-links.py holds the 4 equal."""
+    match = re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version)
+    if match is None:
+        return None
+    try:
+        return int(match.group(1)), int(match.group(2)), int(match.group(3))
+    except ValueError:
+        return None
+
+
+def below_first_paired(version: str) -> bool:
+    """Whether version is a comparable X.Y.Z (version_key) below FIRST_PAIRED_VERSION, the first release whose
+    post-release site update hosts the version pair. Only while the hosted version is below it, and the release due
+    is not above it (above_first_paired), may the hosted side keep the plugin-only layout, and only while the
+    version its caller keys on (the release due in the writer and check 9, the verify page's version in the live
+    gate) is below it may the site keep the unhosted layout, in the pre-tag window as in the published state; check
+    7 keys on the versions in the hosted file names alone. A version that version_key cannot read is never below,
+    so an incomparable version fails closed. tools/set-release-links.py, tools/check-release-links.py,
+    tools/check-headers.py and tools/check-release-checksum-live.py carry this function with the same text;
+    tools/test-release-links.py holds the 4 equal."""
+    key, first = version_key(version), version_key(FIRST_PAIRED_VERSION)
+    return key is not None and first is not None and key < first
 
 
 def owned_rule(name: str) -> list[tuple[str, str, str]]:
     """Check 7: (kind, header name in lower case, value) of each line of the rule for the hosted file name, in
-    order."""
+    order: SHA256SUMS (text, SHORT_CACHE), a .zip.sha256 sidecar (text, LONG_CACHE, version-named and immutable), or
+    a zip (attachment, LONG_CACHE)."""
     if name == "SHA256SUMS":
         return [("set", "content-type", "text/plain; charset=utf-8"), ("set", "x-robots-tag", "noindex"),
                 ("set", "cache-control", SHORT_CACHE)]
+    if name.endswith(".zip.sha256"):
+        return [("set", "content-type", "text/plain; charset=utf-8"), ("set", "x-robots-tag", "noindex"),
+                ("set", "cache-control", LONG_CACHE)]
     return [("set", "content-type", "application/zip"),
             ("set", "content-disposition", f'attachment; filename="{name}"'),
             ("set", "x-robots-tag", "noindex"), ("set", "cache-control", LONG_CACHE)]
@@ -346,9 +444,12 @@ def robots_rule(entries: list[tuple[int, str, str, str, str | None]]) -> list[st
 
 
 def hosted_files() -> set[str]:
-    """Check 7: the names under site/downloads/ that an owned rule answers for, SHA256SUMS and each version-named
-    plugin zip. A site/downloads that is not a folder (a symbolic link included), a folder that cannot be listed, or
-    such a name that is not a regular file, fails closed (exit 3)."""
+    """Check 7: the names under site/downloads/ that check 7 answers for, SHA256SUMS and every name that starts with
+    cleanlanguage and is not a real hosted instructions file name (INSTRUCTIONS), the set OWNED_PATTERN covers;
+    family_entries and stray_entries of tools/set-release-links.py and check 9 of tools/check-release-links.py list
+    the same names, so the 3 gates agree on every stray cleanlanguage* entry. A site/downloads that is not a folder
+    (a symbolic link included), a folder that cannot be listed, or such a name, a real hosted instructions file name
+    included, held by an entry that is not a regular file, fails closed (exit 3)."""
     downloads = HEADERS.parent / "downloads"
     # os.lstat first, so a site/downloads that is a symbolic link, or any other entry that is not a folder, is refused
     # (exit 3), never listed through the link.
@@ -368,21 +469,45 @@ def hosted_files() -> set[str]:
         die(f"site/downloads could not be listed: {error}")
     hosted = set()
     for entry in entries:
-        if entry.name == "SHA256SUMS" or PLUGIN_ZIP.fullmatch(entry.name):
-            try:
-                mode = os.lstat(entry.path).st_mode
-            except OSError as error:
-                die(f"site/downloads/{entry.name} could not be read: {error}")
-            if not stat.S_ISREG(mode):
-                die(f"site/downloads/{entry.name} is not a regular file")
+        if entry.name != "SHA256SUMS" and not entry.name.startswith("cleanlanguage"):
+            continue
+        try:
+            mode = os.lstat(entry.path).st_mode
+        except OSError as error:
+            die(f"site/downloads/{entry.name} could not be read: {error}")
+        if not stat.S_ISREG(mode):
+            die(f"site/downloads/{entry.name} is not a regular file")
+        if not INSTRUCTIONS.fullmatch(entry.name):
             hosted.add(entry.name)
     return hosted
+
+
+def owned_rule_names(hosted: set[str]) -> list[str]:
+    """Check 7: the hosted names whose exact owned rule is due, sorted: SHA256SUMS and each version-named zip and
+    .zip.sha256 sidecar of either hosted family. Every other hosted name is a stray that owns no rule shape; it is
+    refused as a hosted file (stray_problems), not held to a rule."""
+    return sorted(name for name in hosted
+                  if name == "SHA256SUMS" or PLUGIN_ZIP.fullmatch(name) or SKILL_ZIP.fullmatch(name))
+
+
+def stray_problems(hosted: set[str]) -> list[str]:
+    """Check 7: each hosted name that is not SHA256SUMS or a version-named zip or .zip.sha256 sidecar of either
+    hosted family (hosted_files lists every other cleanlanguage name outside the real hosted instructions files) is
+    a stray and fails, as stray_entries of tools/set-release-links.py and check 9 of tools/check-release-links.py
+    refuse the same entry, so a hosted near-miss name, such as cleanlanguage.zip, cleanlanguage-skill-latest.zip or
+    cleanlanguage-plugin-latest.zip, which could shadow a redirect or be served without its owned headers, never
+    passes this gate alone."""
+    return [f"site/downloads/{name} is hosted, but it is not SHA256SUMS, a hosted instructions file or a "
+            "version-named zip or .zip.sha256 sidecar of a hosted family."
+            for name in sorted(hosted - set(owned_rule_names(hosted)))]
 
 
 def owned_rules(entries: list[tuple[int, str, str, str, str | None]], hosted: set[str]) -> list[str]:
     """Check 7: each owned rule is present, exactly, when its file is hosted, and absent when it is not. When entries
     comes from parse (Entries), each first-column pattern line counts as a rule, a pattern line with no header line
-    under it included, so an owned pattern may open at most 1 rule."""
+    under it included, so an owned pattern may open at most 1 rule. A rule is due only for a hosted name of an owned
+    rule shape (owned_rule_names); a hosted stray is refused by stray_problems instead, and a rule whose pattern
+    names it is not reported as a rule for a file that is not hosted."""
     problems = []
     rules = getattr(entries, "rules", [])
     for pattern in dict.fromkeys(rule[1] for rule in rules):
@@ -390,7 +515,7 @@ def owned_rules(entries: list[tuple[int, str, str, str, str | None]], hosted: se
         if OWNED_PATTERN.fullmatch(pattern) and len(lines) > 1:
             problems.append(f"site/_headers has {len(lines)} {pattern} rules (lines {', '.join(lines)}); "
                             "it must have 1.")
-    for name in sorted(hosted):
+    for name in owned_rule_names(hosted):
         pattern = f"/downloads/{name}"
         mine = [entry for entry in entries if entry[1] == pattern]
         shape = [(kind, found.lower(), value) for _, _, kind, found, value in mine]
@@ -407,9 +532,63 @@ def owned_rules(entries: list[tuple[int, str, str, str, str | None]], hosted: se
     return problems
 
 
+def pair_problems(hosted: set[str]) -> list[str]:
+    """Check 7, the pair latch: the hosted layout is paired once any hosted name of either family is a skill-family
+    file or a .zip.sha256 sidecar, anywhere in the layout, exactly as is_paired of tools/set-release-links.py and
+    the paired test of check 9 of tools/check-release-links.py read the same names; then every hosted version is a
+    complete pair, so any hosted family name whose version misses any of the 4 pair files, a lone plugin zip kept
+    beside another version's pair member included, fails. A hosted pair member at or above FIRST_PAIRED_VERSION
+    (below_first_paired) demands its complete pair in either layout, the plugin-only layout rolled back after pairs
+    shipped included. While the layout is not paired, at most 1 lone plugin zip, the one kept from before pairs
+    were hosted, may stay, and only below the latch. SHA256SUMS, the record of the hosted zips, is hosted exactly
+    while any family name is. Check 7 reads no release version and no SHA256SUMS content, so the unhosted layout,
+    the hashes, the cap and the not-above-current bound are held by tools/set-release-links.py,
+    tools/check-release-links.py and tools/check-release-checksum-live.py; this latch keeps this gate from passing
+    a rolled-back or half-hosted layout on its own."""
+    problems = []
+    members: dict[str, set[str]] = {}
+    for name in hosted:
+        found = PLUGIN_ZIP.fullmatch(name) or SKILL_ZIP.fullmatch(name)
+        if found is not None:
+            members.setdefault(found.group(1), set()).add(name)
+    family = sorted(name for names in members.values() for name in names)
+    paired = any(SKILL_ZIP.fullmatch(member) or member.endswith(".sha256") for member in family)
+    if members and "SHA256SUMS" not in hosted:
+        for name in family:
+            problems.append(f"site/downloads/{name} is hosted, but site/downloads/SHA256SUMS, the record of the "
+                            "hosted zips, is absent.")
+    if "SHA256SUMS" in hosted and not members:
+        problems.append("site/downloads/SHA256SUMS is hosted, but no zip or .zip.sha256 sidecar of either family "
+                        "is; SHA256SUMS is the record of the hosted zips.")
+    if not paired and len(members) > 1:
+        problems.append("site/downloads/" + ", site/downloads/".join(family)
+                        + f" are {len(members)} lone plugin zips, but the plugin-only layout kept from before "
+                          "pairs were hosted keeps exactly 1, the zip site/downloads/SHA256SUMS names.")
+    for name in sorted(hosted):
+        found = PLUGIN_ZIP.fullmatch(name) or SKILL_ZIP.fullmatch(name)
+        if found is None:
+            continue
+        version = found.group(1)
+        if below_first_paired(version) and not paired:
+            continue
+        missing = sorted({f"cleanlanguage-{version}.zip", f"cleanlanguage-{version}.zip.sha256",
+                          f"cleanlanguage-plugin-{version}.zip", f"cleanlanguage-plugin-{version}.zip.sha256"}
+                         - {name} - hosted)
+        if missing:
+            why = (f"from version {FIRST_PAIRED_VERSION} a hosted version is a complete pair"
+                   if not below_first_paired(version) else
+                   f"a hosted skill-family file or .zip.sha256 sidecar makes the whole pair of version {version} due")
+            problems.append(f"site/downloads/{name} is hosted without site/downloads/"
+                            + ", site/downloads/".join(missing)
+                            + f"; {why}, both zips and both .zip.sha256 sidecars.")
+    return problems
+
+
 def check(entries: list[tuple[int, str, str, str, str | None]], hosted: set[str] | None = None) -> list[str]:
     allowed, problems = draft_rule(entries)
     problems += owned_rules(entries, hosted if hosted is not None else set())
+    problems += stray_problems(hosted if hosted is not None else set())
+    problems += pair_problems(hosted if hosted is not None else set())
     problems += robots_rule(entries)
     for name in FORBIDDEN:
         for number, pattern, kind, found, _ in entries:

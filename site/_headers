@@ -26,9 +26,25 @@
 /sitemap.xml
   Cache-Control: public, max-age=3600
 
-/downloads/cleanlanguage-plugin-1.0.18.zip
+/downloads/cleanlanguage-1.0.19.zip
   Content-Type: application/zip
-  Content-Disposition: attachment; filename="cleanlanguage-plugin-1.0.18.zip"
+  Content-Disposition: attachment; filename="cleanlanguage-1.0.19.zip"
+  X-Robots-Tag: noindex
+  Cache-Control: public, max-age=31536000, immutable
+
+/downloads/cleanlanguage-1.0.19.zip.sha256
+  Content-Type: text/plain; charset=utf-8
+  X-Robots-Tag: noindex
+  Cache-Control: public, max-age=31536000, immutable
+
+/downloads/cleanlanguage-plugin-1.0.19.zip
+  Content-Type: application/zip
+  Content-Disposition: attachment; filename="cleanlanguage-plugin-1.0.19.zip"
+  X-Robots-Tag: noindex
+  Cache-Control: public, max-age=31536000, immutable
+
+/downloads/cleanlanguage-plugin-1.0.19.zip.sha256
+  Content-Type: text/plain; charset=utf-8
   X-Robots-Tag: noindex
   Cache-Control: public, max-age=31536000, immutable
 

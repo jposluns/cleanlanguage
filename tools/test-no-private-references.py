@@ -63,11 +63,10 @@ in digits other than ASCII digits, such as full-width digits; the word done in a
 than all capitals, such as Done, with a number after it; a form split across more than 1 line
 break, or across a line break after a comment marker that the list above does not name; and a
 form inside the compressed data of a file, such as a member of a zip archive. Both published
-zips of release 1.0.18, the plugin zip site/downloads/cleanlanguage-plugin-1.0.18.zip, which is
-tracked and exempt, and the skill zip cleanlanguage-1.0.18.zip, which is not tracked and which
-site/downloads/SHA256SUMS lists, keep in their member cleanlanguage/NOTICE.md the decision log
-id that this change removes from cleanlanguage/NOTICE.md in the tree, because a published
-release is not changed.
+zips of release 1.0.19, the skill zip site/downloads/cleanlanguage-1.0.19.zip and the plugin
+zip site/downloads/cleanlanguage-plugin-1.0.19.zip, are tracked and exempt: each holds in its
+compressed data a run of bytes that spells a form, from the compressed image data of its
+member cleanlanguage/assets/CL_icon.png, and no text member of either zip holds a form.
 
 Exit 0 when the repository holds no form outside the exempt paths and every case passes;
 1 otherwise, with 1 line for each failure.
@@ -126,17 +125,18 @@ EXEMPT = {
     "site/assets/baseline/fonts/public-sans-latin-wght-italic.woff2": BASELINE_PIN,
     "site/assets/baseline/fonts/public-sans-latin-wght-normal.woff2": BASELINE_PIN,
     "site/assets/baseline/logos/vendorreplies.png": BASELINE_PIN,
-    "site/downloads/cleanlanguage-plugin-1.0.18.zip": "the plugin zip of the published release 1.0.18, whose"
+    "site/downloads/cleanlanguage-1.0.19.zip": "the skill zip of the published release 1.0.19, whose"
+                                               " sha256 site/downloads/SHA256SUMS lists and the release"
+                                               " publishes; its compressed data holds a run of bytes that"
+                                               " spells a form, from the compressed image data of its"
+                                               " member cleanlanguage/assets/CL_icon.png; no text member"
+                                               " of the zip holds a form",
+    "site/downloads/cleanlanguage-plugin-1.0.19.zip": "the plugin zip of the published release 1.0.19, whose"
                                                       " sha256 site/downloads/SHA256SUMS lists and the release"
                                                       " publishes; its compressed data holds a run of bytes"
-                                                      " that spells a form, and its member"
-                                                      " cleanlanguage/NOTICE.md, which this test cannot read,"
-                                                      " holds form 4 at lines 34 and 90, and line 90 holds"
-                                                      " the decision log id that this change removes from"
-                                                      " cleanlanguage/NOTICE.md in the tree; the skill zip"
-                                                      " cleanlanguage-1.0.18.zip of the same release, which"
-                                                      " is not tracked, holds the same id in its member"
-                                                      " cleanlanguage/NOTICE.md",
+                                                      " that spells a form, from the compressed image data of"
+                                                      " its member cleanlanguage/assets/CL_icon.png; no text"
+                                                      " member of the zip holds a form",
     ".github/squash/277.txt": SQUASH,
     ".github/squash/279.txt": SQUASH,
     ".github/squash/282.txt": SQUASH,

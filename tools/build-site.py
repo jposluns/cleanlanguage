@@ -1045,13 +1045,15 @@ def near_placeholder(checksum: str) -> bool:
 
 def flip_steps() -> str:
     """The steps of the post-release flip, which every piece of flip, publish or pin advice names by calling this:
-    the published release checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the
-    published plugin zip committed and the previous version's zip removed, in 1 pass. tools/set-release-links.py,
+    the published release checksum (--checksum) and --plugin-checksum, with the published skill and plugin zips of
+    the release committed under site/downloads/, every file of an incomplete hosted pair removed, and the 4 files of
+    the oldest pair removed when more than 5 pairs would stay, in 1 pass. tools/set-release-links.py,
     tools/check-release-links.py, tools/check-release-checksum-live.py and tools/build-site.py each carry it with
     the same name and output, for the reason the FLIP_ADVICE_TOOLS comment of tools/test-release-links.py gives;
     that file pins its output in each and holds every advice site of the 4 to a call of it."""
-    return ("the published release checksum (--checksum) and, when a plugin zip is hosted, --plugin-checksum with the "
-            "published plugin zip committed and the previous version's zip removed, in 1 pass")
+    return ("the published release checksum (--checksum) and --plugin-checksum, with the published skill and plugin "
+            "zips of the release committed under site/downloads/, every file of an incomplete hosted pair removed, "
+            "and the 4 files of the oldest pair removed when more than 5 pairs would stay, in 1 pass")
 
 
 def release_tokens(version: str, tag: str, checksum: str) -> dict:
