@@ -1,0 +1,19 @@
+Gather evidence for the intermittent run_all_checks timeout (#358)
+
+tools/test-run-all-checks.py failed once on GitHub Actions: in a case
+that sends a TERM mid-run, tools/run_all_checks.sh did not exit
+within 300 seconds, waiting in its cleanup, and it has not been
+reproduced. This change gathers evidence for that failure and fixes
+nothing.
+
+A new step in .github/workflows/workflow-isolation.yml prints bash
+--version before the test step, so the log of a run in which the test
+times out holds the runner's bash version; the step checks nothing,
+and the test lists it as an exception. On a timeout, the test adds
+to the failure text the bash version the script ran under and the
+process state of the hung script, its State line of /proc/<pid>/status
+and its wchan, each read before the kill, so an intermittent timeout
+leaves in the log what a rerun may not show again.
+
+No pass or fail outcome changes, and tools/run_all_checks.sh does not
+change.
