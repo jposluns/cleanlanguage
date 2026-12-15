@@ -12,9 +12,9 @@ functions/_middleware.js, site/_worker.js, site/_worker.js/index.js,
 wrangler.json, wrangler.jsonc, wrangler.toml, runtime.txt, requirements.txt,
 Pipfile or Gemfile. The copy holds the 3 stylesheets too. Its
 site/_redirects and site/_headers, and the whole site/ that some cases copy,
-are put into the unhosted state (no hosted plugin zip, no SHA256SUMS and none
-of their lines), whatever state the committed tree is in, so the line numbers
-the cases expect hold in both states. For check 7,
+are put into the unhosted state (no hosted zip, no .zip.sha256 sidecar, no
+SHA256SUMS and none of their lines), whatever state the committed tree is in,
+so the line numbers the cases expect hold in both states. For check 7,
 cases add a page or a folder named as a source, a file, a folder or a link
 under site/assets/, copy the whole committed site/ over the copy, or add a
 rule to
@@ -738,23 +738,44 @@ UNEVALUATED = "which could not be evaluated: "
 TARGET = (REDIRECT + " from the page or serve other content. Under a loaded segment a rule passes only when it sends "
           "its source with the status 301 to a file under /assets/baseline/logos/ that tools/check-baseline-pin.py "
           "pins, and ")
-# The URL patterns of the 2 site/_headers rules that a tree hosting a plugin zip adds (tools/set-release-links.py with
-# --plugin-checksum), beside 1 line of site/_redirects that names cleanlanguage-plugin and the zip and SHA256SUMS under
-# site/downloads/.
-HOSTED_RULE = re.compile(r"/downloads/(cleanlanguage-plugin-[^/\s]*\.zip|SHA256SUMS)")
-HOSTED_ENTRY = re.compile(r"cleanlanguage-plugin.*|SHA256SUMS")
+# The URL patterns of the site/_headers rules that a tree hosting release zips adds (tools/set-release-links.py):
+# a block for each hosted zip and each .zip.sha256 sidecar and 1 for SHA256SUMS, beside the site/_redirects lines
+# that name cleanlanguage-plugin or the skill latest zip and the hosted files under site/downloads/.
+HOSTED_RULE = re.compile(r"/downloads/(cleanlanguage-[^/\s]*\.zip(\.sha256)?|SHA256SUMS)")
+HOSTED_ENTRY = re.compile(r"cleanlanguage-.*\.zip(\.sha256)?|SHA256SUMS")
+
+
+def unhosted_redirect_lines(lines: list[str]) -> list[str]:
+    """The lines of site/_redirects in the unhosted state, derived from ``lines``, the committed file's: no line
+    naming cleanlanguage-plugin or the skill latest zip, and /claude/download and /download sent to the GitHub asset
+    that the /download/checksum line names without its .sha256, as redirects_body() of tools/set-release-links.py
+    writes them while nothing is hosted. On lines already in the unhosted state this changes nothing.
+    tools/test-release-links.py, tools/test-build-site.py and tools/test-release-checksum-live.py carry the same
+    helper for their fixtures."""
+    checksum = next((line.split(" ") for line in lines if line.startswith("/download/checksum ")), [])
+    zip_url = checksum[1][:-len(".sha256")] if len(checksum) == 3 and checksum[1].endswith(".zip.sha256") else None
+    kept = []
+    for line in lines:
+        if "cleanlanguage-plugin" in line or "cleanlanguage-skill-latest" in line:
+            continue
+        fields = line.split(" ")
+        if zip_url is not None and len(fields) == 3 and fields[0] in ("/claude/download", "/download") \
+                and fields[1].startswith("/downloads/"):
+            line = " ".join((fields[0], zip_url, fields[2]))
+        kept.append(line)
+    return kept
 
 
 def unhosted_text(relative: str) -> str:
     """The committed text of relative in the unhosted state, whatever state the committed tree is in: site/_redirects
-    with no line that names cleanlanguage-plugin, site/_headers with no block whose URL pattern is 1 of HOSTED_RULE,
+    as unhosted_redirect_lines() derives it, site/_headers with no block whose URL pattern is 1 of HOSTED_RULE,
     and any other file as committed. On a committed tree in the unhosted state this is the committed text, byte for
     byte. make_root() and whole_site() write it, so every case reads the line numbers and the release lines of the
     unhosted site/_redirects in either state; tools/test-release-links.py and tools/test-build-site.py build the same
     state with their unhost()."""
     text = (REPO_ROOT / relative).read_bytes().decode("utf-8")
     if relative == REDIRECTS:
-        return "\n".join(line for line in text.split("\n") if "cleanlanguage-plugin" not in line)
+        return "\n".join(unhosted_redirect_lines(text.split("\n")))
     if relative == HEADERS and text.endswith("\n"):
         kept = [block for block in text[:-1].split("\n\n")
                 if not HOSTED_RULE.fullmatch(next((line for line in block.split("\n")
@@ -1065,8 +1086,9 @@ def link(relative: str, to: str):
 
 def whole_site(root: Path) -> None:
     """Copy the whole committed site/ over the copy's, so that occupied() of check 7 lists every file and folder of
-    the committed tree, then put it into the unhosted state, as make_root() does: no hosted plugin zip and no
-    SHA256SUMS under site/downloads/, and site/_redirects and site/_headers as unhosted_text() gives them."""
+    the committed tree, then put it into the unhosted state, as make_root() does: no hosted zip, no .zip.sha256
+    sidecar and no SHA256SUMS under site/downloads/, and site/_redirects and site/_headers as unhosted_text() gives
+    them."""
     shutil.copytree(REPO_ROOT / "site", root / "site", dirs_exist_ok=True, symlinks=True)
     downloads = root / "site/downloads"
     if downloads.is_dir():

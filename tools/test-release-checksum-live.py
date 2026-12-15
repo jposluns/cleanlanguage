@@ -178,18 +178,39 @@ def copy_generator_inputs(root: Path) -> None:
             shutil.copyfile(source, target)
 
 
+def unhosted_redirect_lines(lines: list[str]) -> list[str]:
+    """The lines of site/_redirects in the unhosted state, derived from ``lines``, the committed file's: no line
+    naming cleanlanguage-plugin or the skill latest zip, and /claude/download and /download sent to the GitHub asset
+    that the /download/checksum line names without its .sha256, as redirects_body() of tools/set-release-links.py
+    writes them while nothing is hosted. On lines already in the unhosted state this changes nothing.
+    tools/test-install-page.py, tools/test-build-site.py and tools/test-release-links.py carry the same helper for
+    their fixtures."""
+    checksum = next((line.split(" ") for line in lines if line.startswith("/download/checksum ")), [])
+    zip_url = checksum[1][:-len(".sha256")] if len(checksum) == 3 and checksum[1].endswith(".zip.sha256") else None
+    kept = []
+    for line in lines:
+        if "cleanlanguage-plugin" in line or "cleanlanguage-skill-latest" in line:
+            continue
+        fields = line.split(" ")
+        if zip_url is not None and len(fields) == 3 and fields[0] in ("/claude/download", "/download") \
+                and fields[1].startswith("/downloads/"):
+            line = " ".join((fields[0], zip_url, fields[2]))
+        kept.append(line)
+    return kept
+
+
 def unhost(root: Path) -> None:
     """Put the copy under ``root`` into the unhosted state, whatever state the committed tree is in, so a fixture that
-    needs that state builds it: no site/downloads/SHA256SUMS and no cleanlanguage-plugin* entry under site/downloads/,
-    none of their site/_headers rules (the blocks whose URL pattern is 1 of the 2 that tools/set-release-links.py
-    owns), no line of site/_redirects naming cleanlanguage-plugin, and no static_files entry of either in
-    site-src/site.json. site-src/release.json names no hosted file, so it is kept. tools/test-build-site.py and
-    tools/test-release-links.py carry the same helper for their fixtures. On a committed tree in the unhosted state
-    this changes nothing."""
+    needs that state builds it: no site/downloads/SHA256SUMS, no hosted zip and no .zip.sha256 sidecar under
+    site/downloads/, none of their site/_headers rules (the blocks whose URL pattern is 1 of those that
+    tools/set-release-links.py owns), site/_redirects as unhosted_redirect_lines() derives it, and no static_files
+    entry of any hosted file in site-src/site.json. site-src/release.json names no hosted file, so it is kept.
+    tools/test-build-site.py and tools/test-release-links.py carry the same helper for their fixtures. On a committed
+    tree in the unhosted state this changes nothing."""
     downloads = root / "site/downloads"
     if downloads.is_dir():
         for entry in downloads.iterdir():
-            if re.fullmatch(r"cleanlanguage-plugin.*|SHA256SUMS", entry.name):
+            if re.fullmatch(r"cleanlanguage-.*\.zip(\.sha256)?|SHA256SUMS", entry.name):
                 if entry.is_dir() and not entry.is_symlink():
                     shutil.rmtree(entry)
                 else:
@@ -197,19 +218,19 @@ def unhost(root: Path) -> None:
     redirects = root / "site/_redirects"
     if redirects.exists():
         lines = redirects.read_bytes().decode("utf-8").split("\n")
-        redirects.write_bytes("\n".join(line for line in lines if "cleanlanguage-plugin" not in line).encode("utf-8"))
+        redirects.write_bytes("\n".join(unhosted_redirect_lines(lines)).encode("utf-8"))
     headers = root / "site/_headers"
     if headers.exists():
         text = headers.read_bytes().decode("utf-8")
         if text.endswith("\n"):
             kept = [block for block in text[:-1].split("\n\n")
-                    if not re.fullmatch(r"/downloads/(cleanlanguage-plugin-[^/\s]*\.zip|SHA256SUMS)",
+                    if not re.fullmatch(r"/downloads/(cleanlanguage-[^/\s]*\.zip(\.sha256)?|SHA256SUMS)",
                                         next((line for line in block.split("\n")
                                               if line.strip() and not line.strip().startswith("#")), ""))]
             headers.write_bytes(("\n\n".join(kept) + "\n").encode("utf-8"))
     site = root / "site-src/site.json"
     if site.exists():
-        site.write_bytes(re.sub(r',\n    "downloads/(cleanlanguage-plugin-[^"]*\.zip|SHA256SUMS)"', "",
+        site.write_bytes(re.sub(r',\n    "downloads/(cleanlanguage-[^"]*\.zip(\.sha256)?|SHA256SUMS)"', "",
                                 site.read_bytes().decode("utf-8")).encode("utf-8"))
 
 

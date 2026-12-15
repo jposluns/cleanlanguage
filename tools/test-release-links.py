@@ -1003,17 +1003,38 @@ def exclude_draft_home(root: Path) -> None:
     path.write_text(json.dumps(data), encoding="utf-8")
 
 
-HOSTED_ENTRY = re.compile(r"cleanlanguage-plugin.*|SHA256SUMS")
-HOSTED_RULE = re.compile(r"/downloads/(cleanlanguage-plugin-[^/\s]*\.zip|SHA256SUMS)")
-HOSTED_STATIC_LINE = re.compile(r',\n    "downloads/(cleanlanguage-plugin-[^"]*\.zip|SHA256SUMS)"')
+HOSTED_ENTRY = re.compile(r"cleanlanguage-.*\.zip(\.sha256)?|SHA256SUMS")
+HOSTED_RULE = re.compile(r"/downloads/(cleanlanguage-[^/\s]*\.zip(\.sha256)?|SHA256SUMS)")
+HOSTED_STATIC_LINE = re.compile(r',\n    "downloads/(cleanlanguage-[^"]*\.zip(\.sha256)?|SHA256SUMS)"')
+
+
+def unhosted_redirect_lines(lines: list[str]) -> list[str]:
+    """The lines of site/_redirects in the unhosted state, derived from ``lines``, the committed file's: no line
+    naming cleanlanguage-plugin or the skill latest zip, and /claude/download and /download sent to the GitHub asset
+    that the /download/checksum line names without its .sha256, as redirects_body() of tools/set-release-links.py
+    writes them while nothing is hosted. On lines already in the unhosted state this changes nothing.
+    tools/test-install-page.py, tools/test-build-site.py and tools/test-release-checksum-live.py carry the same
+    helper for their fixtures."""
+    checksum = next((line.split(" ") for line in lines if line.startswith("/download/checksum ")), [])
+    zip_url = checksum[1][:-len(".sha256")] if len(checksum) == 3 and checksum[1].endswith(".zip.sha256") else None
+    kept = []
+    for line in lines:
+        if "cleanlanguage-plugin" in line or "cleanlanguage-skill-latest" in line:
+            continue
+        fields = line.split(" ")
+        if zip_url is not None and len(fields) == 3 and fields[0] in ("/claude/download", "/download") \
+                and fields[1].startswith("/downloads/"):
+            line = " ".join((fields[0], zip_url, fields[2]))
+        kept.append(line)
+    return kept
 
 
 def unhost(root: Path) -> None:
     """Put the copy of the committed tree under ``root`` into the unhosted state, whatever state the committed tree
-    is in, so a fixture that needs that state builds it and never inherits a hosted plugin zip: no
-    ``site/downloads/SHA256SUMS`` and no ``cleanlanguage-plugin*`` entry under ``site/downloads/``, none of their
-    ``site/_headers`` rules (the blocks whose URL pattern is 1 of the 2 the writer owns), no line of
-    ``site/_redirects`` naming ``cleanlanguage-plugin``, and no ``static_files`` entry of either in
+    is in, so a fixture that needs that state builds it and never inherits a hosted zip: no
+    ``site/downloads/SHA256SUMS``, no hosted zip and no ``.zip.sha256`` sidecar under ``site/downloads/``, none of
+    their ``site/_headers`` rules (the blocks whose URL pattern is 1 of those the writer owns), ``site/_redirects``
+    as unhosted_redirect_lines() derives it, and no ``static_files`` entry of any hosted file in
     ``site-src/site.json``. ``site-src/release.json`` names no hosted file, so it is kept. On a committed tree in the
     unhosted state this changes nothing."""
     downloads = root / "site/downloads"
@@ -1027,7 +1048,7 @@ def unhost(root: Path) -> None:
     redirects = root / "site/_redirects"
     if redirects.exists():
         lines = redirects.read_bytes().decode("utf-8").split("\n")
-        redirects.write_bytes("\n".join(line for line in lines if "cleanlanguage-plugin" not in line).encode("utf-8"))
+        redirects.write_bytes("\n".join(unhosted_redirect_lines(lines)).encode("utf-8"))
     headers = root / "site/_headers"
     if headers.exists():
         text = headers.read_bytes().decode("utf-8")
@@ -1343,11 +1364,14 @@ class WriterTest(unittest.TestCase):
 
     def test_the_committed_redirects_match_the_writer(self):
         # The committed file is exactly what the writer writes for the current release and the plugin version the
-        # committed SHA256SUMS names (none in the unhosted state), so a release keeps it.
+        # committed SHA256SUMS names (none in the unhosted state), paired when the committed tree hosts the version's
+        # skill zip beside the plugin zip, so a release keeps it.
         release = json.loads((self.REPO / "site-src/release.json").read_text(encoding="utf-8"))
         url = f"https://github.com/jposluns/cleanlanguage/releases/download/{release['tag']}/cleanlanguage-{release['version']}.zip"
+        hosted = committed_hosted_version(self.REPO)
+        paired = hosted is not None and (self.REPO / f"site/downloads/cleanlanguage-{hosted}.zip").is_file()
         self.assertEqual((self.REPO / "site/_redirects").read_bytes().decode("utf-8"),
-                         writer.redirects_body(url, url + ".sha256", committed_hosted_version(self.REPO)))
+                         writer.redirects_body(url, url + ".sha256", hosted, paired))
 
     def test_a_release_that_changes_nothing_restamps_nothing(self):
         (self.root / "cleanlanguage/skills/cleanlanguage/SKILL.md").write_text(
