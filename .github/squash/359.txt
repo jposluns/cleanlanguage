@@ -1,0 +1,40 @@
+Bound the bash version read in hung_evidence with a group kill
+
+hung_evidence in tools/test-run-all-checks.py now reads the State
+line of /proc/<pid>/status and the wchan of the hung script first,
+at the timeout, and reads the bash version after them, so a slow
+version read cannot turn the captured state into a later one.
+
+The version read now runs bash --version in a session of its own,
+with stdin on /dev/null so that it cannot wait on the test's stdin.
+If the read does not finish within 10 seconds, the helper kills the
+process group that the bash leads with SIGKILL, closes the pipe, and
+waits at most 10 more seconds to reap the bash, so the read is
+bounded at 20 seconds in the worst case. The previous read ended a
+stalled bash by its pid alone, so a process that the bash started
+could outlive that kill; the group kill also reaches such a process
+if it stayed in the group. The close and the reap run in a finally
+path, so an exception from the kill cannot leave the pipe open.
+
+The helper now also checks how bash --version ended. Python reports
+a process that a signal ends as a negative return code, so the
+helper tests for that first and names the signal, rather than
+reading the negative code as an exit status; a nonzero exit is named
+with its status. The previous read did not check the exit status
+and reported only the first line of the output.
+
+Residuals remain, and the new comments name examples. If SIGKILL
+cannot end the bash within the reap bound, for example because it
+is in an uninterruptible sleep, the bash is left unreaped and the
+failure text names it as unreaped rather than as a read that timed
+out. The wait_bounded docstring now notes that the script's process
+group still runs while hung_evidence reads, so a member may exit or
+act between the read and the kill and change the evidence text;
+stopping the group first would replace the State and wchan being
+read with the stop's own.
+
+Each failure of the version read, including the timeout and an
+unreaped bash, is caught and named in the version's place, so
+hung_evidence still never raises. It adds text only to the failure
+of a case that has already timed out and changes no case's outcome.
+Apart from this text, only tools/test-run-all-checks.py changes.
