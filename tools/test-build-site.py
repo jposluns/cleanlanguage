@@ -901,7 +901,7 @@ REFUSALS = [
     ("an in-page link whose only target is inside noscript",
         inject('<noscript><p id="inert-target">x</p></noscript><p><a href="#inert-target">x</a></p>')),
     ("a link to an anchor the target page has only inside noscript", lambda root: (
-        edit(root, "site-src/pages/install.html", 'id="test">', 'id="test"><noscript><span id="inert-anchor"></span></noscript>'),
+        edit(root, "site-src/pages/install.html", 'id="get">', 'id="get"><noscript><span id="inert-anchor"></span></noscript>'),
         inject('<p><a href="{{base}}install/#inert-anchor">x</a></p>')(root),
     )),
     ("an allowlisted root link to a missing file", lambda root: (
@@ -923,7 +923,7 @@ REFUSALS = [
         root, PAGE, "untested recovery path.</p></div></div>", "untested recovery path.</p></div></div></div>")),
     ("an unclosed div", inject('<div class="callout"><p>x</p>')),
     ("content after .doc closes", lambda root: edit(
-        root, PAGE, "without a pasted prompt.</p>\n</div>\n", "without a pasted prompt.</p>\n</div>\n<p>after the document</p>\n")),
+        root, PAGE, "every column.</p></details>\n</div>\n", "every column.</p></details>\n</div>\n<p>after the document</p>\n")),
     ("code-tag text inside the prompt (the reference demo's defect)", lambda root: edit(
         root, PAGE, "hidden>Copy</button>First, read", "hidden>Copy</button>&lt;code id=&quot;demo-prompt&quot;&gt;First, read")),
     ("a static aria-current=true mark", inject('<p><a href="#watch" aria-current="true">x</a></p>')),
@@ -936,8 +936,8 @@ REFUSALS = [
         root, "site-src/site.json", '"source": "404.html", ', '"source": "404.html", "rail": "list", ')),
     ("a family page linking #get in-page, left on /install/", lambda root: edit(
         root, "site-src/pages/install-claude.html", 'href="{{base}}install/#get"', 'href="#get"')),
-    ("a family page linking an anchor /install/ lacks", lambda root: edit(
-        root, "site-src/pages/install-gemini.html", 'href="{{base}}install/#test"', 'href="{{base}}install/#gemini-test"')),
+    ("a family page linking an anchor /use/ lacks", lambda root: edit(
+        root, "site-src/pages/install-gemini.html", 'href="{{base}}use/#test"', 'href="{{base}}use/#gemini-test"')),
 ]
 
 
@@ -2887,7 +2887,7 @@ def check_family_pages(failures: list[str]) -> int:
                 continue
             text = path.read_text(encoding="utf-8")
             for needed in (f"<title>{title} | CleanLanguage.ai</title>", f'<link rel="canonical" href="https://cleanlanguage.ai/install/{family}/">',
-                           '<meta property="article:published_time" content="', 'href="/install/#get"', 'href="/install/#test"'):
+                           '<meta property="article:published_time" content="', 'href="/install/#get"', 'href="/use/#test"'):
                 if needed not in text:
                     failures.append(f"family pages: install/{family}/index.html lacks {needed!r}")
         home = (out / "index.html").read_text(encoding="utf-8")
@@ -3822,13 +3822,15 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
     generator, into a scratch output. The home page's signature tile carries the lower-case visible text of the
     reference markup, with its spans and aria-label; license/index.html holds the owner's policy callout
     (LICENCE_CALLOUT), is byte for byte the pinned page (LICENCE_PAGE_SHA256), and holds none of LICENCE_ABSENT; the
-    served site/license/index.html must be the pinned page as well. Each of 6 flips, made in a fresh scratch root and
+    served site/license/index.html must be the pinned page as well. Each of 7 flips, made in a fresh scratch root and
     rebuilt before the assertions, must fail with this case's own message and never with a build error: 1 capital
     restored in the copied generator's signature; a What you may do summary section restored in the page source,
-    which must fail naming both of the LICENCE_ABSENT terms it holds, the first and the fourth, so the model's rule
-    that the page carries no such section and no summary of what the licence permits is enforced; the first term of
-    LICENCE_ABSENT added to the page source; the second term added there, outside the callout; the callout bytes
-    changed; and the closing line shortened, which only the pin refuses. It counts as 1 case."""
+    which must fail naming both of the LICENCE_ABSENT terms it holds, the first and the fourth, so LICENCE_ABSENT
+    itself refuses such a section by its heading and its CC terms, while a summary of what the licence permits that
+    is worded past every LICENCE_ABSENT term is refused only by the whole-page pin LICENCE_PAGE_SHA256 and its
+    update rule above; the first term of LICENCE_ABSENT added to the page source; the second term added there,
+    outside the callout; the third term added there, so every term of LICENCE_ABSENT has a flip of its own; the
+    callout bytes changed; and the closing line shortened, which only the pin refuses. It counts as 1 case."""
     failures += [f"licence page: {problem}" for problem in licence_pin_problems(
         "the served site/license/index.html", (REPO_ROOT / "site" / "license" / "index.html").read_bytes())]
     # A What you may do section in the old page's shape, which the fleet model removed, with the first term of
@@ -3847,6 +3849,10 @@ def check_licence_page_and_signature(failures: list[str]) -> int:
         ("the second term of LICENCE_ABSENT added", "site-src/pages/license.html",
          " under the Apache License 2.0. Read ", " under the Apache License 2.0 or " "public " "domain. Read ",
          "the licence page holds " "public " "domain"),
+        ("the third term of LICENCE_ABSENT added", "site-src/pages/license.html",
+         " under the Apache License 2.0. Read ",
+         " under the Apache License 2.0. The shared site template files keep their own terms. Read ",
+         "the licence page holds The shared site template files"),
         ("the callout bytes changed", "site-src/pages/license.html", "prefer to publish openly.",
          "prefer to publish openly where they can.", "the owner's callout sentence"),
         ("the closing line shortened", "site-src/pages/license.html",

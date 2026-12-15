@@ -596,7 +596,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "bd028d9e65e23e1b70b3d327f62de1252d7800961017f505a4fc9117604fc6b5"
+GATE_SHA256 = "a1b660db22c1f54396ed1b254014f9e41928aa006c6a407d0d7c72485ae16f9f"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -1210,9 +1210,9 @@ def flip_probe(name: str):
     return apply
 
 
-# The ChatGPT page's link to #test in its prose, its required link back to #test; dropped, its a.start is its only
-# link to #test.
-PROSE_TEST = '<a href="/install/#test">Test it</a>'
+# The ChatGPT page's link to /use/#test in its prose, its required link back to the test; dropped, its a.start is its
+# only link to the test.
+PROSE_TEST = '<a href="/use/#test">Test it</a>'
 ONLY_START = edit(CHATGPT, PROSE_TEST, "Test it")
 # A further link back to #get in a Gemini step, which the gate passes, held by the pins of a step; the inventories of
 # the pins pass with it too (inventory_case_problems).
@@ -1264,10 +1264,9 @@ CASES = [
     ("the parent link removed", edit(PAGE, '<p class="up"><a href="/">Home</a></p>', ""), 1),
     ("the parent link duplicated", edit(PAGE, '<p class="up"><a href="/">Home</a></p>',
         '<p class="up"><a href="/">Home</a></p><p class="up"><a href="/">Home</a></p>'), 1),
-    ("Scope and On a phone moved above the h1", move(PAGE, SCOPE, GET_LABEL, HERO), 1),
-    ("Scope and On a phone moved above the h1, their labels given the class first", both(
-        move(PAGE, SCOPE, GET_LABEL, HERO), edit(PAGE, SCOPE, SCOPE.replace("lbl blk", "lbl blk first")),
-        edit(PAGE, '<p class="lbl accent blk">', '<p class="lbl accent blk first">')), 1),
+    ("Scope moved above the h1", move(PAGE, SCOPE, GET_LABEL, HERO), 1),
+    ("Scope moved above the h1, its label given the class first", both(
+        move(PAGE, SCOPE, GET_LABEL, HERO), edit(PAGE, SCOPE, SCOPE.replace("lbl blk", "lbl blk first"))), 1),
     ("a second label with the class first above the h1", edit(PAGE, HERO, '<p class="lbl first">Scope</p>\n' + HERO), 1),
     ("a callout without a label above the h1", edit(PAGE, HERO, '<div class="callout"><p>Note.</p></div>\n' + HERO), 1),
     ("a paragraph in main before div.wrap", edit(PAGE, MAIN, MAIN + "<p>Note.</p>\n"), 1),
@@ -1407,7 +1406,7 @@ CASES = [
         edit(PAGE, HERO, PICK.replace('class="lbl blk" ', "") + "\n" + ROW_LINE + "\n" + HERO)), 1),
     ("the button row moved down, still before the get id", both(edit(PAGE, ROW_LINE + "\n", ""),
         edit(PAGE, '<p class="lbl sec">Get Clean Language</p>', ROW_LINE + '\n<p class="lbl sec">Get Clean Language</p>')), 1),
-    # Moved together below Scope and On a phone, the label and the row pass every other check.
+    # Moved together below Scope, the label and the row pass every other check.
     ("the pick label and the button row moved down together, still before the get id",
         both(edit(PAGE, PICK + "\n" + ROW_LINE + "\n", ""), edit(PAGE, '<p class="lbl sec">Get Clean Language</p>',
              PICK + "\n" + ROW_LINE + '\n<p class="lbl sec">Get Clean Language</p>')), 1),
@@ -1452,14 +1451,13 @@ CASES = [
     ("data-family-link reintroduced", edit(PAGE, '<a class="btn inline" id="claude"', '<a class="btn inline" data-family-link="claude" id="claude"'), 1),
     ("data-family-section on a family page", edit(COPILOT, '<p class="lbl first">', '<p data-family-section="copilot" class="lbl first">'), 1),
     ("a picker reset on a family page", edit(GEMINI, "</main>", '<button class="btn" type="button" data-picker-reset hidden>x</button></main>'), 1),
-    ("the assurance id removed", edit(PAGE, '<h2 id="assurance">', "<h2>"), 1),
     ("the get id renamed", edit(PAGE, '<h2 id="get">', '<h2 id="cl-get">'), 1),
     ("the pick id removed", edit(PAGE, 'id="pick"', 'id="pick-gone"'), 1),
     ("the technical id removed", edit(PAGE, '<h2 id="technical">', "<h2>"), 1),
-    ("a duplicate id on the install page", edit(PAGE, '<h2 id="spelling">', '<h2 id="spelling"><span id="test"></span>'), 1),
+    ("a duplicate id on the install page", edit(PAGE, '<h2 id="technical">', '<h2 id="technical"><span id="get"></span>'), 1),
     # A browser with scripting on may render no markup inside noscript, so neither an id nor a link there counts.
-    ("the test id only inside a noscript", both(
-        edit(PAGE, '<h2 id="test">', "<h2>"), edit(PAGE, "</main>", '<noscript><span id="test"></span></noscript></main>')), 1),
+    ("the technical id only inside a noscript", both(
+        edit(PAGE, '<h2 id="technical">', "<h2>"), edit(PAGE, "</main>", '<noscript><span id="technical"></span></noscript></main>')), 1),
     ("a duplicate id on a family page", edit(CHATGPT, '<p class="verified">', '<p class="verified" id="main-content">'), 1),
     ("a family page missing", remove(GEMINI), 3),
     ("a family page with no setup steps", edit(CLAUDE, '<ol class="steps">', "<ol>"), 1),
@@ -1514,7 +1512,7 @@ CASES = [
     ("a family page link back with a class", edit(CHATGPT, PROSE_TEST, PROSE_TEST.replace("<a ", '<a class="fresh" ')),
         (1, "a link back carries the class 'fresh'")),
     ("a family page further link back with a further class",
-        edit(CHATGPT, '<a class="start" href="/install/#test">', '<a class="start fresh" href="/install/#test">'), 0),
+        edit(CHATGPT, '<a class="start" href="/use/#test">', '<a class="start fresh" href="/use/#test">'), 0),
     ("a family page whose only link back to #test is its a.start", ONLY_START,
         (1, "a link back carries the class 'start'")),
     ("a family page link back holding a span", edit(CHATGPT, PROSE_TEST, PROSE_TEST.replace(">Test it<", "><span>Test it</span><")),
@@ -1777,14 +1775,14 @@ CASES = [
         both(edit(f"tools/{GATE.name}", '"<title><h1>Probe</h1></title>", 0)', '"<div><h1>Probe</h1></div>", 0)'),
              remove(INLINE_GATE)), (3, "reads markup inside a title otherwise")),
     ("a family page without its link back to #get", edit(OTHER, 'href="/install/#get"', 'href="/install/"', every=True), 1),
-    ("a family page without its link to #test", edit(CLAUDE, 'href="/install/#test"', 'href="/install/"', every=True), 1),
+    ("a family page without its link to #test", edit(CLAUDE, 'href="/use/#test"', 'href="/use/"', every=True), 1),
     ("a family page whose only link to #test is inside a noscript", both(
-        edit(CLAUDE, 'href="/install/#test"', 'href="/install/"', every=True),
-        edit(CLAUDE, "</main>", '<noscript><a href="/install/#test">Test it</a></noscript></main>')), 1),
+        edit(CLAUDE, 'href="/use/#test"', 'href="/use/"', every=True),
+        edit(CLAUDE, "</main>", '<noscript><a href="/use/#test">Test it</a></noscript></main>')), 1),
     ("a family page whose links back to #get are hidden", edit(GEMINI, 'href="/install/#get"', 'href="/install/#get" hidden', every=True), 1),
     ("a family page whose links back to #get are empty",
         edit(GEMINI, '<a href="/install/#get">Get Clean Language</a>', '<a href="/install/#get"></a>', every=True), 1),
-    ("a family page whose links to #test are hidden", edit(CLAUDE, 'href="/install/#test"', 'href="/install/#test" hidden', every=True), 1),
+    ("a family page whose links to #test are hidden", edit(CLAUDE, 'href="/use/#test"', 'href="/use/#test" hidden', every=True), 1),
     # The pins hold only the required link back for each target, so a further link to #get in a step passes, held by
     # the step's pins; a page whose only links to #get sit in steps has no link that passes the pins of a link back.
     ("a family page step that links back to #get", STEP_LINK, 0),
@@ -2229,13 +2227,17 @@ CASES = [
     ("a family page step list after <span class=\"vh\"><svg/><div/></span>",
         edit(OTHER, STEPS, '<span class="vh"><svg/><div/></span>' + STEPS),
         (1, "</span> closes <span> with <div> " + MISNESTED)),
-    # The HTML standard lets a page omit the end tag of a td where no more content follows in its tr, and a browser
-    # may close the cell at </tr>, so a valid one-cell table without </td> passes (IMPLIED_ENDS).
+    # The HTML standard lets a page omit the end tag of a td where no more content follows in its tr, and the end-tag
+    # check passes that omission (IMPLIED_ENDS and TABLE_PARTS, which the in-process fragment checks hold), but with
+    # the spelling table moved to /use/ the committed pages hold no table, so a table anywhere on the 6 pages fails the
+    # page tag pin, with or without that omission.
     ("a family page with a one-cell table without </td>", edit(CHATGPT, "</main>", "<table><tr><td>Cell</tr></table></main>"),
-        0),
-    # The same omissions in each table part in its right parent pass (TABLE_PARTS).
+        (1, "the page holds a table, " + PAGE_TAG)),
     ("a family page with a table of p elements left open in each part", edit(CHATGPT, "</main>",
-        "<table><caption><p>x</caption><thead><tr><th><p>y</tr></thead><tbody><tr><td><p>z</tr></tbody></table></main>"), 0),
+        "<table><caption><p>x</caption><thead><tr><th><p>y</tr></thead><tbody><tr><td><p>z</tr></tbody></table></main>"),
+        (1, "the page holds a table, " + PAGE_TAG)),
+    # The same omission of a p's end tag where no more content follows in a parent of P_PARENTS passes (IMPLIED_ENDS).
+    ("a family page with a p left open in a div", edit(CHATGPT, "</main>", "<div><p>Note</div></main>"), 0),
     # A browser may ignore the start tag of a table part outside a table, so it may open each p in the span and ignore
     # </span> with the p open, and the step list after it can sit in the hiding span (TABLE_PARTS).
     ("a family page step list after <span class=\"vh\"><td><p>x</td></span>",
@@ -2732,7 +2734,7 @@ def diff_problems(pin: list[str], held: list[tuple[str, str]]) -> list[str]:
 
 def paragraph_links(gate, parser) -> list:
     """Each link on a family page that can be its required link back as the committed pages give one, with the kind
-    "a link back": a link to /install/#get or /install/#test outside every element of INERT_ELEMENTS, not hidden, with
+    "a link back": a link to /install/#get or /use/#test outside every element of INERT_ELEMENTS, not hidden, with
     visible text and no class, which no li holds (a link in a step cannot pass the pins of a link back, which allow
     no li around it). The required link back is the first of them on each committed page, and a later 1 (in a
     div.callout, say) is the required link back once those before it are gone, so the pins of a link back must hold
@@ -2742,7 +2744,7 @@ def paragraph_links(gate, parser) -> list:
     for anchor in parser.anchors:
         element = by_order[anchor["order"]]
         ancestors = [other["tag"] for position, other in gate.pin_positions(parser, element) if position == 1]
-        if (anchor["href"] in ("/install/#get", "/install/#test") and not anchor["inert"] and not anchor["hidden"]
+        if (anchor["href"] in ("/install/#get", "/use/#test") and not anchor["inert"] and not anchor["hidden"]
                 and anchor["text"] and not anchor["classes"] and "li" not in ancestors):
             links.append(("a link back", element))
     return links
