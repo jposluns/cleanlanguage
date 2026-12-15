@@ -980,10 +980,10 @@ def hung_evidence(pid: int) -> str:
     slow version read cannot turn the captured state into a later one, and the bash version the
     script ran under, for a timeout's failure text, so an intermittent timeout leaves in the log
     what a rerun may not show again. The version is read from the resolved bash that make_tree
-    links onto each case's PATH, with stdin on /dev/null so it cannot wait on this test's stdin,
-    and one that exits nonzero is named with its exit status; a read that fails is named in its
-    place, so this never raises and adds text to an already failing case alone, changing no case's
-    outcome."""
+    links onto each case's PATH, with stdin on /dev/null so it cannot wait on this test's stdin;
+    one that exits nonzero is named with its exit status and one that a signal ends is named with
+    that signal; a read that fails is named in its place, so this never raises and adds text to an
+    already failing case alone, changing no case's outcome."""
     try:
         lines = Path(f"/proc/{pid}/status").read_text(encoding="utf-8", errors="replace").split("\n")
         state = next((" ".join(line.split()) for line in lines if line.startswith("State:")),
@@ -997,19 +997,31 @@ def hung_evidence(pid: int) -> str:
     try:
         proc = subprocess.Popen([os.path.realpath(shutil.which("bash")), "--version"],
                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+                                stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace",
+                                start_new_session=True)
         try:
             out = proc.communicate(timeout=10)[0]
         except subprocess.TimeoutExpired:
-            # Keep the 10-second bound absolute: kill the bash, close its pipe unread, so no
-            # holder of the write end can block this, and give the reap its own bound. The one
-            # residual is a bash that SIGKILL cannot end within that bound (an uninterruptible
-            # sleep): it is left unreaped and named below through the raised TimeoutExpired.
-            proc.kill()
-            proc.stdout.close()
-            proc.wait(timeout=10)
+            # Bound this read by communicate's 10 seconds plus the reap's 10, 20 in the worst
+            # case. The bash leads its own session, so killing its group also reaches a process
+            # it started that stayed in that group, and the close and the reap run in a finally
+            # path, so an exception from the kill cannot leave the pipe open. Residuals remain,
+            # for example a process that SIGKILL cannot end within the reap bound, such as one
+            # in an uninterruptible sleep: the bash is then left unreaped and named below as
+            # unreaped, apart from a read that timed out.
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            finally:
+                proc.stdout.close()
+                try:
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    raise RuntimeError("the bash was killed but stayed unreaped after 10 more "
+                                       "seconds") from None
             raise
-        if proc.returncode != 0:
+        if proc.returncode < 0:
+            version = f"a bash whose --version was killed by signal {-proc.returncode}"
+        elif proc.returncode != 0:
             version = f"a bash whose --version exited {proc.returncode}"
         else:
             first = out.split("\n", 1)[0]
