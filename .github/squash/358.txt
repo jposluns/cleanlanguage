@@ -1,19 +1,24 @@
 Gather evidence for the intermittent run_all_checks timeout (#358)
 
-tools/test-run-all-checks.py failed once on GitHub Actions: in a case
-that sends a TERM mid-run, tools/run_all_checks.sh did not exit
-within 300 seconds, waiting in its cleanup, and it has not been
-reproduced. This change gathers evidence for that failure and fixes
-nothing.
+The log of a failed GitHub Actions run of
+tools/test-run-all-checks.py holds the line "FAIL: a TERM to the
+script while tools/check-install-page.py runs: the script did not
+exit within 300 seconds, so its process group was killed, after
+which it exited -9"; that line does not say where the script was
+blocked.
 
 A new step in .github/workflows/workflow-isolation.yml prints bash
---version before the test step, so the log of a run in which the test
-times out holds the runner's bash version; the step checks nothing,
-and the test lists it as an exception. On a timeout, the test adds
-to the failure text the bash version the script ran under and the
-process state of the hung script, its State line of /proc/<pid>/status
-and its wchan, each read before the kill, so an intermittent timeout
-leaves in the log what a rerun may not show again.
+--version just before the test step, so the log of a run in which
+that test step times out holds the runner's bash version; the new
+step checks nothing, and tools/test-run-all-checks.py lists it as
+an exception. Within the test, a case whose script does not exit
+within a wait's time bound has the process group the script leads
+killed and the timeout named as that case's failure, with the bash
+version the script ran under and the process state of the hung
+script, its State line of /proc/<pid>/status and its wchan, each
+read before that kill, in the failure text, so an intermittent
+timeout leaves in the log what a rerun may not show again.
 
-No pass or fail outcome changes, and tools/run_all_checks.sh does not
-change.
+A read that fails is named in its place, so these reads never
+raise, add text to an already failing case alone, and change no
+case's outcome. tools/run_all_checks.sh does not change.
