@@ -1,0 +1,15 @@
+Say where the form bytes lie in the exempt 1.0.19 zips (#357)
+
+Reword the docstring and the 2 exemption reason strings of
+tools/test-no-private-references.py so they say where the bytes that
+spell a form lie in the 2 exempt zips of release 1.0.19, the skill
+zip and the plugin zip under site/downloads/. The earlier wording
+named only the icon member, cleanlanguage/assets/CL_icon.png, as the
+place those bytes come from. The new wording says that in each zip
+every run of bytes that spells a form lies in the compressed data of
+the icon member or of the context-modes.md member, not in any
+readable text, so no stored text of either zip holds a form. The
+matching code and the exempt paths do not change.
+
+2 reviews of the change that hosted these zips found that the
+earlier wording named only the icon.

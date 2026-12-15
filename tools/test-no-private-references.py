@@ -64,9 +64,12 @@ than all capitals, such as Done, with a number after it; a form split across mor
 break, or across a line break after a comment marker that the list above does not name; and a
 form inside the compressed data of a file, such as a member of a zip archive. Both published
 zips of release 1.0.19, the skill zip site/downloads/cleanlanguage-1.0.19.zip and the plugin
-zip site/downloads/cleanlanguage-plugin-1.0.19.zip, are tracked and exempt: each holds in its
-compressed data a run of bytes that spells a form, from the compressed image data of its
-member cleanlanguage/assets/CL_icon.png, and no text member of either zip holds a form.
+zip site/downloads/cleanlanguage-plugin-1.0.19.zip, are tracked and exempt: in each, every run
+of bytes that spells a form lies in the compressed data of a member, the image
+cleanlanguage/assets/CL_icon.png or the context-modes.md member
+(cleanlanguage/references/context-modes.md in the skill zip,
+cleanlanguage/skills/cleanlanguage/references/context-modes.md in the plugin zip), not in any
+readable text, so no stored text of either zip holds a form.
 
 Exit 0 when the repository holds no form outside the exempt paths and every case passes;
 1 otherwise, with 1 line for each failure.
@@ -127,16 +130,18 @@ EXEMPT = {
     "site/assets/baseline/logos/vendorreplies.png": BASELINE_PIN,
     "site/downloads/cleanlanguage-1.0.19.zip": "the skill zip of the published release 1.0.19, whose"
                                                " sha256 site/downloads/SHA256SUMS lists and the release"
-                                               " publishes; its compressed data holds a run of bytes that"
-                                               " spells a form, from the compressed image data of its"
-                                               " member cleanlanguage/assets/CL_icon.png; no text member"
-                                               " of the zip holds a form",
+                                               " publishes; the runs of bytes that spell a form lie in"
+                                               " the compressed data of its members"
+                                               " cleanlanguage/assets/CL_icon.png and"
+                                               " cleanlanguage/references/context-modes.md, not in any"
+                                               " readable text, so no stored text of the zip holds a form",
     "site/downloads/cleanlanguage-plugin-1.0.19.zip": "the plugin zip of the published release 1.0.19, whose"
                                                       " sha256 site/downloads/SHA256SUMS lists and the release"
-                                                      " publishes; its compressed data holds a run of bytes"
-                                                      " that spells a form, from the compressed image data of"
-                                                      " its member cleanlanguage/assets/CL_icon.png; no text"
-                                                      " member of the zip holds a form",
+                                                      " publishes; the runs of bytes that spell a form lie in"
+                                                      " the compressed data of its members"
+                                                      " cleanlanguage/skills/cleanlanguage/references/context-modes.md"
+                                                      " and cleanlanguage/assets/CL_icon.png, not in any"
+                                                      " readable text, so no stored text of the zip holds a form",
     ".github/squash/277.txt": SQUASH,
     ".github/squash/279.txt": SQUASH,
     ".github/squash/282.txt": SQUASH,
