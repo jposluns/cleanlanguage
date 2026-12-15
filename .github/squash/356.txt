@@ -1,4 +1,4 @@
-Host release zip pairs under site/downloads/ from 1.0.19 (#356)
+Host release zip pairs from 1.0.19 and point the site at v1.0.19 (#356)
 
 From release 1.0.19 the site hosts each release's skill zip beside its
 plugin zip under site/downloads/ as a complete version pair:
@@ -10,6 +10,21 @@ latest line, and /download/checksum stays on the published .sha256. At
 most MAX_HOSTED_VERSIONS (5) pairs stay hosted; the flip removes the
 oldest pair's 4 files when a 6th would stay.
 
+This pull request also carries the flip to 1.0.19 itself. It hosts
+cleanlanguage-1.0.19.zip and cleanlanguage-plugin-1.0.19.zip with
+their .zip.sha256 sidecars under site/downloads/, removes the lone
+cleanlanguage-plugin-1.0.18.zip, rewrites SHA256SUMS to the new pair,
+points /download, /claude/download and the 2 latest redirect lines at
+the hosted 1.0.19 files, records the published release checksum in
+site-src/release.json and on the verify page, which gains a step that
+compares the downloaded file's checksum with the published value, and
+adds the owned site/_headers rules and the site.json static_files
+entries for the 4 hosted files. The flip rides in this pull request
+because release v1.0.19 is already published and the Release checksum
+live check runs on every pull request that touches its tool: this
+change touches tools/check-release-checksum-live.py, so that check
+stays red until the site points at the published v1.0.19.
+
 FIRST_PAIRED_VERSION = 1.0.19 is carried with the same value by
 tools/set-release-links.py, tools/check-release-links.py,
 tools/check-headers.py and tools/check-release-checksum-live.py, which
@@ -20,10 +35,10 @@ layout whenever the release due (the SKILL.md or --version release) is
 not below the latch, and the plugin-only layout whenever the hosted
 version is not below the latch or the release due is above it, in the
 pre-tag placeholder window as in the published state, never keyed on
-the placeholder, so only 1.0.19's own pre-tag window keeps the
-committed 1.0.18 plugin-only hosting until its flip. The live gate
-keys the same rules on the verify page: it refuses the unhosted layout
-whenever the page's version is not below the latch, and the
+the placeholder, so only 1.0.19's own pre-tag window kept the
+committed 1.0.18 plugin-only hosting until the flip above. The live
+gate keys the same rules on the verify page: it refuses the unhosted
+layout whenever the page's version is not below the latch, and the
 plugin-only layout whenever the hosted version is not below the latch
 or the release due (the SKILL.md version in the pre-tag state, the
 page's release otherwise) is above it. Version components are
