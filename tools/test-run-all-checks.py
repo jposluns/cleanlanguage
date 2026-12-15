@@ -204,6 +204,12 @@ cause, and runs none of these cases, and 5 reading cases require that failure of
 with no such line, of a file with carriage returns, of a version that starts with a dot and of a
 file with 2 such lines.
 
+Hung evidence. 3 hung evidence cases run the read of that evidence with its bash --version read,
+kill and reap replaced: a read that raises a MemoryError must still have the bash's process group
+killed, its pipe closed and the bash reaped, and name the MemoryError; a read that times out and
+whose reap times out must name the bash as killed and unreaped when the kill succeeds, and name the
+failed kill and its error instead when the kill raises.
+
 The cases pin the commands, not the script's other shell text, so the test also fails unless the
 sha256 of the committed script is SCRIPT_SHA256. To change the script, read the whole change,
 confirm that it still runs every command line unpiped and exactly once, keeps going after a failure,
@@ -1001,23 +1007,33 @@ def hung_evidence(pid: int) -> str:
                                 start_new_session=True)
         try:
             out = proc.communicate(timeout=10)[0]
-        except subprocess.TimeoutExpired:
-            # Bound this read by communicate's 10 seconds plus the reap's 10, 20 in the worst
-            # case. The bash leads its own session, so killing its group also reaches a process
-            # it started that stayed in that group, and the close and the reap run in a finally
-            # path, so an exception from the kill cannot leave the pipe open. Residuals remain,
-            # for example a process that SIGKILL cannot end within the reap bound, such as one
-            # in an uninterruptible sleep: the bash is then left unreaped and named below as
-            # unreaped, apart from a read that timed out.
+        except BaseException:
+            # Any exception out of the read, a timeout or another such as a MemoryError, kills,
+            # closes and reaps here. Bound this read by communicate's 10 seconds plus the reap's
+            # 10, 20 in the worst case. The bash leads its own session, so killing its group also
+            # reaches a process it started that stayed in that group, and the close and the reap
+            # run in a finally path, so an exception from the kill cannot leave the pipe open.
+            # Residuals remain, for example a group member that SIGKILL cannot end within the
+            # reap bound, such as one in an uninterruptible sleep: when that member is the bash,
+            # the bash is left unreaped and named below as unreaped, in place of the exception out
+            # of the read; any other such member outlives this read, which reaps the bash alone.
+            kill_error = None
             try:
                 os.killpg(proc.pid, signal.SIGKILL)
+            except BaseException as error:
+                kill_error = error
+                raise
             finally:
                 proc.stdout.close()
                 try:
                     proc.wait(timeout=10)
                 except subprocess.TimeoutExpired:
-                    raise RuntimeError("the bash was killed but stayed unreaped after 10 more "
-                                       "seconds") from None
+                    if kill_error is None:
+                        raise RuntimeError("the bash was killed but stayed unreaped after 10 more "
+                                           "seconds") from None
+                    raise RuntimeError("the kill of the bash's process group failed "
+                                       f"({type(kill_error).__name__}: {kill_error}) and the bash "
+                                       "stayed unreaped after 10 more seconds") from None
             raise
         if proc.returncode < 0:
             version = f"a bash whose --version was killed by signal {-proc.returncode}"
@@ -2053,6 +2069,74 @@ def reading(failures: list) -> int:
     return READING_CASES
 
 
+# The hung evidence cases, each a label, the exception the version read raises, the exception the
+# kill raises or None, whether the reap times out, and the version text the evidence must hold.
+EVIDENCE_CASES = (
+    ("a read that raises a MemoryError", MemoryError("stub read"), None, False,
+     "a bash whose --version could not be read (MemoryError: stub read)"),
+    ("a read that times out, a kill that succeeds and a reap that times out",
+     subprocess.TimeoutExpired("bash", 10), None, True,
+     "a bash whose --version could not be read (RuntimeError: the bash was killed but stayed unreaped "
+     "after 10 more seconds)"),
+    ("a read that times out, a kill that raises and a reap that times out",
+     subprocess.TimeoutExpired("bash", 10), PermissionError("stub kill"), True,
+     "a bash whose --version could not be read (RuntimeError: the kill of the bash's process group failed "
+     "(PermissionError: stub kill) and the bash stayed unreaped after 10 more seconds)"),
+)
+
+
+def evidence_cases(failures: list) -> int:
+    """Run hung_evidence on this test's own pid with the bash --version read, the kill and the reap
+    replaced as each case of EVIDENCE_CASES sets: the bash's process group must be killed once,
+    its pipe closed, the bash reaped unless the reap times out, and the version text named."""
+    real_popen, real_killpg = subprocess.Popen, os.killpg
+    for label, read_error, kill_error, reap_hangs, want in EVIDENCE_CASES:
+        made, kills = [], []
+
+        class Stub(real_popen):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                made.append(self)
+
+            def communicate(self, input=None, timeout=None):
+                raise read_error
+
+            def wait(self, timeout=None):
+                if reap_hangs and timeout is not None:
+                    raise subprocess.TimeoutExpired(self.args, timeout)
+                return super().wait(timeout)
+
+        def killpg(pid, sig):
+            kills.append((pid, sig))
+            if kill_error is not None:
+                raise kill_error
+
+        subprocess.Popen, os.killpg = Stub, killpg
+        try:
+            got = hung_evidence(os.getpid())
+        except Exception as error:
+            got = f"an error, {type(error).__name__}: {error}"
+        finally:
+            subprocess.Popen, os.killpg = real_popen, real_killpg
+        reaped = [proc.returncode is not None for proc in made]
+        closed = [proc.stdout.closed for proc in made]
+        for proc in made:
+            proc.stdout.close()
+            real_popen.wait(proc)
+        if len(made) != 1:
+            failures.append(f"hung evidence, {label}: {len(made)} bash --version processes, not 1")
+            continue
+        if kills != [(made[0].pid, signal.SIGKILL)]:
+            failures.append(f"hung evidence, {label}: the kills were {kills!r}, not 1 SIGKILL of the bash's group")
+        if not closed[0]:
+            failures.append(f"hung evidence, {label}: the pipe of the bash was left open")
+        if reaped[0] == reap_hangs:
+            failures.append(f"hung evidence, {label}: the bash was {'' if reaped[0] else 'not '}reaped")
+        if f"the script ran under {want};" not in got:
+            failures.append(f"hung evidence, {label}: the evidence is {got!r}, which does not name {want!r}")
+    return len(EVIDENCE_CASES)
+
+
 def main() -> int:
     failures = []
     try:
@@ -2064,6 +2148,7 @@ def main() -> int:
         count, steps, lines = coverage(failures)
         pinned = read_pin(failures)
         cases = behaviour(lines, failures, pinned) if pinned is not None else 0
+        evidence = evidence_cases(failures)
     finally:
         # The failures found so far print also when an error ends the test, so none is lost.
         for failure in failures:
@@ -2071,7 +2156,8 @@ def main() -> int:
     if failures:
         return 1
     print(f"OK: {count} workflows, {steps} run steps, {len(lines)} command lines in tools/run_all_checks.sh, "
-          f"{cases} behaviour cases, {reads} reading cases, {installs} install step cases")
+          f"{cases} behaviour cases, {reads} reading cases, {installs} install step cases, "
+          f"{evidence} hung evidence cases")
     return 0
 
 

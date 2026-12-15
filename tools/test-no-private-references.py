@@ -141,8 +141,7 @@ EXEMPT = {
                                                       " the compressed data of its members"
                                                       " cleanlanguage/assets/CL_icon.png and"
                                                       " cleanlanguage/skills/cleanlanguage/references/context-modes.md,"
-                                                      " not in any"
-                                                      " readable text, so no stored text of the zip holds a form",
+                                                      " not in any readable text, so no stored text of the zip holds a form",
     ".github/squash/277.txt": SQUASH,
     ".github/squash/279.txt": SQUASH,
     ".github/squash/282.txt": SQUASH,
