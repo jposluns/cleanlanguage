@@ -975,19 +975,15 @@ def make_tree(tmp: Path, lines: list, claude: bool, pin_bytes: bytes) -> dict:
 
 
 def hung_evidence(pid: int) -> str:
-    """The bash version the script ran under and the process state of the hung script at pid, its
-    State line of /proc/<pid>/status and its wchan, each read before wait_bounded's kill, for a
-    timeout's failure text, so an intermittent timeout leaves in the log what a rerun may not show
-    again. The version is read from the resolved bash that make_tree links onto each case's PATH;
-    a read that fails is named in its place, so this never raises and adds text to an already
-    failing case alone, changing no case's outcome."""
-    try:
-        first = subprocess.run([os.path.realpath(shutil.which("bash")), "--version"], stdout=subprocess.PIPE,
-                               stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace",
-                               timeout=10).stdout.split("\n", 1)[0]
-        version = first if first else "a bash whose --version printed nothing"
-    except Exception as error:
-        version = f"a bash whose --version could not be read ({type(error).__name__}: {error})"
+    """The process state of the hung script at pid, its State line of /proc/<pid>/status and its
+    wchan, each read at the timeout, before the version read and before wait_bounded's kill, so a
+    slow version read cannot turn the captured state into a later one, and the bash version the
+    script ran under, for a timeout's failure text, so an intermittent timeout leaves in the log
+    what a rerun may not show again. The version is read from the resolved bash that make_tree
+    links onto each case's PATH, with stdin on /dev/null so it cannot wait on this test's stdin,
+    and one that exits nonzero is named with its exit status; a read that fails is named in its
+    place, so this never raises and adds text to an already failing case alone, changing no case's
+    outcome."""
     try:
         lines = Path(f"/proc/{pid}/status").read_text(encoding="utf-8", errors="replace").split("\n")
         state = next((" ".join(line.split()) for line in lines if line.startswith("State:")),
@@ -998,6 +994,28 @@ def hung_evidence(pid: int) -> str:
         wchan = Path(f"/proc/{pid}/wchan").read_text(encoding="utf-8", errors="replace").strip() or "0"
     except OSError as error:
         wchan = f"could not be read ({type(error).__name__}: {error})"
+    try:
+        proc = subprocess.Popen([os.path.realpath(shutil.which("bash")), "--version"],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+        try:
+            out = proc.communicate(timeout=10)[0]
+        except subprocess.TimeoutExpired:
+            # Keep the 10-second bound absolute: kill the bash, close its pipe unread, so no
+            # holder of the write end can block this, and give the reap its own bound. The one
+            # residual is a bash that SIGKILL cannot end within that bound (an uninterruptible
+            # sleep): it is left unreaped and named below through the raised TimeoutExpired.
+            proc.kill()
+            proc.stdout.close()
+            proc.wait(timeout=10)
+            raise
+        if proc.returncode != 0:
+            version = f"a bash whose --version exited {proc.returncode}"
+        else:
+            first = out.split("\n", 1)[0]
+            version = first if first else "a bash whose --version printed nothing"
+    except Exception as error:
+        version = f"a bash whose --version could not be read ({type(error).__name__}: {error})"
     return f"the script ran under {version}; before the kill the hung script's {state}, wchan {wchan}"
 
 
@@ -1006,7 +1024,11 @@ def wait_bounded(child, timeout: int, failures: list, what: str):
     then appended to failures as that case's named failure, not raised as an error that would end
     this test with the later cases unrun, together with hung_evidence read before the kill, and
     the whole process group that child leads through start_new_session is killed with KILL, so a
-    blocked process, such as a cat whose open of a FIFO never returns, does not outlive the case."""
+    blocked process, such as a cat whose open of a FIFO never returns, does not outlive the case.
+    The group still runs while hung_evidence reads, so a member may exit or act between the read
+    and the kill and change the evidence text of a case that has already failed, never its
+    outcome; stopping the group first would replace the very State and wchan being read with the
+    stop's own."""
     try:
         return child.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
