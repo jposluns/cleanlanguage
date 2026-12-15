@@ -1,0 +1,10 @@
+Name the plugin zip's members in the skill zip's order (#360)
+
+The exemption reason of the plugin zip in
+tools/test-no-private-references.py now names its 2 members in the
+same order as the reason of the skill zip, with the icon first:
+cleanlanguage/assets/CL_icon.png, then
+cleanlanguage/skills/cleanlanguage/references/context-modes.md.
+
+Apart from this text, only that string changes; what the suite
+checks stays the same.
