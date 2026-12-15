@@ -560,7 +560,7 @@ class DraftRuleTest(unittest.TestCase):
                 self.expect_fail(self.with_draft(lines), f"{pattern} detaches Content-Security-Policy; only 1 set line")
 
     def test_noindex_detached_under_draft_fails(self):
-        # The review's mutant M9.
+        # A later rule on a narrower draft path that detaches X-Robots-Tag re-exposes the draft to indexing.
         self.expect_fail(self.with_draft(DRAFT_LINES + ["", "/draft/install/*", "  ! X-Robots-Tag"]),
                          "/draft/install/* detaches X-Robots-Tag")
 

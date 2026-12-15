@@ -3725,7 +3725,7 @@ class LatchTest(unittest.TestCase):
         self.assertEqual(code, 0, output)
 
     def test_the_pre_tag_window_the_plugin_only_layout_at_the_latch_fails(self):
-        # The rollback the round-2 fix closes: the hosted version itself is at the latch, so the plugin-only layout
+        # The rollback the latch refuses: the hosted version itself is at the latch, so the plugin-only layout
         # fails in the placeholder window too, keyed on the hosted version, never on the placeholder.
         self.pre_tag()
         self.host("1.0.13", OTHER)
@@ -3735,7 +3735,7 @@ class LatchTest(unittest.TestCase):
                               "the published state")
 
     def test_the_pre_tag_window_above_the_latch_cannot_keep_the_plugin_only_layout(self):
-        # The rollback the round-3 fix closes: the hosted version sits below the latch, so the hosted key alone
+        # The rollback the version due refuses: the hosted version sits below the latch, so the hosted key alone
         # passes it, but SKILL.md has moved above the latch, whose release followed a flip that hosted its
         # predecessor's pair, so the kept plugin-only layout is a rollback and fails, keyed on the version due.
         self.pre_tag()
@@ -3746,7 +3746,7 @@ class LatchTest(unittest.TestCase):
                               "state, so no pre-pair layout may be kept")
 
     def test_the_pre_tag_window_the_unhosted_layout_at_and_above_the_latch_fails(self):
-        # The deletion the round-2 fix closes: with nothing hosted the latch keys on the SKILL.md version (1.0.14),
+        # The deletion the latch refuses: with nothing hosted the latch keys on the SKILL.md version (1.0.14),
         # at the latch and above it alike, so the placeholder window cannot keep the unhosted layout either.
         for latch in ("1.0.14", "1.0.13"):
             with self.subTest(latch):
