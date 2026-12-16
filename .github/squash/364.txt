@@ -1,0 +1,62 @@
+Name the cleanup error in a note on the read interrupt (#364)
+
+In wait_bounded in tools/test-run-all-checks.py, when the evidence read
+raised an interrupt and the kill or the reap of the hung script's group
+then raises an Exception, the cleanup error is no longer assigned as the
+interrupt's __cause__. That assignment also set the interrupt's
+__suppress_context__, which hid its context in the default traceback,
+and formed a cause cycle. The cleanup error is now named, with its type
+and text, in a note that add_note adds to the interrupt. The interrupt
+propagates in its place, never raised from that Exception, with the
+__cause__, __context__ and __suppress_context__ it arrived with. As
+before, a kill or reap Exception propagates over a read Exception, and a
+kill or reap interrupt propagates itself.
+
+The wait_bounded docstring now says that __suppress_context__ also stays
+untouched, describes the note, and says that no cause is assigned, no
+context is suppressed and no cause cycle is formed. It no longer says
+that the interrupt's cause is unset until then. The hung_evidence
+docstring now says that a reap that raises also leaves the script
+unreaped, and that a failed kill skips the reap. The paragraph near the
+top of the test that describes the hung evidence cases and the
+evidence_compound_cases docstring now say that a kill or reap Exception
+is named in a note added to a read interrupt, which propagates in its
+place with its cause and context untouched.
+
+In evidence_compound_cases, the case that runs wait_bounded with an
+interrupt out of the read and a kill that raises a PermissionError now
+requires that the interrupt has no cause and an unsuppressed context,
+and that a note names the PermissionError. The chain case table gains 3
+columns: the cause that the read's exception arrives with, the text that
+its single required note must hold or None for no notes, and its
+required __suppress_context__. The stub evidence read raises its
+exception from that cause when a row gives one, and each chain case now
+checks the notes and __suppress_context__. The 2 chain cases that
+required a kill or reap Exception as the interrupt's cause now require
+no cause and 1 note that names that Exception.
+
+The suite gains 4 chain cases, and its OK line now counts 28 hung
+evidence cases. Of these, 2 are labelled a pin of behaviour that already
+passes before this change: a MemoryError out of the read whose kill
+raises a PermissionError, and a MemoryError out of the read whose reap
+raises an OSError. In each, the cleanup error must propagate with the
+MemoryError as its context and no note. The third runs an interrupt out
+of the read, raised while handling a MemoryError, whose reap raises an
+OSError: the interrupt must propagate with no cause, the MemoryError as
+its unsuppressed context, and 1 note that names the OSError. The fourth
+runs an interrupt that the read raises from a ValueError, with a kill
+that raises a PermissionError: the interrupt must keep the ValueError as
+its cause and __suppress_context__ set, with 1 note that names the
+PermissionError. The paragraph near the top of the test now counts 28.
+
+A new comment says that on the earlier wait_bounded body, which set a
+kill or reap Exception as a read interrupt's __cause__, 5 cases fail:
+the PermissionError kill case above, the 2 chain cases that now require
+a note, and the last 2 new chain cases. The other 5 chain cases pass on
+that body and only pin behaviour. The comment also says that 2
+COMPOUND_CASES rows, an interrupt out of the reap after a kill that
+raises and an interrupt out of the read whose reap raises a second
+interrupt, exercise hung_evidence directly and never call wait_bounded,
+so no wait_bounded body makes them fail.
+
+Apart from this text, only tools/test-run-all-checks.py changes.
