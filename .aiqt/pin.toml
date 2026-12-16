@@ -9,7 +9,7 @@
 [source]
 name = "aiqt-guardrails"
 homepage = "https://aiqt.ai"
-license = "Apache-2.0"  # licence of the adopted v1.0.0 source: the pack's NOTICE states on line 7 that the Apache License 2.0 grant applies to every earlier version of AIQT, merged upstream in guardrails merge commit 2f710ec09e6d2a138cc7aeaec55e434e063d94f9; NOTICE.md and .claude/CLAUDE.md state the same licence
+license = "Apache-2.0"  # licence of the adopted v1.0.0 source: the pack's NOTICE states on line 7 that the Apache License 2.0 grant applies to every earlier version of AIQT, a statement added upstream in guardrails commit 2f710ec09e6d2a138cc7aeaec55e434e063d94f9, the squash commit of guardrails pull request 1399 on its main branch; NOTICE.md and .claude/CLAUDE.md state the same licence
 author = "Jeff Posluns"
 vendored-from = "/opt/guardrails/guardrails"   # local pack checkout at adoption time
 adopted = "2026-09-05"
