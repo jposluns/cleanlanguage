@@ -221,9 +221,9 @@ Behaviour:
     plugin digest, and the committed ``SHA256SUMS`` to be byte-equal to the
     published one.
     The hosted skill side and the pair latch: outside the unhosted state the
-    gate reads, of the hosted files, only the 4 pair files of the hosted
-    version, the version the committed ``SHA256SUMS`` names; no file of an
-    older kept pair is read. The committed skill zip of that version, when
+    gate reads, of the hosted files, only the committed ``SHA256SUMS`` and the
+    4 pair files of the hosted version, the version that ``SHA256SUMS``
+    names; no file of an older kept pair is read. The committed skill zip of that version, when
     it is hosted, is held to the skill line of the committed ``SHA256SUMS``,
     each committed ``.zip.sha256`` sidecar of that version's 2 zips is held
     to its zip's digest and name, '<digest>
@@ -254,8 +254,9 @@ Behaviour:
     ``cleanlanguage*`` entry or 2nd plugin zip under ``site/downloads/``,
     the completeness, the 5-pair cap and the not-above-current bound of the
     older kept version pairs, the bytes, digests and file types of those
-    older pairs' zips and sidecars (this gate reads no hosted file outside
-    the hosted version's 4 pair files), and every ``site/_redirects`` line
+    older pairs' zips and sidecars (this gate reads no hosted file other than
+    ``SHA256SUMS`` and the hosted version's 4 pair files), and every
+    ``site/_redirects`` line
     this gate
     does not read there (the plugin latest line, the 3 skill-side lines and
     any hijacked hosted path included) are held by check 9
@@ -1532,7 +1533,8 @@ def check_plugin_side(version: str, redirects: str, pending: bool, current: str 
     version, the hosted zip a regular file hashing to its line, the pre-tag bound, and the hosted version against
     the verify page) runs before the state branch, so a problem it finds is reported before any stop of the download
     (UNREPORTED_PLUGIN_PROBLEMS). In the pre-tag and published states this function reads, of the hosted files, only
-    the 4 pair files of the hosted version, the version the committed SHA256SUMS names; a stray cleanlanguage* entry
+    the committed SHA256SUMS and the 4 pair files of the hosted version, the version that SHA256SUMS names; a stray
+    cleanlanguage* entry
     or 2nd plugin zip, the completeness, cap and not-above-current bound of the older kept pairs, the bytes, digests
     and file types of those older pairs' zips and sidecars, and the redirect lines this gate
     does not read there (the plugin latest line and the 3 skill-side lines included) are

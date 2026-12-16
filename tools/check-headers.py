@@ -493,10 +493,13 @@ def owned_rule_names(hosted: set[str]) -> list[str]:
 def stray_problems(hosted: set[str]) -> list[str]:
     """Check 7: each hosted name that is not SHA256SUMS or a version-named zip or .zip.sha256 sidecar of either
     hosted family (hosted_files lists every other cleanlanguage name outside the real hosted instructions files) is
-    a stray and fails, as stray_entries of tools/set-release-links.py and check 9 of tools/check-release-links.py
-    refuse the same entry, so a hosted near-miss name, such as cleanlanguage.zip, cleanlanguage-skill-latest.zip or
+    a stray and fails, as tools/set-release-links.py and check 9 of tools/check-release-links.py refuse the same
+    entry, so a hosted near-miss name, such as cleanlanguage.zip, cleanlanguage-skill-latest.zip or
     cleanlanguage-plugin-latest.zip, which could shadow a redirect or be served without its owned headers, never
-    passes this gate alone."""
+    passes this gate alone. The writer lists a near-miss name outside the cleanlanguage-plugin prefix with
+    stray_entries, which refuse_other_plugin_entries refuses; it lists a cleanlanguage-plugin* near-miss name with
+    family_entries instead, and refuses it with validate_pairs on a run that holds the hosted pairs to that function
+    and with refuse_other_plugin_entries on every other run."""
     return [f"site/downloads/{name} is hosted, but it is not SHA256SUMS, a hosted instructions file or a "
             "version-named zip or .zip.sha256 sidecar of a hosted family."
             for name in sorted(hosted - set(owned_rule_names(hosted)))]
