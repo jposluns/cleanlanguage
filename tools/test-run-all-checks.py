@@ -1011,9 +1011,9 @@ def hung_evidence(pid: int) -> str:
     to the caller, after a bash started here and not yet reaped has had its process group killed,
     its pipe closed and its reap bounded by 10 seconds, and wait_bounded then kills the hung
     script's group and reaps it before the exception propagates, unless its kill fails with an
-    error other than ProcessLookupError, which skips the reap, with no unbounded wait for a
-    script that was never killed, or the reap itself raises; either leaves the script
-    unreaped."""
+    error other than ProcessLookupError or the reap itself raises: a failed kill skips the
+    reap, with no unbounded wait for a script that was never killed, and either path leaves
+    the script unreaped."""
     try:
         lines = Path(f"/proc/{pid}/status").read_text(encoding="utf-8", errors="replace").split("\n")
         state = next((" ".join(line.split()) for line in lines if line.startswith("State:")),
@@ -1125,8 +1125,8 @@ def wait_bounded(child, timeout: int, failures: list, what: str):
     context is suppressed and no cause cycle is formed, and the rendered traceback shows the
     note, the interrupt and every exception in its own chain. So on every path no exception
     already raised is dropped: each one propagates, sits in the propagating exception's
-    __context__, or is named in its note, and an interrupt is never demoted below an
-    Exception.
+    __context__ or __cause__, or is named in its note, and an interrupt is never demoted below
+    an Exception.
     The group still runs while hung_evidence reads, so a member may exit or act between the read
     and the kill and change the evidence text of a case that has already failed, never its
     outcome; stopping the group first would replace the very State and wchan being read with the
@@ -2612,17 +2612,19 @@ def evidence_compound_cases(failures: list) -> int:
         failures.append(f"hung evidence, {label}: failures {found_both!r} were recorded although "
                         "the interrupt propagated")
 
-    # Eight cases exercise what wait_bounded propagates when the evidence read raises: the case
-    # above, the first five chain cases below, and the COMPOUND_CASES rows "an interrupt out of
-    # the reap after a kill that raises" and "an interrupt out of the read whose reap raises a
-    # second interrupt". Four of the eight fail on the wait_bounded body that predates this
-    # chain preservation and prove it: the case above, "an interrupt out of the read whose reap
-    # raises after the kill succeeded", "an interrupt out of the read that keeps its context
-    # when the kill fails" and "an interrupt out of the reap after a kill that raises". The
-    # other four already pass on that body and only pin it: "an interrupt out of the read whose
-    # reap raises a second interrupt", "an interrupt out of the read that keeps its context
-    # through the kill and the reap", "an Exception out of the read whose kill raises an
-    # interrupt" and "interrupts out of both the read and the kill".
+    # The case above and every chain case below exercise wait_bounded with an evidence read
+    # that raises. The COMPOUND_CASES rows "an interrupt out of the reap after a kill that
+    # raises" and "an interrupt out of the read whose reap raises a second interrupt" exercise
+    # hung_evidence directly and never call wait_bounded, so no wait_bounded body makes them
+    # fail. On the wait_bounded body that predates this chain preservation, whose cleanup set
+    # a kill or reap Exception as a read interrupt's __cause__, five cases fail and prove the
+    # preservation: the case above, "an interrupt out of the read whose reap raises after the
+    # kill succeeded", "an interrupt out of the read that keeps its context when the kill
+    # fails", and the last two chain cases. The other five chain cases pass on that body and
+    # only pin: "an interrupt out of the read that keeps its context through the kill and the
+    # reap", "an Exception out of the read whose kill raises an interrupt", "interrupts out of
+    # both the read and the kill", and the two rows labelled a pin of behaviour that already
+    # passes before this change.
     # Each chain case: a label, the exception the evidence read raises, the MemoryError the read
     # is handling when it raises or None, the cause the read's exception arrives with or None,
     # the exception the kill raises or None, the exception the reap raises or None, then the
