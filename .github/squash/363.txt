@@ -1,0 +1,64 @@
+Keep the evidence read's exception chain in wait_bounded (#363)
+
+In wait_bounded in tools/test-run-all-checks.py, the kill and the reap
+of a hung script no longer run in a finally path after the evidence
+read. The read now sits in a try. When it raises, the kill and the reap
+run inside its except handler, which ends in a bare raise, so with no
+cleanup error the read's exception propagates with the __context__ and
+__cause__ it arrived with untouched. When the read returns, the kill and
+the reap run after the try, and an error out of either propagates as
+itself.
+
+An interrupt (a BaseException that is no Exception) out of the kill or
+the reap always propagates, with the read's exception as its context. An
+Exception out of the kill or the reap propagates over a read Exception,
+which stays its context. When the read raised an interrupt, a kill or
+reap Exception is set as that interrupt's __cause__ and the interrupt
+propagates in its place. Before, an Exception out of the kill or the
+reap in the finally path propagated in place of an interrupt out of the
+read.
+
+As before, the unbounded reap runs only after a kill that succeeded or
+raised ProcessLookupError. Any other kill error joins the chain as
+described above and leaves the script unreaped, with no unbounded wait
+for a script that was never killed.
+
+The wait_bounded docstring no longer mentions a finally path and now
+says what propagates on each path. The hung_evidence docstring now says
+that wait_bounded kills the hung script's group and reaps it before the
+exception propagates, unless its kill fails with an error other than
+ProcessLookupError, which leaves the script unreaped. The paragraph near
+the top of the test that describes the hung evidence cases and the
+evidence_compound_cases docstring now say that the first interrupt out
+of the read, the kill, the pipe close or the reap propagates, and that a
+failed kill stays named together with the read's error unless the reap
+times out, which names the failed kill and the unreaped bash in its
+place. Both also describe the chain that wait_bounded keeps. The comment
+on COMPOUND_CASES now says that the interrupt that must propagate is the
+first in step order when 2 steps raise one.
+
+In evidence_compound_cases, the scan for a case's KeyboardInterrupt now
+includes the reap's exception after those of the read, the kill and the
+pipe close.
+
+The suite gains 8 cases, and its OK line now counts 24 hung evidence
+cases. Of these, 2 are new COMPOUND_CASES that run hung_evidence with an
+interrupt out of the reap: one after a version read that times out and a
+kill that raises a PermissionError, and one after an interrupt out of
+the read. Another runs wait_bounded with an interrupt out of the
+evidence read and a kill that raises a PermissionError, and checks that
+the interrupt propagates with the PermissionError as its cause, with no
+wait after the bounded one. The other 5 run wait_bounded with: an
+interrupt out of the read whose reap then raises an OSError, which must
+be its cause; an interrupt out of the read, raised while handling a
+MemoryError, that must keep that MemoryError as its context through a
+kill and a reap that succeed, and also through a kill that raises a
+PermissionError, which must be its cause; a MemoryError out of the read
+whose kill raises an interrupt, which must propagate with the
+MemoryError as its context; and interrupts out of both the read and the
+kill, where the kill's must propagate with the read's as its context.
+Each of these 6 wait_bounded cases also checks 1 SIGKILL of the script's
+group, the waits, with no reap after a failed kill, and that no failure
+is recorded. The paragraph near the top of the test now counts 24.
+
+Apart from this text, only tools/test-run-all-checks.py changes.
