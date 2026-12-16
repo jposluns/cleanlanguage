@@ -1,0 +1,29 @@
+Say what the live gate reads and what refuses a near-miss name (#366)
+
+In tools/check-release-checksum-live.py, 2 passages of the module
+docstring and the check_plugin_side docstring said that, outside the
+unhosted state, the gate reads only the 4 pair files of the hosted
+version among the hosted files. The gate also reads the committed
+site/downloads/SHA256SUMS, which names that version, and the exit 3 text
+of the same module docstring already counted it among the hosted files
+that the gate reads. The passage on the hosted skill side and the pair
+latch, the passage on the scope against check 9 and the
+check_plugin_side docstring now say that the gate reads, of the hosted
+files, only the committed SHA256SUMS and the 4 pair files of the hosted
+version.
+
+In tools/check-headers.py, the stray_problems docstring said that
+stray_entries of tools/set-release-links.py and check 9 of
+tools/check-release-links.py refuse each hosted near-miss name that
+check 7 fails. That holds for stray_entries only with a near-miss name
+outside the cleanlanguage-plugin prefix: stray_entries lists such a
+name, and refuse_other_plugin_entries refuses it. The writer lists a
+cleanlanguage-plugin* near-miss name, such as
+cleanlanguage-plugin-latest.zip, with family_entries instead, and
+refuses it with validate_pairs on a run that holds the hosted pairs to
+that function and with refuse_other_plugin_entries on every other run.
+The docstring now credits tools/set-release-links.py as a whole in its
+first sentence and then names those functions.
+
+Only docstrings in tools/check-release-checksum-live.py and
+tools/check-headers.py change, so no behaviour changes.
