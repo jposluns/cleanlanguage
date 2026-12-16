@@ -1,0 +1,23 @@
+Record the adopted AIQT source's licence as Apache 2.0 (#365)
+
+In .aiqt/pin.toml, the license field of [source] now reads Apache-2.0
+as the licence of the adopted v1.0.0 source. Before, it named the
+pack's earlier licence, with a comment that the author had since
+relicensed the pack to Apache-2.0 and that the field would advance on a
+re-vendor to an Apache-licensed release.
+
+No re-vendor is needed. Line 7 of the pack's NOTICE file states that
+the Apache License 2.0 grant applies to every earlier version of AIQT,
+which includes the adopted v1.0.0 release. Upstream, that line was added
+by the guardrails commit that squash-merged pull request 1399 into the
+pack's main branch. The new comment on the field cites NOTICE line 7
+and names that commit by its full hash. NOTICE.md and .claude/CLAUDE.md
+already state the same licence.
+
+The row of tools/licence-names-allowlist.tsv that excused the old
+licence line of .aiqt/pin.toml is removed. The new line names none of
+the terms that tools/check-licence-names.py searches for, so the row
+would otherwise be reported as stale.
+
+Apart from this text, only .aiqt/pin.toml and
+tools/licence-names-allowlist.tsv change.
