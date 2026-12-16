@@ -1,0 +1,48 @@
+Clean up after any exception from the hung_evidence bash read (#361)
+
+hung_evidence in tools/test-run-all-checks.py now runs its cleanup
+after any exception out of the bash version read, such as a
+MemoryError, where it ran before only after a timeout. The read
+stays bounded at 20 seconds in the worst case: communicate's 10
+seconds plus the reap's 10.
+
+The helper now kills the process group of the bash only when
+communicate has not already reaped the bash. A reaped pid may name a
+reused process group, whose kill could reach an unrelated process or
+raise a ProcessLookupError that would displace the read's exception.
+
+A kill that raises is now kept and named after the reap, whether or
+not the reap then succeeds. When the reap succeeds, the failure text
+names the failed kill together with the read's exception; when the
+reap times out, it names the failed kill and the unreaped bash. The
+reap now runs in a finally path after the pipe close, so a pipe
+close that raises cannot skip the bounded reap.
+
+The /proc reads of State and wchan now catch any Exception rather
+than OSError alone, and the docstring now states that a version read
+that fails with an Exception is named in its place, so that no
+Exception escapes. A BaseException that is no Exception, such as a
+KeyboardInterrupt out of the read or the kill, is not caught: it
+propagates after the cleanup and is never turned into the
+reap-timeout RuntimeError. The residual comment now covers any group
+member other than the bash that SIGKILL cannot end within the reap
+bound: it outlives the read, which reaps the bash alone.
+
+wait_bounded now kills the hung script's process group and reaps the
+script in a finally path, so even when the evidence read raises,
+such as a KeyboardInterrupt that hung_evidence re-raises, the group
+is killed and the script reaped before the exception propagates.
+
+The suite gains 9 hung evidence cases, and its OK line now counts
+them. They replace the bash --version read, the kill and the reap,
+the /proc reads, the pipe close, or the evidence read in
+wait_bounded, and check what each path must kill, close, reap, name
+or propagate. The case of a read that times out, a kill that
+succeeds and a reap that times out pins behaviour that already
+passed before this change. A new paragraph near the top of the test
+describes the 9 cases.
+
+In tools/test-no-private-references.py, a string split across 2
+source lines is joined onto 1 line, with its value unchanged.
+Apart from this text, only tools/test-run-all-checks.py and
+tools/test-no-private-references.py change.
