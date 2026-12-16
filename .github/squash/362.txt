@@ -1,0 +1,47 @@
+Keep interrupts and kill errors through hung evidence cleanup (#362)
+
+In hung_evidence in tools/test-run-all-checks.py, the cleanup after
+a failed bash version read no longer runs the reap in a finally path
+after the pipe close. The close and the reap now each run with any
+exception caught, so an exception from one step never skips a later
+one.
+
+After this cleanup, the first interrupt or exit (a BaseException that
+is no Exception) out of the read, the kill, the close or the reap is
+re-raised, even when another step raised an Exception, and is never
+turned into the reap-timeout RuntimeError. Before, an Exception from
+the close or the reap propagated in place of an interrupt out of the
+read or the kill, and an interrupt out of the close gave way to the
+reap-timeout RuntimeError when the reap timed out.
+
+With no interrupt pending, a kill that raises stays named together
+with the read's error even when the close or the reap also raises an
+Exception; before, that Exception propagated in their place. A reap
+that times out is the one path where this does not hold: as before,
+the reap-timeout RuntimeError names the failed kill and the unreaped
+bash. With no interrupt, no failed kill and no reap timeout, an
+Exception out of the reap, or else one out of the close, is raised
+in place of the read's error, as before. The comment on the kill now
+says that the close and the reap always run, and on which paths a
+failed kill stays named.
+
+wait_bounded now runs its unbounded wait for the hung script only
+after a kill of the script's process group that succeeded or raised
+ProcessLookupError. Any other kill error now propagates at once and
+leaves the script unreaped. Before, the wait ran in a finally path
+after any kill, so a script that a failed kill did not end could
+block the test indefinitely. The docstring now says so.
+
+The suite gains 7 cases, and its OK line now counts 16 hung evidence
+cases. Of these, 6 run hung_evidence with 2 faults at once: an
+interrupt out of the read with a pipe close or a reap that raises a
+MemoryError, an interrupt out of the kill with a pipe close that
+raises, an interrupt out of the pipe close with a reap that times
+out, and a kill that raises a PermissionError with a pipe close or a
+reap that raises a MemoryError. The 7th runs wait_bounded with a
+kill of the hung script's group that raises a PermissionError, and
+checks that the error propagates with no wait after the bounded one.
+The paragraph near the top of the test that describes the hung
+evidence cases now counts 16 and covers these compound faults.
+
+Apart from this text, only tools/test-run-all-checks.py changes.
