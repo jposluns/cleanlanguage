@@ -204,7 +204,7 @@ cause, and runs none of these cases, and 5 reading cases require that failure of
 with no such line, of a file with carriage returns, of a version that starts with a dot and of a
 file with 2 such lines.
 
-Hung evidence. 9 hung evidence cases run the read of that evidence with its bash --version read,
+Hung evidence. 16 hung evidence cases run the read of that evidence with its bash --version read,
 kill and reap replaced, with its /proc reads or its pipe close replaced, or wait_bounded with the
 evidence read replaced: a read that raises a MemoryError must still have the bash's process group
 killed, its pipe closed and the bash reaped, and name the MemoryError; a bash that communicate
@@ -216,7 +216,11 @@ failed kill together with the read's error; a /proc read that raises a MemoryErr
 in the evidence, not raised; a KeyboardInterrupt out of the read must propagate after the kill,
 the close and the bounded reap; a pipe close that raises must not skip the reap; and an evidence
 read that raises must still leave the hung script's group killed and the script reaped by
-wait_bounded.
+wait_bounded. Compound faults lose nothing: a KeyboardInterrupt out of the read, the kill or the
+pipe close still propagates when another cleanup step raises an Exception or the reap times out;
+a kill that raises stays named together with the read's error when the pipe close or the reap
+then raises an Exception; and a kill of the hung script's group that fails inside wait_bounded
+propagates at once, with no unbounded wait for a script that was never killed.
 
 The cases pin the commands, not the script's other shell text, so the test also fails unless the
 sha256 of the committed script is SCRIPT_SHA256. To change the script, read the whole change,
@@ -1026,12 +1030,17 @@ def hung_evidence(pid: int) -> str:
             # killed: a reaped pid may name a reused process group, whose kill could reach an
             # unrelated process or raise a ProcessLookupError that would displace the read's
             # exception. The bash leads its own session, so killing its group also reaches a
-            # process it started that stayed in that group, and the close and the reap run in
-            # finally paths, so an exception from the kill or the close cannot leave the pipe
-            # open or the bash unreaped. A kill that raises is kept and named after the reap,
-            # together with the read's exception, which stays named. An interrupt or exit, a
-            # BaseException that is no Exception, out of the read or the kill is re-raised after
-            # this cleanup, never turned into the reap-timeout RuntimeError. Residuals remain,
+            # process it started that stayed in that group, and the close and the reap always
+            # run, each with its exception caught, so an exception from one step never skips a
+            # later one. An interrupt or exit, a BaseException that is no Exception, out of the
+            # read, the kill, the close or the reap is re-raised after this cleanup, even when
+            # another step raises an Exception, never turned into the reap-timeout RuntimeError.
+            # With no interrupt pending, a kill that raises is kept and named after the reap,
+            # together with the read's exception, which stays named, even when the close or the
+            # reap also raises an Exception, on every path but one: a reap that times out is
+            # named by the reap-timeout RuntimeError instead, together with the failed kill.
+            # With no interrupt, no failed kill and no reap timeout, an Exception out of the
+            # reap, or else one out of the close, is named in the read's place. Residuals remain,
             # for example a group member that SIGKILL cannot end within the reap bound, such as
             # one in an uninterruptible sleep: when that member is the bash, the bash is left
             # unreaped and named below as unreaped, in place of the exception out of the read;
@@ -1042,30 +1051,35 @@ def hung_evidence(pid: int) -> str:
                     os.killpg(proc.pid, signal.SIGKILL)
                 except BaseException as error:
                     kill_error = error
-            interrupt = None
-            if not isinstance(read_error, Exception):
-                interrupt = read_error
-            elif kill_error is not None and not isinstance(kill_error, Exception):
-                interrupt = kill_error
+            close_error = None
             try:
                 proc.stdout.close()
-            finally:
-                try:
-                    proc.wait(timeout=10)
-                except subprocess.TimeoutExpired:
-                    if interrupt is None and kill_error is None:
-                        raise RuntimeError("the bash was killed but stayed unreaped after 10 more "
-                                           "seconds") from None
-                    if interrupt is None:
-                        raise RuntimeError("the kill of the bash's process group failed "
-                                           f"({type(kill_error).__name__}: {kill_error}) and the bash "
-                                           "stayed unreaped after 10 more seconds") from None
+            except BaseException as error:
+                close_error = error
+            reap_error = None
+            try:
+                proc.wait(timeout=10)
+            except BaseException as error:
+                reap_error = error
+            interrupt = next((error for error in (read_error, kill_error, close_error, reap_error)
+                              if error is not None and not isinstance(error, Exception)), None)
             if interrupt is not None:
                 raise interrupt
+            if isinstance(reap_error, subprocess.TimeoutExpired):
+                if kill_error is None:
+                    raise RuntimeError("the bash was killed but stayed unreaped after 10 more "
+                                       "seconds") from None
+                raise RuntimeError("the kill of the bash's process group failed "
+                                   f"({type(kill_error).__name__}: {kill_error}) and the bash "
+                                   "stayed unreaped after 10 more seconds") from None
             if kill_error is not None:
                 raise RuntimeError("the kill of the bash's process group failed "
                                    f"({type(kill_error).__name__}: {kill_error}) after the read "
                                    f"raised {type(read_error).__name__}: {read_error}") from None
+            if reap_error is not None:
+                raise reap_error
+            if close_error is not None:
+                raise close_error
             raise
         if proc.returncode < 0:
             version = f"a bash whose --version was killed by signal {-proc.returncode}"
@@ -1087,7 +1101,10 @@ def wait_bounded(child, timeout: int, failures: list, what: str):
     blocked process, such as a cat whose open of a FIFO never returns, does not outlive the case.
     The kill and the reap run in a finally path, so even when the evidence read raises, such as a
     KeyboardInterrupt that hung_evidence re-raises, the group is still killed and child reaped
-    before the exception propagates.
+    before the exception propagates. The reap runs only after a kill that succeeded or found no
+    process group: a kill that fails with any other error propagates without the reap and leaves
+    child unreaped, since a child the kill did not end may never exit, so a wait for it, which
+    has no bound, could block this test indefinitely.
     The group still runs while hung_evidence reads, so a member may exit or act between the read
     and the kill and change the evidence text of a case that has already failed, never its
     outcome; stopping the group first would replace the very State and wchan being read with the
@@ -1102,8 +1119,7 @@ def wait_bounded(child, timeout: int, failures: list, what: str):
                 os.killpg(child.pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
-            finally:
-                code = child.wait()
+            code = child.wait()
         failures.append(f"{what}: the script did not exit within {timeout} seconds, so its process group was "
                         f"killed, after which it exited {code}; {evidence}")
         return None
@@ -2347,6 +2363,161 @@ def evidence_escape_cases(failures: list) -> int:
     return 4
 
 
+# The compound hung evidence cases, each a label, the exception the version read raises, the
+# exception the kill raises or None, the exception the pipe close raises once or None, the
+# exception the bounded reap raises or None, and the outcome: None for a KeyboardInterrupt of the
+# case that must propagate, or the version text the evidence must hold.
+COMPOUND_CASES = (
+    ("an interrupt out of the read whose pipe close raises",
+     KeyboardInterrupt("stub interrupt"), None, MemoryError("stub close"), None, None),
+    ("an interrupt out of the read whose reap raises a MemoryError",
+     KeyboardInterrupt("stub interrupt"), None, None, MemoryError("stub reap"), None),
+    ("an interrupt out of the kill whose pipe close raises",
+     subprocess.TimeoutExpired("bash", 10), KeyboardInterrupt("stub kill interrupt"),
+     MemoryError("stub close"), None, None),
+    ("an interrupt out of the pipe close whose reap times out",
+     subprocess.TimeoutExpired("bash", 10), None, KeyboardInterrupt("stub close interrupt"),
+     subprocess.TimeoutExpired("bash", 10), None),
+    ("a kill and a pipe close that both raise",
+     subprocess.TimeoutExpired("bash", 10), PermissionError("stub kill"),
+     MemoryError("stub close"), None,
+     "a bash whose --version could not be read (RuntimeError: the kill of the bash's process "
+     "group failed (PermissionError: stub kill) after the read raised TimeoutExpired: Command "
+     "'bash' timed out after 10 seconds)"),
+    ("a kill and a reap that both raise",
+     subprocess.TimeoutExpired("bash", 10), PermissionError("stub kill"), None,
+     MemoryError("stub reap"),
+     "a bash whose --version could not be read (RuntimeError: the kill of the bash's process "
+     "group failed (PermissionError: stub kill) after the read raised TimeoutExpired: Command "
+     "'bash' timed out after 10 seconds)"),
+)
+
+
+def evidence_compound_cases(failures: list) -> int:
+    """Run hung_evidence on the compound faults of COMPOUND_CASES, where a second cleanup step
+    raises after the read, the kill, the close or the reap already raised: an interrupt out of
+    the read, the kill or the pipe close propagates even when another step raises an Exception,
+    and with no interrupt pending a kill that raises stays named together with the read's error
+    even when the pipe close or the reap then raises; and run wait_bounded with a kill of the
+    hung script's group that fails, whose error must propagate without the unbounded reap of a
+    script that was never killed."""
+    global hung_evidence
+    real_popen, real_killpg, real_evidence = subprocess.Popen, os.killpg, hung_evidence
+    for label, read_error, kill_error, close_error, reap_error, want in COMPOUND_CASES:
+        made, kills = [], []
+        interrupt = next((error for error in (read_error, kill_error, close_error)
+                          if isinstance(error, KeyboardInterrupt)), None)
+
+        class Pipe:
+            def __init__(self, real):
+                self.real = real
+                self.raised = False
+
+            def close(self):
+                if close_error is not None and not self.raised:
+                    self.raised = True
+                    raise close_error
+                self.real.close()
+
+            @property
+            def closed(self):
+                return self.real.closed
+
+        class Stub(real_popen):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                made.append(self)
+                self.stdout = Pipe(self.stdout)
+
+            def communicate(self, input=None, timeout=None):
+                raise read_error
+
+            def wait(self, timeout=None):
+                if reap_error is not None and timeout is not None:
+                    raise reap_error
+                return super().wait(timeout)
+
+        def killpg(pid, sig):
+            kills.append((pid, sig))
+            if kill_error is not None:
+                raise kill_error
+
+        subprocess.Popen, os.killpg = Stub, killpg
+        got, caught = None, None
+        try:
+            got = hung_evidence(os.getpid())
+        except KeyboardInterrupt as error:
+            caught = error
+        except BaseException as error:
+            got = f"an error, {type(error).__name__}: {error}"
+        finally:
+            subprocess.Popen, os.killpg = real_popen, real_killpg
+        reaped = [proc.returncode is not None for proc in made]
+        closed = [proc.stdout.closed for proc in made]
+        for proc in made:
+            proc.stdout.real.close()
+            real_popen.wait(proc)
+        if len(made) != 1 or kills != [(made[0].pid, signal.SIGKILL)]:
+            failures.append(f"hung evidence, {label}: the kills were {kills!r}, not 1 SIGKILL of "
+                            "the bash's group")
+            continue
+        if closed[0] != (close_error is None):
+            failures.append(f"hung evidence, {label}: the pipe of the bash was "
+                            f"{'closed although its close raised' if closed[0] else 'left open'}")
+        if reaped[0] != (reap_error is None):
+            failures.append(f"hung evidence, {label}: the bash was "
+                            f"{'reaped although its reap raised' if reaped[0] else 'not reaped'}")
+        if want is None and caught is not interrupt:
+            failures.append(f"hung evidence, {label}: the KeyboardInterrupt did not propagate, "
+                            f"the evidence is {got!r}")
+        if want is not None and (got is None or want not in got):
+            failures.append(f"hung evidence, {label}: the evidence is {got!r}, which does not "
+                            f"name {want!r}")
+
+    label = "a kill of the hung script that fails during wait_bounded"
+    kills_fail, waits_fail, found = [], [], []
+
+    class HungScript:
+        pid = 424243
+
+        def wait(self, timeout=None):
+            waits_fail.append(timeout)
+            if timeout is not None:
+                raise subprocess.TimeoutExpired("script", timeout)
+            return -9
+
+    def failing_kill(pid, sig):
+        kills_fail.append((pid, sig))
+        raise PermissionError("stub kill")
+
+    def quiet_evidence(pid):
+        return "stub evidence"
+
+    hung_evidence, os.killpg = quiet_evidence, failing_kill
+    raised = False
+    try:
+        wait_bounded(HungScript(), 1, found, "stub case")
+    except PermissionError:
+        raised = True
+    except BaseException as error:
+        failures.append(f"hung evidence, {label}: wait_bounded raised {type(error).__name__}: {error}")
+    finally:
+        hung_evidence, os.killpg = real_evidence, real_killpg
+    if not raised:
+        failures.append(f"hung evidence, {label}: the kill's PermissionError did not propagate "
+                        "out of wait_bounded")
+    if kills_fail != [(424243, signal.SIGKILL)]:
+        failures.append(f"hung evidence, {label}: the kills were {kills_fail!r}, not 1 SIGKILL of "
+                        "the script's group")
+    if waits_fail != [1]:
+        failures.append(f"hung evidence, {label}: the waits were {waits_fail!r}, not the bounded "
+                        "wait alone, with no wait after the failed kill")
+    if found:
+        failures.append(f"hung evidence, {label}: failures {found!r} were recorded although the "
+                        "kill error propagated")
+    return len(COMPOUND_CASES) + 1
+
+
 def main() -> int:
     failures = []
     try:
@@ -2358,7 +2529,8 @@ def main() -> int:
         count, steps, lines = coverage(failures)
         pinned = read_pin(failures)
         cases = behaviour(lines, failures, pinned) if pinned is not None else 0
-        evidence = evidence_cases(failures) + evidence_escape_cases(failures)
+        evidence = (evidence_cases(failures) + evidence_escape_cases(failures)
+                    + evidence_compound_cases(failures))
     finally:
         # The failures found so far print also when an error ends the test, so none is lost.
         for failure in failures:
