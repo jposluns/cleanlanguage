@@ -13,7 +13,8 @@ over-deny classes include the capture-shaped-word, unrun-pristine-word, bundles-
 textual-path and option-shaped-word over-denies; the scope-limit classes include a diff shown by a
 later command, sessions, checkouts and worker families outside this registration, in-session
 helpers, edits of the guard or its registration, untracked or user settings files, hook start, exit
-and output failures, and the hook timeout.
+and output failures, and the hook timeout. A residual case pins 1 spelling and stands for its open
+class of same-effect spellings, not only for the spelling it shows.
 
 dist/ is ignored by .gitignore, so the bundles folder exists only in a working checkout, and the
 guard matches its path as text.
@@ -78,7 +79,7 @@ Form 1, dispatch capture read:
 - 301: a shell body with a wc list read of a capture
 - 302: capture-shaped-word over-deny: a wc count of a capture, then a separate plain wc list read
 - 303: option-shaped-word over-deny: a wc count of a capture with a list option shape in a comment
-- 304: option-shaped-word over-deny: a wc list option taken as a total option value wc rejects
+- 304: option-shaped-word over-deny: a wc list option after --total, in a call that wc rejects
 - 305: option-shaped-word over-deny: a wc list read of a capture as quoted text in an echo
 
 Form 2, pristine execution:
@@ -272,6 +273,8 @@ Known residuals, the cases labelled KNOWN_RESIDUAL (case number: description):
 - 316: unlisted-word under-deny: an xargs that reads its argument file from a capture, then a wc
 - 317: unlisted-word under-deny: an xargs with its long argument file option on a capture, then a wc
 - 318: unlisted-word under-deny: an xargs wc with a capture redirected to standard input
+- 319: unlisted-word under-deny: a sort that reads its file list from a capture file
+- 320: unlisted-word under-deny: a tar that reads its file list from a capture file
 
 <!-- generated from the case labels: end -->
 """

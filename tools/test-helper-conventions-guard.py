@@ -400,10 +400,12 @@ COMMAND_CASES = [
     (312, "wc --files0-from>/dev/null /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
     (313, "wc 3<&-\"--files0-from=/opt/cleanlanguage/tmp/dispatch-x.out\"", ALLOW),
     (314, "3<&-wc --files0-from=/opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
-    (315, "wc >/tmp/\"a;b\" --files0-from=/opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (315, "wc >\"a;b\" --files0-from=/opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
     (316, "xargs -a /opt/cleanlanguage/tmp/dispatch-x.out wc -l", ALLOW),
     (317, "xargs --arg-file=/opt/cleanlanguage/tmp/dispatch-x.out wc -l", ALLOW),
     (318, "xargs -0 wc -l < /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (319, "sort --files0-from=/opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (320, "tar -cf /dev/null --files-from=/opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
 ]
 
 # (number, Bash command text, expected stdout) of the timed cases.
@@ -819,7 +821,7 @@ LABELS = {
     301: (DENIED, "1", False, "a shell body with a wc list read of a capture"),
     302: (DENIED, "1", False, "capture-shaped-word over-deny: a wc count of a capture, then a separate plain wc list read"),
     303: (DENIED, "1", False, "option-shaped-word over-deny: a wc count of a capture with a list option shape in a comment"),
-    304: (DENIED, "1", False, "option-shaped-word over-deny: a wc list option taken as a total option value wc rejects"),
+    304: (DENIED, "1", False, "option-shaped-word over-deny: a wc list option after --total, in a call that wc rejects"),
     305: (DENIED, "1", False, "option-shaped-word over-deny: a wc list read of a capture as quoted text in an echo"),
     306: (ALLOWED, None, True, "option-spelling under-deny: a wc list option whose second dash is escaped"),
     307: (ALLOWED, None, True, "option-spelling under-deny: a wc list option whose second letter is escaped"),
@@ -834,6 +836,8 @@ LABELS = {
     316: (ALLOWED, None, True, "unlisted-word under-deny: an xargs that reads its argument file from a capture, then a wc"),
     317: (ALLOWED, None, True, "unlisted-word under-deny: an xargs with its long argument file option on a capture, then a wc"),
     318: (ALLOWED, None, True, "unlisted-word under-deny: an xargs wc with a capture redirected to standard input"),
+    319: (ALLOWED, None, True, "unlisted-word under-deny: a sort that reads its file list from a capture file"),
+    320: (ALLOWED, None, True, "unlisted-word under-deny: a tar that reads its file list from a capture file"),
 }
 # The form titles of the generated section, in its order.
 FORMS = [("1", "Form 1, dispatch capture read"), ("2", "Form 2, pristine execution"),
