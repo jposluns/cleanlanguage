@@ -339,6 +339,21 @@ COMMAND_CASES = [
     (251, "python3 -c \"import os; os.rename('x', 'dist/edit-scripts/bundles/y')\"", ALLOW),
     (252, "bash work/run.sh", ALLOW),
     (253, "echo {} > .claude/settings.local.json", ALLOW),
+    (256, "wc --files0-from=/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (257, "wc --files0-from /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (258, "wc --f /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (259, "wc --files0 /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (260, "wc --files0-from='/opt/cleanlanguage/tmp/dispatch-x.out'", V1),
+    (261, "wc '--files0-from=/opt/cleanlanguage/tmp/dispatch-x.out'", V1),
+    (262, "wc -l --files0-from=/opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (263, "tail -n +2 /opt/cleanlanguage/tmp/dispatch-x.out | wc --files0-from=-", V1),
+    (264, "wc --files0-from=- < /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    (265, "echo dispatch-x.out; wc --files0-from=list.txt", V1),
+    (266, "wc --files0-from=list.txt", ALLOW),
+    (267, "wc -c /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (268, "wc -c < /opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
+    (269, "tail -n +2 /opt/cleanlanguage/tmp/dispatch-x.out | wc -l", ALLOW),
+    (270, "du --files0-from=/opt/cleanlanguage/tmp/dispatch-x.out", ALLOW),
 ]
 
 # (number, Bash command text, expected stdout) of the timed cases.
@@ -706,6 +721,21 @@ LABELS = {
     253: (ALLOWED, None, True, "scope limit: a redirect that replaces an untracked settings file"),
     254: (CHECK, None, False, ""),
     255: (ALLOWED, None, False, ""),
+    256: (DENIED, "1", False, "a wc list read with the files0-from option attached to a capture path"),
+    257: (DENIED, "1", False, "a wc list read with the files0-from option, then a capture path as a separate word"),
+    258: (DENIED, "1", False, "a wc list read with the shortest files0-from abbreviation and a capture path"),
+    259: (DENIED, "1", False, "a wc list read with a middle files0-from abbreviation and a capture path"),
+    260: (DENIED, "1", False, "a wc list read with a quoted capture path as the files0-from value"),
+    261: (DENIED, "1", False, "a wc list read whose whole files0-from option word is quoted, with a capture path"),
+    262: (DENIED, "1", False, "a wc list read with a count option before the files0-from option and a capture path"),
+    263: (DENIED, "1", False, "a feed of a capture into a wc list read from standard input"),
+    264: (DENIED, "1", False, "a wc list read from standard input with a capture as that input"),
+    265: (DENIED, "1", False, "capture-shaped-word over-deny: a capture name in an echo, then a wc list read"),
+    266: (ALLOWED, None, False, ""),
+    267: (ALLOWED, None, False, ""),
+    268: (ALLOWED, None, False, ""),
+    269: (ALLOWED, None, False, ""),
+    270: (ALLOWED, None, True, "unlisted-word under-deny: a du that reads its file list from a capture file"),
 }
 # The form titles of the generated section, in its order.
 FORMS = [("1", "Form 1, dispatch capture read"), ("2", "Form 2, pristine execution"),
@@ -729,6 +759,9 @@ def render():
     lines += ["", "Known residuals, the cases labelled KNOWN_RESIDUAL (case number: description):",
               ""]
     lines += ["- {}: {}".format(n, label[3]) for n, label in sorted(LABELS.items()) if label[2]]
+    lines += ["", "Allowed shapes, a floor and not a closed set: a plain count of a capture "
+              "(wc -c FILE,", "wc -l FILE, or wc -c with the capture as standard input) and the "
+              "example read shape,", "tail -n +2 CAPTURE piped into grep."]
     lines += ["", GENERATED_END]
     return "\n".join(lines) + "\n"
 
@@ -815,6 +848,10 @@ PINNED_PATTERNS = {
     "CAPRUN": "[^" + _SPACES + _QUOTES + "/;|&<>()]+",
     "CAPTAIL": "\\.out\\b|\\*",
     "READER": _named("grep|cat|head|sed|awk|less"),
+    "WCWORD": _named("wc"),
+    "WCLIST": ("(?:^|" + SPACE + ")" + QUOTE
+               + "?--f(?:i(?:l(?:e(?:s(?:0(?:-(?:f(?:r(?:om?)?)?)?)?)?)?)?)?)?(?:[="
+               + _QUOTES + _SPACES + "]|$)"),
     "FEEDWORD": _FEEDCHAR + "+",
     "FEED": "^" + SPACE + "*tail -n \\+2 (" + _FEEDCHAR + "+) \\| (.*)$",
     "INTERP": _named("python[" + DIGIT[1:-1] + ".]*|bash|sh|dash|zsh|ksh|perl|ruby|node|source"),

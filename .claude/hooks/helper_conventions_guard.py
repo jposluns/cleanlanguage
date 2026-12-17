@@ -56,6 +56,16 @@ Form 1, dispatch capture read:
 - 228: a cat of a capture file through an input redirect, piped into grep
 - 229: a feed joined by a separator to a cat of a capture file
 - 230: capture-shaped-word over-deny: a feed from a capture path that holds a quote
+- 256: a wc list read with the files0-from option attached to a capture path
+- 257: a wc list read with the files0-from option, then a capture path as a separate word
+- 258: a wc list read with the shortest files0-from abbreviation and a capture path
+- 259: a wc list read with a middle files0-from abbreviation and a capture path
+- 260: a wc list read with a quoted capture path as the files0-from value
+- 261: a wc list read whose whole files0-from option word is quoted, with a capture path
+- 262: a wc list read with a count option before the files0-from option and a capture path
+- 263: a feed of a capture into a wc list read from standard input
+- 264: a wc list read from standard input with a capture as that input
+- 265: capture-shaped-word over-deny: a capture name in an echo, then a wc list read
 
 Form 2, pristine execution:
 
@@ -213,6 +223,11 @@ Known residuals, the cases labelled KNOWN_RESIDUAL (case number: description):
 - 251: unlisted-word under-deny: an interpreter renames a file into bundles
 - 252: script-content under-deny: a shell runs a work script whose actions the text does not show
 - 253: scope limit: a redirect that replaces an untracked settings file
+- 270: unlisted-word under-deny: a du that reads its file list from a capture file
+
+Allowed shapes, a floor and not a closed set: a plain count of a capture (wc -c FILE,
+wc -l FILE, or wc -c with the capture as standard input) and the example read shape,
+tail -n +2 CAPTURE piped into grep.
 
 <!-- generated from the case labels: end -->
 """
@@ -225,6 +240,9 @@ READER = r"(?<![\w.-])(?:grep|cat|head|sed|awk|less)(?![\w.-])"
 FEEDWORD = r"[^ \t\n;&|<>()`$'\"\\]+"
 FEED = re.compile(r"^[ \t\n]*tail -n \+2 (" + FEEDWORD + r") \| (.*)$", re.S)
 INTERP = r"(?<![\w.-])(?:python[0-9.]*|bash|sh|dash|zsh|ksh|perl|ruby|node|source)(?![\w.-])"
+WCWORD = r"(?<![\w.-])(?:wc)(?![\w.-])"
+WCLIST = (r"(?:^|[ \t\n])['\"]?--f(?:i(?:l(?:e(?:s(?:0(?:-(?:f(?:r(?:om?)?)?)?)?)?)?)?)?)?"
+          r"(?:[='\" \t\n]|$)")
 VOPT = r"[-+][A-Za-z]*[WXoO](?![^ \t\n])"
 OPTS = (r"(?:[ \t\n]+(?:" + VOPT + r"(?:[ \t\n]+(?![-+][^ \t\n])[^ \t\n]+)?|(?!" + VOPT
         + r")[-+][^ \t\n]+))*")
@@ -387,6 +405,14 @@ def has_cap(t):
     return False
 
 
+def wc_list(t):
+    """The per-segment wc list-file test of form 1."""
+    for s in segments(t):
+        if re.search(WCWORD, s) and re.search(WCLIST, s):
+            return True
+    return False
+
+
 def interp_pword(m):
     """The single-pass interpreter test of form 2."""
     words = [(w.start(), w.group()) for w in WORD.finditer(m)]
@@ -434,11 +460,11 @@ def form(command):
     """The VERDICTS key for the command text, or None."""
     m = normalize(command)
     # Form 1, dispatch capture read.
-    if has_cap(m) and re.search(READER, m):
+    if has_cap(m) and (re.search(READER, m) or wc_list(m)):
         f = FEED.match(m)
         if not (f and f.group(1).startswith("/opt/cleanlanguage/tmp/")
                 and re.fullmatch(CAP, f.group(1).split("/")[-1])
-                and not has_cap(f.group(2))):
+                and not has_cap(f.group(2)) and not wc_list(f.group(2))):
             return "V1"
     # Form 2, pristine execution.
     if interp_pword(m):
