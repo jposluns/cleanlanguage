@@ -24,10 +24,11 @@ name: CI status tests
 # conflicts. tools/ci-status.sh insists on this job: a commit on which it has
 # not run, or has not passed, never reads green through ci-status. The merge
 # rule in CLAUDE.md reads a pull request into main with tools/ci-status.sh
-# <sha>, which also insists on Draft guard, and a pull request into the draft
-# branch with tools/ci-status.sh --base draft <sha>, which insists on the other
-# 4 checks and not on Draft guard: Draft guard runs only for main, and the
-# draft branch holds the content it refuses. The tests pin both bases.
+# --repo jposluns/cleanlanguage_private <sha>, which also insists on Draft
+# guard, and a pull request into the draft branch with tools/ci-status.sh
+# --repo jposluns/cleanlanguage_private --base draft <sha>, which insists on
+# the other 4 checks and not on Draft guard: Draft guard runs only for main,
+# and the draft branch holds the content it refuses. The tests pin both bases.
 #
 # tools/test-ci-status.sh checks the shape of this workflow, as its wf_shape comment states.
 

@@ -333,7 +333,9 @@ Merge only via a PR merged on GREEN required checks (the GitHub Actions checks `
 `Skill discovery` and `Agent Plugins manifest`; `tools/ci-status.sh` also insists on `CI status tests`,
 and with `--base main` on `Draft guard`, so on 5 GitHub Actions checks for a PR into `main` and on the
 first 4 for a PR into `draft`; it never insists on the Cloudflare Pages build), read through
-`tools/ci-status.sh --base <base> <sha>`, where `<base>` is the base the PR shows, `main` or `draft`
+`tools/ci-status.sh --repo jposluns/cleanlanguage_private --base <base> <sha>`, where `--repo` names
+the private development repository, as CLAUDE.md requires of every reading, and `<base>` is the
+base the PR shows, `main` or `draft`
 (the tool does not read the base itself, and a PR into any other branch asks for no `Draft guard` run of
 its own, so its head never reads green when read with the default or `--base main`, unless that commit
 carries a passing `Draft guard` run, which the tool matches by its name and app, not by its event or

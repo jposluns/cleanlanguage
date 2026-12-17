@@ -4,38 +4,34 @@
 
 Claude may merge a pull request to `main` automatically once its required CI
 checks are green and the local battery below has passed, without waiting for
-further approval. Merges land on the private development repository, and
-public `main` receives its updates only from it. On the development
-repository the required checks are the GitHub Actions checks
-`Plugin manifests`, `Skill discovery`, and `Agent Plugins manifest`, each of
-the 3 pinned to the GitHub Actions app. `tools/ci-status.sh` insists on
-those 3 checks and also on the GitHub Actions checks `CI status tests` and
-`Draft guard`; it does not insist on the Cloudflare Pages build. Of the 5
-GitHub Actions checks it insists on, it reads any conclusion other than
-success, skipped and neutral included, as a failure. The ruleset for `main`
-does not require `CI status tests` or `Draft guard`; adding `Draft guard`
-to it is a maintainer action outside this repository. Do not merge a pull
-request into `main` until
-`tools/ci-status.sh --repo jposluns/cleanlanguage_private <sha>`,
-with `--repo` naming the
-private development repository, reads the head green, which includes
-`Draft guard`. Every reading of `tools/ci-status.sh` passes `--repo`: without
-it the tool infers the repository from the checkout's remotes, and no reading
-may depend on that inference. `Draft guard` runs
-only for `main`, and the `draft` branch holds the content it refuses, so for a
-pull request into `draft`, read the head with `tools/ci-status.sh --repo
-jposluns/cleanlanguage_private --base draft <sha>`: it insists on the
-other 4 checks and not
-on `Draft guard`, and a `Draft guard` run that failed still reads red. Pass
-`--base draft` only when the base the pull request shows is `draft`; the
-tool does not read the base itself. A pull request into a branch other than
-`main` or `draft` never reads green when read with the default or
-`--base main`, unless its head commit carries a passing `Draft guard` run.
-The tool matches a `Draft guard` run by its name and app, not by its event
-or branch, so any passing `github-actions` run of that name on the commit
-counts, for example one from a pull request into `main` or a push to
-`main`. Do not merge while any required check is failing or still pending,
-and do not merge a pull request that has any unresolved review thread.
+further approval. Merges land on the private development repository, and public
+`main` receives its updates only from it. On the development repository the
+required checks are the GitHub Actions checks `Plugin manifests`, `Skill
+discovery`, and `Agent Plugins manifest`, each of the 3 pinned to the GitHub
+Actions app. `tools/ci-status.sh` insists on those 3 checks and also on the
+GitHub Actions checks `CI status tests` and `Draft guard`; it does not insist
+on the Cloudflare Pages build. Of the 5 GitHub Actions checks it insists on, it
+reads any conclusion other than success, skipped and neutral included, as a
+failure. The ruleset for `main` does not require `CI status tests` or `Draft
+guard`; adding `Draft guard` to it is a maintainer action outside this
+repository. Do not merge a pull request into `main` until `tools/ci-status.sh
+--repo jposluns/cleanlanguage_private <sha>`, with `--repo` naming the private
+development repository, reads the head green, which includes `Draft guard`.
+Every reading of `tools/ci-status.sh` passes `--repo`: without it the tool
+infers the repository from the checkout's remotes, and no reading may depend on
+that inference. `Draft guard` runs only for `main`, and the `draft` branch
+holds the content it refuses, so for a pull request into `draft`, read the head
+with `tools/ci-status.sh --repo jposluns/cleanlanguage_private --base draft
+<sha>`: it insists on the other 4 checks and not on `Draft guard`, and a `Draft
+guard` run that failed still reads red. Pass `--base draft` only when the base
+the pull request shows is `draft`; the tool does not read the base itself. A
+pull request into a branch other than `main` or `draft` never reads green when
+read with the default or `--base main`, unless its head commit carries a
+passing `Draft guard` run. The tool matches a `Draft guard` run by its name and
+app, not by its event or branch, so any passing `github-actions` run of that
+name on the commit counts, for example one from a pull request into `main` or a
+push to `main`. Do not merge while any required check is failing or still
+pending, and do not merge a pull request that has any unresolved review thread.
 
 During phase 1 of the repository split, the ruleset that requires these
 checks is on the private development repository, and public `main` accepts
