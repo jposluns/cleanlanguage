@@ -1,0 +1,51 @@
+# The static external addresses the deployed site may carry, 1 exact address
+# per line: every href or src on a page, and every URL-shaped token in any
+# page surface or deployed text file, must be a fragment, an internal path, a
+# generated release artefact address (written by tools/build-site.py from
+# site-src/release.json, never listed here), or exactly 1 of these lines.
+# tools/check-site-surfaces.py enforces the rule on the deployed files and
+# refuses an entry that no deployed file uses, and tools/build-site.py refuses
+# a hand-authored page source whose external address is not listed here, so
+# adding an outbound link takes a reviewed edit of this file.
+http://www.sitemaps.org/schemas/sitemap/0.9
+https://aiqt.ai
+https://aiqt.ai/
+https://ajax.cloudflare.com
+https://auditthis.ai/
+https://cleanlanguage.ai
+https://cleanlanguage.ai/
+https://cloudflareinsights.com
+https://developers.cloudflare.com/pages/configuration/build-image/
+https://github.com/jposluns
+https://github.com/jposluns/cleanlanguage
+https://github.com/jposluns/cleanlanguage#distribution-and-assurance
+https://github.com/jposluns/cleanlanguage/blob/main/.github/workflows/release-checksum-live.yml
+https://github.com/jposluns/cleanlanguage/blob/main/LICENSE
+https://github.com/jposluns/cleanlanguage/blob/main/NOTICE.md
+https://github.com/jposluns/cleanlanguage/blob/main/cleanlanguage/skills/cleanlanguage/SKILL.md
+https://github.com/jposluns/cleanlanguage/blob/main/cleanlanguage/skills/cleanlanguage/references/anti-patterns.md
+https://github.com/jposluns/cleanlanguage/blob/main/cleanlanguage/skills/cleanlanguage/references/context-modes.md
+https://github.com/jposluns/cleanlanguage/blob/main/cleanlanguage/skills/cleanlanguage/references/examples.md
+https://github.com/jposluns/cleanlanguage/blob/main/cleanlanguage/skills/cleanlanguage/references/qa-checklist.md
+https://github.com/jposluns/cleanlanguage/blob/main/site/_headers
+https://github.com/jposluns/cleanlanguage/blob/main/site/downloads/cleanlanguage-instructions.md
+https://github.com/jposluns/cleanlanguage/blob/main/tools/check-release-links.py
+https://github.com/jposluns/cleanlanguage/blob/main/tools/release-package.sh
+https://github.com/jposluns/cleanlanguage/issues
+https://github.com/jposluns/cleanlanguage/releases
+https://grclibrary.ai/
+https://linkedin.com/in/jposluns
+https://opfiles.ai/
+https://orcid.org/0009-0000-7775-2233
+https://posluns.ca
+https://posluns.ca/
+https://posluns.ca/privacy/
+https://posluns.ca/security/
+https://posluns.ca/security/pgp-key.txt
+https://raw.githubusercontent.com/jposluns/cleanlanguage/main/site/downloads/cleanlanguage-instructions.md
+https://schema.org
+https://secureconfig.ai/
+https://static.cloudflareinsights.com
+https://vendorreplies.ai/
+https://www.apache.org/licenses/LICENSE-2.0
+https://www.linkedin.com/in/jposluns/

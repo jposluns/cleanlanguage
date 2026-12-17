@@ -1080,6 +1080,11 @@ def release_tokens(version: str, tag: str, checksum: str) -> dict:
         "release.plugin_zip_name": plugin_zip_name,
         "release.plugin_zip_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/{plugin_zip_name}",
         "release.sums_url": f"https://github.com/{REPO_SLUG}/releases/download/{tag}/SHA256SUMS",
+        # The bare published-checksum phrase, for a page that quotes the sentence's opening words (the disclosure
+        # page): written through a token, so the source allow rule (source_allow_problem) can hold hand-authored
+        # sources free of the literal phrase and tools/check-site-surfaces.py can count every shown copy as a
+        # generator emission.
+        "release.sum_phrase": CHECKSUM_PUBLISHED_PHRASE,
         **sum_tokens(version, checksum, f"{zip_url}.sha256"),
     }
 
@@ -1583,6 +1588,71 @@ def substitute(text: str, values: dict, where: str) -> str:
     if "{{" in result or "}}" in result:
         raise BuildError(f"{where}: an unreplaced or malformed token remains")
     return result
+
+
+# The source allow rule: a hand-authored page source carries no release-sensitive
+# literal. Every checksum, release-sentence copy, zip name, version and release
+# address is written through a generator token, and every other external address
+# is listed in site-src/external-urls.txt, so the build fails closed before a
+# forged value can render; tools/check-site-surfaces.py holds the built output
+# to the same vocabulary as defence in depth.
+EXTERNAL_URLS = SRC / "external-urls.txt"
+SOURCE_HEX = re.compile(r"[0-9a-fA-F]{64,}")
+SOURCE_VERSION_SHAPE = re.compile(r"(?<![0-9.])[0-9]+\.[0-9]+\.[0-9]+(?!\.?[0-9])")
+SOURCE_ZIP = re.compile(r"[A-Za-z0-9._-]+\.zip", re.IGNORECASE)
+SOURCE_URL = re.compile(r"https?://[^\s\"'<>()\[\]{}]+")
+SITE_ORIGIN = "https://cleanlanguage.ai"
+
+
+def load_external_urls(root: Path) -> frozenset[str]:
+    """The committed enumeration of the site's static external addresses
+    (site-src/external-urls.txt), 1 exact address per line, # comments and blank
+    lines dropped; a malformed or repeated entry is an input that cannot be
+    read."""
+    entries: list[str] = []
+    for number, line in enumerate(read_text(root, EXTERNAL_URLS).splitlines(), start=1):
+        entry = line.strip()
+        if not entry or entry.startswith("#"):
+            continue
+        if not entry.startswith(("https://", "http://")) or "%" in entry or " " in entry:
+            raise Unreadable(f"site-src/external-urls.txt line {number} is not a plain https?:// address: {entry!r}")
+        if entry in entries:
+            raise Unreadable(f"site-src/external-urls.txt line {number} repeats {entry}")
+        entries.append(entry)
+    return frozenset(entries)
+
+
+def source_allow_problem(fragment: str, where: str, allowed_urls: frozenset[str]) -> None:
+    """Refuse a hand-authored page source that holds a release-sensitive literal
+    outside a {{token}}: a run of 64 or more hex digits, the published-checksum
+    sentence, a zip-shaped name, a version-shaped string, or an external address
+    that site-src/external-urls.txt does not list (an address on the site's own
+    origin is left to the link resolution and the site gate)."""
+    text = TOKEN.sub(" ", fragment)
+
+    def erase(match: re.Match) -> str:
+        url = match.group(0).rstrip(".,;:")
+        if url in allowed_urls or url.startswith(SITE_ORIGIN + "/"):
+            return " "
+        raise BuildError(f"{where}: the source links the external address {url}, "
+                         "which site-src/external-urls.txt does not list; every outbound address is enumerated "
+                         "there, so adding one is a reviewed edit of that file")
+
+    text = SOURCE_URL.sub(erase, text)
+    if SOURCE_HEX.search(text):
+        raise BuildError(f"{where}: the source holds a run of 64 or more hex digits; "
+                         "a checksum is written only through a generator token, never as a source literal")
+    if CHECKSUM_PUBLISHED_PHRASE.casefold() in text.casefold():
+        raise BuildError(f"{where}: the source holds the published-checksum sentence as a literal; "
+                         "it is written only through a generator token such as {{release.sum_phrase}}")
+    zipped = SOURCE_ZIP.search(text)
+    if zipped:
+        raise BuildError(f"{where}: the source names the zip-shaped file {zipped.group(0)!r}; "
+                         "a release artefact is named only through a generator token")
+    versioned = SOURCE_VERSION_SHAPE.search(text)
+    if versioned:
+        raise BuildError(f"{where}: the source holds the version-shaped string {versioned.group(0)!r}; "
+                         "a version is written only through a generator token")
 
 
 # Validation -------------------------------------------------------------------
@@ -3075,8 +3145,10 @@ def build(
             raise Unreadable(f"site-src/site.json nav names unknown page {page_id!r}")
     scans: dict[str, PageScan] = {}
     the_footer = footer(config, base)
+    allowed_urls = load_external_urls(root)
     for page in pages:
         fragment = read_text(root, SRC / "pages" / page["source"])
+        source_allow_problem(fragment, page["source"], allowed_urls)
         content = substitute(fragment, values, page["source"])
         rail_pin(content, page["source"])
         content = content.replace("<!--rail-->", rail(config, page, base, content))

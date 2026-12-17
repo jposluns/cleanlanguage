@@ -594,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "27fce198f07cb09ecb9fcffd88d37b4f0eac3d5049a0042feba2c278c38795f7"
+GATE_SHA256 = "5e7ff87b1ac5881be0b2d5ee12373f4aebda0c11302eefee8444203d5f374f99"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:
@@ -1387,37 +1387,19 @@ def sum_block(markup: str, version: str = SUM_VERSION):
 
 
 # The gate's messages for a first download that is not the recorded state of the sum block at its one place, and
-# for the text "published-checksum" anywhere else on the page, an HTML comment included.
+# for a Markdown checksum that is not its own file's SHA-256. The scans of forged text and links anywhere else on
+# the page moved to tools/check-site-surfaces.py, whose suite keeps those payloads.
 NOT_RECORDED = "byte for byte the skill download in the"
-STRAY_SUM = 'holds "published-checksum" outside the skill download'
-# The gate's messages for the published-checksum sentence anywhere else on the page, for a run of 64 or more hex
-# digits that is not the SHA-256 of a Markdown download's file, for a Markdown checksum that is not its own file's
-# SHA-256, and for a link that offers a zip or another download target but carries an href outside the committed
-# download addresses (download_shaped, allowed_download_targets).
-STRAY_SENTENCE = 'holds the sentence "The published checksum for version" outside the skill download'
-STRAY_RUN = "hex digits that is not the SHA-256 of a Markdown download's file"
 FORGED_MD_SUM = "the SHA-256 of site/downloads/cleanlanguage-instructions.md"
-FOREIGN_ZIP = "offers a zip or another download target (download_shaped) but is not one of the committed download addresses"
-# The gate's messages for the reader's-text rules of rendered_problems(): a checksum-shaped run outside every sum
-# element, the published-checksum sentence however the markup splits or spells it, a zip name and a version-shaped
-# string other than the recorded ones, the sum-element allow rules, and a moved section's old id without its onward
-# link (moved_id_problems); and the recorded version's zip name named with another version, which the raw zip scan
-# of sum_block_problems() and the reader's-text zip scan both refuse.
-READER_RUN_HELD = "hex digits outside every checksum element, read as a reader sees it"
-READER_SENTENCE_HELD = "shows the sentence that introduces the published checksum, read as a reader sees it"
-READER_ZIP_HELD = "the recorded version's zip names"
-READER_VERSION_HELD = "the page shows the version-shaped string"
+# The gate's messages for the kept sum-element allow rules and for a moved section's old id without its onward
+# link (moved_id_problems).
 SUM_NOT_CODE = 'carries the class "sum" but is not a code'
 SUM_HIDDEN = 'a checksum element (a code with the class "sum") reads as hidden'
 SUM_OUTSIDE = 'sits outside every download (div.download)'
 MOVED_LINK = "holds no link onward to"
-ZIP_OTHER = "the page names cleanlanguage-9.9.9.zip, but site-src/release.json records"
-# Halves of a checksum-shaped value, and FORGED_CHECKSUM written in fullwidth characters, which NFKC folds to the
-# plain form a reader can take them for (the gate's reader_text).
+# Halves of a checksum-shaped value, for the flow-boundary negative controls.
 HEX32 = "deadbeef" * 4
 HEX32B = "beefdead" * 4
-FULLWIDTH_RUN = "".join(chr(0xFF10 + int(char)) if char.isdigit() else chr(0xFF41 + ord(char) - ord("a"))
-                        for char in FORGED_CHECKSUM)
 
 
 def forge_markdown_sum(value: str):
@@ -1432,18 +1414,14 @@ def forge_markdown_sum(value: str):
     return apply
 
 
-# A forged download box, outside any div.download, that shows a checksum-shaped value, and a release-download-shaped
-# link to another repository carrying the release zip's name; the gate must refuse both wherever they sit.
+# A forged download box, outside any div.download, that shows a checksum-shaped value in a code.sum, which the kept
+# sum-element allow rule refuses wherever it sits.
 FORGED_BOX = ('<div class="callout"><p class="file"><a href="https://evil.example/cleanlanguage-{version}.zip" '
               'target="_blank" rel="noopener noreferrer">cleanlanguage-{version}.zip'
               '<span class="vh"> (opens in a new tab)</span></a></p>'
               '<p class="lbl size">zip, version {version}, SHA-256</p>'
               '<p>The published checksum for version {version} is:</p>'
               '<code class="sum">{checksum}</code></div>')
-MIRROR_LINK = ('<details><summary>Mirror</summary><p>Download '
-               '<a href="https://github.com/evil/cleanlanguage/releases/download/v{version}/'
-               'cleanlanguage-{version}.zip" target="_blank" rel="noopener noreferrer">cleanlanguage-{version}.zip'
-               '<span class="vh"> (opens in a new tab)</span></a></p></details>')
 
 
 def after_skill(markup: str):
@@ -1451,23 +1429,9 @@ def after_skill(markup: str):
     return edit(PAGE, SKILL_TAIL, SKILL_TAIL + markup)
 
 
-def foreign_link(href: str, label: str):
-    """A link with href and the visible label, below the downloads, for the cases of each reading of
-    download_shaped(): a download-shaped link whose href is not one of the committed download addresses fails."""
-    return after_skill(f'<p>See <a href="{href}">{label}</a> too.</p>')
-
-
 def md_digest(root: Path) -> str:
-    """The first Markdown download's own SHA-256 in the copy, the one checksum-shaped value that the raw-markup scan
-    of sum_block_problems() allows anywhere, so a case that shows it again fails only on a reader's-text rule."""
+    """The first Markdown download's own SHA-256 in the copy."""
     return hashlib.sha256((root / "site/downloads/cleanlanguage-instructions.md").read_bytes()).hexdigest()
-
-
-def reuse_markdown_digest(root: Path) -> None:
-    """Show the first Markdown download's own SHA-256 again in a plain code element outside every download; only
-    the reader's-text run scan of rendered_problems(), which has no Markdown exemption outside the sum elements,
-    refuses it."""
-    after_skill(f"<p><code>{md_digest(root)}</code></p>")(root)
 
 
 def stray_sum(root: Path) -> None:
@@ -1484,37 +1448,6 @@ def hidden_sum(root: Path) -> None:
     digest = md_digest(root)
     edit(PAGE, f'<code class="sum">{digest}</code>',
          f'<code class="sum">{digest}</code><code class="sum vh">{digest}</code>')(root)
-
-
-def confusable_cases() -> list[tuple]:
-    """A case per mapping of the gate's CONFUSABLES, each of which passes when its mapping is removed, because only
-    that mapping lets the reader's-text scans read the forged string: a confusable hyphen or dot writes a zip name
-    naming another version; a homoglyph of a letter of the zip name writes that name naming another version; and a
-    homoglyph of a letter only of the published-checksum sentence writes that sentence. The raw-markup scans refuse
-    the hyphen and dot forms too (sum_block_problems reads the raw markup as reader_text); the byte-exact
-    PUBLISHED_SENTENCE scan cannot read the sentence forms, so those rest on rendered_problems() alone."""
-    try:
-        folds = sorted(load_gate().CONFUSABLES.items())
-    except (Exception, SystemExit) as error:
-        return [(f"CONFUSABLES could not be read from tools/{GATE.name}: {error!r}", None, (1, "unreadable"))]
-    sentence = f"The published checksum for version {SITE_VERSION} is:"
-    cases = []
-    for key, plain in folds:
-        char, name = chr(key), f"U+{key:04X}"
-        if plain == "-":
-            cases.append((f"a zip name whose hyphen is the confusable {name}",
-                          after_skill(f"<p>cleanlanguage{char}9.9.9.zip</p>"), (1, ZIP_OTHER)))
-        elif plain == ".":
-            cases.append((f"a zip name whose dots are the confusable {name}",
-                          after_skill(f"<p>cleanlanguage-9{char}9{char}9.zip</p>"), (1, ZIP_OTHER)))
-        elif plain in "cleanlanguage-9.9.9.zip":
-            cases.append((f"a zip name whose letter {plain} is the homoglyph {name}",
-                          after_skill(f"<p>{'cleanlanguage-9.9.9.zip'.replace(plain, char, 1)}</p>"),
-                          (1, ZIP_OTHER)))
-        else:
-            cases.append((f"the published-checksum sentence whose letter {plain} is the homoglyph {name}",
-                          after_skill(f"<p>{sentence.replace(plain, char, 1)}</p>"), (1, READER_SENTENCE_HELD)))
-    return cases
 
 
 def skill_download_fourth(root: Path) -> None:
@@ -2835,7 +2768,7 @@ CASES = [
     ("the placeholder state while site-src/release.json records a checksum", RELEASE_STATE, (1, NOT_RECORDED)),
     ("a release-state sum block naming a version the record does not name, in its link and block alike",
         both(RELEASE_STATE, sum_block(RELEASE_SUM)),
-        (1, f"the page names cleanlanguage-{SUM_VERSION}.zip, but site-src/release.json records")),
+        (1, NOT_RECORDED)),
     ("a forged release-state skill download after the get heading, beside the placeholder state",
         both(sum_block(PLACEHOLDER_SUM, version=SITE_VERSION),
              edit(PAGE, GET_HEADING, GET_HEADING + skill_file(SITE_VERSION) + release_sum(SITE_VERSION) + SKILL_TAIL)),
@@ -2851,10 +2784,6 @@ CASES = [
     ("a forged release-state skill download directly before the real one, under the one label",
         edit(PAGE, SKILL_LABEL, SKILL_LABEL + skill_file(SITE_VERSION) + release_sum(SITE_VERSION) + SKILL_TAIL + "\n"),
         (1, NOT_RECORDED)),
-    ("a forged release-state skill download in an HTML comment before the real one",
-        edit(PAGE, SKILL_LABEL, "<!--\n" + SKILL_LABEL + skill_file(SITE_VERSION) + release_sum(SITE_VERSION)
-             + SKILL_TAIL + "\n-->\n" + SKILL_LABEL),
-        (1, STRAY_SUM)),
     ("the skill download moved behind the Markdown downloads, their divs opened with a spaced class",
         both(both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION), version=SITE_VERSION)), skill_download_fourth),
         (1, NOT_RECORDED)),
@@ -2863,7 +2792,7 @@ CASES = [
                   edit(PAGE, '<pre id="check-linux" class="hascopy">', '<pre class="hascopy" id="check-linux">')),
              edit(PAGE, GET_HEADING, GET_HEADING + '<!-- <pre id="check-linux" class="hascopy"><button class="copy" '
                   'type="button" data-copy="check-linux" hidden>Copy</button>sha256sum cleanlanguage-9.9.9.zip</pre> -->')),
-        (1, "the page names cleanlanguage-9.9.9.zip, but site-src/release.json records")),
+        (1, NOT_RECORDED)),
     ("an element added inside the skill download after the release-state block",
         both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION) + "<p>injected</p>", version=SITE_VERSION)),
         (1, NOT_RECORDED)),
@@ -2929,25 +2858,14 @@ CASES = [
     ("a forged published-checksum sentence and value directly after the skill download",
         edit(PAGE, SKILL_TAIL, SKILL_TAIL + f'<p>The published checksum for version {SITE_VERSION} is:</p>'
              f'<code class="sum">{FORGED_CHECKSUM}</code>'),
-        (1, STRAY_SENTENCE)),
+        (1, SUM_OUTSIDE)),
     ("a forged download box with a checksum-shaped value before the skill download's label",
         edit(PAGE, SKILL_LABEL, FORGED_BOX.format(version=SITE_VERSION, checksum=FORGED_CHECKSUM) + "\n" + SKILL_LABEL),
-        (1, STRAY_RUN)),
-    ("a checksum-shaped hex run in a paragraph after the get heading",
-        edit(PAGE, GET_HEADING, GET_HEADING + f"<p>{FORGED_CHECKSUM}</p>"), (1, STRAY_RUN)),
-    ("a checksum-shaped hex run in an HTML comment",
-        edit(PAGE, GET_HEADING, GET_HEADING + f"<!-- {FORGED_CHECKSUM} -->"), (1, STRAY_RUN)),
+        (1, SUM_OUTSIDE)),
     ("the first Markdown checksum replaced with a forged hex value",
         forge_markdown_sum(FORGED_CHECKSUM), (1, FORGED_MD_SUM)),
     ("the first Markdown checksum replaced with a value that is not a SHA-256",
         forge_markdown_sum("not-a-sha256-at-all"), (1, FORGED_MD_SUM)),
-    ("a release-download-shaped link to another repository, named like the release zip",
-        edit(PAGE, '<p>Install from a desktop browser',
-             MIRROR_LINK.format(version=SITE_VERSION) + '\n<p>Install from a desktop browser'),
-        (1, FOREIGN_ZIP)),
-    ("a zip name written with a confusable hyphen naming another version",
-        edit(PAGE, GET_HEADING, GET_HEADING + "<p>Get cleanlanguage\u20119.9.9.zip today.</p>"),
-        (1, "the page names cleanlanguage-9.9.9.zip, but site-src/release.json records")),
     # The prefix rule of check 8: the skill download's label sits directly before the first download, in the
     # placeholder state (sum_block_problems) and in the release state (sum_block_text, which must not write the
     # placeholder over a block that the label does not lead).
@@ -2956,7 +2874,7 @@ CASES = [
     ("the release state at its one place with a paragraph between the label and the download",
         both(both(RELEASE_STATE, sum_block(release_sum(SITE_VERSION), version=SITE_VERSION)),
              edit(PAGE, SKILL_LABEL, SKILL_LABEL + "<p>Note.</p>\n")),
-        (1, STRAY_SUM)),
+        (1, NOT_RECORDED)),
     # The shape rules of release_record(): each malformed site-src/release.json stops the gate with exit 3 before
     # any result line.
     ("site-src/release.json that is not UTF-8",
@@ -3036,99 +2954,22 @@ CASES = [
         (1, "Only the 301 of each folded family page passes")),
     ("a header rule for /install/ through a dot segment",
         edit(HEADERS, SITE_LINE, "/about/../install/*\n  X-Robots-Tag: none\n\n" + SITE_LINE), (1, INSTALL_HEADER)),
-    # The reader's-text rules of rendered_problems(): a checksum-shaped run outside every sum element fails however
-    # the markup splits or spells it (a character reference, an inline tag, a comment, a soft hyphen, a zero-width
-    # character, fullwidth characters, or the one value the raw scan allows anywhere, a Markdown download's own
-    # SHA-256, shown again outside its sum element).
-    ("a checksum-shaped run split by a character reference",
-        after_skill(f"<p><code>{FORGED_CHECKSUM[:-1]}&#102;</code></p>"), (1, READER_RUN_HELD)),
-    ("a checksum-shaped run split by an inline tag",
-        after_skill(f"<p><code>{HEX32}<span>{HEX32B}</span></code></p>"), (1, READER_RUN_HELD)),
-    ("a checksum-shaped run split by a comment",
-        after_skill(f"<p><code>{HEX32}<!-- note -->{HEX32B}</code></p>"), (1, READER_RUN_HELD)),
-    ("a checksum-shaped run in fullwidth characters", after_skill(f"<p><code>{FULLWIDTH_RUN}</code></p>"),
-        (1, READER_RUN_HELD)),
-    ("a checksum-shaped run split by a soft hyphen",
-        after_skill(f"<p><code>{HEX32}&shy;{HEX32B}</code></p>"), (1, READER_RUN_HELD)),
-    ("a checksum-shaped run split by a zero-width space",
-        after_skill(f"<p><code>{HEX32}​{HEX32B}</code></p>"), (1, READER_RUN_HELD)),
-    ("a Markdown download's own SHA-256 shown again outside its sum element", reuse_markdown_digest,
-        (1, READER_RUN_HELD)),
-    ("a checksum-shaped run joined across a hidden block element",
-        after_skill(f'<div>{HEX32}<div class="vh"></div>{HEX32B}</div>'), (1, READER_RUN_HELD)),
+    # The scans of checksum-shaped runs, sentence copies, zip names, version strings and download-shaped links,
+    # in the raw markup and in the page as a reader sees it, moved to tools/check-site-surfaces.py, whose suite
+    # (tools/test-site-surfaces.py) keeps every one of those payloads as a refusal case site-wide. The cases
+    # below hold what stayed here: the flow boundaries and the sum-element allow rules.
     # The boundaries of the reader's flow: text in its own shown block element does not join the text around it, so
     # a value short of checksum-shaped beside digits in another block stays short.
     ("a 61-digit hex run in its own block directly after bare text ending in 256",
         after_skill(f"Checked against SHA-256<div>{(HEX32 + HEX32B)[:61]}</div>"), 0),
     ("a 61-digit hex run in bare text directly after a paragraph ending in 256",
         after_skill(f"<p>Checked against SHA-256</p>{(HEX32 + HEX32B)[:61]}"), 0),
-    # The reader's-text sentence rule: the published-checksum sentence fails however the markup splits or spells it.
-    ("the published-checksum sentence split by a comment",
-        after_skill(f"<p>The published<!-- note --> checksum for version {SITE_VERSION} is:</p>"),
-        (1, READER_SENTENCE_HELD)),
-    ("the published-checksum sentence split by a character reference",
-        after_skill(f"<p>The published&#32;checksum for version {SITE_VERSION} is:</p>"),
-        (1, READER_SENTENCE_HELD)),
-    ("the published-checksum sentence split by an inline tag",
-        after_skill(f"<p>The pub<span>lished</span> checksum for version {SITE_VERSION} is:</p>"),
-        (1, READER_SENTENCE_HELD)),
-    ("the published-checksum sentence split across 2 paragraphs",
-        after_skill(f"<p>The published</p><p>checksum for version {SITE_VERSION} is:</p>"),
-        (1, READER_SENTENCE_HELD)),
-    ("the published-checksum sentence split by a line break in its paragraph",
-        after_skill(f"<p>The published\nchecksum for version {SITE_VERSION} is:</p>"),
-        (1, READER_SENTENCE_HELD)),
-    ("the published-checksum sentence in upper case",
-        after_skill(f"<p>THE PUBLISHED CHECKSUM FOR VERSION {SITE_VERSION} IS:</p>"),
-        (1, READER_SENTENCE_HELD)),
-    # The reader's-text zip and version rules: every zip name and every version-shaped string a reader reads equals
-    # the recorded ones.
-    ("a zip name whose hyphen is a character reference, naming the recorded version under another name",
-        after_skill(f"<p>cleanlanguage&#45;plus-{SITE_VERSION}.zip</p>"), (1, READER_ZIP_HELD)),
-    ("a zip name split by an inline tag, naming another version",
-        after_skill('<p>cleanlanguage<span>-9.9</span>.9.zip</p>'), (1, READER_ZIP_HELD)),
-    # The raw zip scan reads the markup as reader_text too, so a confusable form in a comment, which the reader's
-    # flow drops, still fails.
-    ("a zip name with a confusable hyphen in an HTML comment",
-        after_skill("<!-- cleanlanguage‐9.9.9.zip -->"), (1, ZIP_OTHER)),
-    ("a version-shaped string that is not the recorded version",
-        after_skill("<p>Earlier drafts named 9.9.9 here.</p>"), (1, READER_VERSION_HELD)),
     # The sum-element allow rules: every element carrying the class sum is a shown code in a download.
     ("an element carrying the class sum that is not a code",
         edit(PAGE, '<code class="sum">', '<span class="sum">not a value</span><code class="sum">'),
         (1, SUM_NOT_CODE)),
     ("a hidden 2nd sum element inside a Markdown download", hidden_sum, (1, SUM_HIDDEN)),
     ("a shown sum element outside every download", stray_sum, (1, SUM_OUTSIDE)),
-    # The download-link allow rule: each reading of download_shaped() refuses an href outside the committed download
-    # addresses (allowed_download_targets), on the href as decoded and on the link's visible text alike.
-    ("a link whose href names a release path",
-        foreign_link("https://github.com/evil/cleanlanguage/releases/latest/download/cl", "mirror"),
-        (1, FOREIGN_ZIP)),
-    ("a link whose href ends in .zip", foreign_link("https://evil.example/archive.zip", "archive"),
-        (1, FOREIGN_ZIP)),
-    ("a link whose href ends in .sha256", foreign_link("https://evil.example/archive.sha256", "list"),
-        (1, FOREIGN_ZIP)),
-    ("a link whose href ends in .md", foreign_link("https://evil.example/notes.md", "notes"), (1, FOREIGN_ZIP)),
-    ("a link whose href names the release checksum list", foreign_link("https://evil.example/SHA256SUMS", "sums"),
-        (1, FOREIGN_ZIP)),
-    ("a link whose href names the zip beside a query",
-        foreign_link(f"https://evil.example/cleanlanguage-{SITE_VERSION}.zip?x=1", "mirror"), (1, FOREIGN_ZIP)),
-    ("a link to another host named like the release zip",
-        foreign_link(f"https://evil.example/cleanlanguage-{SITE_VERSION}.zip", f"cleanlanguage-{SITE_VERSION}.zip"),
-        (1, FOREIGN_ZIP)),
-    ("a link whose text names a zip while its href does not",
-        foreign_link("https://evil.example/f", f"cleanlanguage-{SITE_VERSION}.zip"), (1, FOREIGN_ZIP)),
-    ("a link whose text names a Markdown file while its href does not",
-        foreign_link("https://evil.example/f", "notes.md"), (1, FOREIGN_ZIP)),
-    ("a link whose text names the release checksum list while its href does not",
-        foreign_link("https://evil.example/f", "SHA256SUMS"), (1, FOREIGN_ZIP)),
-    ("a link whose href holds a percent-encoding that cannot be decoded",
-        foreign_link("https://evil.example/%zz", "mirror"), (1, FOREIGN_ZIP)),
-    ("a link whose href percent-encodes its download shape",
-        foreign_link("https://evil.example/x.%7Aip", "mirror"), (1, FOREIGN_ZIP)),
-    ("a release-path link whose zip name percent-encodes its hyphen",
-        foreign_link(f"https://github.com/evil/cleanlanguage/releases/download/v{SITE_VERSION}/"
-                     f"cleanlanguage%2D{SITE_VERSION}.zip", "mirror"), (1, FOREIGN_ZIP)),
     # The moved sections' old ids (template line 165): each stays on /install/ and links its section onward.
     *[(f"the moved section id {gid} removed", edit(PAGE, f'<p id="{gid}">', "<p>"),
        (1, f'the id "{gid}" is missing'))
@@ -3871,7 +3712,6 @@ RUN_EXEMPT = {
     "hidden_link_problems": "hidden_link_exit_problems() holds its catch with its own stand-in gate",
     "probe_name_problems": ("of the gate, it reads only READING_PROBES, which exiting_gate() leaves as the gate binds "
                             "it"),
-    "confusable_cases": "of the gate, it reads only CONFUSABLES, which exiting_gate() leaves as the gate binds it",
     "committed_rules": "of the gate, it reads only CLASS_PIN, which exiting_gate() leaves as the gate binds it",
     "attribute_pin_problems": ("of the gate, it reads only RULE_ATTRIBUTES and, through committed_rules(), CLASS_PIN, "
                                "which exiting_gate() leaves as the gate binds them"),
@@ -7350,7 +7190,6 @@ CASE_FOLDER_CASES = [
         (1, "at or above which site/assets/QZM/old.svg exists, " + OCCUPIED)),
 ]
 # confusable_cases() reads the gate's CONFUSABLES with load_gate(), so it is called here, after load_gate's def.
-CASES += confusable_cases()
 CASES += CASE_FOLDER_CASES
 # Each case that main() runs through a probe in place of the gate alone: the probe, then the paths under the copy that
 # the probe is given after the copy of the gate.

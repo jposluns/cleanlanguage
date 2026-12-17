@@ -1143,6 +1143,22 @@ def at_end(snippet: str):
 
 
 SOURCE_REFUSALS = [
+    # The source allow rule (source_allow_problem): a hand-authored page source carries no release-sensitive
+    # literal outside a {{token}} and no external address that site-src/external-urls.txt does not list, so the
+    # build fails closed before a forged value can render. Without the rule, each of these sources builds and
+    # only the output gates can object.
+    ("a literal run of 64 hex digits in a page source", inject("<p>" + "deadbeef" * 8 + "</p>"),
+        "a checksum is written only through a generator token, never as a source literal"),
+    ("the published-checksum sentence as a literal in a page source",
+        inject("<p>The published checksum for version</p>"),
+        "it is written only through a generator token such as {{release.sum_phrase}}"),
+    ("a zip-shaped file name as a literal in a page source", inject("<p>cleanlanguage-9.9.9.zip</p>"),
+        "a release artefact is named only through a generator token"),
+    ("a version-shaped string as a literal in a page source", inject("<p>Version 9.9.9 is out.</p>"),
+        "a version is written only through a generator token"),
+    ("an external address that site-src/external-urls.txt does not list in a page source",
+        inject('<p><a href="https://evil.example/skill">mirror</a></p>'),
+        "which site-src/external-urls.txt does not list"),
     ("the whole About block put back in home.html", after_value(ABOUT_BLOCK), CLASS_RULE),
     ("the About row alone put back in home.html", after_value(ABOUT_ROW), CLASS_RULE),
     ("an about class added to the intro paragraph in home.html", lambda root: edit(
@@ -1699,6 +1715,12 @@ SOURCE_REFUSALS = [
 # block's label, a noscript holds a plain paragraph, prose in lower or mixed case names the project, the label in
 # mixed case sits where a reset rule sets text-transform back to none, or the value paragraph holds 1 word or its link.
 SOURCE_PASSES = [
+    ("an external address that site-src/external-urls.txt lists, in a page source",
+        inject('<p><a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" '
+               'rel="noopener noreferrer">licence terms<span class="vh"> (opens in a new tab)</span></a></p>')),
+    ("an address on the site's own origin in a page source",
+        inject('<p><a href="https://cleanlanguage.ai/verify/" target="_blank" '
+               'rel="noopener noreferrer">verify<span class="vh"> (opens in a new tab)</span></a></p>')),
     ("a comment that names math", inject("<!-- a math element, with a single - between words -->")),
     ("an attribute value that names <math> by character references",
         inject('<p aria-label="a &lt;math&gt; element">x</p>')),
@@ -3380,6 +3402,10 @@ def check_disclosure_states(failures: list[str]) -> int:
             return [f"{where} holds {error}"]
         if section is None:
             return [f"{where} has no Section 4 heading, an h2 element whose id attribute is d-4"]
+        # The published phrase may be written through the generator's own token, which substitute() expands to
+        # the phrase character for character in 1 run; the source allow rule of the generator refuses the phrase
+        # as a hand-written literal, so the token is the committed spelling.
+        section = section.replace("{{release.sum_phrase}}", published)
         return [f"Section 4 of {where} lacks {name}, {phrase!r}" for name, phrase in phrases.items() if phrase not in section]
 
     lacks_note = [f"Section 4 of the test page lacks CHECKSUM_PENDING_NOTE, {note!r}"]

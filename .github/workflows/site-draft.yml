@@ -1,6 +1,6 @@
 name: Site draft
 
-# Three offline checks on the site generated on the shared template (baseline).
+# Four offline checks on the site generated on the shared template (baseline).
 # The workflow and its job keep the names they had while the site was staged at
 # site/draft/, so the names of the checks stay the same.
 #
@@ -22,6 +22,13 @@ name: Site draft
 # The third runs the baseline's pinned palette contrast gate,
 # .baseline/check_palette.py, after checking its pin, through
 # tools/check-palette.py. See that tool for scope.
+#
+# The fourth verifies that every release-shaped value on every deployed text
+# surface (a checksum-length hex run, the published-checksum sentence, a
+# release-zip name, a version-shaped string, and every link) is one the site
+# generator emitted for the current release, in every decoded reading of each
+# page, so a forged value cannot ride any surface the generator did not write.
+# See tools/check-site-surfaces.py for scope, allowances and residuals.
 #
 # This workflow carries no paths filter on purpose, as sitemap.yml explains: a
 # path-filtered required check never reports on a pull request outside its
@@ -66,3 +73,11 @@ jobs:
       - name: Check the palette contrast
         shell: bash
         run: python3 -I tools/check-palette.py
+
+      - name: Run the site surfaces gate tests
+        shell: bash
+        run: python3 -I tools/test-site-surfaces.py
+
+      - name: Check every deployed surface holds only recorded release values
+        shell: bash
+        run: python3 -I tools/check-site-surfaces.py

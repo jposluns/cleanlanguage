@@ -442,6 +442,9 @@ SITE_BUILD_READS = (
     ".baseline/pin.toml",
     "site-src/site.json",
     "site-src/release.json",
+    # The committed enumeration of the site's static external addresses, which
+    # the source allow rule of tools/build-site.py reads on every build.
+    "site-src/external-urls.txt",
     "site-src/examples-commentary.json",
     "site-src/pages/home.html",
     "site-src/pages/about.html",

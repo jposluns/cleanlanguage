@@ -539,8 +539,7 @@ What it verifies
    record is a JSON object whose version is X.Y.Z with no leading zero,
    whose tag is ``v`` then that version, and whose checksum is 64 lower-case
    hex digits, the all-zero placeholder or a value not near it) and binds
-   the page to it 7 ways (``sum_block_problems``), so the page can show no
-   checksum and no version other than the recorded ones: the first
+   the page to it (``sum_block_problems``): the first
    ``div.download`` on the page, read as a parsed element in document order
    (``skill_download_at``), so an HTML comment, another attribute order or
    other spacing cannot move or stand in for it, must be, byte for byte, the
@@ -551,49 +550,24 @@ What it verifies
    version), so the placeholder state passes only while the record holds the
    placeholder, and the release state only with the recorded checksum and
    version; the skill download's label (``SKILL_LABEL``) must sit directly
-   before that div, as the committed page places it; the page read through
-   ``sum_block_text`` must hold the text ``published-checksum`` nowhere, so
-   a copy of the block or of its ``code`` element anywhere else, shown,
-   hidden or in an HTML comment, fails; that reading must hold the sentence
-   that introduces the published checksum (``PUBLISHED_SENTENCE``) nowhere,
-   so a copy of the sentence without the id fails too; that reading may hold
-   no run of 64 or more hex digits (``CHECKSUM_RUN``) other than the SHA-256
-   of a Markdown download's committed file (``markdown_checksums``), so no
-   forged checksum-shaped value can sit anywhere in the raw markup, and each
-   Markdown
+   before that div, as the committed page places it; each Markdown
    download's ``code.sum`` must carry exactly its own file's SHA-256, the
-   value ``tools/build-site.py`` writes there (``download_problems``); no
-   anchor, shown, hidden or inert, may carry an href that
-   ``download_shaped`` reads, failing closed, as offering a zip or another
-   download target (its href percent-decoded and read as ``reader_text``, or
-   its visible text naming a download) unless that href is 1 of
-   ``allowed_download_targets``, the committed download addresses written
-   exactly, so a link that offers a zip or another download from any other
-   repository or host, in any spelling or encoding, fails
-   (``download_problems``); and no zip name on the
-   page, a
-   comment included, may name a version other than the recorded one
-   (``ZIP_VERSION``, read as ``reader_text``: compatibility forms folded by
-   NFKC, invisible characters deleted, the case folded and each confusable
-   hyphen, dot or letter of ``CONFUSABLES`` read as the ASCII character it
-   resembles), while each check command names the
-   recorded version's
-   zip in text that reads as visible (``download_problems``). The same
-   shapes are also held in the page as a reader sees it
-   (``rendered_problems``): the parser's flow joins the shown text across
-   inline elements, character references decoded and comments dropped, and
-   breaks it only at a shown block-level element (``FLOW_BREAKS``), and that
-   flow, read as ``reader_text``, may hold no run of 64 or more hex digits
-   outside the sum elements (``READER_RUN``; the flow leaves their own text
-   out), no copy of the published-checksum sentence however it is split or
-   spelled, no zip name (``READER_ZIP``) but the recorded version's skill
-   and plugin zip names, and no version-shaped string
-   (``RELEASE_VERSION``) but the recorded version; and every element
+   value ``tools/build-site.py`` writes there (``download_problems``), and
+   each check command names the recorded version's
+   zip in text that reads as visible (``download_problems``). Every element
    carrying the class ``sum``, shown or hidden, must be a shown ``code`` in
    a download (``div.download``), so the sum elements are an enumerated
    allow list (each Markdown one holds exactly its own file's SHA-256, by
    ``download_problems``, and the skill download is held byte for byte) and
-   no forged element can hide a checksum-shaped value from the flow. Before every
+   no forged element can pass itself off as a checksum's place
+   (``rendered_problems``). The anti-forgery scans of page text and links
+   that this gate once ran (checksum-shaped runs, sentence copies, zip
+   names, version strings and download-shaped links, in the raw markup and
+   in the page as a reader sees it) moved to the site-wide allow gate
+   ``tools/check-site-surfaces.py``, which holds every deployed text surface
+   of every page, this one included, to the generator's recorded emissions
+   and allow-lists every link; this gate keeps the byte pin and the
+   structural pins above. Before every
    other check reads the page, ``sum_block_text`` writes the placeholder
    state of the recorded version in place of the release state, only where
    that first download is exactly the recorded release state at that one
@@ -1069,11 +1043,6 @@ PLACEHOLDER_CHECKSUM = "0" * 64
 NEAR_PLACEHOLDER_ZEROS = 56
 # Check 8: a version as site-src/release.json and the page may name one, X.Y.Z with no part holding a leading zero.
 RELEASE_VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
-# Check 8: a zip name naming a version, read over the whole of the page's text, a comment included;
-# sum_block_problems() fails the page where one names a version other than the recorded one, failing closed, so no
-# placement of a zip name can show another version. The plugin zip's name, cleanlanguage-plugin-X.Y.Z.zip, puts
-# "plugin-" where this pattern needs the version's first digit, so the pattern never matches inside that name.
-ZIP_VERSION = re.compile(r"cleanlanguage-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.zip")
 # Check 8: the skill download's label and the line feed after it, which the committed page places directly before
 # the skill download's div, as tools/build-site.py writes the lines; sum_block_problems() requires them directly
 # before the page's first div.download, read as a parsed element.
@@ -1094,21 +1063,7 @@ MARKDOWN_DOWNLOADS = ("/downloads/cleanlanguage-instructions.md", "/downloads/cl
 SKILL_ZIP = re.compile(r"https://github\.com/jposluns/cleanlanguage/releases/download/"
                        r"v(?P<version>(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))"
                        r"/cleanlanguage-(?P=version)\.zip")
-# Check 1 (download_problems): the address of the instructions file's original on GitHub, the one download-shaped
-# link the committed page carries outside the release downloads and the Markdown downloads
-# (allowed_download_targets).
-INSTRUCTIONS_ORIGINAL = "https://github.com/jposluns/cleanlanguage/blob/main/site/downloads/cleanlanguage-instructions.md"
-# Check 8 (sum_block_problems): a run of 64 or more hex digits anywhere in the page's markup, a comment included,
-# read through sum_block_text(). Only the SHA-256 of each Markdown download's file (markdown_checksums) may appear,
-# so no other checksum-shaped value sits anywhere in the raw markup; rendered_problems() reads the page as a reader
-# sees it and allows a checksum-shaped run only inside a sum element (READER_RUN).
-CHECKSUM_RUN = re.compile(r"[0-9a-fA-F]{64,}")
-# Check 8 (sum_block_problems): the sentence that introduces the published checksum, as tools/build-site.py writes
-# it in the release state. Read through sum_block_text() it may appear nowhere, so a copy of the sentence without
-# the published-checksum id fails too, wherever it sits; rendered_problems() scans the reader's text for it too,
-# so a copy split by a comment, a character reference or an inline tag fails as well.
-PUBLISHED_SENTENCE = "The published checksum for version"
-# Checks 1 and 8 (reader_text): characters a reader can take for an ASCII character of a name or value this gate
+# reader_text: characters a reader can take for an ASCII character of a name or value a gate
 # scans for, each read as that ASCII character, applied after NFKC folding and the case fold (so a key that NFKC or
 # the fold already turns into its ASCII form, such as the fullwidth hyphen or a capital homoglyph, is left out):
 # the Unicode hyphens, dashes and minus signs read as "-"; the middle dot, the hyphenation point and the ideographic
@@ -1123,14 +1078,7 @@ CONFUSABLES.update({
     0x04CF: "l", 0x0501: "d", 0x0261: "g", 0x03B1: "a", 0x03B9: "i", 0x03BD: "v", 0x03BF: "o", 0x03C1: "p",
     0x03C5: "u",
 })
-# Check 8 (rendered_problems): a checksum-shaped run in the reader's text (reader_text, which folds the case), and
-# the published-checksum sentence as that text holds it.
-READER_RUN = re.compile(r"[0-9a-f]{64,}")
-# Check 8 (rendered_problems): a zip name in the reader's text; every match must be the recorded version's skill or
-# plugin zip name, so a zip name written with a character reference, an inline tag, a confusable character or a
-# compatibility form cannot name another file or version unseen.
-READER_ZIP = re.compile(r"[0-9a-z._\-]*\.zip")
-# Check 1 (download_problems, download_shaped): the tags at which the reader's text stops joining (PageParser.flow):
+# The tags at which the reader's text stops joining (PageParser.flow):
 # the block-level elements, the line break and the elements whose text is not body text. Any other tag, an unknown
 # one included, which a browser lays out inline, joins the text around it, so a checksum, a sentence or a name split
 # by an inline tag still reads as one run; a hidden element of this set is not rendered, so the text around it joins
@@ -1588,8 +1536,8 @@ READER_UNSEEN = dict.fromkeys(map(ord, ZERO_WIDTH.replace("\u00a0", "") + INVISI
 
 
 def reader_text(data: str) -> str:
-    """Text as a reader can read it, for the allow rules of checks 1, 3 and 8 (rendered_problems, download_shaped
-    and the zip-name scan of sum_block_problems): U+0000 and the characters of ZERO_WIDTH and INVISIBLE deleted
+    """Text as a reader can read it, the shared normalization of this gate's allow rules and of
+    tools/check-site-surfaces.py, which loads it from here: U+0000 and the characters of ZERO_WIDTH and INVISIBLE deleted
     (READER_UNSEEN, the no-break space aside, which shows as a space), compatibility forms folded to the plain forms
     a reader can take them for (NFKC: the fullwidth letters, digits and hyphen and the one-dot leader among them),
     the case folded, and each character of CONFUSABLES read as the ASCII character it resembles. CONFUSABLES holds
@@ -1630,10 +1578,11 @@ class PageParser(HTMLParser):
         # Each element, in the order of self.order, with the order of the element the parser holds open around it,
         # for the pin of /install/'s opening (check 1).
         self.elements: list[dict] = []
-        # The reader's text of the page (rendered_problems): each run of text that no element hides, character
+        # The reader's text of the page: each run of text that no element hides, character
         # references decoded and comments dropped as the parser reads them, joined across inline elements, with a
         # line feed where a shown element of FLOW_BREAKS starts or ends; text inside an element carrying the class
-        # "sum" is left out, because rendered_problems() holds those elements one by one instead.
+        # "sum" is left out, because rendered_problems() holds those elements one by one instead. The site-wide
+        # reader's-text scans live in tools/check-site-surfaces.py; this flow stays for the parser's own rules.
         self.flow: list[str] = []
         self.texts: list[tuple[int, int]] = []
         self.page_hidden = False
@@ -2564,56 +2513,14 @@ def enclosing_download(by_order: dict, element: dict) -> dict | None:
     return None
 
 
-@functools.cache
-def allowed_download_targets() -> frozenset[str]:
-    """Check 1 (download_problems): the only hrefs that a link download_shaped() reads as offering a zip or another
-    download target may carry, each exactly as the committed page writes it: the recorded version's skill zip, its
-    checksum file, the plugin zip and the release checksum list (release_record; tools/build-site.py writes these
-    addresses), the 3 Markdown downloads (MARKDOWN_DOWNLOADS) and the instructions file's original on GitHub
-    (INSTRUCTIONS_ORIGINAL). A download-shaped link with any other href fails, whatever its host, spelling or
-    encoding, failing closed."""
-    version, _ = release_record()
-    base = f"https://github.com/jposluns/cleanlanguage/releases/download/v{version}"
-    zip_url = f"{base}/cleanlanguage-{version}.zip"
-    return frozenset({zip_url, f"{zip_url}.sha256", f"{base}/cleanlanguage-plugin-{version}.zip",
-                      f"{base}/SHA256SUMS", INSTRUCTIONS_ORIGINAL, *MARKDOWN_DOWNLOADS})
-
-
-def download_shaped(href: str, label: str) -> bool:
-    """Check 1 (download_problems): whether a link is read, failing closed, as offering a zip or another download
-    target, so that only the hrefs of allowed_download_targets() may carry it: its href, with each %XX
-    percent-encoding decoded (decoded_segment; an href whose encoding cannot be decoded is read as download-shaped)
-    and read as reader_text, names a release path (/releases/), ends in .zip, .sha256 or .md, names the release
-    checksum list (sha256sums), or names a zip beside cleanlanguage anywhere; or the link's visible text, read as
-    reader_text, names .zip, .md or that list, so a link whose text offers a download the href does not name fails
-    too."""
-    decoded = decoded_segment(href)
-    if decoded is None:
-        return True
-    read = reader_text(decoded)
-    text = reader_text(label)
-    return ("/releases/" in read or read.endswith((".zip", ".sha256", ".md")) or "sha256sums" in read
-            or ("cleanlanguage" in read and ".zip" in read)
-            or ".zip" in text or ".md" in text or "sha256sums" in text)
-
-
 def rendered_problems(where: str, parser: PageParser) -> list[str]:
-    """Check 8's allow rules on the page as a reader sees it: the parser's flow (text that no element hides,
-    character references decoded, comments dropped, joined across inline elements and broken only at shown
-    block-level elements), read as reader_text (compatibility forms folded, invisible characters deleted, the case
-    folded, common homoglyphs read as the ASCII characters they resemble). In that reading, run on the page through
-    sum_block_text(): every element carrying the class "sum", shown or hidden, is a code, is not hidden and sits in
-    a download (div.download), where download_problems() holds each shown checksum to its own file's SHA-256 and
-    check 8 holds the skill download byte for byte, so the sum elements are an enumerated allow list; outside those
-    elements, whose text the flow leaves out, the reader's text holds no run of 64 or more hex digits (READER_RUN),
-    so no checksum-shaped value can be shown anywhere else, however it is split or spelled; it holds the sentence
-    that introduces the published checksum (PUBLISHED_SENTENCE, with each run of whitespace read as 1 space)
-    nowhere; every zip name it shows (READER_ZIP) is the recorded version's skill or plugin zip name; and every
-    version-shaped string it shows (RELEASE_VERSION) is the recorded version, so the page can show no other version
-    anywhere a reader reads one. Raw-markup scans of the same shapes stay in sum_block_problems(), which also covers
-    comments and hidden content that this reading drops."""
+    """Check 8's structural rule for the checksum elements: every element carrying the class "sum", shown or
+    hidden, is a code, is not hidden and sits in a download (div.download), where download_problems() holds each
+    shown checksum to its own file's SHA-256 and check 8 holds the skill download byte for byte, so the sum
+    elements are an enumerated allow list. The reader's-text scans of checksum-shaped runs, sentence copies, zip
+    names and version strings that once ran here moved to tools/check-site-surfaces.py, which reads every deployed
+    page's surfaces, this page's included."""
     problems: list[str] = []
-    version, _ = release_record()
     by_order = {element["order"]: element for element in parser.elements}
     for element in parser.elements:
         if "sum" not in element["classes"]:
@@ -2629,26 +2536,6 @@ def rendered_problems(where: str, parser: PageParser) -> list[str]:
             problems.append(f"{where}: a checksum element (a code with the class \"sum\") sits outside every "
                             "download (div.download); each checksum element sits in its own download, under the "
                             "file it belongs to (template line 171).")
-    flow = reader_text("".join(parser.flow))
-    for run in dict.fromkeys(match.group(0) for match in READER_RUN.finditer(flow)):
-        problems.append(f"{where}: the page shows a run of {len(run)} hex digits outside every checksum element, "
-                        "read as a reader sees it (reader_text), however the markup splits or spells it; a checksum "
-                        "value sits only in its own sum element.")
-    if reader_text(PUBLISHED_SENTENCE) in " ".join(flow.split()):
-        problems.append(f"{where}: the page shows the sentence that introduces the published checksum, read as a "
-                        "reader sees it (reader_text), outside the skill download's exact release state at its one "
-                        "place, however the markup splits or spells it.")
-    names = (f"cleanlanguage-{version}.zip", f"cleanlanguage-plugin-{version}.zip")
-    for name in dict.fromkeys(match.group(0) for match in READER_ZIP.finditer(flow)):
-        if name not in names:
-            problems.append(f"{where}: the page shows the zip name {name!r}, read as a reader sees it "
-                            f"(reader_text), which is neither {names[0]} nor {names[1]}, the recorded version's zip "
-                            "names; the page names no other zip, however the markup splits or spells it.")
-    for named in dict.fromkeys(match.group(0) for match in RELEASE_VERSION.finditer(flow)):
-        if named != version:
-            problems.append(f"{where}: the page shows the version-shaped string {named}, read as a reader sees it "
-                            f"(reader_text), but site-src/release.json records {version}; the page shows no other "
-                            "version anywhere a reader reads one.")
     return problems
 
 
@@ -2692,10 +2579,9 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
     exactly the SHA-256 of that download's committed file under site/ (markdown_checksums), the value
     tools/build-site.py writes there, so a forged or mistyped Markdown checksum fails (the skill
     download's checksum lines are the {{release.sum_block}} token, which check 8 binds, at the token's one place, to
-    the state of site-src/release.json); no anchor on the page, shown, hidden or inert, has an href that
-    download_shaped() reads, failing closed, as offering a zip or another download target unless that href is 1 of
-    allowed_download_targets(), the committed download addresses written exactly, so a link that offers a zip or
-    another download from any other repository or host, in any spelling or encoding, fails; the check procedure's label (the element with the "check" id) is neither
+    the state of site-src/release.json); every link on the page, download-shaped or not, is held to the universal
+    link allow-list of tools/check-site-surfaces.py, which replaced the download-shape reading this check once ran
+    here; the check procedure's label (the element with the "check" id) is neither
     hidden nor inside any details and comes directly after the last download among the elements of that download's
     parent, with no element between; and each of the check procedure's 3 commands (a pre with an id of
     CHECK_COMMANDS, exactly once each) comes after that label and before the first "pick" id, read as shown with
@@ -2730,14 +2616,6 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
         if element["hidden"] or folded(element):
             problems.append(f"{where}: a download (div.download) reads as hidden in the static markup or sits in a "
                             "details; the downloads sit outside any fold (template line 171).")
-    for shaped in dict.fromkeys(anchor["href"] for anchor in parser.anchors
-                                if anchor["href"] not in allowed_download_targets()
-                                and download_shaped(anchor["href"], anchor["chars"])):
-        problems.append(f"{where}: a link's href {shaped!r} offers a zip or another download target "
-                        "(download_shaped) but is not one of the committed download addresses "
-                        "(allowed_download_targets); a reader following it could download a file from another "
-                        "repository or host, so only the enumerated addresses offer a download, failing closed "
-                        "(template line 171).")
     offers = [("the skill zip's", None, [anchor for anchor in parser.anchors
                                          if not anchor["inert"] and SKILL_ZIP.fullmatch(anchor["href"])])]
     offers += [(f'"{href}"', href,
@@ -2942,21 +2820,13 @@ def sum_block_text(text: str) -> str:
 
 
 def sum_block_problems(where: str, text: str) -> list[str]:
-    """Check 8's binding of the page to site-src/release.json (release_record), so the page can show no checksum
-    and no version other than the recorded ones: the page's first div.download, read as a parsed element in
-    document order (skill_download_at), so a comment, attribute order or spacing cannot move it, is, byte for byte,
-    the whole skill download in the one state the record names (skill_download_div), with the skill download's
-    label and its line feed (SKILL_LABEL) directly before it, as tools/build-site.py writes the lines; the page
-    read through sum_block_text() holds the text "published-checksum" nowhere, so a copy of the release-state
-    block, or of its code element, anywhere else, shown, hidden or in an HTML comment, fails; that reading holds
-    the sentence that introduces the published checksum (PUBLISHED_SENTENCE) nowhere, so a copy of the sentence
-    without the id fails too; that reading holds no run of 64 or more hex digits (CHECKSUM_RUN) other than the
-    SHA-256 of a Markdown download's file (markdown_checksums), so no forged checksum-shaped value can be shown
-    anywhere, a comment included; and no zip name on
-    the page, a comment included, names a version other than the recorded one (ZIP_VERSION), read as reader_text
-    (compatibility forms folded, invisible characters deleted, the case folded and each confusable character read
-    as the ASCII character it resembles). These raw-markup scans also cover comments and hidden content;
-    rendered_problems() holds the same shapes in the page as a reader sees it. A page without a
+    """Check 8's binding of the page to site-src/release.json (release_record): the page's first div.download,
+    read as a parsed element in document order (skill_download_at), so a comment, attribute order or spacing
+    cannot move it, is, byte for byte, the whole skill download in the one state the record names
+    (skill_download_div), with the skill download's label and its line feed (SKILL_LABEL) directly before it, as
+    tools/build-site.py writes the lines. The raw-markup scans of forged checksum-shaped runs, sentence copies and
+    zip names that once ran here moved to tools/check-site-surfaces.py, which reads every deployed file's raw
+    markup, comments and decoded surfaces against the generator's recorded emissions. A page without a
     div.download is left to download_problems(), which names the missing downloads."""
     version, checksum = release_record()
     state = "placeholder" if checksum == PLACEHOLDER_CHECKSUM else "release"
@@ -2968,26 +2838,6 @@ def sum_block_problems(where: str, text: str) -> list[str]:
                         f"label, byte for byte the skill download in the {state} state of the "
                         f"{{{{release.sum_block}}}} token for version {version} of site-src/release.json; the page "
                         "shows no checksum and no version other than the recorded ones.")
-    read = sum_block_text(text)
-    if "published-checksum" in read:
-        problems.append(f'{where}: the page holds "published-checksum" outside the skill download\'s exact release '
-                        "state at its one place; the published checksum sits only there, and only while "
-                        "site-src/release.json records one.")
-    if PUBLISHED_SENTENCE in read:
-        problems.append(f'{where}: the page holds the sentence "{PUBLISHED_SENTENCE}" outside the skill download\'s '
-                        "exact release state at its one place; that sentence introduces the published checksum and "
-                        "sits only there, and only while site-src/release.json records one.")
-    allowed = {digest for digest in markdown_checksums().values() if digest is not None}
-    for run in dict.fromkeys(match.group(0) for match in CHECKSUM_RUN.finditer(read)):
-        if run not in allowed:
-            problems.append(f"{where}: the page holds {run}, a run of {len(run)} hex digits that is not the SHA-256 "
-                            "of a Markdown download's file, anywhere in its markup, a comment included; the page "
-                            "shows no checksum other than the recorded ones.")
-    for named in dict.fromkeys(match.group(1) for match in ZIP_VERSION.finditer(reader_text(text))
-                               if match.group(1) != version):
-        problems.append(f"{where}: the page names cleanlanguage-{named}.zip, but site-src/release.json records "
-                        f"version {version}; the page names no other version's zip, in a comment included, read "
-                        "as reader_text (each confusable character read as the ASCII character it resembles).")
     return problems
 
 
@@ -3323,18 +3173,11 @@ def main() -> int:
         "in no details, the skill zip and each of the 3 Markdown files offered by exactly 1 shown link in a p.file "
         "in a download, each download holding exactly 1 of the 4 offered files, so no download is empty or shared, "
         "each Markdown download with exactly 1 checksum (code.sum) read as shown, each exactly the SHA-256 of its "
-        "own committed file, every link that offers a zip or another download target carrying one of the committed "
-        "download addresses exactly, every element with the class sum a shown code in a download, the page as a "
-        "reader sees it (character references decoded, comments dropped, text joined across inline elements, "
-        "compatibility forms and common homoglyphs folded) showing no checksum-shaped run outside the sum elements, "
-        "no copy of the sentence that introduces the published checksum, no zip name and no version-shaped string "
-        "but the recorded ones, the first "
+        "own committed file, every element with the class sum a shown code in a download, the first "
         "download byte for byte "
         "the skill download in the state of the sum-block token that site-src/release.json records, directly after "
-        "its label, with no copy of its published-checksum element, of the sentence that introduces the published "
-        "checksum or of any other run of 64 or more hex digits anywhere else in the raw markup, a comment included, "
-        "and no zip "
-        "name on the page naming another version, read with compatibility forms and common homoglyphs folded, the "
+        "its label (the scans of the page's text and links for forged checksums, sentence copies, zip names, "
+        "versions and download offers run site-wide in tools/check-site-surfaces.py), the "
         "check label directly "
         "after the last download, and the 3 check commands after it and before the pick label, read as shown and in "
         "no details, each naming the recorded version's zip; each route section has 1 h3 with its family's id that names its "

@@ -25,22 +25,13 @@ What it verifies
    published, once a separate site update adds it.
 5. ``site/_redirects`` names the same version, so the shareable short paths and
    the direct links cannot point at different releases.
-6. Every version-named zip file name written out on a page outside a release
-   URL, such as an example download name or the file in a hash command, names
-   that same version, so a page cannot send the reader looking for an old file.
-   This covers every page under ``site/``. The exceptions are exact states
-   of check 9: the skill zip line of ``site/downloads/SHA256SUMS`` is not
-   scanned while ``release.json`` holds the zero placeholder and that file is
-   2 well-formed lines naming 1 version below the SKILL.md version (the
-   pre-tag window), since check 9 holds that line to the version the file
-   names; a name in ``site/_headers`` of a hosted pair version that check 9
-   validated whole is not scanned, since the paired layout legitimately
-   names every kept pair there; and a name in ``site/_redirects`` of the
-   current hosted pair version, validated whole, is not scanned, since the
-   skill-side lines legitimately name it, while a kept older pair version
-   never appears there, so its name is scanned. In every other state, and
-   for every other file, the scan is as above. The plugin zip's name
-   (``cleanlanguage-plugin-<version>.zip``) is held to it on every HTML page.
+6. Retired here and run site-wide by ``tools/check-site-surfaces.py``: the
+   scan of version-named zip file names written out on a page outside a
+   release URL moved to that gate's zip-name allow rule, which reads every
+   deployed text surface (raw markup, decoded surfaces and the joined
+   renderable reading) and allows only the recorded artefact names, with the
+   hosted-pair and redirect-alias allowances its docstring states. The number
+   6 stays reserved so the other checks keep their names.
 7. ``site-src/release.json``, the 1 source of every version string the
    generated pages show, names the same version, the tag ``v<version>``, and a
    well-formed checksum that is the zero placeholder or not close to it: a
@@ -305,8 +296,6 @@ RELEASE_URL = re.compile(
     r"https://github\.com/jposluns/cleanlanguage/releases/download/"
     r"(?P<tag>[^/\"\s]+)/cleanlanguage-(?P<version>[0-9][0-9.]*)\.zip(?:\.sha256)?"
 )
-ZIP_NAME = re.compile(r"cleanlanguage-(?P<version>[0-9][0-9.]*)\.zip")
-PLUGIN_ZIP_NAME = re.compile(r"cleanlanguage-plugin-(?P<version>[0-9][0-9.]*)\.zip")
 # The GitHub plugin zip (and its .sha256) and SHA256SUMS links, which the install page carries: RELEASE_URL never
 # matches them, so they are checked on their own. SHA256SUMS names no version, so its tag is held to the release.
 PLUGIN_RELEASE_URL = re.compile(
@@ -584,16 +573,6 @@ def main() -> int:
         return found_paths
 
     site_paths = collect_site_files(SITE_ROOT)
-    sums_path = SITE_ROOT / "downloads" / "SHA256SUMS"
-    # Check 6's findings in site/downloads/SHA256SUMS, kept apart: check 9 says whether its exact pre-tag
-    # window state exempts them.
-    sums_names: list[str] = []
-    # Check 6's findings in site/_redirects and site/_headers, kept apart with the file and the version each names:
-    # check 9 exempts a site/_headers finding whose version is a hosted pair it validated (the paired layout
-    # legitimately names every kept pair there), and a site/_redirects finding only for the validated current pair
-    # (the skill-side lines name it; a kept older pair version never appears there); every other finding stands.
-    hosted_named: list[tuple[Path, str, str]] = []
-    exemptable = {REDIRECTS, SITE_ROOT / "_headers"}
 
     for path in sorted(site_paths):
         if path.suffix not in {".html", ""} or path.name.startswith("."):
@@ -635,29 +614,8 @@ def main() -> int:
                 problems.append(f"{relative} links the plugin zip at version {version}, but SKILL.md says {expected}")
             if tag != f"v{version}":
                 problems.append(f"{relative} uses tag {tag} for plugin zip version {version}")
-        # A file name written out bare, outside a release URL, goes stale on a
-        # release exactly as a link does. A name inside a URL is judged above.
-        for name in ZIP_NAME.finditer(text):
-            if any(start <= name.start() and name.end() <= end for start, end in url_spans):
-                continue
-            if name.group("version") != expected:
-                message = (f"{relative} names the file cleanlanguage-{name.group('version')}.zip, "
-                           f"but SKILL.md says {expected}")
-                if path == sums_path:
-                    sums_names.append(message)
-                elif path in exemptable:
-                    hosted_named.append((path, name.group("version"), message))
-                else:
-                    problems.append(message)
-        # The plugin zip's bare name, on a page only: site/downloads/SHA256SUMS, site/_redirects and site/_headers
-        # name the hosted plugin zip, which in the pre-tag window is the previous release's, and check 9 and
-        # tools/check-headers.py hold them to it.
-        for name in PLUGIN_ZIP_NAME.finditer(text) if path.suffix == ".html" else ():
-            if any(start <= name.start() and name.end() <= end for start, end in url_spans):
-                continue
-            if name.group("version") != expected:
-                problems.append(f"{relative} names the file cleanlanguage-plugin-{name.group('version')}.zip, "
-                                f"but SKILL.md says {expected}")
+        # A file name written out bare, outside a release URL, is held site-wide by the zip-name allow rule of
+        # tools/check-site-surfaces.py (retired check 6). A name inside a URL is judged above.
 
     if not found:
         die(f"no release-asset URLs found under {SITE_ROOT.relative_to(REPO_ROOT)}")
@@ -710,12 +668,10 @@ def main() -> int:
 
     source_problems, placeholder, near, staged = check_release_source(expected, redirects)
     problems += source_problems
+    # check_hosted's window and exemption returns fed the retired check 6; check 9's problems are all that is read
+    # here, and the zip-name allowances now live in tools/check-site-surfaces.py.
     hosted_problems, window, exempt_headers, exempt_redirects = check_hosted(expected, redirects, placeholder)
     problems += hosted_problems
-    if not window:
-        problems += sums_names
-    problems += [message for path, version, message in hosted_named
-                 if version not in (exempt_redirects if path == REDIRECTS else exempt_headers)]
 
     if problems:
         print("Release link problems found:")
@@ -767,7 +723,8 @@ def check_release_source(expected: str, redirects: str) -> tuple[list[str], bool
     which select the closing advice in main, and the base of a staged draft (staged_draft) when the verify page is
     not the render while one is staged, or None, which selects the draft advice there.
 
-    A stale bare file name on either page is check 6's (ZIP_NAME, site-wide), so it is
+    A stale bare file name on either page is held by the site-wide zip-name allow rule of
+    tools/check-site-surfaces.py (retired check 6), so it is
     not reported twice here; these pages must still name the release at least once.
     ``redirects`` is site/_redirects, whose paths to the checksum file the verify page
     may not link outside its download block, in either state."""
