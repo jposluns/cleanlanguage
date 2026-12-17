@@ -61,21 +61,25 @@ Form 1, dispatch capture read:
 - 258: a wc list read with the shortest files0-from abbreviation and a capture path
 - 259: a wc list read with a middle files0-from abbreviation and a capture path
 - 260: a wc list read with a quoted capture path as the files0-from value
-- 261: a wc list read with the option word and its attached capture path quoted as one word
+- 261: a wc list read with the option word and its attached capture path quoted as 1 word
 - 262: a wc list read with a count option before the files0-from option and a capture path
 - 263: a feed of a capture into a wc list read from standard input
 - 264: a wc list read from standard input with a capture as that input
 - 265: capture-shaped-word over-deny: a capture name in an echo, then a wc list read
 - 292: option-shaped-word over-deny: a feed into a grep whose pattern holds a wc list option
 - 293: option-shaped-word over-deny: a feed into a grep with its own file option and a wc operand
-- 294: option-shaped-word over-deny: a feed, then a separate wc list read of a plain list file
+- 294: capture-shaped-word over-deny: a feed, then a separate wc list read of a plain list file
 - 295: option-shaped-word over-deny: a capture filter call with a quoted wc list option argument
 - 296: option-shaped-word over-deny: a tool call with a file option on a capture and a wc operand
 - 297: option-shaped-word over-deny: a wc count of a capture with a file-option-shaped operand
-- 298: capture-shaped-word over-deny: a wc count of a capture under a folder named by a reader word
+- 298: option-shaped-word over-deny: an rg --files option with a capture under a folder named wc
 - 299: a wc list read by an absolute path with a capture path
 - 300: a wc list read behind env with a capture path
 - 301: a shell body with a wc list read of a capture
+- 302: capture-shaped-word over-deny: a wc count of a capture, then a separate plain wc list read
+- 303: option-shaped-word over-deny: a wc count of a capture with a list option shape in a comment
+- 304: option-shaped-word over-deny: a wc list option taken as a total option value wc rejects
+- 305: option-shaped-word over-deny: a wc list read of a capture as quoted text in an echo
 
 Form 2, pristine execution:
 
@@ -235,26 +239,39 @@ Known residuals, the cases labelled KNOWN_RESIDUAL (case number: description):
 - 253: scope limit: a redirect that replaces an untracked settings file
 - 270: unlisted-word under-deny: a du that reads its file list from a capture file
 - 271: option-spelling under-deny: a wc list option whose name is quoted after the dashes
-- 272: option-spelling under-deny: a wc list option whose name is double quoted after the dashes
+- 272: option-spelling under-deny: a wc list option whose name is double-quoted after the dashes
 - 273: option-spelling under-deny: a wc list option quoted from its second dash
 - 274: option-spelling under-deny: a wc list option behind an empty double quote pair
 - 275: option-spelling under-deny: a wc list option split by an empty quote pair after the dashes
-- 276: option-spelling under-deny: a wc list option inside an ANSI-C quoted word
-- 277: option-spelling under-deny: a wc list option inside a locale quoted word
+- 276: option-spelling under-deny: a wc list option inside an ANSI-C quote
+- 277: option-spelling under-deny: a wc list option inside a locale quote
 - 278: option-spelling under-deny: a wc list option whose first dash is escaped
 - 279: option-spelling under-deny: a wc list option whose first letter is escaped
 - 280: option-spelling under-deny: a shell body with the wc list option in escaped double quotes
 - 281: expansion under-deny: a wc list option produced by a brace expansion
 - 282: option-spelling under-deny: a wc list option ended by an attached input redirect
 - 283: option-spelling under-deny: a wc list read of standard input joined to a capture redirect
-- 284: option-spelling under-deny: a wc list option on the next line after a backslash newline
+- 284: name-or-position under-deny: a wc split from its list option by a backslash-newline
 - 285: expansion under-deny: a process substitution between wc and its list option
 - 286: expansion under-deny: a command substitution between wc and its list option
 - 287: expansion under-deny: a wc named by a backtick lookup, then its list option
 - 288: name-or-position under-deny: a wc list option piped to a wc behind xargs
 - 289: option-spelling under-deny: a wc list read inside an env split-string option
-- 290: option-spelling under-deny: a wc command word with a quoted letter and its list option
-- 291: option-spelling under-deny: a wc command word with an escaped letter and its list option
+- 290: expansion under-deny: a wc command word with a quoted letter and its list option
+- 291: expansion under-deny: a wc command word with an escaped letter and its list option
+- 306: option-spelling under-deny: a wc list option whose second dash is escaped
+- 307: option-spelling under-deny: a wc list option whose second letter is escaped
+- 308: option-spelling under-deny: a wc list option whose value delimiter is escaped
+- 309: option-spelling under-deny: a wc list option behind an empty single quote pair
+- 310: option-spelling under-deny: a wc list option split by an empty quote pair between the dashes
+- 311: option-spelling under-deny: a wc list option split by an empty ANSI-C quote before its value
+- 312: option-spelling under-deny: a wc list option ended by an attached output redirect
+- 313: name-or-position under-deny: a quoted wc list option joined to a descriptor close redirect
+- 314: name-or-position under-deny: a wc word joined to a descriptor close redirect
+- 315: name-or-position under-deny: a wc split from its list option by a quoted semicolon
+- 316: unlisted-word under-deny: an xargs that reads its argument file from a capture, then a wc
+- 317: unlisted-word under-deny: an xargs with its long argument file option on a capture, then a wc
+- 318: unlisted-word under-deny: an xargs wc with a capture redirected to standard input
 
 <!-- generated from the case labels: end -->
 """
