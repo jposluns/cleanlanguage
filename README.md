@@ -66,7 +66,7 @@ The package contains prose instructions, metadata, reference material, PNG and S
 
 ## Licence
 
-Except where otherwise noted, all material in the Clean Language repositories is licensed under the [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0) (SPDX: `Apache-2.0`), including the Clean Language skill, the adopter documentation, the plugin and marketplace manifests, and the plugin workflows, which this repository holds, and the cleanlanguage.ai website content, markup, and styles, the code, and the development material, which the private development repository holds. The development repository also holds the files this repository publishes. The licence text is in [LICENSE](LICENSE).
+Except where otherwise noted, all material in the Clean Language repositories is licensed under the [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0) (SPDX: `Apache-2.0`), including the Clean Language skill, the adopter documentation, the plugin and marketplace manifests, and the plugin workflows, which the public repository holds, and the cleanlanguage.ai website content, markup, and styles, the code, and the development material, which the private development repository holds. The development repository also holds the files the public repository publishes. The licence text is in [LICENSE](LICENSE).
 
 Suggested attribution:
 
