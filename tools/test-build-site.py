@@ -91,7 +91,6 @@ INPUTS = [
     "site/robots.txt",
     "site/sitemap.xml",
     "site/.well-known",
-    "site/README.md",
     "site/images",
     "site/favicon.ico",
     ".baseline/pin.toml",
@@ -899,7 +898,7 @@ REFUSALS = [
         root, "site-src/pages/404.html", "</h1>", '</h1><script type="application/ld+json">{}</script>')),
     ("a page with no modified date", lambda root: set_page(root, "demo", modified=None)),
     ("a static file that is also generated", lambda root: edit(
-        root, "site-src/site.json", '"README.md",', '"README.md", "404.html",')),
+        root, "site-src/site.json", '"robots.txt",', '"robots.txt", "404.html",')),
     ("an in-page link with no target", inject('<p><a href="#nowhere">x</a></p>')),
     ("a link to a page that is not generated", inject('<p><a href="{{base}}nope/">x</a></p>')),
     ("a link to an anchor the target lacks", inject('<p><a href="{{base}}install/#nowhere">x</a></p>')),
@@ -2586,7 +2585,7 @@ def check_unreadable(failures: list[str]) -> int:
     ran = 0
     for name, fault in (
         ("static_files is not a list", lambda root: edit(root, "site-src/site.json", '"static_files": [', '"static_files": "none", "unused": [')),
-        ("a static file outside site/", lambda root: edit(root, "site-src/site.json", '"README.md",', '"../README.md",')),
+        ("a static file outside site/", lambda root: edit(root, "site-src/site.json", '"robots.txt",', '"../robots.txt",')),
         ("a malformed modified date", lambda root: set_page(root, "demo", modified="3 November 2026")),
     ):
         with tempfile.TemporaryDirectory() as scratch:
@@ -3663,7 +3662,7 @@ LICENCE_CALLOUT = (
 # fails until the pin is updated on purpose. To update it: read the whole page, confirm that it states the licence and
 # summarizes it as the licence text reads, replace the digest in the same commit as the change, and name the update in
 # the pull request description.
-LICENCE_PAGE_SHA256S = {False: "8c64791dc381fc437bca811ef67d4e6a6b44c277896bef0449ec952a344b96d2", True: None}
+LICENCE_PAGE_SHA256S = {False: "68aa05e93239d90f347d132dc98c6d5550cb116eda3d2a6aafd029b9755b4b42", True: None}
 LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
 LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
 LICENCE_BUILD = "the build of the copied generator"

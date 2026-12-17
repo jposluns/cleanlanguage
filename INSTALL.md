@@ -185,13 +185,18 @@ Add `--scope workspace` for a project-specific installation. Verify discovery wi
 gemini skills list
 ```
 
-### ChatGPT package creation
+### ChatGPT package download
+
+ChatGPT uploads use `cleanlanguage.zip`, the upload-ready skill zip that a release publishes. The current release holds every file inside 1 `cleanlanguage/` folder, as the Claude article [Creating custom skills](https://support.claude.com/en/articles/12512198-creating-custom-skills) describes: `cleanlanguage/SKILL.md` beside its `references/`, the agent configuration, the icons, and the licence and notice files. The skill zip holds that layout from version 1.0.18; the `cleanlanguage.zip` of versions 1.0.14 to 1.0.17 holds its files at the archive root, not inside a `cleanlanguage/` folder, and the releases page lists the assets of each release. Download the current zip with its published checksums from the releases page and check it:
 
 ```bash
-/path/to/cleanlanguage/tools/release-package.sh
+curl -fsSL -O https://github.com/jposluns/cleanlanguage/releases/latest/download/cleanlanguage.zip
+curl -fsSL -O https://github.com/jposluns/cleanlanguage/releases/latest/download/cleanlanguage.zip.sha256
+curl -fsSL -O https://github.com/jposluns/cleanlanguage/releases/latest/download/SHA256SUMS
+sha256sum -c cleanlanguage.zip.sha256
 ```
 
-This builds `dist/cleanlanguage.zip` in the clone, whatever your working directory, from the files committed at HEAD, with every entry under 1 `cleanlanguage/` folder, as the Claude article [Creating custom skills](https://support.claude.com/en/articles/12512198-creating-custom-skills) describes: `cleanlanguage/SKILL.md` beside its `references/`, the agent configuration, the icons, and the licence and notice files. To check a release, build at the commit that release was built from, with the same zip binary, and compare the checksum of your build with the checksum the release publishes; 2 successful builds from unmodified checkouts of the same commit, with the same zip binary, give the same bytes. Before it publishes a release, the release workflow tags the commit it built or confirms that the release's tag on origin already names that commit, so build at that tag: `git -C /path/to/cleanlanguage fetch --tags origin` fetches the tags, and `git -C /path/to/cleanlanguage checkout v<version>` checks one out. Builds at v1.0.14 to v1.0.17 put the entries at the archive root instead, builds at v1.0.12 and v1.0.13 also put every entry under a `cleanlanguage/` folder, and v1.0.11 and earlier have no `tools/release-package.sh`. A build at another commit can give different bytes: the packaged files and the packager can change from one commit to another, and every entry carries the commit time, rounded to an even second.
+`cleanlanguage.zip.sha256` holds the checksum of `cleanlanguage.zip`, and `SHA256SUMS` holds the checksums of the 2 version-named zips in 1 file. `cleanlanguage-<version>.zip` is the same bytes as `cleanlanguage.zip`, so the digest on its `SHA256SUMS` line must equal the digest in `cleanlanguage.zip.sha256`; compare them before you rely on the download.
 
 ## Package contents and assurance
 

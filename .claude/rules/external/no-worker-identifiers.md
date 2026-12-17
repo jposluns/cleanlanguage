@@ -12,7 +12,10 @@ that adopts a fleet rule). The vendored rules under `rules/aiqt/` and
 No worker email address, account identifier, seat label, or other third-party identifier
 may appear on any public or potentially public surface of this repository: commit messages
 and trailers; pull request titles, descriptions, and comments; code, tests, fixtures, docs,
-the site, release notes, and package metadata; and the names of tracked files and folders.
+the site, release notes, and package metadata; the names of tracked files and folders;
+and the mirror and projection commits that carry this repository's work to the public
+repository, their messages and trailers, and the actor name of the identity that pushes
+them.
 Jeff Posluns's own name is no third-party identifier. 2 exemptions, each tested on a
 candidate folded to lower case, so each holds in any letter case: (1) the candidate is
 exactly Jeff Posluns's own email address, which is also the security contact in
@@ -47,7 +50,14 @@ Mechanical coverage: `tools/test-no-worker-identifiers.py` enforces the email cl
 rule on the stored blob of every tracked file, the vendored trees included, and on the whole
 name of every tracked path, its folder names included, with no allowlist for path names. It
 fails the Orchestration registry workflow and `tools/run_all_checks.sh` on a hit, and fails
-closed, never with a skip. No failure holds the matched text or the line. The module
+closed, never with a skip. No failure holds the matched text or the line. For the
+repository split, each message surface gets its own check, neither in this tree today: the
+mirror job, which runs outside this tree from its own clone, is to read each mirrored
+commit message for the email class under this rule's exemptions and for a barred
+attribution trailer, and the projection tooling, which lands in a later reviewed change
+and is to run beside this suite, is to read projection messages the same way, require the
+closed template, which names no private commit, and keep the mapping from a projection
+commit to its private source in a private audit record. The module
 docstring of the suite holds the detail of the scan: what it reads, the closed set of
 spellings that it catches and examples of spellings that pass, what each failure names, the
 fail-closed failures, the full residual, and the accepted false failures with their examples.
@@ -62,7 +72,10 @@ label would itself publish the label; those forms rest on this rule, on the stan
 that every QA and drafting brief carries, and on any scan Maintainer Prime keeps outside the
 repository. Surfaces that are not files in this tree, such as a pull request title,
 description, or comment, are not reached by the scan, and `tools/check-pr-text.py` carries no
-identifier pattern today. The scan leaves some content in this tree unread, such as an edit
+identifier pattern today. Commit messages, trailers, and push actors are also outside the
+scan; the planned message checks are to read, of the identifier classes, only the email
+class, and only in mirror and projection messages, and no check reads the actor name
+that a public push event shows. The scan leaves some content in this tree unread, such as an edit
 that is not staged; such an edit passes a local run, though CI is not affected. The scan also
 passes some content that it reads, such as compressed or encoded content, and every spelling
 of an address outside the closed set. A green run therefore does not show that such content
