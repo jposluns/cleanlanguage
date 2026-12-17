@@ -16,14 +16,16 @@ success, skipped and neutral included, as a failure. The ruleset for `main`
 does not require `CI status tests` or `Draft guard`; adding `Draft guard`
 to it is a maintainer action outside this repository. Do not merge a pull
 request into `main` until
-`tools/ci-status.sh --repo <owner>/<name> <sha>`, with `--repo` naming the
+`tools/ci-status.sh --repo jposluns/cleanlanguage_private <sha>`,
+with `--repo` naming the
 private development repository, reads the head green, which includes
 `Draft guard`. Every reading of `tools/ci-status.sh` passes `--repo`: without
 it the tool infers the repository from the checkout's remotes, and no reading
 may depend on that inference. `Draft guard` runs
 only for `main`, and the `draft` branch holds the content it refuses, so for a
 pull request into `draft`, read the head with `tools/ci-status.sh --repo
-<owner>/<name> --base draft <sha>`: it insists on the other 4 checks and not
+jposluns/cleanlanguage_private --base draft <sha>`: it insists on the
+other 4 checks and not
 on `Draft guard`, and a `Draft guard` run that failed still reads red. Pass
 `--base draft` only when the base the pull request shows is `draft`; the
 tool does not read the base itself. A pull request into a branch other than
