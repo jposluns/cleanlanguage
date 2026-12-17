@@ -34,7 +34,8 @@ What it verifies, per page
    the date is read at HEAD.
 4. ``article:published_time`` matches the date the file was added to the
    repository, so a publish date cannot be invented. ``PUBLISHED_OVERRIDES``
-   records the deliberate exceptions, of which there are currently none.
+   records the deliberate exceptions: currently the 3 pages that moved on
+   2026-12-14 and keep their first publication dates.
 5. ``article:modified_time`` is not in the future.
 6. Every page's primary content entity (an Article and its siblings, a
    CreativeWork, or a WebPage) carries an ``author`` in which every author is a
@@ -163,7 +164,14 @@ SITEMAP_CONFIG = REPO_ROOT / "tools" / "sitemap-config.json"
 # Pages whose publish date cannot come from git history, with the reason. A page
 # that was deleted and re-added, or moved in from elsewhere, belongs here rather
 # than being handled by weakening the check.
-PUBLISHED_OVERRIDES: dict[str, str] = {}
+# These 3 pages moved on 2026-12-14 (/standard/ to /details/, /demo/ to /use/ and
+# /instructions/ to /for-ai/, template 1.2) and keep their first publication
+# dates, which git log --diff-filter=A without --follow cannot see past a rename.
+PUBLISHED_OVERRIDES: dict[str, str] = {
+    "site/details/index.html": "moved from site/standard/index.html on 2026-12-14; first published 2026-07-28",
+    "site/use/index.html": "moved from site/demo/index.html on 2026-12-14; first published 2026-07-28",
+    "site/for-ai/index.html": "moved from site/instructions/index.html on 2026-12-14; first published 2026-08-15",
+}
 
 
 # Match the ld+json script tag tolerant of attribute order and quote style, and

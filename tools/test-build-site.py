@@ -482,9 +482,16 @@ REGION_CHILDREN = [("p", ["lbl"]), ("div", [])]
 STYLESHEETS = [REPO_ROOT / "site/assets/baseline" / name for name in ("fonts.css", "palettes.css", "baseline.css")] + [
     path for path in [REPO_ROOT / "site-src/assets/site.css"] if path.exists()]
 # A selector, whitespace collapsed, that matches() here and the generator's selector_matches() read: compound
-# selectors, each a name or *, then .class parts, or .class parts alone, joined by descendant or child (>) combinators.
+# selectors, each a name or *, then .class parts, or .class parts alone, joined by descendant or child (>) combinators;
+# the last may also end with the ::before or ::after pseudo-element, directly preceded by attribute parts, each a
+# bracketed lower-case name with no value, or by none (the 1.18.0 stacked-table rule, table.stack td[data-th]::before).
+# Both read a selector whose subject carries the :: of a pseudo-element as matching no element, by their early return,
+# since a pseudo-element's generated content is not the source text the scan reads. An attribute part without that
+# pseudo-element falls outside this grammar, so a text-transform rule or a listed selector that carries one fails the
+# coverage check (reported as not a selector that selector_matches() reads) until the grammar is extended on purpose.
 COMPOUND = r"(?:(?:[a-z][a-z0-9]*|\*)(?:\.[A-Za-z0-9_-]+)*|(?:\.[A-Za-z0-9_-]+)+)"
-SIMPLE_SELECTOR = re.compile(rf"{COMPOUND}(?: > {COMPOUND}| {COMPOUND})*")
+PSEUDO_TAIL = r"(?:(?:\[[a-z][a-z0-9-]*\])*::(?:before|after))?"
+SIMPLE_SELECTOR = re.compile(rf"{COMPOUND}(?: > {COMPOUND}| {COMPOUND})*{PSEUDO_TAIL}")
 # The properties that can show text in small capitals, which the label rule does not read, and what in their value
 # (lower case, whitespace collapsed) fails closed: a caps keyword (small-caps, all-small-caps, petite-caps,
 # all-petite-caps, titling-caps) or unicase, a small-capital OpenType feature (smcp, c2sc, pcap, c2pc, unic, titl), a
@@ -548,7 +555,9 @@ def transform_rules(sheets: list[str]) -> tuple[list[tuple[str, str]], list[str]
 
 
 def specificity(selector: str) -> tuple[int, int]:
-    """The specificity of selector, a SIMPLE_SELECTOR, as (.class parts, names other than *)."""
+    """The specificity of selector, a SIMPLE_SELECTOR, as (.class parts, names other than *), counting only those
+    parts: an attribute part or a pseudo-element adds nothing. shown_upper() consults this only for a selector that
+    matches() matches, which carries neither."""
     return len(re.findall(r"\.[A-Za-z0-9_-]+", selector)), len(re.findall(r"(?:^|[ >])[a-z]", selector))
 
 
@@ -565,8 +574,12 @@ def shown_upper(open_elements: list[tuple[str, list[str]]], inherited: bool) -> 
 
 def matches(selector: str, open_elements: list[tuple[str, list[str]]]) -> bool:
     """Whether selector, a SIMPLE_SELECTOR, matches the last of open_elements, (name, classes) outermost first, given
-    the others as its ancestors."""
+    the others as its ancestors. A selector whose subject carries the :: of a pseudo-element matches no element, by
+    the early return here, as the generator's selector_matches() also reads it: its rule styles generated content, not
+    the source text the scan reads."""
     *rest, subject = selector.replace(">", " > ").split()
+    if "::" in subject:
+        return False
     name, *classes = subject.split(".")
     if not open_elements or name not in ("", "*", open_elements[-1][0]):
         return False
@@ -909,7 +922,7 @@ REFUSALS = [
     ("an in-page link whose only target is inside noscript",
         inject('<noscript><p id="inert-target">x</p></noscript><p><a href="#inert-target">x</a></p>')),
     ("a link to an anchor the target page has only inside noscript", lambda root: (
-        edit(root, "site-src/pages/install.html", 'id="test">', 'id="test"><noscript><span id="inert-anchor"></span></noscript>'),
+        edit(root, "site-src/pages/install.html", 'id="get">', 'id="get"><noscript><span id="inert-anchor"></span></noscript>'),
         inject('<p><a href="{{base}}install/#inert-anchor">x</a></p>')(root),
     )),
     ("an allowlisted root link to a missing file", lambda root: (
@@ -931,7 +944,7 @@ REFUSALS = [
         root, PAGE, "untested recovery path.</p></div></div>", "untested recovery path.</p></div></div></div>")),
     ("an unclosed div", inject('<div class="callout"><p>x</p>')),
     ("content after .doc closes", lambda root: edit(
-        root, PAGE, "</a></div></div>\n", "</a></div></div>\n<p>after the document</p>\n")),
+        root, PAGE, "without a pasted prompt.</p>\n</div>\n", "without a pasted prompt.</p>\n</div>\n<p>after the document</p>\n")),
     ("code-tag text inside the prompt (the reference demo's defect)", lambda root: edit(
         root, PAGE, "hidden>Copy</button>First, read", "hidden>Copy</button>&lt;code id=&quot;demo-prompt&quot;&gt;First, read")),
     ("a static aria-current=true mark", inject('<p><a href="#watch" aria-current="true">x</a></p>')),
@@ -942,10 +955,8 @@ REFUSALS = [
         root, "cleanlanguage/skills/cleanlanguage/references/qa-checklist.md", "## Tone\n\n", "## Tone\n\nA paragraph.\n\n")),
     ("a list rail with fewer than 2 sections", lambda root: edit(
         root, "site-src/site.json", '"source": "404.html", ', '"source": "404.html", "rail": "list", ')),
-    ("a family page linking #get in-page, left on /install/", lambda root: edit(
-        root, "site-src/pages/install-claude.html", 'href="{{base}}install/#get"', 'href="#get"')),
-    ("a family page linking an anchor /install/ lacks", lambda root: edit(
-        root, "site-src/pages/install-gemini.html", 'href="{{base}}install/#test"', 'href="{{base}}install/#gemini-test"')),
+    ("a route section linking an anchor /use/ lacks", lambda root: edit(
+        root, "site-src/pages/install.html", 'href="{{base}}use/#test"', 'href="{{base}}use/#gemini-test"')),
 ]
 
 
@@ -1814,7 +1825,7 @@ def check_rail_reader(failures: list[str]) -> int:
     cases = [
         ("spaces around an h2's =", '<h2 id="try">', '<h2 id = "try">'),
         ("a space before an h2's end tag's >", "Watch it work</h2>", "Watch it work</h2 >"),
-        ("an h2's id attribute in upper case after a class", '<h2 id="default">', '<h2 class="sec" ID="default">'),
+        ("an h2's id attribute in upper case after a class", '<h2 id="test">', '<h2 class="sec" ID="test">'),
     ]
     rails = []
     for name, old, new in [("the committed demo page", "", "")] + cases:
@@ -1823,7 +1834,7 @@ def check_rail_reader(failures: list[str]) -> int:
             if old:
                 edit(root, PAGE, old, new)
             result = run(root, "--out", str(Path(scratch) / "out"))
-            built = Path(scratch) / "out" / "demo" / "index.html"
+            built = Path(scratch) / "out" / "use" / "index.html"
             rail = re.search(r'<nav class="rail".*?</nav>', built.read_text(encoding="utf-8")) if built.is_file() else None
             rails.append(rail.group(0) if rail else None)
             if result.returncode != 0 or rail is None or (old and rails[-1] != rails[0]):
@@ -2425,6 +2436,17 @@ def check_uppercase_selectors(failures: list[str]) -> int:
         ("a font shorthand and a font-variant-caps that show no small capitals", listed, resets,
             sheets + ['.added { font: 500 clamp(1rem, 2vw, 2rem)/1 "Public Sans", serif; font-variant-caps: normal }'],
             None),
+        # The grammar admits an attribute part only directly before ::before or ::after on the last compound, so a
+        # text-transform rule whose selector carries one elsewhere, or a pseudo-element it does not name, fails.
+        ("an attribute part without the pseudo-element", listed, resets,
+            sheets + ["td[data-th] { text-transform: uppercase }"],
+            "'td[data-th]' is not a selector that selector_matches() reads"),
+        ("an attribute part on an ancestor compound", listed, resets,
+            sheets + ["table[data-th] td::before { text-transform: uppercase }"],
+            "'table[data-th] td::before' is not a selector that selector_matches() reads"),
+        ("a pseudo-element other than ::before and ::after", listed, resets,
+            sheets + ["p::first-line { text-transform: uppercase }"],
+            "'p::first-line' is not a selector that selector_matches() reads"),
     ]
     for name, given, given_resets, texts, expected in cases:
         problems = uppercase_coverage(given, given_resets, texts)
@@ -2436,7 +2458,11 @@ def check_uppercase_selectors(failures: list[str]) -> int:
                  if unicodedata.category(chr(code)) in LOADED.VALUE_CATEGORIES]
     if ignorable:
         failures.append(f"VALUE_CATEGORIES admits Default_Ignorable_Code_Points: {[f'U+{c:04X}' for c in ignorable]}")
-    return len(cases) + 1
+    # The 1.18.0 stacked-table rule's subject carries ::before, which both matchers read as matching no element.
+    pseudo = ("table.stack td[data-th]::before", [("table", ["stack"]), ("td", [])])
+    if LOADED.selector_matches(*pseudo) or matches(*pseudo):
+        failures.append("uppercase selectors: a pseudo-element subject reads as matching an element")
+    return len(cases) + 2
 
 
 def check_about_spacing(failures: list[str]) -> int:
@@ -2787,8 +2813,8 @@ def check_clean_build(failures: list[str]) -> int:
         # plan's V2 adds the draft index page (noindex, at draft/) and its sitemap exclusion beside "preview": true,
         # and promotion removes them, so those 4 rows are pinned on the flag-off tree only.
         preview = config.get("preview") is True
-        if not preview and len(pages) != 18:
-            failures.append(f"clean build: {len(pages)} pages, expected 18: {pages}")
+        if not preview and len(pages) != 14:
+            failures.append(f"clean build: {len(pages)} pages, expected 14: {pages}")
         noindex = {p["path"] if p["path"].endswith(".html") else p["path"] + "index.html"
                    for p in config["pages"] if p.get("noindex")}
         if not preview and noindex != {"404.html"}:
@@ -2847,7 +2873,7 @@ def check_clean_build(failures: list[str]) -> int:
             rendered = re.sub(r"`([^`]*)`", r"<code>\1</code>", rendered)
             if rendered not in examples:
                 failures.append(f"clean build: example text missing: {paragraph[:60]!r}")
-        instructions = (out / "instructions/index.html").read_text(encoding="utf-8")
+        instructions = (out / "for-ai/index.html").read_text(encoding="utf-8")
         source = (root / "site/downloads/cleanlanguage-instructions.md").read_text(encoding="utf-8").rstrip("\n")
         match = re.search(r'<pre id="instructions-text" class="hascopy prompt-flow"><button class="copy" type="button" data-copy="instructions-text" hidden>Copy</button>(.*?)</pre>', instructions, re.S)
         if match is None or html.unescape(match.group(1)) != source:
@@ -2855,47 +2881,155 @@ def check_clean_build(failures: list[str]) -> int:
     return 1
 
 
-FAMILY_TITLES = {
-    "claude": "Install in Claude",
-    "chatgpt": "Install in ChatGPT",
-    "gemini": "Install in Gemini",
-    "copilot": "Install in Copilot",
-    "other-ai": "Install in other AI systems",
-}
+# The 5 assistant route ids on the folded install page, in their order: an h3 with an id is an assistant setup
+# section, the form the generator counts for {{count.families}}.
+ROUTE_IDS = ("claude", "chatgpt", "gemini", "copilot", "other-ai")
 
 
-def check_family_pages(failures: list[str]) -> int:
-    """The 5 family install pages build with publish metadata, and the home page counts them."""
+def check_install_routes(failures: list[str]) -> int:
+    """The folded install page builds with its 5 assistant route sections, each an h3 with its id, each section
+    holding a link to /use/#test before the next heading, and the home page counts them (5 assistants); a copy whose
+    install.html holds no h3 with an id is refused with the generator's count refusal; and assistant_sections reads
+    the source with html.parser, as tools/check-install-page.py reads the built page, so an h3 inside an HTML
+    comment, an h3 without an id, and an "id=" inside an attribute value count for no section."""
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
         out = Path(scratch) / "out"
         result = run(root, "--out", str(out))
         if result.returncode != 0:
-            failures.append(f"family pages: exit {result.returncode}: {result.stderr.strip()}")
+            failures.append(f"install routes: exit {result.returncode}: {result.stderr.strip()}")
             return 1
-        for family, title in FAMILY_TITLES.items():
-            path = out / "install" / family / "index.html"
-            if not path.is_file():
-                failures.append(f"family pages: install/{family}/index.html was not generated")
-                continue
-            text = path.read_text(encoding="utf-8")
-            for needed in (f"<title>{title} | CleanLanguage.ai</title>", f'<link rel="canonical" href="https://cleanlanguage.ai/install/{family}/">',
-                           '<meta property="article:published_time" content="', 'href="/install/#get"', 'href="/install/#test"'):
-                if needed not in text:
-                    failures.append(f"family pages: install/{family}/index.html lacks {needed!r}")
+        text = (out / "install" / "index.html").read_text(encoding="utf-8")
+        headings = re.findall(r'<h3 id="([^"]*)">', text)
+        if headings != list(ROUTE_IDS):
+            failures.append(f"install routes: install/index.html holds the h3 ids {headings}, expected {list(ROUTE_IDS)}")
+        else:
+            for route in ROUTE_IDS:
+                at = text.index(f'<h3 id="{route}">')
+                after = text[at:]
+                section = after[:re.search(r"<h[23]\b", after[1:]).start() + 1] if re.search(r"<h[23]\b", after[1:]) else after
+                if 'href="/use/#test"' not in section:
+                    failures.append(f"install routes: the {route} section of install/index.html lacks a /use/#test link")
         home = (out / "index.html").read_text(encoding="utf-8")
         if '<span class="n">5 assistants</span>' not in home:
-            failures.append("family pages: the home page does not count 5 assistants")
+            failures.append("install routes: the home page does not count 5 assistants")
     with tempfile.TemporaryDirectory() as scratch:
         root = make_root(Path(scratch))
-        path = root / "site-src" / "site.json"
-        data = json.loads(path.read_text(encoding="utf-8"))
-        data["pages"] = [page for page in data["pages"] if not page["path"].startswith("install/") or page["path"] == "install/"]
-        path.write_text(json.dumps(data), encoding="utf-8")
+        for route in ROUTE_IDS:
+            edit(root, "site-src/pages/install.html", f'<h3 id="{route}">', "<h3>")
         result = run(root, "--out", str(Path(scratch) / "out"))
-        if result.returncode != 1 or "no family install pages" not in result.stderr:
-            failures.append(f"family pages: no family pages gave exit {result.returncode}, expected 1 with the count refusal: {result.stderr.strip()[:200]}")
-    return 2
+        if result.returncode != 1 or "holds no assistant setup section (an h3 with an id)" not in result.stderr:
+            failures.append(f"install routes: no h3 with an id gave exit {result.returncode}, expected 1 with the "
+                            f"count refusal: {result.stderr.strip()[:200]}")
+    # The count reads the source with html.parser, agreeing with the h3 elements tools/check-install-page.py reads
+    # on the built page: an h3 inside an HTML comment, which the source grammar also refuses, and an h3 without an
+    # id, and an "id=" inside an attribute value, count for no assistant setup section; a raw text match over the
+    # source would count the first and the last.
+    generator = load_module(GENERATOR)
+    counted = generator.assistant_sections(
+        '<!-- <h3 id="spare"> --><h3 id="claude">Claude</h3><h3>Notes</h3><h3 title="id=x">Spare</h3>')
+    if counted != 1:
+        failures.append(f"install routes: assistant_sections reads {counted} assistant setup sections, not 1, in a "
+                        "fragment whose only h3 with an id sits outside every comment")
+    return 3
+
+
+class EntryTiles(HTMLParser):
+    """The parsed counts of a page's ol elements whose class attribute names entries and of the li start tags inside
+    any of them, at any depth, so an ol or li start tag counts whatever other attributes or classes it carries, in
+    any letter case, with attributes read as Placement reads them (the first of 2 with the same name, class names
+    split on ASCII whitespace). A trailing slash on a non-void element ends it only in svg (foreign content), as
+    Placement and the generator's PageScan read it and as a browser does, so an ol or li with one stays open outside
+    svg. An entries ol left unclosed keeps counting every later li, which fails closed."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.lists = 0
+        self.tiles = 0
+        self.svgs = 0
+        self.open_lists: list[bool] = []
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        first = {name: value or "" for name, value in reversed(attrs)}
+        if tag == "svg":
+            self.svgs += 1
+        if tag == "ol":
+            entries = "entries" in class_names(first.get("class", ""))
+            self.lists += entries
+            self.open_lists.append(entries)
+        if tag == "li" and any(self.open_lists):
+            self.tiles += 1
+
+    def handle_startendtag(self, tag: str, attrs) -> None:
+        foreign = tag == "svg" or self.svgs > 0
+        self.handle_starttag(tag, attrs)
+        if tag not in VOID and foreign:
+            self.handle_endtag(tag)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "svg" and self.svgs:
+            self.svgs -= 1
+        if tag == "ol" and self.open_lists:
+            self.open_lists.pop()
+
+
+def entry_tiles(text: str) -> tuple[int, int]:
+    """The number of ol.entries lists of text, a page, and of the li tiles they hold, as EntryTiles counts them."""
+    parsed = EntryTiles()
+    parsed.feed(text)
+    parsed.close()
+    return parsed.lists, parsed.tiles
+
+
+FOUR_TILES = "<li>a</li><li>b</li><li>c</li><li>d</li>"
+# (page text, (ol.entries lists, li tiles)): the tile counter's own cases. The 2nd, 3rd and 4th hold a fifth li that
+# carries an attribute, or an upper-case tag, which a count of the literal string <li> reads as 4; the 5th opens a
+# second entries list with another attribute before its class, which a split on the literal '<ol class="entries">'
+# reads as 1 list; the 7th leaves the entries list unclosed and the 8th nests a list, each counting every li inside;
+# the 9th opens the entries list with a trailing slash and the 10th closes an inner nested ol with one, each staying
+# open as in HTML, which a parser that reads the slash as an end tag counts as (1, 0) and (1, 4).
+TILE_PAGES = [
+    (f'<ol class="entries">{FOUR_TILES}</ol>', (1, 4)),
+    (f'<ol class="entries">{FOUR_TILES}<li id="x">e</li></ol>', (1, 5)),
+    (f'<ol class="entries">{FOUR_TILES}<li class="tile">e</li></ol>', (1, 5)),
+    (f'<ol class="entries">{FOUR_TILES}<LI>e</LI></ol>', (1, 5)),
+    (f'<ol class="entries">{FOUR_TILES}</ol><ol id="more" class="entries"><li>e</li></ol>', (2, 5)),
+    ('<p>no list</p><ul><li>a</li></ul><ol class="other"><li>b</li></ol>', (0, 0)),
+    (f'<ol class="entries">{FOUR_TILES}<p>x</p><li>e</li>', (1, 5)),
+    (f'<ol class="entries"><li>a<ol><li>b</li></ol></li>{FOUR_TILES}</ol>', (1, 6)),
+    (f'<ol class="entries"/>{FOUR_TILES}</ol>', (1, 4)),
+    (f'<ol class="entries">{FOUR_TILES}<ol/></ol><li>e</li></ol>', (1, 5)),
+]
+
+
+def check_home_tiles(failures: list[str]) -> int:
+    """The landing page's Start here list holds exactly 4 tiles, in the source and in the committed page: baseline
+    1.18.0 holds a home page to four Start here destinations, five or six only with the owner's approval
+    (SPECIFICATION.md section 7.3, CHANGELOG.md, owner rulings 2026-12-12 (18:31 and 18:57)), and the maintainer chose
+    4 for this site by dropping the Copy the instructions tile (2026-12-13). The entries placement pins fix where the
+    entries classes sit, not how many tiles the list holds, so a fifth tile would pass them; it fails here instead,
+    whether its li carries attributes or an upper-case tag, sits in a second attributed entries list, or follows an
+    ol with a trailing slash, which EntryTiles leaves open outside svg as a browser does, so the slash neither opens
+    and closes the entries list at once nor ends it early through a closed nested list. Each case of TILE_PAGES holds
+    the counter to its counts, among them those evasions, which a count of the literal strings <li> and
+    '<ol class="entries">' or a parser without handle_startendtag misses. The residuals: EntryTiles reads tags as
+    html.parser tokenizes them, not as a browser repairs a tree, so markup a browser does not render (a li inside
+    template or noscript, say) still counts, which overcounts and fails closed; and the check counts the li elements
+    of these 2 pages, not boxes a stylesheet or script could draw, which the stylesheet and script pins bound."""
+    for text, expected in TILE_PAGES:
+        counted = entry_tiles(text)
+        if counted != expected:
+            failures.append(f"home tiles: the counter reads {counted} from {text!r}, expected {expected}")
+    for name, path in (("the source site-src/pages/home.html", REPO_ROOT / "site-src/pages/home.html"),
+                       ("the committed page site/index.html", REPO_ROOT / "site/index.html")):
+        text = path.read_text(encoding="utf-8")
+        lists, tiles = entry_tiles(text)
+        if lists != 1:
+            failures.append(f"home tiles: {name} holds {lists} ol.entries, expected exactly 1")
+            continue
+        if tiles != 4:
+            failures.append(f"home tiles: the ol.entries of {name} holds {tiles} li, expected exactly 4")
+    return len(TILE_PAGES) + 2
 
 
 STATED_COUNT = re.compile(r"the same content the full download saves \((\d+) characters\)")
@@ -2990,7 +3124,7 @@ def check_stated_count(failures: list[str]) -> int:
                 failures.append(f"stated count, {name}: build exit {result.returncode}: {result.stderr.strip()[:200]}")
                 continue
             held = len(download.read_bytes().decode("utf-8"))
-            stated = STATED_COUNT.findall((out / "instructions/index.html").read_text(encoding="utf-8"))
+            stated = STATED_COUNT.findall((out / "for-ai/index.html").read_text(encoding="utf-8"))
             if stated != [str(held)]:
                 failures.append(f"stated count, {name}: the page states {stated} characters, the download holds {held}")
     return len(cases) + 1
@@ -3383,8 +3517,8 @@ PIN_DATE = "2000-01-02"
 COMMITTED_PREVIEW = json.loads((REPO_ROOT / "site-src/site.json").read_text(encoding="utf-8")).get("preview") is True
 VERIFY_PAGE_PINS = {
     False: {
-        "placeholder": "bfef3548dcef53861152bb3e34e2a2c417c56a9d34bc1d579c50a57523dc4048",
-        "published": "f4d7be4b595deb1774b8ea7f6501158b0ce6e1b6f1b8f477ced830e77ba4065b",
+        "placeholder": "3b9cfdc0a10a390a6aee361d0142643fec63a05a280502433875f96fdd8bb43b",
+        "published": "032d08eb9b388a9bd88845088af51a6c0a09be91878de98f5d2040a601d856c2",
     },
     True: {"placeholder": None, "published": None},
 }
@@ -3643,8 +3777,9 @@ def check_committed_render(failures: list[str]) -> int:
     return len(cases)
 
 
-# The footer signature of baseline 1.17.0 and the licence page in the owner's form, which departs from baseline 1.17.0
-# section 7.16, as check_licence_page_and_signature reads them.
+# The footer signature of baseline 1.18.0 and the licence page in the fleet model form (the owner ruling of
+# 2026-12-14, which makes the opfiles licence page the model for every site licence page and departs from baseline
+# 1.18.0 section 7.16 until site_template.md 1.2 merges), as check_licence_page_and_signature reads them.
 # The generator holds the signature as 3 whole literals. LICENCE_SIGNATURE holds the second of them whole, then the
 # third, less its closing </a></div> tags, split into 3 adjacent literals around the at sign; it leaves out the
 # first, which opens the tile and the link.
@@ -3652,20 +3787,28 @@ LICENCE_SIGNATURE = (
     'aria-label="A Jeff at Posluns dot ca project: posluns.ca (opens in a new tab)"><span class="pre">A </span>'
     'jeff<span class="gold">' '@' '</span>posluns<span class="gold">.ca</span><span class="post"> Project</span>'
 )
+# The policy callout of the fleet model, word for word the owner text of 2026-12-09 17:34 EST, as the model page
+# serves it.
 LICENCE_CALLOUT = (
-    '<div class="callout"><p>Jeff Posluns prefers to publish openly and releases each project under the licence '
-    'that best fits it: open source licences for software,'
-    ' and Creative Commons licences for documentation and content.</p>'
-    '<p>This project, its documentation and this site are under the Apache License 2.0.</p></div>'
+    '<div class="callout"><p>Jeff Posluns and the project teams prefer to publish openly. Under their policy, a '
+    'project focused on tooling, skills, plugins or capabilities licenses its own work under the Apache License '
+    '2.0 by default. A project focused on written content licenses its own written content under '
+    'Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0) and its own tooling under the Apache License 2.0, '
+    'again by default. For a particular project, file or release, check its licence files and notices and the '
+    "project's licence page where there is one; this policy does not itself grant any permission. The exceptions "
+    'are separately stated terms, public-domain dedications, and rights the licences do not grant, such as names '
+    'and marks. A later licensing change does not revoke permissions already granted under the Apache License 2.0 '
+    'or CC BY-SA 4.0, and those grants keep their conditions; other terms govern themselves.</p></div>'
 )
-# The pin of the whole served licence page: the sha256 of site/license/index.html, the page under the Apache License,
-# Version 2.0, as committed and as the copied generator builds it, with nothing normalized, so any change to the page
-# fails until the pin is updated on purpose. To update it: read the whole page, confirm that it states the licence and
-# summarizes it as the licence text reads, replace the digest in the same commit as the change, and name the update in
-# the pull request description.
-LICENCE_PAGE_SHA256S = {False: "8c64791dc381fc437bca811ef67d4e6a6b44c277896bef0449ec952a344b96d2", True: None}
+# The pin of the whole served licence page: the sha256 of site/license/index.html, the page in the fleet model form
+# under the Apache License 2.0, as committed and as the copied generator builds it, with nothing normalized, so any
+# change to the page fails until the pin is updated on purpose. To update it: read the whole page, confirm that it
+# states the licence and follows the fleet model (heading, callout, the licence section, the Parts section and the
+# closing line, with no summary of what the licence permits), replace the digest in the same commit as the change,
+# and name the update in the pull request description.
+LICENCE_PAGE_SHA256S = {False: "e53a072308426ab4402c81309aaa0e3f85685692f80c82c104726c477ba07a59", True: None}
 LICENCE_PAGE_SHA256 = LICENCE_PAGE_SHA256S[COMMITTED_PREVIEW]
-LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files")
+LICENCE_ABSENT = ("CC" "0", "public " "domain", "The shared site template files", "What you may do")
 LICENCE_BUILD = "the build of the copied generator"
 
 
@@ -3704,44 +3847,46 @@ def licence_page_problems(root: Path, out: Path) -> list[str]:
 
 
 def check_licence_page_and_signature(failures: list[str]) -> int:
-    """The footer signature of baseline 1.17.0 and the licence page in the owner's form, which departs from baseline
-    1.17.0 section 7.16, both built from the fixture root by a copy of the generator, into a scratch output. The home
-    page's signature tile carries the lower-case visible text of the reference markup, with its spans and aria-label;
-    license/index.html holds the owner's callout sentence, is byte for byte the pinned page (LICENCE_PAGE_SHA256), and
-    holds none of LICENCE_ABSENT; the served site/license/index.html must be the pinned page as well. Each of 6 flips,
-    made in a fresh scratch root and rebuilt before the assertions, must fail with this case's own message and never
-    with a build error: 1 capital restored in the copied generator's signature; main's template item restored whole in
-    the page source, which must fail naming both of the LICENCE_ABSENT terms it holds, the first and the third; the
-    first term of LICENCE_ABSENT added to the page source; the second term added there, outside the callout; the 17
-    callout bytes restored; and the closing sentence of the summary shortened, which only the pin refuses. It counts
-    as 1 case."""
+    """The footer signature of baseline 1.18.0 and the licence page in the fleet model form (the owner ruling of
+    2026-12-14, which departs from baseline 1.18.0 section 7.16), both built from the fixture root by a copy of the
+    generator, into a scratch output. The home page's signature tile carries the lower-case visible text of the
+    reference markup, with its spans and aria-label; license/index.html holds the owner's policy callout
+    (LICENCE_CALLOUT), is byte for byte the pinned page (LICENCE_PAGE_SHA256), and holds none of LICENCE_ABSENT; the
+    served site/license/index.html must be the pinned page as well. Each of 7 flips, made in a fresh scratch root and
+    rebuilt before the assertions, must fail with this case's own message and never with a build error: 1 capital
+    restored in the copied generator's signature; a What you may do summary section restored in the page source,
+    which must fail naming both of the LICENCE_ABSENT terms it holds, the first and the fourth, so LICENCE_ABSENT
+    itself refuses such a section by its heading and its CC terms, while a summary of what the licence permits that
+    is worded past every LICENCE_ABSENT term is refused only by the whole-page pin LICENCE_PAGE_SHA256 and its
+    update rule above; the first term of LICENCE_ABSENT added to the page source; the second term added there,
+    outside the callout; the third term added there, so every term of LICENCE_ABSENT has a flip of its own; the
+    callout bytes changed; and the closing line shortened, which only the pin refuses. It counts as 1 case."""
     failures += [f"licence page: {problem}" for problem in licence_pin_problems(
         "the served site/license/index.html", (REPO_ROOT / "site" / "license" / "index.html").read_bytes())]
-    # The second item of the Parts list on main's site-src/pages/license.html line 9, whole, as the change removed it,
-    # with the first term of LICENCE_ABSENT split as that constant splits it.
-    item = ('<li>The shared site template files under <code>assets/baseline/</code>: ' 'CC' '0 1.0 Universal (<a '
-            'href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">'
-            'licence text<span class="vh"> (opens in a new tab)</span></a>), except the 4 fonts, which are under the '
-            'SIL Open Font License 1.1 (licence files: <a href="{{base}}assets/baseline/fonts/newsreader-LICENSE.txt">'
-            'Newsreader</a>, <a href="{{base}}assets/baseline/fonts/public-sans-LICENSE.txt">Public Sans</a>, <a '
-            'href="{{base}}assets/baseline/fonts/jetbrains-mono-LICENSE.txt">JetBrains Mono</a>, and <a '
-            'href="{{base}}assets/baseline/fonts/dancing-script-LICENSE.txt">Dancing Script</a>); the GitHub, '
-            'LinkedIn, and ORCID marks, which are their owners&rsquo; trademarks, used under their owners&rsquo; '
-            'terms; and the project names that the logos carry and the projects&rsquo; domain names, the '
-            'projects&rsquo; own names and marks, which ' 'CC' '0 1.0 does not license.</li>')
+    # A What you may do section in the old page's shape, which the fleet model removed, with the first term of
+    # LICENCE_ABSENT split as that constant splits it.
+    summary = ('<p class="lbl sec">In plain language</p><h2 id="summary">What you may do</h2><p>You may reproduce '
+               'and distribute copies of the work, except the ' 'CC' '0 material.</p>')
     flips = [
         ("1 capital restored in the signature", "tools/build-site.py", "'jeff<span", "'Jeff<span",
          "the footer signature"),
-        ("main's template item restored whole", "site-src/pages/license.html", "</li></ul>", "</li>" + item + "</ul>",
-         "the licence page holds " "CC" "0, The shared site template files"),
-        ("the first term of LICENCE_ABSENT added", "site-src/pages/license.html", " Version 2.0 (SPDX: ",
-         " Version 2.0 or " "CC" "0 1.0 (SPDX: ", "the licence page holds " "CC" "0"),
-        ("the second term of LICENCE_ABSENT added", "site-src/pages/license.html", " Version 2.0 (SPDX: ",
-         " Version 2.0 or " "public " "domain (SPDX: ", "the licence page holds " "public " "domain"),
-        ("the 17 callout bytes restored", "site-src/pages/license.html", "for software, and ",
-         "for software, and " + "public " "domain or ", "the owner's callout sentence"),
-        ("the closing sentence of the summary shortened", "site-src/pages/license.html",
-         "this is a summary, not legal advice.", "this is a summary.", "is not the pinned page"),
+        ("a What you may do section restored", "site-src/pages/license.html", '<p class="lbl sec">Other parts</p>',
+         summary + '<p class="lbl sec">Other parts</p>',
+         "the licence page holds " "CC" "0, What you may do"),
+        ("the first term of LICENCE_ABSENT added", "site-src/pages/license.html",
+         " under the Apache License 2.0. Read ", " under the Apache License 2.0 or " "CC" "0 1.0. Read ",
+         "the licence page holds " "CC" "0"),
+        ("the second term of LICENCE_ABSENT added", "site-src/pages/license.html",
+         " under the Apache License 2.0. Read ", " under the Apache License 2.0 or " "public " "domain. Read ",
+         "the licence page holds " "public " "domain"),
+        ("the third term of LICENCE_ABSENT added", "site-src/pages/license.html",
+         " under the Apache License 2.0. Read ",
+         " under the Apache License 2.0. The shared site template files keep their own terms. Read ",
+         "the licence page holds The shared site template files"),
+        ("the callout bytes changed", "site-src/pages/license.html", "prefer to publish openly.",
+         "prefer to publish openly where they can.", "the owner's callout sentence"),
+        ("the closing line shortened", "site-src/pages/license.html",
+         "this page is not legal advice.", "this page is not advice.", "is not the pinned page"),
     ]
     for name, relative, old, new, expected in [(None, None, None, None, None)] + flips:
         with tempfile.TemporaryDirectory() as scratch:
@@ -3773,7 +3918,7 @@ def check_check_mode(failures: list[str]) -> int:
     for name, fault in (
         ("a changed output byte", lambda d: (d / "verify/index.html").write_text((d / "verify/index.html").read_text(encoding="utf-8") + " ", encoding="utf-8")),
         ("an extra output file", leave("stale.html")),
-        ("a missing output file", lambda d: (d / "demo/index.html").unlink()),
+        ("a missing output file", lambda d: (d / "use/index.html").unlink()),
         ("a missing static file", lambda d: (d / "robots.txt").unlink()),
         ("an old live page left behind", leave("privacy/index.html")),
         ("an old stylesheet left behind", leave("styles.css")),
@@ -4028,8 +4173,8 @@ def check_staged_build(failures: list[str]) -> int:
             return 1
         pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html"))
         config = json.loads((root / "site-src/site.json").read_text(encoding="utf-8"))
-        if len(pages) != 18:
-            failures.append(f"staged build: {len(pages)} pages, expected 18: {pages}")
+        if len(pages) != 14:
+            failures.append(f"staged build: {len(pages)} pages, expected 14: {pages}")
         for page in pages:
             text = (out / page).read_text(encoding="utf-8")
             if text.count('<meta name="robots" content="noindex, nofollow">') != 1:
@@ -5734,7 +5879,8 @@ def main() -> int:
     ran += check_specification_digest(failures)
     ran += check_clean_build(failures)
     ran += check_staged_build(failures)
-    ran += check_family_pages(failures)
+    ran += check_install_routes(failures)
+    ran += check_home_tiles(failures)
     ran += check_stated_count(failures)
     ran += check_footer(failures)
     ran += check_favicon(failures)

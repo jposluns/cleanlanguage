@@ -222,7 +222,7 @@ other than a bare single class its ``HIDING_CLASSES`` lists (that gate's
 tests fail when a stylesheet the pages load hides another bare single class).
 Rather than model the others, the class pins hold the classes a source may
 use: in the value region, ``VALUE_REGION_CLASSES``, and no rule of
-``baseline.css`` of baseline 1.17.0 whose class parts are those, ``wrap``
+``baseline.css`` of baseline 1.18.0 whose class parts are those, ``wrap``
 and the site class hides an element or positions one absolutely, other
 than those that need the ``hidden`` attribute or one that
 ``SOURCE_ATTRIBUTES`` leaves out (read from the stylesheet, not checked in a
@@ -232,7 +232,7 @@ element (such as ``.scheme .sun``, ``.figure .stack`` and ``.figure .wide``),
 other than the rules that the hiding reader reads (``[hidden]`` and ``.vh``)
 or that need an attribute ``SOURCE_ATTRIBUTES`` leaves out (such as
 ``[data-preset]``). Where ``SOURCE_CLASSES`` admits a class that a rule of
-``baseline.css`` of baseline 1.17.0 uses to place an element out of its
+``baseline.css`` of baseline 1.18.0 uses to place an element out of its
 source order (``copy``, ``btn``, ``entries``, ``t``, ``n``, ``d``, the hero's
 classes and ``start``), the placement pins (below) hold it to where the
 committed sources use it, and ``rail_pin()`` keeps ``rail`` and ``rail-logo``
@@ -255,7 +255,7 @@ that moves an element without reordering it (``.start:hover .arrow``,
 ``.code-note``, ``.verified``); and no rule reads a hiding selector with a
 sibling combinator or of an element name alone (the label rule reads ``th``,
 an element name alone, only as a selector that sets upper case), and none of
-either kind sets ``display: none`` in ``baseline.css`` of baseline 1.17.0.
+either kind sets ``display: none`` in ``baseline.css`` of baseline 1.18.0.
 The label rule reads a tie
 in specificity between an uppercase and a reset selector as upper case, and
 an uppercase rule inside ``@media`` or ``@supports`` as always applying, so
@@ -450,7 +450,7 @@ Page source placement
 ---------------------
 
 Some admitted classes are safe only where the committed sources use them: a
-rule of ``baseline.css`` of baseline 1.17.0 places an element that carries
+rule of ``baseline.css`` of baseline 1.18.0 places an element that carries
 one out of its source order, so a browser can show text that the label rule
 reads apart as joined. ``.copy`` and ``.btn`` set ``position: absolute``
 (``.btn.inline`` sets it back to ``static``); ``.hero``, ``.hero-text``,
@@ -716,7 +716,8 @@ SOURCE_ATTRIBUTES = {"alt", "aria-hidden", "aria-label", "class", "data-copy", "
                      "tabindex", "target", "type"}
 # The only class names a page source may carry (module docstring, "Page source grammar"): those the committed sources
 # use, as with_about() reads them. A stylesheet rule can hide or move an element by a class it names, in a descendant
-# selector (.scheme .sun and .figure .stack set display: none) or alone (.copy sets position: absolute; PLACED_CLASSES
+# selector (.scheme .sun, .figure .stack and, from baseline 1.18.0, table.stack thead set display: none) or alone
+# (.copy sets position: absolute; PLACED_CLASSES
 # pins it), which the rules do not read apart from the hiding reader's bare single classes. Adding one
 # is a deliberate change: review first what each stylesheet rule that names it does, against the rules that read the
 # parsed page.
@@ -724,9 +725,9 @@ SOURCE_CLASSES = {"accent", "after", "arrow", "before", "blk", "btn", "callout",
                   "copy", "d", "described", "doc", "download", "entries", "file", "first", "gold", "hascopy", "hero",
                   "hero-art", "hero-text", "inline", "intro", "lbl", "lead", "meta", "n", "next", "num", "pair", "plan",
                   "prompt-flow", "rail", "rail-logo", "region", "sec", "size", "start", "statement", "steps", "sum",
-                  "t", "tablewrap", "value", "verified", "vh", "wide"}
+                  "t", "tablewrap", "up", "value", "verified", "vh", "wide"}
 # The only class names that the landing page source's value region (the div.region nearest its p.value) and the
-# elements inside it may carry: those the committed landing page uses there. No rule of baseline.css of baseline 1.17.0
+# elements inside it may carry: those the committed landing page uses there. No rule of baseline.css of baseline 1.18.0
 # whose class parts are these, wrap and site.json's site_class hides an element or positions one absolutely, other than
 # those that need the hidden attribute, which the hiding reader reads, or an attribute that SOURCE_ATTRIBUTES leaves
 # out; .copy, which SOURCE_CLASSES admits, sets position: absolute. Each has 1 place there
@@ -743,7 +744,7 @@ VALUE_REGION_CHILDREN = (("p.lbl",), ("div",))
 VALUE_REGION_PIN = ("the grid of .region shows its first child in the label column, so it holds only a p.lbl with "
                     "text that shows, then the div that holds the p.value, and no text (VALUE_REGION_CHILDREN)")
 # The page source placement pins (module docstring, "Page source placement"): each class name of SOURCE_CLASSES that a
-# rule of baseline.css of baseline 1.17.0 uses to place an element out of its source order (.copy and .btn set
+# rule of baseline.css of baseline 1.18.0 uses to place an element out of its source order (.copy and .btn set
 # position: absolute; the grid areas of .hero, .hero-text, .hero-art, .statement, .hero .intro, .start and, at 1000 px
 # and below, .entries .t, .n and .d), pinned to where the committed sources use it, as (element, companion classes it
 # needs, parents, attributes it needs, whether it comes first in its parent). A parent is "*" for any, "" for none (the
@@ -861,7 +862,13 @@ ABOUT_LABELS = ("About this project", "ABOUT THIS PROJECT")
 # when neither matches it, when its parent's text shows so (uppercase_here()). PageScan reads that text in upper case,
 # and the label rule counts the label there in any letter case. A tie in specificity reads as upper case, which
 # counts at least what a browser shows. Each selector is compound selectors, each a name or *, then .class parts, or
-# .class parts alone, joined by descendant or child (>) combinators (selector_matches() reads no other syntax).
+# .class parts alone, joined by descendant or child (>) combinators; the last may also end with the ::before or
+# ::after pseudo-element, directly preceded by attribute parts or by none (the 1.18.0 stacked-table rule,
+# table.stack td[data-th]::before), which selector_matches() reads as matching no element, since a pseudo-element's
+# generated content is not the source text PageScan reads (that rule's content is its td's data-th value, an attribute
+# SOURCE_ATTRIBUTES leaves out). selector_matches() does not refuse other syntax itself; tools/test-build-site.py
+# (its SIMPLE_SELECTOR coverage check) holds these selectors, RESET_SELECTORS and the stylesheets' text-transform
+# rules to that grammar.
 # tools/test-build-site.py fails when the stylesheets' uppercase or reset rules name a selector these lack, when these
 # name one that no such rule names, or when a stylesheet sets text-transform in a way it does not read: to a value
 # other than uppercase or none, in a rule nested in a style rule, in an at-rule other than @media and @supports, or to
@@ -870,11 +877,11 @@ ABOUT_LABELS = ("About this project", "ABOUT THIS PROJECT")
 # the label rule does not read, or a value it cannot read, by font-variant, font-variant-caps, font-feature-settings or
 # the font shorthand (its CAPS_PROPERTIES and CAPS_VALUE).
 UPPERCASE_SELECTORS = (
-    ".skip", ".lbl", ".label", ".nav", ".start", ".copy", ".btn", "th", ".tag", "table.matrix th .grp", "dl.record dt",
-    ".picker a", ".chips a", ".chips button", ".figure svg .t", ".srcview .view h4", ".region .about", ".control dt",
-    ".note > .label", ".reg-cap", ".fig .cap",
+    ".skip", ".lbl", ".label", ".nav", ".navmenu", ".start", ".copy", ".btn", "th", ".tag", "table.matrix th .grp",
+    "dl.record dt", ".picker a", ".chips a", ".chips button", ".figure svg .t", ".srcview .view h4", ".region .about",
+    ".control dt", ".note > .label", ".reg-cap", ".fig .cap", "table.stack td[data-th]::before",
 )
-RESET_SELECTORS = (".lbl.file", "table.matrix tbody th", "table.matrix th .org", ".reg-cap .count")
+RESET_SELECTORS = (".lbl.file", "table.matrix tbody th", "table.matrix th .org", ".reg-cap .count", ".navmenu-panel")
 # The general categories of the characters, besides VALUE_SPACES and VALUE_SIGNS, that the text of the landing page's
 # value paragraph may hold, read after NFC: letters (Lu, Ll and Lt), decimal digits (Nd), punctuation (P), and
 # currency and math symbols (Sc and Sm). Its text uses Lu, Ll, Nd, Pd and Po today. No Default_Ignorable_Code_Point
@@ -2294,7 +2301,9 @@ def uppercase_here(open_elements: list[tuple[str, list[str]]]) -> bool | None:
 
 
 def specificity(selector: str) -> tuple[int, int]:
-    """The specificity of selector, which selector_matches() reads, as (.class parts, names other than *)."""
+    """The specificity of selector as (.class parts, names other than *), counting only those parts: an attribute
+    part or a pseudo-element adds nothing. uppercase_here() consults this only for a selector that selector_matches()
+    matches, which carries neither."""
     parts = selector.replace(">", " ").split()
     return (sum(part.count(".") for part in parts),
             sum(1 for part in parts if part.split(".")[0] not in ("", "*")))
@@ -2302,9 +2311,14 @@ def specificity(selector: str) -> tuple[int, int]:
 
 def selector_matches(selector: str, open_elements: list[tuple[str, list[str]]]) -> bool:
     """Whether selector (compound selectors, each a name or *, then .class parts, or .class parts alone, joined by
-    descendant or child (>) combinators) matches the last of open_elements, (name, classes) outermost first, given
-    the others as its ancestors."""
+    descendant or child (>) combinators; the last may also end with the ::before or ::after pseudo-element, directly
+    preceded by attribute parts or by none) matches the last of open_elements, (name, classes) outermost first, given
+    the others as its ancestors. A selector whose last part carries the :: of a pseudo-element matches no element, by
+    the early return here: its rule styles generated content, which is not the source text the scan reads, so it
+    transforms no element's own text."""
     parts = selector.replace(">", " > ").split()
+    if "::" in parts[-1]:
+        return False
 
     def compound(part: str, element: tuple[str, list[str]]) -> bool:
         name, *classes = part.split(".")
@@ -2904,6 +2918,48 @@ def file_kb(root: Path, name: str) -> str:
     return f"{round(size / 1000)} KB"
 
 
+def file_sha256(root: Path, name: str) -> str:
+    """The SHA-256 checksum of a download as saved, in lower-case hexadecimal: the value the install page
+    shows under the download's link, so a reader can check the file (site template 1.2, install page rules)."""
+    path = root / DOWNLOADS / name
+    require_input_folders(root, DOWNLOADS / name)
+    try:
+        info = os.lstat(path)
+    except OSError as error:
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from error
+    if not stat.S_ISREG(info.st_mode):
+        raise Unreadable(f"{DOWNLOADS / name} is not a regular file")
+    try:
+        data = path.read_bytes()
+    except OSError as error:
+        raise Unreadable(f"{DOWNLOADS / name} could not be read: {error}") from error
+    return hashlib.sha256(data).hexdigest()
+
+
+class SectionCounter(HTMLParser):
+    """The number of assistant setup sections in install page markup: each h3 start tag with an id attribute, read
+    with html.parser, so an h3 inside an HTML comment does not count and the count agrees with the h3 elements that
+    tools/check-install-page.py reads on the built page (its route_checked holds every h3 to a family id)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.count = 0
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        if tag == "h3" and any(name == "id" for name, _ in attrs):
+            self.count += 1
+
+    def handle_startendtag(self, tag: str, attrs) -> None:
+        self.handle_starttag(tag, attrs)
+
+
+def assistant_sections(markup: str) -> int:
+    counter = SectionCounter()
+    counter.feed(markup)
+    counter.close()
+    return counter.count
+
+
 def file_chars(root: Path, name: str) -> str:
     """The character count of a download as saved: its bytes decoded as UTF-8
     with no newline translation, every line end and the final newline
@@ -2987,14 +3043,22 @@ def build(
     _, channel_sections = parse_sections(read_text(root, REFS / "context-modes.md"), str(REFS / "context-modes.md"))
     _, checklist_sections = parse_sections(read_text(root, REFS / "qa-checklist.md"), str(REFS / "qa-checklist.md"))
     instructions = read_text(root, DOWNLOADS / "cleanlanguage-instructions.md").rstrip("\n")
-    # Each AI family has its own setup page under install/; the home page counts them.
-    families = sum(1 for page in pages if str(page.get("path", "")).startswith("install/") and page.get("path") != "install/")
+    # Each AI chat assistant has its own setup section on the install page, an h3 with an id (the five per-assistant
+    # pages folded into /install/ under site template 1.2); the home page counts them. The count reads the source
+    # with html.parser, as tools/check-install-page.py reads the built page, so an h3 inside an HTML comment does not
+    # count and the 2 readings agree.
+    families = assistant_sections(read_text(root, SRC / "pages" / "install.html"))
     if families == 0:
-        raise BuildError("site-src/site.json lists no family install pages under install/; the home page would read 0 assistants")
+        raise BuildError("site-src/pages/install.html holds no assistant setup section (an h3 with an id); the home page would read 0 assistants")
     values = {
         "base": base,
         **release,
         "size.full": file_kb(root, "cleanlanguage-instructions.md"),
+        "size.11k": file_kb(root, "cleanlanguage-instructions-11k.md"),
+        "size.8k": file_kb(root, "cleanlanguage-instructions-8k.md"),
+        "sum.full": file_sha256(root, "cleanlanguage-instructions.md"),
+        "sum.11k": file_sha256(root, "cleanlanguage-instructions-11k.md"),
+        "sum.8k": file_sha256(root, "cleanlanguage-instructions-8k.md"),
         "chars.full": file_chars(root, "cleanlanguage-instructions.md"),
         "count.examples": str(example_count),
         "count.channels": str(len(channel_sections)),
