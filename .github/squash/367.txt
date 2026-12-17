@@ -1,0 +1,17 @@
+Deny a word count whose list is read from a dispatch capture (#367)
+
+The helper conventions guard now denies a word count call that reads
+its file list from a dispatch capture, through the files0-from option
+or any abbreviation of it that wc accepts, with an equals sign, a
+space, quotes or a tab. It does so also when the call follows an
+otherwise exempt tail of a capture in a pipe.
+
+The guard and the generated list in .aiqt/config.md state the
+spellings it does not catch. Each is pinned by a test case: an
+expansion that builds the option, a list read by sort or tar, and a
+call that wc itself rejects. A pinned residual case stands for its
+open class of same-effect spellings, and the guard makes no claim to
+catch every spelling.
+
+Tests: 65 new behaviour cases in tools/test-helper-conventions-guard.py.
+Each new deny case fails against the guard without this change.

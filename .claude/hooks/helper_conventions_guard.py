@@ -13,7 +13,8 @@ over-deny classes include the capture-shaped-word, unrun-pristine-word, bundles-
 textual-path and option-shaped-word over-denies; the scope-limit classes include a diff shown by a
 later command, sessions, checkouts and worker families outside this registration, in-session
 helpers, edits of the guard or its registration, untracked or user settings files, hook start, exit
-and output failures, and the hook timeout.
+and output failures, and the hook timeout. A residual case pins 1 spelling and stands for its open
+class of same-effect spellings, not only for the spelling it shows.
 
 dist/ is ignored by .gitignore, so the bundles folder exists only in a working checkout, and the
 guard matches its path as text.
@@ -56,6 +57,30 @@ Form 1, dispatch capture read:
 - 228: a cat of a capture file through an input redirect, piped into grep
 - 229: a feed joined by a separator to a cat of a capture file
 - 230: capture-shaped-word over-deny: a feed from a capture path that holds a quote
+- 256: a wc list read with the files0-from option attached to a capture path
+- 257: a wc list read with the files0-from option, then a capture path as a separate word
+- 258: a wc list read with the shortest files0-from abbreviation and a capture path
+- 259: a wc list read with a middle files0-from abbreviation and a capture path
+- 260: a wc list read with a quoted capture path as the files0-from value
+- 261: a wc list read with the option word and its attached capture path quoted as 1 word
+- 262: a wc list read with a count option before the files0-from option and a capture path
+- 263: a feed of a capture into a wc list read from standard input
+- 264: a wc list read from standard input with a capture as that input
+- 265: capture-shaped-word over-deny: a capture name in an echo, then a wc list read
+- 292: option-shaped-word over-deny: a feed into a grep whose pattern holds a wc list option
+- 293: option-shaped-word over-deny: a feed into a grep with its own file option and a wc operand
+- 294: capture-shaped-word over-deny: a feed, then a separate wc list read of a plain list file
+- 295: option-shaped-word over-deny: a capture filter call with a quoted wc list option argument
+- 296: option-shaped-word over-deny: a tool call with a file option on a capture and a wc operand
+- 297: option-shaped-word over-deny: a wc count of a capture with a file-option-shaped operand
+- 298: option-shaped-word over-deny: an rg --files option with a capture under a folder named wc
+- 299: a wc list read by an absolute path with a capture path
+- 300: a wc list read behind env with a capture path
+- 301: a shell body with a wc list read of a capture
+- 302: capture-shaped-word over-deny: a wc count of a capture, then a separate plain wc list read
+- 303: option-shaped-word over-deny: a wc count of a capture with a list option shape in a comment
+- 304: option-shaped-word over-deny: a wc list option after --total, in a call that wc rejects
+- 305: option-shaped-word over-deny: a wc list read of a capture as quoted text in an echo
 
 Form 2, pristine execution:
 
@@ -213,6 +238,43 @@ Known residuals, the cases labelled KNOWN_RESIDUAL (case number: description):
 - 251: unlisted-word under-deny: an interpreter renames a file into bundles
 - 252: script-content under-deny: a shell runs a work script whose actions the text does not show
 - 253: scope limit: a redirect that replaces an untracked settings file
+- 270: unlisted-word under-deny: a du that reads its file list from a capture file
+- 271: option-spelling under-deny: a wc list option whose name is quoted after the dashes
+- 272: option-spelling under-deny: a wc list option whose name is double-quoted after the dashes
+- 273: option-spelling under-deny: a wc list option quoted from its second dash
+- 274: option-spelling under-deny: a wc list option behind an empty double quote pair
+- 275: option-spelling under-deny: a wc list option split by an empty quote pair after the dashes
+- 276: option-spelling under-deny: a wc list option inside an ANSI-C quote
+- 277: option-spelling under-deny: a wc list option inside a locale quote
+- 278: option-spelling under-deny: a wc list option whose first dash is escaped
+- 279: option-spelling under-deny: a wc list option whose first letter is escaped
+- 280: option-spelling under-deny: a shell body with the wc list option in escaped double quotes
+- 281: expansion under-deny: a wc list option produced by a brace expansion
+- 282: option-spelling under-deny: a wc list option ended by an attached input redirect
+- 283: option-spelling under-deny: a wc list read of standard input joined to a capture redirect
+- 284: name-or-position under-deny: a wc split from its list option by a backslash-newline
+- 285: expansion under-deny: a process substitution between wc and its list option
+- 286: expansion under-deny: a command substitution between wc and its list option
+- 287: expansion under-deny: a wc named by a backtick lookup, then its list option
+- 288: name-or-position under-deny: a wc list option piped to a wc behind xargs
+- 289: option-spelling under-deny: a wc list read inside an env split-string option
+- 290: expansion under-deny: a wc command word with a quoted letter and its list option
+- 291: expansion under-deny: a wc command word with an escaped letter and its list option
+- 306: option-spelling under-deny: a wc list option whose second dash is escaped
+- 307: option-spelling under-deny: a wc list option whose second letter is escaped
+- 308: option-spelling under-deny: a wc list option whose value delimiter is escaped
+- 309: option-spelling under-deny: a wc list option behind an empty single quote pair
+- 310: option-spelling under-deny: a wc list option split by an empty quote pair between the dashes
+- 311: option-spelling under-deny: a wc list option split by an empty ANSI-C quote before its value
+- 312: option-spelling under-deny: a wc list option ended by an attached output redirect
+- 313: name-or-position under-deny: a quoted wc list option joined to a descriptor close redirect
+- 314: name-or-position under-deny: a wc word joined to a descriptor close redirect
+- 315: name-or-position under-deny: a wc split from its list option by a quoted semicolon
+- 316: unlisted-word under-deny: an xargs that reads its argument file from a capture, then a wc
+- 317: unlisted-word under-deny: an xargs with its long argument file option on a capture, then a wc
+- 318: unlisted-word under-deny: an xargs wc with a capture redirected to standard input
+- 319: unlisted-word under-deny: a sort that reads its file list from a capture file
+- 320: unlisted-word under-deny: a tar that reads its file list from a capture file
 
 <!-- generated from the case labels: end -->
 """
@@ -225,6 +287,9 @@ READER = r"(?<![\w.-])(?:grep|cat|head|sed|awk|less)(?![\w.-])"
 FEEDWORD = r"[^ \t\n;&|<>()`$'\"\\]+"
 FEED = re.compile(r"^[ \t\n]*tail -n \+2 (" + FEEDWORD + r") \| (.*)$", re.S)
 INTERP = r"(?<![\w.-])(?:python[0-9.]*|bash|sh|dash|zsh|ksh|perl|ruby|node|source)(?![\w.-])"
+WCWORD = r"(?<![\w.-])(?:wc)(?![\w.-])"
+WCLIST = (r"(?:^|[ \t\n])['\"]?--f(?:i(?:l(?:e(?:s(?:0(?:-(?:f(?:r(?:om?)?)?)?)?)?)?)?)?)?"
+          r"(?:[='\" \t\n]|$)")
 VOPT = r"[-+][A-Za-z]*[WXoO](?![^ \t\n])"
 OPTS = (r"(?:[ \t\n]+(?:" + VOPT + r"(?:[ \t\n]+(?![-+][^ \t\n])[^ \t\n]+)?|(?!" + VOPT
         + r")[-+][^ \t\n]+))*")
@@ -387,6 +452,14 @@ def has_cap(t):
     return False
 
 
+def wc_list(t):
+    """The per-segment wc list-file test of form 1."""
+    for s in segments(t):
+        if re.search(WCWORD, s) and re.search(WCLIST, s):
+            return True
+    return False
+
+
 def interp_pword(m):
     """The single-pass interpreter test of form 2."""
     words = [(w.start(), w.group()) for w in WORD.finditer(m)]
@@ -434,11 +507,11 @@ def form(command):
     """The VERDICTS key for the command text, or None."""
     m = normalize(command)
     # Form 1, dispatch capture read.
-    if has_cap(m) and re.search(READER, m):
+    if has_cap(m) and (re.search(READER, m) or wc_list(m)):
         f = FEED.match(m)
         if not (f and f.group(1).startswith("/opt/cleanlanguage/tmp/")
                 and re.fullmatch(CAP, f.group(1).split("/")[-1])
-                and not has_cap(f.group(2))):
+                and not has_cap(f.group(2)) and not wc_list(f.group(2))):
             return "V1"
     # Form 2, pristine execution.
     if interp_pword(m):
