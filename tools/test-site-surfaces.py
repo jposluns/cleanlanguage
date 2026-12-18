@@ -54,7 +54,7 @@ LOADED_TOOLS = ("check-install-page.py", "build-site.py")
 # The byte pin of the gate. A reviewer records the new digest here in the same
 # reviewed change as any change to tools/check-site-surfaces.py; until then,
 # every case below refuses to run.
-GATE_SHA256 = "3c382e735c5246156548b89c656281e2f3b86a36550c9f228d2a4ad55b0ae799"
+GATE_SHA256 = "b6a556afde3c296b29d7dddf8f72d67142f3b0d39056dbedf8218ec4d3399110"
 
 RECORDED_CHECKSUM = "5fd540f8033c867d2c602bd964acc3dd81178125b9004c119f15c03fbe70c5a8"
 FORGED_HEX = "deadbeef" * 8
@@ -574,6 +574,15 @@ REFUSALS += [
      "site/install/index.html", "</code><p>The compact instructions file",
      "</code><p>deadbeef deadbeef opens the compact file's checksum, its first sixteen digits grouped "
      "in eights.</p><p>The compact instructions file", "tolerated beside a recorded digest"),
+    # The tolerance's exact boundary: with the page's own incidental label
+    # digits in the chain (the a and 256 of its SHA-256 label, 4 digits),
+    # a glued 4-digit forged group assembles the chain to exactly 8 — one
+    # over the limit of 7 — so this case fails a gate whose limit is 8 or
+    # more, binding DIGEST_CHAIN_GLUE_LIMIT at its exact value.
+    ("a four-digit forged group glued onto a generated digest at the chain boundary",
+     "site/install/index.html", "</code><p>The compact instructions file",
+     "</code><p>dead opens the compact file's checksum, its first group's first half.</p>"
+     "<p>The compact instructions file", "chains 8 hex digits"),
     # The self-closing foreign spelling: HTML5 honours the flag (a browser
     # pops <svg/> at once) while the gate reads it as an open start tag, so
     # it is refused outright; left unrefused, the raised foreign counter
@@ -582,6 +591,32 @@ REFUSALS += [
      "site/use/index.html", "</body>",
      '<svg width="0" height="0"/><img src="/assets/baseline/logos/cleanlanguage.svg" alt="SHA-256: '
      'deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef"></body>', "self-closing"),
+    ("a bare self-closing svg start tag",
+     "site/use/index.html", "</body>", '<svg width="0" height="0"/></body>', "self-closing"),
+    # The foreign element allowlist: inside svg or math only the element
+    # names the deployed pages write there (FOREIGN_ALLOWED_ELEMENTS: path
+    # and circle) are accepted. An HTML5 breakout start tag (img here)
+    # pops the foreign element in a browser while the gate's counter
+    # stays raised, which would take the grouped alt out of the
+    # grouped-run reading, so any other start tag is refused outright,
+    # naming the tag — foreignObject and an uppercase spelling included.
+    ("a breakout img inside svg with a grouped alt attribute",
+     "site/use/index.html", "</body>",
+     '<svg width="0" height="0"><img src="/assets/baseline/logos/cleanlanguage.svg" alt="SHA-256: '
+     'deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef"></svg></body>',
+     "the start tag img inside an svg or math element"),
+    ("a foreignObject start tag inside svg",
+     "site/use/index.html", "</body>",
+     '<svg width="0" height="0"><foreignObject></foreignObject></svg></body>',
+     "the start tag foreignobject inside an svg or math element"),
+    ("an uppercase breakout start tag inside svg",
+     "site/use/index.html", "</body>",
+     '<svg width="0" height="0"><DIV></DIV></svg></body>',
+     "the start tag div inside an svg or math element"),
+    ("a text decoy directly inside a zero-size svg",
+     "site/use/index.html", "</main>",
+     "<p><code>" + "deadbeef" * 4 + '<svg width="0" height="0">z</svg>' + "deadbeef" * 4
+     + "</code></p></main>", "foreign-content"),
     # The human-readable foreign attributes (aria-label, title) stay inside
     # the grouped-run reading: assistive technology speaks them as the
     # element's text while nothing is visually shown.
@@ -872,7 +907,13 @@ MUTATIONS = [
     ("the self-closing foreign refusal dropped",
      "        if tag in FOREIGN_ELEMENTS:\n            self.selfclosing_foreign.append(tag)",
      "        if False:\n            self.selfclosing_foreign.append(tag)",
-     "a self-closing svg before a grouped alt attribute", "payload-passes"),
+     "a bare self-closing svg start tag", "payload-passes"),
+    ("the foreign element allowlist dropped",
+     "        if self.foreign and tag not in FOREIGN_ALLOWED_ELEMENTS:\n"
+     "            self.foreign_disallowed.append(tag)",
+     "        if False:\n"
+     "            self.foreign_disallowed.append(tag)",
+     "a breakout img inside svg with a grouped alt attribute", "payload-passes"),
     ("the foreign human-readable attributes dropped from the grouped-run reading",
      "            if not self.foreign or name in FOREIGN_READABLE_ATTRS:",
      "            if not self.foreign:",
@@ -892,7 +933,7 @@ MUTATIONS = [
     ("the foreign-content text refusal dropped",
      "    for text in parser.foreign_text:",
      "    for text in []:",
-     "a hex run split by a decoy inside a zero-size svg", "payload-passes"),
+     "a text decoy directly inside a zero-size svg", "payload-passes"),
     ("the own-origin empty-segment refusal dropped",
      '        if "//" in path:',
      "        if False:",
@@ -1127,11 +1168,12 @@ def main() -> int:
     # descendant-selector hiding classes as a residual of the sighted
     # reading, with the build rules that close it, so that boundary of
     # is_hiding_element stays documented beside the other residuals; it
-    # also states the exact glue tolerance beside a recorded digest and
-    # the human-readable foreign attributes the grouped-run reading holds.
+    # also states the exact glue tolerance beside a recorded digest, the
+    # human-readable foreign attributes the grouped-run reading holds and
+    # the foreign element allowlist (FOREIGN_ALLOWED_ELEMENTS).
     docstring = gate_bytes().decode("utf-8").split('"""', 2)[1]
     for named in ("descendant selector", ".figure .stack", ".scheme .sun", "SOURCE_CLASSES",
-                  "at most 7 hex digits", "aria-label"):
+                  "at most 7 hex digits", "aria-label", "FOREIGN_ALLOWED_ELEMENTS"):
         if named not in docstring:
             failures.append(f"the gate's docstring does not name {named!r} in its stated residuals")
         cases += 1

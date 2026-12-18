@@ -86,7 +86,16 @@ value split by tags there would render joined while reading split), and any
 non-whitespace text inside an svg or math element (foreign content whose
 rendering rules differ from HTML's; the pages' own svg icons hold only
 elements and whitespace, so this refusal never fires on the committed
-site).
+site). Start tags inside an svg or math element are held to an allowlist
+the same way: only the element names of FOREIGN_ALLOWED_ELEMENTS (path
+and circle, the names a scan of every built page under site/ finds
+inside the pages' svg icons; no page carries a math element) are
+accepted while the foreign counter is raised, and any other start tag is
+refused outright, naming the tag — every HTML5 breakout tag (img, p, div
+and the rest of the spec's list) and foreignObject included — because
+HTML5's foreign-content rules pop the foreign element at such a tag
+while this reading would keep the boundary raised; which tags HTML5 pops
+is deliberately not modelled.
 
 Allow rules (everything else of these shapes is refused):
   1. A run of 64 or more hex digits must be a recorded value: the checksum of
@@ -327,13 +336,22 @@ Residuals, stated plainly (this list is a floor, not a completeness claim):
     readings (a), (b) and (c) scan its text regardless.
   * Non-text channels: a value drawn in an image, in SVG path data or by
     the pinned stylesheets' CSS is invisible to every text reading here (a
-    style attribute, a srcdoc attribute, foreign-content text and a
-    self-closing foreign start tag are refused outright above, so inline
-    CSS hiding, nested documents and a desynchronized foreign boundary
-    cannot ride the scanned pages). A foreign element's human-readable
-    aria-label and title attributes are inside the grouped-run reading
-    (FOREIGN_READABLE_ATTRS); its other attribute values, SVG path data
-    among them, stay outside every reading here. The scanned pages carry
+    style attribute and a srcdoc attribute are refused outright above, so
+    inline CSS hiding and nested documents cannot ride the scanned pages).
+    Inside an svg or math element the rule is the allowlist stated above,
+    not a parser model: non-whitespace text, a self-closing svg or math
+    start tag, and any start tag whose name is outside
+    FOREIGN_ALLOWED_ELEMENTS (path and circle, the element names the
+    deployed pages write there) are refused outright, naming the tag, so
+    no start tag that HTML5's foreign-content rules would pop out of the
+    foreign element (img, p, div, foreignObject or any other spelling,
+    upper case included) is ever accepted while the foreign counter is
+    raised; which tags HTML5 pops is not modelled here, and the committed
+    pages' icons write only the allowlisted names. A foreign element's
+    human-readable aria-label and title attributes are inside the
+    grouped-run reading (FOREIGN_READABLE_ATTRS); its other attribute
+    values, SVG path data among them, stay outside every reading here.
+    The scanned pages carry
     only pinned tags and attributes, and the static file set is
     enumerated, but a reviewed binary swap stays possible.
   * An attribute outside the link attributes and srcset that some consumer
@@ -494,6 +512,19 @@ FOREIGN_ELEMENTS = frozenset({"svg", "math"})
 # they stay inside the grouped-run reading even in foreign content; every
 # other foreign attribute value is a stated residual.
 FOREIGN_READABLE_ATTRS = frozenset({"aria-label", "title"})
+# The only element names the deployed pages write inside an svg or math
+# element. Derived by scanning every built page under site/ with this
+# gate's own foreign-depth reading: each of the 14 generated pages' svg
+# icons holds exactly path and circle start tags, and no page carries a
+# math element. While the foreign counter is raised, a start tag outside
+# this set is refused outright, naming the tag: HTML5's foreign-content
+# rules pop the foreign element at a breakout start tag (img, p, div and
+# the rest of the spec's list) and parse foreignObject content as HTML,
+# so such a tag desynchronizes this reading's foreign boundary from what
+# a browser shows and would take later attribute values out of the
+# grouped-run reading; refusing every name the pages do not write there
+# closes the class without modelling it.
+FOREIGN_ALLOWED_ELEMENTS = frozenset({"circle", "path"})
 # Allow rule 7's family shapes: the hosted file each release-dependent
 # redirect source may serve, so a skill source can never be re-aimed at a
 # plugin file or at any other committed download.
@@ -798,6 +829,10 @@ class SurfaceParser(HTMLParser):
         # outright: HTML5 honours the self-closing flag on a foreign element
         # while this reading keeps every self-closing spelling open.
         self.selfclosing_foreign: list[str] = []
+        # The start tags met while the foreign counter is raised whose
+        # names the deployed pages do not write inside svg or math, each
+        # refused outright (FOREIGN_ALLOWED_ELEMENTS).
+        self.foreign_disallowed: list[str] = []
         self.grouped_channels: list[tuple[str, str]] = []
 
     def hiding(self) -> bool:
@@ -849,6 +884,8 @@ class SurfaceParser(HTMLParser):
             self.stack.append((tag, hiding, sighted, doc))
         if tag in ("script", "style"):
             self.raw_element = tag
+        if self.foreign and tag not in FOREIGN_ALLOWED_ELEMENTS:
+            self.foreign_disallowed.append(tag)
         if tag in FOREIGN_ELEMENTS:
             # Counted before the attributes are recorded, so the container's
             # own attributes (an svg viewBox, a path's data) are foreign too.
@@ -1281,6 +1318,19 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
         problems.append(f"{rel}: the page writes a self-closing {tag} start tag, which a browser closes at "
                         "once while this gate reads it as an open start tag, desynchronizing the "
                         "foreign-content boundary; no deployed page writes one, so it is refused outright")
+
+    # Inside svg or math, only the element names the deployed pages write
+    # there (FOREIGN_ALLOWED_ELEMENTS) are accepted: HTML5 pops the
+    # foreign element at a breakout start tag (img, p, div, ...) and
+    # parses foreignObject content as HTML, desynchronizing this reading's
+    # foreign boundary from what a browser shows, so any other start tag
+    # met while the foreign counter is raised is refused outright, naming
+    # the tag.
+    for tag in parser.foreign_disallowed:
+        problems.append(f"{rel}: the page writes the start tag {tag} inside an svg or math element, which is "
+                        "not an element name the deployed pages write there (FOREIGN_ALLOWED_ELEMENTS); a "
+                        "start tag HTML5 can pop out of foreign content desynchronizes the foreign-content "
+                        "boundary from what a browser shows, so it is refused outright")
 
     # Reading (c): the raw text, literal and through reader_text.
     raw_found = [match.casefold() for match in RAW_HEX.findall(raw)]
