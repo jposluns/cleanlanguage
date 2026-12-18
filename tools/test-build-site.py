@@ -1159,6 +1159,16 @@ SOURCE_REFUSALS = [
     ("an external address that site-src/external-urls.txt does not list in a page source",
         inject('<p><a href="https://evil.example/skill">mirror</a></p>'),
         "which site-src/external-urls.txt does not list"),
+    ("an address assembled across tokens in a page source",
+        inject('<p><a href="https:{{base}}{{base}}evil.example/skill">mirror</a></p>'),
+        "which site-src/external-urls.txt does not list"),
+    ("a percent-encoded userinfo address in a page source",
+        inject('<p><a href="https://cleanlanguage.ai%2f@evil.example/skill">mirror</a></p>'),
+        "percent-encoding"),
+    ("a four-part version-shaped string in a page source", inject("<p>Version 1.0.19.2 is out.</p>"),
+        "a version is written only through a generator token"),
+    ("a punctuation-bounded zip name in a page source", inject("<p>cleanlanguage(1).zip</p>"),
+        "a release artefact is named only through a generator token"),
     ("the whole About block put back in home.html", after_value(ABOUT_BLOCK), CLASS_RULE),
     ("the About row alone put back in home.html", after_value(ABOUT_ROW), CLASS_RULE),
     ("an about class added to the intro paragraph in home.html", lambda root: edit(
@@ -2636,6 +2646,10 @@ def check_unreadable(failures: list[str]) -> int:
         ("static_files is not a list", lambda root: edit(root, "site-src/site.json", '"static_files": [', '"static_files": "none", "unused": [')),
         ("a static file outside site/", lambda root: edit(root, "site-src/site.json", '"README.md",', '"../README.md",')),
         ("a malformed modified date", lambda root: set_page(root, "demo", modified="3 November 2026")),
+        ("a malformed external-urls entry", lambda root: edit(
+            root, "site-src/external-urls.txt", "https://schema.org\n", "https://schema.org\nnot-an-address\n")),
+        ("a repeated external-urls entry", lambda root: edit(
+            root, "site-src/external-urls.txt", "https://schema.org\n", "https://schema.org\nhttps://schema.org\n")),
     ):
         with tempfile.TemporaryDirectory() as scratch:
             root = make_root(Path(scratch))

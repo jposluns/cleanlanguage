@@ -2589,8 +2589,8 @@ def download_problems(where: str, parser: PageParser) -> list[str]:
     site-src/release.json records (release_record) in text that reads as visible, so the one check procedure checks
     the offered download. Only the Copilot route folds its paths (route_checked). It does not read the procedure's
     prose, the labels between the commands, or the rest of the commands' wording, which tools/build-site.py --check
-    ties to site-src/pages; check 8 refuses any zip name on the page that names another version
-    (sum_block_problems)."""
+    ties to site-src/pages; the site-wide zip-name and version scans that once ran here live in
+    tools/check-site-surfaces.py, which refuses any zip name or version that names another release."""
     by_order = {element["order"]: element for element in parser.elements}
 
     def folded(element: dict) -> bool:

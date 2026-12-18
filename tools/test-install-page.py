@@ -594,7 +594,7 @@ GATE = REPO_ROOT / "tools" / "check-install-page.py"
 # The sha256 of the bytes of tools/check-install-page.py, recorded after a reviewer read them. gate_bytes() compares the
 # gate's bytes with it before this test runs any code of the gate. Record a new digest only after reading the diff of
 # the gate since the bytes that this digest names; a new digest accepts whatever that diff holds.
-GATE_SHA256 = "5e7ff87b1ac5881be0b2d5ee12373f4aebda0c11302eefee8444203d5f374f99"
+GATE_SHA256 = "005ef49f72cc21eff0ce8c7d710ba3f28518d3da1d535f4342ea36fd7894dc58"
 
 
 def gate_bytes(path: Path = GATE, digest: str = GATE_SHA256) -> bytes:

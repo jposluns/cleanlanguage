@@ -1,8 +1,10 @@
 # The static external addresses the deployed site may carry, 1 exact address
-# per line: every href or src on a page, and every URL-shaped token in any
-# page surface or deployed text file, must be a fragment, an internal path, a
-# generated release artefact address (written by tools/build-site.py from
-# site-src/release.json, never listed here), or exactly 1 of these lines.
+# per line: every link attribute on a page (href, src, action, formaction,
+# poster, cite, data, ping, each srcset candidate), and every URL-shaped
+# token in any page surface or deployed text file, must be a fragment, an
+# internal path, a generated release artefact address (written by
+# tools/build-site.py from site-src/release.json, never listed here), or
+# exactly 1 of these lines.
 # tools/check-site-surfaces.py enforces the rule on the deployed files and
 # refuses an entry that no deployed file uses, and tools/build-site.py refuses
 # a hand-authored page source whose external address is not listed here, so

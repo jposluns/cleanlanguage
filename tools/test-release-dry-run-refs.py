@@ -978,7 +978,8 @@ elif NAME == "set-release-links":
 '''
 STUB_TOOLS = ("skill-version", "skill-release-date-client", "release-package", "set-release-links",
               "generate-sitemap", "check-release-links", "check-page-metadata", "check-links",
-              "check-install-page", "build-site", "check-baseline-pin", "check-instructions-page", "check-headers")
+              "check-install-page", "build-site", "check-baseline-pin", "check-instructions-page", "check-headers",
+              "check-site-surfaces")
 STAMPS = '<meta property="article:modified_time" content="2026-01-01">\n"dateModified": "2026-01-01"\n'
 # The files of the fixture's first commit, other than the script and the stand-ins.
 FILES = {

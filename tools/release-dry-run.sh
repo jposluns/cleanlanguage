@@ -952,6 +952,10 @@ python3 -I tools/check-instructions-page.py
 # The headers gate, on the site/_headers rules the writer owns for the
 # hosted zips, their .zip.sha256 sidecars and SHA256SUMS.
 python3 -I tools/check-headers.py
+# The site-wide surfaces gate, on the rewritten pages, the hosted layout
+# files and the hosted pair the writer leaves committed, so a release that
+# the required CI would refuse fails the dry run too.
+python3 -I tools/check-site-surfaces.py
 
 # 4. Assertions on the rewritten site. Because the dates were seeded old, a
 #    passing stamp assertion here proves the writer changed them.

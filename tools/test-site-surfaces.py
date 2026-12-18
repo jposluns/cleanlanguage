@@ -12,19 +12,25 @@ The suite holds the site-wide allow gate 3 ways:
    tools/test-gensrc-regenerate.py hold tools/build-site.py).
 
 2. The payload corpus: every executed payload from the discovery history of
-   the old deny scans is a permanent refusal case. Each case copies a pristine
+   the old deny scans and of the review rounds of this gate is a permanent
+   refusal case. Each case copies a pristine
    fixture of the committed tree, injects the payload into a built page or a
    deployed file, runs the gate whole in a subprocess, and requires exit 1
    with the expected report. The pristine fixture itself must pass (the
    false-positive regression): the committed site is the proof that every
    stated allowance is sufficient, and a case that removes an allow-file
    entry or adds an unused one must fail, so the enumeration binds both ways.
+   ACCEPTANCES holds the layouts the gate must keep accepting (the keep-two
+   hosted pair among them), and UNREADABLE the inputs it must exit 3 on.
 
 3. The mutation matrix: for each named weakening of an allow rule, the suite
    writes a mutated copy of the gate beside copies of the tools it loads and
    requires the weakening to flip a named behavioural case (a payload the
-   real gate refuses passes the mutated gate, or the pristine fixture that
-   the real gate accepts fails it), so no rule is held only by the byte pin.
+   real gate refuses passes the mutated gate, the pristine fixture that
+   the real gate accepts fails it, or an unreadable input the real gate
+   exits 3 on passes it), so a named rule is not held only by the byte pin.
+   The matrix is an enumeration, not a completeness claim: a branch outside
+   it is held only by the byte pin until a mutation is added here.
 
 Run with: python3 -I tools/test-site-surfaces.py
 """
@@ -48,7 +54,7 @@ LOADED_TOOLS = ("check-install-page.py", "build-site.py")
 # The byte pin of the gate. A reviewer records the new digest here in the same
 # reviewed change as any change to tools/check-site-surfaces.py; until then,
 # every case below refuses to run.
-GATE_SHA256 = "598be214874a04d62fb86f47edfa2578ec4772c51b2d525ca122d317d32006e3"
+GATE_SHA256 = "83bbacc831541b1b8887db1aaeebf528424b57d9422ecb7d284bbdebd83bdbb6"
 
 RECORDED_CHECKSUM = "5fd540f8033c867d2c602bd964acc3dd81178125b9004c119f15c03fbe70c5a8"
 FORGED_HEX = "deadbeef" * 8
@@ -151,7 +157,7 @@ REFUSALS = [
     ("a percent-encoded release link to another version",
      "site/use/index.html", "</main>",
      '<a href="https://github.com/jposluns/cleanlanguage/releases/download/v9.9.9/cleanlanguage%2D9.9.9.zip">x'
-     "</a></main>", "use/index.html"),
+     "</a></main>", "percent-encoding"),
     ("a releases/latest download link",
      "site/use/index.html", "</main>",
      '<a href="https://github.com/jposluns/cleanlanguage/releases/latest/download/cleanlanguage-1.0.19.zip">x'
@@ -242,6 +248,155 @@ for plain, lookalikes in sorted(SENTENCE_CONFUSABLES.items()):
             "<p>" + "The published checksum for version 1.0.19".replace(plain, lookalike, 1) + "</p></main>",
             "published-checksum sentence"))
 
+# The last div pair of the about page's .doc region, so a payload lands inside
+# an element with the doc class (where baseline.css gives section and article
+# display: contents).
+DOC_ANCHOR = "</div></div>\n</main>"
+# The review-round corpus: each executed bypass of the gate's first version is
+# a permanent refusal case, and the keep-two layout a permanent acceptance.
+REFUSALS += [
+    ("a hex run split by a hidden inline decoy",
+     "site/use/index.html", "</main>",
+     "<p><code>" + "deadbeef" * 4 + "<span hidden>x</span>" + "deadbeef" * 4 + "</code></p></main>",
+     "the sighted reading"),
+    ("a hex run split by a visually-hidden inline decoy",
+     "site/use/index.html", "</main>",
+     "<p><code>" + "deadbeef" * 4 + '<span class="vh">x</span>' + "deadbeef" * 4 + "</code></p></main>",
+     "the sighted reading"),
+    ("a forged sentence, version and hex run split by vh decoys on the install page",
+     "site/install/index.html", "</main>",
+     '<p>The published <span class="vh">z</span>checksum for version 9<span class="vh">z</span>.9.9 is: '
+     "<code>" + "deadbeef" * 4 + '<span class="vh">z</span>' + "deadbeef" * 4 + "</code></p></main>",
+     "the sighted reading"),
+    ("a hex run split by an inline tag inside hidden text",
+     "site/use/index.html", "</main>",
+     "<p hidden>deadbeef<b>deadbeef</b>" + "deadbeef" * 6 + "</p></main>", "joined renderable reading"),
+    ("an off-site link through percent-decoded userinfo host confusion",
+     "site/about/index.html", "</main>",
+     '<a href="https://cleanlanguage.ai%2f@evil.example/skill">mirror</a></main>', "percent-encoding"),
+    ("a hex run split by an empty section inside the doc region",
+     "site/about/index.html", DOC_ANCHOR,
+     "<p><code>" + "deadbeef" * 4 + "<section></section>" + "deadbeef" * 4 + "</code></p>" + DOC_ANCHOR,
+     "the sighted reading"),
+    ("another version split by an empty section inside the doc region",
+     "site/about/index.html", DOC_ANCHOR,
+     "<p>Version 9<section></section>.9.9</p>" + DOC_ANCHOR, "version-shaped string"),
+    ("a hex run split by an empty template element",
+     "site/about/index.html", "</main>",
+     "<p><code>" + "deadbeef" * 4 + "<template></template>" + "deadbeef" * 4 + "</code></p></main>",
+     "the sighted reading"),
+    ("a hex run split by a bare table cell outside a table",
+     "site/about/index.html", "</main>",
+     "<p><code>" + "deadbeef" * 4 + "<td></td>" + "deadbeef" * 4 + "</code></p></main>",
+     "the sighted reading"),
+    ("an own-origin absolute download link naming no committed file",
+     "site/use/index.html", "</main>",
+     '<a href="https://cleanlanguage.ai/downloads/cleanlanguage-skill.tar">tarball</a></main>',
+     "not a committed file"),
+    ("a meta refresh", "site/use/index.html", "</main>",
+     '<meta http-equiv="refresh" content="0;url=//evil.example/"></main>', "meta refresh"),
+    ("a scheme-relative srcset candidate", "site/use/index.html", "</main>",
+     '<img src="/assets/baseline/logos/cleanlanguage.svg" srcset="//evil.example/x.jpg 1x"></main>',
+     "scheme-relative"),
+    ("an upper-case scheme address in visible text",
+     "site/use/index.html", "</main>", "<p>HTTPS://evil.example/skill-mirror</p></main>", "external address"),
+    ("a fullwidth scheme address in visible text",
+     "site/use/index.html", "</main>",
+     "<p>ｈｔｔｐｓ://evil.example/install.sh</p></main>", "external address"),
+    ("a zero-width-split address in visible text",
+     "site/use/index.html", "</main>", "<p>https&#8203;://evil.example/install.sh</p></main>",
+     "external address"),
+    ("an inline-tag-split address in visible text",
+     "site/use/index.html", "</main>", "<p>htt<b>ps://evil.example/install.sh</b></p></main>",
+     "external address"),
+    ("an allow-listed address continued by a parenthesized suffix",
+     "site/use/index.html", "</main>", "<p>https://posluns.ca/(evil.example)</p></main>", "external address"),
+    ("a case-variant spelling of an allow-listed address",
+     "site/use/index.html", "</main>", "<p>HTTPS://WWW.APACHE.ORG/LICENSES/LICENSE-2.0</p></main>",
+     "external address"),
+    ("a control-character address in a link",
+     "site/use/index.html", "</main>", '<a href="\x08//evil.example/skill">x</a></main>', "control character"),
+    ("a control-character javascript address in a link",
+     "site/use/index.html", "</main>", '<a href="\x08javascript:alert(1)">x</a></main>', "control character"),
+    ("a control-character reference address in a link, as html.unescape drops it",
+     "site/use/index.html", "</main>", '<a href="&#8;//evil.example/skill">x</a></main>', "scheme-relative"),
+    ("a javascript address in a link",
+     "site/use/index.html", "</main>", '<a href="javascript:alert(1)">x</a></main>', "with the scheme"),
+    ("a backslash address in a link",
+     "site/use/index.html", "</main>", '<a href="/\\evil.example/skill">x</a></main>', "backslash"),
+    ("a dot-segment download link",
+     "site/use/index.html", "</main>", '<a href="../downloads/ghost.tar">x</a></main>', "not a committed file"),
+    ("a percent-encoded internal path",
+     "site/use/index.html", "</main>", '<a href="/%64ownloads/ghost.tar">x</a></main>', "percent-encoding"),
+    ("a four-part version wrapping the recorded one",
+     "site/use/index.html", "</main>", "<p>Version 1.0.19.2</p></main>", "version-shaped string"),
+    ("a zero-padded version through a character reference",
+     "site/use/index.html", "</main>", "<p>Version 0&#49;.0.19</p></main>", "version-shaped string"),
+    ("a punctuation-bounded zip name",
+     "site/use/index.html", "</main>", "<p>Download <code>cleanlanguage(1).zip</code></p></main>",
+     "zip-shaped file"),
+    ("a prefix-wrapped spelling of the recorded zip name",
+     "site/use/index.html", "</main>", "<p><code>unofficial~cleanlanguage-1.0.19.zip</code></p></main>",
+     "zip-shaped file"),
+    ("a lure whose text names the zip while its href is an allow-listed external address",
+     "site/use/index.html", "</main>",
+     '<a href="https://posluns.ca/" target="_blank" rel="noopener noreferrer">cleanlanguage-1.0.19.zip</a>'
+     "</main>", "does not serve that artefact"),
+    ("a lure whose text names the zip while its href is an internal page",
+     "site/use/index.html", "</main>", '<a href="/use/">cleanlanguage-1.0.19.zip</a></main>',
+     "does not serve that artefact"),
+    ("a lure whose text names an instructions download while its href is another file",
+     "site/use/index.html", "</main>",
+     '<a href="/README.md">cleanlanguage-instructions.md</a></main>', "does not serve that artefact"),
+    ("the published-checksum id planted on another page",
+     "site/about/index.html", "</main>", '<p id="published-checksum">x</p></main>',
+     "the id published-checksum"),
+    ("an emptied SHA256SUMS", "NEW:site/downloads/SHA256SUMS", "", "", "does not name"),
+    ("a SHA256SUMS line naming a file that is not committed",
+     "site/downloads/SHA256SUMS", "\n", "\n" + "deadbeef" * 8 + "  ghost.txt\n", "not a committed file"),
+    ("a malformed SHA256SUMS line",
+     "site/downloads/SHA256SUMS", "\n", "\nnot a checksum line\n", "the checksum files hold"),
+    ("a base element",
+     "site/use/index.html", "</main>", '<base href="https://posluns.ca/"></main>', "base element"),
+    ("an address written only as an attribute name",
+     "site/use/index.html", "</main>", "<p https://evil.example/x>hello</p></main>", "evil.example"),
+    ("an entity-coded hex run in style content",
+     "site/use/index.html", "</main>",
+     "<style>/* &#100;eadbeef" + "deadbeef" * 7 + " */</style></main>", "decoded surfaces"),
+    ("an entity-coded hex run in a CDATA declaration",
+     "site/use/index.html", "</main>",
+     "<![CDATA[&#100;eadbeef" + "deadbeef" * 7 + "]]></main>", "decoded surfaces"),
+    ("a generated checksum emission removed from the install page",
+     "site/install/index.html", RECORDED_CHECKSUM, "the value was removed here", "is missing"),
+    ("a planted text file under site/ carrying a literal hex run",
+     "NEW:site/notes-raw.log", "", "deadbeef" * 8 + "\n", "no checksum-shaped value is written"),
+    ("a planted text file under site/ carrying a fullwidth hex run",
+     "NEW:site/notes-fold.log", "", FULLWIDTH_HEX + "\n", "confusable or compatibility"),
+    ("an extra page file that site-src/site.json does not generate",
+     "NEW:site/extra/index.html", "", "<!doctype html>\n<p>hello</p>\n",
+     "not a page site-src/site.json generates"),
+    ("the sidecar of the skill zip naming the plugin zip instead", "SIDE_SWAP", "", "", "stands beside"),
+    ("the committed skill zip swapped with its checksum files rewritten together", "ZIP_SWAP", "", "",
+     "cannot disagree"),
+    ("the committed skill zip removed with its checksum files", "ZIP_REMOVE", "", "",
+     "the recorded skill zip is committed"),
+]
+
+# The layouts the gate must keep accepting: (name, keyword or edit) applied to
+# a pristine copy; the gate must exit 0. PRIOR_PAIR is the keep-two layout:
+# the previous release pair hosted, each zip with its own correct sidecar,
+# beside the latest pair (template: the latest version and the one before it
+# stay downloadable).
+ACCEPTANCES = [
+    ("the keep-two layout: the previous release pair hosted beside the latest", "PRIOR_PAIR", "", ""),
+]
+
+# The inputs the gate must exit 3 on (an input that cannot be read), each an
+# edit of a pristine copy.
+UNREADABLE = [
+    ("a malformed release record", "site-src/release.json", '"version": "1.0.19"', '"version": "x"'),
+]
+
 # The mutation matrix: (name, old gate text, new gate text, flipped case).
 # Each entry weakens 1 allow rule in a mutated copy of the gate and must flip
 # the named behavioural case: a payload the real gate refuses passes the
@@ -254,9 +409,9 @@ MUTATIONS = [
      'if kind in ("comment", "declaration", "script", "style"):\n        return text',
      "an entity-coded hex run in a comment", "payload-passes"),
     ("the joined reading no longer joins across inline elements",
-     "        self.flow.append(data)\n        self.surfaces.append",
-     '        self.flow.append(data + "\\n")\n        self.surfaces.append',
-     "a hex run split by an inline tag inside a fold", "payload-passes"),
+     "        self.flow.append(data)\n        if not self.sighted_hiding():",
+     '        self.flow.append(data + "\\n")\n        if not self.sighted_hiding():',
+     "a hex run split by an inline tag inside hidden text", "payload-passes"),
     ("the disclosure sentence token dropped from the emission accounting",
      'elif name == "release.sum_phrase":',
      'elif name == "release.sum_phrase-never":',
@@ -290,17 +445,185 @@ MUTATIONS = [
      "elif False:",
      "a SHA256SUMS line that disagrees with the committed zip", "payload-passes"),
     ("the external-address rule reads every address as the site's own",
-     'if candidate == SITE_ORIGIN or candidate.startswith(SITE_ORIGIN + "/"):',
-     'if candidate.startswith("http"):',
+     'if parts is not None and parts.scheme == "https" and parts.netloc == SITE_HOST:',
+     'if parts is not None and parts.scheme in ("http", "https"):',
      "a download offer naming no file in href or text", "payload-passes"),
+    ("the allow-file exact match dropped",
+     "            if candidate in self.static_urls:",
+     "            if False:",
+     "PRISTINE", "pristine-fails"),
+    ("the sighted reading reads hidden text like the joined reading",
+     "        if not self.sighted_hiding():\n            self.visible.append(data)",
+     "        if True:\n            self.visible.append(data)",
+     "a hex run split by a hidden inline decoy", "payload-passes"),
+    ("the sighted reading breaks at a boxless section again",
+     '        if tag in ("section", "article") and self.in_doc():',
+     "        if False:",
+     "a hex run split by an empty section inside the doc region", "payload-passes"),
+    ("the sighted reading breaks at a bare table cell again",
+     "        if tag in TABLE_PARTS and not self.in_table():",
+     "        if False:",
+     "a hex run split by a bare table cell outside a table", "payload-passes"),
+    ("the sighted reading renders template elements again",
+     '        sighted = self.sighted_hiding() or hiding or tag == "template"',
+     "        sighted = self.sighted_hiding() or hiding",
+     "a hex run split by an empty template element", "payload-passes"),
+    ("the own-origin downloads existence check dropped",
+     "            if name_part and name_part not in self.digests:",
+     "            if False:",
+     "an own-origin absolute download link naming no committed file", "payload-passes"),
+    ("the dot-segment resolution dropped",
+     "    resolved = resolve_site_path(rel, value)",
+     '    resolved = value if value.startswith("/") else "/"',
+     "a dot-segment download link", "payload-passes"),
+    ("the control-character and backslash refusal dropped",
+     '    if any(ord(ch) < 0x20 or ch == "\\x7f" for ch in value) or "\\\\" in value:',
+     "    if False:",
+     "a control-character address in a link", "payload-passes"),
+    ("the non-http scheme refusal dropped",
+     '    if re.match(r"[a-zA-Z][a-zA-Z0-9+.\\-]*:", value):',
+     "    if False:",
+     "a javascript address in a link", "payload-passes"),
+    ("the srcset candidates no longer held",
+     '            elif name == "srcset":',
+     "            elif False:",
+     "a scheme-relative srcset candidate", "payload-passes"),
+    ("the meta refresh refusal dropped",
+     '            if tag == "meta" and name == "http-equiv" and decoded.strip().casefold() == "refresh":',
+     "            if False:",
+     "a meta refresh", "payload-passes"),
+    ("the base element refusal dropped",
+     "    if parser.base_tags:",
+     "    if False:",
+     "a base element", "payload-passes"),
+    ("the label tie dropped",
+     "    problems += label_problems(facts, rel, parser.anchors)",
+     "    problems += []",
+     "a lure whose text names the zip while its href is an allow-listed external address", "payload-passes"),
+    ("the published-checksum id rule dropped",
+     "    if id_count != expected_blocks:",
+     "    if False:",
+     "the published-checksum id planted on another page", "payload-passes"),
+    ("the version tokenizer reads nothing as a version",
+     "        if VERSION_TOKEN.fullmatch(token):",
+     "        if False:",
+     "another version written inside a fold", "payload-passes"),
+    ("the zip name reading narrowed to the old separator-blind form",
+     'ZIP_NAME = re.compile(r"[^\\s\\"\'`<>\\[\\]/\\\\,=;:?#&|]*\\.zip")',
+     'ZIP_NAME = re.compile(r"[0-9a-z._\\-]*\\.zip")',
+     "a punctuation-bounded zip name", "payload-passes"),
+    # The skill-zip presence rule of artefact_problems has no mutation entry:
+    # every tree it refuses is also refused by a SHA256SUMS rule (the sums
+    # file either names the missing zip, which the committed-name rule
+    # refuses, or does not name it, which the skill-zip presence rule there
+    # refuses), so weakening it alone opens nothing; the refusal case above
+    # and the byte pin hold its message.
+    ("the skill zip digest comparison dropped",
+     "        elif recomputed != facts.checksum:",
+     "        elif False:",
+     "the committed skill zip swapped with its checksum files rewritten together", "payload-passes"),
+    ("the checksum-file committed-name rule dropped",
+     "        recomputed = facts.digests.get(name)",
+     "        recomputed = facts.digests.get(name, digest)",
+     "a SHA256SUMS line naming a file that is not committed", "payload-passes"),
+    ("the malformed checksum-line refusal dropped",
+     "        match = SUMS_LINE.fullmatch(line.strip())\n        if match is None:",
+     "        match = SUMS_LINE.fullmatch(line.strip())\n        if match is None:\n            continue\n"
+     "        if False:",
+     "a malformed SHA256SUMS line", "payload-passes"),
+    ("the sidecar stands-beside rule dropped",
+     "        if parsed_names != [named]:",
+     "        if False:",
+     "the sidecar of the skill zip naming the plugin zip instead", "payload-passes"),
+    ("the SHA256SUMS skill-zip presence rule dropped",
+     "        if facts.checksum != PLACEHOLDER_CHECKSUM and facts.skill_zip not in parsed_names:",
+     "        if False:",
+     "an emptied SHA256SUMS", "payload-passes"),
+    ("the planted-file literal hex scan dropped",
+     "        for value in dict.fromkeys(match.casefold() for match in RAW_HEX.findall(raw)):",
+     "        for value in dict.fromkeys([]):",
+     "a planted text file under site/ carrying a literal hex run", "payload-passes"),
+    ("the planted-file confusable hex scan dropped",
+     "        for value in dict.fromkeys(NORM_HEX.findall(reader_text(raw))):",
+     "        for value in dict.fromkeys([]):",
+     "a planted text file under site/ carrying a fullwidth hex run", "payload-passes"),
+    ("the raw-markup address scans dropped",
+     '    scan_urls(facts, rel, raw, "the raw markup", problems)\n'
+     '    scan_urls(facts, rel, norm_raw, "the raw markup (reader_text)", problems, folded=True)',
+     "    pass",
+     "an address written only as an attribute name", "payload-passes"),
+    ("script and style content no longer read as a surface",
+     "        if self.raw_element is not None:\n"
+     '            self.surfaces.append((self.raw_element, f"{self.raw_element} content", data))\n'
+     "            return",
+     "        if False:\n            return",
+     "an entity-coded hex run in style content", "payload-passes"),
+    ("marked-section declarations no longer read as a surface",
+     "    def unknown_decl(self, data: str) -> None:\n"
+     '        self.surfaces.append(("declaration", "a declaration", data))',
+     "    def unknown_decl(self, data: str) -> None:\n        return",
+     "an entity-coded hex run in a CDATA declaration", "payload-passes"),
+    ("the missing-emission rule dropped",
+     "        for value, count in sorted(missing.items()):",
+     "        for value, count in []:",
+     "a generated checksum emission removed from the install page", "payload-passes"),
+    ("the extra-page refusal dropped",
+     "            if rel in facts.expected:",
+     "            if True:",
+     "an extra page file that site-src/site.json does not generate", "payload-passes"),
+    ("the unreadable-input exit dropped",
+     '    except Unreadable as error:\n        print(f"could not read an input: {error}", file=sys.stderr)\n'
+     "        return 3",
+     "    except Unreadable as error:\n        del error\n        return 0",
+     "a malformed release record", "unreadable-passes"),
 ]
 
 
 def apply_case(root: Path, relative: str, old: str, new: str) -> None:
+    downloads = root / "site" / "downloads"
+    skill = "cleanlanguage-1.0.19.zip"
+    if relative == "PRIOR_PAIR":
+        # The keep-two layout: the previous release pair, each zip beside its
+        # own correct sidecar, hosted under the latest pair.
+        for name, data in (("cleanlanguage-1.0.18.zip", b"prior skill zip\n"),
+                           ("cleanlanguage-plugin-1.0.18.zip", b"prior plugin zip\n")):
+            (downloads / name).write_bytes(data)
+            digest = hashlib.sha256(data).hexdigest()
+            (downloads / f"{name}.sha256").write_text(f"{digest}  {name}\n", encoding="utf-8")
+        return
+    if relative == "SIDE_SWAP":
+        # The skill zip's sidecar names the plugin zip, with the plugin zip's
+        # own correct digest, so only the stands-beside rule can object.
+        plugin = "cleanlanguage-plugin-1.0.19.zip"
+        digest = hashlib.sha256((downloads / plugin).read_bytes()).hexdigest()
+        (downloads / f"{skill}.sha256").write_text(f"{digest}  {plugin}\n", encoding="utf-8")
+        return
+    if relative == "ZIP_SWAP":
+        # The committed skill zip's bytes change, with SHA256SUMS and the
+        # sidecar rewritten to the new digest, so only the record cross-check
+        # (allow rule 6) can object.
+        old_digest = hashlib.sha256((downloads / skill).read_bytes()).hexdigest()
+        (downloads / skill).write_bytes(b"forged zip bytes\n")
+        new_digest = hashlib.sha256(b"forged zip bytes\n").hexdigest()
+        (downloads / f"{skill}.sha256").write_text(f"{new_digest}  {skill}\n", encoding="utf-8")
+        sums = (downloads / "SHA256SUMS").read_text(encoding="utf-8")
+        (downloads / "SHA256SUMS").write_text(sums.replace(old_digest, new_digest), encoding="utf-8")
+        return
+    if relative == "ZIP_REMOVE":
+        # The committed skill zip and its checksum lines are removed together,
+        # so only the record cross-check's presence rule can object.
+        (downloads / skill).unlink()
+        (downloads / f"{skill}.sha256").unlink()
+        sums = (downloads / "SHA256SUMS").read_text(encoding="utf-8")
+        kept = [line for line in sums.splitlines() if not line.endswith(f"  {skill}")]
+        (downloads / "SHA256SUMS").write_text("\n".join(kept) + "\n", encoding="utf-8")
+        return
     if new == "MD_DIGEST":
         new = f"<p>{md_digest()}</p></main>"
     if relative.startswith("NEW:"):
-        (root / relative[len("NEW:"):]).write_text(new, encoding="utf-8")
+        path = root / relative[len("NEW:"):]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(new, encoding="utf-8")
     else:
         edit(root, relative, old, new)
 
@@ -359,6 +682,26 @@ def main() -> int:
                 failures.append(f"refusal case {name!r}: the report does not hold {fragment!r}: {report}")
             cases += 1
 
+        for number, (name, relative, old, new) in enumerate(ACCEPTANCES, start=1):
+            root = base / f"acceptance-{number}"
+            shutil.copytree(pristine, root)
+            apply_case(root, relative, old, new)
+            result = run_gate(root)
+            if result.returncode != 0 or "Every deployed text surface" not in result.stdout:
+                failures.append(f"acceptance case {name!r}: exit {result.returncode}, not 0: "
+                                f"{result.stdout}{result.stderr}")
+            cases += 1
+
+        for number, (name, relative, old, new) in enumerate(UNREADABLE, start=1):
+            root = base / f"unreadable-{number}"
+            shutil.copytree(pristine, root)
+            apply_case(root, relative, old, new)
+            result = run_gate(root)
+            if result.returncode != 3:
+                failures.append(f"unreadable case {name!r}: exit {result.returncode}, not 3: "
+                                f"{result.stdout}{result.stderr}")
+            cases += 1
+
         for number, (name, old, new, flipped, direction) in enumerate(MUTATIONS, start=1):
             gate = mutated_gate(base, number, old, new)
             if direction == "pristine-fails":
@@ -366,6 +709,19 @@ def main() -> int:
                 if result.returncode == 0:
                     failures.append(f"mutation {name!r}: the pristine tree still passes the mutated gate; "
                                     "the rule it weakens is not bound by any behavioural case")
+            elif direction == "unreadable-passes":
+                case = next(entry for entry in UNREADABLE if entry[0] == flipped)
+                root = base / f"mutation-{number}" / "repo"
+                shutil.copytree(pristine, root)
+                apply_case(root, case[1], case[2], case[3])
+                real = run_gate(root)
+                mutated = run_gate(root, gate)
+                if real.returncode != 3:
+                    failures.append(f"mutation {name!r}: the real gate does not exit 3 on {flipped!r}")
+                if mutated.returncode != 0:
+                    failures.append(f"mutation {name!r}: the mutated gate does not pass {flipped!r}, so the "
+                                    "case does not bind the weakened rule: "
+                                    f"{mutated.stdout}{mutated.stderr}")
             else:
                 case = next(entry for entry in REFUSALS if entry[0] == flipped)
                 root = base / f"mutation-{number}" / "repo"

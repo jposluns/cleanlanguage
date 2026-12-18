@@ -661,6 +661,7 @@ import types
 import unicodedata
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urlsplit
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SRC = Path("site-src")
@@ -1598,10 +1599,20 @@ def substitute(text: str, values: dict, where: str) -> str:
 # to the same vocabulary as defence in depth.
 EXTERNAL_URLS = SRC / "external-urls.txt"
 SOURCE_HEX = re.compile(r"[0-9a-fA-F]{64,}")
-SOURCE_VERSION_SHAPE = re.compile(r"(?<![0-9.])[0-9]+\.[0-9]+\.[0-9]+(?!\.?[0-9])")
-SOURCE_ZIP = re.compile(r"[A-Za-z0-9._-]+\.zip", re.IGNORECASE)
-SOURCE_URL = re.compile(r"https?://[^\s\"'<>()\[\]{}]+")
+# A version-shaped string is a maximal digits-and-dots run whose dot-stripped
+# form is X.Y.Z or longer, so a four-part or zero-padded spelling is read
+# whole and refused rather than skipped (tools/check-site-surfaces.py reads
+# the built output the same way).
+SOURCE_DOTTED_RUN = re.compile(r"[0-9.]+")
+SOURCE_VERSION_TOKEN = re.compile(r"[0-9]+(?:\.[0-9]+){2,}")
+# A zip-shaped name is the maximal run ending in .zip that holds none of the
+# separator characters, so a wrapped or punctuation-bounded spelling such as
+# name(1).zip is read whole; a stem with no letter or digit (the ".zip" of
+# prose) names no file and is skipped.
+SOURCE_ZIP = re.compile(r"[^\s\"'`<>\[\]/\\,=;:?#&|]*\.zip", re.IGNORECASE)
+SOURCE_URL = re.compile(r"https?://[^\s\"'<>]+", re.IGNORECASE)
 SITE_ORIGIN = "https://cleanlanguage.ai"
+SITE_HOST = "cleanlanguage.ai"
 
 
 def load_external_urls(root: Path) -> frozenset[str]:
@@ -1626,33 +1637,50 @@ def source_allow_problem(fragment: str, where: str, allowed_urls: frozenset[str]
     """Refuse a hand-authored page source that holds a release-sensitive literal
     outside a {{token}}: a run of 64 or more hex digits, the published-checksum
     sentence, a zip-shaped name, a version-shaped string, or an external address
-    that site-src/external-urls.txt does not list (an address on the site's own
-    origin is left to the link resolution and the site gate)."""
-    text = TOKEN.sub(" ", fragment)
+    that site-src/external-urls.txt does not list. An address matches an entry
+    only exactly, never percent-decoded and never by a prefix; an address whose
+    parsed authority (urllib.parse.urlsplit, so userinfo and port tricks cannot
+    pass as the host) is exactly the site's own host over https is left to the
+    link resolution and the site gate. The URL rule also runs on a second
+    rendering with every {{token}} read as "/" (the value the structural
+    {{base}} token can take), so an address assembled across tokens, such as
+    https:{{base}}{{base}}host, is read whole and refused."""
 
     def erase(match: re.Match) -> str:
-        url = match.group(0).rstrip(".,;:")
-        if url in allowed_urls or url.startswith(SITE_ORIGIN + "/"):
+        url = match.group(0).rstrip(".,;:!)]}")
+        if "%" in url:
+            raise BuildError(f"{where}: the source links the address {url}, which carries percent-encoding; "
+                             "an address is written plainly or not at all, because percent-encoding can "
+                             "spell a different host or path than a reader sees")
+        if url in allowed_urls:
+            return " "
+        try:
+            parts = urlsplit(url)
+        except ValueError:
+            parts = None
+        if parts is not None and parts.scheme == "https" and parts.netloc == SITE_HOST:
             return " "
         raise BuildError(f"{where}: the source links the external address {url}, "
                          "which site-src/external-urls.txt does not list; every outbound address is enumerated "
                          "there, so adding one is a reviewed edit of that file")
 
-    text = SOURCE_URL.sub(erase, text)
+    SOURCE_URL.sub(erase, TOKEN.sub("/", fragment))
+    text = SOURCE_URL.sub(erase, TOKEN.sub(" ", fragment))
     if SOURCE_HEX.search(text):
         raise BuildError(f"{where}: the source holds a run of 64 or more hex digits; "
                          "a checksum is written only through a generator token, never as a source literal")
     if CHECKSUM_PUBLISHED_PHRASE.casefold() in text.casefold():
         raise BuildError(f"{where}: the source holds the published-checksum sentence as a literal; "
                          "it is written only through a generator token such as {{release.sum_phrase}}")
-    zipped = SOURCE_ZIP.search(text)
-    if zipped:
-        raise BuildError(f"{where}: the source names the zip-shaped file {zipped.group(0)!r}; "
-                         "a release artefact is named only through a generator token")
-    versioned = SOURCE_VERSION_SHAPE.search(text)
-    if versioned:
-        raise BuildError(f"{where}: the source holds the version-shaped string {versioned.group(0)!r}; "
-                         "a version is written only through a generator token")
+    for zipped in SOURCE_ZIP.finditer(text):
+        if any(char.isalnum() for char in zipped.group(0)[:-len(".zip")]):
+            raise BuildError(f"{where}: the source names the zip-shaped file {zipped.group(0)!r}; "
+                             "a release artefact is named only through a generator token")
+    for run in SOURCE_DOTTED_RUN.finditer(text):
+        token = run.group(0).strip(".")
+        if SOURCE_VERSION_TOKEN.fullmatch(token):
+            raise BuildError(f"{where}: the source holds the version-shaped string {token!r}; "
+                             "a version is written only through a generator token")
 
 
 # Validation -------------------------------------------------------------------
