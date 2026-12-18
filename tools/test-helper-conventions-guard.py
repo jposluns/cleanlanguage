@@ -341,6 +341,11 @@ COMMAND_CASES = [
     (253, "echo {} > .claude/settings.local.json", ALLOW),
     (256, "wc --files0-from=/opt/cleanlanguage/tmp/dispatch-x.out", V1),
     (257, "wc --files0-from /opt/cleanlanguage/tmp/dispatch-x.out", V1),
+    # 2026-12-18: /usr/bin/gnuwc (GNU coreutils wc 9.7) read the list for the 2 spellings
+    # below. Given a NUL-terminated list naming a single 6-byte file, gnuwc --f LIST and
+    # gnuwc --files0 LIST each printed 0 1 6 and that file's path (exit 0), and gnuwc --f
+    # on a mode-000 list file failed with a Permission denied open error (exit 1), so
+    # each is a real list read in that wc.
     (258, "wc --f /opt/cleanlanguage/tmp/dispatch-x.out", V1),
     (259, "wc --files0 /opt/cleanlanguage/tmp/dispatch-x.out", V1),
     (260, "wc --files0-from='/opt/cleanlanguage/tmp/dispatch-x.out'", V1),
@@ -775,8 +780,8 @@ LABELS = {
     255: (ALLOWED, None, False, ""),
     256: (DENIED, "1", False, "a wc list read with the files0-from option attached to a capture path"),
     257: (DENIED, "1", False, "a wc list read with the files0-from option, then a capture path as a separate word"),
-    258: (DENIED, "1", False, "a wc list read with the shortest files0-from abbreviation and a capture path"),
-    259: (DENIED, "1", False, "a wc list read with a middle files0-from abbreviation and a capture path"),
+    258: (DENIED, "1", False, "a wc list read in GNU wc 9.7 with the --f spelling and a capture path"),
+    259: (DENIED, "1", False, "a wc list read in GNU wc 9.7 with the --files0 spelling and a capture path"),
     260: (DENIED, "1", False, "a wc list read with a quoted capture path as the files0-from value"),
     261: (DENIED, "1", False, "a wc list read with the option word and its attached capture path quoted as 1 word"),
     262: (DENIED, "1", False, "a wc list read with a count option before the files0-from option and a capture path"),

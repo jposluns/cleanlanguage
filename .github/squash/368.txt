@@ -1,0 +1,18 @@
+Label the --f and --files0 cases as GNU wc 9.7 list reads (#368)
+
+A dated comment above cases 258 and 259 in
+tools/test-helper-conventions-guard.py records that /usr/bin/gnuwc
+(GNU coreutils wc 9.7) read a NUL-terminated file list for both
+spellings: on a list naming a single 6-byte file, gnuwc --f and
+gnuwc --files0 each printed 0 1 6 and that file's path and exited 0,
+and gnuwc --f on a mode-000 list file failed with a Permission denied
+open error and exited 1.
+
+The labels of the 2 cases now say a wc list read in GNU wc 9.7 with
+the --f or the --files0 spelling and a capture path, instead of naming
+each the shortest or a middle abbreviation, and the generated list
+lines in .claude/hooks/helper_conventions_guard.py and .aiqt/config.md
+follow from the labels. No guard behaviour changes.
+
+Tests: the change adds no case, and the existing cases 258 and 259
+keep their verdicts.
