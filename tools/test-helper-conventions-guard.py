@@ -341,11 +341,11 @@ COMMAND_CASES = [
     (253, "echo {} > .claude/settings.local.json", ALLOW),
     (256, "wc --files0-from=/opt/cleanlanguage/tmp/dispatch-x.out", V1),
     (257, "wc --files0-from /opt/cleanlanguage/tmp/dispatch-x.out", V1),
-    # 2026-12-18: GNU coreutils wc 9.7 read the list for the 2 spellings below. Given a
-    # NUL-terminated list naming one 6-byte file, wc --f LIST and wc --files0 LIST each
-    # printed 0 1 6 and that file's path (exit 0), and wc --f on an unreadable list
-    # failed with a Permission denied open error (exit 1), so each is a real list read
-    # in that wc.
+    # 2026-12-18: /usr/bin/gnuwc (GNU coreutils wc 9.7) read the list for the 2 spellings
+    # below. Given a NUL-terminated list naming a single 6-byte file, gnuwc --f LIST and
+    # gnuwc --files0 LIST each printed 0 1 6 and that file's path (exit 0), and gnuwc --f
+    # on a mode-000 list file failed with a Permission denied open error (exit 1), so
+    # each is a real list read in that wc.
     (258, "wc --f /opt/cleanlanguage/tmp/dispatch-x.out", V1),
     (259, "wc --files0 /opt/cleanlanguage/tmp/dispatch-x.out", V1),
     (260, "wc --files0-from='/opt/cleanlanguage/tmp/dispatch-x.out'", V1),
