@@ -106,18 +106,24 @@ Allow rules (everything else of these shapes is refused):
      another hand-authored source. In the readings a reader sees joined
      ((a) and (d)), in every non-page text file, and in each attribute
      value outside foreign content (a browser can render an attribute such
-     as title or alt as shown text), the hex runs whose gaps hold only the
+     as title or alt as shown text) plus the human-readable foreign
+     attributes of FOREIGN_READABLE_ATTRS (aria-label and title, which
+     assistive technology speaks), the hex runs whose gaps hold only the
      shown separator characters of GROUP_SEPARATORS (space, tab, hyphen,
      colon, and line breaks, since a value grouped across source lines
      still renders on one line) are read as one chain, and the runs of a
      chain that are not themselves contiguous runs of 64 or more must
-     assemble to fewer than 64 hex digits, whatever their value. So a
-     grouped spelling of a forged or a replayed checksum (deadbeef
-     deadbeef ..., or the true value in groups of 8) is refused even when
-     a genuine contiguous digest sits in the same chain: a chain is never
-     exempted because a recorded value is glued to it through separators,
-     only tolerated where the glued runs stay too short to read as a
-     checksum (the stray hex character a neighbouring word contributes).
+     assemble to fewer than 64 hex digits, whatever their value; in a
+     chain that holds a contiguous run of 64 or more they must assemble
+     to at most 7 hex digits (DIGEST_CHAIN_GLUE_LIMIT), the exact
+     tolerance beside a recorded digest. So a grouped spelling of a
+     forged or a replayed checksum (deadbeef deadbeef ..., or the true
+     value in groups of 8) is refused even when a genuine contiguous
+     digest sits in the same chain, and so is any shorter forged group
+     glued through separators onto a recorded digest: beside a digest, a
+     chain tolerates only the incidental hex characters neighbouring
+     words and labels contribute (the a and 256 of a page's SHA-256
+     label), at most 7 hex digits, below even one 8-digit group.
   2. The published-checksum sentence (CHECKSUM_PUBLISHED_PHRASE of
      tools/build-site.py), read whitespace-collapsed through reader_text: on
      each generated page, in each reading, its count must equal the count the
@@ -321,11 +327,15 @@ Residuals, stated plainly (this list is a floor, not a completeness claim):
     readings (a), (b) and (c) scan its text regardless.
   * Non-text channels: a value drawn in an image, in SVG path data or by
     the pinned stylesheets' CSS is invisible to every text reading here (a
-    style attribute, a srcdoc attribute and foreign-content text are
-    refused outright above, so inline CSS hiding and nested documents
-    cannot ride the scanned pages). The scanned pages carry only pinned
-    tags and attributes, and the static file set is enumerated, but a
-    reviewed binary swap stays possible.
+    style attribute, a srcdoc attribute, foreign-content text and a
+    self-closing foreign start tag are refused outright above, so inline
+    CSS hiding, nested documents and a desynchronized foreign boundary
+    cannot ride the scanned pages). A foreign element's human-readable
+    aria-label and title attributes are inside the grouped-run reading
+    (FOREIGN_READABLE_ATTRS); its other attribute values, SVG path data
+    among them, stay outside every reading here. The scanned pages carry
+    only pinned tags and attributes, and the static file set is
+    enumerated, but a reviewed binary swap stays possible.
   * An attribute outside the link attributes and srcset that some consumer
     reads as an address (a data-* attribute, say) is scanned only as text:
     a scheme-relative or bare-path address there is not held.
@@ -463,11 +473,27 @@ GROUP_SEPARATORS = " \t\n\r-:"
 # A hex run of any length, for the chain reading (NORM_HEX reads only runs
 # of checksum length).
 NORM_HEX_RUN = re.compile(r"[0-9a-f]+")
+# Allow rule 1's exact tolerance beside a digest: in a chain holding a
+# contiguous run of 64 or more, the shorter runs may assemble to at most
+# this many hex digits — the incidental characters neighbouring words and
+# labels contribute (the a and 256 of a SHA-256 label), below even one
+# 8-digit group — so no forged group can be glued through separators onto a
+# recorded digest.
+DIGEST_CHAIN_GLUE_LIMIT = 7
 # The foreign-content containers whose rendering rules differ from HTML's;
 # any non-whitespace text inside one is refused outright (the committed
-# pages' svg icons hold only elements), and their attribute values are
-# outside the grouped-run reading (SVG path data is a stated residual).
+# pages' svg icons hold only elements), a self-closing foreign start tag is
+# refused outright (HTML5 honours the self-closing flag there, so the
+# foreign boundary would diverge from what a browser shows), and their
+# attribute values are outside the grouped-run reading except the
+# human-readable names of FOREIGN_READABLE_ATTRS (SVG path data is a
+# stated residual).
 FOREIGN_ELEMENTS = frozenset({"svg", "math"})
+# The human-readable foreign attributes assistive technology speaks (and an
+# AI reader reads) as the element's text while nothing is visually shown, so
+# they stay inside the grouped-run reading even in foreign content; every
+# other foreign attribute value is a stated residual.
+FOREIGN_READABLE_ATTRS = frozenset({"aria-label", "title"})
 # Allow rule 7's family shapes: the hosted file each release-dependent
 # redirect source may serve, so a skill source can never be re-aimed at a
 # plugin file or at any other committed download.
@@ -768,6 +794,10 @@ class SurfaceParser(HTMLParser):
         # which get the grouped-run reading of allow rule 1.
         self.foreign = 0
         self.foreign_text: list[str] = []
+        # The self-closing foreign start tags (<svg/>, <math/>), each refused
+        # outright: HTML5 honours the self-closing flag on a foreign element
+        # while this reading keeps every self-closing spelling open.
+        self.selfclosing_foreign: list[str] = []
         self.grouped_channels: list[tuple[str, str]] = []
 
     def hiding(self) -> bool:
@@ -825,7 +855,7 @@ class SurfaceParser(HTMLParser):
             self.foreign += 1
         for name, value in attrs:
             self.surfaces.append(("attribute", f"{tag}@{name}", value if value is not None else ""))
-            if not self.foreign:
+            if not self.foreign or name in FOREIGN_READABLE_ATTRS:
                 self.grouped_channels.append((f"{tag}@{name}", value if value is not None else ""))
 
     def handle_startendtag(self, tag: str, attrs) -> None:
@@ -836,7 +866,14 @@ class SurfaceParser(HTMLParser):
         every reading from what a browser shows (a <span class="vh" />
         would stop hiding, and an <a ... /> would close with an empty
         label). A void element is unaffected: handle_starttag never keeps
-        one open."""
+        one open. A foreign element (svg, math) is the one place HTML5
+        honours the flag — a browser pops <svg/> at once while this
+        reading keeps it open, which would take every later attribute out
+        of the grouped-run reading — so a self-closing foreign start tag
+        is recorded and refused outright rather than modelled: no
+        deployed page writes one."""
+        if tag in FOREIGN_ELEMENTS:
+            self.selfclosing_foreign.append(tag)
         self.handle_starttag(tag, attrs)
 
     def handle_endtag(self, tag: str) -> None:
@@ -1165,15 +1202,24 @@ def grouped_hex_problems(rel: str, text: str, where: str) -> list[str]:
     source lines still renders on one line), the runs that are not
     themselves contiguous runs of 64 or more (those are held one by one by
     the count rules) must assemble to fewer than 64 hex digits, whatever
-    their value. A chain is never exempted because a genuine contiguous
-    digest sits in it: a grouped forged or replayed value glued through
-    separators onto a recorded emission is refused like one standing alone,
-    and only short glue is tolerated (the stray hex character a neighbouring
-    word contributes to a checksum line, say)."""
+    their value; in a chain that holds such a contiguous run they must
+    assemble to at most DIGEST_CHAIN_GLUE_LIMIT (7) hex digits. That is the
+    exact tolerance beside a recorded digest — the incidental hex characters
+    neighbouring words and labels contribute (the a and 256 of a SHA-256
+    label), below even one 8-digit group — so neither a grouped checksum nor
+    any shorter forged group can be glued through separators onto a recorded
+    emission."""
     problems: list[str] = []
     for chain in hex_chains(text):
         assembled = sum(len(run) for run in chain if len(run) < 64)
-        if assembled >= 64:
+        if any(len(run) >= 64 for run in chain):
+            if assembled > DIGEST_CHAIN_GLUE_LIMIT:
+                problems.append(f"{rel}: {where} chains {assembled} hex digits assembled from shorter runs "
+                                "across shown separator characters onto a checksum-length run, but at most "
+                                f"{DIGEST_CHAIN_GLUE_LIMIT} incidental hex digits (a neighbouring word's or "
+                                "label's) are tolerated beside a recorded digest; a checksum-shaped value "
+                                "is written contiguously where the generator emits it, or not at all")
+        elif assembled >= 64:
             problems.append(f"{rel}: {where} holds a run of {assembled} hex digits assembled from shorter "
                             "runs across shown separator characters; a checksum-shaped value is written "
                             "contiguously where the generator emits it, or not at all")
@@ -1224,6 +1270,17 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
         problems.append(f"{rel}: an svg or math element holds the text {text.strip()[:40]!r}; this gate "
                         "does not model foreign-content rendering, and no deployed page writes text "
                         "there, so it is refused outright")
+
+    # HTML5 honours the self-closing flag on a foreign element (a browser
+    # pops <svg/> at once) while this gate reads every self-closing spelling
+    # as an open start tag, so the foreign-content boundary would diverge
+    # from what a browser shows and later attributes would leave the
+    # grouped-run reading; no deployed page writes one, so it is refused
+    # outright rather than modelled.
+    for tag in parser.selfclosing_foreign:
+        problems.append(f"{rel}: the page writes a self-closing {tag} start tag, which a browser closes at "
+                        "once while this gate reads it as an open start tag, desynchronizing the "
+                        "foreign-content boundary; no deployed page writes one, so it is refused outright")
 
     # Reading (c): the raw text, literal and through reader_text.
     raw_found = [match.casefold() for match in RAW_HEX.findall(raw)]
@@ -1321,11 +1378,13 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
                                expected_hex, expected_sentences, facts)
 
     # Allow rule 1's grouped-run reading over the attribute values outside
-    # foreign content: a browser can render an attribute as shown text or as
-    # a document (title, alt, srcdoc), so a grouped checksum there reads as
-    # one value to a reader while no joined reading scans it. A text run's
-    # grouped value is already read by readings (a) and (d), which hold all
-    # rendered text.
+    # foreign content, plus the human-readable foreign attributes of
+    # FOREIGN_READABLE_ATTRS: a browser can render an attribute as shown
+    # text or as a document (title, alt, srcdoc), and assistive technology
+    # speaks a foreign aria-label or title, so a grouped checksum there
+    # reads as one value to a reader while no joined reading scans it. A
+    # text run's grouped value is already read by readings (a) and (d),
+    # which hold all rendered text.
     for where, text in parser.grouped_channels:
         problems += grouped_hex_problems(rel, reader_text(text), where)
     return problems

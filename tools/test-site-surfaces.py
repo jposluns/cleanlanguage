@@ -54,7 +54,7 @@ LOADED_TOOLS = ("check-install-page.py", "build-site.py")
 # The byte pin of the gate. A reviewer records the new digest here in the same
 # reviewed change as any change to tools/check-site-surfaces.py; until then,
 # every case below refuses to run.
-GATE_SHA256 = "fc8325607ad30dbfc10058e7b0149584fdac8a4fdd3f295edf15f1e7ff06c32b"
+GATE_SHA256 = "3c382e735c5246156548b89c656281e2f3b86a36550c9f228d2a4ad55b0ae799"
 
 RECORDED_CHECKSUM = "5fd540f8033c867d2c602bd964acc3dd81178125b9004c119f15c03fbe70c5a8"
 FORGED_HEX = "deadbeef" * 8
@@ -567,6 +567,34 @@ REFUSALS += [
     # artefact with its own correct sidecar is refused.
     ("a planted hosted-shape artefact with a correct sidecar", "HOSTED_PLANT", "", "",
      "not an enumerated artefact"),
+    # The chain accounting's exact tolerance beside a digest: even a short
+    # forged group glued through separators onto the page's own generated
+    # digest is refused (at most 7 incidental hex digits pass).
+    ("a short forged hex group chained onto a generated digest",
+     "site/install/index.html", "</code><p>The compact instructions file",
+     "</code><p>deadbeef deadbeef opens the compact file's checksum, its first sixteen digits grouped "
+     "in eights.</p><p>The compact instructions file", "tolerated beside a recorded digest"),
+    # The self-closing foreign spelling: HTML5 honours the flag (a browser
+    # pops <svg/> at once) while the gate reads it as an open start tag, so
+    # it is refused outright; left unrefused, the raised foreign counter
+    # would take every later attribute out of the grouped-run reading.
+    ("a self-closing svg before a grouped alt attribute",
+     "site/use/index.html", "</body>",
+     '<svg width="0" height="0"/><img src="/assets/baseline/logos/cleanlanguage.svg" alt="SHA-256: '
+     'deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef"></body>', "self-closing"),
+    # The human-readable foreign attributes (aria-label, title) stay inside
+    # the grouped-run reading: assistive technology speaks them as the
+    # element's text while nothing is visually shown.
+    ("a grouped forged checksum in a foreign aria-label",
+     "site/use/index.html", "</main>",
+     '<svg role="img" aria-label="SHA-256: deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef '
+     'deadbeef deadbeef"><path d="M0 0h8"/></svg></main>', "svg@aria-label"),
+    # The skill sources pinned to the generated zip address exactly, never
+    # to any other generated release address.
+    ("/download re-aimed at the generated checksum address",
+     "site/_redirects", "\n/download /downloads/cleanlanguage-1.0.19.zip 302\n",
+     "\n/download https://github.com/jposluns/cleanlanguage/releases/download/v1.0.19/"
+     "cleanlanguage-1.0.19.zip.sha256 302\n", "follows the record"),
 ]
 
 # The layouts the gate must keep accepting: (name, keyword or edit) applied to
@@ -837,6 +865,18 @@ MUTATIONS = [
      "        assembled = sum(len(run) for run in chain if len(run) < 64)",
      "        assembled = 0 if any(len(run) >= 64 for run in chain) else sum(len(run) for run in chain)",
      "a grouped forged checksum chained onto a generated digest", "payload-passes"),
+    ("the digest-chain glue tolerance widened to the checksum sum",
+     "            if assembled > DIGEST_CHAIN_GLUE_LIMIT:",
+     "            if assembled >= 64:",
+     "a short forged hex group chained onto a generated digest", "payload-passes"),
+    ("the self-closing foreign refusal dropped",
+     "        if tag in FOREIGN_ELEMENTS:\n            self.selfclosing_foreign.append(tag)",
+     "        if False:\n            self.selfclosing_foreign.append(tag)",
+     "a self-closing svg before a grouped alt attribute", "payload-passes"),
+    ("the foreign human-readable attributes dropped from the grouped-run reading",
+     "            if not self.foreign or name in FOREIGN_READABLE_ATTRS:",
+     "            if not self.foreign:",
+     "a grouped forged checksum in a foreign aria-label", "payload-passes"),
     ("the grouped-run reading of the attribute channels dropped",
      "    for where, text in parser.grouped_channels:",
      "    for where, text in []:",
@@ -870,6 +910,12 @@ MUTATIONS = [
      "                   and (not release_state or hosted_name == recorded_name))",
      "        allowed = committed",
      "/download re-aimed at the committed plugin zip", "payload-passes"),
+    ("the skill-source generated-address pin widened to any generated release address",
+     '    elif source in ("/claude/download", "/download"):\n'
+     "        allowed = destination == facts.release_zip_url",
+     '    elif source in ("/claude/download", "/download"):\n'
+     "        allowed = destination in facts.release_urls",
+     "/download re-aimed at the generated checksum address", "payload-passes"),
     ("the missing fixed-line rule dropped",
      "    for line in REDIRECT_FIXED_LINES:\n        if line not in fixed_seen:",
      "    for line in ():\n        if line not in fixed_seen:",
@@ -1080,9 +1126,12 @@ def main() -> int:
     # The stated-residual check: the gate's docstring names the
     # descendant-selector hiding classes as a residual of the sighted
     # reading, with the build rules that close it, so that boundary of
-    # is_hiding_element stays documented beside the other residuals.
+    # is_hiding_element stays documented beside the other residuals; it
+    # also states the exact glue tolerance beside a recorded digest and
+    # the human-readable foreign attributes the grouped-run reading holds.
     docstring = gate_bytes().decode("utf-8").split('"""', 2)[1]
-    for named in ("descendant selector", ".figure .stack", ".scheme .sun", "SOURCE_CLASSES"):
+    for named in ("descendant selector", ".figure .stack", ".scheme .sun", "SOURCE_CLASSES",
+                  "at most 7 hex digits", "aria-label"):
         if named not in docstring:
             failures.append(f"the gate's docstring does not name {named!r} in its stated residuals")
         cases += 1
