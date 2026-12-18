@@ -54,7 +54,7 @@ LOADED_TOOLS = ("check-install-page.py", "build-site.py")
 # The byte pin of the gate. A reviewer records the new digest here in the same
 # reviewed change as any change to tools/check-site-surfaces.py; until then,
 # every case below refuses to run.
-GATE_SHA256 = "b6a556afde3c296b29d7dddf8f72d67142f3b0d39056dbedf8218ec4d3399110"
+GATE_SHA256 = "e65930614ebc8407fb6e69ff2983f2deab86a926e9445e98658782d5a7456887"
 
 RECORDED_CHECKSUM = "5fd540f8033c867d2c602bd964acc3dd81178125b9004c119f15c03fbe70c5a8"
 FORGED_HEX = "deadbeef" * 8
@@ -81,6 +81,10 @@ def build_fixture(base: Path) -> Path:
         shutil.copytree(REPO_ROOT / rel, root / rel)
     (root / ".baseline").mkdir()
     shutil.copyfile(REPO_ROOT / ".baseline" / "pin.toml", root / ".baseline" / "pin.toml")
+    # The browser-tree layer takes the vendored HTML5 parser from the root
+    # it checks (vendor_folder of tools/build-site.py), so the fixture
+    # carries it; without it the gate fails closed (exit 3) on every case.
+    shutil.copytree(REPO_ROOT / "tools" / "vendor", root / "tools" / "vendor")
     return root
 
 
@@ -632,6 +636,51 @@ REFUSALS += [
      "cleanlanguage-1.0.19.zip.sha256 302\n", "follows the record"),
 ]
 
+# The foreign-content corpus: each executed divergence between a hand-written
+# foreign-boundary model and the tree a browser builds is a permanent refusal
+# case, held by the gate's 2 independent layers (the token grammar over the
+# foreign element stack, and the browser tree of the vendored HTML5 parser).
+GROUPED_FORGED = ("SHA-256: deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef")
+REFUSALS += [
+    # A stray mismatched foreign end tag: HTML5 ignores </math> inside an
+    # open svg (the svg stays open in a browser), so a reading that lowered
+    # its boundary for it would scan the decoy text 'zz' as shown while a
+    # sighted reader sees the two runs joined around the zero-size svg. The
+    # token grammar refuses the end tag by name, and the browser tree holds
+    # 'zz' as text inside the svg, so either layer alone refuses it.
+    ("a mismatched math end tag inside an open svg before a text decoy",
+     "site/use/index.html", "</main>",
+     "<p><code>" + "deadbeef" * 4 + '<svg width="0" height="0"></math>zz</svg>' + "deadbeef" * 4
+     + "</code></p></main>", "the end tag math inside an svg or math element"),
+    ("an uppercase mismatched math end tag inside an open svg before a text decoy",
+     "site/use/index.html", "</main>",
+     "<p><code>" + "deadbeef" * 4 + '<svg width="0" height="0"></MATH>zz</svg>' + "deadbeef" * 4
+     + "</code></p></main>", "the end tag math inside an svg or math element"),
+    # A CDATA section inside svg: a browser reads <![CDATA[...]]> in foreign
+    # content as character data (a real DOM text node a reader's textContent
+    # holds whole) while the tokenizer reads a declaration, so the channel
+    # is refused outright, and the browser tree refuses the text too.
+    ("a CDATA section carrying a grouped forged checksum inside svg",
+     "site/use/index.html", "</main>",
+     '<svg width="0" height="0"><![CDATA[' + GROUPED_FORGED + "]]></svg></main>", "CDATA section"),
+    ("a CDATA section outside foreign content",
+     "site/use/index.html", "</main>",
+     "<![CDATA[a plain marked section]]></main>", "CDATA section"),
+    ("a comment inside svg",
+     "site/use/index.html", "</main>",
+     '<svg width="0" height="0"><!-- ' + GROUPED_FORGED + " --></svg></main>", "holds a comment"),
+    ("a processing instruction inside svg",
+     "site/use/index.html", "</main>",
+     '<svg width="0" height="0"><?note ' + GROUPED_FORGED + " ?></svg></main>",
+     "holds a processing instruction"),
+    # The balanced self-closing spelling: <svg/> closed by a stray </svg>
+    # leaves the token grammar's stack balanced and the browser tree empty,
+    # so only the self-closing refusal objects, binding that rule on its
+    # own (its mutation below requires this exact pair to pass unrefused).
+    ("a self-closing svg start tag closed by a stray svg end tag",
+     "site/use/index.html", "</main>", '<svg width="0" height="0"/></svg></main>', "self-closing"),
+]
+
 # The layouts the gate must keep accepting: (name, keyword or edit) applied to
 # a pristine copy; the gate must exit 0. PRIOR_PAIR is the hosted-pair layout:
 # the previous release pair hosted, each zip with its own correct sidecar,
@@ -639,6 +688,13 @@ REFUSALS += [
 # downloadable).
 ACCEPTANCES = [
     ("the keep-two layout: the previous release pair hosted beside the latest", "PRIOR_PAIR", "", ""),
+    # The token grammar's accepted forms: an allowlisted child written with
+    # its own end tag (the end tag names the element on top of the foreign
+    # element stack) beside the self-closing form the built pages use.
+    ("an allowlisted child closed by its own end tag inside svg",
+     "site/use/index.html", "</main>",
+     '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">'
+     '<circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2.2"/></svg></main>'),
 ]
 
 # The inputs the gate must exit 3 on (an input that cannot be read), each an
@@ -665,7 +721,11 @@ UNREADABLE = [
 # the named behavioural case: a payload the real gate refuses passes the
 # mutated gate (direction "payload-passes"), or the pristine tree the real
 # gate accepts fails it (direction "pristine-fails"). PRISTINE names the
-# pristine fixture as the subject.
+# pristine fixture as the subject. A "payload-held" entry (with a 6th field,
+# the required report fragment) binds the gate's 2 independent foreign
+# layers to each other instead: the weakened gate must STILL refuse the
+# named payload, and its report must hold the surviving layer's fragment,
+# so neither layer can silently become the only one that fires.
 MUTATIONS = [
     ("comment and raw-surface entity decoding dropped",
      'if kind in ("comment", "declaration", "script", "style"):\n        return html.unescape(text)',
@@ -904,20 +964,63 @@ MUTATIONS = [
      "            if assembled > DIGEST_CHAIN_GLUE_LIMIT:",
      "            if assembled >= 64:",
      "a short forged hex group chained onto a generated digest", "payload-passes"),
+    # The self-closing refusal is bound by the balanced pair (<svg/> plus a
+    # stray </svg>), which leaves the foreign element stack balanced and the
+    # browser tree empty, so no other rule can hold it; the bare spelling's
+    # case stays above because the end tag grammar also refuses the page's
+    # own later end tags while the stack is raised.
     ("the self-closing foreign refusal dropped",
      "        if tag in FOREIGN_ELEMENTS:\n            self.selfclosing_foreign.append(tag)",
      "        if False:\n            self.selfclosing_foreign.append(tag)",
-     "a bare self-closing svg start tag", "payload-passes"),
+     "a self-closing svg start tag closed by a stray svg end tag", "payload-passes"),
     ("the foreign element allowlist dropped",
-     "        if self.foreign and tag not in FOREIGN_ALLOWED_ELEMENTS:\n"
+     "        if self.foreign_stack and tag not in FOREIGN_ALLOWED_ELEMENTS:\n"
      "            self.foreign_disallowed.append(tag)",
      "        if False:\n"
      "            self.foreign_disallowed.append(tag)",
      "a breakout img inside svg with a grouped alt attribute", "payload-passes"),
     ("the foreign human-readable attributes dropped from the grouped-run reading",
-     "            if not self.foreign or name in FOREIGN_READABLE_ATTRS:",
-     "            if not self.foreign:",
+     "            if not self.foreign_stack or name in FOREIGN_READABLE_ATTRS:",
+     "            if not self.foreign_stack:",
      "a grouped forged checksum in a foreign aria-label", "payload-passes"),
+    # The 2-layer cross-binding of the foreign-content reading: weakening
+    # either layer alone must leave the payload refused by the other, so
+    # each payload-held entry names the surviving layer's own message as
+    # the fragment the weakened gate must still report.
+    ("the foreign end tag grammar loosened to the old counter pop",
+     "        if self.foreign_stack:\n"
+     "            if tag == self.foreign_stack[-1]:\n"
+     "                self.foreign_stack.pop()\n"
+     "            else:\n"
+     "                self.foreign_end_mismatches.append((tag, self.foreign_stack[-1]))",
+     "        if tag in FOREIGN_ELEMENTS and self.foreign_stack:\n"
+     "            self.foreign_stack.pop()",
+     "a mismatched math end tag inside an open svg before a text decoy", "payload-held",
+     "browser tree"),
+    ("the browser-tree layer dropped",
+     "        problems += foreign_tree_problems(facts, page_texts)",
+     "        problems += []",
+     "a mismatched math end tag inside an open svg before a text decoy", "payload-held",
+     "the end tag math inside an svg or math element"),
+    ("the browser-tree layer dropped against the CDATA spelling",
+     "        problems += foreign_tree_problems(facts, page_texts)",
+     "        problems += []",
+     "a CDATA section carrying a grouped forged checksum inside svg", "payload-held",
+     "CDATA section"),
+    # The CDATA-anywhere refusal, bound where no other rule reaches: a
+    # CDATA section outside foreign content whose content trips nothing.
+    ("the CDATA-anywhere refusal dropped",
+     '        if data[:6].casefold() == "cdata[":',
+     "        if False:",
+     "a CDATA section outside foreign content", "payload-passes"),
+    # The foreign comment, declaration and instruction refusal, bound by a
+    # comment: a browser keeps a comment node (no DOM text), so the
+    # browser-tree layer deliberately does not read it and only this rule
+    # refuses the channel.
+    ("the foreign comment, declaration and instruction refusal dropped",
+     "    for what, text in parser.foreign_markup:",
+     "    for what, text in []:",
+     "a comment inside svg", "payload-passes"),
     ("the grouped-run reading of the attribute channels dropped",
      "    for where, text in parser.grouped_channels:",
      "    for where, text in []:",
@@ -930,10 +1033,15 @@ MUTATIONS = [
      '            if name == "srcdoc":',
      "            if False:",
      "a forged checksum split by markup inside an iframe srcdoc", "payload-passes"),
+    # The browser-tree layer reads the same decoy as text inside the svg,
+    # so dropping the token grammar's text refusal alone leaves the payload
+    # refused by that layer (the cross-binding above); the rule's own
+    # message is bound by the refusal case's required fragment.
     ("the foreign-content text refusal dropped",
      "    for text in parser.foreign_text:",
      "    for text in []:",
-     "a text decoy directly inside a zero-size svg", "payload-passes"),
+     "a text decoy directly inside a zero-size svg", "payload-held",
+     "browser tree"),
     ("the own-origin empty-segment refusal dropped",
      '        if "//" in path:',
      "        if False:",
@@ -1169,11 +1277,15 @@ def main() -> int:
     # reading, with the build rules that close it, so that boundary of
     # is_hiding_element stays documented beside the other residuals; it
     # also states the exact glue tolerance beside a recorded digest, the
-    # human-readable foreign attributes the grouped-run reading holds and
-    # the foreign element allowlist (FOREIGN_ALLOWED_ELEMENTS).
+    # human-readable foreign attributes the grouped-run reading holds, the
+    # foreign element allowlist (FOREIGN_ALLOWED_ELEMENTS), and the 2
+    # foreign-content layers: the token grammar's end tag rule (the element
+    # on top of the stack) and the browser tree of the vendored HTML5
+    # parser.
     docstring = gate_bytes().decode("utf-8").split('"""', 2)[1]
     for named in ("descendant selector", ".figure .stack", ".scheme .sun", "SOURCE_CLASSES",
-                  "at most 7 hex digits", "aria-label", "FOREIGN_ALLOWED_ELEMENTS"):
+                  "at most 7 hex digits", "aria-label", "FOREIGN_ALLOWED_ELEMENTS",
+                  "on top of the stack", "vendored HTML5 parser", "CDATA"):
         if named not in docstring:
             failures.append(f"the gate's docstring does not name {named!r} in its stated residuals")
         cases += 1
@@ -1235,8 +1347,26 @@ def main() -> int:
                                 f"{result.stdout}{result.stderr}")
             cases += 1
 
-        for number, (name, old, new, flipped, direction) in enumerate(MUTATIONS, start=1):
+        for number, entry in enumerate(MUTATIONS, start=1):
+            name, old, new, flipped, direction = entry[:5]
             gate = mutated_gate(base, number, old, new)
+            if direction == "payload-held":
+                held = entry[5]
+                case = next(item for item in REFUSALS if item[0] == flipped)
+                root = base / f"mutation-{number}" / "repo"
+                shutil.copytree(pristine, root)
+                apply_case(root, case[1], case[2], case[3])
+                real = run_gate(root)
+                mutated = run_gate(root, gate)
+                if real.returncode != 1:
+                    failures.append(f"mutation {name!r}: the real gate does not refuse {flipped!r}")
+                report = mutated.stdout + mutated.stderr
+                if mutated.returncode != 1 or held not in report:
+                    failures.append(f"mutation {name!r}: the weakened gate no longer refuses {flipped!r} "
+                                    f"with the surviving layer's report {held!r}, so the 2 foreign "
+                                    f"layers are not independent: exit {mutated.returncode}: {report}")
+                cases += 1
+                continue
             if direction == "pristine-fails":
                 result = run_gate(pristine, gate)
                 if result.returncode == 0:

@@ -86,16 +86,42 @@ value split by tags there would render joined while reading split), and any
 non-whitespace text inside an svg or math element (foreign content whose
 rendering rules differ from HTML's; the pages' own svg icons hold only
 elements and whitespace, so this refusal never fires on the committed
-site). Start tags inside an svg or math element are held to an allowlist
-the same way: only the element names of FOREIGN_ALLOWED_ELEMENTS (path
-and circle, the names a scan of every built page under site/ finds
-inside the pages' svg icons; no page carries a math element) are
-accepted while the foreign counter is raised, and any other start tag is
-refused outright, naming the tag — every HTML5 breakout tag (img, p, div
-and the rest of the spec's list) and foreignObject included — because
-HTML5's foreign-content rules pop the foreign element at such a tag
-while this reading would keep the boundary raised; which tags HTML5 pops
-is deliberately not modelled.
+site). The whole foreign fragment is held by 2 independent layers,
+either of which alone refuses a foreign-content payload the other was
+weakened against:
+  * Layer 1 reads the token stream as a strict grammar over a stack of
+    the open foreign element names (the svg or math container and the
+    allowlisted children), compared case-insensitively (the tokenizer
+    lowers every tag name). Only the element names of
+    FOREIGN_ALLOWED_ELEMENTS (path and circle, the names a scan of
+    every built page under site/ finds inside the pages' svg icons; no
+    page carries a math element) may start while the stack is raised,
+    and any other start tag is refused outright, naming the tag —
+    every HTML5 breakout tag (img, p, div and the rest of the spec's
+    list) and foreignObject included. An end tag met while the stack
+    is raised must name the element on top of the stack, or it is
+    refused by name: HTML5 ignores a mismatched foreign end tag (a
+    stray </math> inside an open svg leaves the svg open in a
+    browser), so lowering any boundary for it would desynchronize this
+    reading. A self-closing spelling of an allowlisted child closes at
+    once, as HTML5 honours the flag in foreign content and the built
+    pages write their icons that way; a self-closing svg or math start
+    tag stays refused outright. A comment, a processing instruction, a
+    declaration or a marked section met while the stack is raised is
+    refused outright: no deployed page writes one there. A CDATA
+    section is refused anywhere on a page, foreign or not: no built
+    page ships one, and inside foreign content a browser reads it as
+    text while this tokenizer reads a declaration.
+  * Layer 2 reads the browser tree: each generated page is parsed
+    with the vendored HTML5 parser (html5lib 1.1), loaded exactly as
+    tools/build-site.py loads it (vendor_folder, the byte pin of
+    vendor_problems, and a parser child under -I -S with the vendor
+    folder first on its path and bytecode writing off). In that tree,
+    every svg and math element may hold only descendant elements named
+    in FOREIGN_ALLOWED_ELEMENTS and no non-whitespace text; anything
+    else is refused, naming the page and the element. When the
+    vendored parser cannot be loaded or its pin does not hold, this
+    gate fails closed (exit 3) and says so.
 
 Allow rules (everything else of these shapes is refused):
   1. A run of 64 or more hex digits must be a recorded value: the checksum of
@@ -338,16 +364,20 @@ Residuals, stated plainly (this list is a floor, not a completeness claim):
     the pinned stylesheets' CSS is invisible to every text reading here (a
     style attribute and a srcdoc attribute are refused outright above, so
     inline CSS hiding and nested documents cannot ride the scanned pages).
-    Inside an svg or math element the rule is the allowlist stated above,
-    not a parser model: non-whitespace text, a self-closing svg or math
-    start tag, and any start tag whose name is outside
-    FOREIGN_ALLOWED_ELEMENTS (path and circle, the element names the
-    deployed pages write there) are refused outright, naming the tag, so
-    no start tag that HTML5's foreign-content rules would pop out of the
-    foreign element (img, p, div, foreignObject or any other spelling,
-    upper case included) is ever accepted while the foreign counter is
-    raised; which tags HTML5 pops is not modelled here, and the committed
-    pages' icons write only the allowlisted names. A foreign element's
+    Inside an svg or math element the rule is the 2-layer reading stated
+    above. Layer 1, the token grammar, reads the foreign element stack:
+    non-whitespace text, a self-closing svg or math start tag, any start
+    tag whose name is outside FOREIGN_ALLOWED_ELEMENTS (path and circle,
+    the element names the deployed pages write there, upper case
+    included), any end tag that does not name the element on top of the
+    stack, and any comment, processing instruction, declaration or
+    marked section there are refused outright, naming what was met; a
+    CDATA section is refused anywhere on a page. Layer 2 reads the
+    browser tree the vendored HTML5 parser builds, in which every svg
+    and math element may hold only FOREIGN_ALLOWED_ELEMENTS descendants
+    and no non-whitespace text. Either layer alone refuses the foreign
+    payloads the other was weakened against, and the committed pages'
+    icons write only the allowlisted names. A foreign element's
     human-readable aria-label and title attributes are inside the
     grouped-run reading (FOREIGN_READABLE_ATTRS); its other attribute
     values, SVG path data among them, stay outside every reading here.
@@ -378,7 +408,9 @@ Exit codes:
   1  a surface holds a run, sentence copy, name, version or address outside
      the allow rules, or an allow-file entry is unused
   3  an input cannot be read (a missing or malformed record, allow file, pin
-     or page, a file that is not UTF-8, or a tool this gate loads)
+     or page, a file that is not UTF-8, a tool this gate loads, or the
+     vendored HTML5 parser, whose pin or parser child failing closes the
+     gate)
 """
 
 from __future__ import annotations
@@ -820,11 +852,27 @@ class SurfaceParser(HTMLParser):
         self.raw_element: str | None = None
         # The open elements: (tag, hiding, sighted-hiding, inside-doc).
         self.stack: list[tuple[str, bool, bool, bool]] = []
-        # Foreign-content depth (svg and math), the non-whitespace text found
-        # inside it (refused outright), and the attribute values outside it,
-        # which get the grouped-run reading of allow rule 1.
-        self.foreign = 0
+        # Layer 1's foreign element stack: the open foreign element names
+        # (svg, math and the allowlisted children), lower case as the
+        # tokenizer lowers every tag name, so the comparison is
+        # case-insensitive. The non-whitespace text found while the stack is
+        # raised is refused outright.
+        self.foreign_stack: list[str] = []
         self.foreign_text: list[str] = []
+        # The end tags met while the stack is raised that do not name the
+        # element on top of it, each (end tag, open element), refused
+        # outright: HTML5 ignores a mismatched foreign end tag (a stray
+        # </math> inside an open svg leaves the svg open in a browser), so
+        # lowering any boundary for one would desynchronize this reading.
+        self.foreign_end_mismatches: list[tuple[str, str]] = []
+        # The comments, processing instructions, declarations and marked
+        # sections met while the stack is raised, each (what, excerpt),
+        # refused outright: no deployed page writes one there.
+        self.foreign_markup: list[tuple[str, str]] = []
+        # The CDATA-shaped marked sections anywhere on the page, refused
+        # outright: no built page ships one, and inside foreign content a
+        # browser reads it as text while this tokenizer reads a declaration.
+        self.cdata_sections: list[str] = []
         # The self-closing foreign start tags (<svg/>, <math/>), each refused
         # outright: HTML5 honours the self-closing flag on a foreign element
         # while this reading keeps every self-closing spelling open.
@@ -884,15 +932,18 @@ class SurfaceParser(HTMLParser):
             self.stack.append((tag, hiding, sighted, doc))
         if tag in ("script", "style"):
             self.raw_element = tag
-        if self.foreign and tag not in FOREIGN_ALLOWED_ELEMENTS:
+        if self.foreign_stack and tag not in FOREIGN_ALLOWED_ELEMENTS:
             self.foreign_disallowed.append(tag)
-        if tag in FOREIGN_ELEMENTS:
-            # Counted before the attributes are recorded, so the container's
+        if tag in FOREIGN_ELEMENTS or (self.foreign_stack and tag in FOREIGN_ALLOWED_ELEMENTS):
+            # Pushed before the attributes are recorded, so the container's
             # own attributes (an svg viewBox, a path's data) are foreign too.
-            self.foreign += 1
+            # A disallowed tag is never pushed: it is already refused above,
+            # and pushing it would only hide the open foreign element from
+            # the end tag rule.
+            self.foreign_stack.append(tag)
         for name, value in attrs:
             self.surfaces.append(("attribute", f"{tag}@{name}", value if value is not None else ""))
-            if not self.foreign or name in FOREIGN_READABLE_ATTRS:
+            if not self.foreign_stack or name in FOREIGN_READABLE_ATTRS:
                 self.grouped_channels.append((f"{tag}@{name}", value if value is not None else ""))
 
     def handle_startendtag(self, tag: str, attrs) -> None:
@@ -903,15 +954,22 @@ class SurfaceParser(HTMLParser):
         every reading from what a browser shows (a <span class="vh" />
         would stop hiding, and an <a ... /> would close with an empty
         label). A void element is unaffected: handle_starttag never keeps
-        one open. A foreign element (svg, math) is the one place HTML5
-        honours the flag — a browser pops <svg/> at once while this
-        reading keeps it open, which would take every later attribute out
-        of the grouped-run reading — so a self-closing foreign start tag
-        is recorded and refused outright rather than modelled: no
-        deployed page writes one."""
+        one open. Foreign content is the one place HTML5 honours the
+        flag: a self-closing svg or math start tag is recorded and
+        refused outright rather than modelled (a browser pops <svg/> at
+        once while this reading keeps it open, which would take every
+        later attribute out of the grouped-run reading; no deployed page
+        writes one), while a self-closing allowlisted child inside
+        foreign content (<path/>, <circle/>, the exact forms the built
+        pages' icons use) closes at once, popping the name this spelling
+        of handle_starttag pushed."""
         if tag in FOREIGN_ELEMENTS:
             self.selfclosing_foreign.append(tag)
+        in_foreign = bool(self.foreign_stack)
         self.handle_starttag(tag, attrs)
+        if (in_foreign and tag in FOREIGN_ALLOWED_ELEMENTS
+                and self.foreign_stack and self.foreign_stack[-1] == tag):
+            self.foreign_stack.pop()
 
     def handle_endtag(self, tag: str) -> None:
         if tag in FLOW_BREAKS and not self.hiding():
@@ -924,8 +982,17 @@ class SurfaceParser(HTMLParser):
         if any(open_tag == tag for open_tag, _, _, _ in self.stack):
             while self.stack and self.stack.pop()[0] != tag:
                 pass
-        if tag in FOREIGN_ELEMENTS and self.foreign:
-            self.foreign -= 1
+        # Layer 1's end tag rule: while the foreign element stack is raised,
+        # an end tag must name the element on top of it (the tokenizer
+        # lowers both sides, so the comparison is case-insensitive); any
+        # other end tag is recorded and refused, and pops nothing, because
+        # HTML5 ignores a mismatched foreign end tag while popping here
+        # would lower the boundary a browser keeps raised.
+        if self.foreign_stack:
+            if tag == self.foreign_stack[-1]:
+                self.foreign_stack.pop()
+            else:
+                self.foreign_end_mismatches.append((tag, self.foreign_stack[-1]))
         if tag == self.raw_element:
             self.raw_element = None
 
@@ -933,7 +1000,7 @@ class SurfaceParser(HTMLParser):
         if self.raw_element is not None:
             self.surfaces.append((self.raw_element, f"{self.raw_element} content", data))
             return
-        if self.foreign and data.strip():
+        if self.foreign_stack and data.strip():
             self.foreign_text.append(data)
         self.flow.append(data)
         if not self.sighted_hiding():
@@ -951,15 +1018,25 @@ class SurfaceParser(HTMLParser):
 
     def handle_comment(self, data: str) -> None:
         self.surfaces.append(("comment", "a comment", data))
+        if self.foreign_stack:
+            self.foreign_markup.append(("a comment", data))
 
     def handle_decl(self, decl: str) -> None:
         self.surfaces.append(("declaration", "a declaration", decl))
+        if self.foreign_stack:
+            self.foreign_markup.append(("a declaration", decl))
 
     def unknown_decl(self, data: str) -> None:
         self.surfaces.append(("declaration", "a declaration", data))
+        if data[:6].casefold() == "cdata[":
+            self.cdata_sections.append(data)
+        elif self.foreign_stack:
+            self.foreign_markup.append(("a marked section", data))
 
     def handle_pi(self, data: str) -> None:
         self.surfaces.append(("declaration", "a processing instruction", data))
+        if self.foreign_stack:
+            self.foreign_markup.append(("a processing instruction", data))
 
 
 def decoded_surface(kind: str, text: str) -> str:
@@ -1286,6 +1363,145 @@ def count_problems(rel: str, where: str, found_hex: list[str], sentences: int,
     return problems
 
 
+# Layer 2's parser child, modelled on tools/build-site.py's PARSER_CHILD and
+# started exactly the same way (vendor_folder and vendor_problems of that
+# tool, its PARSER_PYTHON under -I -S, the vendor folder first on the module
+# search path, an empty environment, the vendor folder as the working folder
+# and bytecode writing off), so this reading loads the vendored html5lib as
+# the generator's own robots guard loads it. The child reads one JSON object
+# of page texts by repository-relative name from stdin, parses each page with
+# scripting off and with scripting on, and writes its foreign findings as one
+# JSON list of [page, container, kind, detail] entries: every element
+# descendant of an svg or math element whose local name is outside
+# FOREIGN_ALLOWED_ELEMENTS (a nested svg or math included), and every
+# non-whitespace text inside one (the element's own text and every
+# descendant's text and tail; a comment node is no DOM text and is layer 1's
+# to refuse). The child exits with the generator's own codes when the
+# vendored parser does not import, is not 1.1 or was imported from outside
+# the vendor folder; the parent fails closed on any of that.
+FOREIGN_TREE_CHILD = '''
+import sys
+sys.dont_write_bytecode = True
+vendor = sys.argv[1]
+sys.path[:] = [vendor] + [folder for folder in sys.path if folder]
+import json, os
+pages = json.loads(sys.stdin.buffer.read().decode("utf-8"))
+try:
+    import html5lib
+    import html5lib.treebuilders.etree
+except Exception:
+    sys.exit(''' + str(GENERATOR.CHILD_NO_IMPORT) + ''')
+for name in ("html5lib", "six", "webencodings"):
+    module = sys.modules.get(name)
+    origin = getattr(module, "__file__", None)
+    if module is not None and (not isinstance(origin, str)
+                               or os.path.commonpath([os.path.realpath(origin), os.path.realpath(vendor)])
+                               != os.path.realpath(vendor)):
+        sys.exit(''' + str(GENERATOR.CHILD_OUTSIDE) + ''')
+if getattr(html5lib, "__version__", None) != "1.1":
+    sys.exit(''' + str(GENERATOR.CHILD_VERSION) + ''')
+ALLOWED = frozenset(''' + repr(sorted(FOREIGN_ALLOWED_ELEMENTS)) + ''')
+FOREIGN_NAMES = frozenset(''' + repr(sorted(FOREIGN_ELEMENTS)) + ''')
+found = set()
+
+
+def local(tag):
+    return tag.rpartition("}")[2].lower() if isinstance(tag, str) else None
+
+
+def walk_foreign(element, page, container):
+    if element.text and element.text.strip():
+        found.add((page, container, "text", element.text.strip()[:40]))
+    for child in element:
+        name = local(child.tag)
+        if name is not None:
+            if name not in ALLOWED:
+                found.add((page, container, "element", name))
+            walk_foreign(child, page, container)
+        if child.tail and child.tail.strip():
+            found.add((page, container, "text", child.tail.strip()[:40]))
+
+
+def walk(element, page):
+    name = local(element.tag)
+    if name in FOREIGN_NAMES:
+        walk_foreign(element, page, name)
+        return
+    for child in element:
+        if isinstance(child.tag, str):
+            walk(child, page)
+
+
+for page in sorted(pages):
+    for scripting in (False, True):
+        parser = html5lib.HTMLParser(tree=html5lib.getTreeBuilder("etree"), namespaceHTMLElements=True)
+        walk(parser.parse(pages[page], scripting=scripting), page)
+sys.stdout.write(json.dumps(sorted(list(entry) for entry in found)))
+'''
+
+
+def foreign_tree_problems(facts: FileFacts, texts: dict[str, str]) -> list[str]:
+    """Layer 2, the browser-tree reading: every generated page parsed with
+    the vendored HTML5 parser (FOREIGN_TREE_CHILD), in whose tree every svg
+    and math element may hold only descendant elements named in
+    FOREIGN_ALLOWED_ELEMENTS and no non-whitespace text; anything else is
+    refused, naming the page and the element. Raises Unreadable — the gate
+    fails closed and says so — when the vendored parser's pin does not hold
+    or the child cannot run or answers out of shape."""
+    if not texts:
+        return []
+    import subprocess
+    vendor = GENERATOR.vendor_folder(facts.root)
+    pinned = GENERATOR.vendor_problems(vendor)
+    if pinned:
+        raise Unreadable("the vendored HTML5 parser cannot be trusted, so the foreign-content tree reading "
+                         "fails closed: " + "; ".join(pinned[:3]))
+    if not GENERATOR.PARSER_PYTHON:
+        raise Unreadable("no Python interpreter is known to start the HTML5 parser child, so the "
+                         "foreign-content tree reading fails closed")
+    try:
+        result = subprocess.run([GENERATOR.PARSER_PYTHON, "-I", "-S", "-c", FOREIGN_TREE_CHILD, str(vendor)],
+                                input=json.dumps(texts).encode("utf-8"), capture_output=True, env={},
+                                cwd=str(vendor), timeout=GENERATOR.PARSER_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise Unreadable(f"the HTML5 parser child did not finish within {GENERATOR.PARSER_TIMEOUT:g} "
+                         "seconds, so the foreign-content tree reading fails closed") from None
+    except OSError as error:
+        raise Unreadable(f"the HTML5 parser child cannot start ({type(error).__name__}), so the "
+                         "foreign-content tree reading fails closed") from None
+    if result.returncode in GENERATOR.CHILD_REFUSALS:
+        raise Unreadable(GENERATOR.CHILD_REFUSALS[result.returncode]
+                         + ", so the foreign-content tree reading fails closed")
+    if result.returncode != 0 or result.stderr:
+        raise Unreadable(f"the HTML5 parser child failed (exit status {result.returncode}), so the "
+                         "foreign-content tree reading fails closed")
+    malformed = Unreadable("the HTML5 parser child wrote output that is not its foreign findings, so the "
+                           "foreign-content tree reading fails closed")
+    try:
+        entries = json.loads(result.stdout.decode("utf-8"))
+    except ValueError:
+        raise malformed from None
+    if type(entries) is not list:
+        raise malformed
+    problems: list[str] = []
+    for entry in entries:
+        if (type(entry) is not list or len(entry) != 4 or any(type(field) is not str for field in entry)
+                or entry[0] not in texts or entry[1] not in FOREIGN_ELEMENTS
+                or entry[2] not in ("element", "text")):
+            raise malformed
+        page, container, kind, detail = entry
+        if kind == "element":
+            problems.append(f"{page}: the vendored HTML5 parser reads the element {detail} as a descendant "
+                            f"of a {container} element in the browser tree, which is not a name of "
+                            "FOREIGN_ALLOWED_ELEMENTS; a deployed page's foreign content holds only those "
+                            "elements, so it is refused outright")
+        else:
+            problems.append(f"{page}: the vendored HTML5 parser reads the non-whitespace text {detail!r} "
+                            f"inside a {container} element in the browser tree; a deployed page's foreign "
+                            "content holds no text, so it is refused outright")
+    return problems
+
+
 def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
     """The 4 readings of one generated page against the allow rules."""
     problems: list[str] = []
@@ -1324,13 +1540,43 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
     # foreign element at a breakout start tag (img, p, div, ...) and
     # parses foreignObject content as HTML, desynchronizing this reading's
     # foreign boundary from what a browser shows, so any other start tag
-    # met while the foreign counter is raised is refused outright, naming
-    # the tag.
+    # met while the foreign element stack is raised is refused outright,
+    # naming the tag.
     for tag in parser.foreign_disallowed:
         problems.append(f"{rel}: the page writes the start tag {tag} inside an svg or math element, which is "
                         "not an element name the deployed pages write there (FOREIGN_ALLOWED_ELEMENTS); a "
                         "start tag HTML5 can pop out of foreign content desynchronizes the foreign-content "
                         "boundary from what a browser shows, so it is refused outright")
+
+    # Layer 1's end tag rule: an end tag inside foreign content must name
+    # the element on top of the foreign element stack. HTML5 ignores a
+    # mismatched foreign end tag (a stray </math> inside an open svg leaves
+    # the svg open in a browser) while a reading that lowered any boundary
+    # for it would scan text a browser keeps foreign, so it is refused
+    # outright, naming both sides; no deployed page writes one.
+    for tag, open_name in parser.foreign_end_mismatches:
+        problems.append(f"{rel}: the page writes the end tag {tag} inside an svg or math element while the "
+                        f"open foreign element is {open_name}; HTML5 ignores a mismatched foreign end tag, "
+                        "so it cannot close anything here either, and no deployed page writes one, so it is "
+                        "refused outright")
+
+    # Comments, processing instructions, declarations and marked sections
+    # inside foreign content are refused outright: foreign content renders
+    # by rules no reading here models, and no deployed page writes any of
+    # them there.
+    for what, text in parser.foreign_markup:
+        problems.append(f"{rel}: an svg or math element holds {what} ({text.strip()[:40]!r}); no deployed "
+                        "page writes a comment, processing instruction, declaration or marked section "
+                        "inside foreign content, so it is refused outright")
+
+    # A CDATA section is refused anywhere on a page: no built page ships
+    # one, and inside foreign content a browser reads <![CDATA[...]]> as
+    # character data (a real text node) while this tokenizer reads a
+    # declaration, so the channel is closed rather than modelled.
+    for data in parser.cdata_sections:
+        problems.append(f"{rel}: the page holds a CDATA section ({data.strip()[:40]!r}); no built page "
+                        "ships one anywhere, and inside foreign content a browser reads it as text, so it "
+                        "is refused outright")
 
     # Reading (c): the raw text, literal and through reader_text.
     raw_found = [match.casefold() for match in RAW_HEX.findall(raw)]
@@ -1678,13 +1924,16 @@ def main(argv: list[str]) -> int:
         pages, others = deployed_text_files(root)
         problems: list[str] = []
         problems += artefact_problems(facts)
+        page_texts: dict[str, str] = {}
         for rel in pages:
             raw = read_text_file(root / "site" / rel, f"site/{rel}")
             if rel in facts.expected:
+                page_texts[rel] = raw
                 problems += page_problems(facts, rel, raw)
             else:
                 problems.append(f"site/{rel} is not a page site-src/site.json generates; every deployed page "
                                 "is a generated page, so an extra page file is refused")
+        problems += foreign_tree_problems(facts, page_texts)
         for rel in others:
             raw = read_text_file(root / "site" / rel, f"site/{rel}")
             problems += text_file_problems(facts, rel, raw)
