@@ -77,6 +77,17 @@ browsers keep the first; and an empty attribute value is kept, never dropped.
 So neither the self-closing spelling, a duplicate attribute, nor an empty
 value can desynchronize these readings from what a browser shows or follows.
 
+Channels no reading here can model are refused outright, because the
+committed pages never use them, so refusing the channel closes it without
+modelling it, failing closed: a style attribute (inline CSS can hide, move
+or reorder what a browser shows, which no text reading decides), a srcdoc
+attribute (a nested document this parser does not parse as markup, so a
+value split by tags there would render joined while reading split), and any
+non-whitespace text inside an svg or math element (foreign content whose
+rendering rules differ from HTML's; the pages' own svg icons hold only
+elements and whitespace, so this refusal never fires on the committed
+site).
+
 Allow rules (everything else of these shapes is refused):
   1. A run of 64 or more hex digits must be a recorded value: the checksum of
      site-src/release.json or the recomputed SHA-256 of a committed file under
@@ -93,14 +104,20 @@ Allow rules (everything else of these shapes is refused):
      added on any other page source is an input this gate refuses to read
      (exit 3), so the emission accounting cannot be re-aimed by editing
      another hand-authored source. In the readings a reader sees joined
-     ((a) and (d)) and in every non-page text file, a run of 64 or more hex
-     digits assembled from shorter runs across the shown separator
-     characters of GROUP_SEPARATORS (space, tab, hyphen, colon, and line
-     breaks, since a value grouped across source lines still renders on one
-     line) is refused whatever its value, so a grouped spelling of a forged
-     or a replayed checksum (deadbeef deadbeef ..., or the true value in
-     groups of 8) cannot read as one value to a reader while reading as
-     separate short runs here.
+     ((a) and (d)), in every non-page text file, and in each attribute
+     value outside foreign content (a browser can render an attribute such
+     as title or alt as shown text), the hex runs whose gaps hold only the
+     shown separator characters of GROUP_SEPARATORS (space, tab, hyphen,
+     colon, and line breaks, since a value grouped across source lines
+     still renders on one line) are read as one chain, and the runs of a
+     chain that are not themselves contiguous runs of 64 or more must
+     assemble to fewer than 64 hex digits, whatever their value. So a
+     grouped spelling of a forged or a replayed checksum (deadbeef
+     deadbeef ..., or the true value in groups of 8) is refused even when
+     a genuine contiguous digest sits in the same chain: a chain is never
+     exempted because a recorded value is glued to it through separators,
+     only tolerated where the glued runs stay too short to read as a
+     checksum (the stray hex character a neighbouring word contributes).
   2. The published-checksum sentence (CHECKSUM_PUBLISHED_PHRASE of
      tools/build-site.py), read whitespace-collapsed through reader_text: on
      each generated page, in each reading, its count must equal the count the
@@ -199,18 +216,22 @@ Allow rules (everything else of these shapes is refused):
      dot-segment reading, and its resolved path must also exist under the
      committed site/ (the named file, or a folder holding an index.html),
      because tools/check-links.py and the build's link resolution skip
-     absolute addresses, so no other gate resolves them.
+     absolute addresses, so no other gate resolves them. An own-origin
+     path holding an empty segment (a doubled slash) is refused before any
+     resolution: dropping the empty segment can read a different file than
+     an edge serves, and no committed link writes one.
      A link whose shown label names a recorded artefact (a committed
      download name, a recorded zip name or a stable alias) must target that
      artefact: the last path segment of its href must be that name or its
      paired alias, so an artefact-named lure cannot point elsewhere.
   6. The committed artefacts cross-check. Every entry under site/downloads/
      must be an enumerated artefact: a name the static_files list of
-     site-src/site.json records there, a hosted-pair name of the exact
-     shapes cleanlanguage-X.Y.Z.zip or cleanlanguage-plugin-X.Y.Z.zip (or
-     such a name plus .sha256), or SHA256SUMS; any other entry is a planted
-     file and is refused, so a planted file can never allow-list its own
-     digest, name or /downloads/ path. No committed download file may be
+     site-src/site.json records there, or SHA256SUMS; any other entry is a
+     planted file and is refused, whatever its shape, so a planted file can
+     never allow-list its own digest, name or /downloads/ path (a
+     pair-shaped name is not exempt: tools/set-release-links.py records
+     every hosted pair file in static_files, so a legitimately hosted
+     prior pair is always enumerated there). No committed download file may be
      empty. Every committed .zip there must have its .sha256 sidecar
      committed beside it, and site/downloads/SHA256SUMS must exist, in
      every state. In the release state the committed skill zip must exist
@@ -232,8 +253,16 @@ Allow rules (everything else of these shapes is refused):
      each of those fixed lines must be present; or its source is one of the
      5 release-dependent sources (REDIRECT_RELEASE_SOURCES:
      /claude/download, /download, /download/checksum and the 2 latest
-     aliases), its status 302 and its destination a generated
-     release-artefact address or a committed file under /downloads/. Any
+     aliases), its status 302 and its destination exactly what
+     tools/set-release-links.py records for that source: for
+     /claude/download and /download the generated skill zip address or a
+     committed skill-family file under /downloads/ (in the release state,
+     exactly the recorded version's zip), for /download/checksum the
+     generated .sha256 address alone, and for each latest alias a
+     committed file of its own family (in the release state, exactly the
+     recorded version's pair member), so a release source cannot be
+     re-aimed at the plugin when it serves the skill, at an older hosted
+     pair while a release is current, or at any other committed file. Any
      other source, a repeated source, any other status and any other
      destination are refused, so a line like '/verify/ /about/ 301' or
      '/get-guide /downloads/missing.md 302' cannot take a page or a
@@ -290,11 +319,13 @@ Residuals, stated plainly (this list is a floor, not a completeness claim):
     SOURCE_CLASSES placement pins of tools/build-site.py) keeps
     hand-authored text out of that element, so no decoy can ride it, and
     readings (a), (b) and (c) scan its text regardless.
-  * Non-text channels: a value drawn in an image, in SVG path data or by CSS
-    (a style attribute or url() value included) is invisible to every text
-    reading here. The scanned pages carry only pinned tags and attributes,
-    and the static file set is enumerated, but a reviewed binary swap stays
-    possible.
+  * Non-text channels: a value drawn in an image, in SVG path data or by
+    the pinned stylesheets' CSS is invisible to every text reading here (a
+    style attribute, a srcdoc attribute and foreign-content text are
+    refused outright above, so inline CSS hiding and nested documents
+    cannot ride the scanned pages). The scanned pages carry only pinned
+    tags and attributes, and the static file set is enumerated, but a
+    reviewed binary swap stays possible.
   * An attribute outside the link attributes and srcset that some consumer
     reads as an address (a data-* attribute, say) is scanned only as text:
     a scheme-relative or bare-path address there is not held.
@@ -425,15 +456,23 @@ HEX_TOKENS = ("release.checksum", "sum.full", "sum.11k", "sum.8k")
 # source edit.
 HEX_EMITTING_PAGES = frozenset({"install/index.html", "verify/index.html"})
 SENTENCE_EMITTING_PAGES = HEX_EMITTING_PAGES | frozenset({"disclosure/index.html"})
-# Allow rule 1's grouped-run reading: these shown separator characters are
-# deleted from one rendered line before a second hex scan, so a value grouped
-# as 'deadbeef deadbeef ...' is read whole on that line.
+# Allow rule 1's grouped-run reading: hex runs whose gaps hold only these
+# shown separator characters chain into one value a reader reads whole, so a
+# value grouped as 'deadbeef deadbeef ...' is read as its chain's assembly.
 GROUP_SEPARATORS = " \t\n\r-:"
-GROUP_DELETE = str.maketrans("", "", GROUP_SEPARATORS)
-# Allow rule 6's enumeration of what may sit under site/downloads/ beside the
-# static_files names of site-src/site.json: a hosted-pair artefact of exactly
-# these shapes (a prior release pair stays hosted), or its sidecar.
-HOSTED_NAME = re.compile(r"cleanlanguage(?:-plugin)?-[0-9]+\.[0-9]+\.[0-9]+\.zip(?:\.sha256)?")
+# A hex run of any length, for the chain reading (NORM_HEX reads only runs
+# of checksum length).
+NORM_HEX_RUN = re.compile(r"[0-9a-f]+")
+# The foreign-content containers whose rendering rules differ from HTML's;
+# any non-whitespace text inside one is refused outright (the committed
+# pages' svg icons hold only elements), and their attribute values are
+# outside the grouped-run reading (SVG path data is a stated residual).
+FOREIGN_ELEMENTS = frozenset({"svg", "math"})
+# Allow rule 7's family shapes: the hosted file each release-dependent
+# redirect source may serve, so a skill source can never be re-aimed at a
+# plugin file or at any other committed download.
+SKILL_PAIR_NAME = re.compile(r"cleanlanguage-[0-9]+\.[0-9]+\.[0-9]+\.zip")
+PLUGIN_PAIR_NAME = re.compile(r"cleanlanguage-plugin-[0-9]+\.[0-9]+\.[0-9]+\.zip")
 # Allow rule 7: the fixed redirect lines tools/set-release-links.py writes
 # (redirects_body: the legacy instruction-file names, the 3 page moves, the
 # 5 install folds, /privacy, the icon aliases and the dropped-logo aliases),
@@ -724,6 +763,12 @@ class SurfaceParser(HTMLParser):
         self.raw_element: str | None = None
         # The open elements: (tag, hiding, sighted-hiding, inside-doc).
         self.stack: list[tuple[str, bool, bool, bool]] = []
+        # Foreign-content depth (svg and math), the non-whitespace text found
+        # inside it (refused outright), and the attribute values outside it,
+        # which get the grouped-run reading of allow rule 1.
+        self.foreign = 0
+        self.foreign_text: list[str] = []
+        self.grouped_channels: list[tuple[str, str]] = []
 
     def hiding(self) -> bool:
         return bool(self.stack) and self.stack[-1][1]
@@ -774,8 +819,14 @@ class SurfaceParser(HTMLParser):
             self.stack.append((tag, hiding, sighted, doc))
         if tag in ("script", "style"):
             self.raw_element = tag
+        if tag in FOREIGN_ELEMENTS:
+            # Counted before the attributes are recorded, so the container's
+            # own attributes (an svg viewBox, a path's data) are foreign too.
+            self.foreign += 1
         for name, value in attrs:
             self.surfaces.append(("attribute", f"{tag}@{name}", value if value is not None else ""))
+            if not self.foreign:
+                self.grouped_channels.append((f"{tag}@{name}", value if value is not None else ""))
 
     def handle_startendtag(self, tag: str, attrs) -> None:
         """A self-closing spelling of a start tag. On a non-void element
@@ -799,6 +850,8 @@ class SurfaceParser(HTMLParser):
         if any(open_tag == tag for open_tag, _, _, _ in self.stack):
             while self.stack and self.stack.pop()[0] != tag:
                 pass
+        if tag in FOREIGN_ELEMENTS and self.foreign:
+            self.foreign -= 1
         if tag == self.raw_element:
             self.raw_element = None
 
@@ -806,6 +859,8 @@ class SurfaceParser(HTMLParser):
         if self.raw_element is not None:
             self.surfaces.append((self.raw_element, f"{self.raw_element} content", data))
             return
+        if self.foreign and data.strip():
+            self.foreign_text.append(data)
         self.flow.append(data)
         if not self.sighted_hiding():
             self.visible.append(data)
@@ -859,6 +914,11 @@ class FileFacts:
         except GENERATOR.Unreadable as error:
             raise Unreadable(str(error)) from None
         self.release_urls = generated_urls(self.version)
+        # The exact generated addresses allow rule 7 pins the release
+        # redirect destinations to, built from the record like release_urls.
+        tokens = GENERATOR.release_tokens(self.version, f"v{self.version}", PLACEHOLDER_CHECKSUM)
+        self.release_zip_url = tokens["release.zip_url"]
+        self.release_sum_url = tokens["release.sum_url"]
         # Case-folded lookup for the reader_text readings, whose text is
         # already folded; a folded hit marks the exact entry as used.
         self.static_urls_folded = {entry.casefold(): entry for entry in sorted(self.static_urls)}
@@ -905,7 +965,12 @@ class FileFacts:
         site-relative one: dot segments resolved, /downloads/ existence, and
         the resolved path must exist under the committed site/ (the named
         file, or a folder holding an index.html), because the link gates
-        that hold site-relative paths skip absolute addresses."""
+        that hold site-relative paths skip absolute addresses. An empty
+        segment is refused before any resolution: dropping it can read a
+        different file than an edge serves, and no committed link has one."""
+        if "//" in path:
+            return (f"{rel}: {where} links the own-origin path {path!r} with an empty segment; an edge "
+                    "may serve a doubled slash differently from the folded path, so it is refused")
         resolved = resolve_site_path(rel, path if path.startswith("/") else "/" + path)
         problem = self.site_path_problem(rel, resolved, where)
         if problem is not None:
@@ -1074,27 +1139,44 @@ def erase_pinned_assets(facts: FileFacts, text: str) -> str:
     return pinned.sub(" ", text)
 
 
+def hex_chains(text: str) -> list[list[str]]:
+    """The maximal chains of hex runs whose gaps hold only GROUP_SEPARATORS
+    characters: the runs a reader sees joined as one grouped value."""
+    chains: list[list[str]] = []
+    current: list[str] = []
+    last_end = 0
+    for match in NORM_HEX_RUN.finditer(text):
+        if current and all(ch in GROUP_SEPARATORS for ch in text[last_end:match.start()]):
+            current.append(match.group(0))
+        else:
+            if current:
+                chains.append(current)
+            current = [match.group(0)]
+        last_end = match.end()
+    if current:
+        chains.append(current)
+    return chains
+
+
 def grouped_hex_problems(rel: str, text: str, where: str) -> list[str]:
-    """Allow rule 1's grouped-run reading: with the shown separator
-    characters of GROUP_SEPARATORS deleted from the reading (line breaks
-    included, since a value grouped across source lines still renders on one
-    line), a run of 64 or more hex digits that no contiguous run of 64 or
-    more accounts for was assembled from shorter runs across shown
-    separators, and is refused whatever its value (a forged and a replayed
-    grouped value alike)."""
+    """Allow rule 1's grouped-run reading, by chain accounting: in each chain
+    of hex runs joined only by the shown separator characters of
+    GROUP_SEPARATORS (line breaks included, since a value grouped across
+    source lines still renders on one line), the runs that are not
+    themselves contiguous runs of 64 or more (those are held one by one by
+    the count rules) must assemble to fewer than 64 hex digits, whatever
+    their value. A chain is never exempted because a genuine contiguous
+    digest sits in it: a grouped forged or replayed value glued through
+    separators onto a recorded emission is refused like one standing alone,
+    and only short glue is tolerated (the stray hex character a neighbouring
+    word contributes to a checksum line, say)."""
     problems: list[str] = []
-    stripped = text.translate(GROUP_DELETE)
-    plain = NORM_HEX.findall(text)
-    for joined in NORM_HEX.findall(stripped):
-        if any(len(run) >= 64 and run in joined for run in plain):
-            # A contiguous recorded value whose neighbours glue a stray hex
-            # character to it (the 'c' of 'cleanlanguage' after a checksum
-            # line, say) is not an assembled value; the contiguous run
-            # itself stays held by the count rules.
-            continue
-        problems.append(f"{rel}: {where} holds a run of {len(joined)} hex digits assembled from shorter "
-                        "runs across shown separator characters; a checksum-shaped value is written "
-                        "contiguously where the generator emits it, or not at all")
+    for chain in hex_chains(text):
+        assembled = sum(len(run) for run in chain if len(run) < 64)
+        if assembled >= 64:
+            problems.append(f"{rel}: {where} holds a run of {assembled} hex digits assembled from shorter "
+                            "runs across shown separator characters; a checksum-shaped value is written "
+                            "contiguously where the generator emits it, or not at all")
     return problems
 
 
@@ -1134,6 +1216,14 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
     if parser.base_tags:
         problems.append(f"{rel}: the page carries a base element, which rebases every relative address on "
                         "the page; no deployed page carries one")
+
+    # Foreign content (svg, math) renders by rules no reading here models, so
+    # any non-whitespace text inside it is refused outright; the pages' own
+    # svg icons hold only elements and whitespace.
+    for text in parser.foreign_text:
+        problems.append(f"{rel}: an svg or math element holds the text {text.strip()[:40]!r}; this gate "
+                        "does not model foreign-content rendering, and no deployed page writes text "
+                        "there, so it is refused outright")
 
     # Reading (c): the raw text, literal and through reader_text.
     raw_found = [match.casefold() for match in RAW_HEX.findall(raw)]
@@ -1193,6 +1283,15 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
             if name == "ping":
                 problems.append(f"{rel}: {where} carries a ping attribute, a multi-address list that no "
                                 "deployed page uses; it is refused outright")
+            if name == "style":
+                problems.append(f"{rel}: {where} carries a style attribute; inline CSS can hide, move or "
+                                "reorder what a browser shows, which no text reading here models, and no "
+                                "deployed page uses one, so it is refused outright")
+            if name == "srcdoc":
+                problems.append(f"{rel}: {where} carries a srcdoc attribute, a nested document this gate "
+                                "does not parse as markup, so a value split by tags there would render "
+                                "joined while reading split; no deployed page uses one, so it is refused "
+                                "outright")
             if name in ("href", "src") and tag in ("link", "script"):
                 # Only an asset-loading tag may carry the pinned ?v= form;
                 # the same value on any other tag or in prose trips the
@@ -1220,7 +1319,50 @@ def page_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
         scan_urls(facts, rel, norm, f"{where} (reader_text)", problems, folded=True)
     problems += count_problems(rel, "the decoded surfaces", all_hex, all_sentences,
                                expected_hex, expected_sentences, facts)
+
+    # Allow rule 1's grouped-run reading over the attribute values outside
+    # foreign content: a browser can render an attribute as shown text or as
+    # a document (title, alt, srcdoc), so a grouped checksum there reads as
+    # one value to a reader while no joined reading scans it. A text run's
+    # grouped value is already read by readings (a) and (d), which hold all
+    # rendered text.
+    for where, text in parser.grouped_channels:
+        problems += grouped_hex_problems(rel, reader_text(text), where)
     return problems
+
+
+def release_redirect_problems(facts: FileFacts, rel: str, number: int, source: str,
+                              destination: str, status: str) -> list[str]:
+    """Allow rule 7 for one release-dependent redirect line: the destination
+    is exactly what tools/set-release-links.py records for that source. The
+    skill sources (/claude/download, /download) serve the generated skill zip
+    address or a committed skill-family file; /download/checksum serves the
+    generated .sha256 address alone; each latest alias serves a committed
+    file of its own family. In the release state a hosted destination is
+    exactly the recorded version's pair member, so no source can be re-aimed
+    at an older hosted pair while a release is current; in the placeholder
+    state the hosted side is the previous release's, so any committed file
+    of the right family passes there."""
+    hosted_name = destination[len("/downloads/"):] if destination.startswith("/downloads/") else None
+    plugin_side = source == "/downloads/cleanlanguage-plugin-latest.zip"
+    release_state = facts.checksum != PLACEHOLDER_CHECKSUM
+    allowed = False
+    if source == "/download/checksum":
+        allowed = destination == facts.release_sum_url
+    elif hosted_name is not None:
+        committed = hosted_name in facts.digests
+        family = PLUGIN_PAIR_NAME if plugin_side else SKILL_PAIR_NAME
+        recorded_name = facts.plugin_zip if plugin_side else facts.skill_zip
+        allowed = (committed and family.fullmatch(hosted_name) is not None
+                   and (not release_state or hosted_name == recorded_name))
+    elif source in ("/claude/download", "/download"):
+        allowed = destination == facts.release_zip_url
+    if status == "302" and allowed:
+        return []
+    return [f"{rel}: line {number} sends {source} to {destination} with status {status}, which is not the "
+            "destination tools/set-release-links.py records for that source (the generated address of the "
+            "recorded artefact, or a committed hosted file of the source's own family and, in the release "
+            "state, of the recorded version) with status 302; a release-dependent redirect follows the record"]
 
 
 def redirects_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
@@ -1251,12 +1393,7 @@ def redirects_problems(facts: FileFacts, rel: str, raw: str) -> list[str]:
             fixed_seen.add(line)
             continue
         if source in REDIRECT_RELEASE_SOURCES:
-            hosted = destination.startswith("/downloads/") and destination[len("/downloads/"):] in facts.digests
-            if status == "302" and (hosted or destination in facts.release_urls):
-                continue
-            problems.append(f"{rel}: line {number} sends {source} to {destination} with status {status}, "
-                            "which is not a generated release-artefact address or a committed file under "
-                            "/downloads/ with status 302; a release-dependent redirect follows the record")
+            problems += release_redirect_problems(facts, rel, number, source, destination, status)
             continue
         problems.append(f"{rel}: line {number} holds the source {source}, which is not a recorded redirect "
                         "rule; only the recorded moves, folds, aliases and release-dependent sources "
@@ -1359,11 +1496,12 @@ def artefact_problems(facts: FileFacts) -> list[str]:
     problems = []
     allowed = facts.static_downloads | {"SHA256SUMS"}
     for name in sorted(facts.digests):
-        if name not in allowed and not HOSTED_NAME.fullmatch(name):
+        if name not in allowed:
             problems.append(f"site/downloads/{name} is not an enumerated artefact: not a static_files entry "
-                            "of site-src/site.json, not a hosted-pair name, and not SHA256SUMS; a planted "
-                            "file under site/downloads/ is refused, so it can never allow-list its own "
-                            "digest, name or path")
+                            "of site-src/site.json and not SHA256SUMS; a planted file under site/downloads/ "
+                            "is refused whatever its shape, so it can never allow-list its own digest, name "
+                            "or path (tools/set-release-links.py records every hosted pair file in "
+                            "static_files, so a hosted prior pair is always enumerated)")
         if (facts.root / "site" / "downloads" / name).stat().st_size == 0:
             problems.append(f"site/downloads/{name} is empty; no committed download file is empty")
         if name.endswith(".zip") and f"{name}.sha256" not in facts.digests:

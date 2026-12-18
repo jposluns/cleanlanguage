@@ -671,20 +671,22 @@ tree_drivers="$(git "${git_off[@]}" ls-tree -r --name-only "${dry_commit}" \
 turn_off_filters "${tree_drivers%.}"
 
 # Seed the modified-date fields with an old sentinel so the writer must restamp
-# them for the gates and assertions to pass: the modified dates of the install
-# and verify pages in site-src/site.json, which the generator stamps into the
-# pages, and the same stamps in the committed pages and the sitemap. Publish
-# dates are left untouched.
+# them for the gates and assertions to pass: the modified dates of the install,
+# verify and instructions pages in site-src/site.json, which the generator
+# stamps into the pages, and the same stamps in the committed pages and the
+# sitemap. The instructions page (site/for-ai/index.html) is seeded like the
+# other 2 because a release always changes its embedded text, so the writer
+# must restamp it too. Publish dates are left untouched.
 python3 -I - "${seed_date}" <<'PYSEED'
 import sys, re, pathlib
 d = sys.argv[1]
 sj = pathlib.Path("site-src/site.json"); t = sj.read_text(encoding="utf-8")
-for page_id in ("install", "verify"):
+for page_id in ("install", "verify", "instructions"):
     t, n = re.subn(r'(\{"id": "' + page_id + r'", [^\n]*?"modified": ")\d{4}-\d{2}-\d{2}(")', rf'\g<1>{d}\g<2>', t, count=1)
     if n != 1:
         sys.exit(f"seed: expected 1 modified date for {page_id} in site-src/site.json, got {n}")
 sj.write_text(t, encoding="utf-8")
-for f in ("site/install/index.html", "site/verify/index.html"):
+for f in ("site/install/index.html", "site/verify/index.html", "site/for-ai/index.html"):
     p = pathlib.Path(f); t = p.read_text(encoding="utf-8")
     t, a = re.subn(r'(<meta property="article:modified_time" content=")\d{4}-\d{2}-\d{2}(")', rf'\g<1>{d}\g<2>', t, count=1)
     t, b = re.subn(r'("dateModified":\s*")\d{4}-\d{2}-\d{2}(")', rf'\g<1>{d}\g<2>', t, count=1)
@@ -692,7 +694,7 @@ for f in ("site/install/index.html", "site/verify/index.html"):
         sys.exit(f"seed: expected 1 modified stamp and 1 dateModified in {f}, got {a} and {b}")
     p.write_text(t, encoding="utf-8")
 sm = pathlib.Path("site/sitemap.xml"); t = sm.read_text(encoding="utf-8")
-for slug in ("install", "verify"):
+for slug in ("install", "verify", "for-ai"):
     t, n = re.subn(r'(<loc>https://cleanlanguage\.ai/' + slug + r'/</loc>\s*<lastmod>)\d{4}-\d{2}-\d{2}(</lastmod>)', rf'\g<1>{d}\g<2>', t, count=1)
     if n != 1:
         sys.exit(f"seed: expected 1 sitemap lastmod for /{slug}/, got {n}")
@@ -700,6 +702,8 @@ sm.write_text(t, encoding="utf-8")
 PYSEED
 grep -q "article:modified_time\" content=\"${seed_date}\"" site/install/index.html \
   || fail "the sentinel seed did not take on the install page"
+grep -q "article:modified_time\" content=\"${seed_date}\"" site/for-ai/index.html \
+  || fail "the sentinel seed did not take on the instructions page"
 grep -q "\"id\": \"install\", .*\"modified\": \"${seed_date}\"" site-src/site.json \
   || fail "the sentinel seed did not take in site-src/site.json"
 
@@ -968,6 +972,49 @@ for rendering in site/downloads/cleanlanguage-instructions.md \
     || fail "could not set the dry-run version in the rendering ${rendering}"
 done
 
+# 1d. The pre-tag placeholder state. A version-bump pull request ships the
+#     bumped skill, the reconciled renderings and the zero-placeholder
+#     record, with every page regenerated from them, and the required gates
+#     read that tree in CI, so the dry run holds the same gates to the same
+#     state here: in a throwaway copy of the worktree, with the zips of
+#     step 1a removed (a bump pull request commits no artefact) and dist/
+#     and the .git link removed (no gate below reads history, and the copy
+#     must never act on the repository), the real writer is run with the
+#     zero placeholder and the pages and sitemap are regenerated, then each
+#     gate of step 3 that reads the release-dependent surfaces must pass.
+#     check-page-metadata is not run here: it reads each page's git
+#     history, which the copy deliberately lacks. The flip of step 2 then
+#     continues from the worktree itself, which this step never touches.
+placeholder_checksum="0000000000000000000000000000000000000000000000000000000000000000"
+pretag_dir="$(mktemp -d)" || fail "could not make a folder for the pre-tag placeholder state"
+cp -R . "${pretag_dir}/tree" || fail "could not copy the worktree for the pre-tag placeholder state"
+rm -rf "${pretag_dir}/tree/.git" "${pretag_dir}/tree/dist"
+rm -f "${pretag_dir}/tree/site/downloads/cleanlanguage-${dry_version}.zip" \
+  "${pretag_dir}/tree/site/downloads/cleanlanguage-plugin-${dry_version}.zip" \
+  "${pretag_dir}/tree/site/downloads/cleanlanguage-${dry_version}.zip.sha256" \
+  "${pretag_dir}/tree/site/downloads/cleanlanguage-plugin-${dry_version}.zip.sha256"
+# Inside the ( ) below set -e is suspended, because the subshell's status is
+# tested by the || that follows it, so the steps are chained with && and the
+# first failing one ends the subshell with its own status.
+pretag_rc=0
+(
+  cd "${pretag_dir}/tree" \
+    && python3 -I tools/set-release-links.py --version "${dry_version}" --tag "${dry_tag}" \
+      --checksum "${placeholder_checksum}" --date "${dry_date}" \
+    && python3 -I tools/generate-sitemap.py --write \
+    && grep -q "\"checksum\": \"${placeholder_checksum}\"" site-src/release.json \
+    && python3 -I tools/check-release-links.py \
+    && python3 -I tools/check-links.py \
+    && python3 -I tools/check-install-page.py \
+    && python3 -I tools/build-site.py --check \
+    && python3 -I tools/check-instructions-page.py \
+    && python3 -I tools/check-headers.py \
+    && python3 -I tools/check-site-surfaces.py
+) || pretag_rc=$?
+rm -rf "${pretag_dir}"
+[ "${pretag_rc}" -eq 0 ] \
+  || fail "a gate refused the pre-tag placeholder state (exit ${pretag_rc}), which a version-bump pull request ships"
+
 # 2. Point the site at the dry-run release, exactly as the orchestrator's
 #    post-release flip does,
 #    including the real checksum of the skill zip built in step 1, read
@@ -1055,12 +1102,12 @@ assert_contains site/verify/index.html "sha256sum cleanlanguage-${dry_version}.z
 for page in site/install/index.html site/verify/index.html; do
   assert_lacks "${page}" "${page} still names version ${version} after the flip" "version ${version}\b"
 done
-for page in site/install/index.html site/verify/index.html; do
+for page in site/install/index.html site/verify/index.html site/for-ai/index.html; do
   assert_contains "${page}" "article:modified_time\" content=\"${dry_date}\""
   assert_contains "${page}" "\"dateModified\": \"${dry_date}\""
   assert_lacks "${page}" "the sentinel date survived in ${page}; stamping did not run" "${seed_date}"
 done
-for name in install verify; do
+for name in install verify instructions; do
   assert_contains site-src/site.json "\"id\": \"${name}\", .*\"modified\": \"${dry_date}\""
 done
 assert_lacks site-src/site.json "the sentinel date survived in site-src/site.json; stamping did not run" "${seed_date}"
@@ -1160,7 +1207,7 @@ done
 # grep -q exits on its first match, so the entry is captured first and read
 # from a here-string: a pipe into it would rest on the writer making only 1
 # write, and any later write would take a SIGPIPE that pipefail reports.
-for name in install verify; do
+for name in install verify for-ai; do
   entry="$(grep -A1 "<loc>https://cleanlanguage.ai/${name}/</loc>" site/sitemap.xml)" \
     && grep -q "<lastmod>${dry_date}</lastmod>" <<< "${entry}" \
     || fail "the sitemap lastmod for /${name}/ was not stamped to ${dry_date}"
