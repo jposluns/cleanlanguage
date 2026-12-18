@@ -434,8 +434,8 @@ Form 1, dispatch capture read:
 - 230: capture-shaped-word over-deny: a feed from a capture path that holds a quote
 - 256: a wc list read with the files0-from option attached to a capture path
 - 257: a wc list read with the files0-from option, then a capture path as a separate word
-- 258: a wc list read with the shortest files0-from abbreviation and a capture path
-- 259: a wc list read with a middle files0-from abbreviation and a capture path
+- 258: a wc list read in GNU wc 9.7 with the --f spelling and a capture path
+- 259: a wc list read in GNU wc 9.7 with the --files0 spelling and a capture path
 - 260: a wc list read with a quoted capture path as the files0-from value
 - 261: a wc list read with the option word and its attached capture path quoted as 1 word
 - 262: a wc list read with a count option before the files0-from option and a capture path
