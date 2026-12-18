@@ -16,6 +16,18 @@ helpers, edits of the guard or its registration, untracked or user settings file
 and output failures, and the hook timeout. A residual case pins 1 spelling and stands for its open
 class of same-effect spellings, not only for the spelling it shows.
 
+The find list rule pins find spellings in the expansion, name-or-position, option-spelling,
+capture-shaped-word and option-shaped-word classes. The other classes have no find case, each for
+a reason: an unlisted-word under-deny turns on a command word the deny list does not name,
+the code path the wc cases 270 and 316 to 320 pin, and a list read through xargs, through find
+handing a capture to an unlisted reader, or through a find-like binary under another name takes
+that path; the script-content and non-Bash-tool under-denies arise outside the Bash command text
+this hook reads, whatever the command word; the textual-path over-deny turns on the capture path
+text, which has_cap matches the same way whatever listed reader stands beside it; the
+unrun-pristine-word, bundles-text and console-diff over-denies belong to forms 2 to 4, which the
+find list rule leaves untouched; and the scope-limit classes bound where the hook runs at all,
+with no command word of their own.
+
 dist/ is ignored by .gitignore, so the bundles folder exists only in a working checkout, and the
 guard matches its path as text.
 
@@ -81,6 +93,30 @@ Form 1, dispatch capture read:
 - 303: option-shaped-word over-deny: a wc count of a capture with a list option shape in a comment
 - 304: option-shaped-word over-deny: a wc list option after --total, in a call that wc rejects
 - 305: option-shaped-word over-deny: a wc list read of a capture as quoted text in an echo
+- 321: a find list read with the files0-from option and a capture path
+- 322: option-shaped-word over-deny: a find list option, a capture and a starting point find rejects
+- 323: a find list read with its option after an escaped grouping
+- 324: a find list read with its option after an -exec terminator
+- 325: a feed of a capture into a find list read from standard input
+- 326: a find list read from standard input with a capture as that input
+- 327: a find list read with its option single-quoted and a capture path
+- 328: a find list read with its option double-quoted and a capture path
+- 329: a find list read with a tab before and after its option
+- 330: a find list read with its option after a backslash-newline
+- 331: option-shaped-word over-deny: an echo of find, a capture and a newline-ended list option
+- 332: option-shaped-word over-deny: a capture listing, an echo of find, a command-ending option
+- 339: option-shaped-word over-deny: a find for capture names, an echo, a command-ending list option
+- 340: option-shaped-word over-deny: a feed into a grep with the find word and quote-ended option
+- 341: capture-shaped-word over-deny: a capture listing and a separate plain find list read
+- 342: option-shaped-word over-deny: a capture filter call with find and its quote-ended option
+- 343: option-shaped-word over-deny: a find for capture names, a space-led, command-ending option
+- 344: option-shaped-word over-deny: a find for capture names and its quote-ended option as operand
+- 354: a find list read by an absolute path with a capture path
+- 355: a find list read with its command word single-quoted and a capture path
+- 363: capture-shaped-word over-deny: a find list read of a plain list for capture-shaped names
+- 364: capture-shaped-word over-deny: a feed and a separate find list read of a plain list file
+- 365: option-shaped-word over-deny: an echoed list option with a capture under a folder named find
+- 366: option-shaped-word over-deny: a find list option with --help, which prints usage and exits
 
 Form 2, pristine execution:
 
@@ -275,6 +311,15 @@ Known residuals, the cases labelled KNOWN_RESIDUAL (case number: description):
 - 318: unlisted-word under-deny: an xargs wc with a capture redirected to standard input
 - 319: unlisted-word under-deny: a sort that reads its file list from a capture file
 - 320: unlisted-word under-deny: a tar that reads its file list from a capture file
+- 333: option-spelling under-deny: a find list option whose name is quoted after its dash
+- 348: option-spelling under-deny: a find list option ended by an attached input redirect
+- 349: option-spelling under-deny: a find list read of standard input joined to a capture redirect
+- 350: expansion under-deny: a find list option produced by a brace expansion
+- 358: option-spelling under-deny: a find list option joined to an empty single quote pair
+- 359: name-or-position under-deny: a find word joined to a descriptor close redirect
+- 360: name-or-position under-deny: a quoted find list option joined to a descriptor close redirect
+- 361: option-spelling under-deny: a find list option ended by a backslash-newline
+- 362: option-spelling under-deny: a find list option split by a backslash-newline
 
 <!-- generated from the case labels: end -->
 """
@@ -290,6 +335,8 @@ INTERP = r"(?<![\w.-])(?:python[0-9.]*|bash|sh|dash|zsh|ksh|perl|ruby|node|sourc
 WCWORD = r"(?<![\w.-])(?:wc)(?![\w.-])"
 WCLIST = (r"(?:^|[ \t\n])['\"]?--f(?:i(?:l(?:e(?:s(?:0(?:-(?:f(?:r(?:om?)?)?)?)?)?)?)?)?)?"
           r"(?:[='\" \t\n]|$)")
+FINDWORD = r"(?<![\w.-])(?:find)(?![\w.-])"
+FINDLIST = r"[ \t\n]['\"]?-files0-from(?:['\" \t\n]|$)"
 VOPT = r"[-+][A-Za-z]*[WXoO](?![^ \t\n])"
 OPTS = (r"(?:[ \t\n]+(?:" + VOPT + r"(?:[ \t\n]+(?![-+][^ \t\n])[^ \t\n]+)?|(?!" + VOPT
         + r")[-+][^ \t\n]+))*")
@@ -460,6 +507,11 @@ def wc_list(t):
     return False
 
 
+def find_list(t):
+    """The whole-text find list-file test of form 1."""
+    return bool(re.search(FINDWORD, t) and re.search(FINDLIST, t))
+
+
 def interp_pword(m):
     """The single-pass interpreter test of form 2."""
     words = [(w.start(), w.group()) for w in WORD.finditer(m)]
@@ -507,11 +559,12 @@ def form(command):
     """The VERDICTS key for the command text, or None."""
     m = normalize(command)
     # Form 1, dispatch capture read.
-    if has_cap(m) and (re.search(READER, m) or wc_list(m)):
+    if has_cap(m) and (re.search(READER, m) or wc_list(m) or find_list(m)):
         f = FEED.match(m)
         if not (f and f.group(1).startswith("/opt/cleanlanguage/tmp/")
                 and re.fullmatch(CAP, f.group(1).split("/")[-1])
-                and not has_cap(f.group(2)) and not wc_list(f.group(2))):
+                and not has_cap(f.group(2)) and not wc_list(f.group(2))
+                and not find_list(f.group(2))):
             return "V1"
     # Form 2, pristine execution.
     if interp_pword(m):
