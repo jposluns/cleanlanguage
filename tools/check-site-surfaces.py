@@ -123,11 +123,11 @@ Allow rules (everything else of these shapes is refused):
          .sha256 sidecars: any version-shaped string inside the name of a
          committed file under site/downloads/, because the keep-two layout
          hosts the previous release pair there and those files name it;
-       * in site/README.md only: 1.0.18, 1.6.0, 1.11.0, 3.13.3 and 3.14.4,
-         the maintainer decision record's own history (a prior release, the
-         template and baseline versions it documents, and the Python
-         releases it names); this enumeration is reviewed by editing this
-         file.
+       * in site/README.md only: 1.0.18, 1.0.19, 1.6.0, 1.11.0, 3.13.3 and
+         3.14.4, the maintainer decision record's own history (the prior
+         releases whose hosted-pair policy it documents, the template and
+         baseline versions it documents, and the Python releases it names);
+         this enumeration is reviewed by editing this file.
   5. Every address is held to an allow list, and never by a decoded or a
      prefix comparison. An address passes only when, after the one defined
      normalization (the scheme and host lowered; nothing else is decoded or
@@ -184,6 +184,19 @@ Residuals, stated plainly (this list is a floor, not a completeness claim):
     map's own comment states. A zip name or version split by a separator
     character (the lists in rules 3 and 4) reads as separate tokens; the
     separators are ones a reader sees as punctuation, but they are shown.
+  * The sighted reading's hiding model is the enumerated one of
+    is_hiding_element: the hiding attributes, the HIDING_ELEMENTS and the
+    bare hiding class names it reads. A class that hides an element only
+    through a descendant selector of the pinned stylesheet (.figure .stack
+    and .scheme .sun, among others of site/assets/baseline/baseline.css) is
+    not read as hiding, so a decoy inside such an element splits a run in
+    reading (d) that a browser shows whole. The build rules close this on
+    the deployed pages: these class names are outside SOURCE_CLASSES, so
+    tools/build-site.py refuses a page source that carries one, and its
+    --check holds every built page byte for byte to its source render, so a
+    page bearing such a decoy cannot ship without failing those gates;
+    readings (a), (b) and (c) still scan the decoy and the parts it splits
+    as text.
   * Non-text channels: a value drawn in an image, in SVG path data or by CSS
     (a style attribute or url() value included) is invisible to every text
     reading here. The scanned pages carry only pinned tags and attributes,
@@ -301,7 +314,9 @@ ALIAS_NAMES = frozenset({"cleanlanguage-skill-latest.zip", "cleanlanguage-plugin
 ALIAS_FILES = frozenset({"_redirects", "README.md"})
 # Allow rule 4's stated version allowances, by deployed file.
 EXAMPLE_VERSION = "1.0.12"
-README_VERSIONS = frozenset({"1.0.18", "1.6.0", "1.11.0", "3.13.3", "3.14.4"})
+# 1.0.19 is the version from which the hosted layout is a complete pair, a
+# policy boundary the record keeps naming after later releases ship.
+README_VERSIONS = frozenset({"1.0.18", "1.0.19", "1.6.0", "1.11.0", "3.13.3", "3.14.4"})
 # A line of a .sha256 sidecar or of SHA256SUMS: the digest, 2 spaces, the name.
 SUMS_LINE = re.compile(r"([0-9a-f]{64})  (\S+)")
 # The generated-page source tokens that emit a hex value or the sentence, read

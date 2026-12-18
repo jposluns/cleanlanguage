@@ -913,6 +913,53 @@ for output in cleanlanguage.zip cleanlanguage.zip.sha256 \
     || fail "the refused build left dist/${output} in place"
 done
 
+# 1c. The human version-bump commit that the synthetic bump stands in for
+#     also reconciles the 4 portable renderings under site/downloads/ with
+#     the bumped skill, which tools/check-portable-text-sync.sh holds a real
+#     bump to: tools/build-portable-text.py regenerates the 2 generated
+#     renderings, and the maintainer brings the 2 hand-maintained condensed
+#     ones into line, whose Version and Released lines the stamp below
+#     rewrites in place, keeping whatever follows them on each line. The
+#     writer of step 2 then regenerates every page whose output changes, so
+#     site/for-ai/index.html embeds the regenerated text and names the
+#     dry-run version, as the site does once a real bump lands. Without this
+#     reconciliation, that page and the renderings keep the version the bump
+#     replaced, and the surfaces gate of step 3 then refuses a tree that no
+#     release produces.
+python3 -I tools/build-portable-text.py
+python3 -I - "${dry_version}" "${dry_date}" <<'PYCOND'
+import re
+import sys
+from pathlib import Path
+version, date = sys.argv[1], sys.argv[2]
+for name in ("site/downloads/cleanlanguage-instructions-11k.md",
+             "site/downloads/cleanlanguage-instructions-8k.md"):
+    p = Path(name)
+    lines = p.read_bytes().decode("utf-8").split("\n")
+    vi = next((i for i, l in enumerate(lines) if l.startswith("Version:")), None)
+    if vi is None:
+        sys.exit(f"stamp: {name} has no Version: line")
+    lines[vi], n = re.subn(r"^(Version:[ \t]*)[0-9][0-9.]*", r"\g<1>" + version,
+                           lines[vi], count=1)
+    if n != 1:
+        sys.exit(f"stamp: the Version: line of {name} holds no number to replace")
+    if vi + 1 < len(lines) and lines[vi + 1].startswith("Released:"):
+        lines[vi + 1], n = re.subn(r"^(Released:[ \t]*)[0-9]{4}-[0-9]{2}-[0-9]{2}",
+                                   r"\g<1>" + date, lines[vi + 1], count=1)
+        if n != 1:
+            sys.exit(f"stamp: the Released: line of {name} holds no date to replace")
+    else:
+        lines.insert(vi + 1, "Released: " + date)
+    p.write_bytes("\n".join(lines).encode("utf-8"))
+PYCOND
+for rendering in site/downloads/cleanlanguage-instructions.md \
+  site/downloads/cleanlanguage-instructions-29k.md \
+  site/downloads/cleanlanguage-instructions-11k.md \
+  site/downloads/cleanlanguage-instructions-8k.md; do
+  grep -qE "^Version:[[:space:]]*${dry_version}([[:space:]]|\$)" "${rendering}" \
+    || fail "could not set the dry-run version in the rendering ${rendering}"
+done
+
 # 2. Point the site at the dry-run release, exactly as the orchestrator's
 #    post-release flip does,
 #    including the real checksum of the skill zip built in step 1, read
@@ -930,12 +977,12 @@ python3 -I tools/generate-sitemap.py --write
 # 3. The writer's own gate, then these gates that the site pull request
 #    also triggers: link check, page metadata, the sitemap, and the install
 #    page. The portable text gate runs on every pull request, the site pull
-#    request included, but it is not run here: the synthetic
-#    version bump above changes the skill without the portable renderings
-#    that gate compares, and stands in for a human commit that gate already
-#    covers in real pull requests; the Released date agreement across the
-#    renderings is likewise proved by that gate on the real bump pull
-#    request. Of that workflow's steps, only the instructions page gate runs
+#    request included, but it is not run here: it compares a recorded
+#    skill-source hash that the maintainer re-records with its --update on a
+#    real bump, and the dry run records no hash under tools/, so step 1c
+#    stamps and regenerates the renderings that the gates below read, while
+#    that gate's own proof stays with the real bump pull request. Of that
+#    workflow's steps, only the instructions page gate runs
 #    below. check-page-metadata can only pass if the writer restamped the
 #    sentinel dates seeded above.
 python3 -I tools/check-release-links.py
@@ -1015,6 +1062,12 @@ assert_contains site/_redirects "^/privacy https://posluns.ca/privacy/ 301$"
 assert_contains site/_redirects "^/privacy/ https://posluns.ca/privacy/ 301$"
 assert_contains site/_redirects "^/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301$"
 assert_contains site/_redirects "^/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301$"
+# The instructions page was rebuilt from the renderings of step 1c, so its
+# embedded text names the dry-run version and no longer the replaced one.
+assert_contains site/for-ai/index.html "Version: ${dry_version}\b"
+assert_lacks site/for-ai/index.html \
+  "site/for-ai/index.html still embeds version ${version} after the bump" \
+  "Version: ${version}\b"
 # The hosted side after the flip: the plugin latest line, and
 # site/downloads/SHA256SUMS byte for byte the dist/SHA256SUMS of the build,
 # compared by the sha256 held before 1b.

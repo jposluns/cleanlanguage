@@ -301,19 +301,20 @@ after git's warning that names the ref, and print the version line only in the r
 
 1 more case, the grep case, runs the dry run with a grep stand-in, first on PATH, that records each
 of its runs among the git calls and exits 2, as grep does when it cannot read a file, when it is
-given both the text and the file that the run names, and otherwise runs grep. Step 4 makes 7
-searches for a text that must be absent, at its 4 calls of assert_lacks, 3 of them in loops that
-run twice: 3 in each of the 2 pages
-and 1 in site-src/site.json. The 7 runs name, in turn, each of those 7 searches: the old zip name,
-the old version and the sentinel date in each page, and the sentinel date in site-src/site.json.
+given both the text and the file that the run names, and otherwise runs grep. Step 4 makes 8
+searches for a text that must be absent, at its 5 calls of assert_lacks, 3 of them in loops that
+run twice: 3 in each of the 2 pages, 1 in the instructions page
+and 1 in site-src/site.json. The 8 runs name, in turn, each of those 8 searches: the old zip name,
+the old version and the sentinel date in each page, the old skill version in the instructions
+page, and the sentinel date in site-src/site.json.
 Each run must fail with exit 1 at that search, after the version line, with the script's message
 that it could not search that file, and record nothing after it other than the exit cleanup's git
 worktree remove.
 
 1 more case, the match case, runs the dry run with a grep stand-in, first on PATH, that records each
 of its runs among the git calls and, when it is given both the text and the file that the run
-names, first appends to that file a text that the search matches, and then runs grep. The 7 runs
-name, in turn, each of the 7 searches of the grep case, so grep finds a match in each. Each run must
+names, first appends to that file a text that the search matches, and then runs grep. The 8 runs
+name, in turn, each of the 8 searches of the grep case, so grep finds a match in each. Each run must
 fail with exit 1 at that search, after the version line, with exactly the script's message for that
 search, and record nothing after it other than the exit cleanup's git worktree remove. The script at
 main passes this case too, since a match there already failed the run with the same message: the
@@ -323,10 +324,11 @@ the run.
 1 more case, the missing-text case, runs the dry run with a grep stand-in, first on PATH, that records
 each of its runs among the git calls and, when it is given exactly -q, the text and the file that the
 run names, first removes from that file every line that the search matches, which it requires grep to
-have found before and to find no longer, and then runs grep, which exits 1. Step 4 makes 22 searches
-for a text that must be present through assert_contains, at its 19 lines that call it, 3 of them in
-loops that run twice: 5 in site/_redirects, 6 in the install page, 7 in the verify page and 2 each in
-site-src/release.json and site-src/site.json. The 22 runs name, in turn, each of those 22 searches.
+have found before and to find no longer, and then runs grep, which exits 1. Step 4 makes 23 searches
+for a text that must be present through assert_contains, at its 20 lines that call it, 3 of them in
+loops that run twice: 5 in site/_redirects, 6 in the install page, 7 in the verify page, 1 in the
+instructions page and 2 each in
+site-src/release.json and site-src/site.json. The 23 runs name, in turn, each of those 23 searches.
 Each run must fail with exit 1 at that search, after the version line, with exactly the script's
 message for that search, which names the file and the text, and record nothing after it other than
 the exit cleanup's git worktree remove.
@@ -334,7 +336,7 @@ the exit cleanup's git worktree remove.
 1 more case, the present-text grep case, runs the dry run with a grep stand-in, first on PATH, that
 records each of its runs among the git calls and exits 2, as that of the grep case does, when it is
 given exactly -q, the text and the file that the run names, and otherwise runs grep. The
-22 runs name, in turn, each of the 22 searches of the missing-text case. Since assert_contains reads
+23 runs name, in turn, each of the 23 searches of the missing-text case. Since assert_contains reads
 any exit status of grep other than 0 as a failure, each run must fail in the same way as in the
 missing-text case, with the same message.
 
@@ -410,11 +412,11 @@ script's header to be, word for word, the paragraph of exit codes that the case 
 a status other than 0 and 1 as a failure too, so a header that names only 0 and 1 fails it.
 
 1 more case, the call case, reads the calls of assert_contains and assert_lacks in the script's text
-and requires them to match the 22 searches of the missing-text case and the 7 searches of the grep
+and requires them to match the 23 searches of the missing-text case and the 8 searches of the grep
 case, in number and in order, each call in a loop written out once for each word of its loop: each
-call of assert_contains must give the file and the text of the search at its place among the 22, and
+call of assert_contains must give the file and the text of the search at its place among the 23, and
 each call of assert_lacks the file, the message and, as its last grep argument, the text of the
-search at its place among the 7. It fails with a line that names each call missing from a list and
+search at its place among the 8. It fails with a line that names each call missing from a list and
 each entry of a list with no call. It does not read the script with a regular expression alone:
 bash -n must first read the script with no error and no warning; a restricted bash, with a PATH that
 names an empty folder, then defines the script's text as the body of 1 function, which it does not
@@ -676,8 +678,8 @@ differs from the clone's HEAD, is committed on a branch of its own, so the tree 
 pairs, the cap. Each run of the script has
 DRY_DATE set to that same day and a git wrapper first on PATH, which runs the real git for every
 call and, when the exit cleanup asks git to remove the dry run's worktree, first records the path
-given, the entries of site/downloads/ there and copies of the site/_headers, site/_redirects and
-site-src/site.json of that worktree.
+given, the entries of site/downloads/ there and copies of the site/_headers, site/_redirects,
+site-src/site.json and site/for-ai/index.html of that worktree.
 That call is the first that the exit cleanup makes, and the cleanup runs after the run's last
 step, so the record holds the worktree as the run leaves it, just before the cleanup removes it.
 The hosted success case requires the run to exit 0 with the success message for the next version
@@ -685,8 +687,10 @@ and to make that call once, the entries of site/downloads/ to be those of the ho
 4 files of the oldest pair replaced by the 4 files of the dry-run version's pair, so the flip
 leaves the paired layout at the cap of 5 hosted versions, each of the 3 copies to name no file of
 the oldest pair, which site/_headers and site-src/site.json of the hosted tree name before the
-run, those 2 copies to name every file of the new pair, and the copy of site/_redirects to hold
-the /download line of the new hosted skill zip and to name the new plugin zip. A script whose
+run, those 2 copies to name every file of the new pair, the copy of site/_redirects to hold
+the /download line of the new hosted skill zip and to name the new plugin zip, and the copy of the
+instructions page to name the dry-run version and not the hosted one, since the run reconciles the
+portable renderings and rebuilds that page as a real bump does. A script whose
 eviction leaves a sixth pair fails this case, at the writer's refusal of more pairs than the cap
 allows. The hosted fault case runs the script 4 times with a grep stand-in, first on
 PATH, that runs grep for every call and, just before the search of step 4 for the plugin latest
@@ -824,6 +828,7 @@ PRESENT_SEARCHES = (
     ("^/privacy/ https://posluns.ca/privacy/ 301$", "site/_redirects"),
     ("^/favicon.svg /assets/baseline/logos/cleanlanguage-favicon.svg 301$", "site/_redirects"),
     ("^/apple-touch-icon.png /assets/baseline/logos/cleanlanguage-touch.png 301$", "site/_redirects"),
+    ("Version: 1.0.1\\b", "site/for-ai/index.html"),
 )
 # (the pattern, the text planted, the file searched, the message of that search) of each search of the
 # grep case, in order; the docstring paragraph of that case states which searches these are. The grep
@@ -843,6 +848,8 @@ ABSENT_SEARCHES = (
      "the sentinel date survived in site/verify/index.html; stamping did not run"),
     ("2020-01-01", "2020-01-01", "site-src/site.json",
      "the sentinel date survived in site-src/site.json; stamping did not run"),
+    ("Version: 1.0.0\\b", "Version: 1.0.0", "site/for-ai/index.html",
+     "site/for-ai/index.html still embeds version 1.0.0 after the bump"),
 )
 # The values, by variable name, with which the call case writes out the calls it reads, as its docstring
 # paragraph states.
@@ -918,6 +925,7 @@ def pages(found):
                                   f"published checksum for version {version} is "
                                   f'<code class="sum" id="published-checksum">{checksum}</code>\n'
                                   f"sha256sum cleanlanguage-{version}.zip\n",
+        "site/for-ai/index.html": f"Version: {version}\n",
         "site-src/release.json": f'{{"version": "{version}", "checksum": "{checksum}"}}\n',
         "site-src/site.json": f'{{"id": "install", "modified": "{date}"}}\n'
                               f'{{"id": "verify", "modified": "{date}"}}\n',
@@ -959,6 +967,12 @@ elif NAME == "release-package":
     versioned = sorted((f"cleanlanguage-{version}.zip.sha256", plugin + ".sha256"),
                        key=lambda name: name.encode("utf-8"))
     (dist / "SHA256SUMS").write_bytes(b"".join((dist / name).read_bytes() for name in versioned))
+elif NAME == "build-portable-text":
+    text = SKILL.read_text(encoding="utf-8")
+    version, released = field(text, "Version:"), field(text, "Released:")
+    for name in ("cleanlanguage-instructions.md", "cleanlanguage-instructions-29k.md"):
+        Path("site/downloads", name).write_text(f"Version: {version}\nReleased: {released}\n",
+                                                encoding="utf-8")
 elif NAME == "set-release-links":
     found = options(sys.argv[1:])
     for path, text in pages(found).items():
@@ -979,7 +993,7 @@ elif NAME == "set-release-links":
 STUB_TOOLS = ("skill-version", "skill-release-date-client", "release-package", "set-release-links",
               "generate-sitemap", "check-release-links", "check-page-metadata", "check-links",
               "check-install-page", "build-site", "check-baseline-pin", "check-instructions-page", "check-headers",
-              "check-site-surfaces")
+              "check-site-surfaces", "build-portable-text")
 STAMPS = '<meta property="article:modified_time" content="2026-01-01">\n"dateModified": "2026-01-01"\n'
 # The files of the fixture's first commit, other than the script and the stand-ins.
 FILES = {
@@ -1000,6 +1014,14 @@ FILES = {
     # of the script walks its eviction over it (the hosted-state cases prove the eviction itself, with the real
     # writer), and a run of the script that reads it wrongly fails its own step-4 search for the evicted names.
     "site/downloads/cleanlanguage-instructions.md": "instructions\n",
+    # The 4 portable renderings and the instructions page that step 1c and the
+    # writer reconcile: the generated pair is rewritten by the stand-in's
+    # build-portable-text, the condensed pair is stamped by the script itself,
+    # and the page is rewritten by the stand-in's set-release-links.
+    "site/downloads/cleanlanguage-instructions-29k.md": "instructions\n",
+    "site/downloads/cleanlanguage-instructions-11k.md": "Version: 1.0.0\nReleased: 2026-01-01\n",
+    "site/downloads/cleanlanguage-instructions-8k.md": "Version: 1.0.0\nReleased: 2026-01-01\n",
+    "site/for-ai/index.html": "Version: 1.0.0\n",
     "site/downloads/cleanlanguage-plugin-0.9.0.zip": "a plugin zip without its pair\n",
 }
 # The git stand-in of the ref cases, whose first 4 points the docstring describes. It runs the first
@@ -2849,7 +2871,7 @@ class PageCheckCases(unittest.TestCase):
             tool = folder / "tools" / "set-release-links.py"
             tool.parent.mkdir()
             tool.write_text(STUB, encoding="utf-8")
-            for page in ("site/install", "site/verify", "site-src"):
+            for page in ("site/install", "site/verify", "site/for-ai", "site-src"):
                 (folder / page).mkdir(parents=True)
             env = environment(folder)
             values = ["--version", "1.0.1", "--tag", "v1.0.1", "--checksum", "0" * 64, "--date", DRY_DATE]
@@ -3658,8 +3680,9 @@ class ConfiguredProgramCases(unittest.TestCase):
 # gates and dry run in place of the quick stand-ins.
 HOSTED_TIMEOUT = 480
 # The git wrapper of the hosted-state cases. On the exit cleanup's git worktree remove it records, in the
-# case's folder, the path given, the entries of site/downloads/ and copies of the 3 files that step 4
-# searches for a removed zip, all read from that worktree, and then runs the real git for every call.
+# case's folder, the path given, the entries of site/downloads/, copies of the 3 files that step 4
+# searches for a removed zip and a copy of the instructions page, all read from that worktree, and then
+# runs the real git for every call.
 HOSTED_GIT = """#!/bin/sh
 previous=
 last=
@@ -3672,7 +3695,8 @@ done
 if [ -n "${{remove}}" ]; then
   printf '%s\\n' "${{last}}" >> {case}/removed || exit 97
   ls -A "${{last}}/site/downloads" > {case}/downloads || exit 97
-  cp "${{last}}/site/_headers" "${{last}}/site/_redirects" "${{last}}/site-src/site.json" {case}/ || exit 97
+  cp "${{last}}/site/_headers" "${{last}}/site/_redirects" "${{last}}/site-src/site.json" \\
+    "${{last}}/site/for-ai/index.html" {case}/ || exit 97
 fi
 exec {real} "$@"
 """
@@ -3868,6 +3892,12 @@ class HostedStateCases(unittest.TestCase):
         self.assertIn(f"/download /downloads/cleanlanguage-{self.dry_version}.zip 302\n", redirects)
         self.assertIn(self.new.removeprefix("site/"), redirects,
                       f"_redirects of the dry run's worktree does not name {self.new.removeprefix('site/')}")
+        instructions_page = (case / "index.html").read_text(encoding="utf-8")
+        self.assertIn(f"Version: {self.dry_version}", instructions_page,
+                      "the instructions page of the dry run's worktree does not name the dry-run version, so "
+                      "the run did not reconcile the portable renderings and rebuild the page")
+        self.assertNotIn(f"Version: {self.version}", instructions_page,
+                         f"the instructions page of the dry run's worktree still names version {self.version}")
 
     def test_a_removed_zip_left_in_place_or_still_named_fails_at_step_4(self):
         # The docstring describes this case: the grep stand-in, its 4 faults and the message each must end with.

@@ -54,7 +54,7 @@ LOADED_TOOLS = ("check-install-page.py", "build-site.py")
 # The byte pin of the gate. A reviewer records the new digest here in the same
 # reviewed change as any change to tools/check-site-surfaces.py; until then,
 # every case below refuses to run.
-GATE_SHA256 = "83bbacc831541b1b8887db1aaeebf528424b57d9422ecb7d284bbdebd83bdbb6"
+GATE_SHA256 = "f6a07f3b33534dcf1d7014fdc433984322fb501ae28c359d469579f59f970b80"
 
 RECORDED_CHECKSUM = "5fd540f8033c867d2c602bd964acc3dd81178125b9004c119f15c03fbe70c5a8"
 FORGED_HEX = "deadbeef" * 8
@@ -375,6 +375,8 @@ REFUSALS += [
     ("an extra page file that site-src/site.json does not generate",
      "NEW:site/extra/index.html", "", "<!doctype html>\n<p>hello</p>\n",
      "not a page site-src/site.json generates"),
+    ("a version other than the recorded one in the instructions page's embedded text",
+     "site/for-ai/index.html", "Version: 1.0.19", "Version: 9.9.9", "version-shaped string"),
     ("the sidecar of the skill zip naming the plugin zip instead", "SIDE_SWAP", "", "", "stands beside"),
     ("the committed skill zip swapped with its checksum files rewritten together", "ZIP_SWAP", "", "",
      "cannot disagree"),
@@ -433,7 +435,7 @@ MUTATIONS = [
      'EXAMPLE_VERSION = "never.never.never"',
      "PRISTINE", "pristine-fails"),
     ("the README version enumeration dropped",
-     'README_VERSIONS = frozenset({"1.0.18", "1.6.0", "1.11.0", "3.13.3", "3.14.4"})',
+     'README_VERSIONS = frozenset({"1.0.18", "1.0.19", "1.6.0", "1.11.0", "3.13.3", "3.14.4"})',
      "README_VERSIONS = frozenset()",
      "PRISTINE", "pristine-fails"),
     ("unknown text files read as out of scope",
@@ -657,6 +659,29 @@ def main() -> int:
     if pin_problem(gate_bytes() + b"\n") is None:
         failures.append("the byte pin accepts a 1 byte change to the gate")
     cases += 1
+
+    # The stated-residual check: the gate's docstring names the
+    # descendant-selector hiding classes as a residual of the sighted
+    # reading, with the build rules that close it, so that boundary of
+    # is_hiding_element stays documented beside the other residuals.
+    docstring = gate_bytes().decode("utf-8").split('"""', 2)[1]
+    for named in ("descendant selector", ".figure .stack", ".scheme .sun", "SOURCE_CLASSES"):
+        if named not in docstring:
+            failures.append(f"the gate's docstring does not name {named!r} in its stated residuals")
+        cases += 1
+
+    # The README allowance must keep naming 1.0.19, the version from which a
+    # hosted release is a complete pair: site/README.md states that policy
+    # boundary permanently, and while the fixture's recorded version is
+    # 1.0.19 the behavioural cases cannot see this entry, so the release
+    # dry run of a later version is where dropping it first fails.
+    line = next((l for l in gate_bytes().decode("utf-8").splitlines()
+                 if l.startswith("README_VERSIONS = ")), "")
+    for named in ('"1.0.18"', '"1.0.19"'):
+        if named not in line:
+            failures.append(f"the gate's README allowance does not name {named}, a pair-policy "
+                            "boundary that site/README.md states after later releases ship")
+        cases += 1
 
     with tempfile.TemporaryDirectory() as scratch:
         base = Path(scratch)
