@@ -392,6 +392,23 @@ helpers, edits of the guard or its registration, untracked or user settings file
 and output failures, and the hook timeout. A residual case pins 1 spelling and stands for its open
 class of same-effect spellings, not only for the spelling it shows.
 
+The find list rule pins find spellings in the expansion, name-or-position, option-spelling,
+capture-shaped-word and option-shaped-word classes. The other classes have no find case, each for
+a reason: an unlisted-word under-deny turns on a capture read whose reading word the deny list
+does not name, the allow path cases 270 and 316 to 320 pin: the wc and find rules deny only where
+their listed word and a list option shape both match, so the du, sort and tar list reads of cases
+270, 319 and 320 stay allowed with no listed word present, in 270 and 319 even as the wc list
+option shape matches, and the xargs reads of cases 316 to 318 stay allowed with the listed wc
+word present, because the capture rides an xargs argument-file option or a standard input
+redirect that no list option shape matches, and xargs is not a listed reader; a capture handed by
+find to a reader the deny list does not name, without a find list option word, and a find-like
+binary under another name take the same allow path; the script-content and non-Bash-tool
+under-denies arise outside the Bash command text this hook reads, whatever the command word; the
+textual-path, unrun-pristine-word, bundles-text and console-diff over-denies belong to forms 2 to
+4, which the find list rule leaves untouched; and the scope-limit classes name bounds of the
+guard's protection, bounds that hold whatever command words the deny list names, so the find
+list rule changes nothing in them.
+
 `dist/` is ignored by `.gitignore`, so the bundles folder exists only in a working checkout, and the
 guard matches its path as text. The suite runs in `tools/run_all_checks.sh` and the
 orchestration-registry workflow.
